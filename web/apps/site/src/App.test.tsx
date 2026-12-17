@@ -14,10 +14,10 @@ beforeEach(() => {
 })
 
 describe('App', () => {
-  it('starts on the home page with the eleven camera features', () => {
+  it('starts on the home page with all thirteen camera features', () => {
     render(<App />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('EPM2Mod')
-    expect(within(screen.getByRole('region', { name: 'Features' })).getAllByRole('listitem')).toHaveLength(12)
+    expect(within(screen.getByRole('region', { name: 'Features' })).getAllByRole('listitem')).toHaveLength(13)
     expect(within(nav()).getByRole('link', { name: /GitHub/ })).toHaveAttribute(
       'href',
       'https://github.com/cfu288/EPM2Mod',
@@ -178,6 +178,12 @@ describe('Films', () => {
         'href',
         link.getAttribute('href'),
       )
+  })
+
+  it('opens a guide even when its anchor has a malformed escape', async () => {
+    window.history.replaceState(null, '', `${import.meta.env.BASE_URL}docs/guide/webcam#%`)
+    render(<App />)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Webcam' })).toBeVisible()
   })
 
   it('says when a docs address has no page', () => {

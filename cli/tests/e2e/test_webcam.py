@@ -25,7 +25,7 @@ import envs
 from checks import Measure
 from envs import REPORTS, ROOT, Env
 
-from epm2mod import camlink, cammovie, camprim, camrecipes, camwebcam, testplan
+from epm2mod import camlink, cammovie, camprim, camrecipes, camwebcam, errors, testplan
 
 WEBCAM = pytest.mark.skipif(
     sys.platform != "darwin", reason="the webcam runs on macOS only"
@@ -108,9 +108,15 @@ def soak_checks(
     ]
 
 
+def _sync(link: Any) -> None:
+    """Trust an inventory only after an idle card and a successful refresh."""
+    answer = camrecipes.sync_objects(camrecipes.Cam(link))
+    if answer != camlink.OK:
+        raise RuntimeError(f"cannot refresh the card inventory: {answer:#06x}")
+
+
 def empty_movies(link: Any) -> list[str]:
-    """The 0-byte MOV files on the card (a webcam session deletes its own at its end)."""
-    camprim.objsync(link)
+    """The 0-byte MOV files on the card (startup removes empty movies from earlier sessions)."""
     return sorted(name for name, (_, size) in _movies(link).items() if size == 0)
 
 
@@ -216,12 +222,33 @@ def test_soak(env: Env, measure: Measure) -> None:
     measure("wear over budget", worn, [])
 
 
+TETHER_CHECKS = {
+    "complete files",
+    "no duplicates",
+    "no photo from before",
+    "all shots landed",
+    "latency at most 10 s",
+}
+
+
+def _tether_checks(saved: dict[str, Any], measure: Measure) -> None:
+    """Require the complete tether verdict. Only the separately measured W13 may fail."""
+    lines = re.findall(r"^(PASS|FAIL)\s+(.+?)\s*$", saved["stdout"], re.M)
+    assert saved["report"] is not None, "missing session report"
+    assert saved["status"] == 0 or (
+        saved["status"] == errors.DIFFERS and ("FAIL", "W13") in lines
+    )
+    checks = {name: verdict for verdict, name in lines if name != "W13"}
+    measure("tether checks", checks, {name: "PASS" for name in TETHER_CHECKS})
+
+
 @WEBCAM
 def test_tether(env: Env, measure: Measure) -> None:
     """During a webcam session I take 2 photos from the computer: each lands in my folder, whole and once."""
     env.need("cam")
     folder = REPORTS / "tether"
     report = REPORTS / "tether-session.json"
+    report.unlink(missing_ok=True)
     card = set(_card(env.link))  # type: ignore[attr-defined]
     cli = ["uv", "run", "epm2mod", "camera", "webcam", "--port", str(PORT)]
     cli += ["--seconds", str(TETHER_S), "--tether", str(folder)]
@@ -240,11 +267,7 @@ def test_tether(env: Env, measure: Measure) -> None:
         },
     )
     # the session's own PASS and FAIL lines are the tether checks; W13 is test_photo_pause's
-    lines = re.findall(r"^(PASS|FAIL)\s+(.+?)\s*$", saved["stdout"], re.M)
-    checks = {name: verdict for verdict, name in lines if name != "W13"}
-    measure(
-        "tether checks", checks, {name: "PASS" for name in checks} or {"any": "PASS"}
-    )
+    _tether_checks(saved, measure)
     measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
     measure("the session's files left on the card", clear_new_files(env.link, card, folder), [])  # type: ignore[attr-defined]
 
@@ -257,6 +280,8 @@ def _pause(name: str, measure: Measure) -> None:
             f"no saved session {path.name}: run its check first, in the same session"
         )
     session = json.loads(path.read_text())["report"]
+    if session:
+        session["requested_photos"] = TETHER_SHOTS if name == "tether" else STEPS_SHOTS
     w13 = [v for v in camwebcam.verdicts(session) if v[0] == "W13"] if session else []
     if not w13:
         w13 = [("W13", False, "the session took no photo")]
@@ -281,6 +306,7 @@ def test_photo_steps(env: Env, measure: Measure) -> None:
     env.need("cam")
     folder = REPORTS / "photo-steps"
     report = REPORTS / "photo-steps-session.json"
+    report.unlink(missing_ok=True)
     card = set(_card(env.link))  # type: ignore[attr-defined]
     cli = ["uv", "run", "python", str(Path(__file__).with_name("photo_steps.py"))]
     cli += ["--port", str(PORT), "--seconds", str(STEPS_S), "--tether", str(folder)]
@@ -300,11 +326,7 @@ def test_photo_steps(env: Env, measure: Measure) -> None:
             "report": json.loads(report.read_text()) if report.exists() else None,
         },
     )
-    lines = re.findall(r"^(PASS|FAIL)\s+(.+?)\s*$", saved["stdout"], re.M)
-    checks = {name: verdict for verdict, name in lines if name != "W13"}
-    measure(
-        "tether checks", checks, {name: "PASS" for name in checks} or {"any": "PASS"}
-    )
+    _tether_checks(saved, measure)
     whole = [s for s in saved["steps"] if s[2] == "recorder.photo (whole)"]
     measure("photos with their steps timed", len(whole), STEPS_SHOTS)
     measure("tracebacks", saved["stderr"].count("Traceback"), 0)
@@ -321,6 +343,7 @@ def test_photo_steps_pause(measure: Measure) -> None:
 
 def _card(link: Any) -> dict[str, tuple[int, int]]:
     """The card's files over MTP, folders left out: name -> (handle, size)."""
+    _sync(link)
     out = {}
     for handle in camprim.object_handles(link):
         info = camprim.object_info(link, handle)
@@ -330,21 +353,13 @@ def _card(link: Any) -> dict[str, tuple[int, int]]:
 
 
 def clear_new_files(link: Any, before: set[str], folder: Path) -> list[str]:
-    """Delete from the card each file that is not in ``before`` (names, as handles may change between sessions), once
-    it is whole in ``folder`` (the tether's copy, else ``envs.keep_and_delete`` copies it): the card ends as it
-    started (021 to 027 left 27 photos and a movie). Returns the names left on the card.
-    """
-    camprim.objsync(link)
+    """Keep a verified copy of each new file before deleting it. Return any names left."""
     left = []
     for name, (handle, size) in sorted(_card(link).items()):
         if name in before:
             continue
-        copy = folder / name
-        answer = (
-            camprim.delete_object(link, handle)
-            if copy.exists() and copy.stat().st_size == size
-            else envs.keep_and_delete(link, handle, size, copy)
-        )
+        copy = envs.evidence_path(folder, name)
+        answer = envs.keep_and_delete(link, handle, size, copy)
         if answer != camlink.OK:
             left.append(name)
     return left
@@ -352,6 +367,7 @@ def clear_new_files(link: Any, before: set[str], folder: Path) -> list[str]:
 
 def _movies(link: Any) -> dict[str, tuple[int, int]]:
     """The card's MOV files over MTP: name -> (handle, size)."""
+    _sync(link)
     out = {}
     for handle in camprim.object_handles(link):
         info = camprim.object_info(link, handle)
@@ -376,16 +392,17 @@ def test_normal_movie(env: Env, measure: Measure) -> None:
     env.mark("movie stop")
     camrecipes.wait_card_idle(cam, 30.0)
     time.sleep(3.0)  # the camera closes the file after the stop
-    camprim.objsync(link)
     new = {n: v for n, v in _movies(link).items() if n not in before}
     record: dict[str, Any] = {"new": new, "seconds": took}
     if len(new) == 1:
         name, (handle, size) = next(iter(new.items()))
-        deleted = envs.keep_and_delete(link, handle, size, REPORTS / name)
+        copy = envs.evidence_path(REPORTS, name)
+        deleted = envs.keep_and_delete(link, handle, size, copy)
+        record["copy"] = str(copy.relative_to(REPORTS))
         record.update(name=name, size=size, deleted=deleted == camlink.OK)
     saved = _save("normal-movie", record)
     measure("new movie files", len(saved["new"]), 1)
-    data = (REPORTS / saved["name"]).read_bytes()
+    data = (REPORTS / saved.get("copy", saved["name"])).read_bytes()
     failed = [
         v
         for v in cammovie.movie_verdicts(saved["size"], saved["seconds"], data)

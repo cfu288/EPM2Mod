@@ -258,6 +258,10 @@ broken.start()
 check(spin(5) { broken.menu.status == "Unable to start the webcam" && !broken.menu.running },
     "F10: a failed launch shows Unable to start the webcam (\(broken.menu.status))")
 
+check(broken.held, "F10: retries from the same video call stay on hold")
+broken.start()
+check(broken.launches == 2, "F10: a fresh Start retries the launch")
+
 try? FileManager.default.removeItem(at: folder)
 print(failures == 0 ? "every check passed" : "\(failures) check(s) failed")
 exit(failures == 0 ? 0 : 1)

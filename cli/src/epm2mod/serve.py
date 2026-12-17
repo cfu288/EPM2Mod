@@ -275,6 +275,7 @@ class App:
         self.quit = threading.Event()
         #: The webcam, or None when this folder cannot drive a camera (no allow-list in its manifest).
         self.webcam = webcam
+        self.camera_lock = webcam.lifecycle if webcam else threading.RLock()
         #: The camera for Zoom, Meet and FaceTime; default: none (unavailable).
         self.device = device or camdevice.Device(None, 0)
         if webcam is not None:
@@ -282,7 +283,11 @@ class App:
             webcam.refuse = lambda: (
                 "Tethered shooting is using the camera: stop it in EPM2Mod, then reopen the video app"
                 if self.camera_user() == "tether"
-                else ""
+                else (
+                    "Reading the camera firmware. Try again shortly."
+                    if self.reading
+                    else ""
+                )
             )
 
     def _open_mtp(self) -> Any:
@@ -344,7 +349,6 @@ class App:
             return False
         if self.tether is not None and self.tether.status in camtether.RUNNING:
             return True
-        webcam = self.webcam
         if self.camera_user() == "webcam":
             # the webcam holds the camera: tethering is not offered, and the label is not read meanwhile
             return False
@@ -352,9 +356,8 @@ class App:
             # shortcut: a replug between two page polls (3 s) keeps the label; a firmware update takes longer
             self.label = None
             return False
-        checking = webcam is not None and webcam.checked["status"] == "checking"
-        with self.lock:
-            start = self.label is None and not self.reading and not checking
+        with self.camera_lock:
+            start = self.label is None and not self.reading and not self.camera_user()
             self.reading = self.reading or start
         if start:
             threading.Thread(target=self._read_label, daemon=True).start()
@@ -388,10 +391,9 @@ class App:
         time: a tether run does not start during a session, and a video app does not start one during a run.
         """
         webcam = self.webcam
-        if (
-            webcam is not None
-            and webcam.thread is not None
-            and webcam.thread.is_alive()
+        if webcam is not None and (
+            (webcam.thread is not None and webcam.thread.is_alive())
+            or webcam.checked["status"] == "checking"
         ):
             return "webcam"
         if self.tether is not None and self.tether.status in camtether.RUNNING:
@@ -414,7 +416,9 @@ class App:
         folder = Path(body["folder"]).expanduser()
         if not folder.is_absolute():
             raise ValueError("the folder needs its full path")
-        with self.lock:
+        with self.camera_lock:
+            if self.reading:
+                raise ValueError("Reading the camera firmware. Try again shortly.")
             if self.tether is not None and self.tether.status in camtether.RUNNING:
                 raise ValueError("tethering runs already: stop it first")
             if self.camera_user() == "webcam":
@@ -645,10 +649,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(HTTPStatus.OK, app.webcam_state())
         elif path == "/api/webcam/report" and app.webcam is not None:
             # the session's report as ``camera webcam --report`` writes it: frames, lines, samples (camera run A1)
-            self._json(HTTPStatus.OK, app.webcam.report.__dict__)
+            self._json(HTTPStatus.OK, app.webcam.report.snapshot())
         elif path == "/api/camera-device":
             self._json(HTTPStatus.OK, app.device.state())
         elif path == "/webcam/stream.mjpg" and app.webcam is not None:
+            if self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self.send_error(403)
+                return
             app.webcam.stream_to(self)
         elif path == "/api/tether":
             self._json(HTTPStatus.OK, app.tether_state())

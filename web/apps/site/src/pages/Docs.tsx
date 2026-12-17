@@ -61,7 +61,14 @@ function DocPage({ path }: { path: string }) {
   useEffect(() => {
     if (!doc || html?.path !== doc.path) return
     document.title = `${doc.title} · EPM2Mod`
-    const target = window.location.hash && document.getElementById(decodeURIComponent(window.location.hash.slice(1)))
+    let anchor = window.location.hash.slice(1)
+    try {
+      anchor = decodeURIComponent(anchor)
+    } catch {
+      // A malformed escape has no matching anchor. Show the top of the guide.
+      anchor = ''
+    }
+    const target = anchor && document.getElementById(anchor)
     if (target) target.scrollIntoView()
     else window.scrollTo(0, 0)
   }, [doc, html])

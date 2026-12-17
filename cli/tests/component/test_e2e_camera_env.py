@@ -628,3 +628,16 @@ def test_label_is_the_build_descriptions(tmp_path: Path, monkeypatch: pytest.Mon
     assert _verdict(checks.label, env) == ""
     camera.memory[cammovie.LABEL] = "2026.11.19".encode("utf-16-le")
     assert "Firmware label: '2026.11.19'" in _verdict(checks.label, env)
+
+
+def test_evidence_collision_preserves_both_copies(tmp_path: Path) -> None:
+    """An earlier file of the same size cannot stand in for this run's evidence."""
+    camera = FakeCamera({"P1.JPG": b"new"})
+    link = camera.link()
+    handle = next(h for h, name in link.handles.items() if name == "P1.JPG")
+    old = tmp_path / "P1.JPG"
+    old.write_bytes(b"old")
+    assert envs.keep_and_delete(link, handle, 3, old) == 0
+    copy = envs.evidence_path(tmp_path, old.name)
+    assert envs.keep_and_delete(link, handle, 3, copy) == 0x2001
+    assert old.read_bytes() == b"old" and copy.read_bytes() == b"new"

@@ -78,9 +78,20 @@ final class Pipe {
 
 final class Camera: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
     let browser = ICDeviceBrowser()
-    var device: ICCameraDevice?
-    let found = DispatchSemaphore(value: 0), opened = DispatchSemaphore(value: 0)
-    var openError: Error?
+    private let state = NSCondition()
+    private var device: ICCameraDevice?
+    private var session: ICCameraDevice?
+
+    private final class Attempt {
+        var finished = false
+        var error: Error?
+    }
+
+    private func currentSession() -> ICCameraDevice? {
+        state.lock(); defer { state.unlock() }
+        return session
+    }
+
     var tid: UInt32 = 0
     let heard = NSLock()
     var events = Data(), items: [UInt32] = []
@@ -104,28 +115,50 @@ final class Camera: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
 
     /// Open a session on the Olympus camera; nil, or why it failed.
     func open(wait: Double) -> String? {
-        if device == nil, found.wait(timeout: .now() + wait) == .timedOut {
+        state.lock(); defer { state.unlock() }
+        let deadline = Date(timeIntervalSinceNow: wait)
+        while device == nil && state.wait(until: deadline) {}
+        guard let d = device else {
             return "no Olympus camera in USB mode MTP: connect it, switch it on and choose MTP on its USB screen "
                 + "(ImageCaptureCore sees cameras only in the user's login session)"
         }
-        guard let d = device else { return "the camera left USB" }
-        openError = nil
-        DispatchQueue.main.async { d.requestOpenSession() }
-        if opened.wait(timeout: .now() + 15) == .timedOut { return "the camera opened no session within 15 s" }
-        if let openError { return "the camera's session: \(openError.localizedDescription)" }
+        guard let attempt = request(d, opening: true) else { return "the camera opened no session within 15 s" }
+        guard device === d else { return "the camera left USB" }
+        if let error = attempt.error { return "the camera's session: \(error.localizedDescription)" }
+        session = d
         return nil
     }
 
+    /// Called with state locked. A late completion can only finish its own request.
+    private func request(_ d: ICCameraDevice, opening: Bool) -> Attempt? {
+        let attempt = Attempt()
+        DispatchQueue.main.async {
+            let complete: @Sendable (Error?) -> Void = { error in
+                self.state.lock(); defer { self.state.unlock() }
+                attempt.error = error
+                attempt.finished = true
+                self.state.broadcast()
+            }
+            if opening { d.requestOpenSession(options: nil, completion: complete) }
+            else { d.requestCloseSession(options: nil, completion: complete) }
+        }
+        let deadline = Date(timeIntervalSinceNow: 15)
+        while device === d && !attempt.finished {
+            if !state.wait(until: deadline) { return nil }
+        }
+        return attempt
+    }
+
     func close() {
-        guard let d = device else { return }
-        let done = DispatchSemaphore(value: 0)
-        DispatchQueue.main.async { d.requestCloseSession(); done.signal() }
-        done.wait()
+        state.lock(); defer { state.unlock() }
+        guard let d = session else { return }
+        session = nil
+        _ = request(d, opening: false)
     }
 
     /// One PTP transaction: (response code, its parameters, the data in), or a message.
     func send(_ code: UInt16, _ params: [UInt32], _ out: Data) -> Result<(UInt16, [UInt32], Data), Error> {
-        guard let device else { return .failure(NSError(domain: "ptp_helper", code: 1,
+        guard let device = currentSession() else { return .failure(NSError(domain: "ptp_helper", code: 1,
                                                        userInfo: [NSLocalizedDescriptionKey: "the camera left USB"])) }
         tid &+= 1
         var cmd = Data()
@@ -155,6 +188,7 @@ final class Camera: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
     /// One session over a pipe: open, the hello frame, then every request until the input ends.
     func serve(_ pipe: Pipe, wait: Double) {
         if let why = open(wait: wait) { pipe.fail(why); return }
+        let device = currentSession()
         let info: [String: Any] = ["product": device?.usbProductID ?? 0, "name": device?.name ?? "", "events": true]
         _ = takeHeard()  // what an earlier client's session heard
         pipe.write(0x2001, [], (try? JSONSerialization.data(withJSONObject: info)) ?? Data())
@@ -169,17 +203,25 @@ final class Camera: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
     }
 
     func deviceBrowser(_ browser: ICDeviceBrowser, didAdd device: ICDevice, moreComing: Bool) {
+        state.lock(); defer { state.unlock() }
         guard self.device == nil, let cam = device as? ICCameraDevice, cam.usbVendorID == olympus else { return }
         cam.delegate = self
         self.device = cam
-        found.signal()
+        state.broadcast()
     }
     func deviceBrowser(_ browser: ICDeviceBrowser, didRemove device: ICDevice, moreGoing: Bool) {
-        if device === self.device { self.device = nil }
+        didRemove(device)
     }
-    func device(_ device: ICDevice, didOpenSessionWithError error: Error?) { openError = error; opened.signal() }
+    func device(_ device: ICDevice, didOpenSessionWithError error: Error?) {}
     func device(_ device: ICDevice, didCloseSessionWithError error: Error?) {}
-    func didRemove(_ device: ICDevice) {}
+    func didRemove(_ device: ICDevice) {
+        state.lock(); defer { state.unlock() }
+        if device === self.device {
+            self.device = nil
+            session = nil
+            state.broadcast()
+        }
+    }
     func deviceDidBecomeReady(withCompleteContentCatalog device: ICCameraDevice) {}
     func cameraDevice(_ camera: ICCameraDevice, didAdd items: [ICCameraItem]) {
         heard.lock(); self.items += items.map { $0.ptpObjectHandle }; heard.unlock()

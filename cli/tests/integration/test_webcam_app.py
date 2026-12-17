@@ -7,10 +7,12 @@ import http.client
 import io
 import json
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from fake_encoder import Clock, FakeRam, FakeRecorder, StubDecoder
 from support import ROOT
@@ -678,6 +680,136 @@ class NoWebcam(unittest.TestCase):
                 )
             finally:
                 server.close()
+
+
+class CameraLifecycle(unittest.TestCase):
+    """Run the real HTTP handlers over memory streams, without binding a port."""
+
+    def setUp(self) -> None:
+        self.camera, _ = controller()
+        self.app = serve.App(RepoPaths(ROOT), static=ROOT, webcam=self.camera)
+        self.addCleanup(self.camera.stop)
+        listen = mock.patch.object(self.camera, "listen", return_value=True)
+        listen.start()
+        self.addCleanup(listen.stop)
+
+    def request(self, path: str, action: str = "", site: str = "") -> bytes:
+        """Pass an HTTP request through the app or the standalone stream handler."""
+        handler = type("Local", (serve.Handler,), {"app": self.app, "port": 8484})
+        if path.startswith("/stream."):
+            with mock.patch.object(W, "_Server") as server:
+                W.serve(self.camera.latest, self.camera.report, 8484, self.camera.stream_to)
+                handler = server.call_args.args[1]
+        body = json.dumps({"action": action}) if action else ""
+        method = "POST" if action else "GET"
+        headers = f"Sec-Fetch-Site: {site}\r\n" if site else ""
+        raw = (
+            f"{method} {path} HTTP/1.0\r\nHost: localhost:8484\r\n{headers}"
+            f"X-EPM2-Token: {self.app.token}\r\nContent-Length: {len(body)}\r\n\r\n{body}"
+        )
+        sock = mock.Mock()
+        sock.makefile.return_value = io.BytesIO(raw.encode())
+        output = bytearray()
+        sock.sendall.side_effect = output.extend
+        handler(sock, ("127.0.0.1", 1), mock.Mock())
+        return bytes(output)
+
+    def test_all_stream_routes(self) -> None:
+        for path in ("/webcam/stream.mjpg", "/stream.mjpg", "/stream.h264"):
+            with self.subTest(path=path), mock.patch.object(self.camera, "stream_to") as send:
+                self.assertIn(b"403", self.request(path, site="cross-site"))
+                send.assert_not_called()
+                self.request(path, site="same-origin")
+                self.request(path)
+                self.assertEqual(send.call_count, 2)
+
+    def test_tether_excludes_explicit_and_automatic_start_and_setup(self) -> None:
+        self.app.tether = mock.Mock(status="connected")
+        for action in ("start", "check"):
+            self.assertIn(b"Tethered shooting", self.request("/api/webcam", action))
+        self.camera._open(W.CAMERA_DEVICE)
+        self.assertEqual(self.camera.problem, "busy")
+        self.assertIsNone(self.camera.thread)
+
+    def test_setup_excludes_both_starts_and_tether(self) -> None:
+        release = threading.Event()
+        with mock.patch.object(self.camera, "_check", side_effect=release.wait), mock.patch.object(
+            serve, "TETHER_AVAILABLE", True
+        ):
+            try:
+                self.assertIn(b"202", self.request("/api/webcam", "check"))
+                self.assertIn(b"checking", self.request("/api/webcam", "start"))
+                self.camera._open(W.CAMERA_DEVICE)
+                self.assertIsNone(self.camera.thread)
+                with self.assertRaisesRegex(ValueError, "using the camera"):
+                    self.app.tether_start({"folder": str(ROOT)})
+            finally:
+                release.set()
+
+    def test_open_during_idle_shutdown_restarts(self) -> None:
+        camera = self.camera
+        camera.grace = 0
+        camera.start()
+        until(lambda: camera.status == "streaming")
+        entered, release = threading.Event(), threading.Event()
+        stop = camera.stop
+
+        def slow_stop() -> None:
+            entered.set()
+            release.wait(5)
+            stop()
+
+        with mock.patch.object(camera, "stop", slow_stop):
+            old = camera.stop_event
+            idle = threading.Thread(target=camera._idle_stop, args=(camera.opens, old))
+            idle.start()
+            self.assertTrue(entered.wait(5))
+            opening = threading.Thread(target=camera._open, args=(W.CAMERA_DEVICE,))
+            opening.start()
+            release.set()
+            idle.join(5)
+            opening.join(5)
+        self.assertIsNot(old, camera.stop_event)
+        until(lambda: camera.status == "streaming")
+
+    def test_stop_forgets_both_formats_and_readers_resume(self) -> None:
+        camera = self.camera
+        latest = camera.latest
+        key = b"\x00\x00\x01\x65"
+        camera.start()
+        until(lambda: camera.status == "streaming")
+        latest.put(b"old")
+        latest.add(key)
+        camera.stop()
+        number, count = latest.number, latest.count
+        self.assertIsNone(latest.wait(0, 0))
+        self.assertIsNone(latest.units(0, 0))
+        latest.put(b"between")
+        latest.add(key)
+        with mock.patch.object(W, "run", side_effect=lambda *args, **kw: camera.stop_event.wait(5)):
+            camera.start()
+            self.assertIsNone(latest.wait(0, 0))
+            self.assertIsNone(latest.units(0, 0))
+            latest.put(b"new")
+            latest.add(key + b"new")
+            for after in (0, number):
+                self.assertEqual(latest.wait(after, 0), (number + 2, b"new"))
+            for after in (0, count):
+                self.assertEqual(latest.units(after, 0), (count + 2, [key + b"new"]))
+            camera.stop()
+
+    def test_client_snapshot_and_bounded_fps(self) -> None:
+        report = self.camera.report
+        report.frames = [(i, i / 30, i / 30) for i in range(10000)]
+        report.frames[0] = (0, 0, 99999)
+        handler = mock.Mock(path="/stream.h264", client_address=("local", 1), headers={"User-Agent": W.CAMERA_DEVICE})
+        with W._client(handler, report):
+            snapshot = report.snapshot()
+            self.assertEqual(self.camera.state()["calls"], 1)
+        self.assertEqual(self.camera.state()["calls"], 0)
+        self.assertEqual(sum(snapshot["active"].values()), 1)
+        self.assertEqual(self.camera.state()["fps"], 30)
+        self.assertEqual(len(report.frames), 10000)
 
 
 if __name__ == "__main__":

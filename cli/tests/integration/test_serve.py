@@ -737,7 +737,7 @@ class CameraOwnerTests(unittest.TestCase):
     """One camera user at a time, and a page's Close does not end a call (state-machine review F6, F8)."""
 
     def app(self) -> serve.App:
-        webcam = mock.Mock(thread=None, status="idle", checked={"status": ""}, last_call=None)
+        webcam = mock.Mock(lifecycle=threading.RLock(), thread=None, status="idle", checked={"status": ""}, last_call=None)
         app = serve.App(PATHS, static=Path(tempfile.gettempdir()), on_usb=lambda: True, webcam=webcam)
         available = mock.patch.object(serve, "TETHER_AVAILABLE", True)
         available.start()

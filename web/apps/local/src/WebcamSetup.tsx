@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer } from 'react'
+import { useCallback, useEffect, useReducer, useRef } from 'react'
 import { REPO } from '@epm2mod/ui'
 import { api } from './api'
 import { primary, secondary } from './parts'
@@ -32,64 +32,83 @@ export function WebcamSetup({
     onLock(view === 'closed' ? 'closed' : '')
   }, [onLock, view])
 
-  const poll = useCallback(
-    () =>
-      Promise.allSettled([
-        api.webcam().then(
-          (s) => {
-            if (s.check) dispatch({ type: 'server', check: s.check, firmware: s.firmware, camera: s.camera })
-          },
-          () => undefined,
-        ),
-        api.device().then(
-          (d) => {
-            dispatch({ type: 'device', ...d })
-          },
-          () => undefined,
-        ),
-      ]),
-    [],
-  )
+  const pending = useRef(false)
+  const generation = useRef(0)
   useEffect(() => {
-    void poll()
+    let active = true
+    let polling = false
+    const poll = () => {
+      if (pending.current || polling) return
+      polling = true
+      const current = generation.current
+      void Promise.allSettled([api.webcam(), api.device()]).then(([camera, device]) => {
+        polling = false
+        if (!active || current !== generation.current) return
+        if (camera.status === 'fulfilled' && camera.value.check) {
+          const { check, firmware, camera: connected } = camera.value
+          dispatch({ type: 'server', check, firmware, camera: connected })
+        }
+        if (device.status === 'fulfilled') dispatch({ type: 'device', ...device.value })
+      })
+    }
+    poll()
     const id = window.setInterval(poll, 1000)
     return () => {
+      active = false
       window.clearInterval(id)
     }
-  }, [poll])
+  }, [])
 
-  const check = useCallback((auto = false) => {
-    dispatch({ type: 'check', auto })
-    api.webcamAction('check').catch((error: unknown) => {
-      dispatch({ type: 'server', check: { status: 'error', error: message(error), problem: '' } })
+  const send = useCallback((request: () => Promise<unknown>) => {
+    if (pending.current) return
+    pending.current = true
+    generation.current += 1
+    void request().finally(() => {
+      pending.current = false
     })
   }, [])
+
+  const check = useCallback(
+    (auto = false) => {
+      send(() => {
+        dispatch({ type: 'check', auto })
+        return api.webcamAction('check').catch((error: unknown) => {
+          dispatch({ type: 'server', check: { status: 'error', error: message(error), problem: '' } })
+        })
+      })
+    },
+    [send],
+  )
   // a camera that comes onto the bus is checked at once, so step 1 follows the cable
   const auto = autoCheck(state)
   useEffect(() => {
     if (auto) check(true)
   }, [auto, check])
   const turnDevice = () => {
-    dispatch({ type: 'deviceTurn' })
-    api.deviceAction('on').then(
-      (d) => {
-        dispatch({ type: 'device', ...d })
-      },
-      (error: unknown) => {
-        dispatch({ type: 'deviceFailed', error: message(error) })
-      },
-    )
+    send(() => {
+      dispatch({ type: 'deviceTurn' })
+      return api.deviceAction('on').then(
+        (d) => {
+          dispatch({ type: 'device', ...d })
+        },
+        (error: unknown) => {
+          dispatch({ type: 'deviceFailed', error: message(error) })
+        },
+      )
+    })
   }
   const turnMenubar = () => {
-    dispatch({ type: 'menubarTurn' })
-    api.deviceAction('menubar-on').then(
-      (d) => {
-        dispatch({ type: 'device', ...d })
-      },
-      (error: unknown) => {
-        dispatch({ type: 'menubarFailed', error: message(error) })
-      },
-    )
+    send(() => {
+      dispatch({ type: 'menubarTurn' })
+      return api.deviceAction('menubar-on').then(
+        (d) => {
+          dispatch({ type: 'device', ...d })
+        },
+        (error: unknown) => {
+          dispatch({ type: 'menubarFailed', error: message(error) })
+        },
+      )
+    })
   }
 
   const button = (label: string, onClick: () => void, disabled = false) => (
@@ -221,7 +240,7 @@ export function WebcamSetup({
         {view === 'approve' && (
           <>
             {button('Open System Settings', () => {
-              api.deviceAction('settings').catch(() => undefined)
+              send(() => api.deviceAction('settings').catch(() => undefined))
             })}
             <button
               type="button"

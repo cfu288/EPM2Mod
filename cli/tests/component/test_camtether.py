@@ -103,7 +103,61 @@ class Shoot(Base):
         self.assertTrue(self.camera.connected and self.camera.connected.closed)
 
 
+    def test_transport_drop_does_not_repeat_the_shutter(self) -> None:
+        with mock.patch.object(camrecipes, "take_photo", side_effect=UnavailableError("gone")) as take:
+            with self.assertRaisesRegex(camtether.CameraGone, "Check the card"):
+                tether(self.camera, self.dir, self.clock, shoot=1)
+        take.assert_called_once()
+
+    def test_quality_and_delayed_companion(self) -> None:
+        for quality, only, expected in (
+            ("jpeg", "both", ["JPG"]), ("raw", "both", ["ORF"]),
+            ("both", "jpeg", ["JPG"]), ("both", "raw", ["ORF"]),
+            ("both", "both", ["JPG", "ORF"]),
+        ):
+            with self.subTest(quality=quality, only=only):
+                folder = self.dir / (quality + only)
+                camera, clock = FakeCamera(OLD), Clock()
+                camera.unplugged = False  # type: ignore[attr-defined]
+
+                def publish(ext: str) -> None:
+                    camera.card["P1." + ext] = b"image"
+                    camera.free -= 5
+
+                def shoot(cam: camrecipes.Cam) -> None:
+                    publish(expected[0])
+                    if len(expected) == 2:
+                        clock.at.append((clock.now + 3, lambda: publish("ORF")))
+
+                with mock.patch.object(camrecipes, "picture_quality", return_value=quality), mock.patch.object(
+                    camrecipes, "take_photo", shoot
+                ):
+                    report = tether(camera, folder, clock, only=only, count=1, shoot=1)
+                self.assertEqual(report.completed, ["P1"])
+                self.assertEqual(report.shots[0]["files"], ["P1." + ext for ext in expected])
+                if len(expected) == 2:
+                    self.assertGreaterEqual(report.shots[0]["latency_s"], 3)
+
+
 class NameClash(Base):
+    def test_reject_paths_and_unsafe_names(self) -> None:
+        for name in ("../a.JPG", "/a.JPG", "a/b.JPG", "a..b.JPG", "a\x00.JPG", ""):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                camtether.save(self.dir, name, b"photo")
+
+    def test_staging_and_destination_symlinks_are_never_followed(self) -> None:
+        folder = self.dir / "Capture"
+        folder.mkdir()
+        target = self.dir / "original"
+        target.write_bytes(b"old")
+        stage = camtether.incoming(folder)
+        stage.mkdir()
+        for parent in (stage, folder):
+            (parent / "P.JPG").symlink_to(target)
+        self.assertEqual(camtether.save(folder, "P.JPG", b"new"), folder / "P-2.JPG")
+        self.assertEqual(target.read_bytes(), b"old")
+
+
     def test_another_file_of_that_name_is_kept(self) -> None:  # R3
         (self.dir / "P1010101.JPG").write_bytes(b"someone else's")
         tether(self.camera, self.dir, self.clock, shoot=1)
@@ -323,14 +377,15 @@ class Atomic(Base):
         folder = self.dir / "Capture"
         folder.mkdir()
         seen: list[list[str]] = []
-        real = Path.write_bytes
+        real = Path.hardlink_to
 
-        def spy(path: Path, data: bytes) -> int:
+        def spy(path: Path, source: str) -> None:
             seen.append(sorted(p.name for p in folder.iterdir()))  # what a watcher of the folder sees meanwhile
-            self.assertNotEqual(path.parent, folder)
-            return real(path, data)
+            self.assertNotEqual(Path(source).parent, folder)
+            self.assertEqual(Path(source).stat().st_size, 100)
+            real(path, source)
 
-        with mock.patch.object(Path, "write_bytes", spy):
+        with mock.patch.object(Path, "hardlink_to", spy):
             camtether.save(folder, "P1.JPG", b"a" * 100)
             camtether.save(folder, "P2.JPG", b"b" * 100)
         self.assertEqual(seen, [[], ["P1.JPG"]])

@@ -20,6 +20,7 @@ export const features: Feature[] = [
     summary: 'Film simulations such as Portra and Ektachrome replace the Olympus art filters.',
     steps: [
       'Install EPM2Mod with the installer. It writes the firmware and the film simulations to the SD card.',
+      'If EPM2Mod is already installed, select Film simulations → Next → Write to SD card to change just the look pack.',
       'MENU → SETUP → Custom Menu → J → Load Looks → Load.',
       'Press OK, select Picture Mode, and scroll right past Custom.',
     ],
@@ -193,6 +194,18 @@ export const features: Feature[] = [
       'Switch the camera off, plug its USB cable into the Mac, and switch it on. On the USB screen, choose MTP and press OK.',
       'Choose EPM2Mod E-PM2 as the camera in your video app. The webcam starts by itself, with EPM2Mod closed.',
     ],
-    screens: [],
+    screens: [{ src: 'ui/webcam-menu.png', alt: 'The menu bar preview with the webcam live' }],
+  },
+  {
+    id: 'tethered-shooting',
+    guide: 'guide/tethered-shooting',
+    name: 'Tethered shooting',
+    summary: 'Send photos over USB to a folder on your Mac so you can review them on a large screen as you shoot.',
+    steps: [
+      'With the webcam firmware installed, connect the camera to your Mac and select MTP on the USB screen.',
+      'Open EPM2Mod, select Tethered shooting and choose a folder.',
+      'Select Start. Press the shutter button or select Take a photo.',
+    ],
+    screens: [{ src: 'ui/tethered-shooting.png', alt: 'Tethered shooting with two photos received' }],
   },
 ]

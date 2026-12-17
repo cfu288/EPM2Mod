@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
-import type { TetherState } from './api'
+import { api, type TetherState } from './api'
 
 /** A fake `epm2mod serve` for the tether calls: the camera connects at the first poll after Start, a shot adds a
  * photo of two files. */
@@ -78,6 +78,23 @@ async function openTether(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('the tether page', () => {
+  it('ignores a second start while the first is pending', async () => {
+    server({ choose: '/path/to/Session/Capture' })
+    const user = userEvent.setup()
+    render(<App />)
+    await openTether(user)
+    await user.click(screen.getByRole('button', { name: 'Choose…' }))
+    const start = vi.spyOn(api, 'tetherStart').mockReturnValue(new Promise(() => undefined))
+    try {
+      const button = screen.getByRole('button', { name: 'Start' })
+      await user.dblClick(button)
+      expect(button).toBeDisabled()
+      expect(start).toHaveBeenCalledTimes(1)
+    } finally {
+      start.mockRestore()
+    }
+  })
+
   it('starts with no folder, connects, takes photos and stops', async () => {
     const { started } = server({ choose: '/path/to/Session/Capture' })
     const user = userEvent.setup()

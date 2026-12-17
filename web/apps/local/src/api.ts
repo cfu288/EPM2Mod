@@ -113,7 +113,14 @@ export interface DeviceServer {
   update?: boolean
 }
 
-const token = () => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''
+function token() {
+  const values = new URLSearchParams(window.location.hash.slice(1)).getAll('token')
+  const value = values[0] ?? ''
+  return values.length === 1 && /^[A-Za-z0-9_-]+$/.test(value) ? value : ''
+}
+
+// Share a pending read across polling timers and components. Never reuse a read after a write.
+const reads = new Map<string, Promise<unknown>>()
 
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
   const response = await fetch(path, {
@@ -128,7 +135,19 @@ async function call(path: string, init: RequestInit = {}): Promise<Response> {
 }
 
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
-  return (await (await call(path, init)).json()) as T
+  if (init?.method === 'POST') {
+    reads.clear()
+    return (await (await call(path, init)).json()) as T
+  }
+  const pending = reads.get(path)
+  if (pending) return pending as Promise<T>
+  const request = call(path, init).then((response) => response.json() as Promise<T>)
+  reads.set(path, request)
+  try {
+    return await request
+  } finally {
+    if (reads.get(path) === request) reads.delete(path)
+  }
 }
 
 export const api = {

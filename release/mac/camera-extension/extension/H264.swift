@@ -156,12 +156,19 @@ final class H264Decoder {
         let sets = [sps] + pps.keys.sorted().map { pps[$0]! }
         let bytes = sets.map { [UInt8]($0) }
         var made: CMFormatDescription?
-        let status = withExtendedLifetime(bytes) { () -> OSStatus in
-            let pointers = bytes.map { $0.withUnsafeBufferPointer { UnsafePointer($0.baseAddress!) } }
+        guard bytes.allSatisfy({ !$0.isEmpty }) else { return false }
+        // Each recursive call keeps the previous parameter set's buffer borrowed.
+        func create(_ pointers: [UnsafePointer<UInt8>]) -> OSStatus {
+            if pointers.count < bytes.count {
+                return bytes[pointers.count].withUnsafeBufferPointer { buffer in
+                    create(pointers + [buffer.baseAddress!])
+                }
+            }
             return CMVideoFormatDescriptionCreateFromH264ParameterSets(
                 allocator: kCFAllocatorDefault, parameterSetCount: sets.count, parameterSetPointers: pointers,
                 parameterSetSizes: sets.map(\.count), nalUnitHeaderLength: 4, formatDescriptionOut: &made)
         }
+        let status = create([])
         guard status == noErr, let made else {
             log("the stream's parameter sets were refused (\(status))")
             return false
