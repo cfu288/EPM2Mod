@@ -772,7 +772,7 @@ epm2mod look pack LIST --card /path/to/card
 
 ### epm2mod lut
 
-Fit a .cube LUT as a film simulation, and choose the fitter's settings (convert, tune).
+Fit a .cube LUT or a HaldCLUT .png as a film simulation, and choose the fitter's settings (convert, tune).
 
 ```
 epm2mod lut [-h] ACTION ...
@@ -790,10 +790,10 @@ epm2mod lut --help
 
 ### epm2mod lut convert
 
-Fit a .cube LUT as a film simulation, as the website does, and score it.
+Fit a .cube LUT or a HaldCLUT .png as a film simulation, as the website does, and score it.
 
 ```
-epm2mod lut convert [-h] [-o FILE] [--json] LUT
+epm2mod lut convert [-h] [-o FILE] [--finished-pictures] [--json] LUT
 ```
 
 - Output: the fit file, the score of each color group against its limit, and the warnings the website shows.
@@ -801,8 +801,9 @@ epm2mod lut convert [-h] [-o FILE] [--json] LUT
 
 | Argument | What | Default |
 |---|---|---|
-| `LUT` | a .cube LUT file |  |
+| `LUT` | a .cube LUT file or a HaldCLUT .png file |  |
 | `-o, --out FILE` | the fit file to write; default: the LUT's name with .npz |  |
+| `--finished-pictures` | fit a LUT that was refused for its input: you know it is made for finished pictures |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
 
 `--json` keys beside the keys of every document:
@@ -824,13 +825,14 @@ epm2mod lut convert [-h] [-o FILE] [--json] LUT
 - `fit_file`: the fit file written
 
 - Exit 1: a color group is over its limit or the website would show a note.
-- Exit 7: the file is not a .cube LUT, or it expects linear or log input.
+- Exit 7: the file is not a .cube LUT or a HaldCLUT, or it is made for log footage or a linear tone curve.
 
 Examples:
 
 ```sh
 epm2mod lut convert Look.cube
 epm2mod lut convert Look.cube --json
+epm2mod lut convert 'Kodak Portra 400 2.png'
 ```
 
 ### epm2mod lut tune

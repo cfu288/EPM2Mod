@@ -125,8 +125,52 @@ def gray_out(cube: Any, level: Any) -> Any:
 
 
 def for_finished_pictures(cube: Any) -> Any:
-    """Return whether the LUT is made for finished pictures (the page's cube forFinishedPictures)."""
-    return gray_out(cube, 0.5) < 0.6 and gray_out(cube, 0.1) > 0.02
+    """Return whether the LUT's grays are not those of a LUT for log footage (the page's cube forFinishedPictures)."""
+    return not (gray_out(cube, 0.1) <= 0.02 and gray_out(cube, 0.5) >= 0.65)
+
+
+#: The film simulations of github.com/abpy/FujifilmCameraProfiles (the page's cube FUJI_FILMS).
+FUJI_FILMS = (
+    "astia|bleach bypass|classic chrome|classic neg|eterna|nostalgic neg|pro neg hi|pro neg std|provia"
+    "|reala ace|velvia"
+)
+
+
+def made_for_linear(name: str, header: str) -> bool:
+    """Return whether a LUT is one of FujifilmCameraProfiles' LUTs for pictures with a linear tone curve, by its file
+    name or its header (the page's cube madeForLinear). Its "Provia to" files are for finished pictures.
+    """
+    if re.match(rf"^({FUJI_FILMS})_(srgb|displayp3)\.(cube|png)$", name, re.I):
+        return True
+    return "github.com/abpy/FujifilmCameraProfiles" in header and not re.match(
+        r"^provia to ", name, re.I
+    )
+
+
+#: What a HaldCLUT picture's size is (the page's cube HALD_SIZES).
+HALD_SIZES = "a HaldCLUT is square and 512, 1728 or another level cubed pixels wide"
+
+
+def parse_hald(width: int, height: int, pixels: Any, channels: int) -> Any:
+    """Return the 3-D table of a HaldCLUT picture (the page's cube parseHald).
+
+    A HaldCLUT of level L is a square picture L³ pixels wide that lists the L² × L² × L² table, red fastest, row by
+    row. ``pixels`` holds 8-bit values, ``channels`` per pixel; the first three are RGB.
+
+    Raises:
+        ValueError: if the picture is not square with a side of a level cubed, level 2 to 16.
+    """
+    level = round(width ** (1 / 3))
+    if width != height or level**3 != width or not 2 <= level <= 16:
+        raise ValueError(f"{width} × {height} pixels; {HALD_SIZES}")
+    rgb = np.asarray(pixels, float).reshape(-1, channels)[:, :3]
+    data = (rgb.reshape(-1) / 255).astype(np.float32).astype(float)
+    return None, {
+        "size": level * level,
+        "data": data,
+        "min": [0.0] * 3,
+        "max": [1.0] * 3,
+    }
 
 
 # Fujifilm's F-Log2 C Data Sheet Ver.1.0 (2024-11-21), sections 2-3 and 3 (fujifilm-x.com, Support, Download,
@@ -214,14 +258,20 @@ def to_srgb_input(cube: Any, curve: Any, title: Any = "LUT") -> Any:
     return "\n".join(rows) + "\n"
 
 
-def read_lut(name: Any, text: Any) -> Any:
-    """the page's cube readLut: a LUT for F-Log2 or F-Log2C footage (by its name and shape) is converted to sRGB input."""
-    cube = parse_cube(text)
+def read_table(name: Any, cube: Any) -> Any:
+    """the page's cube readTable: a LUT for F-Log2 or F-Log2C footage (by its name and shape) is converted to sRGB
+    input; return the LUT, the converted .cube text or None, and the curve or None."""
     curve = log_curve_of(name)
     if not curve or for_finished_pictures(cube) or not fits_flog2(cube):
-        return cube, text, None
+        return cube, None, None
     converted = to_srgb_input(cube, curve)
     return parse_cube(converted), converted, curve
+
+
+def read_lut(name: Any, text: Any) -> Any:
+    """the page's cube readLut: read_table of a .cube text; the text is the converted one, if converted."""
+    cube, converted, curve = read_table(name, parse_cube(text))
+    return cube, converted or text, curve
 
 
 # ---- the page's dmath: elementary functions from +, -, *, /, sqrt and floor, the same bits in both languages ----

@@ -1,7 +1,7 @@
 // The fit runs here, off the page's thread: it takes tens of seconds.
 import data from '../../../../../../data/films/lut-model.json'
 import { srgbToLab } from './color'
-import { applyCube, parseCube } from './cube'
+import { applyCube, type Cube } from './cube'
 import { fitLut } from './fit'
 import { makeModel, type ModelData } from './model'
 import { membersOf, ROW_GROUPS } from './groups'
@@ -12,7 +12,7 @@ import type { FitReply, FitRequest } from './index'
 const model = data as ModelData
 
 /** The example colours of each row group: in the LUT's colour and in the model's colour of the camera, 8-bit RGB. */
-function swatchesOf(cube: ReturnType<typeof parseCube>, predicted: Float64Array) {
+function swatchesOf(cube: Cube, predicted: Float64Array) {
   const { jpg, kind } = model.patches
   const rgb = new Float64Array(jpg.length)
   const lab = new Float64Array(jpg.length)
@@ -59,12 +59,11 @@ function shadowShift(predicted: Float64Array): number {
 }
 
 self.onmessage = (event: MessageEvent<FitRequest>) => {
-  const { cube: text, firmware } = event.data
+  const { cube, firmware } = event.data
   const post = (reply: FitReply) => {
     self.postMessage(reply)
   }
   try {
-    const cube = parseCube(text)
     const t0 = performance.now()
     const fit = fitLut(makeModel(model, firmware), model, (r, g, b) => applyCube(cube, r, g, b), {
       onProgress: (stage, nfev) => {
