@@ -65,5 +65,14 @@
   "PRE": "The script starts from live view.",
   "PMFMODES": "Preset MF pressed while already in MF, and in movie mode, is handled cleanly.",
   "MISSING": "Load Looks with no look pack on the card reports that there is no file."
+ },
+ "rawtherapee-films-1": {
+  "PRE": "The script starts from live view, and the develop's settings read back.",
+  "LOOK": "Load Looks puts the twelve RawTherapee film simulations in the ART menu.",
+  "DEV": "Each RAW develops in Natural and the twelve RawTherapee film simulations: 13 JPEGs, with WB Auto, Keep Warm Color Off and image quality LF."
+ },
+ "rawtherapee-films-2": {
+  "PRE": "The script starts from live view, and the develop's settings read back.",
+  "DEV": "Each RAW develops in Natural and the twelve RawTherapee film simulations: 13 JPEGs, with WB Auto, Keep Warm Color Off and image quality LF."
  }
 }

@@ -89,6 +89,8 @@ RUN_KEYS = {
     "regression-lss": "lss",
     "stress-1": "stress1",
     "stress-2": "stress2",
+    "rawtherapee-films-1": "rt1",
+    "rawtherapee-films-2": "rt2",
 }
 
 
@@ -1374,6 +1376,15 @@ BUDGETS = {
         shutter=0,
         # 4.78 min (e2e run 2 part 5) is the most of its runs (part 6, sealed, 4.76), plus 20 %
         live_view_min=6,
+    ),
+    # camera task 042: 5 RAW Data Edit developments a part, about 1 min each, and 0.4 s per LEFT in Sel. Image
+    "rawtherapee-films-1": Budget(
+        "develops five RAWs in the RawTherapee film simulations for their camera check and the site photos",
+        live_view_min=10,
+    ),
+    "rawtherapee-films-2": Budget(
+        "develops five RAWs in the RawTherapee film simulations for the site photos",
+        live_view_min=12,
     ),
     "soak": Budget(
         "proves the webcam runs past the table wraps until the heat is flat",

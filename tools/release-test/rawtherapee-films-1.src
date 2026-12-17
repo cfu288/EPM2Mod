@@ -1,0 +1,167 @@
+# rawtherapee-films-1.src: part 1 of 2 of the develop of ten RAWs in the twelve RawTherapee film simulations,
+# for their camera check and the Films page photos (camera task 042, experiments/2026-12-17-rawtherapee-develop/NOTES.md).
+# Before part 1, one Storage visit puts the look pack EPM2LOOK.BIN and the ten RAWs on the card, named LUTC9859.ORF
+# down to LUTC9850.ORF as the last pictures of the last picture folder; the 130 JPEGs take the numbers up to 9989 in
+# that folder (from LUTC9999, camera run 042 opened a new folder). Part 1 loads the look pack. Each part sets the
+# develop's settings (Natural, WB Auto with Keep Warm Color Off, image quality LF, ART BKT's 12 rows On) and develops
+# its RAWs with RAW Data Edit, ART BKT, newest first: Sel. Image opens on the card's last picture, so the RAW of
+# develop K (from 0) is 14 × K pictures before it (K RAWs, and 13 JPEGs each). Two parts, as one would not end within
+# the emulator check's 600 s. The cable runner writes back every setting a part writes.
+test     rawtherapee-films-1
+build    webcam-7-pin-hole-wb
+criteria PRE LOOK DEV
+changes  settings
+pace     0.6
+
+step "The start: live view; the develop's settings"
+  expect state == 0x5100 [PRE]
+  set 10 2
+  set 429 0
+  set 9 0
+  set 111 2
+  set 363 0
+  set 406 0
+  set 414 1
+  set 415 1
+  set 416 1
+  set 417 1
+  set 418 1
+  set 419 1
+  set 420 1
+  set 421 1
+  set 422 1
+  set 423 1
+  set 424 1
+  set 469 1
+  set 527 0
+  expect get 429 == 0 [PRE]
+  expect get 10 == 2 [PRE]
+
+step "LOOK: Load Looks with the twelve RawTherapee film simulations"
+  set 449 0 current
+  key MENU MENU
+  wait 8
+  expect get 449 == 1 [LOOK]
+
+step "DEV 1: the RAW 0 pictures before the last, RAW Data Edit, ART BKT, Yes, then No"
+  key MENU RIGHT OK DOWN DOWN RIGHT DOWN DOWN OK
+  wait 0.5
+  key OK
+  wait 1.5
+  key OK
+  wait 1.5
+  key OK
+  wait 1.5
+  key DOWN DOWN DOWN OK
+  wait 1.5
+  key OK
+  wait 42
+  expect event iso_frame_tone flags.from_raw == 1 count >= 13 [DEV] camera
+  key DOWN OK
+  wait 2
+  down HALF
+  up HALF
+  wait 2
+  expect state == 0x5100 [DEV]
+
+step "DEV 2: the RAW 14 pictures before the last, RAW Data Edit, ART BKT, Yes, then No"
+  key MENU RIGHT OK DOWN DOWN RIGHT DOWN DOWN OK
+  wait 0.5
+  key OK
+  wait 1.5
+  pace 0.4
+  key LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT
+  pace 0.6
+  key OK
+  wait 1.5
+  key OK
+  wait 1.5
+  key DOWN DOWN DOWN OK
+  wait 1.5
+  key OK
+  wait 42
+  expect event iso_frame_tone flags.from_raw == 1 count >= 13 [DEV] camera
+  key DOWN OK
+  wait 2
+  down HALF
+  up HALF
+  wait 2
+  expect state == 0x5100 [DEV]
+
+step "DEV 3: the RAW 28 pictures before the last, RAW Data Edit, ART BKT, Yes, then No"
+  key MENU RIGHT OK DOWN DOWN RIGHT DOWN DOWN OK
+  wait 0.5
+  key OK
+  wait 1.5
+  pace 0.4
+  key LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT
+  key LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT
+  pace 0.6
+  key OK
+  wait 1.5
+  key OK
+  wait 1.5
+  key DOWN DOWN DOWN OK
+  wait 1.5
+  key OK
+  wait 42
+  expect event iso_frame_tone flags.from_raw == 1 count >= 13 [DEV] camera
+  key DOWN OK
+  wait 2
+  down HALF
+  up HALF
+  wait 2
+  expect state == 0x5100 [DEV]
+
+step "DEV 4: the RAW 42 pictures before the last, RAW Data Edit, ART BKT, Yes, then No"
+  key MENU RIGHT OK DOWN DOWN RIGHT DOWN DOWN OK
+  wait 0.5
+  key OK
+  wait 1.5
+  pace 0.4
+  key LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT
+  key LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT
+  key LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT
+  pace 0.6
+  key OK
+  wait 1.5
+  key OK
+  wait 1.5
+  key DOWN DOWN DOWN OK
+  wait 1.5
+  key OK
+  wait 42
+  expect event iso_frame_tone flags.from_raw == 1 count >= 13 [DEV] camera
+  key DOWN OK
+  wait 2
+  down HALF
+  up HALF
+  wait 2
+  expect state == 0x5100 [DEV]
+
+step "DEV 5: the RAW 56 pictures before the last, RAW Data Edit, ART BKT, Yes, then No"
+  key MENU RIGHT OK DOWN DOWN RIGHT DOWN DOWN OK
+  wait 0.5
+  key OK
+  wait 1.5
+  pace 0.4
+  key LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT
+  key LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT
+  key LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT
+  key LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT
+  pace 0.6
+  key OK
+  wait 1.5
+  key OK
+  wait 1.5
+  key DOWN DOWN DOWN OK
+  wait 1.5
+  key OK
+  wait 42
+  expect event iso_frame_tone flags.from_raw == 1 count >= 13 [DEV] camera
+  key DOWN OK
+  wait 2
+  down HALF
+  up HALF
+  wait 2
+  expect state == 0x5100 [DEV]
