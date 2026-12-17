@@ -26,7 +26,7 @@ Owner decisions (2026-12-17): the header's single "Switch to …" button implied
 - **No read while the camera is busy:** a webcam session, the webcam check, or a tether run holds the camera. An active webcam session or tether run already proves the build is supported; the check is waited out.
 - **`GET /api/tether`** adds a `supported` field: true when a run is active, a webcam session is running, or the label read on this plug-in is in the set. The page polls it every 3 s, except in the webcam setup, so the read never overlaps the webcam check.
 - **The menu** is a button on the left of the header (☰, labeled "Menu"), shown in every tool and hidden on the chooser. It lists the tools as radio items (with the current tool checked), followed by Help (the current tool's guide, opened in a new tab) and Start over. It follows the WAI-ARIA menu button pattern: arrow keys move through items, and Escape closes the menu and returns focus to the button.
-- **Locked while writing:** the other tools and Start over are disabled, and the first line of the menu reads "Writing, please wait. The other tools open when it is done." The Menu button itself stays enabled so the user can read the reason.
+- **Locked while writing:** the other tools and Start over are disabled, and the first line of the menu reads "Writing, please wait. You can change tools when it is done." The Menu button itself stays enabled so the user can read the reason, and the header's right side says "Writing, please wait" without opening the menu.
 - **Start over** returns to the chooser and resets the installer's steps. An active tether run continues on the server; reopening Tethered shooting shows it again.
 - **Tethered shooting stays listed** while it is the current tool or a run is active, so unplugging the cable (T4) does not close the tool under the user.
 - **Where there is no webcam** (outside the Mac app), the app still opens directly to the installer with no chooser; the menu then contains only the firmware tool and Help, without Start over.
@@ -56,7 +56,7 @@ All checks are deterministic across the reducer (`mode.test.ts`), page (`App.tes
 - K2 (N2). In every tool, the first control in the header is the "Menu" button with `aria-haspopup="menu"`. It opens a `menu` containing one `menuitemradio` per listed tool (with the current one set to `aria-checked="true"`), followed by "Help" and "Start over". Pressing Escape closes the menu and returns focus to the button.
 - K3 (N2, N7). Selecting a tool from the menu displays it, moves focus to its `h1`, and updates both the header and the tab title to match.
 - K4 (N3). Navigating from "Choose what to install" in the firmware tool to the webcam tool and back shows the same step.
-- K5 (N4). While a firmware job is writing, the other tools and Start over have `aria-disabled`, the menu displays "Writing, please wait", and the reducer ignores open and start over.
+- K5 (N4). While a firmware job is writing, the other tools and Start over have `aria-disabled`, the menu and the header display "Writing, please wait", and the reducer ignores open and start over.
 - K6 (N5). Choosing Start over returns to the chooser and resets the firmware tool's installer to its first step.
 - K7 (N6). Help links to the current tool's guide: docs/user/install.md, docs/guide/webcam.md, or docs/reference/cli.md (`epm2mod camera tether`).
 - K8 (T1, T2). The "Tethered shooting" card and menu item appear only while `GET /api/tether` returns `supported: true` or while it is the current tool; changes appear within 3 s outside the webcam setup.
@@ -77,3 +77,17 @@ Not taken: a lock timeout (3): the lock follows the job, which ends in done or a
 explanation for cameras without tethering (4): the owner chose to show it only with such a camera; Help targets are
 the public GitHub pages, which open in the browser (6); the tether screens are unchanged, the disconnected state
 included (7). Announcements for cards that appear (9) and the remaining minors are left for the UX review.
+
+## 6. UX review (blind reviewer, novice persona, tasks T1 to T6, every state at 1280 and 390 px)
+
+Round 1: three majors. Taken: the reason for the lock showed only inside the menu; the header now says "Writing,
+please wait" too, and the menu's line reads "You can change tools when it is done.". Not taken: the install screen's
+single step (test data of the e2e fake job), and Help in two places in the webcam setup (its own link on its screens,
+unchanged by this work, and the menu's Help, which is in every tool). Minors left for the owner: the header's tool
+name is short ("Firmware") where the menu says "Install or update firmware", and is light gray; no hint of tethered
+shooting for a camera without it (the owner's decision).
+
+Round 2 (a new reviewer): no blocker or major; every task succeeds. Minors left for the owner: the header's tool name
+(light gray, shorter than the menu's), "Start over" beside the webcam setup's "Back to the start", the lock's reason
+says when and not why, and "Writing, please wait" wraps under the header at 390 px. The others are screens this work
+does not change (the IBIS option, the step line, the connect steps, the tether intro).

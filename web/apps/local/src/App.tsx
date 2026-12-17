@@ -929,6 +929,7 @@ export default function App() {
   return (
     <PageFrame
       subtitle={name}
+      actions={mode.locked === 'busy' && <span className="text-ink-soft text-sm">Writing, please wait</span>}
       menu={
         tool &&
         hasMenu(mode) && (

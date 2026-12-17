@@ -93,7 +93,7 @@ export function AppMenu(props: {
         >
           {disabled && (
             <p role="none" className="text-ink-soft px-3 py-2 text-sm">
-              Writing, please wait. The other tools open when it is done.
+              Writing, please wait. You can change tools when it is done.
             </p>
           )}
           {props.tools.map((tool) => {

@@ -208,13 +208,16 @@ for (const width of [1280, 390]) {
       await page.getByRole('button', { name: 'Next' }).click()
       await page.getByRole('radio', { name: /Olympus original/ }).check()
       await page.getByRole('button', { name: 'Next' }).click()
+      await expect(page.locator('header')).toContainText('Writing, please wait')
+      await common(page)
+      await shot(page, `${String(width)}-06a-firmware-writing`)
       await page.getByRole('button', { name: 'Menu' }).click()
       await expect(page.getByRole('menuitemradio', { name: 'Set up the webcam' })).toHaveAttribute(
         'aria-disabled',
         'true',
       )
       await expect(page.getByRole('menuitem', { name: 'Start over' })).toHaveAttribute('aria-disabled', 'true')
-      await expect(page.getByText('Writing, please wait')).toBeVisible()
+      await expect(page.getByRole('menu')).toContainText('Writing, please wait')
       await common(page)
       await shot(page, `${String(width)}-06-firmware-writing-locked`)
     })
