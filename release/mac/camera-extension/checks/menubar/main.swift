@@ -121,12 +121,17 @@ let folder = FileManager.default.temporaryDirectory.appendingPathComponent("menu
 try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 let pidFile = folder.appendingPathComponent("server.pid")
 try! "\(getpid())\n".write(to: pidFile, atomically: true, encoding: .utf8)
-check(Server.find(in: folder) == .starting, "a launch with no address yet is starting")
+// launchd (pid 1) is alive and is not launch.sh: a pid reused after a server that ended without its trap
+try! "1\n".write(to: pidFile, atomically: true, encoding: .utf8)
+check(Server.find(in: folder) == .none, "F15: a live pid that does not run launch.sh is no server")
+try! "\(getpid())\n".write(to: pidFile, atomically: true, encoding: .utf8)
+let anyPid: (Int32) -> Bool = { _ in true }
+check(Server.find(in: folder, isLaunch: anyPid) == .starting, "a launch with no address yet is starting")
 try! "Downloading uv\nEPM2Mod is open in your browser: http://127.0.0.1:51234/#token=abc_-9\n".write(
     to: folder.appendingPathComponent("start.log"), atomically: true, encoding: .utf8)
-check(Server.find(in: folder) == .running(port: 51234, token: "abc_-9"), "the address and token from start.log")
+check(Server.find(in: folder, isLaunch: anyPid) == .running(port: 51234, token: "abc_-9"), "the address and token from start.log")
 try! "999999\n".write(to: pidFile, atomically: true, encoding: .utf8)
-check(Server.find(in: folder) == .none, "a pid that has ended is no server")
+check(Server.find(in: folder, isLaunch: anyPid) == .none, "a pid that has ended is no server")
 try! FileManager.default.removeItem(at: pidFile)
 try! FileManager.default.removeItem(at: folder.appendingPathComponent("start.log"))
 
@@ -213,6 +218,45 @@ cameraThere = true
 check(spin(3) { webcam.menu.status == "Stopped" && startEnabled(webcam.menu) },
     "menu: the camera comes back: Stopped, Start enabled (\(webcam.menu.status))")
 check(record("launches").hasSuffix("--background --width 640 --mirror\n"), "M2: the next start takes the new size and the mirror (\(record("launches").trimmingCharacters(in: .newlines)))")
+
+// F9: Stop while the server is on its way: the start that was waiting is not sent
+let starts = record("calls").components(separatedBy: "POST start").count
+webcam.start()
+webcam.stop()
+check(spin(15) { running() }, "F9: the server started for the Start comes up")
+spin(2)
+check(record("calls").components(separatedBy: "POST start").count == starts, "F9: a Stop while it starts cancels the start")
+webcam.stop()
+check(spin(10) { !running() }, "F9: the server ends")
+
+// F5: a no-camera error holds the next start; the camera's return clears the hold, so a video app still open starts it
+cameraThere = false
+try! "no Olympus camera in USB mode MTP: connect it, switch it on and choose MTP".write(
+    to: folder.appendingPathComponent("start-error"), atomically: true, encoding: .utf8)
+let launched = webcam.launches
+webcam.start()
+check(spin(15) { webcam.menu.status == noCamera && running() }, "F5: the start fails with no camera (\(webcam.menu.status))")
+try! FileManager.default.removeItem(at: folder.appendingPathComponent("start-error"))
+webcam.stop()
+check(spin(10) { !running() } && webcam.held, "F5: the server ends, and the start is held")
+cameraThere = true
+check(spin(3) { !webcam.held }, "F5: the camera comes back: the hold is cleared")
+knock("EPM2Mod camera extension")
+check(spin(5) { webcam.launches == launched + 2 }, "F5: a video app still open starts it again at once")
+check(spin(15) { running() }, "F5: that server comes up")
+webcam.stop()
+check(spin(10) { !running() }, "F5: and ends")
+
+// F10: a launch script that fails: the menu says so at once
+let failing = folder.appendingPathComponent("failing-launch.sh")
+try! "exit 1\n".write(to: failing, atomically: true, encoding: .utf8)
+let other = folder.appendingPathComponent("other")
+try! FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+let broken = Webcam(folder: other, launchScript: failing, width: 1280, port: port + 1, usb: { true })
+broken.run()
+broken.start()
+check(spin(5) { broken.menu.status == "Unable to start the webcam" && !broken.menu.running },
+    "F10: a failed launch shows Unable to start the webcam (\(broken.menu.status))")
 
 try? FileManager.default.removeItem(at: folder)
 print(failures == 0 ? "every check passed" : "\(failures) check(s) failed")

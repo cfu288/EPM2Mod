@@ -8,6 +8,7 @@
 //   EPM2Mod menubar off      quit it and take it out of the login items, stop the server it started, and
 //                            wait until port 8484 is free
 //   EPM2Mod menubar status   print on, off or approval (the user turned it off under Login Items)
+//   EPM2Mod menubar running  print yes when the menu bar app runs, else no
 //   EPM2Mod menubar login on|off   only add it to the login items or take it out (its Start at Login); it keeps running
 // Exit 0: done; 1: macOS refused (the line says why); 2: usage; 3: no answer in 10 minutes.
 import AppKit
@@ -43,7 +44,7 @@ final class Delegate: NSObject, OSSystemExtensionRequestDelegate {
 
 let menubarID = "io.github.cfu288.epm2mod.menubar"
 
-/// `EPM2Mod menubar on|off|status|login on|off`; macOS 13 or later, as the camera.
+/// `EPM2Mod menubar on|off|status|running|login on|off`; macOS 13 or later, as the camera.
 func menubar(_ action: String?, _ value: String? = nil) -> Int32 {
     guard #available(macOS 13, *) else {
         print("failed: the menu bar app needs macOS 13 or later")
@@ -83,6 +84,9 @@ func menubar(_ action: String?, _ value: String? = nil) -> Int32 {
         default: print("off")
         }
         return 0
+    case "running":
+        print(NSRunningApplication.runningApplications(withBundleIdentifier: menubarID).isEmpty ? "no" : "yes")
+        return 0
     case "on":
         do {
             try service.register()
@@ -106,7 +110,7 @@ func menubar(_ action: String?, _ value: String? = nil) -> Int32 {
         }
         return stopMenubarServer()
     default:
-        print("usage: EPM2Mod menubar on|off|status|login on|off")
+        print("usage: EPM2Mod menubar on|off|status|running|login on|off")
         return 2
     }
 }

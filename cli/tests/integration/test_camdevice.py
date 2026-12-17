@@ -4,6 +4,7 @@ webcam design note, checks W29 to W32)."""
 from __future__ import annotations
 
 import json
+import plistlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -31,6 +32,15 @@ ON = (
 )
 OURS = ON.splitlines()[-1] + "\n"
 WAITING = ON.replace(OURS, OURS.replace("*\t*", "\t").replace("[activated enabled]", "[activated waiting for user]"))
+#: The same listing with the extension of an earlier build of the app enabled (the owner's Mac, 2026-12-17).
+EARLIER_LINE = OURS.replace("20261213.1858/20261213.1858", "2026.12.16/49948065746")
+EARLIER = ON.replace(OURS, EARLIER_LINE)
+#: The new build's extension enabled, the earlier one going at the next restart.
+REPLACED = ON.replace(
+    OURS,
+    EARLIER_LINE.replace("*\t*", "\t").replace("[activated enabled]", "[terminated waiting to uninstall on reboot]")
+    + OURS.replace("20261213.1858/20261213.1858", "2026.12.17/49978183930"),
+)
 OLD = ON.replace(OURS, OURS.replace("*\t*", "\t").replace("[activated enabled]", "[terminated waiting to uninstall on reboot]"))
 
 
@@ -61,6 +71,8 @@ class Fixture:
         #: The program's runs to their end (``menubar ...``) and what ``menubar status`` prints.
         self.ran: list[list[str]] = []
         self.menubar = "off"
+        #: The menu bar app runs (``menubar running``).
+        self.running = False
         self.now = 0.0
         app = folder / "EPM2Mod.app"
         (app / "Contents" / "MacOS").mkdir(parents=True)
@@ -76,8 +88,20 @@ class Fixture:
         self.ran.append(args[1:])
         if args[1:] == ["menubar", "status"]:
             return self.menubar + "\n"
+        if args[1:] == ["menubar", "running"]:
+            return "yes\n" if self.running else "no\n"
         self.menubar = "on" if args[1:] == ["menubar", "on"] else "off"
+        self.running = self.menubar == "on"
         return ""
+
+    def bundle(self, build: str) -> None:
+        """Put a camera extension of bundle version ``build`` into the app."""
+        info = (
+            self.device.app  # type: ignore[operator]
+            / f"Contents/Library/SystemExtensions/{ID}.systemextension/Contents"
+        )
+        info.mkdir(parents=True)
+        (info / "Info.plist").write_bytes(plistlib.dumps({"CFBundleVersion": build}))
 
     def _spawn(self, args: list[str]) -> Process:
         self.spawned.append(Process(args))
@@ -106,6 +130,13 @@ class ParseList(unittest.TestCase):
     def test_most_active_line_counts(self) -> None:
         """An old version waiting to be removed beside the new one: the new one's state."""
         self.assertEqual(D.parse_list(OLD + OURS), "on")
+
+    def test_another_build(self) -> None:
+        """With this app's build given: only another build enabled is update; this build enabled is on."""
+        self.assertEqual(D.parse_list(EARLIER, "49978183930"), "update")
+        self.assertEqual(D.parse_list(REPLACED, "49978183930"), "on")
+        self.assertEqual(D.parse_list(EARLIER, "49948065746"), "on")
+        self.assertEqual(D.parse_list(OLD, "20261213.1858"), "off")
 
     def test_other_extensions_are_ignored(self) -> None:
         """Another app's camera extension does not switch ours on."""
@@ -179,6 +210,15 @@ class Device(unittest.TestCase):
         f.turn(True)
         self.assertEqual(f.status(), "turning-on")
 
+    def test_restart_to_finish(self) -> None:
+        """F17: macOS finishes the request at the next start: restart, until the listing shows it done."""
+        f = self.f
+        f.turn(True)
+        f.spawned[0].end(0, "done; restart the Mac to finish\n")
+        self.assertEqual(f.status(), "restart")
+        f.listing = ON
+        self.assertEqual(f.status(), "on")
+
     def test_no_answer_in_10_minutes_is_not_an_error(self) -> None:
         """The program gives up waiting (exit 3) while the approval is still open: waiting, from the listing."""
         f = self.f
@@ -229,6 +269,53 @@ class Device(unittest.TestCase):
             f.device.menubar_status()
         self.assertEqual(f.ran.count(["menubar", "status"]), 1)
 
+    def test_menubar_stopped(self) -> None:
+        """A login item that is not running is stopped; running without the login item (Start at Login off) is on."""
+        f = self.f
+        f.menubar = "on"
+        with f.patch:
+            self.assertEqual(f.device.menubar_status(), "stopped")
+            f.menubar, f.running, f.now = "off", True, f.now + D.CACHE + 1
+            self.assertEqual(f.device.menubar_status(), "on")
+
+    def test_launch_replaces_another_build(self) -> None:
+        """The app opens with the webcam set up and an earlier build's extension enabled: update, then this
+        build's activation request goes by itself, and the state is on once macOS lists this build."""
+        f = self.f
+        f.bundle("49978183930")
+        f.listing, f.menubar, f.running = EARLIER, "on", True
+        self.assertEqual(f.status(), "update")
+        with f.patch:
+            f.device.launch()
+        self.assertEqual(f.spawned[0].args[1:], ["camera", "activate"])
+        self.assertEqual(f.status(), "updating")
+        with f.patch:
+            self.assertTrue(f.device.state()["update"])
+        f.listing = REPLACED
+        f.spawned[0].end(0, "replacing version 49948065746 with 49978183930\ndone\n")
+        self.assertEqual(f.status(), "on")
+
+    def test_launch_starts_a_stopped_menubar_app(self) -> None:
+        """The app opens with the webcam set up and the menu bar app not running: it starts; the extension of
+        this build is left alone."""
+        f = self.f
+        f.bundle("20261213.1858")
+        f.listing, f.menubar = ON, "on"
+        with f.patch:
+            f.device.launch()
+            self.assertEqual(f.device.state()["menubar"], "on")
+        self.assertIn(["menubar", "on"], f.ran)
+        self.assertEqual(f.spawned, [])
+
+    def test_launch_does_nothing_before_the_setup(self) -> None:
+        """Not set up (no login item): the app's start changes nothing, also with an earlier build enabled."""
+        f = self.f
+        f.bundle("49978183930")
+        f.listing = EARLIER
+        with f.patch:
+            f.device.launch()
+        self.assertEqual((f.spawned, [r for r in f.ran if r != ["menubar", "status"] and r != ["menubar", "running"]]), ([], []))
+
     def test_no_sudo(self) -> None:
         """W1: the switch never asks for admin rights."""
         self.assertNotIn("sudo", Path(D.__file__).read_text())
@@ -252,7 +339,7 @@ class Server(unittest.TestCase):
         """GET gives the state with the macOS version; POST on starts the request (202)."""
         with self.f.patch:
             state = json.loads(self.server.request("GET", "/api/camera-device")[1])
-            self.assertEqual(state, {"status": "off", "error": "", "macos": 15, "menubar": "off"})
+            self.assertEqual(state, {"status": "off", "error": "", "update": False, "macos": 15, "menubar": "off"})
             status, body = self.server.request("POST", "/api/camera-device", {"action": "on"})
         self.assertEqual(status, 202)
         self.assertEqual(json.loads(body)["status"], "turning-on")

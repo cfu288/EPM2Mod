@@ -19,7 +19,18 @@ import {
   useLooks,
   type Looks,
 } from '@epm2mod/ui'
-import { api, type ArtSlot, type Build, type Card, type Firmware, type Job } from './api'
+import {
+  api,
+  type ArtSlot,
+  type Build,
+  type Card,
+  type DeviceServer,
+  type Firmware,
+  type Job,
+  type WebcamServer,
+} from './api'
+import { canWrite, firmwareLine, initialLooks, LOOKS_STEPS, reduceLooks, writing as looksWriting } from './looksFlow'
+import type { LooksAction, LooksState } from './looksFlow'
 import { FLOWS, initial, labels, noStabilizer, onTimeline, reduce, startReady, type Action, type State } from './flow'
 import { AppMenu } from './AppMenu'
 import {
@@ -37,7 +48,7 @@ import {
 import { Choice, primary, secondary, Step } from './parts'
 import { TetherPage } from './Tether'
 import { Timeline } from './Timeline'
-import { deviceProblem, setUp } from './setupFlow'
+import { deviceProblem, installed, webcamCardState } from './setupFlow'
 import { running as tetherRunning } from './tetherFlow'
 import { HELP as WEBCAM_HELP, WebcamSetup } from './WebcamSetup'
 
@@ -49,6 +60,7 @@ const HELP = `${REPO}/blob/main/docs/user/install.md`
 const TOOL_HELP: Record<Tool, string> = {
   firmware: HELP,
   webcam: WEBCAM_HELP,
+  looks: `${REPO}/blob/main/docs/guide/film-looks.md`,
   tether: `${REPO}/blob/main/docs/guide/tethered-shooting.md`,
 }
 
@@ -146,14 +158,20 @@ function StartStep(props: {
   onCard: (card: string) => void
   onNext: () => void
   ready: boolean
+  /** The next button's label; default Next. */
+  next?: string
+  onBack?: () => void
 }) {
   return (
     <Step
       title="Where to put the files"
       actions={
-        <button type="button" disabled={!props.ready} onClick={props.onNext} className={primary}>
-          Next
-        </button>
+        <>
+          {props.onBack && <BackButton onClick={props.onBack} />}
+          <button type="button" disabled={!props.ready} onClick={props.onNext} className={primary}>
+            {props.next ?? 'Next'}
+          </button>
+        </>
       }
     >
       <div className="space-y-3">
@@ -469,10 +487,13 @@ function InstallStep(props: {
   job: Job
   noStabilizer: boolean
   onZip: () => void
-  onRestart: () => void
+  /** Home, beside the last button; none when the last button goes home itself. */
+  onRestart?: () => void
   onFinish: () => void
   /** Opened from the webcam's firmware screen: the last button leads back to it instead of closing the app. */
   onBackToWebcam?: () => void
+  /** The last button's label; default Close the installer. */
+  finishLabel?: string
 }) {
   const { job } = props
   const zip = job.card === null
@@ -492,16 +513,18 @@ function InstallStep(props: {
       title={films ? 'Load on the camera' : 'Install on the camera'}
       actions={
         <>
-          <button type="button" onClick={props.onRestart} className={secondary}>
-            Start over
-          </button>
+          {props.onRestart && (
+            <button type="button" onClick={props.onRestart} className={secondary}>
+              Home
+            </button>
+          )}
           {props.onBackToWebcam ? (
             <button type="button" onClick={props.onBackToWebcam} className={primary}>
               Back to the webcam setup
             </button>
           ) : (
             <button type="button" onClick={props.onFinish} className={primary}>
-              Close the installer
+              {props.finishLabel ?? 'Close the installer'}
             </button>
           )}
         </>
@@ -557,6 +580,8 @@ function Installer(props: {
   state: State
   dispatch: (action: Action) => void
   onLock: (why: '' | 'busy') => void
+  /** Home also goes back to the first screen, where there is one. */
+  onHome?: () => void
   onBackToWebcam?: () => void
 }) {
   const looks = useLooks(presetSlots)
@@ -569,6 +594,15 @@ function Installer(props: {
   useEffect(() => {
     onLock(running ? 'busy' : '')
   }, [onLock, running])
+  // a page opened (or reloaded) while the server writes shows that job
+  useEffect(() => {
+    api.job().then(
+      (current) => {
+        if (current) dispatch({ type: 'resume', job: current })
+      },
+      () => undefined,
+    )
+  }, [dispatch])
   const flow = FLOWS[firmware]
   const fail = (error: unknown) => {
     dispatch({ type: 'problem', problem: message(error) })
@@ -742,6 +776,7 @@ function Installer(props: {
           }}
           onRestart={() => {
             dispatch({ type: 'restart' })
+            props.onHome?.()
           }}
           onBackToWebcam={props.onBackToWebcam}
         />
@@ -750,28 +785,194 @@ function Installer(props: {
   )
 }
 
-/** What the first screen needs: whether the webcam can be set up here, and whether it is. */
-async function probe(): Promise<{ webcamHere: boolean; suggest: Suggest }> {
-  const webcam = await api.webcam().catch(() => null)
-  if (webcam === null || webcam.status === 'unavailable') return { webcamHere: false, suggest: '' }
-  const device = await api.device().catch(() => null)
-  return { webcamHere: true, suggest: device && setUp({ device, menubar: device.menubar ?? 'off' }) ? 'set-up' : '' }
+/** The Film simulations tool: choose the ART menu, write the look pack to a card or a zip, then load it on the camera
+ * (looksFlow.ts). Its state lives in App, so a switch to another tool and back keeps it. */
+function LooksTool(props: {
+  state: LooksState
+  dispatch: (action: LooksAction) => void
+  looks: Looks
+  /** The connected camera's build label (`GET /api/tether`). */
+  label: string | null | undefined
+  onLock: (why: '' | 'busy') => void
+  onFirmware: () => void
+  onHome: () => void
+}) {
+  const { state, dispatch, looks, onLock } = props
+  const busy = looksWriting(state)
+  useEffect(() => {
+    onLock(busy ? 'busy' : '')
+  }, [onLock, busy])
+  useEffect(() => {
+    api.job().then(
+      (current) => {
+        if (current) dispatch({ type: 'resume', job: current })
+      },
+      () => undefined,
+    )
+  }, [dispatch])
+  const refreshCards = useCallback(() => {
+    api.cards().then(
+      (cards) => {
+        dispatch({ type: 'cards', cards })
+      },
+      () => undefined,
+    )
+  }, [dispatch])
+  useEffect(refreshCards, [refreshCards])
+  useInterval(refreshCards, state.step === 'choose' || state.step === 'where' ? 2000 : null)
+  useInterval(
+    useCallback(() => {
+      api.job().then(
+        (job) => {
+          dispatch({ type: 'job', job })
+        },
+        () => undefined,
+      )
+    }, [dispatch]),
+    busy ? 500 : null,
+  )
+  const write = () => {
+    dispatch({ type: 'write' })
+    api.make('films', choicesOf(looks.items), state.zip ? null : state.card).then(
+      (job) => {
+        dispatch({ type: 'job', job })
+      },
+      (error: unknown) => {
+        dispatch({ type: 'refused', problem: message(error) })
+      },
+    )
+  }
+  const firmware = firmwareLine(props.label)
+  const current = LOOKS_STEPS.findIndex((s) => s.id === state.step)
+  return (
+    <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
+      <Timeline
+        steps={LOOKS_STEPS.map((s) => s.label)}
+        current={current}
+        canGo={(index) => index === 0 && state.step === 'where'}
+        onGo={() => {
+          dispatch({ type: 'back' })
+        }}
+      />
+      {state.problem && (
+        <p role="alert" className="border-ink border-l-4 pl-3 text-sm">
+          {state.problem}
+        </p>
+      )}
+      {state.step === 'choose' && (
+        <Step
+          title="Choose the film simulations"
+          actions={
+            <button
+              type="button"
+              onClick={() => {
+                dispatch({ type: 'next' })
+              }}
+              className={primary}
+            >
+              Next
+            </button>
+          }
+        >
+          <p role="status" className={firmware.install ? 'border-ink border-l-4 pl-3 font-bold' : ''}>
+            {firmware.line}
+          </p>
+          {firmware.install && (
+            <button type="button" onClick={props.onFirmware} className={secondary}>
+              Install or update firmware
+            </button>
+          )}
+          <p>This list replaces the camera&apos;s ART menu.</p>
+          <div className="sticky top-0 z-10 -mx-4 bg-white px-4 py-2">
+            <div className="max-w-md">
+              <StripPreview art={looks.selected + 1} filmId={looks.items[looks.selected]?.filmId ?? null} />
+            </div>
+          </div>
+          <MenuEditor looks={looks} />
+          <FilmCredit />
+        </Step>
+      )}
+      {state.step === 'where' && (
+        <>
+          <StartStep
+            zip={state.zip}
+            onZip={(zip) => {
+              dispatch({ type: 'zip', zip })
+            }}
+            cards={state.cards}
+            card={state.card}
+            onCard={(card) => {
+              dispatch({ type: 'card', card })
+            }}
+            onNext={write}
+            ready={canWrite(state)}
+            next={state.zip ? 'Create zip' : 'Write to SD card'}
+            onBack={() => {
+              dispatch({ type: 'back' })
+            }}
+          />
+        </>
+      )}
+      {state.step === 'writing' && (
+        <BuildStep job={state.job} firmware="films" noStabilizer={false} onRetry={write} onBack={() => undefined} />
+      )}
+      {state.step === 'load' && state.job && (
+        <InstallStep
+          job={state.job}
+          noStabilizer={false}
+          onZip={() => {
+            api.zip().then(
+              (blob) => {
+                save(blob, ZIP_NAME)
+              },
+              () => undefined,
+            )
+          }}
+          onFinish={props.onHome}
+          finishLabel="Done"
+        />
+      )}
+    </main>
+  )
 }
 
-/** The first screen: one card for each tool offered here. Once the webcam is set up, its card says so and offers to
- * remove it. */
+/** What the first screen needs: whether the webcam can be set up here, whether it is, and whether the server writes
+ * firmware (then the installer opens on it). */
+async function probe(): Promise<{
+  webcamHere: boolean
+  suggest: Suggest
+  writing: boolean
+  device?: DeviceServer | null
+}> {
+  const job = await api.job().catch(() => null)
+  const writing = job !== null && !job.done
+  // the server is on this computer: a call that does not get through is tried again, so one slow start does not hide
+  // the webcam; an answer, also an error, counts
+  let webcam: WebcamServer | null | undefined
+  for (let i = 0; i < 5 && webcam === undefined; i += 1) {
+    if (i > 0) await new Promise((done) => setTimeout(done, 1000))
+    webcam = await api.webcam().catch((error: unknown) => (error instanceof TypeError ? undefined : null))
+  }
+  if (!webcam || webcam.status === 'unavailable') return { webcamHere: false, suggest: '', writing }
+  const device = await api.device().catch(() => null)
+  return { webcamHere: true, suggest: device && installed(device) ? 'set-up' : '', writing, device }
+}
+
+/** The first screen: one card for each tool offered here. Once the webcam is set up, its card says so, with what is
+ * left to do, and offers to remove it. */
 function Chooser({
   tools: offered,
   suggest,
+  device,
   onChoose,
-  onRemoved,
 }: {
   tools: Tool[]
   suggest: Suggest
+  /** The latest `GET /api/camera-device`. */
+  device: DeviceServer | null
   onChoose: (mode: Tool) => void
-  onRemoved: () => void
 }) {
-  const [removed, setRemoved] = useState(false)
+  const [removing, setRemoving] = useState(false)
   const card = (mode: Tool, line: string) => (
     <button
       type="button"
@@ -793,15 +994,19 @@ function Chooser({
     <main className="mx-auto max-w-3xl px-4 py-10">
       <Step title="What do you want to do?">
         <div className="space-y-3">
+          {card('firmware', "Put EPM2Mod on the camera, or go back to Olympus's firmware.")}
           {card(
-            'firmware',
-            "Put EPM2Mod on the camera, change its film simulations, or go back to Olympus's firmware.",
+            'looks',
+            "Choose the 12 film simulations for the camera's ART menu, or restore Olympus's art filters. Requires EPM2Mod on the camera.",
           )}
-          {suggest === 'set-up' ? (
+          {suggest === 'set-up' && device ? (
             <WebcamCard
-              onRemoved={() => {
-                setRemoved(true)
-                onRemoved()
+              device={device}
+              onSetUp={() => {
+                onChoose('webcam')
+              }}
+              onRemove={() => {
+                setRemoving(true)
               }}
             />
           ) : (
@@ -815,9 +1020,24 @@ function Chooser({
               'tether',
               'Each photo you take with the connected camera goes straight into a folder on this computer.',
             )}
-          {removed && (
+          <p className="text-ink-soft text-sm">
+            Help:{' '}
+            {offered.map((tool, i) => (
+              <span key={tool}>
+                {i > 0 && ' · '}
+                <a className="underline" href={TOOL_HELP[tool]} target="_blank" rel="noreferrer">
+                  {TOOL_TITLES[tool]}
+                </a>
+              </span>
+            ))}
+          </p>
+          {removing && suggest === '' && device && (
             <p role="status">
-              The webcam has been removed. Quit and reopen your video apps to refresh their camera lists.
+              {device.status === 'off'
+                ? 'The webcam has been removed. Quit and reopen your video apps to refresh their camera lists.'
+                : device.status === 'error'
+                  ? deviceProblem(device.error, device.update)
+                  : 'Removing the webcam…'}
             </p>
           )}
         </div>
@@ -826,53 +1046,79 @@ function Chooser({
   )
 }
 
-/** The webcam's card once it is set up: what to do every day, and Remove. */
-function WebcamCard({ onRemoved }: { onRemoved: () => void }) {
-  const [removing, setRemoving] = useState(false)
+const CARD_BUTTONS = {
+  on: ['Update the webcam', 'Try again'],
+  'menubar-on': ['Start the menu bar app'],
+  setup: ['Finish the setup'],
+}
+
+/** The webcam's card once it is set up: what to do every day or what is left, and Remove. */
+function WebcamCard({
+  device,
+  onSetUp,
+  onRemove,
+}: {
+  device: DeviceServer
+  onSetUp: () => void
+  onRemove: () => void
+}) {
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const remove = () => {
-    setRemoving(true)
+  const send = (action: 'on' | 'menubar-on' | 'remove') => {
+    setBusy(true)
     setError('')
-    api.deviceAction('remove').then(
-      () => undefined,
+    if (action === 'remove') onRemove()
+    api.deviceAction(action).then(
+      () => {
+        setBusy(false)
+      },
       (e: unknown) => {
-        setRemoving(false)
+        setBusy(false)
         setError(e instanceof Error ? e.message : String(e))
       },
     )
   }
-  // the card goes back to "Set up the webcam" once macOS has removed the camera
-  useInterval(
-    useCallback(() => {
-      if (!removing) return
-      api.device().then(
-        (d) => {
-          if (d.status === 'error') {
-            setRemoving(false)
-            setError(deviceProblem(d.error))
-          } else if (d.status === 'off' && d.menubar !== 'on') onRemoved()
-        },
-        () => undefined,
-      )
-    }, [removing, onRemoved]),
-    1000,
-  )
+  const { line, action } = webcamCardState(device)
+  const label =
+    action === 'on' ? CARD_BUTTONS.on[device.status === 'update' ? 0 : 1] : action && CARD_BUTTONS[action][0]
   return (
     <section aria-labelledby="webcam-card" className="border-ink border-2 p-5">
       <h2 id="webcam-card" className="font-display text-xl font-extrabold">
         The webcam is set up
       </h2>
-      <p className="text-ink-soft mt-1">
-        Control the webcam from the video camera icon in the menu bar, and select EPM2Mod E-PM2 in any video app.
+      <p role="status" className={action ? 'mt-1 font-bold' : 'text-ink-soft mt-1'}>
+        {line}
       </p>
       {error && (
         <p role="alert" className="mt-2">
           {error}
         </p>
       )}
-      <button type="button" className={`${secondary} mt-3`} disabled={removing} onClick={remove}>
-        {removing ? 'Removing…' : 'Remove the webcam'}
-      </button>
+      <div className="mt-3 flex flex-wrap gap-3">
+        {action && (
+          <button
+            type="button"
+            className={primary}
+            disabled={busy}
+            onClick={() => {
+              if (action === 'setup') onSetUp()
+              else send(action)
+            }}
+          >
+            {label}
+          </button>
+        )}
+        <button
+          type="button"
+          className={secondary}
+          disabled={busy}
+          onClick={() => {
+            send('remove')
+          }}
+        >
+          Remove the webcam
+        </button>
+      </div>
     </section>
   )
 }
@@ -880,19 +1126,41 @@ function WebcamCard({ onRemoved }: { onRemoved: () => void }) {
 /** The local app: a choice of mode at launch, then the firmware installer or the webcam, one at a time. */
 export default function App() {
   const [mode, dispatchMode] = useReducer(reduceMode, initialMode)
+  // the webcam's state, live: the chooser's card and the menu's Start the menu bar app follow it
+  const [device, setDevice] = useState<DeviceServer | null>(null)
   const [installer, dispatchInstaller] = useReducer(reduce, initial)
+  const [looksState, dispatchLooks] = useReducer(reduceLooks, initialLooks)
+  const looks = useLooks(presetSlots)
+  const [label, setLabel] = useState<string | null | undefined>(null)
 
   useEffect(() => {
-    void probe().then((found) => {
+    void probe().then(({ device: first, ...found }) => {
+      if (first) setDevice(first)
       dispatchMode({ type: 'probe', ...found })
     })
   }, [])
+  useInterval(
+    useCallback(() => {
+      api.device().then(
+        (d) => {
+          setDevice(d)
+          dispatchMode({ type: 'suggest', suggest: installed(d) ? 'set-up' : '' })
+        },
+        () => undefined,
+      )
+    }, []),
+    mode.webcamHere && mode.locked !== 'closed' ? 2000 : null,
+  )
+  const startMenubar = () => {
+    api.deviceAction('menubar-on').then(setDevice, () => undefined)
+  }
 
   // tethered shooting is offered while the connected camera has it, or while a run goes
   const tetherHere = useCallback(() => {
     api.tether().then(
       (run) => {
         dispatchMode({ type: 'tether', here: run.supported === true || tetherRunning(run) })
+        setLabel(run.label)
       },
       () => undefined,
     )
@@ -901,13 +1169,23 @@ export default function App() {
   // not in the webcam setup: the label read would race the setup's camera check
   useInterval(tetherHere, mode.mode === 'loading' || mode.mode === 'webcam' || mode.locked === 'closed' ? null : 3000)
 
-  // tell the server the page is open; it stops a few minutes after the page is closed
+  // tell the server the page is open; it stops a few minutes after the page is closed. Two failed calls in a row:
+  // the server has ended, and every screen says so
+  const [misses, setMisses] = useState(0)
   useInterval(
     useCallback(() => {
-      api.ping().catch(() => undefined)
+      api.ping().then(
+        () => {
+          setMisses(0)
+        },
+        () => {
+          setMisses((n) => n + 1)
+        },
+      )
     }, []),
-    10000,
+    misses >= 2 || mode.locked === 'closed' ? null : 10000,
   )
+  const gone = misses >= 2 && mode.locked !== 'closed'
 
   const tool = mode.mode === 'loading' || mode.mode === 'chooser' ? null : mode.mode
   const name = tool ? TOOL_TITLES[tool] : ''
@@ -923,9 +1201,6 @@ export default function App() {
   const onLock = useCallback((why: ModeState['locked']) => {
     dispatchMode({ type: 'lock', why })
   }, [])
-  const onRemoved = useCallback(() => {
-    dispatchMode({ type: 'suggest', suggest: '' })
-  }, [])
 
   return (
     <PageFrame
@@ -940,6 +1215,7 @@ export default function App() {
             current={tool}
             canLeave={canLeave(mode)}
             startOver={mode.webcamHere ? canStartOver(mode) : undefined}
+            onStartMenubar={mode.suggest === 'set-up' && device?.menubar === 'stopped' ? startMenubar : undefined}
             help={TOOL_HELP[tool]}
             onOpen={(to) => {
               dispatchMode({ type: 'open', mode: to })
@@ -952,21 +1228,31 @@ export default function App() {
         )
       }
     >
-      {mode.mode === 'chooser' && (
+      {gone && (
+        <main className="mx-auto max-w-3xl px-4 py-10">
+          <Step title="EPM2Mod has closed">
+            <p role="alert">Reopen EPM2Mod from the Applications folder. It opens in a new tab; close this tab.</p>
+          </Step>
+        </main>
+      )}
+      {!gone && mode.mode === 'chooser' && (
         <Chooser
           tools={tools(mode)}
           suggest={mode.suggest}
+          device={device}
           onChoose={(to) => {
             dispatchMode({ type: 'choose', mode: to })
           }}
-          onRemoved={onRemoved}
         />
       )}
-      {mode.mode === 'firmware' && (
+      {!gone && mode.mode === 'firmware' && (
         <Installer
           state={installer}
           dispatch={dispatchInstaller}
           onLock={onLock}
+          onHome={() => {
+            dispatchMode({ type: 'startOver' })
+          }}
           onBackToWebcam={
             mode.fromWebcam
               ? () => {
@@ -976,7 +1262,7 @@ export default function App() {
           }
         />
       )}
-      {mode.mode === 'webcam' && (
+      {!gone && mode.mode === 'webcam' && (
         <main className="mx-auto max-w-3xl px-4 py-10">
           <WebcamSetup
             onLock={onLock}
@@ -986,6 +1272,8 @@ export default function App() {
             onFirmware={() => {
               // the firmware step at once when there is a card to write to; else the card step first
               dispatchMode({ type: 'firmwareForWebcam' })
+              // the installer starts fresh: an earlier visit's Install or failed Build would refuse the firmware step
+              dispatchInstaller({ type: 'restart' })
               api.cards().then(
                 (cards) => {
                   dispatchInstaller({ type: 'cards', cards })
@@ -997,7 +1285,23 @@ export default function App() {
           />
         </main>
       )}
-      {mode.mode === 'tether' && <TetherPage />}
+      {!gone && mode.mode === 'looks' && (
+        <LooksTool
+          state={looksState}
+          dispatch={dispatchLooks}
+          looks={looks}
+          label={label}
+          onLock={onLock}
+          onFirmware={() => {
+            dispatchMode({ type: 'open', mode: 'firmware' })
+          }}
+          onHome={() => {
+            dispatchLooks({ type: 'home' })
+            dispatchMode({ type: 'startOver' })
+          }}
+        />
+      )}
+      {!gone && mode.mode === 'tether' && <TetherPage />}
     </PageFrame>
   )
 }

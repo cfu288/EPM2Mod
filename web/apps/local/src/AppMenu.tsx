@@ -1,5 +1,6 @@
 // The header's menu (experiments/2026-12-17-app-menu/DESIGN.md): every tool, the current one checked, then Help and
-// Home. A WAI-ARIA menu button: arrow keys move, Escape closes and gives the focus back.
+// Home, and Start the menu bar app while it is not running. A WAI-ARIA menu button: arrow keys move, Escape closes
+// and gives the focus back.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Bars3Icon, CheckIcon } from '@heroicons/react/20/solid'
 import { TOOL_TITLES, type Tool } from './mode'
@@ -16,6 +17,8 @@ export function AppMenu(props: {
   help: string
   onOpen: (tool: Tool) => void
   onStartOver: () => void
+  /** The webcam is set up and its menu bar app is not running: the menu offers to start it. */
+  onStartMenubar?: () => void
 }) {
   const [open, setOpen] = useState(false)
   const id = useId()
@@ -151,6 +154,21 @@ export function AppMenu(props: {
             >
               <span aria-hidden="true" className="w-4" />
               Home
+            </button>
+          )}
+          {props.onStartMenubar && (
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              onClick={() => {
+                close(false)
+                props.onStartMenubar?.()
+              }}
+              className={item}
+            >
+              <span aria-hidden="true" className="w-4" />
+              Start the menu bar app
             </button>
           )}
         </div>

@@ -170,10 +170,12 @@ enum Server: Equatable {
     case starting
     case running(port: Int, token: String)
 
-    static func find(in folder: URL) -> Server {
+    /// `isLaunch(pid)`: the pid runs launch.sh, as launch.sh's own guard checks; a pid reused by another program after
+    /// a server that ended without its trap is no server.
+    static func find(in folder: URL, isLaunch: (Int32) -> Bool = runsLaunchScript) -> Server {
         guard let text = try? String(contentsOf: folder.appendingPathComponent("server.pid"), encoding: .utf8),
             let pid = Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)), pid > 0,
-            kill(pid, 0) == 0 || errno == EPERM
+            kill(pid, 0) == 0 || errno == EPERM, isLaunch(pid)
         else { return .none }
         let log = (try? String(contentsOf: folder.appendingPathComponent("start.log"), encoding: .utf8)) ?? ""
         let prefix = "EPM2Mod is open in your browser: http://127.0.0.1:"
@@ -184,6 +186,26 @@ enum Server: Equatable {
         else { return .starting }
         return .running(port: port, token: String(rest[mark.upperBound...]))
     }
+}
+
+/// The last pid checked by `runsLaunchScript` and the answer: `ps` runs once per pid, not each second.
+private var launchChecked: (pid: Int32, yes: Bool)?
+
+/// True if `pid`'s command line runs launch.sh.
+func runsLaunchScript(_ pid: Int32) -> Bool {
+    if let checked = launchChecked, checked.pid == pid { return checked.yes }
+    let process = Process()
+    let out = Pipe()
+    process.executableURL = URL(fileURLWithPath: "/bin/ps")
+    process.arguments = ["-p", String(pid), "-o", "command="]
+    process.standardOutput = out
+    process.standardError = FileHandle.nullDevice
+    guard (try? process.run()) != nil else { return true }
+    let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    process.waitUntilExit()
+    let yes = text.contains("launch.sh")
+    launchChecked = (pid, yes)
+    return yes
 }
 
 /// Listens on 127.0.0.1:`port` while no server runs, and calls `ring` for each request of the camera extension, with
@@ -278,14 +300,22 @@ final class Webcam {
     private var doorbell: Doorbell!
     private var launchedAt: Date?
     private var pendingStart = false
+    /// Stop was chosen while the server was on its way: sent once it runs.
+    private var pendingStop = false
     private var sizeSent = false
     private var mirrorSent = false
     private var timer: Timer?
     private let usb: () -> Bool
     private var thermometer = Thermometer()
 
-    init(folder: URL, launchScript: URL, width: Int, port: UInt16 = 8484, usb: @escaping () -> Bool = cameraOnUSB) {
+    private let isLaunch: (Int32) -> Bool
+
+    init(
+        folder: URL, launchScript: URL, width: Int, port: UInt16 = 8484, usb: @escaping () -> Bool = cameraOnUSB,
+        isLaunch: @escaping (Int32) -> Bool = runsLaunchScript
+    ) {
         self.folder = folder
+        self.isLaunch = isLaunch
         self.launchScript = launchScript
         self.width = width
         self.usb = usb
@@ -313,7 +343,7 @@ final class Webcam {
     }
 
     func tick() {
-        let found = Server.find(in: folder)
+        let found = Server.find(in: folder, isLaunch: isLaunch)
         if found != server {
             if case .running = server, found == .none {
                 // the server ended: after a Stop or an error, hold the next start until the video app closes
@@ -340,7 +370,10 @@ final class Webcam {
                 self.state = answer
                 let status = answer["status"] as? String ?? ""
                 let busy = ["starting", "streaming", "waiting", "stopping"].contains(status)
-                if self.pendingStart {
+                if self.pendingStop {
+                    self.pendingStop = false
+                    if busy { self.post(["action": "stop"]) }
+                } else if self.pendingStart {
                     self.pendingStart = false
                     if !busy { self.post(["action": "start", "width": self.width]) }
                 } else if !busy && !self.sizeSent && answer["width"] as? Int != self.width {
@@ -360,12 +393,18 @@ final class Webcam {
         var shown = state
         if server == .none, let kept = state, kept["status"] as? String == "error" {
             // a server that ended in an error: its problem stays, unless it was no camera and one is there now
+            // once the error's cause is gone, it and its hold are forgotten: a video app still open starts again
             let words = problem(error: kept["error"] as? String ?? "", kind: kept["problem"] as? String ?? "")
-            if words.status == noCamera && usb() { shown = nil }
+            if words.status == noCamera && usb() {
+                state = nil
+                shown = nil
+                held = false
+            }
             // the battery comes out to charge, so the camera leaves USB: the low battery is then forgotten
             if words.status == batteryLow && !usb() {
                 state = nil
                 shown = nil
+                held = false
             }
         } else if server == .none {
             shown = nil
@@ -396,7 +435,11 @@ final class Webcam {
     func stop() {
         held = true
         pendingStart = false
-        post(["action": "stop"])
+        if case .running = server {
+            post(["action": "stop"])
+        } else if launchedAt != nil || server == .starting {
+            pendingStop = true
+        }
     }
 
     private func launch() {
@@ -410,11 +453,29 @@ final class Webcam {
         process.arguments = [launchScript.path, "--background", "--width", String(width)] + (mirror ? ["--mirror"] : [])
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
+        // launch.sh runs the server: an exit before the server wrote its address means none comes
+        process.terminationHandler = { [weak self] ended in
+            guard ended.terminationStatus != 0 else { return }
+            DispatchQueue.main.async {
+                guard let self, self.launchedAt != nil || self.server == .starting else { return }
+                self.launchFailed()
+            }
+        }
         do {
             try process.run()
         } catch {
-            launchedAt = nil
+            launchFailed()
+            return
         }
+        update()
+    }
+
+    /// The launch script failed: the menu says so at once, not after `launchLimit`.
+    func launchFailed() {
+        launchedAt = nil
+        pendingStart = false
+        pendingStop = false
+        state = ["status": "error", "error": "Unable to start the webcam: open EPM2Mod for help", "problem": ""]
         update()
     }
 
