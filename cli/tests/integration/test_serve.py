@@ -413,6 +413,7 @@ class TetherTests(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in target.iterdir()), ["P1010101.JPG"])
         self.assertEqual(self.server.request("POST", "/api/tether/stop")[0], 200)
         self.until("status", "stopped")
+        self.assertEqual(self.server.request("POST", "/api/tether/stop")[0], 200)
         self.assertEqual(self.server.request("POST", "/api/tether/shoot")[0], 409)
         with mock.patch.object(serve.subprocess, "Popen") as popen:
             self.assertEqual(self.server.request("POST", "/api/tether/open")[0], 200)
