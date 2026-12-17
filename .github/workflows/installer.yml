@@ -94,12 +94,27 @@ jobs:
     outputs:
       name: ${{ steps.zip.outputs.name }}
       sha256: ${{ steps.zip.outputs.sha256 }}
+      full: ${{ steps.scope.outputs.full }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+          fetch-depth: 0
+      - name: Find whether macOS/Windows packaging checks are needed
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT_NAME" != pull_request ]; then echo "full=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          base=$(git merge-base "origin/$BASE_REF" HEAD 2>/dev/null) || { echo "full=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          if git diff --name-only "$base" HEAD | grep -qE '^(release/|\.github/workflows/installer\.yml|\.github/scripts/release_smoke\.py)'; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "full=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -147,6 +162,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-15, windows-2025]
+    if: matrix.os == 'ubuntu-24.04' || needs.build.outputs.full == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -187,6 +203,7 @@ jobs:
   dmg:
     name: Make the Mac disk image
     needs: build
+    if: needs.build.outputs.full == 'true'
     runs-on: macos-15
     timeout-minutes: 60
     # Only a release uses the environment that holds the signing secrets.

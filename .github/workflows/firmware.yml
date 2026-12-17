@@ -50,16 +50,26 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # the scope compares the tree with the base commit.
-      - name: Find whether the change touches only documents
+      - name: Find which checks this change needs
         id: scope
         env:
           CI_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
-        # Markdown and images only: the firmware, emulator and installer checks cannot change, so only the document
-        # checks run (tools/ci.sh docs).
+          EVENT_NAME: ${{ github.event_name }}
+        # Pushes to main and manual runs always check firmware and the emulator. Pull requests run docs-only checks
+        # for Markdown/images, fast CLI checks when no firmware/emulator path changed, and full firmware checks when one did.
         run: |
-          base=$(git merge-base "$CI_BASE" HEAD 2>/dev/null) || { echo "part=python" >> "$GITHUB_OUTPUT"; exit 0; }
-          other=$(git diff --name-only "$base" HEAD | grep -vE '\.(md|png|jpe?g|svg|gif)$' || true)
-          if [ -z "$other" ] && [ -n "$(git diff --name-only "$base" HEAD)" ]; then part=docs; else part=python; fi
+          if [ "$EVENT_NAME" != pull_request ]; then echo "part=firmware" >> "$GITHUB_OUTPUT"; exit 0; fi
+          base=$(git merge-base "$CI_BASE" HEAD 2>/dev/null) || { echo "part=firmware" >> "$GITHUB_OUTPUT"; exit 0; }
+          changed=$(git diff --name-only "$base" HEAD)
+          if [ -z "$changed" ]; then echo "part=firmware" >> "$GITHUB_OUTPUT"; exit 0; fi
+          other=$(printf '%s\n' "$changed" | grep -vE '\.(md|png|jpe?g|svg|gif)$' || true)
+          if [ -z "$other" ]; then
+            part=docs
+          elif printf '%s\n' "$changed" | grep -qE '^(data/builds/|data/specs/|data/pinned-build\.json|data/logdict/|gen/|emulator/|tools/release-test/|tools/freespace\.py|tools/ci\.sh|third_party/|\.github/workflows/firmware\.yml|cli/src/epm2mod/(asm|build|disasm|elf|emu|firmware|hook|look|patch|release|script|spec)|cli/tests/integration/(test_firmware_gate|test_myset_lab|test_emulator_scripts)\.py)'; then
+            part=firmware
+          else
+            part=cli
+          fi
           echo "part=$part" >> "$GITHUB_OUTPUT"
   check:
     name: Check the firmware
@@ -75,30 +85,30 @@ jobs:
       - name: Set up the tools
         uses: ./.github/actions/setup
       - name: Find the binutils commit
-        if: needs.scope.outputs.part == 'python'
+        if: needs.scope.outputs.part == 'firmware'
         id: binutils
         run: echo "commit=$(git rev-parse HEAD:third_party/binutils-gdb)" >> "$GITHUB_OUTPUT"
       - name: Cache the objdump
-        if: needs.scope.outputs.part == 'python'
+        if: needs.scope.outputs.part == 'firmware'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/toolchain
           key: mn103-binutils-${{ runner.os }}-${{ runner.arch }}-${{ steps.binutils.outputs.commit }}-${{ hashFiles('cli/src/epm2mod/init.py') }}
       - name: Build the objdump and get the emulator and Olympus's firmware
-        if: needs.scope.outputs.part == 'python'
+        if: needs.scope.outputs.part == 'firmware'
         run: uv run epm2mod repo init
       - name: Run the checks
         env:
           # A pull request is compared with its base branch. A push to main is compared with the commit before it.
           CI_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         # The release test's emulator checks run in the job below, beside this one.
-        run: tools/ci.sh ${{ needs.scope.outputs.part == 'python' && 'firmware' || 'docs' }}
+        run: tools/ci.sh ${{ needs.scope.outputs.part }}
   release-test:
     # The release test's emulator checks of the pinned build (the suite's cli/tests/integration), which took about half
     # of the firmware check's time when they ran in it. One job runs the lab checks, the other the camera scripts.
     name: Check the release test in the emulator
     needs: scope
-    if: needs.scope.outputs.part == 'python'
+    if: needs.scope.outputs.part == 'firmware'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
