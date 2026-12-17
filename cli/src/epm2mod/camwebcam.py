@@ -256,9 +256,17 @@ class FrameReader:
         #: The ring's start, where the frame after a wrap starts; the first wrap shows it.
         self.base: int | None = None
         #: How each frame's end was found: next (the next frame's delimiter), wrap (the copy of the ring), count (the
-        #: sample's final count), long (none of them: the frame keeps the bytes after it); and stale (polls that
-        #: waited because a sample still held an address given out before).
-        self.cuts = dict.fromkeys(("next", "wrap", "count", "long", "stale"), 0)
+        #: sample's final count), long (none of them: the frame keeps the bytes after it); stale (polls that
+        #: waited because a sample still held an address given out before); and dropped (a frame of the first
+        #: poll's backlog with no end to find: the stream starts after it).
+        self.cuts = dict.fromkeys(
+            ("next", "wrap", "count", "long", "stale", "dropped"), 0
+        )
+        #: The frames read before the reader saw the ring's first wrap: they go out with the frames after it, or not
+        #: at all when nothing shows where that wrap's frame ends (its bytes after it were never read).
+        self.held: list[Frame] = []
+        #: Frames are held until the first wrap: at a session's start only (``new_recording`` ends it).
+        self.holding = True
         #: The first bytes of each frame given out, by address: a sample that still points there is stale.
         self.given: dict[int, tuple[int, bytes]] = {}
         #: The bytes last read at each address from ``low`` (``known`` 1 where read): the frames cut, and the old
@@ -276,6 +284,9 @@ class FrameReader:
         table = read_samples(self.peek, self.first) or {}
         self.stale = {(n, v[0]) for n, v in table.items()}
         self.last, self.next, self.sure = 0, None, False
+        if self.held or self.given:
+            # a restart or a photo during the session: its frames go out at once, the ended recording's held ones not
+            self.holding, self.held = False, []
 
     def poll(self) -> list[Frame]:
         """Return the frames completed since the last poll, oldest first.
@@ -319,11 +330,16 @@ class FrameReader:
                 self._keep(at, data[:keep])
                 at, keep = start, 0
                 data = self._read(start, self._ahead(table, n, start, newest))
+            dropped = self.cuts["dropped"]
             unit, after, used = self._cut(data[start - at :], start, table, n)
             if unit is None:
                 self._keep(at, data[:keep])
                 at, data, keep = start, self._read(start, self._cap()), 0
                 unit, after, used = self._cut(data, start, table, n, final=True)
+                if self.cuts["dropped"] > dropped:
+                    # their stream would break at this frame: start after it
+                    frames.clear()
+                    self.held.clear()
             if not sure and unit and (after is None or after[0] != table[n + 1][0]):
                 # a start no delimiter showed needs its end where the next sample says: else it may be another frame
                 if self.given:
@@ -339,13 +355,22 @@ class FrameReader:
                 self.given[start] = (n, unit[:64])
                 if len(self.given) > 2 * VIDEO_SAMPLES:
                     del self.given[next(iter(self.given))]
-            else:
+            elif self.cuts["dropped"] == dropped:
                 self.missed += 1
             n += 1
         self._keep(at, data[:keep])
         del self.sizes[:-60]
         if self.last > VIDEO_SAMPLES:
             self.stale = set()  # the encoder has used every sample since
+        self.held += frames
+        self.holding = (
+            self.holding and self.base is None and len(self.held) <= 2 * VIDEO_SAMPLES
+        )
+        if self.holding:
+            return (
+                []
+            )  # no wrap seen yet (a lap is about 36 frames): more than two laps held means none will come
+        frames, self.held = self.held, []
         return frames
 
     def _start(self, table: dict[int, tuple[int, int]], n: int) -> int | None:
@@ -405,6 +430,12 @@ class FrameReader:
             if end >= len(data):
                 if not final:
                     return None, None, 0
+                if self.holding:
+                    self._learn_base(table, n, start)
+                    # the ring's first wrap the reader sees, its top never read (camera 036, 038 and 039: 1 frame
+                    # each): nothing went out yet, so the stream starts after this frame, at a keyframe
+                    self.cuts["dropped"] += 1
+                    return b"", None, len(data)
                 # nothing shows the end: the frame keeps what follows it
                 self.cuts["long"] += 1
                 unit = data[: i - 1] if i > 0 else data
@@ -412,19 +443,24 @@ class FrameReader:
         self.cuts[how] += 1
         if data[end + 1 : end + 1 + len(AUD)] == AUD:
             return data[:end], (start + end + 1, True), end + 1
-        if (
-            self.base is None
-            and table[n + 1][0] < start
-            and not self._old(table[n + 1][0], n + 1)
-        ):
-            # the ring's start: the frame after each wrap starts there
-            self.base = table[n + 1][0]
+        self._learn_base(table, n, start)
         # the encoder wrapped: the bytes after the frame stay as they are until the next lap
         return (
             data[:end],
             (self.base, False) if self.base is not None else None,
             len(data),
         )
+
+    def _learn_base(
+        self, table: dict[int, tuple[int, int]], n: int, start: int
+    ) -> None:
+        """After frame ``n`` (from ``start``) ended in a wrap: note where the next frame starts, the ring's start."""
+        if (
+            self.base is None
+            and table[n + 1][0] < start
+            and not self._old(table[n + 1][0], n + 1)
+        ):
+            self.base = table[n + 1][0]
 
     def _keep(self, at: int, data: bytes) -> None:
         """Note ``data`` as the bytes at ``at`` (the copy of the ring ``_new_end`` and ``_old`` compare with)."""
@@ -1480,9 +1516,16 @@ def sample(
 
 
 def _follow(peek: Peek, old: FrameReader, clock: Callable[[], float]) -> FrameReader:
-    """A reader on the samples' new place that goes on from ``old``'s last frame and missed count."""
+    """A reader on the samples' new place that goes on from ``old``'s last frame and counts, with what it knows of
+    the encoder's ring (the same ring): no wait for a wrap after a photo."""
     reader = FrameReader(peek, find_samples(peek), clock)
     reader.last, reader.missed, reader.cuts = old.last, old.missed, old.cuts
+    reader.base, reader.low, reader.ram, reader.known = (
+        old.base,
+        old.low,
+        old.ram,
+        old.known,
+    )
     return reader
 
 

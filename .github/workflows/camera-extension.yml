@@ -44,7 +44,8 @@ jobs:
           "$out/reader-check" read 20 5
           wait
       # The extension reads the H.264 stream (camwebcam.send_h264) and decodes it with VideoToolbox: the same bar, on a
-      # stream VideoToolbox's encoder makes in the camera's layout (a delimiter first, parameter sets on keyframes).
+      # stream VideoToolbox's encoder makes in the camera's layout (a delimiter first, parameter sets on keyframes), and
+      # every frame, mirrored or not, must make a sample buffer in the extension's stream format (040b: none did).
       - name: Check the H.264 reader against a stream in the webcam's format
         run: |
           out="$RUNNER_TEMP/out"
