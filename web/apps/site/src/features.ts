@@ -187,7 +187,7 @@ export const features: Feature[] = [
     guide: 'guide/webcam',
     name: 'Webcam',
     summary:
-      'The webcam works on a Mac. Over its USB cable, the camera becomes a webcam, so your video calls and recordings use your own lenses. It needs the EPM2Mod firmware that the installer writes.',
+      'Use your camera as a Mac webcam over USB so your video calls and recordings use your own lenses. Requires EPM2Mod firmware.',
     steps: [
       'Drag EPM2Mod to Applications, open it, and select Set up the webcam. Follow its three steps once.',
       'Switch the camera off, plug its USB cable into the Mac, and switch it on. On the USB screen, choose MTP and press OK.',

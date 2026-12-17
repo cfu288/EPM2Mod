@@ -217,8 +217,7 @@ class Card(unittest.TestCase):
     def test_the_site_names_the_firmware_the_webcam_needs(self) -> None:
         """X1: the site's webcam line names the firmware the webcam needs."""
         site = (ROOT / "web" / "apps" / "site" / "src" / "features.ts").read_text()
-        # the installer's own firmware: a release stamps its own date, which a fixed date on the site would contradict
-        self.assertIn("the EPM2Mod firmware that the installer writes", site)
+        self.assertIn("Requires EPM2Mod firmware.", site)
 
     def test_x5_x21_x23_x24_the_sentences_name_one_next_action(self) -> None:
         """No build name, no "flash", no "step 1", no "start again", no internal names; the charger for a low
