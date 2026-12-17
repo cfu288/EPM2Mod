@@ -12,7 +12,7 @@ import {
   type LooksStep,
 } from './looksFlow'
 
-const CARD: Card = { path: '/Volumes/CARD', name: 'CARD', size: 32e9, free: 31e9, label: 'CARD' }
+const CARD: Card = { path: '/Volumes/CARD', name: 'CARD', size: 32e9, free: 31e9, label: 'CARD', camera: false }
 const job = (done: boolean, error: string | null = null) =>
   ({ job: 1, firmware: 'films', done, error, card: CARD.path, lines: [], step: 1, steps: 1 }) as unknown as Job
 

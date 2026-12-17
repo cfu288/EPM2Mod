@@ -42,7 +42,7 @@ interface Opts {
 async function fakeServer(page: Page, opts: Opts = {}) {
   const job = { value: null as object | null }
   const now = {
-    check: opts.checked ?? ({ status: '', error: '', problem: '' } as object),
+    check: opts.checked ?? { status: '', error: '', problem: '' },
     device: opts.device,
     menubar: opts.menubar ?? 'off',
     tether: opts.tether === true,
