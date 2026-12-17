@@ -169,13 +169,9 @@ export function TetherPage() {
                 Choose…
               </button>
             </div>
-            <div id={`${folderId}-hint`} className="text-ink-soft space-y-1 text-sm">
-              <p>To see each photo in your editor as it arrives, choose the folder it watches:</p>
-              <ul className="list-disc pl-5">
-                <li>Capture One: the Capture folder of your session.</li>
-                <li>Lightroom Classic: an empty folder, set in File → Auto Import → Auto Import Settings.</li>
-              </ul>
-            </div>
+            <p id={`${folderId}-hint`} className="text-ink-soft text-sm">
+              To see each photo in your editor as it arrives, choose the folder your editor watches.
+            </p>
           </div>
           <fieldset className="space-y-3">
             <legend className="mb-2 font-bold">Files to keep</legend>

@@ -84,6 +84,11 @@ describe('the tether page', () => {
     render(<App />)
     await openTether(user)
     expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled()
+    // no app names in the app: the setup gives the same advice for every editor
+    expect(document.body.textContent).not.toMatch(/Capture One|Lightroom|Darktable|RawTherapee/)
+    expect(screen.getByLabelText('Folder for the photos')).toHaveAccessibleDescription(
+      'To see each photo in your editor as it arrives, choose the folder your editor watches.',
+    )
     await user.click(await screen.findByRole('button', { name: 'Choose…' }))
     await user.click(screen.getByRole('radio', { name: 'JPEG only' }))
     await user.click(screen.getByRole('button', { name: 'Start' }))

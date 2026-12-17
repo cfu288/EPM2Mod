@@ -140,7 +140,7 @@ describe('the local app', () => {
     // no webcam here: the installer opens at once, with no chooser to start over to
     expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
     await waitFor(() => {
-      expect(document.title).toBe('EPM2Mod Firmware')
+      expect(document.title).toBe('EPM2Mod Install or update firmware')
     })
     await user.click(screen.getByRole('button', { name: 'Menu' }))
     expect(screen.queryByRole('menuitem', { name: 'Start over' })).toBeNull()
@@ -430,8 +430,8 @@ describe('the menu (experiments/2026-12-17-app-menu/DESIGN.md)', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Set up the webcam' })).toHaveFocus()
     })
-    expect(document.title).toBe('EPM2Mod Webcam')
-    expect(screen.getByRole('banner')).toHaveTextContent('Webcam')
+    expect(document.title).toBe('EPM2Mod Set up the webcam')
+    expect(screen.getByRole('banner')).toHaveTextContent('Set up the webcam')
 
     await user.click(screen.getByRole('button', { name: 'Menu' }))
     expect(screen.getByRole('menuitem', { name: 'Help' })).toHaveAttribute(
@@ -475,6 +475,10 @@ describe('the menu (experiments/2026-12-17-app-menu/DESIGN.md)', () => {
     expect(await screen.findByRole('heading', { name: 'Where should the photos go?' })).toBeInTheDocument()
     expect(document.title).toBe('EPM2Mod Tethered shooting')
     await user.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(screen.getByRole('menuitem', { name: 'Help' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('docs/guide/tethered-shooting.md') as string,
+    )
     expect(menuItems().map((item) => item.textContent)).toEqual([
       'Install or update firmware',
       'Set up the webcam',

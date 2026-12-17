@@ -221,7 +221,7 @@ export function WebcamSetup({
             state.menubar === 'turning-on',
           )}
         {view === 'menubar-approval' && button('Check again', turnMenubar)}
-        {view === 'done' && button('Back to the start', onHome)}
+        {view === 'done' && button('Start over', onHome)}
         {view === 'menubar-problem' && button('Try again', turnMenubar)}
         {alarming(state) && (
           <a className="underline" href={`${HELP}#if-something-is-wrong`} target="_blank" rel="noreferrer">

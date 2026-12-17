@@ -26,7 +26,6 @@ import {
   canStartOver,
   hasMenu,
   initialMode,
-  MODE_NAMES,
   reduceMode,
   tools,
   TOOL_TITLES,
@@ -49,7 +48,7 @@ const HELP = `${REPO}/blob/main/docs/user/install.md`
 const TOOL_HELP: Record<Tool, string> = {
   firmware: HELP,
   webcam: WEBCAM_HELP,
-  tether: `${REPO}/blob/main/docs/reference/cli.md#epm2mod-camera-tether`,
+  tether: `${REPO}/blob/main/docs/guide/tethered-shooting.md`,
 }
 
 function useInterval(fn: () => void, ms: number | null) {
@@ -909,7 +908,7 @@ export default function App() {
   )
 
   const tool = mode.mode === 'loading' || mode.mode === 'chooser' ? null : mode.mode
-  const name = tool ? MODE_NAMES[tool] : ''
+  const name = tool ? TOOL_TITLES[tool] : ''
   useEffect(() => {
     document.title = name ? `EPM2Mod ${name}` : 'EPM2Mod'
   }, [name])
