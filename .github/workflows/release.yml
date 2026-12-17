@@ -95,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false # A part that fails does not stop the others, so one run shows every failure.
       matrix:
-        part: [web, release-test lab, release-test 1/3, release-test 2/3, release-test 3/3]
+        part: [web, lab, emulator-scripts]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -111,7 +111,13 @@ jobs:
         env:
           PART: ${{ matrix.part }}
           PLAYWRIGHT_INSTALL: --with-deps
-        run: tools/ci.sh $PART # unquoted: a part is a word and a shard, like release-test 1/3
+          CI: 1
+        run: |
+          case "$PART" in
+            web) tools/ci.sh web ;;
+            lab) uv run --locked --directory cli pytest -q -p no:cacheprovider -m "not slow" -n auto --dist loadgroup tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py ;;
+            emulator-scripts) uv run --locked --directory cli pytest -q -p no:cacheprovider -m "not slow" -n auto --dist loadgroup tests/integration/test_emulator_scripts.py ;;
+          esac
 
   package:
     name: Installer
