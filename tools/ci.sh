@@ -116,7 +116,7 @@ if [ "$part" = cli ]; then
   mkdir -p build/test-reports
   tier() { quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --junitxml="../build/test-reports/$1.xml" "${@:2}"; }
   bg tier unit-component tests/unit tests/component
-  LAB=(tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_emulator_scripts.py)
+  LAB=(tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_emulator_scripts.py tests/integration/test_hookcheck.py)
   bg tier integration -m "not slow" tests/integration "${LAB[@]/#/--ignore=}"
   join
   echo
