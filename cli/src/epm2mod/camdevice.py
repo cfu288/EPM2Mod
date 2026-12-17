@@ -188,7 +188,7 @@ class Device:
                 ):  # 3: no answer yet; the listing tells
                     self.error = output.splitlines()[-1] if output else "no answer"
                     self.error += f" (exit {process.returncode})"
-                # macOS finishes the request at the next start (app/main.swift: "done; restart the Mac to finish")
+                # macOS finishes the request at the next start ("done; restart the Mac to finish")
                 self.restart = "restart the Mac" in output
                 self.process = None
                 self.cached = None
