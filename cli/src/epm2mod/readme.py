@@ -633,7 +633,7 @@ SITE_IDS: dict[str, str | None] = {
     "mysets": "mysets",
     "disable-ibis": "disable-ibis",
     "webcam": "webcam",
-    "tethered-shooting": None,
+    "tethered-shooting": "tethered-shooting",
     "command-line": None,
 }
 

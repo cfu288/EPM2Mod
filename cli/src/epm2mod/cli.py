@@ -2372,6 +2372,7 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
 
     if args.shoot and not args.tether:
         raise UsageError("--shoot needs --tether DIR")
+    report.requested_photos = args.shoot
     session = camwebcam.Session() if args.tether else None
     tethered: list[Any] = []  # the tether's report, once it ended
     if session is not None:
@@ -2421,7 +2422,7 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
     checks = list(camtether.verdict(tethered[0], args.shoot)) if tethered else []
     checks += [
         v
-        for v in camwebcam.verdicts(json.loads(json.dumps(report.__dict__)))
+        for v in camwebcam.verdicts(json.loads(json.dumps(report.snapshot())))
         if v[0] == "W13"
     ]
     print(f"{len(tethered[0].files) if tethered else 0} files written")

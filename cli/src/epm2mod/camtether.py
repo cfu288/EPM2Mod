@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import contextlib
 import json
-import os
+import tempfile
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -46,8 +46,7 @@ RECONNECT_WAIT, RECONNECT_TRIES = 300.0, 5
 
 
 class CameraGone(UnavailableError):
-    """The camera did not come back within ``RECONNECT_WAIT``, or the link failed ``RECONNECT_TRIES`` times in a
-    row (exit status 6)."""
+    """The link failed during a shutter press or exceeded the reconnect limits."""
 
 
 @dataclass(frozen=True)
@@ -68,6 +67,7 @@ class Report:
     baseline: list[tuple[str, int]] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
     files: list[dict[str, Any]] = field(default_factory=list)
+    completed: list[str] = field(default_factory=list)
     shots: list[dict[str, Any]] = field(default_factory=list)
     reconnects: int = 0
     #: Each setting written back at the end: info id, the saved and the read-back (stored, current), ok.
@@ -196,27 +196,42 @@ class Watcher:
 
 def incoming(folder: Path) -> Path:
     """The hidden folder beside ``folder`` where a file is written before it moves in: on the same volume, so the
-    move is one rename, and outside the folder, so an editor that watches it (Capture One's Hot Folder,
+    link is atomic, and outside the folder, so an editor that watches it (Capture One's Hot Folder,
     Lightroom's Auto Import) never sees a file that is not whole."""
     return folder.parent / f".{folder.name}.incoming"
 
 
 def save(folder: Path, name: str, data: bytes) -> Path | None:
-    """Write ``data`` into ``folder`` as ``name``, whole in one rename; return the path, or None when a file there
+    """Write ``data`` into ``folder`` as ``name``, whole in one link; return the path, or None when a file there
     already holds these bytes. A file of that name with other bytes is kept, and this one gets ``-2``, ``-3``.
     """
-    path, n = folder / name, 1
-    while path.exists():
-        if path.read_bytes() == data:
-            return None
-        n += 1
-        path = folder / f"{Path(name).stem}-{n}{Path(name).suffix}"
+    if (
+        not name
+        or name != Path(name).name
+        or ".." in name
+        or "\x00" in name
+        or "\\" in name
+    ):
+        raise ValueError("invalid camera filename")
     temp = incoming(folder)
     temp.mkdir(exist_ok=True)
-    part = temp / path.name
-    part.write_bytes(data)
-    os.replace(part, path)
-    return path
+    with tempfile.NamedTemporaryFile(dir=temp) as part:
+        part.write(data)
+        part.flush()
+        path, n = folder / name, 1
+        while True:
+            try:
+                path.hardlink_to(part.name)
+                return path
+            except FileExistsError:
+                if (
+                    not path.is_symlink()
+                    and path.is_file()
+                    and path.read_bytes() == data
+                ):
+                    return None
+                n += 1
+                path = folder / f"{Path(name).stem}-{n}{Path(name).suffix}"
 
 
 #: The states of a tether run, as ``Tether.state`` gives them.
@@ -295,7 +310,6 @@ class Tether:
 
     def state(self) -> dict[str, Any]:
         """What the page shows: the status, the folder, the error, the photos and files received, the last file."""
-        stems = {Path(f["name"]).stem for f in self.report.files}
         last = self.report.files[-1]["path"] if self.report.files else None
         return {
             "status": self.status,
@@ -303,7 +317,7 @@ class Tether:
             "only": self.only,
             "error": self.error,
             "warning": self.warning,
-            "photos": len(stems),
+            "photos": len(self.report.completed),
             "files": len(self.report.files),
             "camera_saves": self.camera_saves,
             "skipped": len(self.report.skipped),
@@ -374,6 +388,8 @@ class Tether:
                 camrecipes.start_shooting(cam)
             with camrecipes.settings_for(cam, self.settings) as restored:
                 self.report.settings = {str(k): v for k, v in self.settings.items()}
+                if self.settings.get(camrecipes.RAW_WITH_JPEG) == 1:
+                    self.camera_saves = "both"
                 with contextlib.suppress(UnavailableError, PermissionError):
                     self.camera_saves = camrecipes.picture_quality(cam)
                 watcher.start()
@@ -468,7 +484,11 @@ class Tether:
             CameraGone: the link failed ``RECONNECT_TRIES`` times in a row, or the camera did not come back.
         """
         report = self.report
-        stems: set[str] = set()
+        files: dict[str, dict[str, str]] = {}
+        completed: set[str] = set()
+        paired: set[str] = set()
+        shot_stem: str | None = None
+        processed = 0
         shot_at: float | None = None
         failures = 0
         polls = 0
@@ -492,12 +512,20 @@ class Tether:
                 if self.stream is not None:
                     self.stream.photo()
                 else:
-                    camrecipes.take_photo(cam)
+                    try:
+                        camrecipes.take_photo(cam)
+                    except (StartError, PermissionError, camprim.ReplyError):
+                        raise
+                    except (UnavailableError, OSError) as error:
+                        raise CameraGone(
+                            f"USB connection lost during the shot ({error}). Check the card before trying again."
+                        ) from error
+                shot_stem = None
                 shot_at = cam.clock()
                 report.shots.append({"at": round(shot_at - report.started, 3)})
                 cam.say(f"photo {len(report.shots)} of {self.shots_asked} taken")
             try:
-                landed = _land(watcher, self.folder, report, cam.say)
+                _land(watcher, self.folder, report, cam.say)
             except UnavailableError as error:
                 failures += 1
                 if failures > RECONNECT_TRIES:
@@ -512,15 +540,33 @@ class Tether:
                 self.status = CONNECTED
                 continue
             failures = 0
-            stems |= {Path(p.name).stem for p in landed}
-            if shot_at is not None and landed:
-                report.shots[-1]["latency_s"] = round(cam.clock() - shot_at, 3)
-                report.shots[-1]["files"] = [p.name for p in landed]
-                shot_at = None
-            elif shot_at is not None and cam.clock() - shot_at > SHOT_WAIT:
+            # Include files saved before a later transfer failed and the link reopened.
+            for row in report.files[processed:]:
+                path = Path(row["name"])
+                stem = path.stem
+                if stem not in files:
+                    files[stem] = {}
+                    if self.only == "both" and self.camera_saves == "both":
+                        paired.add(stem)
+                    if shot_at is not None and shot_stem is None:
+                        shot_stem = stem
+                files[stem][path.suffix.upper()] = path.name
+                if stem not in completed and (
+                    stem not in paired
+                    or all(ext in files[stem] for ext in KINDS["both"])
+                ):
+                    completed.add(stem)
+                    report.completed.append(stem)
+                    if shot_at is not None and stem == shot_stem:
+                        shot = report.shots[-1]
+                        shot["latency_s"] = round(row["t"] - shot["at"], 3)
+                        shot["files"] = list(files[stem].values())
+                        shot_at = None
+            processed = len(report.files)
+            if shot_at is not None and cam.clock() - shot_at > SHOT_WAIT:
                 report.shots[-1]["lost"] = True
                 shot_at = None
-            if count is not None and len(stems) >= count:
+            if count is not None and len(report.completed) >= count:
                 return
             if (
                 until_shots
@@ -590,13 +636,12 @@ def run(
 
 def _land(
     watcher: Watcher, folder: Path, report: Report, say: Callable[[str], None]
-) -> list[Photo]:
-    """Poll once and write each new file; return those written.
+) -> None:
+    """Poll once and record each file as soon as it is written.
 
     Raises:
         UnavailableError: the link failed.
     """
-    landed = []
     for photo in watcher.poll():
         data = watcher.fetch(photo)
         path = save(folder, photo.name, data)
@@ -614,8 +659,6 @@ def _land(
             }
         )
         say(f"{path} ({len(data)} bytes, found by {photo.found})")
-        landed.append(photo)
-    return landed
 
 
 def _reopen(
@@ -663,7 +706,6 @@ def verdict(
     """
     names = [f["name"] for f in report.files]
     keys = {(f["name"], f["size"]) for f in report.files}
-    stems = {Path(n).stem for n in names}
     checks = [
         (
             "complete files",
@@ -690,7 +732,13 @@ def verdict(
             )
         )
     if count is not None:
-        checks.append((f"{count} photos", len(stems) >= count, f"{len(stems)} landed"))
+        checks.append(
+            (
+                f"{count} photos",
+                len(report.completed) >= count,
+                f"{len(report.completed)} landed",
+            )
+        )
     if report.settings:
         restored = report.settings_restored
         back = {str(r["info"]) for r in restored if r["ok"]}

@@ -22,6 +22,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import plistlib
 import re
 import shutil
 import signal
@@ -86,16 +87,31 @@ class HelperWrap:
         Raises:
             UnavailableError: when the helper ended, sent a bad frame, or failed (code 0: its message).
         """
-        head = self.reader.read(4)
-        if len(head) != 4:
-            raise UnavailableError(
-                "the MTP helper stopped: is the camera still connected?"
-            )
+
+        def read(size: int) -> bytes:
+            """Require a whole field, preserving the agent's hello timeout."""
+            try:
+                data = self.reader.read(size)
+            except TimeoutError:
+                raise
+            except (OSError, ValueError) as error:
+                raise UnavailableError(
+                    f"the MTP helper read failed: {error}"
+                ) from error
+            if len(data) != size:
+                raise UnavailableError(
+                    "the MTP helper stopped: is the camera still connected?"
+                )
+            return data
+
+        head = read(4)
         length = struct.unpack("<I", head)[0]
         if not 4 <= length <= FRAME_MAX:
             raise UnavailableError(f"the MTP helper sent a frame of {length} bytes")
-        body = self.reader.read(length)
+        body = read(length)
         code, count = struct.unpack_from("<HH", body)
+        if 4 + 4 * count > length:
+            raise UnavailableError("the MTP helper sent incomplete parameters")
         params = list(struct.unpack_from(f"<{count}I", body, 4))
         data = body[4 + 4 * count :]
         if code == 0:
@@ -288,13 +304,28 @@ NO_CAMERA = "no Olympus camera in USB mode MTP"
 def camera_on_usb(product: int = camshell.MTP_PID) -> bool:
     """Return True when macOS lists an E-PM2 with USB ``product`` on the bus (``ioreg``): 0x012F (303) is MTP,
     0x012E (302) Storage."""
-    listing = subprocess.run(
-        ["ioreg", "-p", "IOUSB", "-l", "-w0"], capture_output=True, text=True
-    ).stdout
-    return (
-        '"USB Product Name" = "E-PM2"' in listing
-        and f'"idProduct" = {product}' in listing
+    listing = subprocess.run(["ioreg", "-a", "-p", "IOUSB", "-l"], capture_output=True)
+    if listing.returncode or not listing.stdout:
+        return False
+    try:
+        root = plistlib.loads(listing.stdout)
+    except plistlib.InvalidFileException:
+        return False
+    devices = (
+        [root]
+        if isinstance(root, dict)
+        else list(root) if isinstance(root, list) else []
     )
+    while devices:
+        device = devices.pop()
+        if (
+            device.get("idVendor") == camshell.VID
+            and device.get("idProduct") == product
+            and device.get("USB Product Name") == "E-PM2"
+        ):
+            return True
+        devices.extend(device.get("IORegistryEntryChildren", []))
+    return False
 
 
 def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:
@@ -436,6 +467,7 @@ def _open_mtp(allow: camshell.AllowList, sock: Path) -> PtpTransport:
                 proc.wait(10)
             except subprocess.TimeoutExpired:
                 proc.kill()
+                proc.wait()
 
     return over(reader, writer, close, allow)
 

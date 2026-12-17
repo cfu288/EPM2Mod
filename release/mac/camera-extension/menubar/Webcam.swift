@@ -356,7 +356,7 @@ final class Webcam {
         }
         switch found {
         case .none:
-            if let at = launchedAt, Date().timeIntervalSince(at) > Self.launchLimit { launchedAt = nil }
+            if let at = launchedAt, Date().timeIntervalSince(at) > Self.launchLimit { launchFailed() }
             if launchedAt == nil { doorbell.open() }
             update()
         case .starting:
@@ -472,6 +472,7 @@ final class Webcam {
 
     /// The launch script failed: the menu says so at once, not after `launchLimit`.
     func launchFailed() {
+        held = true
         launchedAt = nil
         pendingStart = false
         pendingStop = false
@@ -514,7 +515,7 @@ final class Preview {
     let port: NWEndpoint.Port
     let fps: Double
     let onFrame: (Data) -> Void
-    private let queue = DispatchQueue(label: "io.github.cfu288.epm2mod.menubar.preview")
+    // The menu and all connection callbacks share the main serial queue.
     private var connection: NWConnection?
     private var parser = MultipartParser()
     private var last = Date.distantPast
@@ -530,21 +531,32 @@ final class Preview {
     var reading: Bool { connection != nil }
 
     func start() {
+        dispatchPrecondition(condition: .onQueue(.main))
         guard connection == nil else { return }
         frames = 0
+        last = .distantPast
         parser = MultipartParser()
         let c = NWConnection(host: "127.0.0.1", port: port, using: .tcp)
         connection = c
-        c.stateUpdateHandler = { [weak self] state in
-            guard case .ready = state else { return }
+        c.stateUpdateHandler = { [weak self, weak c] state in
+            guard let self, let c, self.connection === c else { return }
+            switch state {
+            case .ready: break
+            case .failed, .cancelled, .waiting: self.stop(); return
+            default: return
+            }
             let request = "GET /stream.mjpg?preview HTTP/1.0\r\nHost: 127.0.0.1\r\nUser-Agent: EPM2Mod menu bar\r\n\r\n"
-            c.send(content: Data(request.utf8), completion: .contentProcessed { _ in })
-            self?.receive(c)
+            c.send(content: Data(request.utf8), completion: .contentProcessed { [weak self, weak c] error in
+                guard let self, let c, self.connection === c else { return }
+                if error != nil { self.stop() } else { self.receive(c) }
+            })
         }
-        c.start(queue: queue)
+        c.start(queue: .main)
     }
 
     func stop() {
+        dispatchPrecondition(condition: .onQueue(.main))
+        connection?.stateUpdateHandler = nil
         connection?.cancel()
         connection = nil
     }
@@ -556,18 +568,18 @@ final class Preview {
 
     private func receive(_ c: NWConnection) {
         c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] data, _, done, error in
-            guard let self, !done, error == nil else { return }
-            guard let parts = try? self.parser.feed(data ?? Data()) else { return }
+            guard let self, self.connection === c else { return }
+            guard !done, error == nil, let parts = try? self.parser.feed(data ?? Data()) else {
+                self.stop()
+                return
+            }
             // only the newest whole frame, and only `fps` of them a second: the rest are dropped unread
             if let jpeg = parts.last, Date().timeIntervalSince(self.last) >= 1 / self.fps {
                 self.last = Date()
-                DispatchQueue.main.async {
-                    guard self.connection === c else { return }
-                    self.frames += 1
-                    self.onFrame(jpeg)
-                }
+                self.frames += 1
+                self.onFrame(jpeg)
             }
-            self.receive(c)
+            if self.connection === c { self.receive(c) }
         }
     }
 }

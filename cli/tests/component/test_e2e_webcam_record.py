@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from conftest import write_record
 from e2e import test_webcam as T
@@ -113,6 +114,17 @@ class WebcamRecord(unittest.TestCase):
         without = testplan.with_result(PLAN.replace("| W13 | owner", "| W99 | owner"), SHA, [INVARIANT_LINES, *reads])
         self.assertIn("the criterion W13: FAIL", testplan.result_problems(without, {SHA}))
 
+    def test_one_of_two_fast_photos_is_incomplete(self) -> None:
+        self.assertEqual(self.photo_pause([4.1]), [("W13", "1 of 2 photos", "PASS")])
+
+    def test_a_missing_check_cannot_pass(self) -> None:
+        saved = {"stdout": "PASS      complete files\n", "status": 0, "report": {}}
+        measure = mock.Mock()
+        T._tether_checks(saved, measure)
+        _, actual, expected = measure.call_args.args
+        self.assertNotEqual(actual, expected)
+        self.assertIn("all shots landed", expected)
+
     def test_a_quick_photo_pause_passes(self) -> None:
         self.assertEqual(self.photo_pause([4.1, 4.2])[0][1:], ("PASS", "PASS"))
 
@@ -139,6 +151,13 @@ class WebcamRecord(unittest.TestCase):
 
 class ClearNewFiles(unittest.TestCase):
     """021 to 027 left their tether photos on the card (60 files to 87): a webcam check's end deletes its new files."""
+
+    def test_refused_refresh_cannot_authorize_deletion(self) -> None:
+        with mock.patch.object(T.camrecipes, "sync_objects", return_value=0x2019), mock.patch.object(
+            T.camprim, "object_handles"
+        ) as handles, self.assertRaisesRegex(RuntimeError, "0x2019"):
+            T.clear_new_files(mock.Mock(), set(), Path("."))
+        handles.assert_not_called()
 
     def test_new_files_go_once_copied_and_older_files_stay(self) -> None:
         from fakecam import FakeCamera

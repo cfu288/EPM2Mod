@@ -815,12 +815,12 @@ class CameraEnv(Env):
                 "name": info.name,
                 "size": info.size,
             }
+            copy = evidence_path(folder, info.name)
             entry["deleted"] = (
-                keep_and_delete(self.link, handle, info.size, folder / info.name)
-                == 0x2001
+                keep_and_delete(self.link, handle, info.size, copy) == 0x2001
             )
             if info.name.upper().endswith(".JPG"):
-                exif = Image.open(folder / info.name).getexif()
+                exif = Image.open(copy).getexif()
                 entry["description"] = str(exif.get(0x010E, "")).strip()
                 entry["iso"] = exif.get_ifd(0x8769).get(0x8827)
                 exposure = exif.get_ifd(0x8769).get(0x829A)
@@ -1005,6 +1005,22 @@ def invariance(
     return out
 
 
+def evidence_path(folder: Path, name: str) -> Path:
+    """Keep earlier evidence and reject camera names that could escape the folder."""
+    if (
+        not name
+        or Path(name).name != name
+        or ".." in name
+        or "\x00" in name
+        or "\\" in name
+    ):
+        raise ValueError("invalid camera filename")
+    path = folder / name
+    if path.exists() or path.is_symlink():
+        path = Path(tempfile.mkdtemp(dir=folder)) / name
+    return path
+
+
 def keep_and_delete(link: Any, handle: int, size: int, path: Path) -> int:
     """Copy one file of the card into ``path`` (the record), then delete it from the card, as every other e2e test
     puts the card back (e2e run 2: the normal movie left a 42 MB movie on the owner's card); return DeleteObject's
@@ -1012,11 +1028,14 @@ def keep_and_delete(link: Any, handle: int, size: int, path: Path) -> int:
     bytes read; ``camprim.delete_object`` refuses a folder."""
     data = camprim.read_object(link, handle, size)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-    if (
-        len(data) != size
-        or hashlib.sha256(path.read_bytes()).digest() != hashlib.sha256(data).digest()
-    ):
+    if len(data) != size:
+        return 0
+    try:
+        with path.open("xb") as output:
+            output.write(data)
+    except FileExistsError:
+        return 0
+    if hashlib.sha256(path.read_bytes()).digest() != hashlib.sha256(data).digest():
         return 0
     return camprim.delete_object(link, handle)
 

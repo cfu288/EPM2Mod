@@ -621,6 +621,12 @@ class Latest:
         #: Flip the picture left to right: each unit sent to the camera extension says so (``send_h264``).
         self.mirror = False
 
+    def clear(self) -> None:
+        """Drop cached pictures without rewinding any reader's sequence."""
+        with self.cond:
+            self.jpeg = b""
+            self.group.clear()
+
     def add(self, unit: bytes) -> None:
         """Add an access unit and wake the clients; none before the first keyframe, which nothing could decode."""
         with self.cond:
@@ -638,7 +644,9 @@ class Latest:
         A new client, or one that fell behind the last keyframe, gets the units from the last keyframe on.
         """
         with self.cond:
-            if not self.cond.wait_for(lambda: self.count > after, timeout):
+            if not self.cond.wait_for(
+                lambda: bool(self.group) and self.count > after, timeout
+            ):
                 return None
             new = self.count - after
             fits = after and new <= len(self.group)
@@ -653,9 +661,15 @@ class Latest:
     def wait(self, after: int, timeout: float = 5.0) -> tuple[int, bytes] | None:
         """Return (number, JPEG) of a frame newer than ``after``, or None after ``timeout`` s."""
         with self.cond:
-            if not self.cond.wait_for(lambda: self.number > after, timeout):
+            if not self.cond.wait_for(
+                lambda: bool(self.jpeg) and self.number > after, timeout
+            ):
                 return None
             return self.number, self.jpeg
+
+
+# Keep synchronization out of the JSON report.
+_CLIENTS = threading.Lock()
 
 
 @dataclass
@@ -688,15 +702,25 @@ class Report:
     warning: bool = False
     #: One row per photo during the stream: asked, frames back (None: the stream did not come back), taken.
     photos: list[tuple[float, float | None, bool]] = field(default_factory=list)
+    requested_photos: int = 0
 
     def reset(self) -> None:
-        """Empty the report for a new session, keeping the object (a stream server holds it)."""
-        for name, value in Report().__dict__.items():
-            setattr(self, name, value)
+        """Start a fresh report while keeping the clients still reading the stream."""
+        with _CLIENTS:
+            vars(self).update(vars(Report(active=self.active)))
+
+    def snapshot(self) -> dict[str, Any]:
+        """Copy the client maps while stream handlers cannot change them."""
+        with _CLIENTS:
+            return {
+                **vars(self),
+                "clients": self.clients.copy(),
+                "active": self.active.copy(),
+            }
 
     def save(self, path: Path) -> None:
         """Write the report as JSON."""
-        path.write_text(json.dumps(self.__dict__, indent=1) + "\n")
+        path.write_text(json.dumps(self.snapshot(), indent=1) + "\n")
 
 
 def verdicts(
@@ -762,11 +786,15 @@ def verdicts(
         ),
         ("W9", delay <= 0.05, f"median delay {1000 * delay:.0f} ms"),
         ("W14", need <= said, f"lines {sorted(said)}"),
-    ] + _photo_verdicts(report.get("photos", []))
+    ] + _photo_verdicts(report.get("photos", []), report.get("requested_photos", 0))
 
 
-def _photo_verdicts(photos: list[list[Any]]) -> list[tuple[str, bool, str]]:
+def _photo_verdicts(
+    photos: list[list[Any]], requested: int = 0
+) -> list[tuple[str, bool, str]]:
     """W13 for a run with photos (``--tether``): each taken, and the stream back within ``PHOTO_PAUSE_MAX``."""
+    if requested and len(photos) != requested:
+        return [("W13", False, f"{len(photos)} of {requested} photos")]
     if not photos:
         return []
     pauses = [None if back is None else back - asked for asked, back, _ in photos]
@@ -825,7 +853,8 @@ def send_mjpeg(
                     + jpeg
                     + b"\r\n"
                 )
-                report.clients[who] = report.clients.get(who, 0) + 1
+                with _CLIENTS:
+                    report.clients[who] = report.clients.get(who, 0) + 1
     finally:
         with latest.cond:
             latest.readers -= 1
@@ -862,7 +891,8 @@ def send_h264(
             handler.wfile.write(
                 b"".join(struct.pack(">I", len(u)) + flags + u for u in units)
             )
-            report.clients[who] = report.clients.get(who, 0) + len(units)
+            with _CLIENTS:
+                report.clients[who] = report.clients.get(who, 0) + len(units)
 
 
 @contextlib.contextmanager
@@ -874,15 +904,16 @@ def _client(
     who = f"{handler.client_address[0]} {handler.headers.get('User-Agent', '')}".strip()
     if "preview" in handler.path:
         who += " (preview)"
-    report.clients.setdefault(who, 0)
-    report.active[who] = report.active.get(who, 0) + 1
+    with _CLIENTS:
+        report.clients.setdefault(who, 0)
+        report.active[who] = report.active.get(who, 0) + 1
     try:
         yield who
     except (BrokenPipeError, ConnectionResetError):
         pass
     finally:
-        # a new session's report.reset() may have emptied the counts while this client streamed
-        report.active[who] = report.active.get(who, 1) - 1
+        with _CLIENTS:
+            report.active[who] -= 1
 
 
 def serve(
@@ -928,6 +959,9 @@ def serve(
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
             if host not in ("127.0.0.1", "localhost"):
                 # a website that points its own name at 127.0.0.1 must not read the picture
+                self.send_error(403)
+                return
+            if self.headers.get("Sec-Fetch-Site") == "cross-site":
                 self.send_error(403)
                 return
             if self.path == "/":
@@ -1566,6 +1600,8 @@ class Controller:
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
         self.lock = threading.Lock()
+        # Serialize camera ownership changes. The worker never needs this lock to finish.
+        self.lifecycle = threading.RLock()
         #: The session's start on ``clock``, from its first line: how old its last frame is (``paused``).
         self.began: float | None = None
         #: Stream requests since the app started; a close stops the session only if no request came after it.
@@ -1630,34 +1666,41 @@ class Controller:
         session at the chosen size, unless one runs or the last one ended in an error (Try again on the page starts
         it). A Stop during the call does not come back here: the extension keeps its request open.
         """
-        self.opens += 1
-        call = CAMERA_DEVICE in agent
-        if call:
-            self.last_call = self.clock()
-        # a refusal for another camera user ("busy") is gone once that user is: the next open tries again
-        if call and (self.status in ("idle", "stopped") or self.problem == "busy"):
-            refused = self.refuse()
-            if refused:
-                with self.lock:
-                    self.status, self.error, self.problem = "error", refused, "busy"
-            else:
-                self.start(self.width)
-        self.used = True
-        self.log(
-            f"open: {'a video app' if call else 'OBS'} ({agent or 'no User-Agent'})"
-        )
+        with self.lifecycle:
+            self.opens += 1
+            call = CAMERA_DEVICE in agent
+            if call:
+                self.last_call = self.clock()
+            # a refusal for another camera user ("busy") is gone once that user is: the next open tries again
+            if call and (self.status in ("idle", "stopped") or self.problem == "busy"):
+                try:
+                    self.start(self.width)
+                except ValueError as error:
+                    with self.lock:
+                        self.status, self.error, self.problem = (
+                            "error",
+                            str(error),
+                            "busy",
+                        )
+            self.used = True
+            self.log(
+                f"open: {'a video app' if call else 'OBS'} ({agent or 'no User-Agent'})"
+            )
 
     def _close(self, agent: str) -> None:
         """A client closed the stream; when it was the last one, stop the session ``grace`` s later (``_idle_stop``)."""
-        state = self.state()
-        self.log(
-            f"close: {'a video app' if CAMERA_DEVICE in agent else 'OBS'} left, "
-            f"{state['calls']} calls and {state['viewers']} viewers remain"
-        )
-        if self.used and state["calls"] + state["viewers"] == 0:
-            threading.Thread(
-                target=self._idle_stop, args=(self.opens, self.stop_event), daemon=True
-            ).start()
+        with self.lifecycle:
+            state = self.state()
+            self.log(
+                f"close: {'a video app' if CAMERA_DEVICE in agent else 'OBS'} left, "
+                f"{state['calls']} calls and {state['viewers']} viewers remain"
+            )
+            if self.used and state["calls"] + state["viewers"] == 0:
+                threading.Thread(
+                    target=self._idle_stop,
+                    args=(self.opens, self.stop_event),
+                    daemon=True,
+                ).start()
 
     def _idle_stop(self, opens: int, session: threading.Event) -> None:
         """Stop the session that ran at the last close, if no client opened the stream in the ``grace`` s since and
@@ -1666,20 +1709,21 @@ class Controller:
             self.grace
         ):  # real time, also in tests; a Stop meanwhile ends the wait
             return
-        # a client that opened just before the close (``opens`` already counted it) reads now: CI run 49949334102
-        state = self.state()
-        if (
-            opens != self.opens
-            or session is not self.stop_event
-            or self.status not in ("starting", "streaming", "waiting")
-            or state["calls"] + state["viewers"] > 0
-        ):
-            return
-        self.log(
-            f"auto-stop: no app used the camera for {self.grace:g} s; stopping, the camera's settings go back"
-        )
-        self.ended = "no app"
-        self.stop()
+        with self.lifecycle:
+            # a client that opened just before the close (``opens`` already counted it) reads now: CI run 49949334102
+            state = self.state()
+            if (
+                opens != self.opens
+                or session is not self.stop_event
+                or self.status not in ("starting", "streaming", "waiting")
+                or state["calls"] + state["viewers"] > 0
+            ):
+                return
+            self.log(
+                f"auto-stop: no app used the camera for {self.grace:g} s; stopping, the camera's settings go back"
+            )
+            self.ended = "no app"
+            self.stop()
 
     def set_mirror(self, on: bool) -> None:
         """Flip the picture left to right from now on, also in a running session."""
@@ -1691,7 +1735,10 @@ class Controller:
         """Check the camera for the setup in a thread: open it, read its firmware (peeks only), close it, and get the
         video decoder ready, so the first call does not wait for its download. A running session passes at once.
         """
-        with self.lock:
+        with self.lifecycle, self.lock:
+            refused = self.refuse()
+            if refused:
+                raise ValueError(refused)
             if self.checked["status"] == "checking":
                 return
             if self.thread is not None and self.thread.is_alive():
@@ -1710,7 +1757,7 @@ class Controller:
                 recorder.close()
             self.make_decoder(self.width)
             self.checked = {"status": "ok", "error": "", "problem": ""}
-        except (UnavailableError, PermissionError) as error:
+        except (UnavailableError, OSError) as error:
             problem = (
                 "firmware"
                 if isinstance(error, WrongFirmware)
@@ -1732,7 +1779,7 @@ class Controller:
         """
         if width not in (1920, 1280, 640):
             raise ValueError(f"width {width}: choose 1920, 1280 or 640")
-        with self.lock:
+        with self.lifecycle:
             if self.thread is None or not self.thread.is_alive():
                 self.width = width
 
@@ -1740,18 +1787,26 @@ class Controller:
         """Start a session in a thread; nothing happens while one runs.
 
         Raises:
-            ValueError: a width other than 1920, 1280 or 640.
+            ValueError: an unsupported width or another camera owner.
         """
         if width not in (1920, 1280, 640):
             raise ValueError(f"width {width}: choose 1920, 1280 or 640")
-        with self.lock:
+        with self.lifecycle:
             if self.thread is not None and self.thread.is_alive():
                 return
+            refused = self.refuse()
+            if refused:
+                raise ValueError(refused)
+            if self.checked["status"] == "checking":
+                raise ValueError(
+                    "The setup is checking the camera. Try again when it finishes."
+                )
+            self.latest.clear()
             self.stop_event = threading.Event()
             # the clients connected now stay counted: a call that opened the camera before this session reads it
-            active = self.report.active
             self.report.reset()
-            self.report.active = active
+            with _CLIENTS:
+                active = self.report.active.copy()
             self.width, self.began, self.ended = width, None, ""
             self.started = datetime.datetime.now(datetime.timezone.utc).strftime(
                 "%Y-%m-%dT%H-%M-%SZ"
@@ -1768,24 +1823,26 @@ class Controller:
 
     def stop(self) -> None:
         """End the session (the recording stops, the card writes come back) and wait for it."""
-        with self.lock:
-            thread = self.thread
-            if thread is None or not thread.is_alive():
-                return
-            self.status = "stopping"
-            self.stop_event.set()
-        thread.join()
+        with self.lifecycle:
+            with self.lock:
+                thread = self.thread
+                if thread is None or not thread.is_alive():
+                    self.latest.clear()
+                    return
+                self.status = "stopping"
+                self.stop_event.set()
+            thread.join()
 
     def state(self) -> dict[str, Any]:
         """The session's state for the page: status, error, width, the frame rate of the last 2 s, the stream's
         address for OBS (``/stream.mjpg`` a Media Source, ``/`` a Browser Source), its viewers (OBS) and its calls
         (the camera for Zoom, Meet and FaceTime).
         """
-        rows = (
-            [r for r in self.report.frames if r[2] >= self.report.frames[-1][2] - 2.0]
-            if self.report.frames
-            else []
-        )
+        # Two seconds at 30 fps plus headroom, independent of the soak duration.
+        recent = self.report.frames[-120:]
+        rows = [r for r in recent if r[2] >= recent[-1][2] - 2.0]
+        with _CLIENTS:
+            active = self.report.active.copy()
         fps = (
             (len(rows) - 1) / (rows[-1][2] - rows[0][2])
             if len(rows) > 1 and rows[-1][2] > rows[0][2]
@@ -1824,8 +1881,8 @@ class Controller:
             # no frame for over a second while streaming: the camera saves a photo, or restarts its recording
             "paused": self.status == "streaming"
             and self.began is not None
-            and bool(self.report.frames)
-            and self.clock() - self.began - self.report.frames[-1][2] > PAUSED_AFTER,
+            and bool(recent)
+            and self.clock() - self.began - recent[-1][2] > PAUSED_AFTER,
             "address": (
                 f"http://127.0.0.1:{self.server.server_address[1]}"
                 if self.server is not None
@@ -1833,13 +1890,11 @@ class Controller:
             ),
             "viewers": sum(
                 n
-                for who, n in self.report.active.items()
+                for who, n in active.items()
                 if not who.endswith("(preview)") and CAMERA_DEVICE not in who
             ),
             # the camera for Zoom, Meet and FaceTime reading the stream: a call shows the picture
-            "calls": sum(
-                n for who, n in self.report.active.items() if CAMERA_DEVICE in who
-            ),
+            "calls": sum(n for who, n in active.items() if CAMERA_DEVICE in who),
         }
 
     def _said(self, text: str) -> None:
@@ -1877,6 +1932,7 @@ class Controller:
             elif isinstance(error, TooHot):
                 self.problem = "heat"
         finally:
+            self.latest.clear()
             self.save_report()
 
     def save_report(self) -> None:
@@ -1891,16 +1947,13 @@ class Controller:
             self.reports.mkdir(parents=True, exist_ok=True)
             path.write_text(
                 json.dumps(
-                    {"state": self.state(), "report": self.report.__dict__}, indent=1
+                    {"state": self.state(), "report": self.report.snapshot()}, indent=1
                 )
                 + "\n"
             )
             for old in sorted(self.reports.glob("*.json"))[:-REPORTS_KEEP]:
                 old.unlink()
-        except (
-            OSError,
-            RuntimeError,
-        ) as error:  # RuntimeError: a client's count changed while it was written
+        except OSError as error:
             print(f"webcam: report not saved: {error}", file=sys.stderr, flush=True)
 
 

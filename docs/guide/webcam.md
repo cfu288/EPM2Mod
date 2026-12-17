@@ -53,7 +53,7 @@ Open EPM2Mod and select **Remove the webcam** on the first screen. The menu bar 
 
 | The menu says | Do this |
 |---|---|
-| No camera connected | The camera is not connected, is not in MTP mode, or has a dead battery. Turn the camera off, plug in the cable, turn it back on, and choose MTP. If the USB screen does not appear, set **MENU → Custom Menu → tab U → USB Mode → Auto**. If your menu has no Custom Menu, first set **MENU → Setup Menu → Menu Display → Custom Menu Display → On**. If you selected Storage by mistake, unplug the cable and plug it back in while the camera is off. |
+| No camera connected | The camera is not connected, is not in MTP mode, or has a dead battery. Turn the camera off, plug in the cable, turn it back on, and choose MTP. If the USB screen does not appear, set **MENU → SETUP → gears tab → U → USB Mode → Auto**. If your menu has no Custom Menu, first set **MENU → SETUP → wrench tab → Menu Display → Custom Menu → On**. If you selected Storage by mistake, unplug the cable and plug it back in while the camera is off. |
 | Camera battery is low | The camera does not charge over USB. Remove the battery, charge it in the camera's charger, reinsert it, and select **Start**. |
 | Live: camera is warm | The webcam stays running. Select **Stop** to let the camera cool down. |
 | Camera is too hot | EPM2Mod stopped the webcam before the camera could shut itself off. Let the camera cool down, then select **Start**. |

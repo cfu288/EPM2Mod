@@ -728,6 +728,14 @@ class Verdicts(unittest.TestCase):
             "ended": "stopped",
         }
 
+    def test_all_requested_photos_must_resume(self) -> None:
+        report = self.good()
+        report["requested_photos"] = 2
+        for count in (0, 1, 2):
+            report["photos"] = [[0.0, 4.0, True]] * count
+            result = {name: ok for name, ok, _ in W.verdicts(report)}
+            self.assertEqual(result["W13"], count == 2)
+
     def test_pass(self) -> None:
         """Every requirement passes on a good report."""
         self.assertEqual([v[0] for v in W.verdicts(self.good()) if not v[1]], [])

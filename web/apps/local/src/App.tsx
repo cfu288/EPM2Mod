@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useReducer, useState } from 'react'
+import { useCallback, useEffect, useId, useReducer, useRef, useState } from 'react'
 import { ArrowDownTrayIcon, ArrowPathIcon, ChevronRightIcon } from '@heroicons/react/20/solid'
 import {
   choicesOf,
@@ -64,10 +64,17 @@ const TOOL_HELP: Record<Tool, string> = {
   tether: `${REPO}/blob/main/docs/guide/tethered-shooting.md`,
 }
 
-function useInterval(fn: () => void, ms: number | null) {
+function useInterval(fn: () => Promise<void>, ms: number | null) {
   useEffect(() => {
     if (ms == null) return
-    const timer = window.setInterval(fn, ms)
+    let pending = false
+    const timer = window.setInterval(() => {
+      if (pending) return
+      pending = true
+      void fn().finally(() => {
+        pending = false
+      })
+    }, ms)
     return () => {
       window.clearInterval(timer)
     }
@@ -612,7 +619,7 @@ function Installer(props: {
   }
 
   const refreshCards = useCallback(() => {
-    api.cards().then(
+    return api.cards().then(
       (found) => {
         setCards(found)
         dispatch({ type: 'cards', cards: found })
@@ -627,7 +634,7 @@ function Installer(props: {
     api.build().then(setBuild, (error: unknown) => {
       dispatch({ type: 'problem', problem: message(error) })
     })
-    refreshCards()
+    void refreshCards()
   }, [dispatch, refreshCards])
 
   // on the first screen, look for cards every 2 seconds
@@ -635,7 +642,7 @@ function Installer(props: {
 
   useInterval(
     useCallback(() => {
-      api.job().then(
+      return api.job().then(
         (next) => {
           dispatch({ type: 'job', job: next })
         },
@@ -647,19 +654,27 @@ function Installer(props: {
     running ? 500 : null,
   )
 
+  const submitting = useRef(false)
   const startBuild = (custom: boolean) => {
+    if (submitting.current) return
+    submitting.current = true
     // the firmware has Olympus's art filters: every EPM2Mod install gets a look file, loaded with Load Looks; it
     // names all 12 slots, so 12 Olympus art filters are a look file too
     const wanted = firmware === 'original' ? [] : custom ? choicesOf(looks.items) : DEFAULT_CHOICES
     dispatch({ type: 'make', custom })
-    api.make(firmware, wanted, zip ? null : card, noStabilizer(state)).then(
-      (started) => {
-        dispatch({ type: 'job', job: started })
-      },
-      (error: unknown) => {
-        dispatch({ type: 'refused', problem: message(error) })
-      },
-    )
+    api
+      .make(firmware, wanted, zip ? null : card, noStabilizer(state))
+      .then(
+        (started) => {
+          dispatch({ type: 'job', job: started })
+        },
+        (error: unknown) => {
+          dispatch({ type: 'refused', problem: message(error) })
+        },
+      )
+      .finally(() => {
+        submitting.current = false
+      })
   }
 
   const downloadZip = () => {
@@ -811,18 +826,20 @@ function LooksTool(props: {
     )
   }, [dispatch])
   const refreshCards = useCallback(() => {
-    api.cards().then(
+    return api.cards().then(
       (cards) => {
         dispatch({ type: 'cards', cards })
       },
       () => undefined,
     )
   }, [dispatch])
-  useEffect(refreshCards, [refreshCards])
+  useEffect(() => {
+    void refreshCards()
+  }, [refreshCards])
   useInterval(refreshCards, state.step === 'choose' || state.step === 'where' ? 2000 : null)
   useInterval(
     useCallback(() => {
-      api.job().then(
+      return api.job().then(
         (job) => {
           dispatch({ type: 'job', job })
         },
@@ -831,16 +848,24 @@ function LooksTool(props: {
     }, [dispatch]),
     busy ? 500 : null,
   )
+  const submitting = useRef(false)
   const write = () => {
+    if (submitting.current) return
+    submitting.current = true
     dispatch({ type: 'write' })
-    api.make('films', choicesOf(looks.items), state.zip ? null : state.card).then(
-      (job) => {
-        dispatch({ type: 'job', job })
-      },
-      (error: unknown) => {
-        dispatch({ type: 'refused', problem: message(error) })
-      },
-    )
+    api
+      .make('films', choicesOf(looks.items), state.zip ? null : state.card)
+      .then(
+        (job) => {
+          dispatch({ type: 'job', job })
+        },
+        (error: unknown) => {
+          dispatch({ type: 'refused', problem: message(error) })
+        },
+      )
+      .finally(() => {
+        submitting.current = false
+      })
   }
   const firmware = firmwareLine(props.label)
   const current = LOOKS_STEPS.findIndex((s) => s.id === state.step)
@@ -1061,6 +1086,7 @@ function WebcamCard({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const send = (action: 'on' | 'menubar-on' | 'remove') => {
+    if (busy) return
     setBusy(true)
     setError('')
     if (action === 'remove') onRemove()
@@ -1123,6 +1149,7 @@ function WebcamCard({
 export default function App() {
   const [mode, dispatchMode] = useReducer(reduceMode, initialMode)
   // the webcam's state, live: the chooser's card and the menu's Start the menu bar app follow it
+  const startingMenubar = useRef(false)
   const [device, setDevice] = useState<DeviceServer | null>(null)
   const [installer, dispatchInstaller] = useReducer(reduce, initial)
   const [looksState, dispatchLooks] = useReducer(reduceLooks, initialLooks)
@@ -1137,8 +1164,10 @@ export default function App() {
   }, [])
   useInterval(
     useCallback(() => {
-      api.device().then(
+      if (startingMenubar.current) return Promise.resolve()
+      return api.device().then(
         (d) => {
+          if (startingMenubar.current) return
           setDevice(d)
           dispatchMode({ type: 'suggest', suggest: installed(d) ? 'set-up' : '' })
         },
@@ -1148,12 +1177,19 @@ export default function App() {
     mode.webcamHere && mode.locked !== 'closed' ? 2000 : null,
   )
   const startMenubar = () => {
-    api.deviceAction('menubar-on').then(setDevice, () => undefined)
+    if (startingMenubar.current) return
+    startingMenubar.current = true
+    api
+      .deviceAction('menubar-on')
+      .then(setDevice, () => undefined)
+      .finally(() => {
+        startingMenubar.current = false
+      })
   }
 
   // tethered shooting is offered while the connected camera has it, or while a run goes
   const tetherHere = useCallback(() => {
-    api.tether().then(
+    return api.tether().then(
       (run) => {
         dispatchMode({ type: 'tether', here: run.supported === true || tetherRunning(run) })
         setLabel(run.label)
@@ -1161,7 +1197,9 @@ export default function App() {
       () => undefined,
     )
   }, [])
-  useEffect(tetherHere, [tetherHere])
+  useEffect(() => {
+    void tetherHere()
+  }, [tetherHere])
   // not in the webcam setup: the label read would race the setup's camera check
   useInterval(tetherHere, mode.mode === 'loading' || mode.mode === 'webcam' || mode.locked === 'closed' ? null : 3000)
 
@@ -1170,7 +1208,7 @@ export default function App() {
   const [misses, setMisses] = useState(0)
   useInterval(
     useCallback(() => {
-      api.ping().then(
+      return api.ping().then(
         () => {
           setMisses(0)
         },
@@ -1227,7 +1265,10 @@ export default function App() {
       {gone && (
         <main className="mx-auto max-w-3xl px-4 py-10">
           <Step title="EPM2Mod has closed">
-            <p role="alert">Reopen EPM2Mod from the Applications folder. It opens in a new tab; close this tab.</p>
+            <p role="alert">
+              {mode.webcamHere ? 'Reopen EPM2Mod from the Applications folder.' : 'Start EPM2Mod again.'} Close this tab
+              when the new one opens.
+            </p>
           </Step>
         </main>
       )}

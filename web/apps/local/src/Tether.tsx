@@ -1,5 +1,5 @@
 // The tether page: each photo the camera takes goes into a folder that the photographer's editor watches.
-import { useCallback, useEffect, useId, useReducer } from 'react'
+import { useCallback, useEffect, useId, useReducer, useRef, useState } from 'react'
 import { ArrowPathIcon, CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/react/20/solid'
 import { api, type Keep, type TetherState } from './api'
 import { Choice, primary, secondary, Step } from './parts'
@@ -93,6 +93,16 @@ function ConnectSteps() {
 export function TetherPage() {
   const [state, dispatch] = useReducer(reduce, initial)
   const folderId = useId()
+  const [busy, setBusy] = useState(false)
+  const generation = useRef(0)
+  const action = (request: () => Promise<unknown>) => {
+    if (busy) return
+    generation.current += 1
+    setBusy(true)
+    void request().finally(() => {
+      setBusy(false)
+    })
+  }
   const fail = useCallback((error: unknown) => {
     dispatch({ type: 'problem', problem: message(error) })
   }, [])
@@ -105,26 +115,45 @@ export function TetherPage() {
 
   const live = state.phase === 'running' && running(state.run)
   useEffect(() => {
-    if (!live) return
+    if (!live || busy) return
+    const current = generation.current
+    let polling = false
     const timer = window.setInterval(() => {
-      api.tether().then((run) => {
-        dispatch({ type: 'polled', run })
-      }, fail)
+      if (polling) return
+      polling = true
+      api
+        .tether()
+        .then(
+          (run) => {
+            if (current !== generation.current) return
+            dispatch({ type: 'polled', run })
+          },
+          (error: unknown) => {
+            if (current === generation.current) fail(error)
+          },
+        )
+        .finally(() => {
+          polling = false
+        })
     }, 1000)
     return () => {
       window.clearInterval(timer)
     }
-  }, [live, fail])
+  }, [live, busy, fail])
 
   const start = () => {
-    api.tetherStart(state.folder.trim(), state.keep).then((run) => {
-      dispatch({ type: 'started', run })
-    }, fail)
+    action(() =>
+      api.tetherStart(state.folder.trim(), state.keep).then((run) => {
+        dispatch({ type: 'started', run })
+      }, fail),
+    )
   }
   const choose = () => {
-    api.chooseFolder().then(({ folder }) => {
-      if (folder) dispatch({ type: 'folder', folder })
-    }, fail)
+    action(() =>
+      api.chooseFolder().then(({ folder }) => {
+        if (folder) dispatch({ type: 'folder', folder })
+      }, fail),
+    )
   }
   const run = state.run
 
@@ -145,7 +174,7 @@ export function TetherPage() {
           actions={
             <>
               {!canStart(state) && <p className="text-ink-soft self-center text-sm">Choose a folder to start.</p>}
-              <button type="button" disabled={!canStart(state)} onClick={start} className={primary}>
+              <button type="button" disabled={busy || !canStart(state)} onClick={start} className={primary}>
                 Start
               </button>
             </>
@@ -169,7 +198,7 @@ export function TetherPage() {
                 placeholder="No folder chosen"
                 className="border-ink w-full cursor-pointer border bg-white px-2 py-2"
               />
-              <button type="button" onClick={choose} className="btn shrink-0 justify-center px-4 py-2">
+              <button type="button" disabled={busy} onClick={choose} className="btn shrink-0 justify-center px-4 py-2">
                 Choose…
               </button>
             </div>
@@ -204,10 +233,13 @@ export function TetherPage() {
               <>
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => {
-                    api.tetherStop().then((next) => {
-                      dispatch({ type: 'polled', run: next })
-                    }, fail)
+                    action(() =>
+                      api.tetherStop().then((next) => {
+                        dispatch({ type: 'polled', run: next })
+                      }, fail),
+                    )
                   }}
                   className={`${secondary} sm:mr-auto`}
                 >
@@ -215,11 +247,13 @@ export function TetherPage() {
                 </button>
                 <button
                   type="button"
-                  disabled={!canShoot(state) || (run?.shots_waiting ?? 0) > 0 || nothingKept(run)}
+                  disabled={busy || !canShoot(state) || (run?.shots_waiting ?? 0) > 0 || nothingKept(run)}
                   onClick={() => {
-                    api.tetherShoot().then((next) => {
-                      dispatch({ type: 'polled', run: next })
-                    }, fail)
+                    action(() =>
+                      api.tetherShoot().then((next) => {
+                        dispatch({ type: 'polled', run: next })
+                      }, fail),
+                    )
                   }}
                   className={primary}
                 >
@@ -237,7 +271,7 @@ export function TetherPage() {
                 >
                   Change settings
                 </button>
-                <button type="button" onClick={start} className={primary}>
+                <button type="button" disabled={busy} onClick={start} className={primary}>
                   Start again
                 </button>
               </>
@@ -291,7 +325,7 @@ export function TetherPage() {
               <button
                 type="button"
                 onClick={() => {
-                  api.openFolder().catch(fail)
+                  action(() => api.openFolder().catch(fail))
                 }}
                 className="underline"
               >

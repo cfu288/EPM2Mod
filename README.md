@@ -105,8 +105,8 @@ On Linux or macOS, install uv and git. You also need Node at the version in `.nv
 ```sh
 git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
 uv run epm2mod repo init                   # sets up the assembler, Node, the emulator, the Olympus firmware and the commit hooks (about 3 minutes)
-uv run epm2mod build make myset-panel-14   # builds the pinned firmware; `uv run epm2mod build list` shows its name
-uv run epm2mod build check myset-panel-14  # checks the build in the emulator before you flash it
+uv run epm2mod build make webcam-7-pin-hole-wb   # builds the pinned firmware; `uv run epm2mod build list` shows its name
+uv run epm2mod build check webcam-7-pin-hole-wb  # checks the build in the emulator before you flash it
 uv run epm2mod repo check python           # runs the CI checks before you open a pull request
 ```
 
