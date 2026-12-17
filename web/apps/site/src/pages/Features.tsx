@@ -1,5 +1,7 @@
 import { features } from '../features'
-import { asset } from '../router'
+import { Chevron } from '@epm2mod/ui'
+import { Link } from '../Link'
+import { asset, href } from '../router'
 
 export function Features() {
   return (
@@ -29,6 +31,14 @@ export function Features() {
                   </li>
                 ))}
               </ol>
+              <Link
+                href={href('docs', `/${feature.guide}`)}
+                aria-label={`Read the guide: ${feature.name}`}
+                className="btn mt-6"
+              >
+                Read the guide
+                <Chevron />
+              </Link>
             </div>
             <div className="grid grid-cols-2 gap-4 self-start">
               {feature.screens.map((screen) => (
