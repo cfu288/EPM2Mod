@@ -13,7 +13,7 @@ usb = ["epm2mod[usb]"]
 webcam = ["epm2mod[webcam]"]
 
 [dependency-groups]
-dev = ["black>=24", "mypy>=1.10", "numpy>=1.24", "pillow", "pyflakes"]
+dev = ["black>=24", "mypy>=1.10", "numpy>=1.24", "pillow", "pyflakes", "pytest>=8", "pytest-html>=4", "pytest-xdist>=3"]
 # What the scripts under experiments/ import: `uv sync --group research`. Not needed to build or check firmware.
 research = [
     "numpy>=1.24",

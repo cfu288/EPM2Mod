@@ -32,6 +32,9 @@ The source form::
                                      the camera only. The emulator check replays the operations before it, and every
                                      expect from this step on is a ``camera`` one. Only after it may a shell line press
                                      the playback key, which stops the emulator
+      walk NAME                      after ``camera-only``: the cable runner takes the menu path NAME
+                                     (``WALKS``: raw-data-edit, from live view to RAW Data Edit's list). The card
+                                     file has no walk, so a script with one is not staged on a card
 
 OP is == != >= <=. [IDS] names the criteria an expectation proves, as ``[C1 C2]``. The word ``camera`` after it marks
 an expectation that the emulator cannot meet (a picture): the emulator check leaves it out.
@@ -56,6 +59,8 @@ OPS: dict[str, Callable[[Any, Any], bool]] = {
 PASS, FAIL, NONE = "PASS", "FAIL", "NO RECORD"
 #: The bytes of a compiled file before its operations: magic, stamp, bytes and number of operations.
 HEADER = 12
+#: The menu paths of ``walk`` lines; camrecipes.WALKS holds their keys.
+WALKS = ("raw-data-edit",)
 
 
 class SourceError(Epm2ModError):
@@ -219,6 +224,14 @@ def parse(text: str, form: Format) -> Test:
                 _expect(t, verb, rest, n, step)
             elif verb == "camera-only":
                 _camera_only(t, rest, n, step)
+            elif verb == "walk":
+                if rest not in WALKS:
+                    raise SourceError(f"line {n}: walk takes {' '.join(WALKS)}")
+                if t.camera_from is None:
+                    raise SourceError(
+                        f"line {n}: `walk` comes after `camera-only`: the emulator does not replay it"
+                    )
+                t.ops.append(Op("walk", (rest,), n, step))
             else:
                 raise SourceError(f"line {n}: {line!r} is not a source line")
         except (KeyError, ValueError, IndexError) as error:
@@ -388,6 +401,8 @@ def encode(t: Test, form: Format) -> tuple[bytes, dict[int, int]]:
             out += struct.pack("<BHH", code, *o.args)
         elif o.kind == "get":
             out += struct.pack("<BH", form.ops["get"], o.args[0])
+        elif o.kind == "walk":
+            continue  # the cable runner's: scriptlab.stage refuses a script with one
         else:
             out += bytes([form.ops["shell"] | len(o.args[0])]) + o.args[0].encode()
     return bytes(out), at

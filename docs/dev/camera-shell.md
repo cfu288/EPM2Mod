@@ -93,7 +93,7 @@ The computer denylist is generated from `NEVER`:
 1. Find the command in `epm2mod camera commands --search WORD`. Run the command in a fresh emulator boot. Verify the prompt returns and `app tool getmodeinfo` is unchanged and nothing was written to the card.
 2. Add its class and evidence and `tool_line` in [data/cam/family.tsv](../../data/cam/family.tsv). Only `READ` and `SHELL` and `SETTING` and `KEY` rows qualify (plus the allowed `memdump` forms).
 3. Add an entry to `lines` in `data/cam/allow.json` with all required fields below, set the command's status in `data/cam/shell-status.tsv` to `allowed`, and run `uv run epm2mod repo generate`.
-4. Test it on the camera in a single-line script first. If it stops responding on hardware, mark it class `HANG` in `family.tsv` and remove it from `allow.json` and add it to the refused tests in `cli/tests/test_camshell.py`.
+4. Test it on the camera in a single-line script first. If it stops responding on hardware, mark it class `HANG` in `family.tsv` and remove it from `allow.json` and add it to the refused tests in `cli/tests/component/test_camshell.py`.
 
 Required fields for each entry in `allow.json`:
 
@@ -200,6 +200,12 @@ To check the battery before a long run, connect the camera in USB mode MTP and r
 prints the level in % and the raw voltage readings vbat16 and vbat8. The level stays at 100 for most of a charge, so
 the raw readings show the discharge first.
 
+### camera label
+
+To check which build the camera runs, connect it in USB mode MTP and run `uv run epm2mod camera label`. It reads the
+build label from the camera's memory and prints it, like `2027.02.15`, or `none` for Olympus's own firmware. It
+writes nothing to the camera.
+
 ### camera usb-mode
 
 To switch the camera's USB Mode from the computer, connect it in USB mode MTP and run
@@ -246,7 +252,7 @@ Look up a shell command before you ask whether the camera can do something. The 
 uv run epm2mod camera commands --search rtc
 ```
 
-Each command also has a status in [data/cam/shell-status.tsv](../../data/cam/shell-status.tsv): `allowed` (the guard sends it; the evidence is in `allow.json`), `never-send` (with the reason), or `not-yet-tested` (the guard refuses it; the reason says what the code or the emulator shows). The guard still sends only the lines of `allow.json`. `cli/tests/test_shell_inventory.py` fails when a firmware command is missing from the inventory or has no status. To rebuild the inventory after a firmware or probe change, run `uv run python gen/shell-inventory/inventory.py /path/to/workdir` (an emulator crawl of about 40 minutes).
+Each command also has a status in [data/cam/shell-status.tsv](../../data/cam/shell-status.tsv): `allowed` (the guard sends it; the evidence is in `allow.json`), `never-send` (with the reason), or `not-yet-tested` (the guard refuses it; the reason says what the code or the emulator shows). The guard still sends only the lines of `allow.json`. `cli/tests/integration/test_shell_inventory.py` fails when a firmware command is missing from the inventory or has no status. To rebuild the inventory after a firmware or probe change, run `uv run python gen/shell-inventory/inventory.py /path/to/workdir` (an emulator crawl of about 40 minutes).
 
 ### Script format
 
@@ -322,7 +328,7 @@ Expect `counters.USF` (dust reduction, inferred) and battery readings to change 
 
 ### Check that a flash took
 
-The build label sits at `0x7EBB2FEC` as UTF-16LE (`data/specs/build-label.json`). Dump and inspect it:
+The build label sits at `0x7EBB2FEC` as UTF-16LE (`data/specs/build-label.json`). In USB mode MTP, `epm2mod camera label` prints it. In USB mode Storage, dump and inspect it:
 
 ```text
 send file cd /

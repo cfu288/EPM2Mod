@@ -1,0 +1,1366 @@
+{
+ "schema": "epm2-camera-run/1",
+ "name": "e2e-release-3",
+ "day": "2026-12-15",
+ "env": "camera",
+ "build": "webcam-7-pin-hole-wb",
+ "label": "2027.02.15",
+ "build_sha256": [
+  "0e52efc0f1254b16be6f8eadb637fc67ec5acaab55c65ebe31fff07e5d95050b"
+ ],
+ "setup": {
+  "os": "macOS-15.7.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "usb": "not read: No module named 'libusb_package'"
+ },
+ "checks": [
+  {
+   "id": "CRITERION[RELEASE-3:PRE]",
+   "scenario": "The script starts from live view in P, A, S or M.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "PRE",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 278,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 127
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1481,
+     "small_longest_clear": 1600,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 260,
+     "middle_longest_clear": 29
+    },
+    "shutter": 13552,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 0.07,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 504,
+     "sensor_raw": 309,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 126
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1565,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 2.59,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "changed": [
+    "battery",
+    "heap",
+    "live_view_min",
+    "shutter",
+    "temperature"
+   ],
+   "samples": [
+    {
+     "t": 1797347608.4321332,
+     "event": "release-3 step 0",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 280,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 126
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1480,
+      "small_longest_clear": 1600,
+      "large_bits": 64,
+      "large_set": 24,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 260,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13552,
+     "usb_connects": 1,
+     "live_view_min": 0.27
+    },
+    {
+     "t": 1797347608.845919,
+     "event": "release-3 step 1",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 280,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 126
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1479,
+      "small_longest_clear": 1600,
+      "large_bits": 64,
+      "large_set": 25,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 260,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13552,
+     "usb_connects": 1,
+     "live_view_min": 0.28
+    },
+    {
+     "t": 1797347612.3100631,
+     "event": "release-3 step 2",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 280,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 127
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1481,
+      "small_longest_clear": 1600,
+      "large_bits": 64,
+      "large_set": 25,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 260,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13552,
+     "usb_connects": 1,
+     "live_view_min": 0.33
+    },
+    {
+     "t": 1797347613.707167,
+     "event": "release-3 step 3",
+     "temperature": {
+      "body_raw": 512,
+      "sensor_raw": 280,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 128
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1480,
+      "small_longest_clear": 1600,
+      "large_bits": 64,
+      "large_set": 24,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 260,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13552,
+     "usb_connects": 1,
+     "live_view_min": 0.36
+    },
+    {
+     "t": 1797347629.246309,
+     "event": "release-3 step 4",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 287,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 126
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1482,
+      "small_longest_clear": 1600,
+      "large_bits": 64,
+      "large_set": 24,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 259,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13552,
+     "usb_connects": 1,
+     "live_view_min": 0.62
+    },
+    {
+     "t": 1797347629.37441,
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 287,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 126
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1482,
+      "small_longest_clear": 1600,
+      "large_bits": 64,
+      "large_set": 25,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 259,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13552,
+     "usb_connects": 1,
+     "live_view_min": 0.62
+    },
+    {
+     "t": 1797347642.1158242,
+     "event": "release-3 step 5",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 285,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 126
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1481,
+      "small_longest_clear": 1609,
+      "large_bits": 64,
+      "large_set": 24,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 259,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13553,
+     "usb_connects": 1,
+     "live_view_min": 0.83
+    },
+    {
+     "t": 1797347646.6220438,
+     "event": "release-3 step 6",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 285,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 127
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1431,
+      "small_longest_clear": 1609,
+      "large_bits": 64,
+      "large_set": 23,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 257,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13553,
+     "usb_connects": 1,
+     "live_view_min": 0.9
+    },
+    {
+     "t": 1797347656.173258,
+     "event": "release-3 step 7",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 288,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 127
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1429,
+      "small_longest_clear": 1609,
+      "large_bits": 64,
+      "large_set": 23,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 257,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13553,
+     "usb_connects": 1,
+     "live_view_min": 1.06
+    },
+    {
+     "t": 1797347660.061256,
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 294,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 127
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1484,
+      "small_longest_clear": 1616,
+      "large_bits": 64,
+      "large_set": 23,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 257,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13553,
+     "usb_connects": 1,
+     "live_view_min": 1.13
+    },
+    {
+     "t": 1797347690.268852,
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 306,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 127
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1509,
+      "small_longest_clear": 1616,
+      "large_bits": 64,
+      "large_set": 23,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 281,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13553,
+     "usb_connects": 1,
+     "live_view_min": 1.63
+    },
+    {
+     "t": 1797347707.840796,
+     "event": "release-3 step 8",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 127
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1509,
+      "small_longest_clear": 1616,
+      "large_bits": 64,
+      "large_set": 23,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 281,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13553,
+     "usb_connects": 1,
+     "live_view_min": 1.92
+    },
+    {
+     "t": 1797347714.0041862,
+     "event": "release-3 step 9",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 314,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 127
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1578,
+      "small_longest_clear": 1527,
+      "large_bits": 64,
+      "large_set": 24,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 283,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13553,
+     "usb_connects": 1,
+     "live_view_min": 2.03
+    },
+    {
+     "t": 1797347720.414481,
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 314,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 126
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1566,
+      "small_longest_clear": 1527,
+      "large_bits": 64,
+      "large_set": 24,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 284,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13553,
+     "usb_connects": 1,
+     "live_view_min": 2.14
+    }
+   ],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[RELEASE-3:RAW]",
+   "scenario": "A JPEG that RAW Data Edit develops with Custom1 records the film simulation's name.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "RAW",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 504,
+     "sensor_raw": 309,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 126
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1565,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 2.59,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 512,
+     "sensor_raw": 306,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 128
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1566,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 2.69,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "changed": [
+    "battery",
+    "heap",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[RELEASE-3:GRB]",
+   "scenario": "Every screen copy the script takes is written whole.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "GRB",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 512,
+     "sensor_raw": 306,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 128
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1565,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 25,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 2.69,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 303,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 127
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1565,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 25,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 2.79,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "changed": [
+    "battery",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[RELEASE-3:END]",
+   "scenario": "The playback display setting is the same after the run as before it.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "END",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 303,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 127
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1566,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 2.79,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 504,
+     "sensor_raw": 303,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 126
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1565,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 2.89,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "changed": [
+    "battery",
+    "heap",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[RELEASE-3:SHUT]",
+   "scenario": "The shutter count rises by exactly the pictures the script takes.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "SHUT",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 504,
+     "sensor_raw": 303,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 126
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1565,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 2.89,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 301,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 126
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1565,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 2.98,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "changed": [
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[RELEASE-3:SETS]",
+   "scenario": "No setting changes that the script does not declare.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "SETS",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 504,
+     "sensor_raw": 301,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 126
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1565,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 2.99,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 301,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 126
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1565,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 3.09,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "changed": [
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[RELEASE-3:CARD]",
+   "scenario": "The card gets only the pictures and files the script makes.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "CARD",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 504,
+     "sensor_raw": 301,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 126
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1567,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 25,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 3.09,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 504,
+     "sensor_raw": 299,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 126
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1567,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 3.19,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "changed": [
+    "heap",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[RELEASE-3:LOG]",
+   "scenario": "The Debug Log of the run has no firmware error and no gap.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "LOG",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 504,
+     "sensor_raw": 299,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 126
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1565,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 25,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 3.19,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 298,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 127
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1565,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 25,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 3.29,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "changed": [
+    "battery",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[RELEASE-3:WEAR]",
+   "scenario": "The run keeps to its wear budget (shutter, flashes, replugs, live-view minutes).",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "WEAR",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 298,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 127
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1566,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 25,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 3.29,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 298,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 127
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1565,
+     "small_longest_clear": 1527,
+     "large_bits": 64,
+     "large_set": 25,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 284,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13553,
+    "flashes": 545,
+    "free": 60021932032,
+    "card_files": 60,
+    "live_view_min": 3.39,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "changed": [
+    "heap",
+    "live_view_min"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  }
+ ],
+ "before": {
+  "gui": "0x5100",
+  "temperature": {
+   "body_raw": 508,
+   "sensor_raw": 278,
+   "level": 0,
+   "state": "SAFE"
+  },
+  "battery": {
+   "level": 100,
+   "source": 512,
+   "ch13": 127
+  },
+  "heap": {
+   "small_bits": 3200,
+   "small_set": 1481,
+   "small_longest_clear": 1600,
+   "large_bits": 64,
+   "large_set": 24,
+   "large_longest_clear": 24,
+   "middle_bits": 512,
+   "middle_set": 260,
+   "middle_longest_clear": 29
+  },
+  "shutter": 13552,
+  "flashes": 545,
+  "free": 60021932032,
+  "card_files": 60,
+  "live_view_min": 0.07,
+  "usb_connects": 1,
+  "usb_switches": 0,
+  "setup": {
+   "os": "macOS-15.7.1-arm64-arm-64bit",
+   "python": "3.12.16",
+   "usb": "not read: No module named 'libusb_package'"
+  }
+ },
+ "after": {
+  "gui": "0x5100",
+  "temperature": {
+   "body_raw": 508,
+   "sensor_raw": 298,
+   "level": 0,
+   "state": "SAFE"
+  },
+  "battery": {
+   "level": 100,
+   "source": 512,
+   "ch13": 127
+  },
+  "heap": {
+   "small_bits": 3200,
+   "small_set": 1565,
+   "small_longest_clear": 1527,
+   "large_bits": 64,
+   "large_set": 25,
+   "large_longest_clear": 24,
+   "middle_bits": 512,
+   "middle_set": 284,
+   "middle_longest_clear": 28
+  },
+  "shutter": 13553,
+  "flashes": 545,
+  "free": 60021932032,
+  "card_files": 60,
+  "live_view_min": 3.39,
+  "usb_connects": 1,
+  "usb_switches": 0,
+  "setup": {
+   "os": "macOS-15.7.1-arm64-arm-64bit",
+   "python": "3.12.16",
+   "usb": "not read: No module named 'libusb_package'"
+  }
+ },
+ "wear": {
+  "used": {
+   "shutter": 1,
+   "flashes": 0,
+   "replugs": 0,
+   "live_view_min": 3.3200000000000003
+  },
+  "budget": {
+   "shutter": 1,
+   "flashes": 0,
+   "replugs": 0,
+   "live_view_min": 6
+  }
+ },
+ "sha256": "0d97865a6607037e535260755e19048d2d7d16a4d294cd6ebeb24995996ccbcb"
+}

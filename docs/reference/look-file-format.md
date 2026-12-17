@@ -105,4 +105,4 @@ function crc32(bytes) {
 00000010: 01 01 60 01 00 00 00 00 00 00 00 00 00 00 00 00
 ```
 
-`cli/tests/test_lookfile.py` verifies this vector and all validation rules.
+`cli/tests/component/test_lookfile.py` verifies this vector and all validation rules.

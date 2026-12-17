@@ -32,7 +32,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import readme, testplan
+from . import camruns, readme, testplan
 from .builds import pinned_description
 from .errors import BuildError, Epm2ModError
 from .fileio import read_text, write_bytes
@@ -252,6 +252,15 @@ def plan(
             day, rc_sha256 = promoted(paths, rc, tags)
         except BuildError as error:
             return None, problems + [str(error)]
+    # A release of the pinned build needs the sealed record of its camera run. A final release promotes an rc that
+    # this gated: it needs the same record, of the build or of the rc's firmware, and no new camera run.
+    if build is None:
+        shas = [str(chosen.sha256)] + ([rc_sha256] if rc_sha256 else [])
+        if chosen.no_stabilizer is not None and chosen.no_stabilizer.sha256:
+            shas.append(chosen.no_stabilizer.sha256)
+        problems += camruns.release_problems(
+            paths.location("camera_runs"), chosen.name, shas
+        )
     commit = _git(paths, "rev-parse", "HEAD")
     if rc is None and commit != _git(paths, "rev-parse", "origin/main"):
         problems.append("HEAD is not origin/main: push, or check out main")

@@ -30,9 +30,9 @@ packages = ["src/epm2mod"]
 [tool.black]
 line-length = 88
 target-version = ["py310"]
-# black formats the package and these two test files. The other test files keep their own line length.
+# black formats the package, support.py, the conftest files, the e2e checks and test_package.py. The other test files keep their own line length.
 # Run it as CI and the commit hook do: uv run --directory cli black .
-force-exclude = '^/tests/(?!support\.py$|test_package\.py$)'
+force-exclude = '^/tests/(?!support\.py$|integration/test_package\.py$|conftest\.py$|envs\.py$|checks\.py$|component/test_cable_fake\.py$|integration/test_firmware_gate\.py$|integration/test_emulator_scripts\.py$|integration/test_myset_lab\.py$|integration/test_console\.py$|integration/test_screen_copies\.py$|e2e/)'
 
 [tool.mypy]
 python_version = "3.10"
@@ -40,18 +40,30 @@ strict = true
 files = [
     "src/epm2mod",
     "tests/support.py",
-    "tests/test_package.py",
-    "tests/test_eventlog.py",
-    "tests/test_gen_raw_edit_art_bkt.py",
-    "tests/test_camshell.py",
-    "tests/test_camwebcam.py",
-    "tests/test_cammovie.py",
+    "tests/conftest.py",
+    "tests/envs.py",
+    "tests/checks.py",
+    "tests/component/test_cable_fake.py",
+    "tests/integration/test_firmware_gate.py",
+    "tests/integration/test_emulator_scripts.py",
+    "tests/integration/test_myset_lab.py",
+    "tests/integration/test_console.py",
+    "tests/integration/test_screen_copies.py",
+    "tests/e2e/test_webcam.py",
+    "tests/e2e/test_cable.py",
+    "tests/e2e/test_camera_scripts.py",
+    "tests/integration/test_package.py",
+    "tests/component/test_eventlog.py",
+    "tests/component/test_gen_raw_edit_art_bkt.py",
+    "tests/component/test_camshell.py",
+    "tests/component/test_camwebcam.py",
+    "tests/component/test_cammovie.py",
     "tests/fake_encoder.py",
-    "tests/test_webcam_tether.py",
-    "tests/test_writing.py",
-    "tests/test_pr_text_hook.py",
+    "tests/component/test_webcam_tether.py",
+    "tests/lint/test_writing.py",
+    "tests/lint/test_pr_text_hook.py",
     "../gen/raw-edit-art-bkt/mkspec.py",
-    "tests/test_gen_iso_low.py",
+    "tests/unit/test_gen_iso_low.py",
     "../gen/iso-low/mkspec_iso_low.py",
     # the checks of commit and pull-request text, which refuse a commit or a title
     "../.githooks/writing.py",
@@ -59,7 +71,7 @@ files = [
     "../tools/check_pr_text.py",
     # the camera evidence check, which refuses a pull request
     "../tools/camera_evidence.py",
-    "tests/test_camera_evidence.py",
+    "tests/component/test_camera_evidence.py",
 ]
 mypy_path = ["src", "tests", "../tools", "../.githooks"]
 
@@ -68,3 +80,19 @@ mypy_path = ["src", "tests", "../tools", "../.githooks"]
 # by default.
 module = ["usb", "usb.*", "libusb_package", "av", "av.*"]
 ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+# `uv run pytest` from cli/: the unit and component tests (CI: every pull request, after the lint step, which runs
+# tests/lint with black and mypy). Integration (the emulator, the stock firmware): `uv run pytest tests/integration`
+# (CI: firmware pull requests). E2e (the camera, never in CI): `uv run pytest tests/e2e`; -m "not slow" leaves out
+# the long runs.
+testpaths = ["tests/unit", "tests/component"]
+# with -n, the tests of one xdist_group (the boot lab's shared files) run on one worker: plain `-n auto` is safe
+addopts = "--dist loadgroup"
+markers = [
+    "unit: one function, no I/O (tests/unit)",
+    "component: one subsystem, its dependencies replaced by fakes or files (tests/component)",
+    "integration: subsystems together: the firmware image in the emulator, the app server with the fake camera (tests/integration)",
+    "e2e: the shipped CLI and app against the real camera (tests/e2e)",
+    "slow: a run of minutes or hours (the soak runs)",
+]

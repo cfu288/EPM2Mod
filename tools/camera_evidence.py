@@ -16,6 +16,9 @@ origin/main), so the dated records of older work never need a rewrite. Each rule
 3. An added line of a document that cites a camera proof (`| Proof | Camera...` or `Proof: camera...`) must name a
    camera record: a link to a file of docs/camera-log/ or docs/release-tests/, or a build name in backticks with a
    record of that name. Each criterion that the line names must be in one of those records.
+4. A record of a camera run (docs/camera-runs/*.json) that the change adds or edits must keep its seal, and each
+   verdict and the wear in it must be what its stored measures and snapshots give (epm2mod.camruns). A change of
+   data/pinned-build.json needs a passing record of a camera run of the build it pins, with its sha256.
 
 Exit status 1 when a rule fails; each failure is printed.
 """
@@ -40,6 +43,9 @@ LINK = re.compile(r"\]\(([^)\s#]+)(?:#[^)]*)?\)")
 NAME = re.compile(r"`([A-Za-z0-9][A-Za-z0-9._-]*)`")
 CRITERIA = re.compile(r"criteri(?:on|a)\s+([A-Z][A-Z0-9]*(?:(?:,\s*|\s+and\s+)[A-Z][A-Z0-9]*)*)")
 NOT_CLAIMS = (LOG + "/", PLANS + "/", "experiments/")
+RUNS = "docs/camera-runs"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cli" / "src"))
+from epm2mod import camruns  # noqa: E402  (standard library only: CI runs this script without the package installed)
 
 
 def records(root: Path, folder: str) -> dict[str, str]:
@@ -133,9 +139,24 @@ def check_claims(root: Path, added: dict[str, list[str]]) -> list[str]:
     return problems
 
 
+def check_runs(root: Path, changed: list[str]) -> list[str]:
+    """Rule 4: each changed record of a camera run holds; a changed pin has a passing record of its build."""
+    problems = []
+    for name in sorted(p for p in changed if re.fullmatch(RUNS + r"/[^/]+\.json", p)):
+        problems += [f"{name}: {why}" for why in camruns.problems(json.loads((root / name).read_text(encoding="utf-8")))]
+    if "data/pinned-build.json" in changed:
+        pinned = json.loads((root / "data/pinned-build.json").read_text(encoding="utf-8"))["build"]
+        build = json.loads((root / pinned).read_text(encoding="utf-8"))
+        shas = [s for s in (build.get("sha256"), build.get("no_stabilizer", {}).get("sha256")) if s]
+        problems += [f"{pinned}: {why}" for why in camruns.release_problems(root / RUNS, Path(pinned).stem, shas)]
+    return problems
+
+
 def check(root: Path, changed: list[str], added: dict[str, list[str]]) -> list[str]:
-    """Run the three rules on the changed files (paths of the repository) and the lines added to them."""
-    return check_builds(root, changed) + check_camera_files(root, changed) + check_claims(root, added)
+    """Run the four rules on the changed files (paths of the repository) and the lines added to them."""
+    return (
+        check_builds(root, changed) + check_camera_files(root, changed) + check_claims(root, added) + check_runs(root, changed)
+    )
 
 
 def git(root: Path, *args: str) -> str:

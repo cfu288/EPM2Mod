@@ -194,18 +194,20 @@ class Guard:
     """Decide whether a shell line may be sent, and follow what the lines sent so far changed.
 
     It keeps the shell's folder (``file cd``), the number of memdumps, and the setting values that this camera
-    answered to ``app Get_CameraInfo`` or ``app Get_CameraUserInfo``, which a later Set of the same store may
-    restore. This state is per run: two runs in one camera boot can each write a memdump.
+    answered to ``app Get_CameraInfo``, ``app Get_CameraUserInfo`` or ``app tool getmodeinfo`` (columns 1 and 2),
+    which a later Set of the same store may restore. This state is per run: two runs in one camera boot can each
+    write a memdump.
     """
 
-    def __init__(self, allow: AllowList, card_script: bool = False) -> None:
+    def __init__(self, allow: AllowList, may_grab: bool = False) -> None:
         """Start a run: folder unknown, no memdump, no values read.
 
-        ``card_script`` is True when the lines are those of a card runner script: only there a screen grab may be
-        written (over the USB cable the screen is black and the computer may have the card mounted).
+        ``may_grab`` is True where a screen grab may be written: a card runner script, and a link in USB mode MTP,
+        where the camera keeps its card and shows its own screens (the menu opened over the cable, camera 2026-12-14).
+        Not in USB mode Storage: there the screen shows the USB screen and the computer may have the card mounted.
         """
         self.allow = allow
-        self.card_script = card_script
+        self.may_grab = may_grab
         self.seen: dict[tuple[str, int], set[int]] = {}
         self.folder: str | None = None
         self.dumps = 0
@@ -236,8 +238,8 @@ class Guard:
             if self.folder != "/":
                 return "memdump writes into the shell's folder: send `file cd /` first"
             if name != DUMP_FILE:
-                if not self.card_script:
-                    return "a screen grab is written by a card runner script only, not over the USB cable"
+                if not self.may_grab:
+                    return "a screen grab is written by a card runner script or over MTP only, not in USB mode Storage"
                 return f"{name} is written once per run" if name in self.grabs else None
             if self.dumps:
                 return "one memdump per run"
@@ -248,6 +250,11 @@ class Guard:
             ):
                 return f"memdump outside 0x{low:X}-0x{high:X} or longer than {self.allow.dump_max} bytes"
         return None
+
+    def new_run(self) -> None:
+        """Start the next run on the same link: its memdump and screen grabs are counted afresh."""
+        self.dumps = 0
+        self.grabs = set()
 
     def learn_template(self, template: str) -> None:
         """Note a line with ``{NAME}`` that the pre-check cannot fill: assume the worst it may do."""
@@ -267,6 +274,11 @@ class Guard:
             self.grabs.add(grab[1])
         elif line.startswith("file memdump "):
             self.dumps += 1
+        # the table of every id's current and stored value, read from this camera
+        if line == "app tool getmodeinfo":
+            for row in re.finditer(r"^@D(\d+),(-?\d+),(-?\d+)", answer, re.M):
+                self.seen.setdefault(("", int(row[1])), set()).add(int(row[2]))
+                self.seen.setdefault(("User", int(row[1])), set()).add(int(row[3]))
         read = re.fullmatch(r"(?:app|mcon) Get_Camera(User)?Info (\d+)", line)
         value = re.search(r"value:(-?\d+)", answer)
         if read and value:
@@ -662,12 +674,66 @@ def _link_error(error: OSError) -> UnavailableError:
     return UnavailableError(HUNG if timeout else USB_FAILED.format(error))
 
 
+class EventDrain:
+    """Read the camera's event endpoint (interrupt IN) in a thread for as long as the link is open, and keep what came.
+
+    Why: the camera's USB task posts each event (objsync's ObjectAdded, one per new file) to the PC_EVENT task's queue,
+    and that task sends it on the interrupt endpoint (the USB live view notes of 2026-12-11, MTP objects, section 2).
+    Inferred, not yet camera-tested: a computer that never reads the endpoint leaves that send waiting and the queue
+    fills, which stops the USB task. On Linux nothing read it, and after the objsync of the 13 JPEGs of a LUT check's
+    develop the shell stopped answering until a USB port reset (runs 9 and 10, 2026-12-14). macOS's ImageCaptureCore
+    reads it, and objsync worked there (2 photos, the tether POC).
+    """
+
+    def __init__(self, endpoint: Endpoint, size: int = 64, wait_ms: int = 200) -> None:
+        """Start reading ``endpoint`` in pieces of ``size`` bytes, each read waiting at most ``wait_ms``."""
+        self.endpoint, self.size, self.wait_ms = endpoint, size, wait_ms
+        self.heard = bytearray()
+        self.lock = threading.Lock()
+        self.done = threading.Event()
+        self.thread = threading.Thread(
+            target=self._read, name="camera events", daemon=True
+        )
+        self.thread.start()
+
+    def _read(self) -> None:
+        """Read until ``close``; a read that times out or fails is tried again (the link reports its own faults)."""
+        while not self.done.is_set():
+            try:
+                data = bytes(self.endpoint.read(self.size, timeout=self.wait_ms))
+            except (
+                OSError
+            ):  # pyusb's USBTimeoutError when no event came, or a link that is going away
+                self.done.wait(self.wait_ms / 1000)
+                continue
+            with self.lock:
+                self.heard += data
+
+    def take(self) -> bytes:
+        """Return the event containers heard since the last call, one after another."""
+        with self.lock:
+            out = bytes(self.heard)
+            self.heard.clear()
+        return out
+
+    def close(self) -> None:
+        """Stop reading (within one read's wait)."""
+        self.done.set()
+        self.thread.join(timeout=2 * self.wait_ms / 1000 + 1)
+
+
 class BulkWrap:
     """PTP on the bulk endpoints of the camera's still-image interface (USB mode MTP): containers, no wrapper."""
 
-    def __init__(self, out: Endpoint, inn: Endpoint) -> None:
-        """Use the bulk OUT and IN endpoints of the camera's still-image interface."""
-        self.out, self.inn, self.tid = out, inn, 0
+    def __init__(
+        self, out: Endpoint, inn: Endpoint, drain: EventDrain | None = None
+    ) -> None:
+        """Use the bulk OUT and IN endpoints of the camera's still-image interface, and ``drain`` for its events."""
+        self.out, self.inn, self.tid, self.drain = out, inn, 0, drain
+
+    def events(self) -> bytes:
+        """Return the event containers the camera sent since the last call (empty without a drain)."""
+        return self.drain.take() if self.drain else b""
 
     def request(
         self,
@@ -850,9 +916,12 @@ def open_camera(mtp: bool = False) -> tuple[Session, Callable[[], None]]:
         )
     taken: list[int] = []
     detached: list[int] = []
+    drains: list[EventDrain] = []
 
     def release() -> None:
         """Give the interface (the card's disk) back to the computer; after a hang keep the error that says what to do."""
+        for drain in drains:
+            drain.close()
         for number in taken:
             with contextlib.suppress(OSError):
                 usb.util.release_interface(dev, number)
@@ -884,8 +953,22 @@ def open_camera(mtp: bool = False) -> tuple[Session, Callable[[], None]]:
                 if usb.util.endpoint_type(e.bmAttributes) == usb.util.ENDPOINT_TYPE_BULK
             ]
             eps = {usb.util.endpoint_direction(e.bEndpointAddress): e for e in bulk}
+            # a stall that an earlier link left (both bulk endpoints halted, e2e run 2) fails OpenSession: clear it
+            for endpoint in bulk:
+                with contextlib.suppress(OSError):
+                    dev.clear_halt(endpoint)
+            interrupt = [
+                e
+                for e in intf
+                if usb.util.endpoint_type(e.bmAttributes) == usb.util.ENDPOINT_TYPE_INTR
+            ]
+            if interrupt:
+                drain = EventDrain(interrupt[0], interrupt[0].wMaxPacketSize)
+                drains.append(drain)
             link: PtpLink = BulkWrap(
-                eps[usb.util.ENDPOINT_OUT], eps[usb.util.ENDPOINT_IN]
+                eps[usb.util.ENDPOINT_OUT],
+                eps[usb.util.ENDPOINT_IN],
+                drain if interrupt else None,
             )
         else:
             eps = {usb.util.endpoint_direction(e.bEndpointAddress): e for e in intf}
