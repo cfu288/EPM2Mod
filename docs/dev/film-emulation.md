@@ -4,11 +4,12 @@ A film simulation is a set of parameters for the camera's color stages (matrix a
 
 For pipeline stage details, see [colour-pipeline.md](colour-pipeline.md). For research notes, see `experiments/2026-11-09-film-portra/NOTES.md` (method and model) and `experiments/2026-11-20-film-camera-round/NOTES.md` (latest calibration round). Every flash is recorded in the [camera log](../camera-log/README.md).
 
-The catalog (`data/films/catalogue.json`) contains 35 film simulations:
+The catalog (`data/films/catalogue.json`) contains 47 film simulations:
 
 - 22 fitted to **spektrafilm** (CC BY-SA 4.0).
 - 10 fitted to **Spectral Film LUT** (MIT). Because Spectral Film LUT renders the same stocks differently (ΔE 5–9), its catalog entries note "simulated with Spectral Film LUT" (`experiments/2026-11-19-film-sources/NOTES.md`).
 - 3 (Nostalgic Neg. and Classic Neg. and Bleach Bypass, added 2026-12-07) fitted to **Fujifilm Camera Profiles** by abpy under CC BY-NC-SA 4.0 (no commercial use). Their target is the LUT applied to stock Natural. Each was fitted four ways and developed on the camera on 2026-12-07 (`experiments/2026-12-07-fuji-films/NOTES.md`).
+- 12 (added 2026-12-17) fitted with `epm2mod lut convert` to HaldCLUTs of the **RawTherapee Film Simulation Collection** under CC BY-SA 4.0. Their target is the HaldCLUT applied to stock Natural. Their scores are fit scores against the camera model. None is developed on the camera yet. Their catalog entries note "not camera-checked" (`experiments/2026-12-17-rawtherapee-films/NOTES.md`).
 
 All film simulations adjust color and tone only. None add grain or halation.
 
