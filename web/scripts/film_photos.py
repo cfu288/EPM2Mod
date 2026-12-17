@@ -39,7 +39,16 @@ SCENES = ["2026:03:29 14:45:20", "2026:03:25 21:24:32", "2026:03:26 14:45:35", "
           "2026:03:26 16:49:58", "2026:03:26 18:25:36", "2026:05:29 16:06:33", "2026:10:28 16:56:28",
           "2026:10:30 19:33:23"]
 # folder -> the film file whose ART order its runs follow (None: every frame is Tri-X)
-RUNS = {"batch-1": "1", "batch-1b": "1", "batch-2": "2", "batch-3": "3", "trix-n3": None, "batch-4": "4", "batch-5": "5"}
+RUNS = {
+    "batch-1": "1",
+    "batch-1b": "1",
+    "batch-2": "2",
+    "batch-3": "3",
+    "trix-n3": None,
+    "batch-4": "4",
+    "batch-5": "5",
+    "batch-6": "6",
+}
 # Runs left out, so their scene lacks the run's films. batch 4's run of scene 1 had WB Auto with Keep Warm Color On, the
 # earlier batches Off, and that scene's light is warm, so its colours do not compare (fuji-films NOTES.md §9).
 LEFT_OUT = {("batch-4", "2026:03:29 14:45:20")}

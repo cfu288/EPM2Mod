@@ -349,6 +349,126 @@
    "fit": "data/films/fits/bleach-bypass.npz",
    "note": "camera-checked",
    "license": "CC BY-NC-SA 4.0"
+  },
+  {
+   "id": "time-zero",
+   "name": "Time Zero",
+   "film": "Polaroid Time Zero, expired",
+   "kind": "Instant",
+   "medium": "RawTherapee Film Simulation Collection",
+   "fit": "data/films/fits/time-zero.npz",
+   "note": "camera-checked",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "id": "px-100-cold",
+   "name": "PX-100 Cold",
+   "film": "Polaroid PX-100UV+, cold",
+   "kind": "Instant",
+   "medium": "RawTherapee Film Simulation Collection",
+   "fit": "data/films/fits/px-100-cold.npz",
+   "note": "camera-checked",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "id": "px-70",
+   "name": "PX-70",
+   "film": "Polaroid PX-70",
+   "kind": "Instant",
+   "medium": "RawTherapee Film Simulation Collection",
+   "fit": "data/films/fits/px-70.npz",
+   "note": "camera-checked",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "id": "soft-warming",
+   "name": "Soft Warming",
+   "film": "Soft Warming",
+   "kind": "Creative",
+   "medium": "RawTherapee Film Simulation Collection",
+   "fit": "data/films/fits/soft-warming.npz",
+   "note": "camera-checked",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "id": "edgy-ember",
+   "name": "Edgy Ember",
+   "film": "Edgy Ember",
+   "kind": "Creative",
+   "medium": "RawTherapee Film Simulation Collection",
+   "fit": "data/films/fits/edgy-ember.npz",
+   "note": "camera-checked",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "id": "polachrome",
+   "name": "Polachrome",
+   "film": "Polaroid Polachrome",
+   "kind": "Instant",
+   "medium": "RawTherapee Film Simulation Collection",
+   "fit": "data/films/fits/polachrome.npz",
+   "note": "camera-checked",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "id": "fuji-160c",
+   "name": "Fuji 160C",
+   "film": "Fuji 160C",
+   "kind": "Color negative",
+   "medium": "RawTherapee Film Simulation Collection",
+   "fit": "data/films/fits/fuji-160c.npz",
+   "note": "camera-checked",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "id": "elite-color-400",
+   "name": "Elite Color 400",
+   "film": "Kodak Elite Color 400",
+   "kind": "Color negative",
+   "medium": "RawTherapee Film Simulation Collection",
+   "fit": "data/films/fits/elite-color-400.npz",
+   "note": "camera-checked",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "id": "crisp-winter",
+   "name": "Crisp Winter",
+   "film": "Crisp Winter",
+   "kind": "Creative",
+   "medium": "RawTherapee Film Simulation Collection",
+   "fit": "data/films/fits/crisp-winter.npz",
+   "note": "camera-checked",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "id": "futuristic-bleak",
+   "name": "Futuristic Bleak",
+   "film": "Futuristic Bleak",
+   "kind": "Creative",
+   "medium": "RawTherapee Film Simulation Collection",
+   "fit": "data/films/fits/futuristic-bleak.npz",
+   "note": "camera-checked",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "id": "moonlight",
+   "name": "Moonlight",
+   "film": "Moonlight",
+   "kind": "Creative",
+   "medium": "RawTherapee Film Simulation Collection",
+   "fit": "data/films/fits/moonlight.npz",
+   "note": "camera-checked; oranges and yellows slightly off",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "id": "smokey",
+   "name": "Smokey",
+   "film": "Smokey",
+   "kind": "Creative",
+   "medium": "RawTherapee Film Simulation Collection",
+   "fit": "data/films/fits/smokey.npz",
+   "note": "camera-checked",
+   "license": "CC BY-SA 4.0"
   }
  ]
 }

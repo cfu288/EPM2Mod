@@ -84,9 +84,23 @@ With [ART BKT](art-bkt.md#setup) while shooting, one shutter press saves one JPE
 | Nostalgic Neg. | `nostalgic-neg` | Fujifilm Nostalgic Neg. (Fujifilm Camera Profiles by abpy) | Color negative |
 | Classic Neg. | `classic-neg` | Fujifilm Classic Neg. (Fujifilm Camera Profiles by abpy) | Color negative |
 | Bleach Bypass | `bleach-bypass` | Fujifilm Eterna Bleach Bypass (Fujifilm Camera Profiles by abpy) | Cinema, bleach bypass |
+| Time Zero | `time-zero` | Polaroid Time Zero, expired (RawTherapee Film Simulation Collection) | Instant |
+| PX-100 Cold | `px-100-cold` | Polaroid PX-100UV+, cold (RawTherapee Film Simulation Collection) | Instant |
+| PX-70 | `px-70` | Polaroid PX-70 (RawTherapee Film Simulation Collection) | Instant |
+| Soft Warming | `soft-warming` | Soft Warming (RawTherapee Film Simulation Collection) | Creative |
+| Edgy Ember | `edgy-ember` | Edgy Ember (RawTherapee Film Simulation Collection) | Creative |
+| Polachrome | `polachrome` | Polaroid Polachrome (RawTherapee Film Simulation Collection) | Instant |
+| Fuji 160C | `fuji-160c` | Fuji 160C (RawTherapee Film Simulation Collection) | Color negative |
+| Elite Color 400 | `elite-color-400` | Kodak Elite Color 400 (RawTherapee Film Simulation Collection) | Color negative |
+| Crisp Winter | `crisp-winter` | Crisp Winter (RawTherapee Film Simulation Collection) | Creative |
+| Futuristic Bleak | `futuristic-bleak` | Futuristic Bleak (RawTherapee Film Simulation Collection) | Creative |
+| Moonlight | `moonlight` | Moonlight (RawTherapee Film Simulation Collection) | Creative |
+| Smokey | `smokey` | Smokey (RawTherapee Film Simulation Collection) | Creative |
 <!-- END GENERATED: films -->
 
 Nostalgic Neg. and Classic Neg. and Bleach Bypass come from [Fujifilm Camera Profiles](https://github.com/abpy/FujifilmCameraProfiles) by abpy. They are for non-commercial use only ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). Fujifilm does not make or endorse them.
+
+The film simulations from the [RawTherapee Film Simulation Collection](https://rawpedia.rawtherapee.com/Film_Simulation) are by Pat David, Pavlov Dmitry, and Michael Ezra ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). Their film names only indicate which film each one approximates, and the owners of those names do not make or endorse them.
 
 ## Limits
 
