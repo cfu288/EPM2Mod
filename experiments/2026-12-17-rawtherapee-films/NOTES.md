@@ -78,3 +78,11 @@ Expected on the camera (I): these plus up to the model's own error (0.61 mean, 1
   the nine site RAWs), which will be produced by the camera task.
 - `web/scripts/film_photos.py` asserts that every catalogue film simulation is present in every scene, so it stops
   until the camera photos are in `.local/site-photos/` (I: from its code).
+
+## 6. Camera check (042c, 2026-12-17, V)
+
+Developed `PB130001.ORF` and the eight remaining site RAWs one at a time over MTP using `epm2mod.lutcheck` primitives
+(`PA300151.orf` came from 042b). Natural matched the model reading at 0.00 ΔE2000. Eleven of twelve films passed every
+region in `lutcheck.score` (camera vs model 0.54 to 0.76, limit 1.33). Moonlight scored 0.47 on All colors and 1.25 on
+Oranges and yellows (limit 1.13). All 9 site scenes were generated with `web/scripts/film_photos.py`.
+Details: `docs/camera-log/2026-12-17-rawtherapee-films-042c.md`.

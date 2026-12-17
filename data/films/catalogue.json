@@ -357,7 +357,7 @@
    "kind": "Instant",
    "medium": "RawTherapee Film Simulation Collection",
    "fit": "data/films/fits/time-zero.npz",
-   "note": "not camera-checked",
+   "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
   {
@@ -367,7 +367,7 @@
    "kind": "Instant",
    "medium": "RawTherapee Film Simulation Collection",
    "fit": "data/films/fits/px-100-cold.npz",
-   "note": "not camera-checked",
+   "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
   {
@@ -377,7 +377,7 @@
    "kind": "Instant",
    "medium": "RawTherapee Film Simulation Collection",
    "fit": "data/films/fits/px-70.npz",
-   "note": "not camera-checked",
+   "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
   {
@@ -387,7 +387,7 @@
    "kind": "Creative",
    "medium": "RawTherapee Film Simulation Collection",
    "fit": "data/films/fits/soft-warming.npz",
-   "note": "not camera-checked",
+   "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
   {
@@ -397,7 +397,7 @@
    "kind": "Creative",
    "medium": "RawTherapee Film Simulation Collection",
    "fit": "data/films/fits/edgy-ember.npz",
-   "note": "not camera-checked",
+   "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
   {
@@ -407,7 +407,7 @@
    "kind": "Instant",
    "medium": "RawTherapee Film Simulation Collection",
    "fit": "data/films/fits/polachrome.npz",
-   "note": "not camera-checked",
+   "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
   {
@@ -417,7 +417,7 @@
    "kind": "Color negative",
    "medium": "RawTherapee Film Simulation Collection",
    "fit": "data/films/fits/fuji-160c.npz",
-   "note": "not camera-checked",
+   "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
   {
@@ -427,7 +427,7 @@
    "kind": "Color negative",
    "medium": "RawTherapee Film Simulation Collection",
    "fit": "data/films/fits/elite-color-400.npz",
-   "note": "not camera-checked",
+   "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
   {
@@ -437,7 +437,7 @@
    "kind": "Creative",
    "medium": "RawTherapee Film Simulation Collection",
    "fit": "data/films/fits/crisp-winter.npz",
-   "note": "not camera-checked",
+   "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
   {
@@ -447,7 +447,7 @@
    "kind": "Creative",
    "medium": "RawTherapee Film Simulation Collection",
    "fit": "data/films/fits/futuristic-bleak.npz",
-   "note": "not camera-checked",
+   "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
   {
@@ -457,7 +457,7 @@
    "kind": "Creative",
    "medium": "RawTherapee Film Simulation Collection",
    "fit": "data/films/fits/moonlight.npz",
-   "note": "not camera-checked",
+   "note": "camera-checked; oranges and yellows slightly off",
    "license": "CC BY-SA 4.0"
   },
   {
@@ -467,7 +467,7 @@
    "kind": "Creative",
    "medium": "RawTherapee Film Simulation Collection",
    "fit": "data/films/fits/smokey.npz",
-   "note": "not camera-checked",
+   "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   }
  ]
