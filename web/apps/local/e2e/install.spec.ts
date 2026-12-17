@@ -6,6 +6,7 @@ const CARD = {
   size: 32e9,
   free: 31e9,
   label: 'CARD, 32.0 GB (31.0 GB free), /media/u/CARD',
+  camera: false,
 }
 
 /** Answer the calls of `epm2mod serve`; a job ends at its second poll. Returns the bodies of /api/make. */

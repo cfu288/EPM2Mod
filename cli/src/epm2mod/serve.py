@@ -428,6 +428,7 @@ class App:
                 "size": card.size,
                 "free": card.free,
                 "label": card_list.describe(card),
+                "camera": card_list.is_camera_card(card.path),
             }
             for card in self.list_cards()
         ]

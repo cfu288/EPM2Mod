@@ -232,6 +232,27 @@ def cards() -> list[Card]:
     return sorted(found, key=lambda card: str(card.path))
 
 
+def is_camera_card(path: Path) -> bool:
+    """Return True if the card at ``path`` looks like an Olympus camera's card.
+
+    It does when it holds a ``DCIM`` folder named ``*OLYMP``, the update folder ``DCOLYMP``, or an EPM2Mod file
+    (``EPM2*`` at the top, such as EPM2LOOK.BIN).
+    """
+    try:
+        dcim = path / "DCIM"
+        photos = dcim.is_dir() and any(
+            entry.is_dir() and entry.name.upper().endswith("OLYMP")
+            for entry in dcim.iterdir()
+        )
+        return (
+            photos
+            or (path / "DCOLYMP").is_dir()
+            or any(entry.name.upper().startswith("EPM2") for entry in path.iterdir())
+        )
+    except OSError:
+        return False
+
+
 def describe(card: Card) -> str:
     """Return a line that names a card for a user: its name, size and folder."""
     name = card.name or "SD card"

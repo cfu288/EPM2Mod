@@ -13,6 +13,8 @@ export interface Card {
   free: number
   /** The card's name, size, free space and folder, for a list. */
   label: string
+  /** The card looks like an Olympus camera's card: Olympus folders or EPM2Mod files on it. */
+  camera: boolean
 }
 
 /** EPM2Mod, Olympus's original firmware (the way back), or only the film file for a camera that runs EPM2Mod. */

@@ -2,7 +2,7 @@ import type { Job } from './api'
 import { canGo, initial, noStabilizer, onTimeline, reduce, type Action, type State } from './flow'
 
 const run = (...actions: Action[]) => actions.reduce(reduce, initial)
-const CARD = { path: '/media/u/CARD', name: 'CARD', size: 32e9, free: 31e9, label: 'CARD' }
+const CARD = { path: '/media/u/CARD', name: 'CARD', size: 32e9, free: 31e9, label: 'CARD', camera: false }
 const job = (over: Partial<Job>): Job => ({
   job: 1,
   firmware: 'epm2mod',
@@ -29,6 +29,12 @@ describe('the installer flow', () => {
     expect(run({ type: 'go', step: 'firmware' }).step).toBe('start')
     expect(run({ type: 'zip', zip: true }, { type: 'go', step: 'firmware' }).step).toBe('firmware')
     expect(run({ type: 'cards', cards: [CARD, { ...CARD, path: '/b' }] }).card).toBe('')
+    expect(run({ type: 'cards', cards: [CARD, { ...CARD, path: '/b', camera: true }] }).card).toBe('/b')
+    const both = [
+      { ...CARD, camera: true },
+      { ...CARD, path: '/b', camera: true },
+    ]
+    expect(run({ type: 'cards', cards: both }).card).toBe('')
   })
 
   it('goes back two steps and forward again without doing them again', () => {

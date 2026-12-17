@@ -13,7 +13,7 @@ describe('the app mode (K13)', () => {
     expect(hasMenu(run(here))).toBe(false)
   })
 
-  it('opens the installer at once where there is no webcam, with a menu but no Start over', () => {
+  it('opens the installer at once where there is no webcam, with a menu but no Home', () => {
     const s = run({ type: 'probe', webcamHere: false, suggest: 'set-up' })
     expect(s.mode).toBe('firmware')
     expect(s.suggest).toBe('')

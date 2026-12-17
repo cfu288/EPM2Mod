@@ -1,9 +1,9 @@
 import { useEffect, useReducer, useRef, type PointerEvent } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/20/solid'
-import { FLASH_CREDIT, FLASH_STEPS, flashStep } from '../lib/flashSteps'
+import { FLASH_STEPS, flashStep } from '../lib/flashSteps'
 import { FlashDrawing } from './FlashDrawing'
 
-/** The step to start again from when the camera starts normally. */
+/** The step to start again from when the camera starts normally; the slide after it says so. */
 const HOLD = FLASH_STEPS.findIndex((s) => s.id === 'hold')
 const SWIPE = 40 // px of a horizontal drag that turns the step
 
@@ -71,6 +71,22 @@ export function FlashSteps() {
               {index + 1}/{last + 1}
             </span>
             {step.text}
+            {index === HOLD + 1 && (
+              <>
+                {' '}
+                If the screen turns on and the lamp stays off, press ON/OFF, then{' '}
+                <button
+                  type="button"
+                  className="hover:text-ink underline"
+                  onClick={() => {
+                    dispatch({ type: 'go', index: HOLD })
+                  }}
+                >
+                  go back to slide {HOLD + 1}/{FLASH_STEPS.length} and try again
+                </button>
+                .
+              </>
+            )}
           </figcaption>
         </figure>
       </div>
@@ -117,20 +133,6 @@ export function FlashSteps() {
           <ChevronRightIcon aria-hidden="true" className="size-5" />
         </button>
       </div>
-      <p className="text-sm">
-        If the screen turns on and the lamp stays off, press ON/OFF, then{' '}
-        <button
-          type="button"
-          className="hover:text-ink underline"
-          onClick={() => {
-            dispatch({ type: 'go', index: HOLD })
-          }}
-        >
-          go back to slide {HOLD + 1}/{FLASH_STEPS.length} and try again
-        </button>
-        .
-      </p>
-      <p className="text-muted text-xs">{FLASH_CREDIT}</p>
     </section>
   )
 }

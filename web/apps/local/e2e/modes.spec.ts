@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 // contact sheet.
 
 const APPS = /Zoom|\bMeet\b|FaceTime|OBS|Teams|Skype|Webex/
-const CARD = { path: '/Volumes/CARD', name: 'CARD', size: 32e9, free: 31e9, label: 'CARD' }
+const CARD = { path: '/Volumes/CARD', name: 'CARD', size: 32e9, free: 31e9, label: 'CARD', camera: false }
 const JOB = {
   job: 1,
   firmware: 'original',
@@ -139,9 +139,9 @@ for (const width of [1280, 390]) {
       await expect(page.getByRole('heading', { name: 'Choose what to install' })).toBeVisible()
       await shot(page, `${String(width)}-05-firmware-step`)
 
-      // K6: Start over
+      // K6: Home
       await page.getByRole('button', { name: 'Menu' }).click()
-      await page.getByRole('menuitem', { name: 'Start over' }).click()
+      await page.getByRole('menuitem', { name: 'Home' }).click()
       await expect(page.getByRole('heading', { name: 'What do you want to do?' })).toBeVisible()
     })
 
@@ -220,7 +220,7 @@ for (const width of [1280, 390]) {
         'aria-disabled',
         'true',
       )
-      await expect(page.getByRole('menuitem', { name: 'Start over' })).toHaveAttribute('aria-disabled', 'true')
+      await expect(page.getByRole('menuitem', { name: 'Home' })).toHaveAttribute('aria-disabled', 'true')
       await expect(page.getByRole('menu')).toContainText('Writing, please wait')
       await common(page)
       await shot(page, `${String(width)}-06-firmware-writing-locked`)
@@ -256,12 +256,12 @@ for (const width of [1280, 390]) {
       await expect(page.getByRole('heading', { name: 'Set up the webcam' })).toBeVisible()
     })
 
-    test('C11: no webcam here opens the installer at once, with no Start over', async ({ page }) => {
+    test('C11: no webcam here opens the installer at once, with no Home', async ({ page }) => {
       await fakeServer(page, { webcam: null })
       await page.goto('/#token=t0k3n')
       await expect(page.getByRole('heading', { name: 'Where to put the files' })).toBeVisible()
       await page.getByRole('button', { name: 'Menu' }).click()
-      await expect(page.getByRole('menuitem', { name: 'Start over' })).toHaveCount(0)
+      await expect(page.getByRole('menuitem', { name: 'Home' })).toHaveCount(0)
       await page.keyboard.press('Escape')
       await common(page)
       await shot(page, `${String(width)}-15-no-webcam-installer`)
