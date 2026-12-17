@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ArrowUpRightIcon } from '@heroicons/react/20/solid'
-import { FilmCredit, REPO } from '@epm2mod/ui'
+import { FilmCredit, FLASH_CREDIT, REPO } from '@epm2mod/ui'
 import { Link } from './Link'
 import { href, type Page } from './router'
 
@@ -8,6 +8,7 @@ const NAV: { page: Page; label: string }[] = [
   { page: 'features', label: 'Features' },
   { page: 'films', label: 'Film Simulations' },
   { page: 'install', label: 'Install' },
+  { page: 'docs', label: 'Docs' },
 ]
 
 export function Layout({ page, children }: { page: Page; children: ReactNode }) {
@@ -51,6 +52,7 @@ export function Layout({ page, children }: { page: Page; children: ReactNode }) 
         <div className="text-muted mx-auto flex max-w-7xl flex-col gap-y-2 px-4 py-8 text-xs sm:px-6 lg:px-8">
           <p>Unofficial. Not made or supported by OM Digital Solutions. Use at your own risk.</p>
           <FilmCredit />
+          <p>{FLASH_CREDIT}</p>
         </div>
       </footer>
     </div>

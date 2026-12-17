@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- A camera extension runs in the app sandbox. It reads the webcam stream on 127.0.0.1 (network client).
+     make-dmg.sh replaces @TEAM@. -->
+<plist version="1.0"><dict>
+<key>com.apple.application-identifier</key><string>@TEAM@.io.github.cfu288.epm2mod.camera.extension</string>
+<key>com.apple.developer.team-identifier</key><string>@TEAM@</string>
+<key>com.apple.security.app-sandbox</key><true/>
+<key>com.apple.security.application-groups</key><array>
+  <string>@TEAM@.io.github.cfu288.epm2mod.camera.extension</string>
+</array>
+<key>com.apple.security.network.client</key><true/>
+</dict></plist>

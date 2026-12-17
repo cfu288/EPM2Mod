@@ -336,7 +336,7 @@ epm2mod inspect E1019999.BIN
 Open the installer page in the browser.
 
 ```
-epm2mod serve [-h] [--port PORT] [--no-browser]
+epm2mod serve [-h] [--port PORT] [--no-browser] [--background] [--width {1920,1280,640}] [--mirror]
 ```
 
 - Output: the page's address; the page writes the card.
@@ -346,6 +346,9 @@ epm2mod serve [-h] [--port PORT] [--no-browser]
 |---|---|---|
 | `--port PORT` | the port on 127.0.0.1; default: a free one |  |
 | `--no-browser` | print the page's address in place of opening the browser |  |
+| `--background` | for the menu bar app: no browser, and stop 30 s after the webcam stops unless a page is open |  |
+| `--width WIDTH` | the webcam's picture width when a video app starts it; default 1920 |  |
+| `--mirror` | flip the webcam's picture left to right |  |
 
 Examples:
 
@@ -772,7 +775,7 @@ epm2mod look pack LIST --card /path/to/card
 
 ### epm2mod lut
 
-Fit a .cube LUT or a HaldCLUT .png as a film simulation, and choose the fitter's settings (convert, tune).
+Fit a .cube LUT or a HaldCLUT .png as a film simulation, and choose the fitter's settings (convert, tune, camera-check, refit-model).
 
 ```
 epm2mod lut [-h] ACTION ...
@@ -840,7 +843,7 @@ epm2mod lut convert 'Kodak Portra 400 2.png'
 Fit every test LUT with each configuration of the fitter and keep the winner by the fixed rule.
 
 ```
-epm2mod lut tune [-h] [--luts DIR] [--jobs JOBS] [--dry-run] [--json]
+epm2mod lut tune [-h] [--model FILE] [--luts DIR] [--jobs JOBS] [--dry-run] [--json]
 ```
 
 - Output: the configurations and their verdicts; the fitter's settings file and its evidence table.
@@ -848,6 +851,7 @@ epm2mod lut tune [-h] [--luts DIR] [--jobs JOBS] [--dry-run] [--json]
 
 | Argument | What | Default |
 |---|---|---|
+| `--model FILE` | the camera model to tune against (from lut refit-model); default: the project's model |  |
 | `--luts DIR` | a folder of more .cube LUTs to fit beside the test LUTs |  |
 | `--jobs JOBS` | fits run side by side; default: one per CPU |  |
 | `--dry-run` | print what would be written and replaced; write nothing |  |
@@ -870,6 +874,83 @@ Examples:
 ```sh
 epm2mod lut tune
 epm2mod lut tune --luts /path/to/luts --jobs 24
+```
+
+### epm2mod lut camera-check
+
+Develop the test RAW on the camera with the fitted test LUTs over the USB cable, with no hands, and score the JPEGs.
+
+```
+epm2mod lut camera-check [-h] [--requests DIR] [--device DEV] [--log FILE] [--walk] [--score DIR] [--json]
+```
+
+- Output: each ART slot's color groups: camera against model and against the LUT; the camera-log lines.
+- Needs: a checkout. Network: when original Olympus firmware is not downloaded yet.
+
+| Argument | What | Default |
+|---|---|---|
+| `--requests DIR` | on macOS: the cable helper's folder, with in and out; default: ~/usb-live | ~/usb-live |
+| `--device DEV` | on Linux: the camera card's partition, for example /dev/sdb1; default: the FAT partition of the OLYMPUS disk |  |
+| `--log FILE` | add the camera-log lines (Tested: PATH SHA256 PASS\|FAIL commit) to FILE |  |
+| `--walk` | the dry walk: every screen of the development, with no development and no setting changed, the GUI state and cursors logged after each key |  |
+| `--score DIR` | score the JPEGs of an earlier check (the folder it printed, or the camera's 13 JPEGs of a develop) instead of running the camera |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `natural`: the color difference of this run's Natural JPEG from the model's reading
+- `slots`: each ART slot
+- `slots[].art`: its ART entry, 1 to 12
+- `slots[].name`: its name on the camera
+- `slots[].regions`: its color groups
+- `slots[].regions[].id`: the group's id
+- `slots[].regions[].label`: its name on the website
+- `slots[].regions[].n`: how many test colors it holds
+- `slots[].regions[].camera_model`: the mean color difference of the camera from the model
+- `slots[].regions[].limit`: the most that camera_model may be
+- `slots[].regions[].camera_lut`: the mean color difference of the camera from the LUT
+- `slots[].regions[].over`: true if camera_model is over its limit
+- `slots[].failed`: the groups over their limit
+- `passed`: true if no group of any slot is over its limit
+
+- Exit 1: a color group of a slot is over its limit.
+- Exit 6: no camera in Storage mode, no cable helper on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come.
+
+Examples:
+
+```sh
+epm2mod lut camera-check --log LOG
+```
+
+### epm2mod lut refit-model
+
+Refit the LUT fitter's camera model to the JPEGs of a camera check, for lut tune --model.
+
+```
+epm2mod lut refit-model [-h] -o FILE [--json] DIR
+```
+
+- Output: each color group's camera-to-model difference before and after; the refitted model file.
+- Needs: a checkout. Network: when original Olympus firmware is not downloaded yet.
+
+| Argument | What | Default |
+|---|---|---|
+| `DIR` | the folder of a camera check's JPEGs (lut camera-check prints it) |  |
+| `-o, --out FILE` | the model file to write |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `before`: per color group, the mean color difference of the camera from the model
+- `after`: the same, with the refitted model
+- `model`: the model file written
+
+- Exit 7: the folder does not hold the 13 JPEGs of a camera check.
+
+Examples:
+
+```sh
+epm2mod lut refit-model output/lut-check/20261213-215400 -o /path/to/camera-model
 ```
 
 ### epm2mod log
@@ -1090,7 +1171,7 @@ epm2mod camera agent [-h] {install,uninstall,status}
 
 | Argument | What | Default |
 |---|---|---|
-| `what` | install: put the helper in place (the one a release carries, else built with swiftc) and load the agent; uninstall: unload it; status: whether it answers |  |
+| `what` | install: load the agent with the installed app's signed helper, else with this copy's own helper (the one a release carries, else built with swiftc); uninstall: unload it; status: whether it answers |  |
 
 - Exit 6: not macOS, no helper that macOS starts and no swiftc (the Xcode command line tools), or launchctl refused.
 
@@ -1125,6 +1206,30 @@ epm2mod camera usb-mode storage
 epm2mod camera usb-mode mtp
 ```
 
+### epm2mod camera usb-switch
+
+Switch the camera between USB mode Storage and MTP with the cable left in: it saves USB Mode and restarts, then reconnects.
+
+```
+epm2mod camera usb-switch [-h] {storage,mtp}
+```
+
+- Output: one line: the new mode, and USB Mode as the camera read it back.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `mode` | storage: the card as a disk; mtp: MTP, which macOS reaches without admin rights |  |
+
+- Exit 6: no camera in either mode, a firmware without usb-tools, the save failed, the camera did not come back in the new mode within 20 s, or (storage) this computer has no shell in USB mode Storage.
+
+Examples:
+
+```sh
+epm2mod camera usb-switch mtp
+epm2mod camera usb-switch storage
+```
+
 ### epm2mod camera battery
 
 Read the camera's battery over USB mode MTP: the level in % and the raw voltage (vbat16, vbat8).
@@ -1142,6 +1247,25 @@ Examples:
 
 ```sh
 epm2mod camera battery
+```
+
+### epm2mod camera label
+
+Read the build label of the firmware that the camera runs, over USB mode MTP (the label of its Firmware screen, as the build description names it). Reads memory only.
+
+```
+epm2mod camera label [-h]
+```
+
+- Output: one line: the label, like 2027.02.15, or 'none' for a firmware without one (Olympus's own).
+- Needs: a checkout. Network: never.
+
+- Exit 6: no camera in USB mode MTP, no agent, or a firmware without usb-tools.
+
+Examples:
+
+```sh
+epm2mod camera label
 ```
 
 ### epm2mod camera webcam
@@ -1412,19 +1536,20 @@ epm2mod release plan myset-panel-7 --check
 
 ### epm2mod release record
 
-Record the result of the camera run in the test plan.
+Record the result of the camera run in the test plan. When every line passes, also write the plan's Tested line into a camera log entry.
 
 ```
-epm2mod release record [-h] --read FILE --firmware FILE [--carried RUN:FILE] [--base-firmware BUILD=FILE] [--json] [NAME]
+epm2mod release record [-h] [--record FILE] [--read FILE] --firmware FILE [--carried RUN:FILE] [--base-firmware BUILD=FILE] [--json] [NAME]
 ```
 
-- Output: the plan's Result section: the firmware's sha256 and the summary lines of script read.
+- Output: the plan's Result section: the firmware's sha256 and the summary lines of the sealed run records and read files; when it passes, the camera log entry DAY-NAME-release-record with the line 'Tested: PLAN SHA256 PASS'.
 - Needs: a checkout. Network: never.
 
 | Argument | What | Default |
 |---|---|---|
 | `NAME` | the build to release; default: the pinned build |  |
-| `--read FILE` | the output of 'epm2mod script read' for the run; give it once per script |  |
+| `--record FILE` | a sealed camera run record of the build on this firmware: its criteria and each script's end status; give it once per record |  |
+| `--read FILE` | the output of 'epm2mod script read' or of a check that prints PASS and FAIL lines (the webcam's .read files); give it once per file |  |
 | `--firmware FILE` | the firmware file that the camera ran (E1019999.BIN of the card) |  |
 | `--carried RUN:FILE` | a run carried over from the tested build that the plan's section Carry-over names: the output of 'epm2mod script read' or of the host checks; only that run's listed criteria count |  |
 | `--base-firmware BUILD=FILE` | the firmware file that the carried-over runs of the tested build BUILD ran; once per build |  |
@@ -1435,6 +1560,7 @@ epm2mod release record [-h] --read FILE --firmware FILE [--carried RUN:FILE] [--
 - `plan`: the plan file
 - `sha256`: the sha256 of the firmware
 - `problems`: why the result does not allow a release (empty if it does)
+- `tested`: the camera log entry with the plan's Tested line (null when the result does not pass)
 
 - Exit 1: the result is not all PASS, or the plan does not cover every change.
 
@@ -1442,6 +1568,7 @@ Examples:
 
 ```sh
 epm2mod release record myset-panel-7 --read read.log --firmware E1019999.BIN
+epm2mod release record --record RECORD --read soak.read --firmware E1019999.BIN
 ```
 
 ### epm2mod release check

@@ -3,7 +3,7 @@
     uv run python web/scripts/export_films.py
 
 The CLI (`epm2mod install`, `epm2mod films set`), the local app and the web site all read it. Run this after a change of
-data/films/catalogue.json or a fit; cli/tests/test_lookfile.py fails while the file is out of date.
+data/films/catalogue.json or a fit; cli/tests/component/test_lookfile.py fails while the file is out of date.
 """
 
 import json

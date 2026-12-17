@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useReducer, useState } from 'react'
-import { ArrowDownTrayIcon, ArrowPathIcon } from '@heroicons/react/20/solid'
+import { ArrowDownTrayIcon, ArrowPathIcon, ChevronRightIcon } from '@heroicons/react/20/solid'
 import {
   choicesOf,
   filmById,
@@ -7,6 +7,7 @@ import {
   FIND_MENU,
   FlashDrawing,
   FlashSteps,
+  FLASH_CREDIT,
   MenuEditor,
   PageFrame,
   PRESET,
@@ -18,16 +19,50 @@ import {
   useLooks,
   type Looks,
 } from '@epm2mod/ui'
-import { api, type ArtSlot, type Build, type Card, type Firmware, type Job } from './api'
-import { FLOWS, initial, labels, noStabilizer, onTimeline, reduce, startReady } from './flow'
+import {
+  api,
+  type ArtSlot,
+  type Build,
+  type Card,
+  type DeviceServer,
+  type Firmware,
+  type Job,
+  type WebcamServer,
+} from './api'
+import { canWrite, firmwareLine, initialLooks, LOOKS_STEPS, reduceLooks, writing as looksWriting } from './looksFlow'
+import type { LooksAction, LooksState } from './looksFlow'
+import { FLOWS, initial, labels, noStabilizer, onTimeline, reduce, startReady, type Action, type State } from './flow'
+import { AppMenu } from './AppMenu'
+import {
+  canLeave,
+  canStartOver,
+  hasMenu,
+  initialMode,
+  reduceMode,
+  tools,
+  TOOL_TITLES,
+  type ModeState,
+  type Suggest,
+  type Tool,
+} from './mode'
 import { Choice, primary, secondary, Step } from './parts'
 import { TetherPage } from './Tether'
 import { Timeline } from './Timeline'
-import { Webcam } from './Webcam'
+import { deviceProblem, installed, webcamCardState } from './setupFlow'
+import { running as tetherRunning } from './tetherFlow'
+import { HELP as WEBCAM_HELP, WebcamSetup } from './WebcamSetup'
 
 const ZIP_NAME = 'EPM2Mod-card.zip'
 
 const HELP = `${REPO}/blob/main/docs/user/install.md`
+
+/** The guide that the menu's Help opens, for each tool. */
+const TOOL_HELP: Record<Tool, string> = {
+  firmware: HELP,
+  webcam: WEBCAM_HELP,
+  looks: `${REPO}/blob/main/docs/guide/film-looks.md`,
+  tether: `${REPO}/blob/main/docs/guide/tethered-shooting.md`,
+}
 
 function useInterval(fn: () => void, ms: number | null) {
   useEffect(() => {
@@ -39,8 +74,12 @@ function useInterval(fn: () => void, ms: number | null) {
   }, [fn, ms])
 }
 
-/** A card in the list: its name, size and where it is mounted. */
-const cardLabel = (c: Card) => `${c.name || 'SD card'} · ${String(Math.round(c.size / 1e9))} GB · ${c.path}`
+/** A card in the list: its name and size, the folder too when another card has the same; a camera's card says so. */
+const cardLabel = (c: Card, cards: Card[]) => {
+  const short = (d: Card) => `${d.name || 'SD card'} · ${String(Math.round(d.size / 1e9))} GB`
+  const twin = cards.some((d) => d.path !== c.path && short(d) === short(c))
+  return `${c.camera ? 'Camera card: ' : ''}${short(c)}${twin ? ` · ${c.path}` : ''}`
+}
 const DEFAULT_CHOICES = choicesOf(presetSlots())
 
 /** What the user sees while the job runs, and the step of the job (`steps` of `epm2mod serve`) that ends each one. */
@@ -119,16 +158,20 @@ function StartStep(props: {
   onCard: (card: string) => void
   onNext: () => void
   ready: boolean
-  /** Open the tether screen; undefined where tethering is not offered (it runs on macOS only). */
-  onTether?: () => void
+  /** The next button's label; default Next. */
+  next?: string
+  onBack?: () => void
 }) {
   return (
     <Step
       title="Where to put the files"
       actions={
-        <button type="button" disabled={!props.ready} onClick={props.onNext} className={primary}>
-          Next
-        </button>
+        <>
+          {props.onBack && <BackButton onClick={props.onBack} />}
+          <button type="button" disabled={!props.ready} onClick={props.onNext} className={primary}>
+            {props.next ?? 'Next'}
+          </button>
+        </>
       }
     >
       <div className="space-y-3">
@@ -157,15 +200,10 @@ function StartStep(props: {
                   {props.card === '' && <option value="" disabled />}
                   {props.cards.map((c) => (
                     <option key={c.path} value={c.path}>
-                      {cardLabel(c)}
+                      {cardLabel(c, props.cards)}
                     </option>
                   ))}
                 </select>
-                {props.cards.length > 1 && (
-                  <p className="text-ink-soft">
-                    To identify your camera&apos;s SD card, remove it and see which entry disappears.
-                  </p>
-                )}
               </>
             ) : (
               <>
@@ -189,14 +227,6 @@ function StartStep(props: {
           }}
         />
       </div>
-      {props.onTether && (
-        <p className="text-sm">
-          <button type="button" onClick={props.onTether} className="underline">
-            Shoot tethered
-          </button>
-          : each photo you take lands on this computer. It needs the EPM2Mod USB developer build on the camera.
-        </p>
-      )}
     </Step>
   )
 }
@@ -457,8 +487,13 @@ function InstallStep(props: {
   job: Job
   noStabilizer: boolean
   onZip: () => void
-  onRestart: () => void
+  /** Home, beside the last button; none when the last button goes home itself. */
+  onRestart?: () => void
   onFinish: () => void
+  /** Opened from the webcam's firmware screen: the last button leads back to it instead of closing the app. */
+  onBackToWebcam?: () => void
+  /** The last button's label; default Close the installer. */
+  finishLabel?: string
 }) {
   const { job } = props
   const zip = job.card === null
@@ -478,12 +513,20 @@ function InstallStep(props: {
       title={films ? 'Load on the camera' : 'Install on the camera'}
       actions={
         <>
-          <button type="button" onClick={props.onRestart} className={secondary}>
-            Start over
-          </button>
-          <button type="button" onClick={props.onFinish} className={primary}>
-            Close the installer
-          </button>
+          {props.onRestart && (
+            <button type="button" onClick={props.onRestart} className={secondary}>
+              Home
+            </button>
+          )}
+          {props.onBackToWebcam ? (
+            <button type="button" onClick={props.onBackToWebcam} className={primary}>
+              Back to the webcam setup
+            </button>
+          ) : (
+            <button type="button" onClick={props.onFinish} className={primary}>
+              {props.finishLabel ?? 'Close the installer'}
+            </button>
+          )}
         </>
       }
     >
@@ -515,13 +558,15 @@ function InstallStep(props: {
               </div>
             </li>
           ) : (
-            <li key={step.id}>{step.text}</li>
+            <li key={step.id}>
+              {step.text}
+              {films && step.id === 'load-films' && ' If there is no Load Looks row, install EPM2Mod first.'}
+            </li>
           ),
         )}
       </ol>
       {job.slots.length > 0 && <ArtMenu title="The ART menu after Load Looks" slots={job.slots} />}
       <p className="text-ink-soft text-sm">
-        {films && 'If there is no Load Looks row, install EPM2Mod first. '}
         <a className="hover:text-ink underline" href={HELP}>
           Install guide
         </a>
@@ -530,15 +575,34 @@ function InstallStep(props: {
   )
 }
 
-function Installer({ onTether }: { onTether: () => void }) {
+/** Firmware mode: the installer's steps. Its state lives in App, so a switch to the webcam and back keeps it. */
+function Installer(props: {
+  state: State
+  dispatch: (action: Action) => void
+  onLock: (why: '' | 'busy') => void
+  /** Home also goes back to the first screen, where there is one. */
+  onHome?: () => void
+  onBackToWebcam?: () => void
+}) {
   const looks = useLooks(presetSlots)
-  const [state, dispatch] = useReducer(reduce, initial)
+  const { state, dispatch } = props
   const [build, setBuild] = useState<Build | null>(null)
   const [cards, setCards] = useState<Card[]>([])
-  const [webcam, setWebcam] = useState(false)
-  const [webcamHere, setWebcamHere] = useState(false)
   const { step, firmware, zip, card, job, problem } = state
   const running = job !== null && !job.done
+  const { onLock } = props
+  useEffect(() => {
+    onLock(running ? 'busy' : '')
+  }, [onLock, running])
+  // a page opened (or reloaded) while the server writes shows that job
+  useEffect(() => {
+    api.job().then(
+      (current) => {
+        if (current) dispatch({ type: 'resume', job: current })
+      },
+      () => undefined,
+    )
+  }, [dispatch])
   const flow = FLOWS[firmware]
   const fail = (error: unknown) => {
     dispatch({ type: 'problem', problem: message(error) })
@@ -557,52 +621,29 @@ function Installer({ onTether }: { onTether: () => void }) {
         dispatch({ type: 'problem', problem: message(error) })
       },
     )
-  }, [])
-
-  // tethering is offered where the server says so (macOS); a server without it answers an error
-  const [tether, setTether] = useState(false)
-  useEffect(() => {
-    api.tether().then(
-      (run) => {
-        setTether(run.available !== false)
-      },
-      () => {
-        setTether(false)
-      },
-    )
-  }, [])
+  }, [dispatch])
 
   useEffect(() => {
     api.build().then(setBuild, (error: unknown) => {
       dispatch({ type: 'problem', problem: message(error) })
     })
     refreshCards()
-    // the webcam is offered only where this copy can drive a camera
-    api.webcam().then(
-      (found) => {
-        setWebcamHere(found.status !== 'unavailable')
-      },
-      () => undefined,
-    )
-  }, [refreshCards])
-
-  // tell the server the page is open; it stops a few minutes after the page is closed
-  useInterval(
-    useCallback(() => {
-      api.ping().catch(() => undefined)
-    }, []),
-    10000,
-  )
+  }, [dispatch, refreshCards])
 
   // on the first screen, look for cards every 2 seconds
   useInterval(refreshCards, step === 'start' && !zip ? 2000 : null)
 
   useInterval(
     useCallback(() => {
-      api.job().then((next) => {
-        dispatch({ type: 'job', job: next })
-      }, fail)
-    }, []),
+      api.job().then(
+        (next) => {
+          dispatch({ type: 'job', job: next })
+        },
+        (error: unknown) => {
+          dispatch({ type: 'problem', problem: message(error) })
+        },
+      )
+    }, [dispatch]),
     running ? 500 : null,
   )
 
@@ -629,174 +670,634 @@ function Installer({ onTether }: { onTether: () => void }) {
 
   if (state.finished)
     return (
-      <PageFrame subtitle="Installer">
-        <main className="mx-auto max-w-3xl px-4 py-10">
-          <Step title="Installation complete">
-            <p>You can close this tab.</p>
-          </Step>
-        </main>
-      </PageFrame>
-    )
-
-  if (webcam)
-    return (
-      <PageFrame subtitle="Webcam">
-        <main className="mx-auto max-w-3xl px-4 py-10">
-          <Webcam
-            onBack={() => {
-              setWebcam(false)
-            }}
-            onFirmware={() => {
-              // the card step first when no card is chosen yet; the firmware step at once when one is
-              setWebcam(false)
-              go('firmware')
-            }}
-          />
-        </main>
-      </PageFrame>
+      <main className="mx-auto max-w-3xl px-4 py-10">
+        <Step title="Installation complete">
+          <p>You can close this tab.</p>
+        </Step>
+      </main>
     )
 
   return (
-    <PageFrame subtitle="Installer">
-      <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
-        {step === 'start' && webcamHere && (
-          <div className="border-rule flex flex-wrap items-center justify-between gap-3 border p-4 text-sm">
-            <p>Use the camera as a webcam for OBS, over its USB cable.</p>
-            <button
-              type="button"
-              className="btn px-3 py-1"
-              onClick={() => {
-                setWebcam(true)
-              }}
-            >
-              Use the camera as a webcam
-            </button>
-          </div>
-        )}
-        <Timeline
-          steps={labels(firmware)}
-          current={flow.indexOf(step)}
-          canGo={(index) => {
-            const to = flow[index]
-            return to !== undefined && onTimeline(state, to)
+    <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
+      <Timeline
+        steps={labels(firmware)}
+        current={flow.indexOf(step)}
+        canGo={(index) => {
+          const to = flow[index]
+          return to !== undefined && onTimeline(state, to)
+        }}
+        onGo={(index) => {
+          const to = flow[index]
+          if (to) go(to)
+        }}
+      />
+
+      {problem && (
+        <p role="alert" className="border-ink border-l-4 pl-3 text-sm">
+          {problem}
+        </p>
+      )}
+
+      {step === 'start' && (
+        <StartStep
+          zip={zip}
+          onZip={(on) => {
+            dispatch({ type: 'zip', zip: on })
           }}
-          onGo={(index) => {
-            const to = flow[index]
-            if (to) go(to)
+          cards={cards}
+          card={card}
+          onCard={(path) => {
+            dispatch({ type: 'card', card: path })
+          }}
+          onNext={() => {
+            go('firmware')
+          }}
+          ready={build !== null && startReady(state)}
+        />
+      )}
+      {step === 'firmware' && (
+        <FirmwareStep
+          firmware={firmware}
+          onFirmware={(next) => {
+            dispatch({ type: 'firmware', firmware: next })
+          }}
+          noStabilizer={state.noStabilizer}
+          onNoStabilizer={(on) => {
+            dispatch({ type: 'noStabilizer', on })
+          }}
+          onBack={() => {
+            go('start')
+          }}
+          onNext={() => {
+            if (firmware === 'original') startBuild(false)
+            else go('films')
           }}
         />
-
-        {problem && (
-          <p role="alert" className="border-ink border-l-4 pl-3 text-sm">
-            {problem}
-          </p>
-        )}
-
-        {step === 'start' && (
-          <StartStep
-            zip={zip}
-            onZip={(on) => {
-              dispatch({ type: 'zip', zip: on })
-            }}
-            cards={cards}
-            card={card}
-            onCard={(path) => {
-              dispatch({ type: 'card', card: path })
-            }}
-            onNext={() => {
-              go('firmware')
-            }}
-            ready={build !== null && startReady(state)}
-            onTether={tether ? onTether : undefined}
-          />
-        )}
-        {step === 'firmware' && (
-          <FirmwareStep
-            firmware={firmware}
-            onFirmware={(next) => {
-              dispatch({ type: 'firmware', firmware: next })
-            }}
-            noStabilizer={state.noStabilizer}
-            onNoStabilizer={(on) => {
-              dispatch({ type: 'noStabilizer', on })
-            }}
-            onBack={() => {
-              go('start')
-            }}
-            onNext={() => {
-              if (firmware === 'original') startBuild(false)
-              else go('films')
-            }}
-          />
-        )}
-        {step === 'films' && (
-          <FilmsStep
-            zip={zip}
-            only={firmware === 'films'}
-            looks={looks}
-            customizing={state.customizing}
-            onCustomize={(on) => {
-              dispatch({ type: 'customize', on })
-            }}
-            onBuild={startBuild}
-            onBack={() => {
-              go('firmware')
-            }}
-          />
-        )}
-        {step === 'build' && (
-          <BuildStep
-            job={job}
-            firmware={firmware}
-            noStabilizer={noStabilizer(state)}
-            onRetry={() => {
-              startBuild(state.lastCustom)
-            }}
-            onBack={() => {
-              go(firmware === 'original' ? 'firmware' : 'films')
-            }}
-          />
-        )}
-        {step === 'install' && job && (
-          <InstallStep
-            job={job}
-            noStabilizer={noStabilizer(state)}
-            onZip={downloadZip}
-            onFinish={() => {
-              api.quit().then(() => {
-                // the browser opened this tab, so it lets the page close it; the message is for a browser that does not
-                window.close()
-                dispatch({ type: 'finished' })
-              }, fail)
-            }}
-            onRestart={() => {
-              dispatch({ type: 'restart' })
-            }}
-          />
-        )}
-      </main>
-    </PageFrame>
+      )}
+      {step === 'films' && (
+        <FilmsStep
+          zip={zip}
+          only={firmware === 'films'}
+          looks={looks}
+          customizing={state.customizing}
+          onCustomize={(on) => {
+            dispatch({ type: 'customize', on })
+          }}
+          onBuild={startBuild}
+          onBack={() => {
+            go('firmware')
+          }}
+        />
+      )}
+      {step === 'build' && (
+        <BuildStep
+          job={job}
+          firmware={firmware}
+          noStabilizer={noStabilizer(state)}
+          onRetry={() => {
+            startBuild(state.lastCustom)
+          }}
+          onBack={() => {
+            go(firmware === 'original' ? 'firmware' : 'films')
+          }}
+        />
+      )}
+      {step === 'install' && job && (
+        <InstallStep
+          job={job}
+          noStabilizer={noStabilizer(state)}
+          onZip={downloadZip}
+          onFinish={() => {
+            api.quit().then(() => {
+              // the browser opened this tab, so it lets the page close it; the message is for a browser that does not
+              window.close()
+              dispatch({ type: 'finished' })
+            }, fail)
+          }}
+          onRestart={() => {
+            dispatch({ type: 'restart' })
+            props.onHome?.()
+          }}
+          onBackToWebcam={props.onBackToWebcam}
+        />
+      )}
+    </main>
   )
 }
 
-/** The page that `#page=tether` in the address opens, else the installer. */
-const firstView = () =>
-  new URLSearchParams(window.location.hash.slice(1)).get('page') === 'tether' ? 'tether' : 'install'
+/** The Film simulations tool: choose the ART menu, write the look pack to a card or a zip, then load it on the camera
+ * (looksFlow.ts). Its state lives in App, so a switch to another tool and back keeps it. */
+function LooksTool(props: {
+  state: LooksState
+  dispatch: (action: LooksAction) => void
+  looks: Looks
+  /** The connected camera's build label (`GET /api/tether`). */
+  label: string | null | undefined
+  onLock: (why: '' | 'busy') => void
+  onFirmware: () => void
+  onHome: () => void
+}) {
+  const { state, dispatch, looks, onLock } = props
+  const busy = looksWriting(state)
+  useEffect(() => {
+    onLock(busy ? 'busy' : '')
+  }, [onLock, busy])
+  useEffect(() => {
+    api.job().then(
+      (current) => {
+        if (current) dispatch({ type: 'resume', job: current })
+      },
+      () => undefined,
+    )
+  }, [dispatch])
+  const refreshCards = useCallback(() => {
+    api.cards().then(
+      (cards) => {
+        dispatch({ type: 'cards', cards })
+      },
+      () => undefined,
+    )
+  }, [dispatch])
+  useEffect(refreshCards, [refreshCards])
+  useInterval(refreshCards, state.step === 'choose' || state.step === 'where' ? 2000 : null)
+  useInterval(
+    useCallback(() => {
+      api.job().then(
+        (job) => {
+          dispatch({ type: 'job', job })
+        },
+        () => undefined,
+      )
+    }, [dispatch]),
+    busy ? 500 : null,
+  )
+  const write = () => {
+    dispatch({ type: 'write' })
+    api.make('films', choicesOf(looks.items), state.zip ? null : state.card).then(
+      (job) => {
+        dispatch({ type: 'job', job })
+      },
+      (error: unknown) => {
+        dispatch({ type: 'refused', problem: message(error) })
+      },
+    )
+  }
+  const firmware = firmwareLine(props.label)
+  const current = LOOKS_STEPS.findIndex((s) => s.id === state.step)
+  return (
+    <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
+      <Timeline
+        steps={LOOKS_STEPS.map((s) => s.label)}
+        current={current}
+        canGo={(index) => index === 0 && state.step === 'where'}
+        onGo={() => {
+          dispatch({ type: 'back' })
+        }}
+      />
+      {state.problem && (
+        <p role="alert" className="border-ink border-l-4 pl-3 text-sm">
+          {state.problem}
+        </p>
+      )}
+      {state.step === 'choose' && (
+        <Step
+          title="Choose the film simulations"
+          actions={
+            <button
+              type="button"
+              onClick={() => {
+                dispatch({ type: 'next' })
+              }}
+              className={primary}
+            >
+              Next
+            </button>
+          }
+        >
+          <p role="status" className={firmware.install ? 'border-ink border-l-4 pl-3 font-bold' : ''}>
+            {firmware.line}
+          </p>
+          {firmware.install && (
+            <button type="button" onClick={props.onFirmware} className={secondary}>
+              Install or update firmware
+            </button>
+          )}
+          <p>This list replaces the camera&apos;s ART menu.</p>
+          <div className="sticky top-0 z-10 -mx-4 bg-white px-4 py-2">
+            <div className="max-w-md">
+              <StripPreview art={looks.selected + 1} filmId={looks.items[looks.selected]?.filmId ?? null} />
+            </div>
+          </div>
+          <MenuEditor looks={looks} />
+          <FilmCredit />
+        </Step>
+      )}
+      {state.step === 'where' && (
+        <>
+          <StartStep
+            zip={state.zip}
+            onZip={(zip) => {
+              dispatch({ type: 'zip', zip })
+            }}
+            cards={state.cards}
+            card={state.card}
+            onCard={(card) => {
+              dispatch({ type: 'card', card })
+            }}
+            onNext={write}
+            ready={canWrite(state)}
+            next={state.zip ? 'Create zip' : 'Write to SD card'}
+            onBack={() => {
+              dispatch({ type: 'back' })
+            }}
+          />
+        </>
+      )}
+      {state.step === 'writing' && (
+        <BuildStep job={state.job} firmware="films" noStabilizer={false} onRetry={write} onBack={() => undefined} />
+      )}
+      {state.step === 'load' && state.job && (
+        <InstallStep
+          job={state.job}
+          noStabilizer={false}
+          onZip={() => {
+            api.zip().then(
+              (blob) => {
+                save(blob, ZIP_NAME)
+              },
+              () => undefined,
+            )
+          }}
+          onFinish={props.onHome}
+          finishLabel="Done"
+        />
+      )}
+    </main>
+  )
+}
 
-/** The local app: the installer, or the tether page that its first step links to. */
+/** What the first screen needs: whether the webcam can be set up here, whether it is, and whether the server writes
+ * firmware (then the installer opens on it). */
+async function probe(): Promise<{
+  webcamHere: boolean
+  suggest: Suggest
+  writing: boolean
+  device?: DeviceServer | null
+}> {
+  const job = await api.job().catch(() => null)
+  const writing = job !== null && !job.done
+  // the server is on this computer: a call that does not get through is tried again, so one slow start does not hide
+  // the webcam; an answer, also an error, counts
+  let webcam: WebcamServer | null | undefined
+  for (let i = 0; i < 5 && webcam === undefined; i += 1) {
+    if (i > 0) await new Promise((done) => setTimeout(done, 1000))
+    webcam = await api.webcam().catch((error: unknown) => (error instanceof TypeError ? undefined : null))
+  }
+  if (!webcam || webcam.status === 'unavailable') return { webcamHere: false, suggest: '', writing }
+  const device = await api.device().catch(() => null)
+  return { webcamHere: true, suggest: device && installed(device) ? 'set-up' : '', writing, device }
+}
+
+/** The first screen: one card for each tool offered here. Once the webcam is set up, its card says so, with what is
+ * left to do, and offers to remove it. */
+function Chooser({
+  tools: offered,
+  suggest,
+  device,
+  onChoose,
+}: {
+  tools: Tool[]
+  suggest: Suggest
+  /** The latest `GET /api/camera-device`. */
+  device: DeviceServer | null
+  onChoose: (mode: Tool) => void
+}) {
+  const [removing, setRemoving] = useState(false)
+  const card = (mode: Tool, line: string) => (
+    <button
+      type="button"
+      onClick={() => {
+        onChoose(mode)
+      }}
+      className="hover:border-ink border-rule w-full border p-5 text-left"
+    >
+      <span className="flex items-center gap-x-4">
+        <span className="flex-1">
+          <span className="font-display text-xl font-extrabold">{TOOL_TITLES[mode]}</span>
+          <span className="text-ink-soft mt-1 block">{line}</span>
+        </span>
+        <ChevronRightIcon aria-hidden="true" className="size-6 shrink-0" />
+      </span>
+    </button>
+  )
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-10">
+      <Step title="What do you want to do?">
+        <div className="space-y-3">
+          {card('firmware', "Put EPM2Mod on the camera, or go back to Olympus's firmware.")}
+          {card(
+            'looks',
+            "Choose the 12 film simulations for the camera's ART menu, or restore Olympus's art filters. Requires EPM2Mod on the camera.",
+          )}
+          {suggest === 'set-up' && device ? (
+            <WebcamCard
+              device={device}
+              onSetUp={() => {
+                onChoose('webcam')
+              }}
+              onRemove={() => {
+                setRemoving(true)
+              }}
+            />
+          ) : (
+            card(
+              'webcam',
+              'Use your camera as a webcam over its USB cable in video apps. Requires EPM2Mod firmware on the camera.',
+            )
+          )}
+          {offered.includes('tether') && card('tether', 'Copy each photo to a folder on your Mac as you shoot.')}
+          <p className="text-ink-soft text-sm">
+            Help:{' '}
+            {offered.map((tool, i) => (
+              <span key={tool}>
+                {i > 0 && ' · '}
+                <a className="underline" href={TOOL_HELP[tool]} target="_blank" rel="noreferrer">
+                  {TOOL_TITLES[tool]}
+                </a>
+              </span>
+            ))}
+          </p>
+          {removing && suggest === '' && device && (
+            <p role="status">
+              {device.status === 'off'
+                ? 'The webcam has been removed. Quit and reopen your video apps to refresh their camera lists.'
+                : device.status === 'error'
+                  ? deviceProblem(device.error, device.update)
+                  : 'Removing the webcam…'}
+            </p>
+          )}
+        </div>
+      </Step>
+    </main>
+  )
+}
+
+const CARD_BUTTONS = {
+  on: ['Update the webcam', 'Try again'],
+  'menubar-on': ['Start the menu bar app'],
+  setup: ['Finish the setup'],
+}
+
+/** The webcam's card once it is set up: what to do every day or what is left, and Remove. */
+function WebcamCard({
+  device,
+  onSetUp,
+  onRemove,
+}: {
+  device: DeviceServer
+  onSetUp: () => void
+  onRemove: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const send = (action: 'on' | 'menubar-on' | 'remove') => {
+    setBusy(true)
+    setError('')
+    if (action === 'remove') onRemove()
+    api.deviceAction(action).then(
+      () => {
+        setBusy(false)
+      },
+      (e: unknown) => {
+        setBusy(false)
+        setError(e instanceof Error ? e.message : String(e))
+      },
+    )
+  }
+  const { line, action } = webcamCardState(device)
+  const label =
+    action === 'on' ? CARD_BUTTONS.on[device.status === 'update' ? 0 : 1] : action && CARD_BUTTONS[action][0]
+  return (
+    <section aria-labelledby="webcam-card" className="border-ink border-2 p-5">
+      <h2 id="webcam-card" className="font-display text-xl font-extrabold">
+        The webcam is set up
+      </h2>
+      <p role="status" className={action ? 'mt-1 font-bold' : 'text-ink-soft mt-1'}>
+        {line}
+      </p>
+      {error && (
+        <p role="alert" className="mt-2">
+          {error}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-3">
+        {action && (
+          <button
+            type="button"
+            className={primary}
+            disabled={busy}
+            onClick={() => {
+              if (action === 'setup') onSetUp()
+              else send(action)
+            }}
+          >
+            {label}
+          </button>
+        )}
+        <button
+          type="button"
+          className={secondary}
+          disabled={busy}
+          onClick={() => {
+            send('remove')
+          }}
+        >
+          Remove the webcam
+        </button>
+      </div>
+    </section>
+  )
+}
+
+/** The local app: a choice of mode at launch, then the firmware installer or the webcam, one at a time. */
 export default function App() {
-  const [view, setView] = useState<'install' | 'tether'>(firstView)
-  return view === 'tether' ? (
-    <TetherPage
-      onBack={() => {
-        setView('install')
-      }}
-    />
-  ) : (
-    <Installer
-      onTether={() => {
-        setView('tether')
-      }}
-    />
+  const [mode, dispatchMode] = useReducer(reduceMode, initialMode)
+  // the webcam's state, live: the chooser's card and the menu's Start the menu bar app follow it
+  const [device, setDevice] = useState<DeviceServer | null>(null)
+  const [installer, dispatchInstaller] = useReducer(reduce, initial)
+  const [looksState, dispatchLooks] = useReducer(reduceLooks, initialLooks)
+  const looks = useLooks(presetSlots)
+  const [label, setLabel] = useState<string | null | undefined>(null)
+
+  useEffect(() => {
+    void probe().then(({ device: first, ...found }) => {
+      if (first) setDevice(first)
+      dispatchMode({ type: 'probe', ...found })
+    })
+  }, [])
+  useInterval(
+    useCallback(() => {
+      api.device().then(
+        (d) => {
+          setDevice(d)
+          dispatchMode({ type: 'suggest', suggest: installed(d) ? 'set-up' : '' })
+        },
+        () => undefined,
+      )
+    }, []),
+    mode.webcamHere && mode.locked !== 'closed' ? 2000 : null,
+  )
+  const startMenubar = () => {
+    api.deviceAction('menubar-on').then(setDevice, () => undefined)
+  }
+
+  // tethered shooting is offered while the connected camera has it, or while a run goes
+  const tetherHere = useCallback(() => {
+    api.tether().then(
+      (run) => {
+        dispatchMode({ type: 'tether', here: run.supported === true || tetherRunning(run) })
+        setLabel(run.label)
+      },
+      () => undefined,
+    )
+  }, [])
+  useEffect(tetherHere, [tetherHere])
+  // not in the webcam setup: the label read would race the setup's camera check
+  useInterval(tetherHere, mode.mode === 'loading' || mode.mode === 'webcam' || mode.locked === 'closed' ? null : 3000)
+
+  // tell the server the page is open; it stops a few minutes after the page is closed. Two failed calls in a row:
+  // the server has ended, and every screen says so
+  const [misses, setMisses] = useState(0)
+  useInterval(
+    useCallback(() => {
+      api.ping().then(
+        () => {
+          setMisses(0)
+        },
+        () => {
+          setMisses((n) => n + 1)
+        },
+      )
+    }, []),
+    misses >= 2 || mode.locked === 'closed' ? null : 10000,
+  )
+  const gone = misses >= 2 && mode.locked !== 'closed'
+
+  const tool = mode.mode === 'loading' || mode.mode === 'chooser' ? null : mode.mode
+  const name = tool ? TOOL_TITLES[tool] : ''
+  useEffect(() => {
+    document.title = name ? `EPM2Mod ${name}` : 'EPM2Mod'
+  }, [name])
+
+  // after a change of mode, the new screen's heading takes the focus
+  useEffect(() => {
+    if (mode.mode !== 'loading') document.querySelector<HTMLElement>('main h1')?.focus()
+  }, [mode.mode])
+
+  const onLock = useCallback((why: ModeState['locked']) => {
+    dispatchMode({ type: 'lock', why })
+  }, [])
+
+  return (
+    <PageFrame
+      subtitle={name}
+      actions={mode.locked === 'busy' && <span className="text-ink-soft text-sm">Writing, please wait</span>}
+      footer={tool === 'firmware' && FLASH_CREDIT}
+      menu={
+        tool &&
+        hasMenu(mode) && (
+          <AppMenu
+            tools={tools(mode)}
+            current={tool}
+            canLeave={canLeave(mode)}
+            startOver={mode.webcamHere ? canStartOver(mode) : undefined}
+            onStartMenubar={mode.suggest === 'set-up' && device?.menubar === 'stopped' ? startMenubar : undefined}
+            help={TOOL_HELP[tool]}
+            onOpen={(to) => {
+              dispatchMode({ type: 'open', mode: to })
+            }}
+            onStartOver={() => {
+              dispatchMode({ type: 'startOver' })
+              dispatchInstaller({ type: 'restart' })
+            }}
+          />
+        )
+      }
+    >
+      {gone && (
+        <main className="mx-auto max-w-3xl px-4 py-10">
+          <Step title="EPM2Mod has closed">
+            <p role="alert">Reopen EPM2Mod from the Applications folder. It opens in a new tab; close this tab.</p>
+          </Step>
+        </main>
+      )}
+      {!gone && mode.mode === 'chooser' && (
+        <Chooser
+          tools={tools(mode)}
+          suggest={mode.suggest}
+          device={device}
+          onChoose={(to) => {
+            dispatchMode({ type: 'choose', mode: to })
+          }}
+        />
+      )}
+      {!gone && mode.mode === 'firmware' && (
+        <Installer
+          state={installer}
+          dispatch={dispatchInstaller}
+          onLock={onLock}
+          onHome={() => {
+            dispatchMode({ type: 'startOver' })
+          }}
+          onBackToWebcam={
+            mode.fromWebcam
+              ? () => {
+                  dispatchMode({ type: 'open', mode: 'webcam' })
+                }
+              : undefined
+          }
+        />
+      )}
+      {!gone && mode.mode === 'webcam' && (
+        <main className="mx-auto max-w-3xl px-4 py-10">
+          <WebcamSetup
+            onLock={onLock}
+            onHome={() => {
+              dispatchMode({ type: 'home' })
+            }}
+            onFirmware={() => {
+              // the firmware step at once when there is a card to write to; else the card step first
+              dispatchMode({ type: 'firmwareForWebcam' })
+              // the installer starts fresh: an earlier visit's Install or failed Build would refuse the firmware step
+              dispatchInstaller({ type: 'restart' })
+              api.cards().then(
+                (cards) => {
+                  dispatchInstaller({ type: 'cards', cards })
+                  dispatchInstaller({ type: 'go', step: 'firmware' })
+                },
+                () => undefined,
+              )
+            }}
+          />
+        </main>
+      )}
+      {!gone && mode.mode === 'looks' && (
+        <LooksTool
+          state={looksState}
+          dispatch={dispatchLooks}
+          looks={looks}
+          label={label}
+          onLock={onLock}
+          onFirmware={() => {
+            dispatchMode({ type: 'open', mode: 'firmware' })
+          }}
+          onHome={() => {
+            dispatchLooks({ type: 'home' })
+            dispatchMode({ type: 'startOver' })
+          }}
+        />
+      )}
+      {!gone && mode.mode === 'tether' && <TetherPage />}
+    </PageFrame>
   )
 }

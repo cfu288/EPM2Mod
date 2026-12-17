@@ -44,8 +44,28 @@ describe('FlashSteps', () => {
     expect(caption()).toContain(FLASH_STEPS[last - 1]?.text)
     await user.keyboard('{ArrowRight}')
     expect(drawing()).toHaveAccessibleName(FLASH_STEPS[last]?.alt)
+  })
+
+  it('shows on each slide only its own text: the lamp tip on the slide after the hold, no credit', async () => {
+    const user = userEvent.setup()
+    render(<FlashSteps />)
+    const hold = FLASH_STEPS.findIndex((s) => s.id === 'hold')
+    for (const [i, step] of FLASH_STEPS.entries()) {
+      await user.click(screen.getByRole('button', { name: `Slide ${String(i + 1)}: ${step.text}` }))
+      const tip =
+        i === hold + 1
+          ? ' If the screen turns on and the lamp stays off, press ON/OFF, then go back to slide 3/5 and try again.'
+          : ''
+      expect(caption()).toBe(`${String(i + 1)}/${String(last + 1)}${step.text}${tip}`)
+      const region = screen.getByRole('region', { name: 'Flash steps' }).textContent
+      expect(region).not.toContain('Camera drawings')
+      expect(region.includes('lamp stays off')).toBe(tip !== '')
+    }
+    await user.click(
+      screen.getByRole('button', { name: `Slide ${String(hold + 2)}: ${FLASH_STEPS[hold + 1]?.text ?? ''}` }),
+    )
     await user.click(screen.getByRole('button', { name: 'go back to slide 3/5 and try again' }))
-    expect(caption()).toContain(FLASH_STEPS[2]?.text)
+    expect(caption()).toContain(FLASH_STEPS[hold]?.text)
   })
 
   it('moves with a swipe and ignores a short drag', () => {

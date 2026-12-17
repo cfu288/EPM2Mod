@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # tools/ci.sh [python|web|docs]: the hard checks, the same in CI and locally; `uv run epm2mod repo check [python|web]` runs
-# it. Run it before a pull request. CI splits the python part into `firmware` (python without the release test's
-# emulator checks) and `release-test [lab|I/N]` (those checks: lab/run.sh, or part I of N of check-scripts.sh), so
-# they run in jobs side by side.
+# it. Run it before a pull request. CI runs the python part as `firmware`: python without the release test's emulator
+# checks (LAB below), which the Firmware checks workflow runs with pytest in jobs side by side.
 #
 # Needs jq and a clone that is set up: uv run epm2mod repo init.
 # A check that cannot run is a failure, not a skip. The python part makes and checks the pinned build, the one that
@@ -13,10 +12,9 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 part=${1:-all}
-shard=${2:-}
-case "$part $shard" in
-  "all "|"python "|"web "|"docs "|"firmware "|"release-test "|"release-test lab"|release-test\ [1-9]*/[1-9]*) ;;
-  *) echo "usage: tools/ci.sh [python|web|docs|firmware|release-test [lab|I/N]]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;;
+case "$part " in
+  "all "|"python "|"web "|"docs "|"cli "|"firmware ") ;;
+  *) echo "usage: tools/ci.sh [python|web|docs|cli|firmware]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;;
 esac
 export UV_LOCKED=1  # an out-of-date uv.lock is an error here, as in CI
 export CI=1  # the unit tests then fail where they would skip (cli/tests/support.py, needs)
@@ -51,31 +49,12 @@ if [ "$part" = all ] || [ "$part" = web ]; then
 fi
 [ "$part" = web ] && exit 0
 
-# docs: the checks of a change to documents only (Markdown and images), which need no firmware, emulator or browser
-if [ "$part" != docs ]; then
+# docs and cli: checks that need no firmware, emulator or assembler
+if [ "$part" != docs ] && [ "$part" != cli ]; then
   step "the set-up is the pinned one"
   quiet uv run epm2mod repo init --check
 fi
 
-# the release test's emulator checks of the pinned build; each one makes the images it needs itself
-release_test() {
-  local pinned
-  pinned=$(uv run epm2mod build list --json | jq -r .pinned)
-  case $shard in */*) ;; *)  # a part I/N runs only its scripts
-    step "the release test's emulator checks of $pinned (tools/release-test/lab/run.sh: touch and label, by its specs)"
-    quiet tools/release-test/lab/run.sh "$pinned" ;;
-  esac
-  if [ "$shard" != lab ]; then
-    step "the release test scripts in the emulator, each on the build it names (tools/release-test/check-scripts.sh $shard)"
-    # shellcheck disable=SC2086
-    quiet tools/release-test/check-scripts.sh $shard
-  fi
-}
-if [ "$part" = release-test ]; then
-  release_test
-  echo; echo "tools/ci.sh: every check of the release test part ${shard:-all} passed"
-  exit 0
-fi
 
 if [ -z "${CI_BASE:-}" ]; then
   git fetch --quiet origin main || { echo "tools/ci.sh: origin's main cannot be fetched, so the base commit is not known. Set CI_BASE to the commit your work starts from" >&2; exit 1; }
@@ -84,7 +63,7 @@ fi
 base=$(git merge-base "$CI_BASE" HEAD) || { echo "tools/ci.sh: the base $CI_BASE is not a commit of this clone" >&2; exit 1; }
 
 step "experiments/ gets only scripts and notes (experiments/README.md: outputs go in out/)"
-added=$(git diff --name-only --no-renames --diff-filter=A "$base" HEAD -- experiments | grep -vE '\.(md|py|sh|mjs|js|s|html|gitignore)$' || true)
+added=$(git diff --name-only --no-renames --diff-filter=A "$base" HEAD -- experiments | grep -vE '\.(md|py|sh|mjs|js|s|cam|html|gitignore)$' || true)
 [ -z "$added" ] || { echo "$added"; exit 1; }
 
 step "the writing rules on the documents this change adds or edits (.githooks/doclint.py, as the pre-commit hook runs it)"
@@ -103,26 +82,47 @@ reads=$(git grep -noE "[\"']?experiments/[A-Za-z0-9_./*-]+" -- cli gen tools emu
 if [ "$part" = docs ]; then
   step "generated documents, and the links of every document"
   quiet uv run epm2mod repo generate --check
-  quiet uv run python -m unittest cli.tests.test_doc_links
+  quiet uv run --directory cli pytest -q -p no:cacheprovider tests/lint/test_doc_links.py
   exit 0
 fi
 
 # always: git ignores the page, so one that an earlier run built can be stale
 app_page() { cd web; quiet ../tools/node.sh npm ci --ignore-scripts; quiet ../tools/node.sh npm run build:app; }
 format_and_types() { quiet uv run --directory cli black --check .; quiet uv run --directory cli mypy; }
+# the lint step: the doc and writing checks of cli/tests/lint, beside black and mypy
+lint() { quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto tests/lint; }
 # The pin moves together with requires-python in cli/pyproject.toml.
 # uv warns when UV_LOCKED is set with --no-project, so the variable is removed for this step only.
 oldest_python() {
   quiet env -u UV_LOCKED PYTHONPYCACHEPREFIX="$tmp/pycache" \
     uv run --no-project --python 3.10.22 python -m compileall -q cli/src/epm2mod
 }
-generated() { quiet uv run epm2mod repo generate --check; quiet gen/run.sh --check; quiet uv run python tools/freespace.py live; }
+generated() {
+  quiet uv run epm2mod repo generate --check
+  [ "$part" = cli ] && return 0
+  quiet gen/run.sh --check
+  quiet uv run python tools/freespace.py live
+}
 step "the installer page, built from this tree (the release tests read it)"
-step "black, mypy (the files that cli/pyproject.toml names)"
+step "black, mypy (the files that cli/pyproject.toml names), the doc and writing checks (cli/tests/lint)"
 step "the package compiles under Python 3.10, the oldest that cli/pyproject.toml allows"
-step "generated documents and generated specs; no build writes into a live `sdk api` handler (tools/freespace.py live)"
-bg app_page; bg format_and_types; bg oldest_python; bg generated
+step "generated documents and generated specs; no build writes into a live \`sdk api\` handler (tools/freespace.py live)"
+bg app_page; bg format_and_types; bg lint; bg oldest_python; bg generated
 join  # before the next steps: the generators write every spec again, and the tests and the builds read the specs
+
+if [ "$part" = cli ]; then
+  step "stock firmware for integration tests, then unit, component and non-emulator integration tests (cli/tests)"
+  quiet uv run epm2mod repo fetch-stock
+  mkdir -p build/test-reports
+  tier() { quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --junitxml="../build/test-reports/$1.xml" "${@:2}"; }
+  bg tier unit-component tests/unit tests/component
+  LAB=(tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_emulator_scripts.py tests/integration/test_hookcheck.py)
+  bg tier integration -m "not slow" tests/integration "${LAB[@]/#/--ignore=}"
+  join
+  echo
+  echo "tools/ci.sh: every check of cli passed"
+  exit 0
+fi
 
 # only the build that ships, so the time does not grow with the number of candidates
 pinned=$(uv run epm2mod build list --json | jq -r .pinned)
@@ -158,16 +158,21 @@ if [ -f "docs/release-tests/$pinned.md" ]; then
   step "the release test plan of $pinned covers every firmware change since the last release"
   bg quiet uv run epm2mod release plan "$pinned" --check
 fi
-step "unit tests (they also run pyflakes on the scripts, and hold the feature lists)"
+step "unit, component and integration tests (cli/tests; they also run pyflakes on the scripts, and hold the feature lists)"
 # shellcheck disable=SC2086
 step "each of the builds" $builds: "make, free-space check, load-order check, start in the emulator;" \
   "the same for its variant for a broken image stabilizer"
-# one process for each test file: together they run what `python -m unittest discover -s cli/tests` runs
-for file in cli/tests/test*.py; do bg quiet uv run python -m unittest discover -s cli/tests -p "$(basename "$file")"; done
+# For each tier, run one pytest with pytest-xdist, so each tier writes one report.
+mkdir -p build/test-reports
+tier() { quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --junitxml="../build/test-reports/$1.xml" "${@:2}"; }
+bg tier unit-component tests/unit tests/component
+# The release test's emulator checks of the pinned build: they make its Disable IBIS image, and a make writes the
+# card folder build/DCOLYMP, so they run after the builds.
+LAB=(tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_emulator_scripts.py)
+bg tier integration -m "not slow" tests/integration "${LAB[@]/#/--ignore=}"
 bg all_builds
 join
-# after the builds: run.sh makes the Disable IBIS image again, and a make writes the card folder build/DCOLYMP
-[ "$part" = firmware ] || release_test
+[ "$part" = firmware ] || { step "the release test's emulator checks (${LAB[*]})"; tier release-lab -m "not slow" --dist loadgroup "${LAB[@]}"; }
 echo
 # shellcheck disable=SC2086
 echo "tools/ci.sh: every check passed. Builds made and checked:" $builds

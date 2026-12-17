@@ -8,6 +8,12 @@ on:
     paths: &paths
       - 'web/**'
       - 'data/films/film-records.json'
+      # the Docs pages are rendered from these
+      - 'docs/guide/**'
+      - 'docs/reference/**'
+      - 'docs/dev/**'
+      - 'docs/images/**'
+      - '.gitmodules'
       - '.nvmrc'
       - 'tools/ci.sh'
       - 'tools/node.sh'

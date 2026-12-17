@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import docs from 'virtual:docs'
 import App from './App'
 
 const nav = () => screen.getByRole('navigation', { name: 'Main' })
@@ -30,6 +31,7 @@ describe('App', () => {
       ['Features', 'features'],
       ['Film Simulations', 'films'],
       ['Install', 'install'],
+      ['Docs', 'docs'],
     ] as const) {
       await user.click(within(nav()).getByRole('link', { name }))
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(name)
@@ -144,5 +146,43 @@ describe('Films', () => {
     expect(within(pack).getAllByText('From RawTherapee Film Simulation Collection · CC BY-SA 4.0')).toHaveLength(12)
     expect(screen.getByText(/are for non-commercial use only/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'RawTherapee Film Simulation Collection' })).toBeInTheDocument()
+  })
+
+  it('lists the docs and opens a guide from the list, with its pictures and links', async () => {
+    const user = userEvent.setup()
+    window.history.replaceState(null, '', `${import.meta.env.BASE_URL}docs`)
+    render(<App />)
+    const guides = screen.getByRole('region', { name: 'User guides' })
+    expect(
+      within(screen.getByRole('region', { name: 'Developer' })).getByRole('link', {
+        name: 'Feasibility and real limits',
+      }),
+    ).toBeVisible()
+    // When a guide changes, keep this test passing: open any user guide with a picture
+    const pages = await Promise.all(docs.map(async (doc) => ({ doc, html: (await doc.load()).default })))
+    const picture = (html: string) => new DOMParser().parseFromString(html, 'text/html').querySelector('img[alt]')
+    const found = pages.find(({ doc, html }) => doc.section === 'user' && picture(html))
+    if (!found) throw new Error('no user guide has a picture')
+    const { doc, html } = found
+    const page = new DOMParser().parseFromString(html, 'text/html')
+    const src = page.querySelector('img[alt]')?.getAttribute('src') ?? ''
+    const alt = page.querySelector('img[alt]')?.getAttribute('alt') ?? ''
+    const link = page.querySelector('a[href]:not([href^="#"])')
+    await user.click(within(guides).getByRole('link', { name: doc.title }))
+    expect(await screen.findByRole('heading', { level: 1, name: doc.title })).toBeVisible()
+    expect(window.location.pathname).toBe(`${import.meta.env.BASE_URL}docs/${doc.path}`)
+    expect(screen.getAllByRole('img', { name: alt })[0]).toHaveAttribute('src', src)
+    expect(src).not.toMatch(/__DOCIMG_/)
+    if (link)
+      expect(screen.getAllByRole('link', { name: link.textContent })[0]).toHaveAttribute(
+        'href',
+        link.getAttribute('href'),
+      )
+  })
+
+  it('says when a docs address has no page', () => {
+    window.history.replaceState(null, '', `${import.meta.env.BASE_URL}docs/guide/nothing`)
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Page not found')
   })
 })

@@ -1,0 +1,508 @@
+"""Tests of the movie recipes (``cammovie``, layers 1 and 2) with the fake camera of ``fake_encoder``.
+
+The golden transcript ``golden/webcam-transcripts.json`` holds what a session sends, in order; update it only after a
+camera run shows the new sequence works (write it with ``EPM2MOD_GOLDEN=write``).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import struct
+import unittest
+from pathlib import Path
+
+from epm2mod import cammovie as M
+from epm2mod import camlink, camrecipes
+from epm2mod import camwebcam as W
+
+from fake_encoder import Clock, FakeLink, FakeRam
+from support import ROOT
+
+GOLDEN = Path(__file__).parents[1] / "golden" / "webcam-transcripts.json"
+
+
+def camera() -> tuple[FakeLink, M.MovieRecorder, list[str]]:
+    """A fake camera on its USB screen and a recorder on it; the list gets the recorder's lines."""
+    ram = FakeRam()
+    clock = Clock(ram)
+    link = FakeLink(ram, clock)
+    said: list[str] = []
+    cam = camrecipes.Cam(link, say=said.append, wait=clock.wait, clock=clock)
+    return link, M.MovieRecorder(link, cam), said
+
+
+class Session(unittest.TestCase):
+    """A whole session: start, a planned restart, finish."""
+
+    def test_golden(self) -> None:
+        """What the session sends equals the golden transcript."""
+        link, rec, _ = camera()
+        rec.start()
+        rec.end_recording()
+        link.clock.wait(M.REC_READY)
+        rec.start_recording()
+        link.clock.wait(1.0)
+        skipped, after = rec.finish()
+        rec.close()
+        self.assertGreater(skipped, 0)
+        self.assertEqual(after, 0)
+        sent = [list(row) for row in link.log]
+        if os.environ.get("EPM2MOD_GOLDEN") == "write":
+            GOLDEN.parent.mkdir(exist_ok=True)
+            GOLDEN.write_text(json.dumps({"start, restart, finish": sent}, indent=1) + "\n")
+        self.assertEqual(sent, json.loads(GOLDEN.read_text())["start, restart, finish"])
+
+    def test_lines(self) -> None:
+        """Every press and the session's end is a line (W14)."""
+        _, rec, said = camera()
+        rec.start()
+        rec.finish()
+        self.assertTrue(any("key 4617 (start)" in line for line in said))
+        self.assertTrue(any("live 0x200" in line for line in said))
+
+    def test_start_ends_at_the_first_new_frame(self) -> None:
+        """Starting again returns as soon as the new recording's first frame is in the samples.
+
+        The new recording numbers from 1 while the old numbers stay in the samples it has not reached; waiting for
+        the highest number to change cost 2 s more on the camera (R1, 2026-12-13).
+        """
+        link, rec, _ = camera()
+        link.start_latency = 0.5
+        rec.start()
+        link.clock.wait(30.0)  # a recording long past its 60th frame
+        link.ram.recording = False  # the camera ended it
+        began = link.clock()
+        rec.resume()
+        took = link.clock() - began
+        self.assertLessEqual(took, M.HOLD + link.start_latency + 0.3)
+        self.assertIn(1, M.read_samples(link.peek, rec.first) or {})
+
+    def test_second_press(self) -> None:
+        """A start press the camera ignores gets one more press."""
+        link, rec, said = camera()
+        link.ignore_presses = 1
+        rec.start()
+        self.assertTrue(rec.running())
+        self.assertTrue(any("again" in line for line in said))
+
+
+class Card(unittest.TestCase):
+    """The empty-movie cleanup at the session start, and the Debug Log around the session."""
+
+    def test_deletes_only_empty_movies(self) -> None:
+        """The two 0-byte MOVs go, the real movie stays, before the first movie key press."""
+        link, rec, _ = camera()
+        rec.start()
+        deleted = [name for kind, name in link.log if kind == "delete"]
+        self.assertEqual(deleted, ["PC120001.MOV", "PC120003.MOV"])
+        self.assertEqual([n for n, _ in link.card.values()], ["PC120002.MOV"])
+        first_key = next(i for i, (_, l) in enumerate(link.log) if l.startswith("ui key skey 4617"))
+        self.assertLess(max(i for i, (k, _) in enumerate(link.log) if k == "delete"), first_key)
+
+    def test_debug_log_on_then_back(self) -> None:
+        """Debug Log is On while the session runs and the user's value (Off) after it."""
+        link, rec, _ = camera()
+        rec.start()
+        self.assertEqual(link.settings[447], 1)
+        rec.finish()
+        self.assertEqual(link.settings[447], 0)
+
+    def test_wrong_firmware(self) -> None:
+        """Another build or Olympus's firmware: no live session; the sentence names the build to flash."""
+        for label, named in (("2027.01.23", "EPM2Mod 2027.01.23"), ("\x00" * 10, "Olympus's firmware")):
+            link, rec, _ = camera()
+            link.label = label
+            with self.assertRaises(M.WrongFirmware) as raised:
+                rec.start()
+            self.assertIn(named, str(raised.exception))
+            self.assertIn(f"EPM2Mod {M.WEBCAM_LABEL}", str(raised.exception))  # the date, not a build name (X5)
+            self.assertFalse(any(kind == "live" for kind, _ in link.log))
+
+    def test_webcam_labels_match_the_builds(self) -> None:
+        """Every build with usb-tools-9 or later is in WEBCAM_LABELS under its own label, and no other build is."""
+        builds = {}
+        for path in sorted((ROOT / "data" / "builds").glob("*.json")):
+            doc = json.loads(path.read_text())
+            if M.webcam_build(doc.get("specs", [])):
+                builds[doc["label"]] = path.stem
+        self.assertEqual(builds, M.WEBCAM_LABELS)
+        self.assertEqual(M.WEBCAM_LABELS[M.WEBCAM_LABEL], M.WEBCAM_BUILD)
+        # the date the page names is the newest webcam build's, webcam-6 (2027.02.09) since 2026-12-14
+        self.assertEqual(M.WEBCAM_LABEL, max(builds))
+        self.assertEqual(M.Firmware().need, max(builds))
+        self.assertTrue(M.webcam_build(["data/specs/usb-tools-10.json"]))
+        self.assertFalse(M.webcam_build(["data/specs/usb-tools-8.json", "data/specs/log-menu-4.json"]))
+
+    def test_mode_logged_at_each_step(self) -> None:
+        """The shooting mode in use is logged after live, once recording, and at the end, with the first value kept
+        (the camera showed the movie mode, 76, after the sessions of 2026-12-13)."""
+        link, rec, said = camera()
+        rec.start()
+        link.settings[24] = 76  # as the camera's Debug Log showed
+        rec.finish()
+        modes = [line for line in said if "] mode " in line]
+        self.assertEqual(len(modes), 3)
+        self.assertIn("mode after live 0x101: in use 3 (P)", modes[0])
+        self.assertIn("mode at the end: in use 76 (movie)", modes[2])
+        self.assertIn("3 at the first start", modes[2])
+
+    def test_a_killed_session_is_restored_at_the_next_start(self) -> None:
+        """A session that never reached its end leaves its journal; the next start writes the user's values back
+        first, with a line each, and its own end removes the journal."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as folder:
+            journal = Path(folder) / "camera-restore.json"
+            link, rec, _ = camera()
+            rec.journal = journal
+            rec.start()  # then the app is killed: no finish
+            self.assertEqual((link.settings[447], link.settings[31], link.settings[19]), (1, -7, 0))
+            self.assertEqual(json.loads(journal.read_text()), {"debug log": 0, "brightness": 0, "rec view": 5})
+            said: list[str] = []
+            again = M.MovieRecorder(
+                link,
+                camrecipes.Cam(link, say=said.append, wait=link.clock.wait, clock=link.clock),
+            )
+            again.journal = journal
+            again.start()
+            restored = [line for line in said if "] restore: " in line]
+            self.assertEqual(len(restored), 3)
+            self.assertIn("rec view back to 5", restored[2])
+            again.finish()
+            self.assertEqual((link.settings[447], link.settings[31], link.settings[19]), (0, 0, 5))
+            self.assertFalse(journal.exists())
+
+    def test_the_journal_is_restored_before_a_refused_start(self) -> None:
+        """SH9.6: a start the camera refuses (here a low battery) still writes back what a killed session left, as
+        the first step after live, so the restore does not wait for a start that succeeds."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as folder:
+            journal = Path(folder) / "camera-restore.json"
+            link, rec, _ = camera()
+            rec.journal = journal
+            rec.start()  # then the app is killed: no finish
+            link.battery = 5
+            said: list[str] = []
+            again = M.MovieRecorder(
+                link,
+                camrecipes.Cam(link, say=said.append, wait=link.clock.wait, clock=link.clock),
+            )
+            again.journal = journal
+            with self.assertRaises(M.LowBattery):
+                again.start()
+            self.assertEqual((link.settings[447], link.settings[31], link.settings[19]), (0, 0, 5))
+            self.assertEqual(len([line for line in said if "] restore: " in line]), 3)
+            self.assertFalse(journal.exists())
+
+    def test_no_empty_movie_left_after_the_session(self) -> None:
+        """SH9.8, W20: the session's end lists the card's new files (objsync) and deletes the 0-byte MOVs its own
+        recordings left, so a card read after the session holds none; the real movie stays."""
+        link, rec, said = camera()
+        rec.start()
+        rec.end_recording()
+        link.clock.wait(M.REC_READY)
+        rec.start_recording()
+        link.clock.wait(1.0)
+        rec.finish()
+        names = [n for n, size in link.card.values()]
+        self.assertEqual(link.unlisted, [])
+        self.assertEqual(names, ["PC120002.MOV"])
+        last_delete = max(i for i, (k, _) in enumerate(link.log) if k == "delete")
+        self.assertLess(last_delete, link.log.index(("live", "0x200")))  # while live still holds our session
+        self.assertTrue(any("card: 2 empty movie files deleted" in line for line in said))
+
+    def test_the_site_names_the_firmware_the_webcam_needs(self) -> None:
+        """X1: the site's webcam line names the firmware the webcam needs."""
+        site = (ROOT / "web" / "apps" / "site" / "src" / "features.ts").read_text()
+        self.assertIn("Requires EPM2Mod firmware.", site)
+
+    def test_x5_x21_x23_x24_the_sentences_name_one_next_action(self) -> None:
+        """No build name, no "flash", no "step 1", no "start again", no internal names; the charger for a low
+        battery."""
+        link, rec, _ = camera()
+        link.battery = 5
+        with self.assertRaises(M.LowBattery) as low:
+            rec.start()
+        self.assertIn("take the battery out, charge it in the camera's charger", str(low.exception))
+        link, rec, _ = camera()
+        link.media = 0x1001
+        with self.assertRaises(M.CardNotReady) as card:
+            rec.start()
+        texts = [str(low.exception), str(card.exception), M.Firmware().fix, M.Firmware(need="2026.12.20", installer=True).fix]
+        for text in texts:
+            for word in ("webcam-2", "flash", "step 1", "start again", "helper", "ImageCaptureCore", "port"):
+                self.assertNotIn(word, text)
+        self.assertIn("with this installer", texts[3])
+
+    def test_rec_view_off_then_back(self) -> None:
+        """Rec View is Off while the session runs, so a photo goes back to live view at once; the user's value
+        (0.5 s) after it, read back in both stores."""
+        link, rec, said = camera()
+        rec.start()
+        self.assertEqual(link.settings[19], 0)
+        rec.finish()
+        self.assertEqual(link.settings[19], 5)
+        self.assertTrue(any("Rec View written back to 5" in line for line in said))
+
+    def test_screen_dark_then_back(self) -> None:
+        """The backlight is off and the brightness -7 during the session; both back after it."""
+        link, rec, said = camera()
+        rec.start()
+        self.assertEqual((link.backlight, link.settings[31]), (0, -7))
+        rec.finish()
+        self.assertEqual((link.backlight, link.settings[31]), (1, 0))
+        self.assertTrue(any("backlight on (confirmed)" in line for line in said))
+
+    def test_debug_log_kept_across_reconnect(self) -> None:
+        """A session after a reconnect writes back the first session's value, not its own."""
+        link, rec, _ = camera()
+        kept: dict[str, int] = {}
+        rec.kept = kept
+        rec.start()  # the cable comes out here: no finish
+        again = M.MovieRecorder(link, rec.cam, kept)
+        again.start()
+        again.finish()
+        self.assertEqual(link.settings[447], 0)
+
+
+class Ready(unittest.TestCase):
+    """When a start press may go out after an end press (camera R1d 2026-12-13)."""
+
+    def test_states(self) -> None:
+        """Ready only in live view with MOV_TASK ready; the start press refuses otherwise and sends nothing."""
+        link, rec, _ = camera()
+        link.gui = 0x5300
+        self.assertTrue(rec.ready())
+        link.gui, link.mov_state = 0x5302, 10
+        self.assertFalse(rec.ready())
+        link.gui, link.mov_state = 0x5300, 11
+        self.assertFalse(rec.ready())
+        link.gui = 0x5302
+        with self.assertRaises(camrecipes.NotInLiveView):
+            rec.start_recording()
+        self.assertFalse(any(line.startswith("ui key skey 4617") for _, line in link.log))
+
+
+class Muxer(unittest.TestCase):
+    """The muxer line reads the tables with peeks only."""
+
+    def test_no_tracks_in_the_fake(self) -> None:
+        """The fake has no muxer: both tracks not found, the skipped writes counted."""
+        link, rec, _ = camera()
+        rec.start()
+        line = rec.muxer()
+        self.assertIn("video not found", line)
+        self.assertIn("writes skipped", line)
+        self.assertFalse(any(kind == "shell" and "muxer" in text for kind, text in link.log))
+
+
+class MovieCheck(unittest.TestCase):
+    """movie_verdicts judges a normal movie."""
+
+    def mov(self, size: int) -> bytes:
+        """A made-up QuickTime file of ``size`` bytes: ftyp first, moov at the end."""
+        head = b"\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00qt  "
+        tail = b"\x00\x00\x00\x08moov"
+        return head + bytes(size - len(head) - len(tail)) + tail
+
+    def test_good(self) -> None:
+        """50 MB in 20 s with both boxes passes."""
+        mov = self.mov(50_000_000)
+        self.assertEqual([v[0] for v in M.movie_verdicts(len(mov), 20.0, mov) if not v[1]], [])
+
+    def test_bad(self) -> None:
+        """A 0-byte movie fails size and the boxes; a short read fails the read-back."""
+        self.assertEqual({v[0] for v in M.movie_verdicts(0, 20.0, b"") if not v[1]}, {"size", "ftyp", "moov"})
+        mov = self.mov(30_000_000)
+        failed = {v[0] for v in M.movie_verdicts(len(mov), 20.0, mov[: len(mov) // 2]) if not v[1]}
+        self.assertIn("read back", failed)
+
+
+class Refusals(unittest.TestCase):
+    """W11: each cause is its own error, and no movie key goes out."""
+
+    def pressed(self, link: FakeLink) -> bool:
+        """True if the movie key was sent."""
+        return any(line.startswith("ui key skey 4617") for _, line in link.log)
+
+    def test_not_live_view(self) -> None:
+        """A camera that stays on its USB screen: NotInLiveView."""
+        link, rec, _ = camera()
+        link.live = lambda parameter: 0x2001  # type: ignore[method-assign]
+        with self.assertRaises(camrecipes.NotInLiveView):
+            rec.start()
+        self.assertFalse(self.pressed(link))
+
+    def test_no_card(self) -> None:
+        """Media state 0x1001: CardNotReady."""
+        link, rec, _ = camera()
+        link.media = 0x1001
+        with self.assertRaises(M.CardNotReady):
+            rec.start()
+        self.assertFalse(self.pressed(link))
+
+    def test_low_battery(self) -> None:
+        """Battery 5 %: LowBattery."""
+        link, rec, _ = camera()
+        link.battery = 5
+        with self.assertRaises(M.LowBattery):
+            rec.start()
+        self.assertFalse(self.pressed(link))
+
+    def test_old_firmware(self) -> None:
+        """A firmware without live: StartError naming the build."""
+        link, rec, _ = camera()
+        link.live = lambda parameter: 0x2005  # type: ignore[method-assign]
+        with self.assertRaisesRegex(camlink.StartError, "usb-tools-6"):
+            rec.start()
+        self.assertFalse(self.pressed(link))
+
+
+class BatteryGate(unittest.TestCase):
+    """The start's battery check acts only on readings that agree (Mac runs 020 and 021, 2026-12-15)."""
+
+    def test_no_unlocked_read_while_the_level_is_full(self) -> None:
+        """A whole session with a full level sends no pwr vbat and no pwr tmp: they call bchk_ad_read without the
+        battery task's semaphore 5 and may give the task the sample that latched its level at 1 (Mac run 020)."""
+        link, rec, _ = camera()
+        rec.start()
+        rec.battery()
+        rec.temperature()
+        rec.end_recording()
+        link.clock.wait(M.REC_READY)
+        rec.start_recording()
+        rec.finish()
+        sent = [line for kind, line in link.log if kind == "shell"]
+        self.assertNotIn("pwr vbat", sent)
+        self.assertNotIn("pwr tmp", sent)
+        self.assertNotIn("pwr level", sent)  # the level is peeked too
+
+    def test_the_voltage_is_read_once_the_level_is_low(self) -> None:
+        """A low level word: one pwr vbat read, which cannot latch anything new, and the line carries vbat8."""
+        link, rec, _ = camera()
+        link.battery, link.vbat8 = 5, 0x90
+        self.assertEqual(rec.battery(), "level 5 %, source 0x200, vbat8 0x90")
+
+    def test_a_level_that_disagrees_with_the_voltage(self) -> None:
+        """Run 020: level 1 with vbat8 0xD6: BatteryLevelWrong (restart the camera), not "battery low"."""
+        link, rec, _ = camera()
+        link.battery, link.vbat8 = 1, 0xD6
+        with self.assertRaises(M.BatteryLevelWrong) as wrong:
+            rec.start()
+        self.assertNotIn("battery low", str(wrong.exception))
+        self.assertIn("switch the camera off and on", str(wrong.exception))
+        self.assertFalse(self.pressed(link))
+
+    def test_a_low_level_with_a_low_voltage(self) -> None:
+        """Level 5 with vbat8 0x90: LowBattery."""
+        link, rec, _ = camera()
+        link.battery, link.vbat8 = 5, 0x90
+        with self.assertRaises(M.LowBattery):
+            rec.start()
+
+    @staticmethod
+    def pressed(link: FakeLink) -> bool:
+        """True if the movie key was sent."""
+        return any(line.startswith("ui key skey 4617") for _, line in link.log)
+
+
+#: What one link exchange costs on the camera (Mac run 024, 2026-12-15, the session's line times): a shell line up to
+#: 0.065 s (the temperature, one peek and two shell lines, came 0.06-0.13 s after the battery), sc heapshow up to
+#: 0.46 s; a peek 0.005 s (I: the battery and the muxer, about 4 peeks, logged within 0.01 s).
+PEEK_S, SHELL_S, HEAPSHOW_S = 0.005, 0.065, 0.46
+
+
+class TimedLink(FakeLink):
+    """The fake camera with each exchange taking its camera time on the fake clock."""
+
+    def peek(self, address: int, length: int) -> bytes:
+        """A peek, after its time."""
+        self.clock.wait(PEEK_S)
+        return super().peek(address, length)
+
+    def shell(self, line: str) -> str:
+        """A shell line, after its time."""
+        self.clock.wait(HEAPSHOW_S if line == "sc heapshow" else SHELL_S)
+        return super().shell(line)
+
+
+class Heap(unittest.TestCase):
+    """The heap sample is one peek, so a sample does not hold the link that the stream reads (W4, Mac run 024)."""
+
+    def test_one_check_against_sc_heapshow_then_peeks_only(self) -> None:
+        link, rec, said = camera()
+        rec.start()
+        before = len(link.log)
+        first, second = rec.heap(), rec.heap()
+        self.assertEqual(first, second)
+        self.assertEqual((first["small_bits"], first["large_bits"], first["middle_bits"]), (3200, 64, 512))
+        self.assertEqual([e for e in link.log[before:] if e[0] == "shell"], [("shell", "sc heapshow")])
+        self.assertTrue(any(s.endswith("heap: the peek matches sc heapshow") for s in said), said)
+
+    def test_the_peek_reads_the_bitmaps_where_sc_heapshow_prints_them_from(self) -> None:
+        link, rec, said = camera()
+        words = list(range(1, 101)) + [0, 0, 0x0F, 0xF0, 0] + [0x80000001] * 16
+        link.ram.mem[camrecipes.HEAP_BITMAPS] = bytearray(struct.pack(f"<{len(words)}I", *words))
+        got = rec.heap()
+        self.assertEqual((got["large_set"], got["middle_set"]), (8, 32))
+        self.assertTrue(any(s.endswith("heap: the peek matches sc heapshow") for s in said), said)
+
+    def test_a_sample_holds_the_link_well_under_the_gap_bound(self) -> None:
+        """One sample's reads (battery, muxer, temperature, heap) at camera costs: under W4's bound less two polls.
+        With sc heapshow for the heap it was about 0.68 s here, and the camera's stream gap 0.95 s."""
+        ram = FakeRam()
+        clock = Clock(ram)
+        link = TimedLink(ram, clock)
+        rec = M.MovieRecorder(link, camrecipes.Cam(link, say=lambda _: None, wait=clock.wait, clock=clock))
+        rec.start()
+        rec.heap()  # the session's one check against sc heapshow, before the stream's first frame read
+        began = clock()
+        rec.battery(), rec.muxer(), rec.temperature(), rec.heap()
+        cost = clock() - began
+        print(f"one sample holds the link {cost:.3f} s")
+        self.assertLessEqual(cost, W.GAP_MAX - 2 * W.PACE)
+
+
+class Live(unittest.TestCase):
+    """Back to live view after a shot."""
+
+    def test_after_shot(self) -> None:
+        """In 0x5302 one movie press returns to 0x5300, a second starts the recording (results-13 run 1)."""
+        link, rec, _ = camera()
+        rec.start()
+        link.ram.recording, link.gui = False, 0x5302
+        rec.resume()
+        presses = [line for _, line in link.log if line == "ui key skey 4617 0"]
+        self.assertEqual(len(presses), 3)
+        self.assertTrue(rec.running())
+
+    def test_photo(self) -> None:
+        """A photo: the shutter during the recording and no end press; the card's save waited out, live view, and
+        no recording until the run's start press; on T3's timeline the camera is ready 2.7 s after the call
+        (story S7)."""
+        link, rec, _ = camera()
+        rec.start()
+        began = link.clock()
+        self.assertTrue(rec.photo())
+        took = link.clock() - began
+        keys = [line for _, line in link.log if line.startswith("ui key")]
+        self.assertEqual(keys.count("ui key skey 4617 0"), 1)  # the start of rec.start only
+        self.assertIn("ui key skey 257 0", keys)
+        self.assertFalse(rec.running())
+        self.assertTrue(rec.ready())
+        self.assertLess(took, 0.75 + 1.94 + 0.2)  # the shutter levels, the save, the polls
+
+    def test_photo_not_in_live_view(self) -> None:
+        """Not in live view: no shutter key, False."""
+        link, rec, _ = camera()
+        rec.start()
+        link.gui = 0x6003
+        self.assertFalse(rec.photo())
+        self.assertNotIn(("shell", "ui key skey 257 0"), link.log)
+
+
+if __name__ == "__main__":
+    unittest.main()

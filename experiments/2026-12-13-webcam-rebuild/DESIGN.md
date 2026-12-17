@@ -318,6 +318,282 @@ tasks A to E). Round 1: 5 majors; round 2: 5; round 3: 4; round 4: 5; round 5: 0
 
 Camera run A1 (`appcheck.sh DMG`): the shipped disk image, no hands. Not yet run.
 
+## 11. The camera device for Zoom, Meet and FaceTime (2026-12-13)
+
+Owner's goal (2026-12-13): Zoom, Meet, FaceTime and OBS list "EPM2Mod E-PM2" as a camera, fed by the existing
+1080p30 stream, with no sudo; one approval in System Settings is the only extra step. macOS only. Branch
+`feat/camera-extension`.
+
+### 11.1 Stories
+
+| Story | I expect | Checks |
+|---|---|---|
+| C1 | I install the EPM2Mod Camera app, allow it once in System Settings, and from then on "EPM2Mod E-PM2" is in the camera list of every app. | W21, W25, W26 |
+| C2 | When I pick it while the webcam runs, I see my camera's picture, sharp and smooth, with no visible delay. | W22, W23 |
+| C3 | When I pick it before I start the webcam, the picture comes by itself when the webcam starts. | W24 |
+| C4 | I never type a password or a Terminal command to set it up. | W26 |
+| C5 | I can remove it as easily as I added it. | W27 |
+
+C4 is not met yet: this first build is activated with one Terminal command (a button in the app comes later), and
+whether the approval asks for the administrator's password is U.
+
+### 11.2 Design
+
+| Part | What it is | Where |
+|---|---|---|
+| EPM2Mod Camera.app | A small app (no window) that sends `OSSystemExtensionRequest` activate or deactivate and prints the result | `release/mac/camera-extension/app` |
+| The camera extension | A CoreMediaIO camera extension after Apple's template: one device "EPM2Mod E-PM2", one 1920 x 1080 BGRA stream at 30 fps, a fixed device ID so apps remember the choice | `release/mac/camera-extension/extension` |
+| Frame path | While an app streams from the device, the extension reads `http://127.0.0.1:8484/stream.mjpg` (TCP client, Network framework), splits the parts by their Content-Length, decodes each JPEG with ImageIO into a pooled pixel buffer, and sends it with the host time its last byte arrived. It reconnects 1 s after the stream ends or is missing | `extension/MJPEG.swift` |
+| Build | `build.sh`: swiftc, universal (arm64 and x86_64), macOS 13+; ad hoc, or Developer ID with two provisioning profiles, hardened runtime and notarization | `release/mac/camera-extension/build.sh` |
+| CI | `.github/workflows/camera-extension.yml`: the ad hoc build and the reader check on every push; signing and notarization in the `release` environment when asked | |
+
+Why the extension reads the HTTP stream, not a sink stream or a shared IOSurface: the Python side is unchanged and
+already serves this stream to OBS and `curl` (W7, V); no second user process is needed. A sink stream needs a Swift
+client in the user's session that decodes the same stream and pushes buffers through the CMIO C API, which is one more
+process to start, keep running and test. The extension starts reading only when an app starts the camera and stops
+when the last app stops, so it costs nothing while unused. The cost: the extension's sandbox must allow a TCP
+connection to 127.0.0.1. I: Apple's developer forum threads show camera extensions refused only when they *listen*
+(network-bind); outgoing connections are allowed with `com.apple.security.network.client`. If the camera test shows
+the connection refused, the fallback is the sink stream of Apple's sample "Creating a camera extension with Core Media
+I/O", fed by a small client.
+
+Signing (I, from Apple's developer forums for Developer ID system extensions): `com.apple.developer.system-extension.install`
+is a restricted entitlement, so the app and the extension each need a Developer ID provisioning profile embedded, and
+the app must be notarized. The repository's secrets have the certificate and the notarization login but no profiles
+(V: `gh secret list --env release`, 2026-12-13). The `release` environment admits only `main` and `v*` tags (V:
+its branch policies), so the branch cannot sign until the owner admits it.
+
+Out of scope here: the button in the installer app (S2) and moving the extension into EPM2Mod.app. I: moving it
+changes the extension's bundle ID, so users approve once more.
+
+### 11.3 Checks
+
+| Id | The user gets | Measure and threshold | Where |
+|---|---|---|---|
+| W21 | The camera is listed | `systemextensionsctl list` shows `io.github.cfu288.epm2mod.camera.extension` `[activated enabled]`; `system_profiler SPCameraDataType` lists "EPM2Mod E-PM2"; `capture-check` lists it | Mac |
+| W22 | 1080p at 30 fps in the app | `capture-check 60`: every frame 1920 x 1080, at least 29 fps, no gap over 0.5 s | fake (reader check), Mac |
+| W23 | No visible delay added | `capture-check`: median from a frame's arrival in the extension to the app at most 50 ms; reader check: median decode at most 33 ms | fake, Mac |
+| W24 | The picture comes by itself | The reader starts 3 s before the stream: first frame at most 2 s after the stream's start command (Python's start and the reader's 1 s retry) | fake |
+| W25 | Every app lists it | FaceTime, Zoom, Meet (in Chrome or Safari) and OBS list "EPM2Mod E-PM2" and show the picture | Mac, screenshots |
+| W26 | One approval only | Every prompt from copying the app to the first picture is written down; pass: one System Settings switch and no password | Mac |
+| W27 | Removal | `epm2mod-camera deactivate` exits 0; then W21's two listings no longer show it | Mac |
+| W28 | Logs for every decision | `log show --predicate 'subsystem == "io.github.cfu288.epm2mod.camera"'` has the start, each stream start and stop, connected or no stream, and every 300th frame with the rate | Mac |
+
+### 11.4 Test plan, no camera (CI)
+
+`.github/workflows/camera-extension.yml` on macos-15, every push of the branch:
+
+| Check | Command | Pass |
+|---|---|---|
+| Builds universal, signed ad hoc, entitlements as designed | `release/mac/camera-extension/build.sh OUT` | exit 0; `lipo -verify_arch` and `codesign --verify --strict --deep` inside it |
+| W22, W23, W24 on a stream in the webcam's format | `reader-check make-jpeg` a 1920 x 1080 noise JPEG (about 0.9 MB); `checks/fake-stream.py` (Apple's Python 3.9) serves it in `camwebcam.send_mjpeg`'s format at 30 fps, started 3 s after `reader-check read 20 5` | exit 0: first frame by 5 s, at least 29 fps, only 1920 x 1080 buffers, no gap over 0.5 s, median decode at most 33 ms |
+| Signed build (when asked) | the `sign` job | notarization Accepted, `stapler staple`, `spctl --assess` passes, and the signed app starts (proves macOS accepts the profiles) |
+
+Measured 2026-12-13 on the owner's Mac (macOS 15.7.1, arm64; built in a temporary folder, nothing installed, folder
+deleted): all four Swift programs compile with no warning; the reader check passed against a stdlib server of the same
+format (first frame 0.01 s after the server started, 356 frames at 30.00 fps, longest gap 0.044 s, median decode
+15.8 ms). CI run 49145474360 on macos-15 passed: first frame 1.31 s after the stream's start command, 472 frames at
+29.88 fps, longest gap 0.109 s, median decode 19.9 ms.
+
+A finding on the way (V, 2026-12-13): on macOS 15, run from ssh or a CI step, a server in a non-Apple Python
+(Homebrew's 3.14 on the owner's Mac, ad hoc signed; GitHub's 3.12.10 on macos-15, CI run 49145214234) accepted no
+connection from another process: `curl -m 2` timed out, while the same five-line server in Apple's `/usr/bin/python3`
+answered at once. The firewall on the owner's Mac is off (`socketfilterfw --getglobalstate`). Cause U. So the CI
+check serves with Apple's Python, in a copy of `send_mjpeg`'s format, since `camwebcam` needs Python 3.10. R1 counted
+frames served to `curl` from `camera webcam` on the owner's Mac, so the launch context may matter; M1 step 5 shows
+whether the extension reaches it.
+
+What CI cannot test: activation needs a user's approval, which a CI Mac cannot give.
+
+### 11.5 Test plan, on the Mac
+
+Once, by the owner (in the Apple Developer account, then GitHub):
+
+1. Certificates, IDs & Profiles > Identifiers: add App ID `io.github.cfu288.epm2mod.camera` with the System
+   Extension capability, and App ID `io.github.cfu288.epm2mod.camera.extension`.
+2. Profiles: add a Developer ID profile for each, with the Developer ID Application certificate of the release
+   secrets. Download both.
+3. `base64 -i APP.provisionprofile | gh secret set MAC_CAMERA_APP_PROFILE --env release`, and the same for the
+   extension's as `MAC_CAMERA_EXT_PROFILE`.
+4. Admit the branch to the signing environment, and turn on signing for pushes:
+   `gh api -X POST repos/cfu288/EPM2Mod/environments/release/deployment-branch-policies -f name=feat/camera-extension -f type=branch`
+   and `gh variable set CAMERA_SIGN --body true`.
+
+Then the signed zip is copied to the Mac, and the run, M1, goes (hand steps marked "Owner"):
+
+1. Owner: `ditto -x -k ~/Downloads/EPM2Mod-Camera.zip /Applications`
+2. Owner: `"/Applications/EPM2Mod Camera.app/Contents/MacOS/epm2mod-camera" activate`. When it prints "Allow the
+   camera", open System Settings > General > Login Items & Extensions > Camera Extensions (the i button), and turn on
+   EPM2Mod Camera. Write down every window and whether it asks for a password or Touch ID (W26). Pass: it prints
+   "done".
+3. CLI over ssh: `systemextensionsctl list | grep epm2mod` and `system_profiler SPCameraDataType | grep -A3 "EPM2Mod E-PM2"` (W21).
+4. Owner: camera off, plug the cable in, switch the camera on. CLI: `uv run epm2mod camera webcam --report m1.json`.
+5. Owner, in Terminal: `"/Applications/EPM2Mod Camera.app/Contents/MacOS/capture-check" 60` (macOS asks once to
+   let Terminal use the camera: this test tool only). Pass: exit 0 (W22, W23).
+6. Owner: pick "EPM2Mod E-PM2" in FaceTime (Video menu), Zoom (Settings > Video > Camera), Meet (the camera menu
+   before joining), and OBS (a Video Capture Device source); a screenshot of each (W25).
+7. CLI: Ctrl-C the webcam; start `capture-check 30` first, then the webcam 5 s later: frames arrive (C3 on the device).
+8. CLI: `log show --last 15m --predicate 'subsystem == "io.github.cfu288.epm2mod.camera"'` (W28).
+9. Owner: `"/Applications/EPM2Mod Camera.app/Contents/MacOS/epm2mod-camera" deactivate`, then step 3 again shows
+   nothing (W27).
+
+`Tested:` lines go into `docs/camera-log/YYYY-MM-DD-camera-extension-1.md`, one per check, with the zip's sha256.
+
+### 11.6 Unknowns
+
+| Unknown | Smallest probe |
+|---|---|
+| Whether the approval asks for the administrator's password (W26) | M1 step 2 |
+| Whether the extension reaches the server of `camera webcam` (a non-Apple Python; see 11.4's finding) | M1 step 5 with `curl -s -m 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:8484/stream.mjpg` alongside |
+| Whether the sandboxed extension may connect to 127.0.0.1 | M1 step 5; if refused, the log line "no stream (...)" names it and the sink stream replaces the HTTP reader |
+| Whether one Developer ID profile per bundle is enough, and whether the team-prefixed app group needs to be in the profile on macOS 15 | the `sign` job's start of the signed app, then M1 step 2 |
+| Whether the activation works from an app started in Terminal (no app window) | M1 step 2; else `open -a "EPM2Mod Camera"` |
+| What apps show while no stream runs (I: black, no frames) | M1 step 7 |
+| Copying to /Applications as a standard (non-admin) user asks for a password (I) | not needed for the owner; a release question |
+
+## 12. The camera for calls in the shipped app (2026-12-13)
+
+The probe of section 11 passed on the owner's Mac (coordinator's run, 2026-12-13): macOS listed "EPM2Mod E-PM2";
+`capture-check 60` received only 1920 x 1080 frames, 1,764 frames at 30.41 fps, longest gap 0.226 s, delay median
+15.6 ms and 95th percentile 19.7 ms; the sandboxed extension reached 127.0.0.1. Now the extension ships inside
+EPM2Mod.app, with a switch on the Webcam screen.
+
+### 12.1 Stories
+
+| Story | I expect | Checks |
+|---|---|---|
+| C6 | On the Webcam screen I check one box, allow it once in System Settings with the page guiding me, and every call app lists "EPM2Mod E-PM2". | W29, W30, W33 |
+| C7 | The page tells me what the camera is doing: off, waiting for my approval, on, or what went wrong and what to do. | W30, W33 |
+| C8 | If I opened EPM2Mod from the disk image, the page tells me to move it to Applications first. | W30, W33 |
+| C9 | I uncheck the box, and the camera leaves my call apps. | W29, W32 |
+| C10 | The page says whether my call or OBS receives the picture. | W31 |
+
+### 12.2 Design
+
+| Part | Choice | Why |
+|---|---|---|
+| Who asks macOS | EPM2Mod.app's own program (`release/mac/camera-extension/app/main.swift`) replaces the AppleScript applet: with no arguments it starts launch.sh as the applet did; `EPM2Mod camera activate` or `deactivate` sends the request | macOS takes an activation only from the app that holds the extension in `Contents/Library/SystemExtensions`, and a restricted entitlement is valid only on a bundle's main program with its profile (I, Apple's forums). A nested helper app was not chosen: the app must be in /Applications, and products ship such helpers at the top of /Applications (I) |
+| Its state | `camdevice.Device` reads `systemextensionsctl list` (no admin rights; V, the format on the owner's Mac) and the program's exit | No private API; the listing names the state macOS shows |
+| Server | `GET/POST /api/camera-device` (on, off, settings) in `serve.py`; launch.sh exports `EPM2MOD_APP` | The page talks to the server only |
+| Who receives | `camwebcam` counts the extension (its User-Agent) as `calls`, not as OBS `viewers` | Before, a call counted as OBS |
+| Page | Step 1 "For Zoom, Meet or FaceTime, do this once" with a checkbox (role switch), the approval steps by macOS version (15+: Login Items & Extensions > Camera Extensions, V from the listing's own header; 13 and 14: Privacy & Security > Allow, I), Open System Settings, a sentence per state, OBS behind "For OBS Studio". On macOS 12 or outside the app, the screen is as before | |
+| Signing | `make-dmg.sh` compiles with `camera-extension/build.sh`, signs the extension, then the app with `system-extension.install`, embeds both profiles, and starts the signed program once; it refuses to sign without both profiles | A release without them would ship a broken switch |
+| Bundle ID | The extension keeps `io.github.cfu288.epm2mod.camera.extension` (prefixed by the app's `io.github.cfu288.epm2mod`); the app needs a new Developer ID profile with System Extension (secret `MAC_APP_PROFILE`) | The probe's profile is for `...camera` |
+| Version | The extension's version is the release's date | macOS replaces an active extension only for another version: two dev builds of one day do not replace each other |
+
+### 12.3 Checks
+
+| Id | The user gets | Measure and threshold | Where |
+|---|---|---|---|
+| W29 | The switch drives macOS | `test_camdevice`: off, turning-on, waiting, on; turning-off, off; a refusal shows the program's line; exit 3 is not an error; a second press sends nothing; outside /Applications nothing is sent; no `sudo` | unit |
+| W30 | Each state says the next action | `webcam.test.ts`, `Webcam.test.tsx`, `e2e/webcam.spec.ts` (screenshots `c1` to `c8` at 1280 and 390 px) | unit, e2e |
+| W31 | Calls and OBS told apart | `test_webcam_app.Server`: a client with the extension's User-Agent counts in `calls`, not `viewers` | unit |
+| W32 | The disk image holds the camera | `release/mac/check-dmg.py DMG`: program, no applet, universal, the extension's bundle, SYSX, Mach service under its app group, sandbox and network client, signature verifies; with `--signed` also Developer ID and hardened runtime on both, both profiles embedded and allowing the entitlements, Gatekeeper | CI (ad hoc), release (signed) |
+| W33 | A novice finishes every task | Blind review rounds on the screenshots until no blocker or major (12.5) | review |
+| W34 | It works on a Mac from the release | M2 below | Mac |
+
+### 12.4 Test plan, no camera
+
+| Check | Command | Pass |
+|---|---|---|
+| W29, W31 | `uv run python -m unittest test_camdevice test_webcam_app` in `cli/tests` | exit 0 |
+| W30 | `npx vitest run` and `npx playwright test e2e/webcam.spec.ts` in `web/apps/local` | exit 0 |
+| W32 | the installer workflow's dmg job: `/usr/bin/python3 release/mac/check-dmg.py dist/*.dmg` (`--signed` in a release) | exit 0 |
+
+Measured 2026-12-13: the unit and e2e checks pass; `make-dmg.sh` on the owner's Mac (ad hoc, a stand-in zip, in a
+temporary folder, deleted after) made a disk image that `check-dmg.py` passed, and its program printed its usage
+(exit 2). The signed path (profiles, the signed program's start, `--signed`) runs only in a release.
+
+### 12.5 UX review
+
+A blind reviewer per round, with the screenshots, a novice persona and tasks A to E (Zoom in 10 minutes; from the
+disk image; the approval on macOS 15 and 14; remove it; a refusal).
+
+| Round | Blocker | Major | Minor | Fixed |
+|---|---|---|---|---|
+| 1 | 0 | 6 | 8 | the top line names step 3; waiting and move sentences; how to remove it; a plain sentence per macOS refusal code (I: the codes of `OSSystemExtensionError` from memory); the approval steps; one line per call app; OBS behind a summary |
+| 2 | 0 | 4 | 9 | the move steps as a list; the download link and Replace; where System Settings opens; the switch first ("do this once"); check and uncheck |
+| 3 | 0 | 7 | 6 | "Close EPM2Mod" (the server's quit) in the move steps; the per-app list only while live; the top line names the state of step 1; "Removed" after unchecking |
+| 4 | 0 | 5 | 9 | close after the drag; "changes to On by itself"; one line for "On" |
+| 5 | 0 | 5 | 10 | "check this box"; the per-app list under the status line; no OBS in the call path |
+| 6 | 0 | 5 | 9 | close before Replace; the box is locked while live; a way out on macOS 15 |
+| 7 | 0 | 1 | 13 | the newest download |
+| 8 | 0 | 1 | 11 | quit and reopen the call app before the call |
+| 9 | 0 | 3 | 9 | after Close, the page shows only the steps left |
+| 10 to 14 | 0 | 2, 2, 2, 2, 1 | 9 to 15 | the closed page's order and the new tab; Meet reloads its tab; eject the old disk image; one action per approval step; download again |
+| 15 | 0 | 1 | 11 | Zoom > Quit Zoom, as the menu says |
+| 16 to 26 | 0 | 1 or 2 each | 10 to 13 | only step 1 while the app must move; Start waits while macOS asks for the approval; the box is hidden when only a new copy helps; trash old downloads first; eject before opening; the removal line in the status |
+
+Not converged: from round 7 on, each round found one or two new majors, often one wording choice that the round before had asked for (the Start hint, the Meet line). Round 26's finding (Start blocked for OBS in the error state) is fixed and has had no round of its own. Open minors: the quit-and-reopen advice twice (c5, c6), the small "Keep this page open" line from the OBS screen, and the System Settings labels, which no round could check against a real Mac (M2 checks them).
+
+### 12.6 Test plan, on the Mac (M2, after merge)
+
+Before: the owner adds the Developer ID profile of App ID `io.github.cfu288.epm2mod` with the System Extension
+capability as `MAC_APP_PROFILE` in the release environment. A release dry run from main then makes the signed disk
+image (artifact `release-dmg`). The only hand step is the approval.
+
+1. CLI: remove the probe: `"/Applications/EPM2Mod Camera.app/Contents/MacOS/epm2mod-camera" deactivate`, then
+   delete that app.
+2. CLI: copy EPM2Mod.app from the disk image to /Applications; open it (`open -a /Applications/EPM2Mod.app`); the
+   run drives the page's calls with its token: `POST /api/camera-device {"action":"on"}`.
+3. Owner: turn on EPM2Mod under System Settings > General > Login Items & Extensions > Camera Extensions; note any
+   password prompt (W26).
+4. CLI: `GET /api/camera-device` reads `on` within 10 s; `systemextensionsctl list` shows `[activated enabled]` with
+   the release's version; `system_profiler SPCameraDataType` lists EPM2Mod E-PM2.
+5. CLI: start the webcam (`POST /api/webcam`), then `capture-check 60` (compiled from
+   `release/mac/camera-extension/checks/capture`): pass as W22, W23; `GET /api/webcam` shows `calls` 1 and
+   `viewers` 0.
+6. CLI: `POST /api/camera-device {"action":"off"}`: `off` within 10 s, and the listing no longer shows it enabled
+   (note any prompt).
+
+### 12.7 The Webcam screen: stories, settled decisions and pass criteria (2026-12-13)
+
+After 26 open review rounds did not converge (12.5), each round now checks these criteria only. A finding is major
+only if it breaks one; anything else goes to the owner as a proposed criterion.
+
+Stories:
+
+| Story | I expect |
+|---|---|
+| U1 | I use OBS only. I start the webcam and show it in OBS, and I never need the call-app box. |
+| U2 | I use Zoom, Meet or FaceTime. I check one box, allow it once on my Mac with the page guiding me, start the webcam, and pick EPM2Mod E-PM2 in my call. |
+| U3 | I come back another day. The box is still on; I plug in, select Start, and pick the camera in my call. |
+| U4 | My camera is unplugged or in the wrong USB mode. The page says what to do, and the picture comes back. |
+
+Settled decisions (reviewers do not reopen them):
+
+- D1. Start works without the box: OBS needs no camera extension.
+- D2. The box is independent of Start. It only installs or removes the camera for call apps.
+- D3. Meet's line names the camera in Meet's camera list, not a button.
+- D4. The install path is: drag to Applications, then eject the disk image, then open the installed app. It is the same on the move path (c1, c10) and the new-copy path (c8, c11). Closing the running copy comes before the eject; on the new-copy path it also comes before the drag, because the running copy is the one replaced.
+
+Pass criteria (checked on the e2e screenshots, 1280 and 390 px):
+
+| State | Criteria |
+|---|---|
+| All | P1: the status line names one next action. P2: no raw error code alone, and no "extension" or "virtual camera" on the call path, except in macOS's own labels quoted as they appear (Camera Extensions). P3: nothing on the 390 px shot is cut off. |
+| c1 move | Only step 1 shows; no box, no Start. Its steps are in D4 order: drag, Close EPM2Mod, eject, open from Applications. |
+| c2 off | The box is unchecked and enabled; its text says it adds a camera to call apps and that the Mac asks once. Start is enabled (D1). OBS is behind "For OBS Studio". |
+| c3 waiting, macOS 15 | The box is checked. An Open System Settings button. One action per line: Login Items & Extensions, Camera Extensions, ⓘ, turn on EPM2Mod, password if asked, Done. It says the page shows On by itself, and what to do if EPM2Mod is missing. Start is enabled. |
+| c4 waiting, macOS 14 | As c3, with Privacy & Security, Security and Allow. |
+| c5 on | It says On, how to make an open call app see the camera, and how to remove it (uncheck). |
+| c6 live, no call | The status says to choose EPM2Mod E-PM2. One line each for Zoom, Meet (D3) and FaceTime. "Keep this page open". Stop is shown. The box is locked, and the page says why. |
+| c7 live, in a call | The status says the call receives the picture. Stop is shown. |
+| c8 new copy needed | A plain problem sentence. Steps in D4 order: Close EPM2Mod, trash old downloads, download (Assets, .dmg), open it, drag and Replace, eject, open from Applications. Start is enabled (D1). |
+| c9 removed | The status says it is removed and how to make an open call app drop it. Nothing tells her to check the box again unless she wants the camera back. |
+| c10 closed, move | Only the steps left, in D4 order: drag if not done, eject, open. It says the app opens a new tab and which tab to close. |
+| c11 closed, new copy | Only the steps left, in D4 order: trash, download, open, drag and Replace, eject, open. |
+| Added by the owner (2026-12-13) | P4: Start looks the same in every state where it is enabled. P5: a grayed control has its reason next to it ("Back to the installer" while live). c2: step 1 says it is for Zoom, Meet or FaceTime only. c5: one short line per call app. c9: says "check the box" once. |
+
+Task scripts (each round walks all five, from these states): A Zoom in 10 minutes (c2, c3, c5, c6, c7); B opened from the disk image (c1, c10); C the approval (c3, c4); D remove it for good (c6, c9); E a refused copy (c8, c11).
+
+Criteria rounds (12.7): round 1 broke P1 in c2, c5, c10 and c11 (fixed); round 2 broke P1 in c9 (fixed); round 3 broke
+c6's "says why" (fixed: the box keeps the call's picture). Round 3 was the last allowed round, so the c6 fix has not had
+a round of its own. The proposed criteria from the three rounds went to the owner.
+Confirming round (owner's added criteria): every criterion passed except c7 P1 (the status line named no action); fixed by adding "When you are done, select Stop." to it, without a further round.
+
+Deferred until M2 passes (AGENTS.md rule 21, owner 2026-12-13), proposed criteria from the confirming round: PC1 every step starts with a verb; PC2 the camera name never breaks across lines; PC3 hint text has body size and contrast; PC4 each "check the box" once per screen; PC5 c9 lists the call apps one per line; PC6 every drag step on the c10 path ends with "If your Mac asks, select Replace."
+
 ## 13. The whole webcam flow for a first-time Mac user: stories and pass criteria (2026-12-13)
 
 Sections 11 and 12 (on `feat/camera-extension`, draft #127) judge the Webcam screen by itself. This section judges the

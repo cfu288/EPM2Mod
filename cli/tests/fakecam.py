@@ -3,14 +3,21 @@
 Each behaviour cites its record; behaviour no record shows is not modelled.
 
 - The MTP object list holds the files of the session's start; a file written later shows only after objsync or a
-  reconnect (camera log 2026-12-12-usb-tools-5, D1).
+  reconnect (camera log 2026-12-12-usb-tools-5, D1). It never holds a file of the card's root (``ROOT_FILE``): e2e
+  camera run 2 (2026-12-14) wrote the screen grabs there, objsync listed none of them, and EPM2LOOK.BIN was never
+  listed; ``file ls -l`` lists them.
 - A photo: after the full press is released, the save takes ``writing_reads`` link calls, while the media-writing
   flag reads 1; then the JPEG and the ORF are on the card and the free bytes drop (camera mflag1 2026-12-12; the
   call count is made up).
 - objsync while the flag reads 1 freezes the camera: every later call raises (camera log 2026-12-12-usb-tools-6).
   objsync adds each new file under the next handle and queues an ObjectAdded event (MTP-OBJECTS.md, V lab).
-- The GUI state is 0x5300 while shooting for the computer (camera MTP runs 2026-12-12).
+- The GUI state is 0x5300 while shooting for the computer (camera MTP runs 2026-12-12); webcam-6 read 0x5100 there
+  (camera 2026-12-14), which the cable runner's tests set. MENU opens the mode screen (0x5701) and closes it.
 - Settings answer ``value:N`` to their Get and Set lines (camera-1 2026-12-07); ``stuck`` ids keep their value.
+  ``app tool getmodeinfo`` lists them as ``@D<id>,<current>,<stored>,<bank>,<bank>,0`` (camera-shell.md).
+- ``prm psave 8`` saves the stored values to flash; ``file reboot`` restarts without the power-off save: the link
+  drops, the stored values come back from flash and the USB class follows setting 82 (camera runs 1 and 2 of
+  2026-12-14, experiments/2026-12-14-usb-reboot).
 
 ``log`` is the transcript: one tuple per call, for the tests' order rules.
 """
@@ -18,11 +25,12 @@ Each behaviour cites its record; behaviour no record shows is not modelled.
 from __future__ import annotations
 
 import json
+import re
 import struct
 from collections.abc import Sequence
 from pathlib import Path
 
-from epm2mod import camlink, camprim, camshell
+from epm2mod import camlink, camprim, camrecipes, camshell
 from epm2mod.errors import UnavailableError
 
 STORAGE = 0x10001
@@ -33,6 +41,10 @@ ALLOW = camshell.AllowList.load(
         )
     )
 )
+
+
+#: The card's root files of the fake: the ones the MTP list leaves out.
+ROOT_FILE = re.compile(r"EPM2\w*\.BIN")
 
 
 def ptp_string(text: str) -> bytes:
@@ -46,6 +58,10 @@ def object_info(name: str, size: int, folder: bool = False) -> bytes:
     fmt = 0x3001 if folder else 0x3801
     head = struct.pack("<IHHI", STORAGE, fmt, 0, size) + bytes(26)
     return head + struct.pack("<IHII", 0, 0, 0, 0) + ptp_string(name)
+
+
+#: The letter of each key of ``ui key skey`` in FakeCamera.keys.
+KEY_LETTERS = {137: "M", 4: "O", 5: "U", 6: "D", 7: "L", 8: "R"}
 
 
 class Frozen(UnavailableError):
@@ -62,6 +78,8 @@ class FakeCamera:
         self.card: dict[str, bytes] = dict(files or {})
         self.writing_reads = writing_reads
         self.gui = 0x5300
+        self.under_menu = 0  # the screen MENU (or a half press in playback) goes back to
+        self.info = False  # INFO was pressed in playback
         self.start_reads = 0  # GUI reads of 0x0002 after live 1, as the camera before live view
         self.starting = 0
         self.free = 1 << 30
@@ -71,15 +89,101 @@ class FakeCamera:
         self.writing_left = 0
         self.connected: FakeLink | None = None
         self.short_reads: set[str] = set()  # files whose GetPartialObject stops early
+        self.folders: set[str] = set()  # card entries that are folders (association objects, 0x3001)
         #: (stored, current) per info id; the camera's own menu values
         self.settings: dict[int, list[int]] = {10: [4, 4], 22: [0, 0], 447: [0, 0]}
         self.stuck: set[int] = set()
+        #: the flash bank copies (columns 3 and 4 of getmodeinfo) where they differ from the stored value
+        self.banks: dict[int, tuple[int, int]] = {}
         self.sensor = 0x200  # the image sensor's raw temperature (lower is hotter)
+        #: the stored values in flash, which a restart reads
+        self.flash = {k: v[0] for k, v in self.settings.items()}
+        self.usb = "storage"
+        self.psave_answer = "MS. [prm]: status=0000"
+        self.restarts = True
+        #: the firmware's battery level word and vbat8; a restart sets the level to 100 again (camera 2026-12-15)
+        self.battery_level, self.vbat8 = 0x64, 0xB7
+        #: how many connection attempts fail after a restart, as the camera starts again
+        self.down = 0
+        #: RAM that peek reads, by start address (the Debug Log's rings: camrun.RINGS); other RAM reads 0
+        self.memory: dict[int, bytes] = {}
+        self.keys = ""  # the keys released so far, one letter each (KEY_LETTERS)
+        #: the menu (0x5701): 0 the top menu (its entry: 0 the shooting modes, 1 SETUP), 1 the full menu, 2 to 5 Edit,
+        #: Sel. Image, the RAW menu and RAW Data Edit's list (V lab, webcam-5, 2026-12-14); the full menu's
+        #: remembered tab and row (camrecipes.MENU_TAB and MENU_ROW; row 255 the tab column)
+        self.menu_depth, self.menu_entry, self.tab, self.row = 0, 0, 0, 3
+
+    def reset_myset(self) -> None:
+        """The Reset/Myset path of envs.myset_keys, just ended, in P, A, S or M with Mysets for iAUTO Off: a Set
+        sets Myset n's two flags 999 + n and 1003 + n to 1 (current value), a Reset to 0 (lab 2026-12-14)."""
+        path = re.search(r"MRORDO(D{1,4})R(D?)OMM$", self.keys)
+        if path and self.settings.get(43, [0, 0])[1] in (3, 4, 5, 6) and self.settings.get(442, [0, 0]) == [0, 0]:
+            n, value = len(path[1]), int(not path[2])
+            self.settings[999 + n], self.settings[1003 + n] = [0, value], [0, value]
+            self.keys = ""
+
+    def menu_key(self, code: int) -> None:
+        """A key released in live view or the menu: MENU opens the top menu and closes it (camera 2026-12-14,
+        camrun); there OK picks a shooting mode, or, after RIGHT to SETUP, opens the full menu. In the full menu the
+        arrows move the tab and row bytes, and OK on the Playback Menu's Edit goes on to RAW Data Edit's list. A half
+        press leaves the menu."""
+        menu = self.gui == 0x5701
+        if code == 137:
+            if not menu:
+                self.gui, self.under_menu, self.menu_depth, self.menu_entry = 0x5701, self.gui, 0, 0
+            elif self.menu_depth:
+                self.menu_depth = 0
+            else:
+                self.gui, self.under_menu = self.under_menu, 0
+        elif menu and code == 256:
+            self.gui, self.under_menu, self.menu_depth = self.under_menu, 0, 0
+        elif menu and self.menu_depth == 0:
+            if code in (7, 8):
+                self.menu_entry = int(code == 8)
+            elif code == 4 and self.menu_entry:
+                self.menu_depth = 1
+            elif code == 4:
+                self.gui, self.under_menu = self.under_menu, 0
+        elif menu and self.menu_depth == 1:
+            if code == 7:
+                self.row = 255
+            elif code == 8 and self.row == 255:
+                self.row = 0
+            elif code in (5, 6) and self.row == 255:
+                self.tab = (self.tab + (1 if code == 6 else -1)) % 3
+            elif code in (5, 6):
+                self.row = max(0, min(4, self.row + (1 if code == 6 else -1)))
+            elif code == 4 and (self.tab, self.row) == (2, 2):
+                self.menu_depth = 2
+        elif menu and code == 4:
+            self.menu_depth += 1
 
     def link(self) -> FakeLink:
         """A new connection: OpenSession builds the list from the card."""
         self.connected = FakeLink(self)
         return self.connected
+
+    def restart(self) -> None:
+        """A restart with the cable in: no power-off save; the class of the stored USB Mode."""
+        self.unplug()
+        for info, value in self.flash.items():
+            self.settings[info] = [value, value]
+        self.usb = "mtp" if self.flash.get(82) == 4 else "storage"
+        self.down = max(self.down, 3)
+        self.battery_level = 0x64
+
+    def open(self, mode: str) -> FakeLink:
+        """A connection in USB class ``mode``, as ``camlink.connect`` makes one.
+
+        Raises:
+            UnavailableError: the camera is starting, or is in the other class.
+        """
+        if self.down:
+            self.down -= 1
+            raise UnavailableError("no camera 07b4:012f")
+        if mode != self.usb:
+            raise UnavailableError(f"no camera in USB mode {mode}")
+        return self.link()
 
     def unplug(self) -> None:
         """Pull the cable: the open link fails from now on."""
@@ -115,13 +219,14 @@ class FakeLink:
     def __init__(self, camera: FakeCamera) -> None:
         """Open the session: the object list holds the card as it is now."""
         self.camera, self.gone, self.closed = camera, False, False
-        self.guard = camshell.Guard(ALLOW)
+        self.guard = camshell.Guard(ALLOW, may_grab=True)  # an MTP link
         self.handles: dict[int, str] = {}
         self.queued = b""
         self.log: list[tuple[object, ...]] = []
         self.lived: list[int] = []
         for name in sorted(camera.card):
-            self.handles[len(self.handles) + 1] = name
+            if not ROOT_FILE.fullmatch(name):
+                self.handles[len(self.handles) + 1] = name
 
     def _alive(self) -> None:
         """Raise when the cable is out or the camera froze; else let the save go on."""
@@ -136,15 +241,23 @@ class FakeLink:
         self._alive()
         if not camlink.peek_allowed(address, length):
             raise PermissionError(hex(address))
+        if address == camrecipes.POWER_WORDS:  # the battery task's words: level, source battery, channel 13
+            power = struct.pack("<HHHHHHHH", 0x0101, self.camera.battery_level, 0x200, 1, 0, 0, 0x78, 0)
+            return power[:length].ljust(length, b"\x00")
         if address == camprim.MEDIA_WRITING:
             value = int(self.camera.writing_left > 0)
             self.log.append(("flag", value))
             return struct.pack("<I", value)
+        if address in (camrecipes.MENU_TAB, camrecipes.MENU_ROW):
+            return bytes([self.camera.tab if address == camrecipes.MENU_TAB else self.camera.row])
         if address == camprim.GUI_STATE:
             gui = 0x0002 if self.camera.starting else self.camera.gui
             self.camera.starting = max(0, self.camera.starting - 1)
             self.log.append(("gui", gui))
             return struct.pack("<H", gui)
+        for start, data in self.camera.memory.items():
+            if start <= address and address + length <= start + len(data):
+                return data[address - start : address - start + length]
         return bytes(length)
 
     def live(self, parameter: int) -> int:
@@ -154,6 +267,10 @@ class FakeLink:
         self.lived.append(parameter)
         if parameter & 1:
             self.camera.starting = self.camera.start_reads
+            # live 1 gave the session back from the USB screen (camera 2026-12-14) and left playback for still live
+            # view (the Mac, 018 and 028 on 2026-12-15: 0x3000 to 0x5100)
+            if self.camera.gui in (0x6005, 0x3000):
+                self.camera.gui = self.camera.under_menu or 0x5100
         return camlink.OK
 
     def shell(self, line: str) -> str:
@@ -162,14 +279,60 @@ class FakeLink:
         self.log.append(("shell", line))
         if line == "ui key skey 257 1":
             self.camera.shoot()
+        # playback (0x3000): the playback key's down line opens it (e2e run 2, 018: 0x3000 before the release line)
+        # and, pressed there, leaves it open (lut camera-check run 2); a half press leaves it for live view (run 3),
+        # but after INFO there it leaves it open (the Mac, 018 and 028, 2026-12-15: 127 s of half presses, 0x3000)
+        if line == "ui key skey 135 0" and self.camera.gui != 0x3000:
+            self.camera.gui, self.camera.under_menu, self.camera.info = 0x3000, self.camera.gui, False
+        elif line == "ui key skey 4613 1" and self.camera.gui == 0x3000:
+            self.camera.info = True
+        elif line == "ui key skey 256 1" and self.camera.gui == 0x3000 and not self.camera.info:
+            self.camera.gui = self.camera.under_menu
+        elif line == "ui key skey 4 1" and self.camera.gui == 0x3000:  # OK there (e2e run 2, release-3)
+            self.camera.gui = 0x6005
+        if line.startswith("ui key skey ") and line.endswith(" 1"):
+            self.camera.menu_key(int(line.split()[3]))
+        if line.startswith("ui key skey ") and line.endswith(" 1"):
+            self.camera.keys += KEY_LETTERS.get(int(line.split()[3]), "?")
+            self.camera.reset_myset()
         temperatures = {  # the camera's temperatures, cool, at the lab's thresholds (lab 2026-12-12)
             "pwr tmp": "tmp : 000001E0",
             "per ccdtemp get-prm": "state   : 00000000\ntemp    : 00000200\nth lock : 000000B0\nth warn : 000000C5\nth attn1: 000000DE",
             "per ccdtemp all-st": f"state     : 00000000\ntemp      : {self.camera.sensor:08X}\nexec_flag : 00000000",
             "sdk api A27": "CameraCommon::getTemperatureState, 1\nCAMERA_TEMP_SAFE",
+            # the battery, the heap and the counters, in the camera's answer forms (camera 2026-12-13, lab 2026-12-14,
+            # docs/dev/camera-shell.md); the shutter count is the photos taken
+            "pwr level": f"Level : {self.camera.battery_level:08X}\n",
+            "pwr vbat": f"vbat16 : {self.camera.vbat8 * 4 + 3:08X}\nvbat8  : {self.camera.vbat8:08X}\n",
+            "sc heapshow": "small_bm[00]  : 0xffffffc6 0x00000000\nlarge_bm[00]  : 0x0000000f\nmiddle_bm[00] : 0x00000001 0x80000000\n",
+            "sdk api l06": f"API_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE   0x{self.camera.number - 100:08X}\n"
+            "API_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_STROBE    0x00000000\nAPI_SUCCESS",
         }
         if line in temperatures:
             return temperatures[line]
+        if line == "prm psave 8":
+            self.camera.flash = {k: v[0] for k, v in self.camera.settings.items()}
+            return self.camera.psave_answer
+        if line == "file reboot" and self.camera.restarts:
+            self.camera.restart()
+            raise UnavailableError("the USB transfer failed ([Errno 5] Input/Output Error)")
+        dump = re.fullmatch(r"file memdump (\S+) [0-9a-f]{8} (\d+)", line)
+        if dump:  # the file goes to the card (camera-shell.md: status 0x0000 and the length asked for)
+            self.camera.card[dump[1]] = bytes(int(dump[2]))
+            return "status = 0x0000"
+        if line == "file ls -l":  # the root's files (allow.json's example form)
+            rows = "".join(
+                f"0x20        6 {len(v):8d} 2026/12/ 7  7:40:46  {k}\n"
+                for k, v in sorted(self.camera.card.items())
+                if ROOT_FILE.fullmatch(k)
+            )
+            return f"attr cluster  size     YYYY/MM/DD HH:MM:SS  name\n0x10        9   262144 2026/11/12  5:59:48  DCIM/\n{rows}status = 0x0000"
+        if line == "app tool getmodeinfo":  # @D<id>,<current>,<stored>,<bank copies>,0 (docs/dev/camera-shell.md)
+            rows = "".join(
+                f"@D{i},{v[1]},{v[0]},{','.join(map(str, self.camera.banks.get(i, (v[0], v[0]))))},0\n"
+                for i, v in sorted(self.camera.settings.items())
+            )
+            return f"@S\n{rows}@E\n"
         words = line.split()
         if words[:1] == ["app"] and words[1].startswith(("Get_Camera", "Set_Camera")):
             column = 0 if "User" in words[1] else 1
@@ -182,6 +345,10 @@ class FakeLink:
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
         """The read ops of ``camlink.READ_OPS``."""
         self._alive()
+        if code == camprim.DELETE_OBJECT and len(params) == 1:  # DeleteObject: the file goes from the card
+            self.log.append(("delete", params[0]))
+            name = self.handles.pop(params[0], "")
+            return (camlink.OK, b"") if self.camera.card.pop(name, None) is not None else (0x2009, b"")
         if code not in camlink.READ_OPS or len(params) != camlink.READ_OPS[code]:
             raise PermissionError(hex(code))
         self.log.append(("read", code, *params))
@@ -191,7 +358,7 @@ class FakeLink:
                 raise Frozen("objsync during a save: the camera froze")
             listed = set(self.handles.values())
             for name in sorted(self.camera.card):
-                if name not in listed:
+                if name not in listed and not ROOT_FILE.fullmatch(name):
                     handle = max(self.handles, default=0) + 1
                     self.handles[handle] = name
                     self.queued += struct.pack(
@@ -214,7 +381,7 @@ class FakeLink:
             return 0x2009, b""
         data = self.camera.card[name]
         if code == 0x1008:
-            return camlink.OK, object_info(name, len(data))
+            return camlink.OK, object_info(name, len(data), name in self.camera.folders)
         offset, most = params[1], params[2]
         if name in self.camera.short_reads and offset:
             return camlink.OK, b""

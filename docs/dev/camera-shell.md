@@ -93,7 +93,7 @@ The computer denylist is generated from `NEVER`:
 1. Find the command in `epm2mod camera commands --search WORD`. Run the command in a fresh emulator boot. Verify the prompt returns and `app tool getmodeinfo` is unchanged and nothing was written to the card.
 2. Add its class and evidence and `tool_line` in [data/cam/family.tsv](../../data/cam/family.tsv). Only `READ` and `SHELL` and `SETTING` and `KEY` rows qualify (plus the allowed `memdump` forms).
 3. Add an entry to `lines` in `data/cam/allow.json` with all required fields below, set the command's status in `data/cam/shell-status.tsv` to `allowed`, and run `uv run epm2mod repo generate`.
-4. Test it on the camera in a single-line script first. If it stops responding on hardware, mark it class `HANG` in `family.tsv` and remove it from `allow.json` and add it to the refused tests in `cli/tests/test_camshell.py`.
+4. Test it on the camera in a single-line script first. If it stops responding on hardware, mark it class `HANG` in `family.tsv` and remove it from `allow.json` and add it to the refused tests in `cli/tests/component/test_camshell.py`.
 
 Required fields for each entry in `allow.json`:
 
@@ -186,17 +186,49 @@ agent of your login session. No admin rights are needed. `uv run epm2mod camera 
 `uv run epm2mod camera agent uninstall` removes it. Without the agent, a command run from a Terminal of the login
 session starts the helper itself.
 
+When the Mac app is installed, a checkout uses the app's signed helper and never writes over it. Without the app, a
+checkout builds its own helper, `ptp_helper-unsigned`. macOS ties the Removable Volumes permission to the helper's code,
+so a swapped helper file loses the camera.
+
+The Mac app owns the agent while it runs. When it starts, the app ends any server or helper that an earlier start left
+running, and loads the agent with its own helper. When the app quits, it unloads the agent. While the agent runs,
+no command starts a second helper: a socket that does not answer restarts the agent.
+
 ### camera battery
 
 To check the battery before a long run, connect the camera in USB mode MTP and run `uv run epm2mod camera battery`. It
 prints the level in % and the raw voltage readings vbat16 and vbat8. The level stays at 100 for most of a charge, so
 the raw readings show the discharge first.
 
+### camera label
+
+To check which build the camera runs, connect it in USB mode MTP and run `uv run epm2mod camera label`. It reads the
+build label from the camera's memory and prints it, like `2027.02.15`, or `none` for Olympus's own firmware. It
+writes nothing to the camera.
+
 ### camera usb-mode
 
 To switch the camera's USB Mode from the computer, connect it in USB mode MTP and run
 `uv run epm2mod camera usb-mode storage` (or `mtp`, or `auto`). The camera reads the value back; the new mode takes
-effect at the next plug-in. With `mtp` or `storage` the camera shows no selection screen.
+effect at the next plug-in. With `mtp` or `storage` the camera shows no selection screen. To switch now, without
+a replug, use `camera usb-switch`.
+
+### camera usb-switch
+
+To move the camera between USB mode Storage and MTP with the cable left in, run `uv run epm2mod camera usb-switch mtp`
+(or `storage`). The command takes these steps:
+
+1. It writes USB Mode and saves it with `prm psave 8`.
+2. It restarts the camera with `file reboot`.
+3. It waits up to 20 s for the camera to come back in the new mode.
+4. It reads USB Mode back on the new connection.
+
+Each step
+prints a `usb-switch:` line on stderr. On macOS, MTP needs no admin rights. On macOS without root, a switch to
+Storage is confirmed by the USB product id alone, because the Storage shell needs root there. Camera record: Storage
+to MTP in 6 s on webcam-5 (experiments/2026-12-14-usb-reboot/results/camera-run-2.md); MTP to Storage is not run
+on a camera yet.
+
 ### camera webcam
 
 To use the camera as a webcam, flash the developer build `usb-tools-6`, install the agent (`camera agent`), and run
@@ -220,7 +252,7 @@ Look up a shell command before you ask whether the camera can do something. The 
 uv run epm2mod camera commands --search rtc
 ```
 
-Each command also has a status in [data/cam/shell-status.tsv](../../data/cam/shell-status.tsv): `allowed` (the guard sends it; the evidence is in `allow.json`), `never-send` (with the reason), or `not-yet-tested` (the guard refuses it; the reason says what the code or the emulator shows). The guard still sends only the lines of `allow.json`. `cli/tests/test_shell_inventory.py` fails when a firmware command is missing from the inventory or has no status. To rebuild the inventory after a firmware or probe change, run `uv run python gen/shell-inventory/inventory.py /path/to/workdir` (an emulator crawl of about 40 minutes).
+Each command also has a status in [data/cam/shell-status.tsv](../../data/cam/shell-status.tsv): `allowed` (the guard sends it; the evidence is in `allow.json`), `never-send` (with the reason), or `not-yet-tested` (the guard refuses it; the reason says what the code or the emulator shows). The guard still sends only the lines of `allow.json`. `cli/tests/integration/test_shell_inventory.py` fails when a firmware command is missing from the inventory or has no status. To rebuild the inventory after a firmware or probe change, run `uv run python gen/shell-inventory/inventory.py /path/to/workdir` (an emulator crawl of about 40 minutes).
 
 ### Script format
 
@@ -296,7 +328,7 @@ Expect `counters.USF` (dust reduction, inferred) and battery readings to change 
 
 ### Check that a flash took
 
-The build label sits at `0x7EBB2FEC` as UTF-16LE (`data/specs/build-label.json`). Dump and inspect it:
+The build label sits at `0x7EBB2FEC` as UTF-16LE (`data/specs/build-label.json`). In USB mode MTP, `epm2mod camera label` prints it. In USB mode Storage, dump and inspect it:
 
 ```text
 send file cd /

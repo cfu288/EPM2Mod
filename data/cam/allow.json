@@ -1604,11 +1604,11 @@
    "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
   },
   "337": {
-   "name": "setting 337: the last place touched on the top menu; written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 337: the last place touched on the top menu; written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "18": {
-   "name": "setting 18: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 18: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "22": {
@@ -1619,7 +1619,7 @@
    ]
   },
   "25": {
-   "name": "setting 25: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 25: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "27": {
@@ -1629,63 +1629,79 @@
    ]
   },
   "35": {
-   "name": "setting 35: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 35: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "46": {
-   "name": "setting 46: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 46: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "48": {
-   "name": "setting 48: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 48: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "57": {
-   "name": "setting 57: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 57: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "69": {
-   "name": "setting 69: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 69: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "78": {
-   "name": "setting 78: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 78: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "80": {
-   "name": "setting 80: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 80: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "159": {
-   "name": "setting 159: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
-   "values": []
+   "name": "Gradation Auto (1 Auto, 0 Normal, High Key or Low Key; the menu writes 681 with it: lab menu diff, webcam-5, 2026-12-14, experiments/2026-12-01-lut-camera-test/results/README.md); also written back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
+   "values": [
+    0
+   ]
   },
   "318": {
-   "name": "setting 318: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 318: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "488": {
-   "name": "setting 488: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 488: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "1034": {
-   "name": "setting 1034: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt); playback's INFO presses of guide-shots run 1 changed it from 0 to 3 (2026-12-11)",
+   "name": "setting 1034: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py); playback's INFO presses of guide-shots run 1 changed it from 0 to 3 (2026-12-11)",
    "values": []
   },
   "566": {
-   "name": "setting 566: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 566: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "616": {
-   "name": "setting 616: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 616: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "665": {
-   "name": "setting 665: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "setting 665: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "681": {
-   "name": "setting 681: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "name": "Gradation Auto, the second store (as 159; the menu writes it with 159: lab menu diff, webcam-5, 2026-12-14, experiments/2026-12-01-lut-camera-test/results/README.md); also written back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
+   "values": [
+    0
+   ]
+  },
+  "262": {
+   "name": "setting 262: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
+   "values": []
+  },
+  "295": {
+   "name": "setting 295: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
+   "values": []
+  },
+  "694": {
+   "name": "setting 694: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "2": {
@@ -1747,10 +1763,30 @@
    ]
   },
   "10": {
-   "name": "Image quality (1 LN, 4 RAW: Shooting Menu 1's picker wrote 4 in the lab, release-test NOTES)",
+   "name": "Image quality, Still Picture (0 SN, 1 LN, 2 LF, 4 RAW, 5 MN: Shooting Menu 1's picker wrote each in the lab, release-test NOTES and lab menu diff, webcam-5, 2026-12-14, experiments/2026-12-01-lut-camera-test/results/README.md; the owner's camera held 5)",
    "values": [
     1,
-    4
+    2,
+    4,
+    5
+   ]
+  },
+  "105": {
+   "name": "Gradation's key (0 Normal, 1 High Key, -1 Low Key; the menu writes 314 with it: lab menu diff, webcam-5, 2026-12-14, experiments/2026-12-01-lut-camera-test/results/README.md)",
+   "values": [
+    0
+   ]
+  },
+  "143": {
+   "name": "Noise Filter, Custom Menu E (-2 Off, -1 Low, 0 Standard, 1 High: lab menu diff, webcam-5, 2026-12-14, experiments/2026-12-01-lut-camera-test/results/README.md)",
+   "values": [
+    -2
+   ]
+  },
+  "314": {
+   "name": "Gradation's key, the second store (as 105: lab menu diff, webcam-5, 2026-12-14, experiments/2026-12-01-lut-camera-test/results/README.md)",
+   "values": [
+    0
    ]
   },
   "28": {

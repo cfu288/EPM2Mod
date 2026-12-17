@@ -81,8 +81,9 @@ class Key(IntEnum):
     MOVIE = 4617
 
 
-#: DeleteObject (stock PTP): removes one file from the card. The only operation that changes the card; layer 2
-#: sends it only for an empty movie file (``camrecipes``), as the POC did on the camera 2026-12-13 (50 deleted).
+#: DeleteObject (stock PTP): removes one file from the card; ``delete_object`` refuses a folder. The only operation that
+#: changes the card; layer 2 sends it only for an empty movie file (``camrecipes``), as the POC did on the camera
+#: 2026-12-13 (50 deleted).
 DELETE_OBJECT = 0x100B
 #: usb-tools-9's nolimit, only while the card writes are off and our session is open: mode 0 lifts the recorder's frame
 #: limit. Its modes 1 and 2 are never sent (see ``nolimit``).
@@ -322,6 +323,32 @@ def ui_key(link: Transport, key: Key, level: Literal[0, 1]) -> str:
     return shell(link, f"ui key skey {int(key)} {level}")
 
 
+@primitive_of("ui key skey 135 <bit>", (1,))
+def ui_key_playback(link: Transport, level: Literal[0, 1]) -> str:
+    """Set the playback key's level as a hand press does (0 pressed, 1 released); return the shell's answer.
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+        level: 0 pressed, 1 released.
+
+    Returns:
+        The console text.
+
+    Raises:
+        PermissionError: the allow-list refused the line; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> ui_key_playback(link, 1)
+        ''
+
+    Camera:
+        The card runner sent these lines and the camera opened playback (regression-shipped.src step ABK, camera
+        2026-12-10). Over the cable in the shooting session: not run yet. Playback faults the emulator.
+    """
+    return shell(link, f"ui key skey 135 {level}")
+
+
 def objsync(link: Transport) -> int:
     """Ask the camera to add the card's new files to its MTP object list and send ObjectAdded for each.
 
@@ -508,7 +535,7 @@ def nolimit(link: Transport) -> int:
 
 
 def delete_object(link: Transport, handle: int) -> int:
-    """Delete one object from the card (DeleteObject); return the camera's answer.
+    """Delete one file from the card (DeleteObject); return the camera's answer. A folder is refused.
 
     Args:
         link: The open camera link.
@@ -518,7 +545,9 @@ def delete_object(link: Transport, handle: int) -> int:
         The answer: 0x2001 deleted, else the PTP response code (nothing deleted).
 
     Raises:
-        UnavailableError: the link failed.
+        PermissionError: the object is a folder; nothing is deleted. DeleteObject on the new folder 103OLYMP took
+            the 130 JPEGs in it off the card (camera run 042, 2026-12-17).
+        UnavailableError: the link failed, or GetObjectInfo was not answered 0x2001.
 
     Example:
         >>> hex(delete_object(link, 0x51))
@@ -528,6 +557,10 @@ def delete_object(link: Transport, handle: int) -> int:
         Stock PTP 0x100B over MTP: the POC deleted 50 empty movie files and kept the 2 real ones (camera
         2026-12-13, card read in Storage mode afterwards).
     """
+    if object_info(link, handle).folder:
+        raise PermissionError(
+            f"object 0x{handle:X} is a folder: a folder is never deleted"
+        )
     return _read(link, DELETE_OBJECT, [handle])[0]
 
 
@@ -632,7 +665,7 @@ def set_setting(link: Transport, info: int, value: int, stored: bool) -> int:
 
 
 # --- one primitive per allow-list line (the allow-list `lines`); `ui key skey` is ``ui_key`` above. The
-# screen-grab lines (`file memdump EPM2S<grab>...`) have none: the guard lets only card runner scripts send them.
+# screen-grab lines (`file memdump EPM2S<grab>...`) have none: card scripts send them (the cable runner over MTP).
 
 
 @primitive_of("app evstat <keyword>", (33559045,))

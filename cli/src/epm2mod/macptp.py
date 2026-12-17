@@ -7,10 +7,11 @@ check and the same shell allow-list.
 
 ``open_mtp`` connects to the per-user launch agent's socket (``SOCKET``) when the agent runs, so a command started
 from ssh or another program still reaches the camera; otherwise it starts the helper itself, which works from a
-Terminal of the login session. ``agent_install`` compiles the helper with swiftc (the Xcode command line tools) to
-``HELPER`` and loads the agent with launchctl, in the user's
-own folders: no admin rights. The owner runs it from
-a Terminal of the login session: after a reinstall from ssh the agent saw no camera (2026-12-12, cause not known).
+Terminal of the login session. ``agent_install`` puts the helper in place (``helper_binary``: the app's signed copy,
+or a checkout's own swiftc build) and loads the agent with launchctl, in the user's own folders: no admin rights.
+After a reinstall from ssh the agent saw no camera (2026-12-12, cause not known then); on 2026-12-17 the same symptom
+came from a helper file swapped between a checkout's build and the app's signed copy, which macOS's Removable
+Volumes permission refuses (``helper_binary``).
 
 Camera-tested 2026-12-11 (the MTP probe of the USB live view experiment): in MTP mode the camera answers 0x9484 peek
 through ImageCaptureCore, though GetDeviceInfo does not list it, at 28.6 MB/s.
@@ -19,10 +20,11 @@ through ImageCaptureCore, though GetDeviceInfo does not list it, at 28.6 MB/s.
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import json
 import os
+import re
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -42,8 +44,11 @@ HOME = Path.home() / "Library" / "Application Support" / "EPM2Mod"
 SOCKET = HOME / "ptp-agent.sock"
 #: The camera's settings that a webcam session changed, while it runs (``cammovie.MovieRecorder.journal``).
 JOURNAL = HOME / "camera-restore.json"
-#: The compiled helper: one fixed name, so the permission macOS attaches to it holds across sessions.
+#: The app's helper, a copy of its signed ``SHIPPED``: one fixed name, so the permission macOS attaches to it holds
+#: across sessions and app updates. Only the app writes it (``helper_binary``).
 HELPER = HOME / "ptp_helper"
+#: The helper of a checkout, or of a release with no signed helper, when no app is installed: its own file.
+UNSIGNED = HOME / "ptp_helper-unsigned"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 #: The helper's source, next to this module.
 SOURCE = Path(__file__).with_name("ptp_helper.swift")
@@ -149,28 +154,69 @@ class HelperWrap:
         return bytes.fromhex(json.loads(data or b"{}").get("events", ""))
 
 
-def helper_binary(rebuild: bool = False) -> Path:
-    """The helper, at the one fixed path ``HELPER``: macOS keeps the user's permission for the camera on that file,
-    so it is replaced only by ``agent_install`` (``rebuild``), and made here only when it is missing. It is a copy
-    of ``SHIPPED`` when the release carries one that macOS starts, else swiftc builds it.
+def helper_binary(rebuild: bool = False) -> tuple[Path, str]:
+    """The helper to start, and what was done to put it in place ("" for nothing).
+
+    macOS ties the user's Removable Volumes permission to the helper's path and code: an Allow given to an unsigned
+    build pins that build, and the app's signed helper at the same path is then refused ("Failed to match existing
+    code requirement", owner's Mac 2026-12-17), and the reverse. So only the app writes ``HELPER``:
+
+    - The app (``SHIPPED`` is signed with a team and macOS starts it) keeps a copy of it at ``HELPER``, and puts it
+      back whenever the file there differs.
+    - Anything else (a checkout, a release without a signed helper) uses the installed app's helper when ``HELPER``
+      is signed, else its own build at ``UNSIGNED``: a copy of ``SHIPPED`` when macOS starts it, else swiftc's,
+      made when missing or on ``rebuild``.
 
     Raises:
         StartError: when there is no helper macOS starts and swiftc is missing or fails.
     """
-    if HELPER.exists() and not rebuild:
-        return HELPER
-    HOME.mkdir(parents=True, exist_ok=True)
-    built = HELPER.with_name(HELPER.name + ".new")
+    if signed(SHIPPED) and not blocked(SHIPPED):
+        if HELPER.is_file() and HELPER.read_bytes() == SHIPPED.read_bytes():
+            return HELPER, ""
+        replaced = HELPER.exists()
+        _place(HELPER, lambda built: shutil.copyfile(SHIPPED, built))
+        if replaced:
+            return (
+                HELPER,
+                f"restored the app's signed helper to {HELPER}: the file there was another one",
+            )
+        return HELPER, f"copied the shipped helper to {HELPER}"
+    if signed(HELPER):
+        return (
+            HELPER,
+            f"uses the installed app's signed helper {HELPER} (this copy never replaces it)",
+        )
+    if UNSIGNED.exists() and not rebuild:
+        return UNSIGNED, ""
     if SHIPPED.is_file() and not blocked(SHIPPED):
-        shutil.copyfile(SHIPPED, built)
-        built.chmod(0o755)
-    else:
-        _compile(built)
-    built.replace(HELPER)
-    HELPER.with_name("ptp_helper.sha256").write_text(
-        hashlib.sha256(SOURCE.read_bytes()).hexdigest() + "\n", encoding="utf-8"
-    )
-    return HELPER
+        _place(UNSIGNED, lambda built: shutil.copyfile(SHIPPED, built))
+        return UNSIGNED, f"copied the shipped helper to {UNSIGNED}"
+    _place(UNSIGNED, _compile)
+    return UNSIGNED, f"built {UNSIGNED}"
+
+
+def _place(path: Path, make: Callable[[Path], object]) -> None:
+    """Make the helper at ``path`` through a new file, so a failed make leaves the old one."""
+    HOME.mkdir(parents=True, exist_ok=True)
+    built = path.with_name(path.name + ".new")
+    make(built)
+    built.chmod(0o755)
+    built.replace(path)
+
+
+def signed(path: Path) -> bool:
+    """Return True if ``path`` is signed with a team's certificate, as the app's helper is; False for an ad hoc
+    build (swiftc signs ad hoc), a missing file, or not macOS."""
+    if not path.is_file():
+        return False
+    try:
+        answer = subprocess.run(
+            ["codesign", "-dv", str(path)], capture_output=True, text=True
+        )
+    except OSError:  # not macOS
+        return False
+    team = re.search(r"^TeamIdentifier=(.+)$", answer.stderr, re.M)
+    return answer.returncode == 0 and team is not None and team.group(1) != "not set"
 
 
 def blocked(path: Path) -> bool:
@@ -239,12 +285,16 @@ def _hello(wrap: HelperWrap) -> dict[str, Any]:
 NO_CAMERA = "no Olympus camera in USB mode MTP"
 
 
-def camera_on_usb() -> bool:
-    """Return True when macOS lists an E-PM2 in USB mode MTP (USB product 0x012F, 303) on the bus (``ioreg``)."""
+def camera_on_usb(product: int = camshell.MTP_PID) -> bool:
+    """Return True when macOS lists an E-PM2 with USB ``product`` on the bus (``ioreg``): 0x012F (303) is MTP,
+    0x012E (302) Storage."""
     listing = subprocess.run(
         ["ioreg", "-p", "IOUSB", "-l", "-w0"], capture_output=True, text=True
     ).stdout
-    return '"USB Product Name" = "E-PM2"' in listing and '"idProduct" = 303' in listing
+    return (
+        '"USB Product Name" = "E-PM2"' in listing
+        and f'"idProduct" = {product}' in listing
+    )
 
 
 def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:
@@ -254,19 +304,28 @@ def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:
     2026-12-13: after a stop and start it saw none until it was killed): it is restarted once, with a line on
     stderr, and the camera is opened again.
 
+    An agent that sends no hello within ``HELLO_WAIT`` seconds is busy with an earlier client's session (owner's
+    Mac, 2026-12-16: an app force-quit 14 h before still held it): it is restarted the same way, which ends that
+    session.
+
     Raises:
         StartError: not macOS, no helper, no camera in MTP mode, or no session.
     """
     try:
         return _plain(lambda: _open_mtp(allow, sock))
     except StartError as error:
-        if not (str(error).startswith(NO_CAMERA) and sock.exists() and camera_on_usb()):
+        busy = str(error).startswith(AGENT_BUSY)
+        if not (
+            busy
+            or (str(error).startswith(NO_CAMERA) and sock.exists() and camera_on_usb())
+        ):
             raise
-    print(
-        "camera agent: it sees no camera while macOS lists the E-PM2; restarting it",
-        file=sys.stderr,
-        flush=True,
+    why = (
+        "another client's session holds it"
+        if busy
+        else "it sees no camera while macOS lists the E-PM2"
     )
+    print(f"camera agent: {why}; restarting it", file=sys.stderr, flush=True)
     old = _inode(sock)
     subprocess.run(
         ["launchctl", "kickstart", "-k", f"gui/{os.getuid()}/{LABEL}"],
@@ -281,6 +340,12 @@ def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:
             break
     return _plain(lambda: _open_mtp(allow, sock))
 
+
+#: How long a client of the agent's socket waits for the hello: the agent opens the camera in at most 5 s
+#: (``ptp_helper.swift``, ``listen``), so a longer wait means an earlier client still holds it.
+HELLO_WAIT = 20.0
+#: The start of the error when the agent sent no hello in ``HELLO_WAIT`` seconds.
+AGENT_BUSY = "the camera helper did not open the camera"
 
 #: The helper's session error that macOS words as "The operation couldn't be completed." (camera 2026-12-13): the
 #: cause is not known; another app that holds the camera is the one the user can act on (I).
@@ -334,7 +399,11 @@ def _open_mtp(allow: camshell.AllowList, sock: Path) -> PtpTransport:
             link = client
         except OSError:
             client.close()
+    if link is None and agent_pid() is not None:
+        # the agent runs but its socket did not answer: a helper of this process would be a second one on the camera
+        raise StartError(f"{AGENT_BUSY}: {camlink.REPLUG}")
     if link is not None:
+        link.settimeout(HELLO_WAIT)
         reader, writer = link.makefile("rb"), link.makefile("wb")
 
         def close() -> None:
@@ -344,9 +413,15 @@ def _open_mtp(allow: camshell.AllowList, sock: Path) -> PtpTransport:
                     part.close()
             link.close()
 
+        try:
+            transport = over(reader, writer, close, allow)
+        except TimeoutError:
+            raise StartError(f"{AGENT_BUSY}: {camlink.REPLUG}") from None
+        link.settimeout(None)
+        return transport
     else:
         proc = subprocess.Popen(
-            [str(helper_binary()), "stdio"],
+            [str(helper_binary()[0]), "stdio"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )
@@ -382,9 +457,122 @@ def over(
     except BaseException:
         close()
         raise
-    link = PtpTransport(wrap, camshell.Guard(allow), close, wrap.events)
+    link = PtpTransport(
+        wrap, camshell.Guard(allow, may_grab=True), close, wrap.events
+    )  # MTP only
     link.product = int(info.get("product", 0))
     return link
+
+
+#: The command lines of an EPM2Mod server (the app start script runs ``python -m epm2mod serve``; a checkout ``epm2mod
+#: serve``) and of the helper's two modes.
+SERVER = re.compile(r"(?:-m |/|^)epm2mod serve\b")
+STDIO = re.compile(r"ptp_helper\S* stdio\b")
+SERVE = re.compile(r"ptp_helper\S* serve\b")
+
+
+def processes() -> list[tuple[int, int, str]]:
+    """Every process of this Mac as (pid, parent pid, command line), from ``ps``."""
+    out = subprocess.run(
+        ["ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True
+    ).stdout
+    rows = []
+    for line in out.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+            rows.append((int(parts[0]), int(parts[1]), parts[2]))
+    return rows
+
+
+def agent_pid() -> int | None:
+    """The pid launchd gives the agent now, or None when it is not loaded or not running."""
+    try:
+        answer = subprocess.run(
+            ["launchctl", "print", f"gui/{os.getuid()}/{LABEL}"],
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError:  # not macOS
+        return None
+    found = re.search(r"^\s*pid = (\d+)", answer.stdout, re.M)
+    return int(found.group(1)) if answer.returncode == 0 and found else None
+
+
+def stale(
+    rows: Sequence[tuple[int, int, str]], me: int, agent: int | None
+) -> list[tuple[int, str]]:
+    """The processes of earlier starts that can hold the camera, as (pid, what).
+
+    These are another EPM2Mod server (not this one or its parents), a ``ptp_helper stdio`` whose program is gone
+    (parent pid 1), and a ``ptp_helper serve`` that launchd does not run as the agent now. A helper of a running
+    command (``epm2mod camera live`` in a Terminal) has a parent, and stays.
+    """
+    parent = {pid: ppid for pid, ppid, _ in rows}
+    mine = set()
+    pid: int | None = me
+    while pid and pid not in mine:
+        mine.add(pid)
+        pid = parent.get(pid)
+    found = []
+    for pid, ppid, command in rows:
+        if pid in mine:
+            continue
+        if SERVER.search(command):
+            found.append((pid, "an earlier EPM2Mod server"))
+        elif STDIO.search(command) and ppid == 1:
+            found.append((pid, "a camera helper whose program has gone"))
+        elif SERVE.search(command) and pid != agent:
+            found.append((pid, "a camera helper that is not the agent"))
+    return found
+
+
+def end_stale(
+    sock: Path = SOCKET,
+    rows: Callable[[], list[tuple[int, int, str]]] = processes,
+    agent: Callable[[], int | None] = agent_pid,
+    kill: Callable[[int, int], None] = os.kill,
+    sleep: Callable[[float], None] = time.sleep,
+    wait: float = 15.0,
+) -> list[str]:
+    """End what earlier starts left holding the camera, before this start opens it; return what was done.
+
+    Each process of ``stale`` gets SIGTERM: a server then ends its webcam session as Close does (the camera's
+    settings come back), and a helper's session closes when it exits. One still running after ``wait`` seconds gets
+    SIGKILL. A socket with no agent behind it is removed, so ``open_mtp`` starts a helper of its own.
+    """
+    running = agent()
+    found = stale(rows(), os.getpid(), running)
+    done = []
+    for pid, what in found:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            kill(pid, signal.SIGTERM)
+            done.append(f"ended {what} (pid {pid})")
+    left = {pid for pid, _ in found}
+    for _ in range(int(wait / 0.2)):
+        left = {pid for pid in left if _alive(pid, kill)}
+        if not left:
+            break
+        sleep(0.2)
+    for pid in left:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            kill(pid, signal.SIGKILL)
+            done.append(f"killed pid {pid}, which did not end in {wait:.0f} s")
+    if running is None and sock.exists():
+        with contextlib.suppress(OSError):
+            sock.unlink()
+            done.append(f"removed {sock}: no agent answers on it")
+    return done
+
+
+def _alive(pid: int, kill: Callable[[int, int], None]) -> bool:
+    """Return True if ``pid`` still runs (signal 0 checks without sending)."""
+    try:
+        kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 PLIST_TEXT = """<?xml version="1.0" encoding="UTF-8"?>
@@ -400,9 +588,9 @@ PLIST_TEXT = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
-def agent_install() -> list[str]:
+def agent_install(rebuild: bool = True) -> list[str]:
     """Put the helper in place (``helper_binary``) and load the launch agent in the user's login session; return
-    what was done.
+    what was done. ``rebuild``: build a checkout's own helper again even when one is there.
 
     Raises:
         StartError: not macOS, no helper macOS starts and no swiftc, or launchctl refused.
@@ -411,7 +599,7 @@ def agent_install() -> list[str]:
         raise StartError("the camera agent is for macOS")
     domain = f"gui/{os.getuid()}"
     unload(domain)
-    binary = helper_binary(rebuild=True)
+    binary, made = helper_binary(rebuild=rebuild)
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     PLIST.write_text(
         PLIST_TEXT.format(
@@ -427,12 +615,20 @@ def agent_install() -> list[str]:
             f"launchctl did not load the agent ({answer.stderr.strip()}): log in on the Mac's screen, then run "
             "again"
         )
-    made = (
-        "copied the shipped helper to"
-        if SHIPPED.is_file() and not blocked(SHIPPED)
-        else "built"
-    )
-    return [f"{made} {binary}", f"wrote {PLIST}", f"loaded {LABEL} in {domain}"]
+    return [
+        line for line in (made, f"wrote {PLIST}", f"loaded {LABEL} in {domain}") if line
+    ]
+
+
+def agent_start() -> list[str]:
+    """At the app's start: load the agent, in place of any earlier one, with this install's helper; return what was
+    done. The helper file is replaced only when it is not the app's own signed copy (``helper_binary``). The app's
+    quit unloads it (``agent_uninstall``).
+
+    Raises:
+        StartError: as ``agent_install``.
+    """
+    return agent_install(rebuild=False)
 
 
 def loaded(domain: str) -> bool:

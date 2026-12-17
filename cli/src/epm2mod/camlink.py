@@ -16,7 +16,9 @@ https://github.com/superhighfives/mark-one); no Mark One code is copied here.
 from __future__ import annotations
 
 import contextlib
+import os
 import struct
+import sys
 import threading
 from collections.abc import Callable, Sequence
 from typing import Protocol
@@ -57,7 +59,7 @@ class StartError(UnavailableError):
 #: The camera's plug-in, in its order (E-PM2 manual p. 97; the USB screen comes only when the cable goes in while the
 #: camera is off, owner 2026-12-12): every sentence that asks for a new connection ends with it.
 REPLUG = (
-    "unplug the cable, switch the camera off, plug the cable straight into this Mac (not into a hub or dock), switch "
+    "unplug the cable, switch the camera off, plug the cable back in, switch "
     "the camera on, and on its USB screen press up or down to MTP, then press OK"
 )
 
@@ -152,8 +154,17 @@ class PtpTransport:
         return code
 
     def shell(self, line: str) -> str:
-        """Run one line; return its console text (``camprim.shell`` checks it first)."""
+        """Run one line; return its console text (``camprim.shell`` checks it first).
+
+        Over MTP the camera answers a shell line only while live holds our session: without it the line stalls both
+        bulk endpoints, and every later request fails with a pipe error until a USB port reset (e2e run 2: after
+        004 part 2 and after the Myset restore, a first shell line on a new link). So the first line of an MTP link
+        that live has not opened sends live ``OPEN_ONLY`` first, which leaves the camera's screen as it is.
+        """
         with self.lock:
+            if self.product == camshell.MTP_PID and not self.lived:
+                code, _, _ = self.wrap.request(LIVE, [OPEN_ONLY])
+                self.lived = code == OK
             return self.shell_session.run(line)
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
@@ -166,7 +177,7 @@ class PtpTransport:
         return answer, data
 
     def events(self) -> bytes:
-        """The events the wrap heard (the macOS helper hears them; another wrap none)."""
+        """The events the wrap heard (the macOS helper and the Linux MTP link hear them; the Storage link none)."""
         with self.lock:
             return self._events()
 
@@ -180,6 +191,65 @@ class PtpTransport:
                         self.wrap.request(LIVE, [END_SESSION])
             finally:
                 self.closer()
+
+
+#: The USB classes a link opens in, and the camera's USB product id in each.
+CLASSES = {"storage": camshell.PID, "mtp": camshell.MTP_PID}
+
+
+def storage_shell() -> bool:
+    """Return whether this computer can open a shell in USB mode Storage: macOS needs root (pyusb), others not."""
+    return sys.platform != "darwin" or os.geteuid() == 0
+
+
+def connect(allow: camshell.AllowList, mode: str) -> PtpTransport | None:
+    """Open the camera in USB mode ``mode`` (``storage`` or ``mtp``) on this computer.
+
+    MTP on macOS goes through the ImageCaptureCore helper (``macptp.open_mtp``, no root); every other link takes the
+    USB interface with pyusb (Storage on macOS needs root).
+
+    Returns:
+        The link; or None on macOS without root when the camera is on USB as Storage: there it has no shell.
+
+    Raises:
+        UnavailableError: no camera in that mode, or the link did not open (its message says what to do).
+    """
+    if sys.platform == "darwin":
+        from . import macptp
+
+        if mode == "mtp":
+            return macptp.open_mtp(allow)
+        if not storage_shell():
+            if macptp.camera_on_usb(camshell.PID):
+                return None
+            raise UnavailableError("no camera 07b4:012e on USB")
+    session, close = camshell.open_camera(mtp=mode == "mtp")
+    wrap = session.wrap
+    hear = wrap.events if isinstance(wrap, camshell.BulkWrap) else (lambda: b"")
+    link = PtpTransport(
+        wrap, camshell.Guard(allow, may_grab=mode == "mtp"), close, hear
+    )
+    link.product = CLASSES[mode]
+    return link
+
+
+def connect_any(allow: camshell.AllowList) -> tuple[str, PtpTransport]:
+    """Open the camera in whichever USB mode it is in; return the mode and the link.
+
+    Raises:
+        UnavailableError: no camera in either mode; the message holds each mode's reason.
+    """
+    reasons = []
+    for mode in CLASSES:
+        try:
+            link = connect(allow, mode)
+        except UnavailableError as error:
+            reasons.append(f"{mode}: {error}")
+            continue
+        if link is not None:
+            return mode, link
+        reasons.append(f"{mode}: {camshell.SETUP}")
+    raise UnavailableError("no camera link opened. " + " | ".join(reasons))
 
 
 def parse_events(raw: bytes) -> list[tuple[int, list[int]]]:

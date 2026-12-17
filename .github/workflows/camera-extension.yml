@@ -1,0 +1,133 @@
+# This workflow compiles EPM2Mod.app's program and its camera extension (release/mac/camera-extension), the camera
+# "EPM2Mod E-PM2" for Zoom, Meet, FaceTime and OBS, and checks its stream reader against a stream in the webcam's
+# format, with no camera. installer.yml puts them into the disk image, and signs it for a release.
+name: Camera extension
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'release/mac/camera-extension/**'
+      - 'cli/src/epm2mod/camwebcam.py'
+      - '.github/workflows/camera-extension.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: camera-extension-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and check the camera extension
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compile the app's program, the camera extension and the checks
+        run: release/mac/camera-extension/build.sh "$RUNNER_TEMP/out"
+      # The reader starts before the stream, as the extension does before `epm2mod camera webcam`: it must connect
+      # within 2 s of the stream's start command, then keep up with 30 fps of 1920 x 1080 JPEGs.
+      - name: Check the stream reader against a stream in the webcam's format
+        run: |
+          out="$RUNNER_TEMP/out"
+          "$out/reader-check" make-jpeg "$RUNNER_TEMP/frame.jpg" 1920 1080
+          ls -l "$RUNNER_TEMP/frame.jpg"
+          /usr/bin/python3 -c pass  # the first start of Apple's Python is slow; keep it out of the measured time
+          ( sleep 3 && /usr/bin/python3 release/mac/camera-extension/checks/fake-stream.py "$RUNNER_TEMP/frame.jpg" 30 ) &
+          "$out/reader-check" read 20 5
+          wait
+      # The extension reads the H.264 stream (camwebcam.send_h264) and decodes it with VideoToolbox: the same bar, on a
+      # stream VideoToolbox's encoder makes in the camera's layout (a delimiter first, parameter sets on keyframes), and
+      # every frame, mirrored or not, must make a sample buffer in the extension's stream format (040b: none did).
+      - name: Check the H.264 reader against a stream in the webcam's format
+        run: |
+          out="$RUNNER_TEMP/out"
+          "$out/reader-check" make-h264 "$RUNNER_TEMP/frames.units" 5
+          ls -l "$RUNNER_TEMP/frames.units"
+          ( sleep 3 && /usr/bin/python3 release/mac/camera-extension/checks/fake-stream.py "$RUNNER_TEMP/frames.units" 30 ) &
+          "$out/reader-check" read 20 5 8484 h264
+          wait
+      # The menu bar app against a fake server and launch script: its status words, the start of a server when the
+      # extension asks for the stream, Start, Stop, the size, and the hold after a Stop (experiments/2026-12-16-menubar).
+      - name: Check the menu bar app
+        run: |
+          out="$RUNNER_TEMP/out"
+          ( /usr/bin/python3 release/mac/camera-extension/checks/fake-stream.py "$RUNNER_TEMP/frame.jpg" 120 18485 ) &
+          sleep 2
+          "$out/menubar-check" release/mac/camera-extension/checks/menubar/fake-launch.sh 18485
+      # `EPM2Mod menubar off` with no menu bar app running: it stops the server an earlier menu bar app started
+      # (launch.sh --background) through the server's quit call, and port 8484 is free after (camera run 040c).
+      - name: Check that menubar off stops the menu bar app's server
+        run: |
+          d="$RUNNER_TEMP/off"
+          mkdir -p "$d"
+          export EPM2MOD_SUPPORT="$d" EPM2MOD_RECORD="$d"
+          sh release/mac/camera-extension/checks/menubar/fake-launch.sh --background --width 1920 &
+          for _ in $(seq 50); do grep -q token= "$d/start.log" 2>/dev/null && break; sleep 0.2; done
+          grep -qx "stream port: bound" "$d/calls"
+          answer=$("$RUNNER_TEMP/out/EPM2Mod" menubar off)
+          echo "$answer"
+          echo "$answer" | grep -qx done
+          grep -qx "POST quit token=true" "$d/calls"
+          # SO_REUSEADDR: the H.264 step's closed connections may still wait on the port; a listener still fails
+          /usr/bin/python3 -c 'import socket as s; k = s.socket(); k.setsockopt(s.SOL_SOCKET, s.SO_REUSEADDR, 1); k.bind(("127.0.0.1", 8484)); k.listen(); print("8484 is free")'
+      # Screen captures of the menu in its states, for the design review (not a check: a runner may refuse them). The
+      # live states read a stream in the webcam's format for the preview.
+      - name: Capture the menu bar app's menu
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: |
+          app="$RUNNER_TEMP/out/EPM2Mod Webcam.app/Contents/MacOS/EPM2Mod Webcam"
+          mkdir -p "$RUNNER_TEMP/shots"
+          ( /usr/bin/python3 release/mac/camera-extension/checks/fake-stream.py "$RUNNER_TEMP/frame.jpg" 200 ) &
+          sleep 2
+          shot() {
+            "$app" --menu-shot "$RUNNER_TEMP/shots/$1.png" "$2" "$3" "$4" "${5:-}" &
+            p=$!
+            for _ in $(seq 15); do kill -0 "$p" 2>/dev/null || break; sleep 1; done
+            kill "$p" 2>/dev/null || true
+          }
+          shot live "Live" "" running "Camera about 31 °C"
+          shot stopped "Stopped" "Select EPM2Mod E-PM2 in a video app to start" stopped
+          shot no-camera "No camera connected" "Turn off, connect USB, turn on, and select MTP" stopped
+          shot connecting "Connecting to camera…" "Keep the camera on and USB connected" running
+          shot firmware "Webcam firmware required" "Choose Open EPM2Mod… to install the firmware" stopped
+          shot battery "Camera battery is low" "Take the battery out and charge it in the charger" stopped
+          shot warm "Live: camera is warm" "Choose Stop to let the camera cool down" running "Camera about 43 °C"
+          ls -l "$RUNNER_TEMP/shots"
+          # the preview's cost: CPU time while the menu stays open on a live 30 fps stream, from 3 s to 13 s
+          EPM2MOD_SHOT_WAIT=15 "$app" --menu-shot "$RUNNER_TEMP/shots/preview-cost.png" "Live" "" running &
+          p=$!
+          sleep 3
+          a=$(ps -o time= -p "$p")
+          sleep 10
+          b=$(ps -o time= -p "$p")
+          echo "menu open with the preview: CPU time $a at 3 s, $b at 13 s; $(ps -o rss= -p "$p" | awk '{printf "%.1f MB resident", $1/1024}')"
+          wait "$p" || true
+          pkill -f fake-stream.py || true
+      # The menu bar app's cost while it waits for a video app (no server runs then): memory and CPU after 30 s.
+      - name: Measure the idle menu bar app
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          mkdir -p "$RUNNER_TEMP/idle"
+          EPM2MOD_SUPPORT="$RUNNER_TEMP/idle" "$RUNNER_TEMP/out/EPM2Mod Webcam.app/Contents/MacOS/EPM2Mod Webcam" &
+          p=$!
+          sleep 30
+          ps -o rss=,%cpu=,time= -p "$p" | awk '{printf "idle menu bar app: %.1f MB resident, %s%% CPU, %s CPU time in 30 s\n", $1/1024, $2, $3}'
+          kill "$p"
+      - name: Upload the menu captures
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: menubar-shots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: warn
+          retention-days: 7

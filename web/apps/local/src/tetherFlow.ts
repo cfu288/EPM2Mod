@@ -10,8 +10,6 @@ export interface State {
   /** The server's last answer about the run. */
   run: TetherState | null
   problem: string | null
-  /** The server does not offer tethering on this system (it runs on macOS only). */
-  unavailable: boolean
 }
 
 export type Action =
@@ -29,7 +27,6 @@ export const initial: State = {
   keep: 'both',
   run: null,
   problem: null,
-  unavailable: false,
 }
 
 const RUNNING = new Set<TetherState['status']>(['waiting', 'connected', 'reconnecting'])
@@ -49,12 +46,7 @@ export function reduce(state: State, action: Action): State {
       // a run that is still going (the page was reloaded) comes back as running; otherwise its folder is the default
       return running(action.run)
         ? { ...state, phase: 'running', run: action.run, folder: action.run.folder, keep: action.run.only }
-        : {
-            ...state,
-            folder: state.folder || action.run.folder,
-            keep: action.run.only,
-            unavailable: action.run.available === false,
-          }
+        : { ...state, folder: state.folder || action.run.folder, keep: action.run.only }
     case 'folder':
       return { ...state, folder: action.folder, problem: null }
     case 'keep':
@@ -62,7 +54,9 @@ export function reduce(state: State, action: Action): State {
     case 'started':
       return { ...state, phase: 'running', run: action.run, problem: null }
     case 'polled':
-      return state.phase === 'running' ? { ...state, run: action.run } : state
+      return state.phase === 'running'
+        ? { ...state, run: action.run, problem: action.run.status === 'stopped' ? null : state.problem }
+        : state
     case 'problem':
       return { ...state, problem: action.problem }
     case 'settings':

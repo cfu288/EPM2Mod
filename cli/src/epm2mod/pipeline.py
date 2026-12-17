@@ -53,7 +53,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import cardio, catalogue
+from . import camruns, cardio, catalogue
 from .builds import (
     NO_STABILIZER,
     BootDiffers,
@@ -1082,6 +1082,12 @@ def record_test(
             tested,
             no_stabilizer=dataclasses.replace(tested.no_stabilizer, sha256=variant),
         )
+    if not keep_pinned:  # a pin needs the sealed record of the build's camera run
+        missing = camruns.release_problems(
+            paths.location("camera_runs"), tested.name, [sha256]
+        )
+        if missing:
+            raise BuildError(f"{tested.name}: " + "; ".join(missing))
     if dry_run:
         verb = "record" if keep_pinned else "pin"
         log(f"would {verb}: {tested.name}, camera-tested {date}, sha256 {digest}")

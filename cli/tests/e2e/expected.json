@@ -1,0 +1,527 @@
+{
+ "about": "What each release test run may change (experiments/2026-12-09-release-test/NOTES.md). cli/tests/envs.py reads it. settings: the info ids that may differ between the settings table read before the arm and after the run: every id the script writes with set, the ids its menu walks write (48, the record button's function), the ids that changed with them in the emulator's replay (25 the focus mode in use, 57 and 78), and the cable scripts' own (82 USB Mode, 447 Debug Log, 448 the arm). A write of the value an id already holds is no change, so an id of this list may stay the same. shutter: the rise of the shutter count (one ART BKT shot is one exposure). pictures: the JPEGs the shot writes (the current Picture Mode and one per ART BKT entry that is On); one ORF more when the camera records RAW+JPEG; run 3 shoots one RAW (one ORF) and RAW Data Edit writes one JPEG. dumps: the screen dump files the script writes. run4 (release-4, ISO LOW): shutter \"pictures\" means one exposure per picture file the run writes (every shot is RAW or LN, and the burst's frames are each a file); orf \"any\" allows the run's many ORFs. run2 also lists 18 and 616: the script's Reset of Myset1 sets their values in Myset1's bank (the fourth value of the settings table) to the defaults (inferred from the camera run of 2026-12-09: only that value changed, on the run that resets Myset1). run2 also lists 159 and 681: the camera sets both to 0 with Load Looks and ART BKT On (probe-159b on myset-panel-10, 2026-12-10). run3 lists 527, the RAW Data Edit cursor, which the script sets to its first row. run1 and run3 also list 159 and 681 (the camera's own ART settings, which change both ways with ART BKT and RAW Data Edit), run1 lists 433 (menu help, which the script turns On for stop 6 and Off at its end), and run3 lists 27 (unidentified: it toggles between 0 and 7 on every run of release-3, in its playback or RAW Data Edit part, release9 runs 3, 3b and 3c). run1 lists 337: its low half holds the code of the last place touched on the mode screen (4, then 42 after touches on the place of iAUTO, read on myset-panel-12), and the run's Reset/Myset puts it back to 0 (myset-panel-13 run 1, 2026-12-10). Inferred from the values, not read in the firmware. flow lists 159 and 337, which restore.txt cannot write back: run 1 saves the four test Mysets, and their bank value of 159 (the third value of the settings table) stays; its Reset/Myset clears 337, the last place touched on the mode screen (myset-panel-13 flow, 2026-12-10). The taps may also change 442, because the taps steps turn Mysets for iAUTO On again after run 1 turns it Off, and 159 and 681, the camera's own ART settings, which a Myset load and leave change (myset-panel-14, 2026-12-11). regression (regression-shipped.src, docs/release-tests/regression-shipped.md): two LN JPEGs for LSS, then one RAW (one ORF), which RAW Data Edit's ART BKT row develops into 3 JPEGs (the current Picture Mode, ART1 and ART2); the ids its set lines and menu walks write (257 Light Box, 273 Level Gauge, 482 Time Lapse Settings, 593 Spot, 653 Lowest S/S Setting and the rest as in runs 1 to 3), 488, which the Time Lapse On and Off of the run sets from 1 to 0 in the emulator (myset-panel-14, 2026-12-11; an interval setting of 0xDE74, meaning unknown), and 27, 57, 78, 159 and 681 as in the release runs. lss (regression-lss.src, the LSS part alone): two LN JPEGs; the ids it writes and 25, 57, 78 with the mode changes. shots (guide-shots.src, the screen copies for the guides): two LN JPEGs; its dump files; the ids it writes, 25, 57, 78 with its mode changes, 27 (playback's display, which its INFO presses step), 1034 (0 to 3 over run 1's INFO presses, meaning unknown), 159 and 681, 82, 447, 448. stress1 and stress2 (stress-1.src, stress-2.src): no picture; 25, 57 and 78 change with their mode changes and Myset loads as in lss (e2e camera run 2, 2026-12-15: 78 went from 1 to 0 in both, 25 from 0 to 1 in stress-2, whose Preset MF presses change the focus mode in use), and stress2 lists 1034 (0 to 2 over its Preset MF and movie mode steps in the same run, meaning unknown, as in shots).",
+ "run1": {
+  "shutter": 1,
+  "pictures": 5,
+  "dumps": [
+   "EPM2S1A.BIN",
+   "EPM2S1B.BIN",
+   "EPM2S1D.BIN",
+   "EPM2S1E.BIN",
+   "EPM2S1F.BIN",
+   "EPM2S1G.BIN",
+   "EPM2S1H.BIN",
+   "EPM2S2A.BIN",
+   "EPM2S2B.BIN",
+   "EPM2S2D.BIN",
+   "EPM2S2F.BIN",
+   "EPM2S3A.BIN",
+   "EPM2S3B.BIN",
+   "EPM2S3D.BIN",
+   "EPM2S3F.BIN",
+   "EPM2S4A.BIN",
+   "EPM2S4B.BIN",
+   "EPM2S4D.BIN",
+   "EPM2S4F.BIN",
+   "EPM2S5A.BIN",
+   "EPM2S5B.BIN",
+   "EPM2S5D.BIN",
+   "EPM2S5F.BIN",
+   "EPM2S6A.BIN",
+   "EPM2S6B.BIN",
+   "EPM2S7A.BIN",
+   "EPM2S7B.BIN"
+  ],
+  "settings": [
+   2,
+   6,
+   9,
+   25,
+   47,
+   48,
+   57,
+   78,
+   82,
+   85,
+   111,
+   159,
+   291,
+   337,
+   363,
+   384,
+   385,
+   406,
+   414,
+   415,
+   416,
+   417,
+   418,
+   419,
+   420,
+   421,
+   422,
+   423,
+   424,
+   433,
+   442,
+   447,
+   448,
+   449,
+   451,
+   458,
+   469,
+   672,
+   677,
+   681
+  ]
+ },
+ "run2": {
+  "shutter": 1,
+  "pictures": 4,
+  "dumps": [
+   "EPM2S8A.BIN",
+   "EPM2S8B.BIN"
+  ],
+  "settings": [
+   2,
+   6,
+   9,
+   18,
+   25,
+   47,
+   48,
+   57,
+   78,
+   82,
+   85,
+   111,
+   159,
+   291,
+   363,
+   384,
+   385,
+   406,
+   414,
+   415,
+   416,
+   417,
+   418,
+   419,
+   420,
+   421,
+   422,
+   423,
+   424,
+   442,
+   447,
+   448,
+   449,
+   451,
+   458,
+   469,
+   616,
+   672,
+   677,
+   681
+  ]
+ },
+ "run3": {
+  "shutter": 1,
+  "pictures": 1,
+  "dumps": [
+   "EPM2S1A.BIN",
+   "EPM2S1B.BIN",
+   "EPM2S1E.BIN",
+   "EPM2S1F.BIN",
+   "EPM2S2A.BIN",
+   "EPM2S2B.BIN",
+   "EPM2S2E.BIN",
+   "EPM2S3A.BIN",
+   "EPM2S3B.BIN",
+   "EPM2S3E.BIN"
+  ],
+  "settings": [
+   6,
+   10,
+   25,
+   27,
+   82,
+   111,
+   159,
+   291,
+   363,
+   406,
+   447,
+   448,
+   509,
+   511,
+   527,
+   672,
+   677,
+   681
+  ]
+ },
+ "run4": {
+  "shutter": "pictures",
+  "pictures": 2,
+  "orf": "any",
+  "dumps": [],
+  "settings": [
+   4,
+   6,
+   10,
+   25,
+   57,
+   78,
+   82,
+   291,
+   447,
+   448,
+   549,
+   555,
+   625,
+   672,
+   677
+  ]
+ },
+ "regression": {
+  "shutter": 3,
+  "pictures": 5,
+  "dumps": [
+   "EPM2S1A.BIN",
+   "EPM2S1B.BIN"
+  ],
+  "settings": [
+   6,
+   10,
+   25,
+   27,
+   57,
+   78,
+   82,
+   111,
+   159,
+   257,
+   273,
+   291,
+   363,
+   406,
+   414,
+   415,
+   416,
+   417,
+   418,
+   419,
+   420,
+   421,
+   422,
+   423,
+   424,
+   433,
+   442,
+   447,
+   448,
+   449,
+   458,
+   469,
+   482,
+   488,
+   527,
+   549,
+   555,
+   593,
+   625,
+   653,
+   672,
+   677,
+   681
+  ]
+ },
+ "lss": {
+  "shutter": 2,
+  "pictures": 2,
+  "dumps": [],
+  "settings": [
+   6,
+   10,
+   25,
+   57,
+   78,
+   82,
+   291,
+   406,
+   447,
+   448,
+   653,
+   672,
+   677
+  ]
+ },
+ "taps": {
+  "about": "The taps of TCH after run 1: a Myset load and leave writes Myset bank 0, the settings from before a Myset (experiments/2026-12-10-myset-touch/NOTES.md section 6; lab: the same ids on panel-11 by keys and panel-12 by touch, banks 1-8 unchanged)",
+  "settings": [
+   35,
+   46,
+   69,
+   80,
+   111,
+   159,
+   318,
+   442,
+   566,
+   616,
+   665,
+   681
+  ]
+ },
+ "flow": {
+  "about": "FLOW: what a whole release flow may leave changed on the camera, from before-flow.log (the first cable step) to restore.log (the last, after restore.txt has written the saved settings back). The shutter count rises by the runs' shutter values; no setting may differ unless listed here with its reason.",
+  "settings": [
+   159,
+   337
+  ]
+ },
+ "shots": {
+  "shutter": 2,
+  "pictures": 2,
+  "dumps": [
+   "EPM2S1A.BIN",
+   "EPM2S1B.BIN",
+   "EPM2S1E.BIN",
+   "EPM2S1F.BIN",
+   "EPM2S2A.BIN",
+   "EPM2S2B.BIN",
+   "EPM2S2E.BIN",
+   "EPM2S2F.BIN",
+   "EPM2S3A.BIN",
+   "EPM2S3B.BIN",
+   "EPM2S3E.BIN",
+   "EPM2S3F.BIN",
+   "EPM2S3I.BIN",
+   "EPM2S4A.BIN",
+   "EPM2S4B.BIN",
+   "EPM2S4F.BIN",
+   "EPM2S4I.BIN"
+  ],
+  "settings": [
+   6,
+   10,
+   22,
+   25,
+   27,
+   57,
+   78,
+   82,
+   111,
+   159,
+   257,
+   291,
+   363,
+   406,
+   447,
+   448,
+   458,
+   672,
+   677,
+   681,
+   1034
+  ]
+ },
+ "live": {
+  "about": "The camera runs over USB of the e2e tests in cli/tests/e2e, which epm2mod.runchecks checks. shutter: the rise of the shutter count. settings: the ids that may differ from the start read to the end read; a webcam session writes back every setting it changes (Rec View, brightness, Debug Log), so none may differ. card: the file names (fnmatch patterns) that may be new or changed; a webcam session deletes the empty movie of each recording, and EPM2LOG.BIN changes when Debug Log is On; the movie run leaves its movie (P*.MOV). log: the Debug Log sessions that may begin during the run (none: the camera does not restart) and the firmware error codes allowed besides the stock DMA codes. budget: the most USB attaches, shutter rise and flashes the run may cost; the camera is plugged in before the start read, so a run costs no attach. stream: the least frames a second, the longest gap between two served frames (s), the least time from the first served frame to the last (s: the run length less 30 s of start, as the 180 s run of the webcam rebuild) and the frame size. webcam-1h runs during development (two muxer table resets), webcam-4h once when the build is pinned. app runs 60 s from the shipped disk image. The movie run records 20 s with the card writes on. The values of shutter for the movie run and of settings for every run are inferred until a camera run reads them. snapshots: the side-effect snapshots during the run, by default one every 60 s and one at each trigger (start, end, a muxer table reset, a photo, a restart or reconnect, a change of the temperature state, the midpoint, and just before a stop rule ends the run), each tagged with its trigger; a plan may set its own. phases: the heavy phases the run may have and their denser interval (s), because heat, battery and heap change most under load: the webcam stream itself (stream) and the movie recording (movie), every 30 s, with a snapshot at each phase's start and end (phase_start, phase_end). A run tool tags each snapshot inside a phase with its name.",
+  "webcam-1h": {
+   "settings": [],
+   "log": {
+    "sessions": 0,
+    "errors": []
+   },
+   "budget": {
+    "connects": 0,
+    "shutter": 0,
+    "flashes": 0
+   },
+   "shutter": 0,
+   "card": [
+    "EPM2LOG.BIN"
+   ],
+   "stream": {
+    "fps_min": 29.5,
+    "gap_max": 0.5,
+    "seconds": 3570,
+    "size": [
+     1920,
+     1080
+    ]
+   },
+   "snapshots": {
+    "every": 60,
+    "triggers": [
+     "start",
+     "end",
+     "table_reset",
+     "photo",
+     "restart",
+     "reconnect",
+     "temperature_state",
+     "midpoint",
+     "stop_rule",
+     "phase_start",
+     "phase_end"
+    ],
+    "phases": {
+     "stream": {
+      "every": 30
+     }
+    }
+   }
+  },
+  "webcam-4h": {
+   "settings": [],
+   "log": {
+    "sessions": 0,
+    "errors": []
+   },
+   "budget": {
+    "connects": 0,
+    "shutter": 0,
+    "flashes": 0
+   },
+   "shutter": 0,
+   "card": [
+    "EPM2LOG.BIN"
+   ],
+   "stream": {
+    "fps_min": 29.5,
+    "gap_max": 0.5,
+    "seconds": 14370,
+    "size": [
+     1920,
+     1080
+    ]
+   },
+   "snapshots": {
+    "every": 60,
+    "triggers": [
+     "start",
+     "end",
+     "table_reset",
+     "photo",
+     "restart",
+     "reconnect",
+     "temperature_state",
+     "midpoint",
+     "stop_rule",
+     "phase_start",
+     "phase_end"
+    ],
+    "phases": {
+     "stream": {
+      "every": 30
+     }
+    }
+   }
+  },
+  "app": {
+   "settings": [],
+   "log": {
+    "sessions": 0,
+    "errors": []
+   },
+   "budget": {
+    "connects": 0,
+    "shutter": 0,
+    "flashes": 0
+   },
+   "shutter": 0,
+   "card": [
+    "EPM2LOG.BIN"
+   ],
+   "stream": {
+    "fps_min": 29.5,
+    "gap_max": 0.5,
+    "seconds": 58,
+    "size": [
+     1920,
+     1080
+    ]
+   },
+   "snapshots": {
+    "every": 60,
+    "triggers": [
+     "start",
+     "end",
+     "table_reset",
+     "photo",
+     "restart",
+     "reconnect",
+     "temperature_state",
+     "midpoint",
+     "stop_rule",
+     "phase_start",
+     "phase_end"
+    ],
+    "phases": {
+     "stream": {
+      "every": 30
+     }
+    }
+   }
+  },
+  "movie": {
+   "settings": [],
+   "log": {
+    "sessions": 0,
+    "errors": []
+   },
+   "budget": {
+    "connects": 0,
+    "shutter": 0,
+    "flashes": 0
+   },
+   "shutter": 0,
+   "card": [
+    "EPM2LOG.BIN",
+    "P*.MOV"
+   ],
+   "movie": {
+    "seconds": 20
+   },
+   "snapshots": {
+    "every": 60,
+    "triggers": [
+     "start",
+     "end",
+     "table_reset",
+     "photo",
+     "restart",
+     "reconnect",
+     "temperature_state",
+     "midpoint",
+     "stop_rule",
+     "phase_start",
+     "phase_end"
+    ],
+    "phases": {
+     "movie": {
+      "every": 30
+     }
+    }
+   }
+  }
+ },
+ "stress1": {
+  "settings": [
+   25,
+   57,
+   78
+  ]
+ },
+ "stress2": {
+  "settings": [
+   25,
+   57,
+   78,
+   1034
+  ]
+ }
+}

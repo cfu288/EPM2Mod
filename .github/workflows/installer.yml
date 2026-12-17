@@ -20,6 +20,13 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: *paths
+  # The owner starts one run by hand to get a signed, notarized disk image of this branch as an artifact.
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign the Mac disk image with the Developer ID certificate and have Apple notarize it.
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       release_version:
@@ -87,12 +94,27 @@ jobs:
     outputs:
       name: ${{ steps.zip.outputs.name }}
       sha256: ${{ steps.zip.outputs.sha256 }}
+      full: ${{ steps.scope.outputs.full }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+          fetch-depth: 0
+      - name: Find whether macOS/Windows packaging checks are needed
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT_NAME" != pull_request ]; then echo "full=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          base=$(git merge-base "origin/$BASE_REF" HEAD 2>/dev/null) || { echo "full=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          if git diff --name-only "$base" HEAD | grep -qE '^(release/|\.github/workflows/installer\.yml|\.github/scripts/release_smoke\.py)'; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "full=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -139,7 +161,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
+        os: ${{ fromJson(needs.build.outputs.full == 'true' && '["ubuntu-24.04", "macos-15", "windows-2025"]' || '["ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -180,6 +202,7 @@ jobs:
   dmg:
     name: Make the Mac disk image
     needs: build
+    if: needs.build.outputs.full == 'true'
     runs-on: macos-15
     timeout-minutes: 60
     # Only a release uses the environment that holds the signing secrets.
@@ -207,17 +230,47 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: release/mac/keychain.sh create "$RUNNER_TEMP/sign.keychain-db"
+      # macOS starts the camera for Zoom, Meet and FaceTime only with the Developer ID profiles of the app and of its
+      # camera extension (make-dmg.sh refuses to sign without them).
+      - name: Write the provisioning profiles
+        if: inputs.sign
+        env:
+          APP_PROFILE: ${{ secrets.MAC_APP_PROFILE }}
+          EXT_PROFILE: ${{ secrets.MAC_CAMERA_EXT_PROFILE }}
+        run: |
+          [ -n "$APP_PROFILE" ] && [ -n "$EXT_PROFILE" ] || {
+            echo "::error::the release environment needs MAC_APP_PROFILE and MAC_CAMERA_EXT_PROFILE (base64 Developer ID profiles)"
+            exit 1
+          }
+          printf %s "$APP_PROFILE" | base64 --decode > "$RUNNER_TEMP/app.provisionprofile"
+          printf %s "$EXT_PROFILE" | base64 --decode > "$RUNNER_TEMP/ext.provisionprofile"
       # make-dmg.sh copies the zip's files into the app and signs it. It runs none of them.
       - name: Make the disk image
         timeout-minutes: 45 # Apple's service once hung for 6 hours (2026-11-25). It normally takes a few minutes.
         env:
           EPM2MOD_SIGN_IDENTITY: ${{ inputs.sign && 'Developer ID Application' || '' }}
           EPM2MOD_NOTARY_PROFILE: ${{ inputs.sign && 'epm2mod' || '' }}
+          EPM2MOD_TEAM_ID: ${{ inputs.sign && secrets.APPLE_TEAM_ID || '' }}
+          EPM2MOD_APP_PROFILE: ${{ inputs.sign && format('{0}/app.provisionprofile', runner.temp) || '' }}
+          EPM2MOD_EXT_PROFILE: ${{ inputs.sign && format('{0}/ext.provisionprofile', runner.temp) || '' }}
+          # the bundle version: the run ID grows across every workflow and branch, dev and release builds alike
+          EPM2MOD_BUILD_VERSION: ${{ github.run_id }}
         run: release/mac/make-dmg.sh "zip/$NAME.zip" dist
       # The keychain is deleted before anything from the zip runs.
       - name: Delete the signing keychain
         if: always() && inputs.sign
         run: release/mac/keychain.sh delete "$RUNNER_TEMP/sign.keychain-db"
+      # The newest release's disk image too: this build's bundle version must be greater, or macOS keeps its extension.
+      - name: Check the app's camera for Zoom, Meet and FaceTime
+        env:
+          SIGNED: ${{ inputs.sign && '--signed' || '' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          after=""
+          if gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.dmg' --dir "$RUNNER_TEMP/last"; then
+            after="--after $(ls "$RUNNER_TEMP"/last/*.dmg)"
+          fi
+          /usr/bin/python3 release/mac/check-dmg.py dist/*.dmg $SIGNED $after
       - name: Start the app from the disk image
         run: |
           hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" dist/*.dmg
