@@ -62,6 +62,21 @@ jobs:
           ( /usr/bin/python3 release/mac/camera-extension/checks/fake-stream.py "$RUNNER_TEMP/frame.jpg" 120 18485 ) &
           sleep 2
           "$out/menubar-check" release/mac/camera-extension/checks/menubar/fake-launch.sh 18485
+      # `EPM2Mod menubar off` with no menu bar app running: it stops the server an earlier menu bar app started
+      # (launch.sh --background) through the server's quit call, and port 8484 is free after (camera run 040c).
+      - name: Check that menubar off stops the menu bar app's server
+        run: |
+          d="$RUNNER_TEMP/off"
+          mkdir -p "$d"
+          export EPM2MOD_SUPPORT="$d" EPM2MOD_RECORD="$d"
+          sh release/mac/camera-extension/checks/menubar/fake-launch.sh --background --width 1920 &
+          for _ in $(seq 50); do grep -q token= "$d/start.log" 2>/dev/null && break; sleep 0.2; done
+          grep -qx "stream port: bound" "$d/calls"
+          answer=$("$RUNNER_TEMP/out/EPM2Mod" menubar off)
+          echo "$answer"
+          echo "$answer" | grep -qx done
+          grep -qx "POST quit token=true" "$d/calls"
+          /usr/bin/python3 -c 'import socket; socket.socket().bind(("127.0.0.1", 8484)); print("8484 is free")'
       # Screen captures of the menu in its states, for the design review (not a check: a runner may refuse them). The
       # live states read a stream in the webcam's format for the preview.
       - name: Capture the menu bar app's menu

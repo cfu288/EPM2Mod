@@ -2,8 +2,9 @@
 
 It writes the address line to start.log as `epm2mod serve` does, takes the stream's port (8484; the menu bar app must
 have freed it), answers GET and POST /api/webcam, and records each POST with whether it carried the token and the
-menu bar app's header. After a stop it ends, as a background server ends when its session is over. While the file
-start-error is in the records folder, a start fails with its text as the error, and the error stays after the stop.
+menu bar app's header. After a stop or POST /api/quit it ends, as a background server ends when its session is
+over. While the file start-error is in the records folder, a start fails with its text as the error, and the error
+stays after the stop.
 """
 
 import json
@@ -54,6 +55,11 @@ class Handler(BaseHTTPRequestHandler):
         self.answer()
 
     def do_POST(self):
+        if self.path == "/api/quit":
+            record(f"POST quit token={str(self.headers.get('X-EPM2-Token') == TOKEN).lower()}")
+            self.answer()
+            threading.Thread(target=end, daemon=True).start()
+            return
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))) or b"{}")
         token = self.headers.get("X-EPM2-Token") == TOKEN
         menubar = self.headers.get("X-EPM2-Client") == "menubar"

@@ -1091,7 +1091,7 @@ epm2mod camera agent [-h] {install,uninstall,status}
 
 | Argument | What | Default |
 |---|---|---|
-| `what` | install: put the helper in place (the one a release carries, else built with swiftc) and load the agent; uninstall: unload it; status: whether it answers |  |
+| `what` | install: load the agent with the installed app's signed helper, else with this copy's own helper (the one a release carries, else built with swiftc); uninstall: unload it; status: whether it answers |  |
 
 - Exit 6: not macOS, no helper that macOS starts and no swiftc (the Xcode command line tools), or launchctl refused.
 

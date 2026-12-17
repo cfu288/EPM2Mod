@@ -5,7 +5,8 @@
 //   EPM2Mod camera activate     wait for the user's approval in System Settings (at most 10 minutes)
 //   EPM2Mod camera deactivate
 //   EPM2Mod menubar on       start the menu bar app (Contents/Library/LoginItems) and make it a login item
-//   EPM2Mod menubar off      quit it and take it out of the login items
+//   EPM2Mod menubar off      quit it and take it out of the login items, stop the server it started, and
+//                            wait until port 8484 is free
 //   EPM2Mod menubar status   print on, off or approval (the user turned it off under Login Items)
 //   EPM2Mod menubar login on|off   only add it to the login items or take it out (its Start at Login); it keeps running
 // Exit 0: done; 1: macOS refused (the line says why); 2: usage; 3: no answer in 10 minutes.
@@ -103,12 +104,107 @@ func menubar(_ action: String?, _ value: String? = nil) -> Int32 {
             // not registered: nothing to take out
             print("not registered: \(error.localizedDescription)")
         }
-        print("done")
-        return 0
+        return stopMenubarServer()
     default:
         print("usage: EPM2Mod menubar on|off|status|login on|off")
         return 2
     }
+}
+
+/// The app's folder: launch.sh's server.pid and start.log (EPM2MOD_SUPPORT for the checks).
+let support = ProcessInfo.processInfo.environment["EPM2MOD_SUPPORT"].map { URL(fileURLWithPath: $0) }
+    ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/EPM2Mod")
+/// The webcam's stream port: the menu bar app waits on it, and a server's stream holds it.
+let streamPort: UInt16 = 8484
+
+/// One field of `ps` for `pid` ("" when it has gone).
+func ps(_ pid: pid_t, _ field: String) -> String {
+    let process = Process()
+    let out = Pipe()
+    process.executableURL = URL(fileURLWithPath: "/bin/ps")
+    process.arguments = ["-p", String(pid), "-o", "\(field)="]
+    process.standardOutput = out
+    process.standardError = FileHandle.nullDevice
+    guard (try? process.run()) != nil else { return "" }
+    let text = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+    process.waitUntilExit()
+    return text.trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+/// The running server's launch.sh pid, from server.pid; nil when none runs.
+func serverPid() -> pid_t? {
+    guard let text = try? String(contentsOf: support.appendingPathComponent("server.pid"), encoding: .utf8),
+        let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)), pid > 0,
+        kill(pid, 0) == 0 || errno == EPERM
+    else { return nil }
+    return pid
+}
+
+/// True if nothing listens on 127.0.0.1:`port`. A bind, not a connect: a connect to the menu bar app's port starts
+/// a server.
+func portFree(_ port: UInt16) -> Bool {
+    let fd = socket(AF_INET, SOCK_STREAM, 0)
+    guard fd >= 0 else { return false }
+    defer { close(fd) }
+    var on: Int32 = 1
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, socklen_t(MemoryLayout<Int32>.size))
+    var address = sockaddr_in()
+    address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+    address.sin_family = sa_family_t(AF_INET)
+    address.sin_port = port.bigEndian
+    address.sin_addr.s_addr = inet_addr("127.0.0.1")
+    return withUnsafePointer(to: &address) {
+        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
+        }
+    }
+}
+
+/// `menubar off`'s end: stop the server a menu bar app started (launch.sh --background), which outlives the app,
+/// through its own quit call, then confirm the stream port is free. A server this command runs under (the installer
+/// page's switch) and a page's server stay, with the port.
+func stopMenubarServer() -> Int32 {
+    if let pid = serverPid() {
+        var parent = getppid()
+        while parent > 1 && parent != pid { parent = pid_t(ps(parent, "ppid")) ?? 1 }
+        if parent == pid || !ps(pid, "command").contains("launch.sh --background") {
+            print("done")
+            return 0
+        }
+        let log = (try? String(contentsOf: support.appendingPathComponent("start.log"), encoding: .utf8)) ?? ""
+        let prefix = "EPM2Mod is open in your browser: "
+        guard let line = log.split(separator: "\n").last(where: { $0.hasPrefix(prefix) }),
+            let page = URL(string: String(line.dropFirst(prefix.count))), let port = page.port,
+            let token = page.fragment?.components(separatedBy: "token=").last
+        else {
+            print("failed: the server started by the menu bar app (pid \(pid)) has no address in start.log yet")
+            return 1
+        }
+        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/api/quit")!)
+        request.httpMethod = "POST"
+        request.setValue(token, forHTTPHeaderField: "X-EPM2-Token")
+        request.setValue("menubar", forHTTPHeaderField: "X-EPM2-Client")
+        request.timeoutInterval = 5
+        let answered = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: request) { _, _, _ in answered.signal() }.resume()
+        answered.wait()
+        // the server ends its webcam session first: the camera's settings come back
+        let deadline = Date().addingTimeInterval(30)
+        while serverPid() == pid && Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
+        if serverPid() == pid {
+            print("failed: the server started by the menu bar app (pid \(pid)) did not stop within 30 s")
+            return 1
+        }
+    }
+    for _ in 0..<100 {
+        if portFree(streamPort) {
+            print("done")
+            return 0
+        }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    print("failed: port \(streamPort) is still in use")
+    return 1
 }
 
 let args = Array(CommandLine.arguments.dropFirst())
