@@ -38,7 +38,7 @@ compile "$OUT/EPM2Mod" 11 "$HERE/app/main.swift"
 compile "$EXT/Contents/MacOS/$EXT_ID" 13 "$HERE"/extension/*.swift
 compile "$OUT/capture-check" 13 "$HERE/checks/capture/main.swift"
 compile "$OUT/reader-check" 13 "$HERE/checks/reader/main.swift" "$HERE/extension/MJPEG.swift" \
-  "$HERE/extension/H264.swift"
+  "$HERE/extension/H264.swift" "$HERE/extension/Sample.swift"
 MENUBAR="$OUT/EPM2Mod Webcam.app"
 rm -rf "${MENUBAR:?}"
 mkdir -p "$MENUBAR/Contents/MacOS"

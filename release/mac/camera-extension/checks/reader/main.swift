@@ -1,14 +1,16 @@
-// The reader check: runs the camera extension's stream readers (extension/H264.swift, extension/MJPEG.swift) outside
-// the extension, against a local stream, so their parsing, decoding, rate and reconnection are checked with no camera
-// and no installation.
+// The reader check: runs the camera extension's stream readers (extension/H264.swift, extension/MJPEG.swift) and its
+// sample buffers (extension/Sample.swift) outside the extension, against a local stream, so their parsing, decoding,
+// rate, reconnection and the frames a video app gets are checked with no camera and no installation.
 //   reader-check make-jpeg PATH WIDTH HEIGHT     write a test JPEG (a gradient with noise)
 //   reader-check make-h264 PATH SECONDS          write a test H.264 stream (1920 x 1080, 30 fps, a keyframe every 15
-//                                                frames) as camwebcam.send_h264 sends it, every unit marked mirror
+//                                                frames) as camwebcam.send_h264 sends it, every other second marked
+//                                                mirror
 //   reader-check read SECONDS FIRST [PORT] [h264]
 //                                                read http://127.0.0.1:PORT/stream.mjpg (default 8484), or
 //                                                /stream.h264, for SECONDS; pass: the first frame within FIRST s, then
 //                                                at least 29 fps, every buffer 1920 x 1080, no gap over 0.5 s, median
-//                                                decode 33 ms at most
+//                                                decode 33 ms at most, and a sample buffer in the extension's stream
+//                                                format for every frame
 import Accelerate
 import CoreGraphics
 import CoreMedia
@@ -116,7 +118,7 @@ func makeH264(path: String, seconds: Double) {
             }
             var header = UInt32(unit.count).bigEndian
             withUnsafeBytes(of: &header) { out.append(contentsOf: $0) }
-            out.append(1)  // mirror
+            out.append(k / 30 % 2 == 0 ? 0 : 1)  // mirror every other second: both of the reader's paths
             out.append(unit)
         }
     }
@@ -128,6 +130,8 @@ func read(seconds: Double, first: Double, port: UInt16, h264: Bool) -> Never {
     var arrivals: [Double] = []
     var decodes: [Double] = []
     var sizes = Set<String>()
+    var refused: [OSStatus: Int] = [:]
+    let format = makeStreamFormat(width: 1920, height: 1080)
     let start = now()
     let kind: MJPEGReader.Type = h264 ? H264Reader.self : MJPEGReader.self
     let reader = kind.init(
@@ -136,6 +140,15 @@ func read(seconds: Double, first: Double, port: UInt16, h264: Bool) -> Never {
             arrivals.append(arrived.seconds)
             decodes.append(now() - arrived.seconds)
             sizes.insert("\(CVPixelBufferGetWidth(buffer))x\(CVPixelBufferGetHeight(buffer))")
+            let status = makeSample(buffer, format: format, arrived: arrived, frameRate: 30).status
+            if status != noErr {
+                if refused.isEmpty {
+                    let attachments = CVBufferCopyAttachments(buffer, .shouldPropagate) as NSDictionary? ?? [:]
+                    print("no sample buffer (\(status)) for a buffer of format \(CVPixelBufferGetPixelFormatType(buffer)),"
+                        + " attachments \(attachments)")
+                }
+                refused[status, default: 0] += 1
+            }
         }, log: { print(String(format: "%7.3f ", now() - start) + $0) })
     reader.start()
     Thread.sleep(forTimeInterval: seconds)
@@ -155,6 +168,10 @@ func read(seconds: Double, first: Double, port: UInt16, h264: Bool) -> Never {
         ("pixel buffers \(sizes.sorted().joined(separator: ", ")) (only 1920x1080)", sizes == ["1920x1080"]),
         (String(format: "longest gap %.3f s (at most 0.5)", gap), gap <= 0.5),
         (String(format: "median decode %.1f ms (at most 33)", median * 1000), median <= 0.033),
+        (
+            "sample buffers for \(arrivals.count - refused.values.reduce(0, +)) of \(arrivals.count) frames"
+                + (refused.isEmpty ? "" : ", refused: \(refused)"), refused.isEmpty
+        ),
     ]
     for (line, ok) in checks { print((ok ? "PASS: " : "FAIL: ") + line) }
     exit(checks.allSatisfy { $0.1 } ? 0 : 1)
