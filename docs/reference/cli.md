@@ -1128,6 +1128,30 @@ epm2mod camera usb-mode storage
 epm2mod camera usb-mode mtp
 ```
 
+### epm2mod camera usb-switch
+
+Switch the camera between USB mode Storage and MTP with the cable left in: it saves USB Mode and restarts, then reconnects.
+
+```
+epm2mod camera usb-switch [-h] {storage,mtp}
+```
+
+- Output: one line: the new mode, and USB Mode as the camera read it back.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `mode` | storage: the card as a disk; mtp: MTP, which macOS reaches without admin rights |  |
+
+- Exit 6: no camera in either mode, a firmware without usb-tools, the save failed, the camera did not come back in the new mode within 20 s, or (storage) this computer has no shell in USB mode Storage.
+
+Examples:
+
+```sh
+epm2mod camera usb-switch mtp
+epm2mod camera usb-switch storage
+```
+
 ### epm2mod camera battery
 
 Read the camera's battery over USB mode MTP: the level in % and the raw voltage (vbat16, vbat8).

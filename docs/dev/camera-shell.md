@@ -204,7 +204,25 @@ the raw readings show the discharge first.
 
 To switch the camera's USB Mode from the computer, connect it in USB mode MTP and run
 `uv run epm2mod camera usb-mode storage` (or `mtp`, or `auto`). The camera reads the value back; the new mode takes
-effect at the next plug-in. With `mtp` or `storage` the camera shows no selection screen.
+effect at the next plug-in. With `mtp` or `storage` the camera shows no selection screen. To switch now, without
+a replug, use `camera usb-switch`.
+
+### camera usb-switch
+
+To move the camera between USB mode Storage and MTP with the cable left in, run `uv run epm2mod camera usb-switch mtp`
+(or `storage`). The command takes these steps:
+
+1. It writes USB Mode and saves it with `prm psave 8`.
+2. It restarts the camera with `file reboot`.
+3. It waits up to 20 s for the camera to come back in the new mode.
+4. It reads USB Mode back on the new connection.
+
+Each step
+prints a `usb-switch:` line on stderr. On macOS, MTP needs no admin rights. On macOS without root, a switch to
+Storage is confirmed by the USB product id alone, because the Storage shell needs root there. Camera record: Storage
+to MTP in 6 s on webcam-5 (experiments/2026-12-14-usb-reboot/results/camera-run-2.md); MTP to Storage is not run
+on a camera yet.
+
 ### camera webcam
 
 To use the camera as a webcam, flash the developer build `usb-tools-6`, install the agent (`camera agent`), and run
