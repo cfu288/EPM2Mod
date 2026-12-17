@@ -136,6 +136,25 @@ class WindowsTests(unittest.TestCase):
         self.assertEqual(found, [(Path("E:\\"), "EOS_DIGITAL")])
 
 
+class CameraCardTests(unittest.TestCase):
+    def test_a_card_with_olympus_folders_or_epm2mod_files_is_a_camera_card(self) -> None:
+        for made in ("DCIM/100OLYMP/", "DCOLYMP/", "EPM2LOOK.BIN"):
+            with self.subTest(made=made), tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / made
+                if made.endswith("/"):
+                    path.mkdir(parents=True)
+                else:
+                    path.write_bytes(b"x")
+                self.assertTrue(cards.is_camera_card(Path(folder)))
+
+    def test_other_cards_are_not(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertFalse(cards.is_camera_card(Path(folder)))
+            (Path(folder) / "DCIM" / "100CANON").mkdir(parents=True)
+            self.assertFalse(cards.is_camera_card(Path(folder)))
+        self.assertFalse(cards.is_camera_card(Path(folder)))  # gone: no error
+
+
 class CommandTests(unittest.TestCase):
     def test_the_command_lists_each_card(self) -> None:
         card = cards.Card(Path("/media/u/CARD"), "CARD", 31_900_000_000, 31_000_000_000)

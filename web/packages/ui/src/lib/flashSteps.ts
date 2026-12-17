@@ -62,7 +62,7 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   },
 ]
 
-/** The source of the camera drawings, shown with them. */
+/** The source of the camera drawings, for the page's footer and the guide. */
 export const FLASH_CREDIT = 'Camera drawings: Olympus PEN E-PM2 instruction manual, pages 8 and 9.'
 
 /** Where MENU is, for the check after the update (not a flash step). */

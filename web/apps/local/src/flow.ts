@@ -105,13 +105,16 @@ export function reduce(state: State, action: Action): State {
     case 'card':
       return { ...state, card: action.card }
     case 'cards': {
-      // a card is chosen for the user only when it is the only one
+      // a card is chosen for the user only when it is the only one, or the only camera card
       const { cards } = action
+      const camera = cards.filter((c) => c.camera)
       const card = cards.some((c) => c.path === state.card)
         ? state.card
         : cards.length === 1
           ? (cards[0]?.path ?? '')
-          : ''
+          : camera.length === 1
+            ? (camera[0]?.path ?? '')
+            : ''
       return card === state.card ? state : { ...state, card }
     }
     case 'firmware':

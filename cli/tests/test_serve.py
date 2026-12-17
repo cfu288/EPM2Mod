@@ -234,6 +234,13 @@ class ServerTests(unittest.TestCase):
                 )
                 self.assertEqual(status, 400)
 
+    def test_the_card_list_marks_a_camera_card(self) -> None:
+        _, data = self.server.request("GET", "/api/cards")
+        self.assertIs(json.loads(data)[0]["camera"], False)
+        (self.card.path / "DCIM" / "100OLYMP").mkdir(parents=True)
+        _, data = self.server.request("GET", "/api/cards")
+        self.assertIs(json.loads(data)[0]["camera"], True)
+
     def test_a_listed_card_is_used_and_an_unlisted_one_refused(self) -> None:
         status, data = self.server.request("GET", "/api/cards")
         self.assertEqual(json.loads(data)[0]["path"], str(self.card.path))

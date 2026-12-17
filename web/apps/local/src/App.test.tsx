@@ -12,6 +12,7 @@ const CARD = {
   size: 32e9,
   free: 31e9,
   label: 'CARD, 32.0 GB (31.0 GB free), /media/u/CARD',
+  camera: false,
 }
 const OTHER = { ...CARD, path: '/media/u/OTHER', name: 'OTHER', label: 'OTHER' }
 
@@ -143,7 +144,7 @@ describe('the local app', () => {
       expect(document.title).toBe('EPM2Mod Install or update firmware')
     })
     await user.click(screen.getByRole('button', { name: 'Menu' }))
-    expect(screen.queryByRole('menuitem', { name: 'Start over' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'Home' })).toBeNull()
     await user.keyboard('{Escape}')
     await waitFor(() => {
       expect(screen.getByRole('combobox', { name: 'Card' })).toHaveValue(CARD.path)
@@ -272,6 +273,39 @@ describe('the local app', () => {
     await next(user)
     await user.click(screen.getByRole('button', { name: 'Use the default film simulations' }))
     expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: OTHER.path, no_stabilizer: false }])
+  })
+
+  it('names each card plainly when none looks like a camera card', async () => {
+    server([CARD, OTHER])
+    render(<App />)
+    const select = await screen.findByRole('combobox', { name: 'Card' })
+    expect(Array.from(select.querySelectorAll('option[value^="/"]'), (o) => o.textContent)).toEqual([
+      'CARD · 32 GB',
+      'OTHER · 32 GB',
+    ])
+    expect(document.body.textContent).not.toMatch(/remove it/)
+  })
+
+  it('labels and chooses the one camera card among several cards', async () => {
+    server([CARD, { ...OTHER, camera: true }])
+    render(<App />)
+    const select = await screen.findByRole('combobox', { name: 'Card' })
+    await waitFor(() => {
+      expect(select).toHaveValue(OTHER.path)
+    })
+    expect(screen.getByRole('option', { name: 'Camera card: OTHER · 32 GB' })).toBeInTheDocument()
+  })
+
+  it('chooses none when several cards look like camera cards', async () => {
+    server([
+      { ...CARD, camera: true },
+      { ...OTHER, camera: true },
+    ])
+    render(<App />)
+    const select = await screen.findByRole('combobox', { name: 'Card' })
+    expect(select).toHaveValue('')
+    expect(screen.getByRole('option', { name: 'Camera card: CARD · 32 GB' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Camera card: OTHER · 32 GB' })).toBeInTheDocument()
   })
 
   it('asks for a card when none is plugged in', async () => {
@@ -442,7 +476,7 @@ describe('the menu (experiments/2026-12-17-app-menu/DESIGN.md)', () => {
     expect(screen.getByRole('heading', { name: 'Choose what to install' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Menu' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Start over' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Home' }))
     expect(screen.getByRole('heading', { name: 'What do you want to do?' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^Install or update firmware/ }))
     expect(screen.getByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
@@ -498,9 +532,9 @@ describe('the menu (experiments/2026-12-17-app-menu/DESIGN.md)', () => {
     const menu = screen.getByRole('menu')
     expect(menu).toHaveTextContent('Writing, please wait')
     expect(screen.getByRole('menuitemradio', { name: 'Set up the webcam' })).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('menuitem', { name: 'Start over' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('menuitem', { name: 'Home' })).toHaveAttribute('aria-disabled', 'true')
     await user.click(screen.getByRole('menuitemradio', { name: 'Set up the webcam' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Start over' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Home' }))
     expect(screen.queryByRole('heading', { name: 'Set up the webcam' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'What do you want to do?' })).toBeNull()
   })

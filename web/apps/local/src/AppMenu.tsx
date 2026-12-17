@@ -1,5 +1,5 @@
 // The header's menu (experiments/2026-12-17-app-menu/DESIGN.md): every tool, the current one checked, then Help and
-// Start over. A WAI-ARIA menu button: arrow keys move, Escape closes and gives the focus back.
+// Home. A WAI-ARIA menu button: arrow keys move, Escape closes and gives the focus back.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Bars3Icon, CheckIcon } from '@heroicons/react/20/solid'
 import { TOOL_TITLES, type Tool } from './mode'
@@ -11,7 +11,7 @@ export function AppMenu(props: {
   current: Tool
   /** The menu can take the user elsewhere; false while the firmware is written. */
   canLeave: boolean
-  /** Start over can go back to the first screen; undefined where there is none. */
+  /** Home can go back to the first screen; undefined where there is none. */
   startOver?: boolean
   help: string
   onOpen: (tool: Tool) => void
@@ -150,7 +150,7 @@ export function AppMenu(props: {
               className={`${item} ${props.startOver ? '' : 'text-muted cursor-not-allowed'}`}
             >
               <span aria-hidden="true" className="w-4" />
-              Start over
+              Home
             </button>
           )}
         </div>

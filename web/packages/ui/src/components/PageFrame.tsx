@@ -2,16 +2,19 @@ import type { ReactNode } from 'react'
 
 export const REPO = 'https://github.com/cfu288/EPM2Mod'
 
-/** The header and the page's own content; `menu` sits at the header's left, `actions` at its right. */
+/** The header, the page's own content and its footer; `menu` sits at the header's left, `actions` at its right. */
 export function PageFrame({
   subtitle,
   menu,
   actions,
+  footer,
   children,
 }: {
   subtitle: string
   menu?: ReactNode
   actions?: ReactNode
+  /** Credits, under the page's content. */
+  footer?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -30,6 +33,9 @@ export function PageFrame({
         </div>
       </header>
       {children}
+      {footer && (
+        <footer className="border-rule text-muted mx-auto max-w-3xl border-t px-4 py-6 text-xs">{footer}</footer>
+      )}
     </div>
   )
 }

@@ -7,6 +7,7 @@ import {
   FIND_MENU,
   FlashDrawing,
   FlashSteps,
+  FLASH_CREDIT,
   MenuEditor,
   PageFrame,
   PRESET,
@@ -61,8 +62,12 @@ function useInterval(fn: () => void, ms: number | null) {
   }, [fn, ms])
 }
 
-/** A card in the list: its name, size and where it is mounted. */
-const cardLabel = (c: Card) => `${c.name || 'SD card'} · ${String(Math.round(c.size / 1e9))} GB · ${c.path}`
+/** A card in the list: its name and size, the folder too when another card has the same; a camera's card says so. */
+const cardLabel = (c: Card, cards: Card[]) => {
+  const short = (d: Card) => `${d.name || 'SD card'} · ${String(Math.round(d.size / 1e9))} GB`
+  const twin = cards.some((d) => d.path !== c.path && short(d) === short(c))
+  return `${c.camera ? 'Camera card: ' : ''}${short(c)}${twin ? ` · ${c.path}` : ''}`
+}
 const DEFAULT_CHOICES = choicesOf(presetSlots())
 
 /** What the user sees while the job runs, and the step of the job (`steps` of `epm2mod serve`) that ends each one. */
@@ -177,15 +182,10 @@ function StartStep(props: {
                   {props.card === '' && <option value="" disabled />}
                   {props.cards.map((c) => (
                     <option key={c.path} value={c.path}>
-                      {cardLabel(c)}
+                      {cardLabel(c, props.cards)}
                     </option>
                   ))}
                 </select>
-                {props.cards.length > 1 && (
-                  <p className="text-ink-soft">
-                    To identify your camera&apos;s SD card, remove it and see which entry disappears.
-                  </p>
-                )}
               </>
             ) : (
               <>
@@ -535,13 +535,15 @@ function InstallStep(props: {
               </div>
             </li>
           ) : (
-            <li key={step.id}>{step.text}</li>
+            <li key={step.id}>
+              {step.text}
+              {films && step.id === 'load-films' && ' If there is no Load Looks row, install EPM2Mod first.'}
+            </li>
           ),
         )}
       </ol>
       {job.slots.length > 0 && <ArtMenu title="The ART menu after Load Looks" slots={job.slots} />}
       <p className="text-ink-soft text-sm">
-        {films && 'If there is no Load Looks row, install EPM2Mod first. '}
         <a className="hover:text-ink underline" href={HELP}>
           Install guide
         </a>
@@ -929,6 +931,7 @@ export default function App() {
     <PageFrame
       subtitle={name}
       actions={mode.locked === 'busy' && <span className="text-ink-soft text-sm">Writing, please wait</span>}
+      footer={tool === 'firmware' && FLASH_CREDIT}
       menu={
         tool &&
         hasMenu(mode) && (

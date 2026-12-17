@@ -65,7 +65,7 @@ export const hasMenu = (s: ModeState) => isTool(s.mode) && s.locked !== 'closed'
 /** The menu can take the user elsewhere: nothing is being written. */
 export const canLeave = (s: ModeState) => hasMenu(s) && s.locked === ''
 
-/** Start over has a first screen to go back to. */
+/** Home has a first screen to go back to. */
 export const canStartOver = (s: ModeState) => canLeave(s) && s.webcamHere
 
 export function reduceMode(state: ModeState, action: ModeAction): ModeState {
