@@ -7,6 +7,8 @@ const engines = (process.env.E2E_BROWSERS ?? 'chromium').split(',') as (keyof ty
 export default defineConfig({
   testDir: './e2e',
   forbidOnly: !!process.env.CI,
+  // each test by name, so a CI log shows which tests ran and which were skipped
+  reporter: 'list',
   use: { baseURL: 'http://localhost:4319/EPM2Mod/' },
   projects: engines.map((name) => ({ name, use: { ...devices[ENGINES[name]] } })),
   webServer: { command: 'npx vite preview --port 4319 --strictPort', url: 'http://localhost:4319/EPM2Mod/' },

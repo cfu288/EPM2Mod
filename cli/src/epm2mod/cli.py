@@ -635,7 +635,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "lut",
             DEVELOPERS,
-            "Fit a .cube LUT as a film simulation, and choose the fitter's settings (convert, tune).",
+            "Fit a .cube LUT or a HaldCLUT .png as a film simulation, and choose the fitter's settings (convert, tune).",
             "nothing by itself: give an action",
             True,
             "",
@@ -645,13 +645,14 @@ COMMANDS: dict[str, Command] = {
         Command(
             "lut convert",
             DEVELOPERS,
-            "Fit a .cube LUT as a film simulation, as the website does, and score it.",
+            "Fit a .cube LUT or a HaldCLUT .png as a film simulation, as the website does, and score it.",
             "the fit file, the score of each color group against its limit, and the warnings the website shows",
             True,
             _DOWNLOAD,
             (
                 "epm2mod lut convert Look.cube",
                 "epm2mod lut convert Look.cube --json",
+                "epm2mod lut convert 'Kodak Portra 400 2.png'",
             ),
             {
                 "name": "the LUT's file name",
@@ -672,7 +673,7 @@ COMMANDS: dict[str, Command] = {
             },
             {
                 1: "a color group is over its limit or the website would show a note",
-                7: "the file is not a .cube LUT, or it expects linear or log input",
+                7: "the file is not a .cube LUT or a HaldCLUT, or it is made for log footage or a linear tone curve",
             },
         ),
         Command(
@@ -1343,7 +1344,9 @@ def _lut_convert(args: argparse.Namespace, ctx: Context) -> int:
     settings = lutfit.load_settings(ctx.checkout().location("lut_settings"))
     lut = Path(args.lut)
     out = Path(args.out) if args.out else Path(lut.with_suffix(".npz").name)
-    result = lutcmd.convert(lut, model, tables, settings, out)
+    result = lutcmd.convert(
+        lut, model, tables, settings, out, finished=args.finished_pictures
+    )
     if args.json:
         _document(args.command_name, True, **result.to_json())
     else:
@@ -2798,12 +2801,19 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         _add_eject(parser)
         _add_json(parser)
     elif command == "lut convert":
-        parser.add_argument("lut", metavar="LUT", help="a .cube LUT file")
+        parser.add_argument(
+            "lut", metavar="LUT", help="a .cube LUT file or a HaldCLUT .png file"
+        )
         parser.add_argument(
             "-o",
             "--out",
             metavar="FILE",
             help="the fit file to write; default: the LUT's name with .npz",
+        )
+        parser.add_argument(
+            "--finished-pictures",
+            action="store_true",
+            help="fit a LUT that was refused for its input: you know it is made for finished pictures",
         )
         _add_json(parser)
     elif command == "lut tune":

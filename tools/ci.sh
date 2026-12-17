@@ -46,7 +46,7 @@ if [ "$part" = all ] || [ "$part" = web ]; then
   quiet ../tools/node.sh npm run check
   # shellcheck disable=SC2086
   quiet ../tools/node.sh npx playwright install ${PLAYWRIGHT_INSTALL:-} chromium
-  quiet ../tools/node.sh npm run e2e
+  ../tools/node.sh npm run e2e  # shown: which tests ran and which were skipped
   cd ..
 fi
 [ "$part" = web ] && exit 0

@@ -7,8 +7,8 @@ requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
-# Needed only to regenerate the film-look patch specs from the fit files.
-looks = ["numpy>=1.24"]
+# Needed only to regenerate the film-look patch specs from the fit files, and by `epm2mod lut` (Pillow reads HaldCLUTs).
+looks = ["numpy>=1.24", "pillow>=10"]
 # Needed only by `epm2mod camera` (the camera's shell over USB): pyusb with a bundled libusb.
 usb = ["pyusb>=1.2", "libusb-package>=1.0"]
 # Needed only by `epm2mod camera webcam`: PyAV (libavcodec) decodes the camera's H.264 and encodes the JPEGs.
