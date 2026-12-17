@@ -29,6 +29,8 @@ interface Opts {
   /** What the camera check answers. */
   check?: object
   jobDone?: boolean
+  /** The connected camera runs a build with tethered shooting. */
+  tether?: boolean
 }
 
 /** The calls of `epm2mod serve`. */
@@ -38,13 +40,17 @@ async function fakeServer(page: Page, opts: Opts = {}) {
     check: { status: '', error: '', problem: '' } as object,
     device: opts.device,
     menubar: opts.menubar ?? 'off',
+    tether: opts.tether === true,
   }
   await page.route('/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/build') return route.fulfill({ json: { name: 'b', what: 'w', sha256: null } })
     if (path === '/api/cards') return route.fulfill({ json: [CARD] })
     if (path === '/api/job') return route.fulfill({ json: job.value })
-    if (path === '/api/tether') return route.fulfill({ json: { status: 'idle', folder: '', available: true } })
+    if (path === '/api/tether')
+      return route.fulfill({
+        json: { status: 'idle', folder: '', only: 'both', available: true, supported: now.tether },
+      })
     if (path === '/api/make') {
       const { firmware } = route.request().postDataJSON() as { firmware: string }
       job.value = { ...JOB, firmware, done: opts.jobDone === true, step: opts.jobDone === true ? 2 : 1 }
@@ -82,11 +88,11 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `test-results/modes/${name}.png`, fullPage: true })
 }
 
-/** C6 and C13: no app names anywhere, and the header fits the width. */
+/** C6, C13 and K14: no app names anywhere, and the header and an open menu fit the width. */
 async function common(page: Page) {
   await expect(page.locator('body')).not.toContainText(APPS)
   const fits = await page.evaluate<boolean>(
-    "document.querySelector('header').scrollWidth <= document.querySelector('header').clientWidth && document.documentElement.scrollWidth <= window.innerWidth",
+    "document.querySelector('header').scrollWidth <= document.querySelector('header').clientWidth && document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll('[role=menu]')].every((m) => m.getBoundingClientRect().right <= window.innerWidth)",
   )
   expect(fits).toBe(true)
 }
@@ -97,13 +103,13 @@ for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 })
     })
 
-    test('C1: the chooser, then firmware mode, and the switch both ways', async ({ page }) => {
+    test('C1 and K2 to K4: the chooser, then firmware mode, and the menu both ways', async ({ page }) => {
       await fakeServer(page, { device: 'off' })
       await page.goto('/#token=t0k3n')
       await expect(page.getByRole('heading', { name: 'What do you want to do?' })).toBeVisible()
       await expect(page).toHaveTitle('EPM2Mod')
       await expect(page.locator('main button')).toHaveCount(2)
-      await expect(page.getByRole('button', { name: /^Switch to/ })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0)
       await common(page)
       await shot(page, `${String(width)}-01-chooser`)
 
@@ -111,22 +117,32 @@ for (const width of [1280, 390]) {
       await expect(page.getByRole('heading', { name: 'Where to put the files' })).toBeFocused()
       await expect(page).toHaveTitle('EPM2Mod Firmware')
       await expect(page.locator('header')).toContainText('Firmware')
-      await expect(page.locator('main')).not.toContainText(/webcam/i)
+      await expect(page.locator('main')).not.toContainText(/webcam|tether/i)
       await common(page)
       await shot(page, `${String(width)}-04-firmware-start`)
 
       await page.getByRole('button', { name: 'Next' }).click()
       await expect(page.getByRole('heading', { name: 'Choose what to install' })).toBeVisible()
-      await page.getByRole('button', { name: 'Switch to Webcam' }).click()
+      await page.getByRole('button', { name: 'Menu' }).click()
+      await expect(page.getByRole('menuitemradio', { name: 'Install or update firmware' })).toBeFocused()
+      await common(page)
+      await shot(page, `${String(width)}-04b-menu-open`)
+      await page.getByRole('menuitemradio', { name: 'Set up the webcam' }).click()
       await expect(page.getByRole('heading', { name: 'Set up the webcam' })).toBeFocused()
       await expect(page).toHaveTitle('EPM2Mod Webcam')
       await expect(page.locator('body')).not.toContainText(/installer/i)
       await common(page)
 
       // C10: back to the installer's step the user left
-      await page.getByRole('button', { name: 'Switch to Firmware' }).click()
+      await page.getByRole('button', { name: 'Menu' }).click()
+      await page.getByRole('menuitemradio', { name: 'Install or update firmware' }).click()
       await expect(page.getByRole('heading', { name: 'Choose what to install' })).toBeVisible()
       await shot(page, `${String(width)}-05-firmware-step`)
+
+      // K6: Start over
+      await page.getByRole('button', { name: 'Menu' }).click()
+      await page.getByRole('menuitem', { name: 'Start over' }).click()
+      await expect(page.getByRole('heading', { name: 'What do you want to do?' })).toBeVisible()
     })
 
     test('A2 to A4: the webcam setup, step by step', async ({ page }) => {
@@ -185,14 +201,19 @@ for (const width of [1280, 390]) {
       await shot(page, `${String(width)}-03-chooser-removed`)
     })
 
-    test('C9: a firmware job locks the switch', async ({ page }) => {
+    test('K5: a firmware job keeps the user in the firmware tool', async ({ page }) => {
       await fakeServer(page, { device: 'off' })
       await page.goto('/#token=t0k3n')
       await page.getByRole('button', { name: /^Install or update firmware/ }).click()
       await page.getByRole('button', { name: 'Next' }).click()
       await page.getByRole('radio', { name: /Olympus original/ }).check()
       await page.getByRole('button', { name: 'Next' }).click()
-      await expect(page.getByRole('button', { name: 'Switch to Webcam' })).toBeDisabled()
+      await page.getByRole('button', { name: 'Menu' }).click()
+      await expect(page.getByRole('menuitemradio', { name: 'Set up the webcam' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      )
+      await expect(page.getByRole('menuitem', { name: 'Start over' })).toHaveAttribute('aria-disabled', 'true')
       await expect(page.getByText('Writing, please wait')).toBeVisible()
       await common(page)
       await shot(page, `${String(width)}-06-firmware-writing-locked`)
@@ -228,13 +249,41 @@ for (const width of [1280, 390]) {
       await expect(page.getByRole('heading', { name: 'Set up the webcam' })).toBeVisible()
     })
 
-    test('C11: no webcam here opens the installer at once, with no switch', async ({ page }) => {
+    test('C11: no webcam here opens the installer at once, with no Start over', async ({ page }) => {
       await fakeServer(page, { webcam: null })
       await page.goto('/#token=t0k3n')
       await expect(page.getByRole('heading', { name: 'Where to put the files' })).toBeVisible()
-      await expect(page.getByRole('button', { name: /^Switch to/ })).toHaveCount(0)
+      await page.getByRole('button', { name: 'Menu' }).click()
+      await expect(page.getByRole('menuitem', { name: 'Start over' })).toHaveCount(0)
+      await page.keyboard.press('Escape')
       await common(page)
       await shot(page, `${String(width)}-15-no-webcam-installer`)
+    })
+
+    test('K8 and K10: tethered shooting appears with a camera that has it, and stays while open', async ({ page }) => {
+      const now = await fakeServer(page, { device: 'off' })
+      await page.goto('/#token=t0k3n')
+      await expect(page.getByRole('heading', { name: 'What do you want to do?' })).toBeVisible()
+      await expect(page.locator('main button')).toHaveCount(2)
+      now.tether = true
+      await expect(page.locator('main button')).toHaveCount(3, { timeout: 5000 })
+      await common(page)
+      await shot(page, `${String(width)}-16-chooser-tether`)
+      await page.getByRole('button', { name: /^Tethered shooting/ }).click()
+      await expect(page.getByRole('heading', { name: 'Where should the photos go?' })).toBeFocused()
+      await expect(page).toHaveTitle('EPM2Mod Tethered shooting')
+      now.tether = false
+      await page.waitForTimeout(3500)
+      await page.getByRole('button', { name: 'Menu' }).click()
+      await expect(page.getByRole('menuitemradio', { name: 'Tethered shooting' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      )
+      await common(page)
+      await shot(page, `${String(width)}-17-tether-menu`)
+      await page.getByRole('menuitemradio', { name: 'Set up the webcam' }).click()
+      await page.getByRole('button', { name: 'Menu' }).click()
+      await expect(page.getByRole('menuitemradio', { name: 'Tethered shooting' })).toHaveCount(0)
     })
   })
 }

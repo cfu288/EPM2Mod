@@ -137,12 +137,14 @@ describe('the local app', () => {
     const made = server()
     const user = userEvent.setup()
     render(<App />)
-    // no webcam here (C11): the installer opens at once, with no switch
+    // no webcam here: the installer opens at once, with no chooser to start over to
     expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
     await waitFor(() => {
       expect(document.title).toBe('EPM2Mod Firmware')
     })
-    expect(screen.queryByRole('button', { name: /^Switch to/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(screen.queryByRole('menuitem', { name: 'Start over' })).toBeNull()
+    await user.keyboard('{Escape}')
     await waitFor(() => {
       expect(screen.getByRole('combobox', { name: 'Card' })).toHaveValue(CARD.path)
     })
@@ -363,5 +365,139 @@ describe('the local app', () => {
     const steps = screen.getByRole('list', { name: 'Install steps' })
     expect(steps).toHaveTextContent('Copy DCOLYMP and EPM2LOOK.BIN to the top of the SD card.')
     expect(steps).toHaveTextContent('MENU → SETUP → gears tab → J → Load Looks → Load → OK.')
+  })
+})
+
+/** The Mac app: the webcam can be set up here; `/api/tether` answers `supported` and a firmware job can hang. */
+function macServer(options: { writing?: boolean } = {}) {
+  server()
+  const inner = fetch as unknown as (path: string, init?: RequestInit) => Promise<Response>
+  const now = { supported: false }
+  const reply = (value: unknown) => Promise.resolve(new Response(JSON.stringify(value), { status: 200 }))
+  const writing = {
+    ...({} as Job),
+    job: 1,
+    firmware: 'original',
+    step: 1,
+    steps: 2,
+    done: false,
+    error: null,
+    card: CARD.path,
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((path: string, init?: RequestInit) => {
+      if (path === '/api/webcam') return reply({ status: 'idle', error: '' })
+      if (path === '/api/camera-device') return reply({ status: 'off', error: '', macos: 15, menubar: 'off' })
+      if (path === '/api/tether')
+        return reply({ status: 'idle', folder: '', only: 'both', available: true, supported: now.supported })
+      if (path === '/api/ping') return reply({ ok: true })
+      if (options.writing && (path === '/api/make' || path === '/api/job')) return reply(writing)
+      return inner(path, init)
+    }),
+  )
+  return now
+}
+
+const menuItems = () => screen.getAllByRole('menuitemradio')
+
+describe('the menu (experiments/2026-12-17-app-menu/DESIGN.md)', () => {
+  it('goes between the tools, keeps the installer step, and starts over (K1 to K4, K6)', async () => {
+    macServer()
+    const user = userEvent.setup()
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'What do you want to do?' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull()
+    expect(within(screen.getByRole('main')).getAllByRole('button')).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: /^Install or update firmware/ }))
+    await next(user)
+    expect(screen.getByRole('heading', { name: 'Choose what to install' })).toBeInTheDocument()
+
+    const menu = screen.getByRole('button', { name: 'Menu' })
+    expect(menu).toHaveAttribute('aria-haspopup', 'menu')
+    expect(screen.getByRole('banner').querySelector('button')).toBe(menu)
+    await user.click(menu)
+    expect(menuItems().map((item) => [item.textContent, item.getAttribute('aria-checked')])).toEqual([
+      ['Install or update firmware', 'true'],
+      ['Set up the webcam', 'false'],
+    ])
+    expect(screen.getByRole('menuitem', { name: 'Help' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('docs/user/install.md') as string,
+    )
+    await user.click(screen.getByRole('menuitemradio', { name: 'Set up the webcam' }))
+    expect(screen.queryByRole('menu')).toBeNull()
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Set up the webcam' })).toHaveFocus()
+    })
+    expect(document.title).toBe('EPM2Mod Webcam')
+    expect(screen.getByRole('banner')).toHaveTextContent('Webcam')
+
+    await user.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(screen.getByRole('menuitem', { name: 'Help' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('docs/guide/webcam.md') as string,
+    )
+    await user.click(screen.getByRole('menuitemradio', { name: 'Install or update firmware' }))
+    expect(screen.getByRole('heading', { name: 'Choose what to install' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Menu' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Start over' }))
+    expect(screen.getByRole('heading', { name: 'What do you want to do?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Install or update firmware/ }))
+    expect(screen.getByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
+  })
+
+  it('moves with the arrow keys and closes with Escape (K2)', async () => {
+    macServer()
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: /^Set up the webcam/ }))
+    await user.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(screen.getByRole('menuitemradio', { name: 'Set up the webcam' })).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: 'Help' })).toHaveFocus()
+    await user.keyboard('{ArrowUp}{ArrowUp}')
+    expect(screen.getByRole('menuitemradio', { name: 'Install or update firmware' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus()
+  })
+
+  it('lists tethered shooting once the camera has it (K8)', async () => {
+    const now = macServer()
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'What do you want to do?' })
+    expect(screen.queryByRole('button', { name: /^Tethered shooting/ })).toBeNull()
+    now.supported = true
+    await user.click(await screen.findByRole('button', { name: /^Tethered shooting/ }, { timeout: 4000 }))
+    expect(await screen.findByRole('heading', { name: 'Where should the photos go?' })).toBeInTheDocument()
+    expect(document.title).toBe('EPM2Mod Tethered shooting')
+    await user.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(menuItems().map((item) => item.textContent)).toEqual([
+      'Install or update firmware',
+      'Set up the webcam',
+      'Tethered shooting',
+    ])
+  })
+
+  it('keeps the user in the firmware tool while it writes (K5)', async () => {
+    macServer({ writing: true })
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: /^Install or update firmware/ }))
+    await next(user)
+    await user.click(screen.getByRole('radio', { name: /Olympus original/ }))
+    await next(user)
+    await user.click(screen.getByRole('button', { name: 'Menu' }))
+    const menu = screen.getByRole('menu')
+    expect(menu).toHaveTextContent('Writing, please wait')
+    expect(screen.getByRole('menuitemradio', { name: 'Set up the webcam' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('menuitem', { name: 'Start over' })).toHaveAttribute('aria-disabled', 'true')
+    await user.click(screen.getByRole('menuitemradio', { name: 'Set up the webcam' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Start over' }))
+    expect(screen.queryByRole('heading', { name: 'Set up the webcam' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'What do you want to do?' })).toBeNull()
   })
 })

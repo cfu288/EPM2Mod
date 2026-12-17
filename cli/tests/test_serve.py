@@ -366,7 +366,9 @@ class TetherTests(unittest.TestCase):
 
         self.folder = tempfile.TemporaryDirectory()
         self.camera = FakeCamera({"P1010001.JPG": b"old"})
-        app = serve.App(PATHS, static=Path(self.folder.name), open_camera=self.camera.link)
+        app = serve.App(
+            PATHS, static=Path(self.folder.name), open_camera=self.camera.link, on_usb=lambda: False
+        )
         self.server = Running(app)
         available = mock.patch.object(serve, "TETHER_AVAILABLE", True)
         available.start()
@@ -408,6 +410,14 @@ class TetherTests(unittest.TestCase):
         with mock.patch.object(serve.subprocess, "Popen") as popen:
             self.assertEqual(self.server.request("POST", "/api/tether/open")[0], 200)
         self.assertEqual(popen.call_args.args[0], ["open", str(target)])
+
+    def test_supported_while_a_run_goes(self) -> None:
+        """K12: a run proves the build, with no camera on the bus."""
+        self.assertFalse(self.state()["supported"])
+        target = Path(self.folder.name) / "Capture"
+        self.server.request("POST", "/api/tether/start", {"folder": str(target)})
+        self.until("status", "connected")
+        self.assertTrue(self.state()["supported"])
 
     def test_only_on_macos(self) -> None:
         with mock.patch.object(serve, "TETHER_AVAILABLE", False):
@@ -592,3 +602,86 @@ class EndToEndTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LabelLink:
+    """A link that answers the build label's peek with ``label``; ``None`` for a firmware without peek."""
+
+    def __init__(self, label: str | None, opened: list[str]) -> None:
+        self.label, self.closed = label, False
+        opened.append("open")
+
+    def peek(self, address: int, length: int) -> bytes:
+        from epm2mod.camlink import StartError
+
+        if self.label is None:
+            raise StartError("no peek")
+        return self.label.encode("utf-16-le")[:length].ljust(length, b"\0")
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class TetherSupportedTests(unittest.TestCase):
+    """K12: ``supported`` of ``GET /api/tether``: the connected camera's build has tethering."""
+
+    def app(self, label: str | None, on_usb: list[bool]) -> tuple[serve.App, list[str]]:
+        opened: list[str] = []
+        app = serve.App(
+            PATHS,
+            static=Path(tempfile.gettempdir()),
+            open_camera=lambda: LabelLink(label, opened),
+            on_usb=lambda: on_usb[0],
+        )
+        available = mock.patch.object(serve, "TETHER_AVAILABLE", True)
+        available.start()
+        self.addCleanup(available.stop)
+        return app, opened
+
+    def settled(self, app: serve.App) -> bool:
+        first = app.tether_supported()
+        for _ in range(500):
+            if not app.reading:
+                break
+            time.sleep(0.01)
+        return app.tether_supported() or first
+
+    def test_a_webcam_build_tethers_and_is_read_once_per_plug_in(self) -> None:
+        from epm2mod import cammovie
+
+        usb = [True]
+        app, opened = self.app(cammovie.WEBCAM_LABEL, usb)
+        self.assertTrue(self.settled(app))
+        self.assertTrue(app.tether_supported())
+        self.assertEqual(opened, ["open"])
+        usb[0] = False
+        self.assertFalse(app.tether_supported())
+        usb[0] = True
+        self.assertTrue(self.settled(app))
+        self.assertEqual(opened, ["open", "open"])
+
+    def test_other_builds_and_no_camera_do_not(self) -> None:
+        for label in ("2026.11.20", "", None):
+            with self.subTest(label=label):
+                app, _ = self.app(label, [True])
+                self.assertFalse(self.settled(app))
+        app, opened = self.app("2027.02.15", [False])
+        self.assertFalse(app.tether_supported())
+        self.assertEqual(opened, [])
+
+    def test_no_read_while_the_webcam_checks(self) -> None:
+        from epm2mod import cammovie
+
+        app, opened = self.app(cammovie.WEBCAM_LABEL, [True])
+        app.webcam = mock.Mock(thread=None, checked={"status": "checking"})
+        self.assertFalse(app.tether_supported())
+        self.assertEqual(opened, [])
+        app.webcam = mock.Mock(thread=mock.Mock(is_alive=lambda: True))
+        self.assertTrue(app.tether_supported())
+        self.assertEqual(opened, [])
+
+    def test_not_offered_off_macos(self) -> None:
+        app, opened = self.app("2027.02.15", [True])
+        with mock.patch.object(serve, "TETHER_AVAILABLE", False):
+            self.assertFalse(app.tether_supported())
+        self.assertEqual(opened, [])
