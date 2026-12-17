@@ -1015,11 +1015,7 @@ function Chooser({
               'Use your camera as a webcam over its USB cable in video apps. Requires EPM2Mod firmware on the camera.',
             )
           )}
-          {offered.includes('tether') &&
-            card(
-              'tether',
-              'Each photo you take with the connected camera goes straight into a folder on this computer.',
-            )}
+          {offered.includes('tether') && card('tether', 'Copy each photo to a folder on your Mac as you shoot.')}
           <p className="text-ink-soft text-sm">
             Help:{' '}
             {offered.map((tool, i) => (

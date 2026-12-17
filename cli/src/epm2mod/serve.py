@@ -692,14 +692,16 @@ class Handler(BaseHTTPRequestHandler):
             self._camera_device()
             return
         tether = self.app.tether
-        if path in ("/api/tether/shoot", "/api/tether/stop"):
+        if path == "/api/tether/stop":
+            if tether is not None and tether.status in camtether.RUNNING:
+                tether.stop()
+            self._json(HTTPStatus.OK, self.app.tether_state())
+            return
+        if path == "/api/tether/shoot":
             if tether is None or tether.status not in camtether.RUNNING:
                 self._json(HTTPStatus.CONFLICT, {"error": "tethering is not running"})
                 return
-            if path.endswith("shoot"):
-                tether.shoot()
-            else:
-                tether.stop()
+            tether.shoot()
             self._json(HTTPStatus.OK, tether.state())
             return
         if path == "/api/tether/open":

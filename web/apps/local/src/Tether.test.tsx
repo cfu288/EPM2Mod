@@ -67,14 +67,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const folder = () => screen.getByLabelText('Folder for the photos')
+const folder = () => screen.getByLabelText('Destination folder')
 
 /** Open Tethered shooting from the header's menu (no webcam here: the app opens on the installer). */
 async function openTether(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('heading', { name: 'Where to put the files' })
   await user.click(screen.getByRole('button', { name: 'Menu' }))
   await user.click(await screen.findByRole('menuitemradio', { name: 'Tethered shooting' }))
-  await screen.findByLabelText('Folder for the photos')
+  await screen.findByLabelText('Destination folder')
 }
 
 describe('the tether page', () => {
@@ -86,8 +86,8 @@ describe('the tether page', () => {
     expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled()
     // no app names in the app: the setup gives the same advice for every editor
     expect(document.body.textContent).not.toMatch(/Capture One|Lightroom|Darktable|RawTherapee/)
-    expect(screen.getByLabelText('Folder for the photos')).toHaveAccessibleDescription(
-      'To see each photo in your editor as it arrives, choose the folder your editor watches.',
+    expect(screen.getByLabelText('Destination folder')).toHaveAccessibleDescription(
+      'Pick a folder your photo editor watches to review each shot as it arrives.',
     )
     await user.click(await screen.findByRole('button', { name: 'Choose…' }))
     await user.click(screen.getByRole('radio', { name: 'JPEG only' }))
@@ -98,23 +98,23 @@ describe('the tether page', () => {
     expect(screen.getByRole('button', { name: 'Take a photo' })).toBeDisabled()
     await waitFor(
       () => {
-        expect(screen.getByRole('status')).toHaveTextContent('Connected to the camera.')
+        expect(screen.getByRole('status')).toHaveTextContent('Connected.')
       },
       { timeout: 3000 },
     )
     await user.click(screen.getByRole('button', { name: 'Take a photo' }))
-    expect(screen.getByText('1 photo received (2 files), the last one P1010001')).toBeInTheDocument()
+    expect(screen.getByText('1 photo received (2 files) (latest: P1010001)')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Stop tethering' }))
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Stopped. The photos received are in the folder. You can unplug the camera.',
+      'Stopped. Your photos are in the folder and you can unplug the camera.',
     )
-    await user.click(screen.getByRole('button', { name: 'Change folder or settings' }))
+    await user.click(screen.getByRole('button', { name: 'Change settings' }))
     expect(folder()).toHaveValue('/path/to/Session/Capture')
     expect(folder()).toHaveAttribute('readonly')
     expect(screen.getByRole('radio', { name: 'JPEG only' })).toBeChecked()
   })
 
-  it('warns when the camera saves only a type that Files to keep leaves out', async () => {
+  it('warns when the camera saves only a type that Files to copy leaves out', async () => {
     server({ saves: 'jpeg', choose: '/path/to/Session/Capture' })
     const user = userEvent.setup()
     render(<App />)
@@ -123,9 +123,9 @@ describe('the tether page', () => {
     await user.click(screen.getByRole('radio', { name: 'RAW only' }))
     await user.click(screen.getByRole('button', { name: 'Start' }))
     expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
-      'The camera saves JPEG only, and you keep RAW only.',
+      'The camera is set to JPEG only, so no RAW files will be copied.',
     )
-    expect(screen.getByRole('status')).toHaveTextContent('nothing will reach the folder')
+    expect(screen.getByRole('status')).toHaveTextContent('no files match your filter')
     expect(screen.getByRole('button', { name: 'Take a photo' })).toBeDisabled()
   })
 
@@ -146,7 +146,7 @@ describe('the tether page', () => {
     render(<App />)
     await openTether(user)
     await user.click(screen.getByRole('button', { name: 'Choose…' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('the folder dialog is on macOS only')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The folder dialog is on macOS only.')
   })
 
   it('is not offered while the camera has no tethering, and the firmware steps do not name it (K8, K11)', async () => {

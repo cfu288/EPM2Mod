@@ -54,7 +54,9 @@ export function reduce(state: State, action: Action): State {
     case 'started':
       return { ...state, phase: 'running', run: action.run, problem: null }
     case 'polled':
-      return state.phase === 'running' ? { ...state, run: action.run } : state
+      return state.phase === 'running'
+        ? { ...state, run: action.run, problem: action.run.status === 'stopped' ? null : state.problem }
+        : state
     case 'problem':
       return { ...state, problem: action.problem }
     case 'settings':
