@@ -76,7 +76,8 @@ jobs:
           echo "$answer"
           echo "$answer" | grep -qx done
           grep -qx "POST quit token=true" "$d/calls"
-          /usr/bin/python3 -c 'import socket; socket.socket().bind(("127.0.0.1", 8484)); print("8484 is free")'
+          # SO_REUSEADDR: the H.264 step's closed connections may still wait on the port; a listener still fails
+          /usr/bin/python3 -c 'import socket as s; k = s.socket(); k.setsockopt(s.SOL_SOCKET, s.SO_REUSEADDR, 1); k.bind(("127.0.0.1", 8484)); k.listen(); print("8484 is free")'
       # Screen captures of the menu in its states, for the design review (not a check: a runner may refuse them). The
       # live states read a stream in the webcam's format for the preview.
       - name: Capture the menu bar app's menu
