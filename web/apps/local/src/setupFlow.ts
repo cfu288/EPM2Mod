@@ -1,18 +1,33 @@
 // The webcam setup's state, as one reducer: the page renders it and sends actions; the server calls stay in the
 // component. Three steps: check the camera, allow it in macOS, turn on the menu bar app
-// (experiments/2026-12-16-menubar/DESIGN.md). The webcam itself runs from the menu bar app.
+// (experiments/2026-12-16-menubar/DESIGN.md). The webcam itself runs from the menu bar app. Each step follows the
+// live state: the camera on the bus, the camera's build in macOS, the menu bar app running.
 
 /** The switch of the camera "EPM2Mod E-PM2" for video apps (`camdevice.Device`, cli/src/epm2mod). */
-export type DeviceStatus = 'unavailable' | 'move' | 'off' | 'turning-on' | 'waiting' | 'on' | 'turning-off' | 'error'
+export type DeviceStatus =
+  | 'unavailable'
+  | 'move'
+  | 'off'
+  | 'turning-on'
+  | 'waiting'
+  | 'on'
+  | 'update'
+  | 'updating'
+  | 'restart'
+  | 'turning-off'
+  | 'error'
 
-/** The menu bar app: `approval` when the user turned it off under Login Items. */
-export type MenubarStatus = 'unavailable' | 'off' | 'on' | 'approval' | 'turning-on' | 'error'
+/** The menu bar app: `on` running, `stopped` a login item that is not running, `approval` when the user turned it off
+ * under Login Items. */
+export type MenubarStatus = 'unavailable' | 'off' | 'on' | 'stopped' | 'approval' | 'turning-on' | 'error'
 
 export interface DeviceState {
   status: DeviceStatus
   error: string
   /** The macOS major version: where System Settings asks for the approval. */
   macos: number
+  /** macOS runs the camera of another copy of EPM2Mod. */
+  update?: boolean
   /** The page has sent a press that the server's answers do not show yet. */
   pending?: boolean
 }
@@ -34,12 +49,16 @@ export interface SetupState {
   menubarError: string
   /** The user closed this copy of the app to open the one in Applications (`move`) or a new download (`replace`). */
   closed: '' | 'move' | 'replace'
+  /** The camera is on the bus in USB mode MTP (`GET /api/webcam`'s `camera`). */
+  camera: boolean
+  /** The user has pressed a step's button in this setup: until then, steps found done are named as done. */
+  pressed: boolean
 }
 
 export type SetupAction =
-  | { type: 'server'; check: Check; firmware?: SetupState['firmware'] }
-  | { type: 'check' }
-  | { type: 'device'; status: DeviceStatus; error: string; macos: number; menubar?: MenubarStatus }
+  | { type: 'server'; check: Check; firmware?: SetupState['firmware']; camera?: boolean }
+  | { type: 'check'; auto?: boolean }
+  | { type: 'device'; status: DeviceStatus; error: string; macos: number; menubar?: MenubarStatus; update?: boolean }
   | { type: 'deviceTurn' }
   | { type: 'deviceFailed'; error: string }
   | { type: 'menubarTurn' }
@@ -53,18 +72,51 @@ export const initialSetup: SetupState = {
   menubar: 'unavailable',
   menubarError: '',
   closed: '',
+  camera: false,
+  pressed: false,
 }
 
 /** The webcam is set up on this Mac: the camera is allowed and the menu bar app is on. */
 export const setUp = (s: Pick<SetupState, 'device' | 'menubar'>) => s.device.status === 'on' && s.menubar === 'on'
+
+const RESTART = 'Restart your Mac to finish adding the EPM2Mod E-PM2 camera, then reopen EPM2Mod.'
+
+/** The webcam was set up on this Mac (the menu bar app is a login item and the camera is in macOS), whatever needs
+ * doing now: the first screen shows it set up, with what is left. */
+export const installed = (d: { status: DeviceStatus; menubar?: MenubarStatus }) =>
+  ['on', 'stopped'].includes(d.menubar ?? 'off') &&
+  ['on', 'update', 'updating', 'restart', 'turning-on', 'waiting', 'error'].includes(d.status)
+
+/** What the set-up webcam's card says about the latest state, and the button that fixes it; no button when all is
+ * well or the fix runs by itself. */
+export function webcamCardState(device: {
+  status: DeviceStatus
+  error: string
+  menubar?: MenubarStatus
+  update?: boolean
+}): { line: string; action?: 'on' | 'menubar-on' | 'setup' } {
+  if (device.status === 'restart') return { line: RESTART }
+  if (device.status === 'updating') return { line: 'Updating the EPM2Mod E-PM2 camera to this copy of EPM2Mod…' }
+  if (device.status === 'update')
+    return { line: 'This Mac still uses the camera from an earlier copy of EPM2Mod.', action: 'on' }
+  if (device.status === 'error') return { line: deviceProblem(device.error, device.update), action: 'on' }
+  if (device.status === 'turning-on' || device.status === 'waiting')
+    return { line: 'Allow the EPM2Mod E-PM2 camera on your Mac to continue.', action: 'setup' }
+  if (device.menubar === 'stopped') return { line: 'The menu bar app is not running.', action: 'menubar-on' }
+  return {
+    line: 'Control the webcam from the video camera icon in the menu bar, and select EPM2Mod E-PM2 in any video app.',
+  }
+}
 
 /** macOS refused this copy of the app (code signature or validation): only a new copy helps. */
 export const needsNewCopy = (s: SetupState) =>
   s.device.status === 'error' && /OSSystemExtensionError (8|9)\b/.test(s.device.error)
 
 /** A refusal from macOS in plain words, with what to do. The codes are those of `OSSystemExtensionError`. */
-export function deviceProblem(error: string): string {
+export function deviceProblem(error: string, update = false): string {
   const code = /OSSystemExtensionError (\d+)/.exec(error)?.[1]
+  if (update && (code === '3' || code === '4'))
+    return 'This Mac still uses the camera from an earlier copy of EPM2Mod. Select Try again to update it.'
   switch (code) {
     case undefined:
       return `${plain(error.replace(/^failed:\s*/i, ''))} Select Try again.`
@@ -97,9 +149,13 @@ export type Screen =
   | 'move'
   | 'new-copy'
   | 'approve'
+  | 'update'
+  | 'updating'
+  | 'restart'
   | 'ext-problem'
   | 'allow'
   | 'menubar'
+  | 'menubar-stopped'
   | 'menubar-approval'
   | 'menubar-problem'
   | 'done'
@@ -117,9 +173,11 @@ export function screen(s: SetupState): Screen {
   if (s.device.status === 'move') return 'move'
   if (needsNewCopy(s)) return 'new-copy'
   if (['turning-on', 'waiting'].includes(s.device.status)) return 'approve'
+  if (['update', 'updating', 'restart'].includes(s.device.status)) return s.device.status as Screen
   if (s.device.status === 'error') return 'ext-problem'
   if (s.device.status !== 'on') return 'allow'
   // step 3: the menu bar app
+  if (s.menubar === 'stopped') return 'menubar-stopped'
   if (s.menubar === 'approval') return 'menubar-approval'
   if (s.menubar === 'error') return 'menubar-problem'
   return 'menubar'
@@ -128,9 +186,23 @@ export function screen(s: SetupState): Screen {
 /** The step a screen belongs to, 1 to 3; 0 for none. */
 export function step(view: Screen): number {
   if (['connect', 'checking', 'firmware', 'check-problem'].includes(view)) return 1
-  if (['move', 'new-copy', 'approve', 'ext-problem', 'allow'].includes(view)) return 2
-  if (['menubar', 'menubar-approval', 'menubar-problem'].includes(view)) return 3
+  if (['move', 'new-copy', 'approve', 'update', 'updating', 'restart', 'ext-problem', 'allow'].includes(view)) return 2
+  if (['menubar', 'menubar-stopped', 'menubar-approval', 'menubar-problem'].includes(view)) return 3
   return 0
+}
+
+/** The page checks the camera by itself: the camera has come onto the bus and no check has run since. */
+export const autoCheck = (s: SetupState) => screen(s) === 'connect' && s.camera
+
+/** The setup opened on a later step: the steps found done, named so the user knows why the list starts there. */
+export function resumed(s: SetupState): string {
+  if (s.pressed) return ''
+  const now = step(screen(s))
+  return now === 2
+    ? 'Step 1 is complete: the camera is connected and has the webcam firmware.'
+    : now === 3
+      ? 'Steps 1 and 2 are already complete on this Mac.'
+      : ''
 }
 
 /** The one line that says what is happening and what to do. */
@@ -158,12 +230,20 @@ export function line(s: SetupState): string {
       return 'Your Mac did not accept this copy of EPM2Mod. Get a new copy.'
     case 'approve':
       return 'Allow the camera EPM2Mod E-PM2 on your Mac.'
+    case 'update':
+      return 'This Mac still uses the camera from an earlier copy of EPM2Mod. Update it to this copy.'
+    case 'updating':
+      return 'Updating the EPM2Mod E-PM2 camera…'
+    case 'restart':
+      return RESTART
     case 'ext-problem':
-      return deviceProblem(s.device.error)
+      return deviceProblem(s.device.error, s.device.update)
     case 'allow':
       return 'Allow the camera EPM2Mod E-PM2 for your video apps. Your Mac asks for your approval once.'
     case 'menubar':
       return 'The webcam runs from the menu bar, so you can use it without opening EPM2Mod.'
+    case 'menubar-stopped':
+      return 'The menu bar app is enabled but not running. Start it to use the webcam.'
     case 'menubar-approval':
       return 'EPM2Mod Webcam is disabled in System Settings.'
     case 'menubar-problem':
@@ -197,27 +277,45 @@ export function reduceSetup(state: SetupState, action: SetupAction): SetupState 
   switch (action.type) {
     case 'server':
       // a press the server has not seen yet stays "checking" until the server says otherwise
-      if (state.check.status === 'checking' && action.check.status === '') return state
-      return { ...state, check: action.check, firmware: action.firmware ?? state.firmware }
+      if (state.check.status === 'checking' && action.check.status === '')
+        return { ...state, camera: action.camera ?? state.camera }
+      return {
+        ...state,
+        check: action.check,
+        firmware: action.firmware ?? state.firmware,
+        camera: action.camera ?? state.camera,
+      }
     case 'check':
       return state.check.status === 'checking'
         ? state
-        : { ...state, check: { status: 'checking', error: '', problem: '' } }
+        : {
+            ...state,
+            check: { status: 'checking', error: '', problem: '' },
+            pressed: state.pressed || !action.auto,
+          }
     case 'device': {
       const menubar =
-        state.menubar === 'turning-on' && action.menubar === 'off' ? state.menubar : (action.menubar ?? state.menubar)
+        state.menubar === 'turning-on' && ['off', 'stopped'].includes(action.menubar ?? '')
+          ? state.menubar
+          : (action.menubar ?? state.menubar)
       // a press the server has not seen yet stays as pressed until the server answers with the request going
-      if (state.device.pending && action.status === 'off')
+      if (state.device.pending && ['off', 'update'].includes(action.status))
         return { ...state, menubar, device: { ...state.device, macos: action.macos } }
-      return { ...state, menubar, device: { status: action.status, error: action.error, macos: action.macos } }
+      return {
+        ...state,
+        menubar,
+        device: { status: action.status, error: action.error, macos: action.macos, update: action.update },
+      }
     }
-    case 'deviceTurn':
-      if (!['off', 'error', 'waiting'].includes(state.device.status)) return state
-      return { ...state, device: { ...state.device, status: 'turning-on', error: '', pending: true } }
+    case 'deviceTurn': {
+      if (!['off', 'error', 'waiting', 'update'].includes(state.device.status)) return state
+      const status = state.device.status === 'update' || state.device.update ? 'updating' : 'turning-on'
+      return { ...state, pressed: true, device: { ...state.device, status, error: '', pending: true } }
+    }
     case 'deviceFailed':
       return { ...state, device: { ...state.device, status: 'error', error: action.error, pending: false } }
     case 'menubarTurn':
-      return { ...state, menubar: 'turning-on', menubarError: '' }
+      return { ...state, pressed: true, menubar: 'turning-on', menubarError: '' }
     case 'menubarFailed':
       return { ...state, menubar: 'error', menubarError: action.error }
     case 'closed':

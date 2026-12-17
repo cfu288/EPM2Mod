@@ -46,6 +46,8 @@ export interface WebcamServer {
   check?: import('./setupFlow').Check
   /** The firmware date the webcam needs, and whether this installer writes it. */
   firmware?: { need: string; installer: boolean }
+  /** An E-PM2 in USB mode MTP is on the bus (the Mac app). */
+  camera?: boolean
 }
 
 export interface Job {
@@ -77,6 +79,8 @@ export interface TetherState {
   available?: boolean
   /** The connected camera runs a build with tethered shooting, or a run goes (`App.tether_supported`). */
   supported?: boolean
+  /** The connected camera's build label: null no camera or not read yet, '' none (Olympus's firmware). */
+  label?: string | null
   status: 'idle' | 'waiting' | 'connected' | 'reconnecting' | 'stopped' | 'failed'
   folder: string
   only: Keep
@@ -105,6 +109,8 @@ export interface DeviceServer {
   error: string
   macos: number
   menubar?: import('./setupFlow').MenubarStatus
+  /** macOS runs the camera of another copy of EPM2Mod. */
+  update?: boolean
 }
 
 const token = () => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''

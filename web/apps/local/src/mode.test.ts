@@ -17,7 +17,7 @@ describe('the app mode (K13)', () => {
     const s = run({ type: 'probe', webcamHere: false, suggest: 'set-up' })
     expect(s.mode).toBe('firmware')
     expect(s.suggest).toBe('')
-    expect(tools(s)).toEqual(['firmware'])
+    expect(tools(s)).toEqual(['firmware', 'looks'])
     expect(hasMenu(s)).toBe(true)
     expect(canStartOver(s)).toBe(false)
     expect(reduceMode(s, { type: 'startOver' })).toBe(s)
@@ -46,9 +46,9 @@ describe('the app mode (K13)', () => {
   })
 
   it('lists tethered shooting only while the camera has it (K8)', () => {
-    expect(tools(run(here))).toEqual(['firmware', 'webcam'])
-    expect(tools(run(here, tether))).toEqual(['firmware', 'webcam', 'tether'])
-    expect(tools(run(here, tether, { type: 'tether', here: false }))).toEqual(['firmware', 'webcam'])
+    expect(tools(run(here))).toEqual(['firmware', 'looks', 'webcam'])
+    expect(tools(run(here, tether))).toEqual(['firmware', 'looks', 'webcam', 'tether'])
+    expect(tools(run(here, tether, { type: 'tether', here: false }))).toEqual(['firmware', 'looks', 'webcam'])
     const s = run(here, tether)
     expect(reduceMode(s, tether)).toBe(s)
   })
@@ -64,8 +64,8 @@ describe('the app mode (K13)', () => {
   })
 
   it('opens every listed tool from every tool (K3)', () => {
-    for (const from of ['firmware', 'webcam', 'tether'] as const)
-      for (const to of ['firmware', 'webcam', 'tether'] as const) {
+    for (const from of ['firmware', 'looks', 'webcam', 'tether'] as const)
+      for (const to of ['firmware', 'looks', 'webcam', 'tether'] as const) {
         const s = run(here, tether, { type: 'choose', mode: from })
         const next = reduceMode(s, { type: 'open', mode: to })
         expect(next.mode).toBe(to)
@@ -86,7 +86,7 @@ describe('the app mode (K13)', () => {
   })
 
   it('starts over from every tool (K6)', () => {
-    for (const from of ['firmware', 'webcam', 'tether'] as const) {
+    for (const from of ['firmware', 'looks', 'webcam', 'tether'] as const) {
       const s = run(here, tether, { type: 'choose', mode: from }, { type: 'startOver' })
       expect(s.mode).toBe('chooser')
       expect(s.fromWebcam).toBe(false)

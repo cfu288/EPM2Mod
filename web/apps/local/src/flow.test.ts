@@ -73,7 +73,7 @@ describe('the installer flow', () => {
     expect(reduce(failed, { type: 'go', step: 'films' }).step).toBe('films')
   })
 
-  it('shows the camera steps when the job ends, and Start over keeps the choices', () => {
+  it('shows the camera steps when the job ends, and Home keeps the choices', () => {
     const building = reduce({ ...atFilms, customizing: true }, { type: 'make', custom: true })
     const done = reduce(building, { type: 'job', job: job({ done: true }) })
     expect(done.step).toBe('install')

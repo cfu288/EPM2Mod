@@ -12,6 +12,8 @@ interface Fake {
   device: string
   menubar: string
   quits: number
+  /** An E-PM2 in MTP is on the bus; the server clears its check when it leaves (serve.App.webcam_state). */
+  camera?: boolean
 }
 
 /** A fake `epm2mod serve` on a Mac: the camera check answers `answer`, the switch goes through the approval. */
@@ -54,7 +56,9 @@ function server(opts: { device?: string; menubar?: string; answer?: Fake['check'
       }
       if (path === '/api/webcam') {
         if (body?.action === 'check') fake.check = opts.answer ?? { status: 'ok', error: '', problem: '' }
+        if (fake.camera === false && fake.check.status === 'ok') fake.check = { status: '', error: '', problem: '' }
         return reply({
+          camera: fake.camera,
           status: 'idle',
           error: '',
           check: fake.check,
@@ -62,7 +66,7 @@ function server(opts: { device?: string; menubar?: string; answer?: Fake['check'
         })
       }
       if (path === '/api/camera-device') {
-        if (body?.action === 'on') fake.device = 'waiting'
+        if (body?.action === 'on') fake.device = fake.device === 'update' ? 'on' : 'waiting'
         if (body?.action === 'menubar-on') fake.menubar = 'on'
         if (body?.action === 'remove') [fake.device, fake.menubar] = ['off', 'off']
         return reply({ status: fake.device, error: '', macos: 15, menubar: fake.menubar })
@@ -223,4 +227,50 @@ it('offers no webcam where the camera cannot be used', async () => {
   render(<App />)
   expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /webcam/ })).toBeNull()
+})
+
+it('the camera leaves mid-setup: step 1 comes back; it comes back: checked by itself, and the setup moves on', async () => {
+  const fake = server()
+  fake.camera = true
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: /^Set up the webcam/ }))
+  // connected: the page checks the camera without a press
+  expect(await screen.findByRole('button', { name: 'Allow the camera' }, { timeout: 3000 })).toBeVisible()
+  expect(screen.getByText('Step 1 is complete: the camera is connected and has the webcam firmware.')).toBeVisible()
+  fake.camera = false
+  expect(await screen.findByRole('button', { name: 'Check the camera' }, { timeout: 3000 })).toBeVisible()
+  expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('1. Connect the camera')
+  fake.camera = true
+  expect(await screen.findByRole('button', { name: 'Allow the camera' }, { timeout: 3000 })).toBeVisible()
+})
+
+it('a set-up webcam whose menu bar app stopped: the card and the menu offer to start it', async () => {
+  const fake = server({ device: 'on', menubar: 'stopped' })
+  const user = userEvent.setup()
+  render(<App />)
+  expect(await screen.findByText('The menu bar app is not running.')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Start the menu bar app' }))
+  expect(await screen.findByText(/icon in the menu bar/, {}, { timeout: 3000 })).toBeVisible()
+  expect(fake.sent).toEqual([{ path: '/api/camera-device', action: 'menubar-on' }])
+})
+
+it('the ☰ menu offers Start the menu bar app while it is not running', async () => {
+  server({ device: 'on', menubar: 'stopped' })
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: /^Install or update firmware/ }))
+  await user.click(screen.getByRole('button', { name: 'Menu' }))
+  expect(screen.getByRole('menuitem', { name: 'Start the menu bar app' })).toBeVisible()
+})
+
+it("an earlier build's camera: the card says so and Update the camera replaces it", async () => {
+  const fake = server({ device: 'update', menubar: 'on' })
+  const user = userEvent.setup()
+  render(<App />)
+  expect(await screen.findByText('This Mac still uses the camera from an earlier copy of EPM2Mod.')).toBeVisible()
+  expect(screen.queryByText(/did not find the camera/)).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Update the webcam' }))
+  expect(await screen.findByText(/icon in the menu bar/, {}, { timeout: 3000 })).toBeVisible()
+  expect(fake.sent).toEqual([{ path: '/api/camera-device', action: 'on' }])
 })
