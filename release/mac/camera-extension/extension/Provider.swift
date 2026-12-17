@@ -29,9 +29,7 @@ final class DeviceSource: NSObject, CMIOExtensionDeviceSource {
         // A fixed ID, so apps keep the camera selected across restarts.
         let id = UUID(uuidString: "272dc3ab-4739-4985-a290-23611529ae80")!
         device = CMIOExtensionDevice(localizedName: localizedName, deviceID: id, legacyDeviceID: nil, source: self)
-        CMVideoFormatDescriptionCreate(
-            allocator: kCFAllocatorDefault, codecType: kCVPixelFormatType_32BGRA, width: width, height: height,
-            extensions: nil, formatDescriptionOut: &videoFormat)
+        videoFormat = makeStreamFormat(width: width, height: height)
         let duration = CMTime(value: 1, timescale: frameRate)
         let format = CMIOExtensionStreamFormat(
             formatDescription: videoFormat, maxFrameDuration: duration, minFrameDuration: duration,
@@ -82,13 +80,8 @@ final class DeviceSource: NSObject, CMIOExtensionDeviceSource {
 
     private func send(_ buffer: CVPixelBuffer, _ arrived: CMTime) {
         guard clients > 0 else { return }
-        var timing = CMSampleTimingInfo(
-            duration: CMTime(value: 1, timescale: frameRate), presentationTimeStamp: arrived, decodeTimeStamp: .invalid)
-        var sample: CMSampleBuffer?
-        let status = CMSampleBufferCreateForImageBuffer(
-            allocator: kCFAllocatorDefault, imageBuffer: buffer, dataReady: true, makeDataReadyCallback: nil,
-            refcon: nil, formatDescription: videoFormat, sampleTiming: &timing, sampleBufferOut: &sample)
-        guard status == noErr, let sample else {
+        let (made, status) = makeSample(buffer, format: videoFormat, arrived: arrived, frameRate: frameRate)
+        guard let sample = made else {
             say("cannot make a sample buffer (\(status))")
             return
         }
