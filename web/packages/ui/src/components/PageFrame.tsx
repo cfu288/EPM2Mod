@@ -17,13 +17,16 @@ export function PageFrame({
   return (
     <div className="min-h-full">
       <header className="border-rule border-b bg-white">
-        <div className="mx-auto flex min-h-14 max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:px-6 lg:px-8">
+        <div className="mx-auto flex min-h-14 max-w-7xl items-center gap-x-4 px-4 py-2 sm:px-6 lg:px-8">
           {menu}
-          <a href={REPO} className="font-display text-xl font-extrabold tracking-tight">
-            EPM2Mod
-          </a>
-          <span className="text-muted text-sm font-light tracking-wider">{subtitle}</span>
-          {actions && <div className="ml-auto flex items-center gap-x-3">{actions}</div>}
+          {/* on a phone the subtitle goes under the name, so actions keep their place at the right */}
+          <div className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-x-4">
+            <a href={REPO} className="font-display text-xl font-extrabold tracking-tight">
+              EPM2Mod
+            </a>
+            <span className="text-ink-soft text-sm">{subtitle}</span>
+          </div>
+          {actions && <div className="ml-auto flex items-center gap-x-3 text-right">{actions}</div>}
         </div>
       </header>
       {children}

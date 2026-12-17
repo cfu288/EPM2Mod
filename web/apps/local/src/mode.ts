@@ -42,10 +42,7 @@ export const initialMode: ModeState = {
   fromWebcam: false,
 }
 
-/** The names the header, the browser tab and the menu show. */
-export const MODE_NAMES = { firmware: 'Firmware', webcam: 'Webcam', tether: 'Tethered shooting' } as const
-
-/** What each tool is called in the chooser and in the menu. */
+/** What each tool is called in the chooser, the menu, the header and the browser tab. */
 export const TOOL_TITLES: Record<Tool, string> = {
   firmware: 'Install or update firmware',
   webcam: 'Set up the webcam',

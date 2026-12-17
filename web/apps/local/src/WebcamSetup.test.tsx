@@ -89,7 +89,7 @@ it('A1, A6: the chooser offers Set up the webcam, with its firmware need, and no
   await userEvent.setup().click(card)
   expect(await screen.findByRole('heading', { name: 'Set up the webcam' })).toHaveFocus()
   await waitFor(() => {
-    expect(document.title).toBe('EPM2Mod Webcam')
+    expect(document.title).toBe('EPM2Mod Set up the webcam')
   })
   expect(document.body.textContent).not.toMatch(APPS)
   // A1: the webcam's controls are gone from the page
@@ -121,7 +121,7 @@ it('A2 to A4: check the camera, allow it, turn on the menu bar app, then the don
     'The webcam is in your menu bar. Choose EPM2Mod E-PM2 in any video app.',
   )
   expect(screen.getByRole('heading', { name: 'The webcam is set up' })).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Back to the start' }))
+  await user.click(screen.getByRole('button', { name: 'Start over' }))
   expect(await screen.findByRole('heading', { name: 'What do you want to do?' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Remove the webcam' })).toBeVisible()
   expect(fake.sent).toEqual([
