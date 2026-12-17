@@ -1652,15 +1652,19 @@ class Controller:
             ).start()
 
     def _idle_stop(self, opens: int, session: threading.Event) -> None:
-        """Stop the session that ran at the last close, if no client opened the stream in the ``grace`` s since."""
+        """Stop the session that ran at the last close, if no client opened the stream in the ``grace`` s since and
+        none reads it now."""
         if session.wait(
             self.grace
         ):  # real time, also in tests; a Stop meanwhile ends the wait
             return
+        # a client that opened just before the close (``opens`` already counted it) reads now: CI run 49949334102
+        state = self.state()
         if (
             opens != self.opens
             or session is not self.stop_event
             or self.status not in ("starting", "streaming", "waiting")
+            or state["calls"] + state["viewers"] > 0
         ):
             return
         self.log(
