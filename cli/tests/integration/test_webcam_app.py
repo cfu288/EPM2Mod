@@ -244,6 +244,23 @@ class Controller(unittest.TestCase):
         until(lambda: webcam.state()["status"] == "stopped")
         self.assertEqual(webcam.state()["ended"], "no app")
 
+    def test_an_open_during_a_close_keeps_it(self) -> None:
+        """A second app's request is counted open, but not yet reading, when the first app's close is handled (CI run
+        49949334102): it reads by the end of the grace period, so the session goes on."""
+        webcam, _ = controller()
+        webcam.grace = 0.3
+        webcam.listen()
+        first = self.call(webcam)
+        until(lambda: webcam.state()["status"] == "streaming")
+        webcam._open(W.CAMERA_DEVICE)  # the second app's open, before its stream counts it
+        first.close()
+        until(lambda: any(text.startswith("close:") for _, text in webcam.report.lines))
+        webcam.report.active[f"127.0.0.1 {W.CAMERA_DEVICE}"] += 1  # now it reads
+        time.sleep(1.0)
+        self.assertEqual(webcam.state()["status"], "streaming")
+        webcam.report.active[f"127.0.0.1 {W.CAMERA_DEVICE}"] -= 1
+        webcam.stop()
+
     def test_an_app_switch_keeps_it(self) -> None:
         """One app closes and another opens within the grace period: the session goes on; a running OBS keeps it."""
         webcam, _ = controller()
