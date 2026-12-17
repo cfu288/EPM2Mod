@@ -376,6 +376,7 @@ Menu paths are taken from the guides in `docs/guide/` or the firmware's menu tab
 | 402 | Spot Hilight: MENU → SETUP → Custom Menu → E → Spot Metering → Spot Hilight (from `myset-coverage` onward) | 0 = Off, 1 = On | u8, 0 | 3 (myset-coverage) | lab (myset-coverage), camera value |
 | 406 | ART BKT: MENU → SETUP → Shooting Menu 2 → Bracketing → ART BKT | 0 = Off, 1 = On | u8, 0 | 3 (4 when info 109 = 1 or 2) | camera, lab |
 | 414 to 424 | ART BKT entries Pop Art (ART1) to Key Line (ART11) | 0 = Off, 1 = On | u8; 1 for 424, else 0 | 3 | camera, lab |
+| 429 | Keep Warm Color: MENU → SETUP → Custom Menu → G. ◐/Color/WB → Keep Warm Color | 1 = On (stock default), 0 = Off (normal auto white balance) | not read, 1 | not read | lab (menu diff and cable write, webcam-7-pin-hole-wb, 2026-12-17) |
 | 433 | Menu help box | 1 = On (stock default), 0 = Off (press INFO on a menu while the help box is open) | u8, 1 | none | camera (release run 1), lab |
 | 442 | Mysets for iAUTO: MENU → SETUP → Custom Menu → B. Button/Dial → Mysets for iAUTO | 0 = Off, 1 = On | u8, 1 | none | camera, lab |
 | 447 | Debug Log (Custom Menu J) | 0 = Off, 1 = On | u8, 0 | none | camera, lab |

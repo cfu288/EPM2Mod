@@ -1982,6 +1982,10 @@
     1
    ]
   },
+  "429": {
+   "name": "Keep Warm Color (Custom Menu G; 1 On, the default; 0 Off: normal auto white balance). V lab 2026-12-17 on webcam-7-pin-hole-wb (Disable IBIS): its picker from On to Off changed user info 429 from 1 to 0 and no other of the 800 user values read; 429 = 0 set by cable in both stores showed Off in the menu row (experiments/2026-12-17-camera-develop/NOTES.md)",
+   "values": [0, 1]
+  },
   "433": {
    "name": "Menu help box (1 On, the stock default; 0 Off: INFO on a menu with the help box open writes 0, emulator 2026-12-10, experiments/2026-12-10-help-box/NOTES.md)",
    "values": [

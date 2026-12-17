@@ -50,7 +50,11 @@ JPEGS = 13
 #:   gave its EXIF in a lab develop (webcam-5, 2026-12-14, the LUT camera test notes of 2026-12-01, results);
 #: - as the release test's ART BKT step set them (the regression-shipped release test, camera 2026-12-10):
 #:   Natural (111 = 2, 363 = 0), ART BKT Off (406 = 0) with its 12 rows On (414 to 424, 469), RAW Data Edit's
-#:   cursor on its first row (527 = 0).
+#:   cursor on its first row (527 = 0);
+#: - Keep Warm Color Off (429 = 0), as site photo batches 1 to 3 had it: in the lab its picker (Custom Menu G) wrote
+#:   429 from 1 (On, the default) to 0 and no other of the 800 user values (webcam-7-pin-hole-wb, 2026-12-17,
+#:   experiments/2026-12-17-camera-develop/NOTES.md). With On, WB Auto develops warmer (scene 1, 6 ΔE2000 apart,
+#:   experiments/2026-12-07-fuji-films/NOTES.md §9).
 DEVELOP: dict[int, int] = {
     9: 0,
     10: 2,
@@ -68,6 +72,7 @@ DEVELOP: dict[int, int] = {
     **{i: 1 for i in range(414, 425)},
     469: 1,
     527: 0,
+    429: 0,
 }
 #: Load Looks (Custom Menu J): 0 loads the card's EPM2LOOK.BIN at the next GUI state, and the camera then writes 1.
 LOAD_LOOKS = 449
@@ -388,6 +393,28 @@ def _saved(fit: Fit) -> dict[str, Any]:
 
 #: The test RAW's name on the card: the last picture of the card's last picture folder, so playback opens on it.
 CHECK_RAW = "LUTC9999.ORF"
+#: The most RAWs one run develops: their numbers 9999 down to 9900 stay in one picture folder.
+MOST_RAWS = 100
+
+
+def raw_names(count: int) -> list[str]:
+    """Return the card names of ``count`` RAWs of one run, in develop order: ``CHECK_RAW`` (the card's last picture,
+    which Sel. Image opens on), then each one number lower.
+
+    Raises:
+        CheckError: ``count`` is not 1 to ``MOST_RAWS``.
+    """
+    if not 1 <= count <= MOST_RAWS:
+        raise CheckError(f"{count} RAWs: one run develops 1 to {MOST_RAWS}")
+    return [f"LUTC{9999 - n:04d}.ORF" for n in range(count)]
+
+
+def _number(name: str) -> int:
+    """Return a DCF file name's number (its last four characters before the dot), or -1 if it has none."""
+    stem = name.rsplit(".", 1)[0]
+    return int(stem[-4:]) if stem[-4:].isdigit() else -1
+
+
 LOOK_PACK = "EPM2LOOK.BIN"
 #: USB Mode (setting 82) as (stored, current).
 UsbMode = tuple[int, int]
@@ -936,16 +963,17 @@ def key_step(name: str, key: camprim.Key, pause: float) -> Step:
     return Step(name, key, KEY_HOLD, pause, {MENU_STATE})
 
 
-def to_art_bkt(cam: camrecipes.Cam, what: str) -> None:
+def to_art_bkt(cam: camrecipes.Cam, what: str, back: int = 0) -> None:
     """From live view, by the manual's menu path to RAW Data Edit (``camrecipes.to_raw_data_edit``), then to ART BKT's
-    Yes / No. The arrows go by RAW Data Edit's cursor (setting 527), so its remembered row does not matter.
+    Yes / No for the picture ``back`` places before the card's last. The arrows go by RAW Data Edit's cursor (setting
+    527), so its remembered row does not matter.
 
     Raises:
         CheckError: a screen, a tab or a row was not as expected.
     """
     k = camprim.Key
     try:
-        camrecipes.to_raw_data_edit(cam)
+        camrecipes.to_raw_data_edit(cam, back)
     except camrecipes.WalkError as error:
         raise CheckError(f"{what}: {error}") from None
     cursor = camprim.get_setting(cam.link, RAW_CURSOR, stored=False)
@@ -1108,18 +1136,34 @@ def develop(cam: camrecipes.Cam) -> list[bytes]:
         StartError: the camera does not shoot for this computer.
         UnavailableError: the link failed.
     """
-    link = cam.link
+    return develop_raws(cam, 1)
+
+
+def develop_raws(cam: camrecipes.Cam, count: int) -> list[bytes]:
+    """``develop`` for the last ``count`` pictures of the card, which are RAWs: load the look pack once, then develop
+    the last picture, then the one before it, and so on, and return the 13 JPEGs of each in that order.
+
+    Sel. Image opens on the card's last picture, so each development after the first steps back (LEFT) past the RAWs
+    already developed and every JPEG they wrote (``camrecipes.to_raw_data_edit``).
+
+    Raises:
+        CheckError: as ``develop``; a development that does not give 13 JPEGs stops the rest.
+        StartError: the camera does not shoot for this computer.
+        UnavailableError: the link failed.
+    """
     before = start_session(cam)
     place = camrecipes.menu_cursor(cam)
     try:
-        return _develop(cam, before)
+        return _develop(cam, before, count)
     finally:
         put_back_menu(cam, place, "develop")
 
 
-def _develop(cam: camrecipes.Cam, before: set[int]) -> list[bytes]:
-    """``develop`` after the session's start."""
+def _develop(cam: camrecipes.Cam, before: set[int], count: int) -> list[bytes]:
+    """``develop_raws`` after the session's start."""
     link = cam.link
+    out: list[bytes] = []
+    short = ""
     with camrecipes.settings_for(cam, DEVELOP) as restored:
         cam.say(f"develop: {len(DEVELOP)} settings set for the run")
         camprim.set_setting(link, LOAD_LOOKS, 0, stored=False)
@@ -1133,37 +1177,44 @@ def _develop(cam: camrecipes.Cam, before: set[int]) -> list[bytes]:
                 )
             cam.wait(0.5)
         cam.say(f"develop: look pack loaded, {screen(cam)}")
-        try:
-            to_art_bkt(cam, "develop")
-            navigate(cam, YES, "develop", log=False)
-            saves = wait_saves(cam, DEVELOP_WAIT)
-            cam.say(f"develop: the run stopped after {saves} saves, {screen(cam)}")
-            if (
-                saves != JPEGS
-            ):  # the stock shows Reset / No only after the last frame (raw-edit-art-bkt STOP)
-                raise CheckError(
-                    f"develop: the ART BKT run stopped after {saves} of {JPEGS} saves: No is not pressed on an "
-                    "unknown screen"
-                )
-            navigate(cam, NO_RESET, "develop")
-        except BaseException:
-            back_out(cam, "develop: leave the menu")
-            raise
-        leave_menu(cam, "develop: leave the menu")
-        cam.say(f"develop: back in live view, {screen(cam)}")
-        jpegs = new_jpegs(cam, before)
-        cam.say(f"develop: {len(jpegs)} new JPEGs on the card")
+        for n in range(count):
+            what = "develop" if count == 1 else f"develop {n + 1} of {count}"
+            # the pictures after this RAW: the RAWs developed before it, and their JPEGs
+            back = n + len(out)
+            try:
+                to_art_bkt(cam, what, back)
+                navigate(cam, YES, what, log=False)
+                saves = wait_saves(cam, DEVELOP_WAIT)
+                cam.say(f"{what}: the run stopped after {saves} saves, {screen(cam)}")
+                if (
+                    saves != JPEGS
+                ):  # the stock shows Reset / No only after the last frame (raw-edit-art-bkt STOP)
+                    raise CheckError(
+                        f"{what}: the ART BKT run stopped after {saves} of {JPEGS} saves: No is not pressed on an "
+                        "unknown screen"
+                    )
+                navigate(cam, NO_RESET, what)
+            except BaseException:
+                back_out(cam, f"{what}: leave the menu")
+                raise
+            leave_menu(cam, f"{what}: leave the menu")
+            cam.say(f"{what}: back in live view, {screen(cam)}")
+            jpegs = new_jpegs(cam, before)
+            before = camprim.object_handles(link)
+            cam.say(f"{what}: {len(jpegs)} new JPEGs on the card")
+            if len(jpegs) < JPEGS:
+                short = f"{what}: {len(jpegs)} of {JPEGS} JPEGs are new on the card ({saves} saves)"
+                break
+            out.extend(data for _, data in jpegs[:JPEGS])
     failed = [r for r in restored if not r.ok]
     if failed:
         raise CheckError(
             "settings not written back: "
             + ", ".join(f"{r.info} (was {r.saved[0]}:{r.saved[1]})" for r in failed)
         )
-    if len(jpegs) < JPEGS:
-        raise CheckError(
-            f"{len(jpegs)} of {JPEGS} JPEGs are new on the card ({saves} saves)"
-        )
-    return [data for _, data in jpegs[:JPEGS]]
+    if short:
+        raise CheckError(short)
+    return out
 
 
 def connect_waiting(
@@ -1225,19 +1276,20 @@ def run(
     storage: Storage,
     connect: Connect,
     look_pack: bytes | None,
-    raw: bytes,
+    raws: Sequence[bytes],
     backup: Path,
     say: Callable[[str], None] = print,
     wait: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
-    session: Callable[[camrecipes.Cam], list[bytes]] = develop,
+    session: Callable[[camrecipes.Cam], list[bytes]] | None = None,
 ) -> list[bytes]:
-    """Develop the test RAW on the camera with the look pack's film simulations, with no hands, and return the 13
-    JPEGs.
+    """Develop RAWs on the camera with the look pack's film simulations, with no hands, and return the 13 JPEGs of
+    each, in the order of ``raws``.
 
-    The camera is in USB mode Storage. ``run`` copies the card's EPM2LOOK.BIN to ``backup``, then the test RAW as the
-    last picture of the card's last picture folder and the look pack. It switches the camera to MTP with the cable in
-    (``camrecipes.usb_switch``), develops there (``develop``), and switches back to Storage. With the card mounted
+    The camera is in USB mode Storage. ``run`` copies the card's EPM2LOOK.BIN to ``backup``, then the RAWs as the last
+    pictures of the card's last picture folder (``raw_names``: the first of ``raws`` last) and the look pack. It
+    switches the camera to MTP with the cable in (``camrecipes.usb_switch``), develops there in one session
+    (``session``, by default ``develop_raws``), and switches back to Storage: two restarts in all. With the card mounted
     again it deletes the new JPEGs and the files it copied, and puts back the files from ``backup``. Last, the Storage
     shell writes USB Mode back and asks the camera to load the owner's look pack again. The card and the settings are
     put back also when a step fails or Ctrl-C stops the run. With ``session`` ``walk`` and no look pack it is the dry
@@ -1262,7 +1314,14 @@ def run(
     say(f"the card's {', '.join(kept) or 'no look pack'} kept in {backup}")
     before = {p.relative_to(top) for p in pictures(top)}
     folders = {p.name for p in (top / "DCIM").iterdir() if p.is_dir()}
-    files = [(folder / CHECK_RAW, raw)]
+    names = raw_names(len(raws))
+    if any(_number(p.name) >= _number(names[-1]) for p in folder.iterdir()):
+        card.unmount()
+        raise CheckError(
+            f"{folder.name} already holds a picture numbered {_number(names[-1])} or higher: develop fewer RAWs, or "
+            "take a photo in a new folder first"
+        )
+    files = [(folder / name, raw) for name, raw in zip(names, raws)]
     if look_pack is not None:
         files.append((top / LOOK_PACK, look_pack))
     copied = [path.relative_to(top) for path, _ in files]
@@ -1281,7 +1340,7 @@ def run(
             clock,
         )
         try:
-            jpegs = session(cam)
+            jpegs = (session or (lambda c: develop_raws(c, len(raws))))(cam)
         except STEP_ERRORS as error:
             failed = error
             say(f"stopped: {error or 'Ctrl-C'}; putting the card and the settings back")

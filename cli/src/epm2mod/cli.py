@@ -880,6 +880,21 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
+            "camera develop",
+            DEVELOPERS,
+            "Develop RAWs on the camera with a look pack over the USB cable, with no hands: each in the current Picture "
+            "Mode and each ART entry (RAW Data Edit, ART BKT).",
+            "the 13 JPEGs of each RAW in a folder of its name: 00.JPG Natural, then 01.JPG to 12.JPG ART 1 to 12",
+            True,
+            "",
+            ("epm2mod camera develop --pack EPM2LOOK.BIN --out DIR A.ORF B.ORF",),
+            {},
+            {
+                6: "no camera in Storage mode, no cable helper on macOS, a screen or the switch between Storage and "
+                "MTP was not as expected, or the JPEGs did not all come"
+            },
+        ),
+        Command(
             "camera battery",
             DEVELOPERS,
             "Read the camera's battery over USB mode MTP: the level in % and the raw voltage (vbat16, vbat8).",
@@ -1434,36 +1449,29 @@ def _lut_convert(args: argparse.Namespace, ctx: Context) -> int:
     return DIFFERS if result.warnings else 0
 
 
-def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod lut camera-check``: develop the test RAW on the camera with the fitted test LUTs over the cable,
-    with no hands, and score the JPEGs."""
+def _say(text: str) -> None:
+    """Print a step of a camera run on stderr with the time, so that --json stays one object."""
+    import time
+
+    now = time.time()
+    stamp = (
+        time.strftime("%H:%M:%S", time.localtime(now)) + f".{int(now % 1 * 1000):03d}"
+    )
+    print(f"{stamp} {text}", file=sys.stderr, flush=True)
+
+
+def _camera_card(
+    args: argparse.Namespace, ctx: Context
+) -> tuple[Any, Any, Callable[[str], Any]]:
+    """Return the camera's card, its Storage steps and the link opener of a develop over the cable: on macOS the
+    owner's cable helper runs the Storage steps (``--requests``), on Linux this process (``--device``).
+    """
     import time
 
     from . import camlink, camrecipes, camshell, lutcheck
 
-    _, _, model, tables = _lut_inputs(ctx)
     checkout = ctx.checkout()
-    slots = lutcheck.test_slots(
-        checkout.location("lut_test_luts"), checkout.location("lut_check_fits")
-    )
-    if args.score:
-        jpegs = lutcheck.load_jpegs(Path(args.score))
-        if len(jpegs) != lutcheck.JPEGS:
-            raise FileError(
-                f"{args.score} holds {len(jpegs)} JPEGs, not the {lutcheck.JPEGS} of a camera check"
-            )
-        return _lut_report(args, ctx, jpegs, slots, model, tables)
-    raw = checkout.location("lut_test_raw").read_bytes()
     allow = camshell.AllowList.load(read_json(checkout.cam_allow))
-
-    def say(text: str) -> None:
-        """Print a step on stderr with the time, so that --json stays one object."""
-        now = time.time()
-        stamp = (
-            time.strftime("%H:%M:%S", time.localtime(now))
-            + f".{int(now % 1 * 1000):03d}"
-        )
-        print(f"{stamp} {text}", file=sys.stderr, flush=True)
 
     def connect(mode: str) -> camlink.Transport | None:
         """Open a camera link in a USB class (the allow-list of this checkout)."""
@@ -1485,8 +1493,66 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
     else:
         card = lutcheck.UdisksCard(args.device)
         storage = lutcheck.DirectStorage(
-            connect, lambda link: camrecipes.Cam(link, say=say)
+            connect, lambda link: camrecipes.Cam(link, say=_say)
         )
+    return card, storage, connect
+
+
+def _camera_develop(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera develop``: develop RAWs on the camera with a look pack over the cable, with no hands."""
+    import time
+
+    from . import lutcheck
+
+    raws = [Path(r) for r in args.raws]
+    stems = [r.stem for r in raws]
+    if len(set(stems)) != len(stems):
+        raise UsageError(
+            "two RAWs have the same name: each one's JPEGs go to a folder of its name"
+        )
+    lutcheck.raw_names(len(raws))
+    pack = Path(args.pack).read_bytes()
+    card, storage, connect = _camera_card(args, ctx)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    jpegs = lutcheck.run(
+        card,
+        storage,
+        connect,
+        pack,
+        [r.read_bytes() for r in raws],
+        ctx.checkout().output_folder() / "camera-develop-backup" / stamp,
+        _say,
+    )
+    out = Path(args.out)
+    for n, stem in enumerate(stems):
+        lutcheck.save_jpegs(
+            jpegs[n * lutcheck.JPEGS : (n + 1) * lutcheck.JPEGS], out / stem
+        )
+        print(f"{stem}: {lutcheck.JPEGS} JPEGs in {out / stem}")
+    return 0
+
+
+def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod lut camera-check``: develop the test RAW on the camera with the fitted test LUTs over the cable,
+    with no hands, and score the JPEGs."""
+    import time
+
+    from . import lutcheck
+
+    _, _, model, tables = _lut_inputs(ctx)
+    checkout = ctx.checkout()
+    slots = lutcheck.test_slots(
+        checkout.location("lut_test_luts"), checkout.location("lut_check_fits")
+    )
+    if args.score:
+        jpegs = lutcheck.load_jpegs(Path(args.score))
+        if len(jpegs) != lutcheck.JPEGS:
+            raise FileError(
+                f"{args.score} holds {len(jpegs)} JPEGs, not the {lutcheck.JPEGS} of a camera check"
+            )
+        return _lut_report(args, ctx, jpegs, slots, model, tables)
+    raw = checkout.location("lut_test_raw").read_bytes()
+    card, storage, connect = _camera_card(args, ctx)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     try:
         jpegs = lutcheck.run(
@@ -1494,9 +1560,9 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
             storage,
             connect,
             None if args.walk else lutcheck.pack(slots),
-            raw,
+            [raw],
             checkout.output_folder() / "lut-check-backup" / stamp,
-            say,
+            _say,
             session=lutcheck.walk if args.walk else lutcheck.develop,
         )
     except (Epm2ModError, KeyboardInterrupt) as error:
@@ -1511,7 +1577,7 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
         return 0
     kept = checkout.output_folder() / "lut-check" / stamp
     lutcheck.save_jpegs(jpegs, kept)
-    say(
+    _say(
         f"the JPEGs are in {kept}: lut camera-check --score and lut refit-model read them"
     )
     return _lut_report(args, ctx, jpegs, slots, model, tables)
@@ -2802,6 +2868,7 @@ HANDLERS: dict[str, Handler] = {
     "camera agent": _cam_agent,
     "camera usb-mode": _cam_usb_mode,
     "camera usb-switch": _cam_usb_switch,
+    "camera develop": _camera_develop,
     "camera battery": _cam_battery,
     "camera label": _cam_label,
     "camera webcam": _cam_webcam,
@@ -3093,6 +3160,30 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             help="the fit file to write; default: the LUT's name with .npz",
         )
         _add_json(parser)
+    elif command == "camera develop":
+        parser.add_argument(
+            "raws", metavar="RAW", nargs="+", help="a RAW file (.ORF) of this camera"
+        )
+        parser.add_argument(
+            "--pack",
+            metavar="FILE",
+            required=True,
+            help="the look pack to load (EPM2LOOK.BIN)",
+        )
+        parser.add_argument(
+            "--out", metavar="DIR", required=True, help="the folder for the JPEGs"
+        )
+        parser.add_argument(
+            "--requests",
+            metavar="DIR",
+            default="~/usb-live",
+            help="on macOS: the cable helper's folder, with in and out; default: %(default)s",
+        )
+        parser.add_argument(
+            "--device",
+            metavar="DEV",
+            help="on Linux: the camera card's partition, for example /dev/sdb1; default: the FAT partition of the OLYMPUS disk",
+        )
     elif command == "lut camera-check":
         parser.add_argument(
             "--requests",

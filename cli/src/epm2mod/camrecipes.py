@@ -874,9 +874,15 @@ def menu_cursor(cam: Cam) -> tuple[int, int]:
     )
 
 
-def to_raw_data_edit(cam: Cam) -> None:
+def to_raw_data_edit(cam: Cam, back: int = 0) -> None:
     """From live view, go by the manual's menu path (MENU, SETUP, Playback Menu, Edit, Sel. Image) to RAW Data Edit's
-    list of the card's last picture. The arrows go by the cursor bytes, so the menu's remembered places do not matter.
+    list of a picture: the card's last picture, or with ``back`` the picture that many places before it (LEFT in Sel.
+    Image). The arrows go by the cursor bytes, so the menu's remembered places do not matter.
+
+    Sel. Image opens on the card's last picture, also after a development wrote new JPEGs, and LEFT steps to the
+    picture before it, across picture folders (V lab, webcam-7-pin-hole-wb, 2026-12-17: two RAWs, one development of
+    the last, then LEFT twice past its one JPEG gave the first RAW, whose date the next development's JPEGs carry;
+    ``experiments/2026-12-17-camera-develop/NOTES.md``).
 
     With the cable in, OK in playback opens the USB screen 0x6005 (LUT check dry walk 2 and e2e run 2, 2026-12-14);
     every screen of the menu path is the menu's 0x5701 (V lab, webcam-5).
@@ -916,6 +922,8 @@ def to_raw_data_edit(cam: Cam) -> None:
         )
     menu_key(cam, Key.OK, 1.0, "OK: Edit (Sel. Image, Image Overlay)")
     menu_key(cam, Key.OK, 1.5, "OK: Sel. Image (the card's last picture)")
+    for n in range(back):
+        menu_key(cam, Key.LEFT, 0.6, f"LEFT {n + 1} of {back}: the picture before")
     menu_key(cam, Key.OK, 1.5, "OK: the RAW menu (RAW Data Edit, JPEG Edit)")
     menu_key(cam, Key.OK, 1.5, "OK: RAW Data Edit's list")
 

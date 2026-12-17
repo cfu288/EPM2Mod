@@ -1228,6 +1228,33 @@ epm2mod camera usb-switch mtp
 epm2mod camera usb-switch storage
 ```
 
+### epm2mod camera develop
+
+Develop RAWs on the camera with a look pack over the USB cable, with no hands: each in the current Picture Mode and each ART entry (RAW Data Edit, ART BKT).
+
+```
+epm2mod camera develop [-h] --pack FILE --out DIR [--requests DIR] [--device DEV] RAW [RAW ...]
+```
+
+- Output: the 13 JPEGs of each RAW in a folder of its name: 00.JPG Natural, then 01.JPG to 12.JPG ART 1 to 12.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `RAW` | a RAW file (.ORF) of this camera |  |
+| `--pack FILE` | the look pack to load (EPM2LOOK.BIN) |  |
+| `--out DIR` | the folder for the JPEGs |  |
+| `--requests DIR` | on macOS: the cable helper's folder, with in and out; default: ~/usb-live | ~/usb-live |
+| `--device DEV` | on Linux: the camera card's partition, for example /dev/sdb1; default: the FAT partition of the OLYMPUS disk |  |
+
+- Exit 6: no camera in Storage mode, no cable helper on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come.
+
+Examples:
+
+```sh
+epm2mod camera develop --pack EPM2LOOK.BIN --out DIR A.ORF B.ORF
+```
+
 ### epm2mod camera battery
 
 Read the camera's battery over USB mode MTP: the level in % and the raw voltage (vbat16, vbat8).

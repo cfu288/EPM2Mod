@@ -59,6 +59,17 @@ The command:
 
 A failed step or Ctrl-C still runs step 5. The command then checks the Natural JPEG. When its EXIF white balance or exposure compensation differs from the JPEG the model data was read from, or its colors differ from that reading by more than 1.0 ΔE2000, the command names the cause and exits with status 6. Then it scores each ART slot by color group. It compares the camera with the model, against the limit that `data/films/lut-model-accuracy.json` measured, and the camera with the LUT. A group over its limit fails, and the command names it and exits with status 1. With `--log LOG`, the command adds one `Tested:` line per checked source file to LOG, also when it stops ([camera log](../camera-log/README.md)). It keeps the 13 JPEGs in `output/lut-check/TIME/`. `--score output/lut-check/TIME` scores them again without the camera.
 
+## camera develop
+
+To develop your own RAWs on the camera in the film simulations of a look pack, use `camera develop`. It runs the steps of `lut camera-check` for several RAWs in one session. It needs the same camera, cable and helper. The camera restarts twice in all: once to MTP and once back to Storage.
+
+```sh
+uv run epm2mod films set -o /path/to/EPM2LOOK.BIN --film ART1=velvia
+uv run epm2mod camera develop --pack /path/to/EPM2LOOK.BIN --out /path/to/jpegs A.ORF B.ORF
+```
+
+It copies the RAWs to the card's last picture folder as LUTC9999.ORF, LUTC9998.ORF and so on, and refuses a folder that already holds a picture numbered as high. It develops LUTC9999.ORF first. For each later RAW it steps back in Sel. Image past the RAWs already developed and their JPEGs. The development also sets Keep Warm Color Off and writes the camera's own value back. It writes each RAW's 13 JPEGs to a folder of the RAW's name: `00.JPG` is Natural, and `01.JPG` to `12.JPG` are ART 1 to 12. It scores nothing. The lab checks are `experiments/2026-12-17-camera-develop/NOTES.md`.
+
 ## lut refit-model
 
 The model predicts the camera. To tune the fitter against the camera, refit the model to a camera check's JPEGs. Then tune against the refitted model.

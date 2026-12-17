@@ -115,7 +115,7 @@ class LutCamera(fakecam.FakeCamera):
         self.gui = 0x5100
         ids = [*lutcheck.DEVELOP, 82, 449, 22, 447]
         # the owner's camera before run 9: Image quality MN (10 = 5), Gradation Auto (159, 681 = 1), Noise Filter Standard
-        start = {9: 0, 10: 5, 159: 1, 681: 1, 2: 170, 384: 2, 385: 1, 111: 100, 363: 1, 406: 1, 527: 1, 82: 0, 449: 1}
+        start = {9: 0, 10: 5, 159: 1, 681: 1, 2: 170, 384: 2, 385: 1, 111: 100, 363: 1, 406: 1, 527: 1, 82: 0, 449: 1, 429: 1}
         self.settings = {i: [start.get(i, 0)] * 2 for i in ids}
         self.flash = {k: v[0] for k, v in self.settings.items()}
         self.keys: list[int] = []
@@ -127,9 +127,13 @@ class LutCamera(fakecam.FakeCamera):
         self.level, self.right, self.menu_tab, self.menu_row, self.cursor = "", False, 0, 255, 0
         #: the ART BKT run's ACT and K (lutcheck.RUN_STATE)
         self.act, self.saves, self.state_seen = 0, 0, True
+        #: Sel. Image: how many places before the last picture it shows; the RAWs developed, in order; restarts
+        self.back, self.developed, self.number, self.restarts_done = 0, [], 2, 0
+        self.picked = ""
 
     def restart(self) -> None:
         super().restart()
+        self.restarts_done += 1
         self.gui = 0x5100
         self.card = {p.name: p.read_bytes() for p in (self.top / "DCIM").glob("*/*") if p.is_file()}
 
@@ -177,9 +181,15 @@ class LutCamera(fakecam.FakeCamera):
             elif code == k.OK and (self.menu_tab, self.menu_row) == (2, 2):
                 self.level = "edit"
         elif level == "edit" and code == k.OK:
-            self.level = "picker"
-        elif level == "picker" and code == k.OK and "LUTC9999.ORF" in self.card:
-            self.level = "rawmenu"
+            self.level, self.back = "picker", 0  # Sel. Image opens on the card's last picture (V lab, 2026-12-17)
+        elif level == "picker" and code == k.LEFT:
+            self.back += 1
+        elif level == "picker" and code == k.OK:
+            # the card's pictures in playback order: by folder, then file number; LEFT from the first wraps (V lab)
+            order = sorted((p.parent.name, p.stem[-4:], p.name) for p in (self.top / "DCIM").glob("*/*"))
+            name = order[-1 - self.back % len(order)][2] if order else ""
+            if name.startswith("LUTC") and name.endswith(".ORF"):
+                self.level, self.picked = "rawmenu", name
         elif level == "rawmenu" and code == k.OK:
             self.level, self.cursor = "rawlist", self.settings[lutcheck.RAW_CURSOR][1]
         elif level == "rawlist":
@@ -193,7 +203,9 @@ class LutCamera(fakecam.FakeCamera):
             if self.loaded and self.settings[10][1] == 2:
                 wb = self.settings[9][1]
                 jpegs = self.jpegs if wb == 0 else [restamp(data, wb) for data in self.jpegs]
-                self.queue = [(f"PC14{n:04d}.JPG", data) for n, data in enumerate(jpegs, 2)]
+                self.queue = [(f"PC14{n:04d}.JPG", data) for n, data in enumerate(jpegs, self.number)]
+                self.number += len(self.queue)
+                self.developed.append(self.picked)
                 self.act = int(bool(self.queue))
         elif level == "reset":
             if code == k.DOWN:
@@ -313,6 +325,7 @@ class CameraCheck(unittest.TestCase):
         backup: Path,
         storage: lutcheck.Storage | None = None,
         walk: bool = False,
+        raws: Sequence[bytes] = (RAW,),
     ) -> tuple[list[bytes], list[str]]:
         """Run the check over the made-up cable; return the JPEGs and what the check said."""
         said: list[str] = []
@@ -326,12 +339,12 @@ class CameraCheck(unittest.TestCase):
             storage or lutcheck.DirectStorage(camera.open, cam_of),
             camera.open,
             None if walk else lutcheck.pack(self.slots),
-            RAW,
+            raws,
             backup,
             said.append,
             clock.wait,
             clock,
-            lutcheck.walk if walk else lutcheck.develop,
+            lutcheck.walk if walk else None,
         )
         return got, said
 
@@ -359,6 +372,49 @@ class CameraCheck(unittest.TestCase):
         self.assertIn("develop: the ART BKT run reads ACT 1, K 0", said)
         self.assertIn("develop: save 13 done at", " ".join(said))
         self.assertIn("develop: 13 new JPEGs on the card", said)
+
+    def test_several_raws_develop_in_one_session_with_two_restarts_newest_first(self) -> None:
+        # camera task 042 (2026-12-17): one restart pair per RAW cost about 22 restarts for ten RAWs on the owner's Mac
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp)
+            before, settings = card.files(), {k: list(v) for k, v in camera.settings.items()}
+            got, said = self.check(card, camera, Path(tmp) / "backup", raws=(RAW, RAW, RAW))
+            self.assertEqual(card.files(), before)  # the three RAWs and 39 JPEGs gone; the owner's pack back
+        self.assertEqual(camera.developed, ["LUTC9999.ORF", "LUTC9998.ORF", "LUTC9997.ORF"])
+        self.assertTrue(got == self.jpegs * 3)
+        self.assertEqual(camera.restarts_done, 2)  # Storage to MTP, MTP to Storage
+        settings[449] = [0, 0]
+        self.assertEqual((camera.usb, camera.settings), ("storage", settings))  # USB Mode and Keep Warm Color back
+        self.assertIn("develop 3 of 3: 13 new JPEGs on the card", said)
+        lefts = [line for line in said if "the picture before" in line]
+        self.assertEqual(len(lefts), 14 + 28)  # the second steps past 1 RAW and 13 JPEGs, the third past 2 and 26
+
+    def test_the_develop_has_keep_warm_color_off_and_the_owners_value_comes_back(self) -> None:
+        # with Keep Warm Color On, WB Auto developed site scene 1 6 dE warmer (fuji-films NOTES.md §9)
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp)
+            seen: list[int] = []
+            key = camera.key
+
+            def watch(code: int) -> None:
+                seen.append(camera.settings[429][1])
+                key(code)
+
+            camera.key = watch  # type: ignore[method-assign]
+            self.check(card, camera, Path(tmp) / "backup")
+        self.assertIn(0, seen)
+        self.assertEqual(camera.settings[429], [1, 1])
+
+    def test_a_card_folder_with_a_picture_numbered_like_ours_is_refused_before_anything_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp)
+            (Path(tmp) / "card" / "DCIM" / "100OLYMP" / "P1019998.JPG").write_bytes(b"\xff")
+            before = card.files()
+            with self.assertRaises(lutcheck.CheckError) as caught:
+                self.check(card, camera, Path(tmp) / "backup", raws=(RAW, RAW))
+            self.assertEqual(card.files(), before)
+        self.assertIn("numbered 9998 or higher", str(caught.exception))
+        self.assertEqual(camera.restarts_done, 0)
 
     def test_a_run_state_of_0_at_yes_no_stops_before_yes_and_puts_everything_back(self) -> None:
         # lut-check runs 5 and 9 (2026-12-14) read ACT 0 at Yes / No; run 9 then pressed on blind and the shell died
@@ -559,6 +615,31 @@ class CameraCheck(unittest.TestCase):
                 self.assertEqual(cli.main(["--project", str(ROOT), "lut", "camera-check", "--score", kept]), 0, err.getvalue())
             shutil.rmtree(kept)
         self.assertEqual(seen, [("UdisksCard", "DirectStorage"), ("DiskutilCard", "RequestStorage")])
+
+    def test_camera_develop_writes_each_raws_13_jpegs_to_a_folder_of_its_name_on_each_platform(self) -> None:
+        from epm2mod import cli
+
+        seen: list[tuple[str, str, int, bytes]] = []
+
+        def run(card, storage, connect, look_pack, raws, backup, say):  # type: ignore[no-untyped-def]
+            seen.append((type(card).__name__, type(storage).__name__, len(raws), look_pack))
+            return [bytes([n]) for n in range(lutcheck.JPEGS * len(raws))]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            top = Path(tmp)
+            (top / "A.ORF").write_bytes(RAW)
+            (top / "B.ORF").write_bytes(RAW)
+            (top / "EPM2LOOK.BIN").write_bytes(b"PACK")
+            for platform in ("linux", "darwin"):
+                out, err = io.StringIO(), io.StringIO()
+                with mock.patch.object(lutcheck, "run", run), mock.patch.object(cli.sys, "platform", platform), \
+                        contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):  # fmt: skip
+                    status = cli.main(["--project", str(ROOT), "camera", "develop", "--pack", str(top / "EPM2LOOK.BIN"),
+                                       "--out", str(top / "out"), "--requests", tmp, str(top / "A.ORF"), str(top / "B.ORF")])
+                self.assertEqual(status, 0, err.getvalue())
+            self.assertEqual(sorted(p.name for p in (top / "out" / "B").iterdir())[-1], "12.JPG")
+            self.assertEqual((top / "out" / "B" / "00.JPG").read_bytes(), bytes([13]))
+        self.assertEqual(seen, [("UdisksCard", "DirectStorage", 2, b"PACK"), ("DiskutilCard", "RequestStorage", 2, b"PACK")])
 
     def test_a_run_that_stops_still_writes_its_log_lines(self) -> None:
         # lut-check over the cable runs 1 and 2 (2026-12-14) stopped with exit 6 and wrote no --log line
