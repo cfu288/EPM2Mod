@@ -76,6 +76,25 @@ export function parseCube(text: string): Cube {
   }
 }
 
+/** What a HaldCLUT picture's size is. */
+export const HALD_SIZES = 'a HaldCLUT is square and 512, 1728 or another level cubed pixels wide'
+
+/**
+ * The 3-D table of a HaldCLUT picture. A HaldCLUT of level L is a square picture L³ pixels wide that lists the
+ * L² × L² × L² table, red fastest, row by row. `pixels` holds 8-bit values, `channels` per pixel; the first three are
+ * RGB. Throws an Error that says what is wrong when the picture is not square with a side of a level cubed, level 2
+ * to 16.
+ */
+export function parseHald(width: number, height: number, pixels: ArrayLike<number>, channels: number): Cube {
+  const level = Math.round(Math.cbrt(width))
+  if (width !== height || level ** 3 !== width || level < 2 || level > 16)
+    throw new Error(`${String(width)} × ${String(height)} pixels; ${HALD_SIZES}`)
+  const count = width * height
+  const data = new Float32Array(3 * count)
+  for (let i = 0; i < count; i++) for (let c = 0; c < 3; c++) data[3 * i + c] = (pixels[channels * i + c] ?? 0) / 255
+  return { title: '', table1d: null, table3d: { size: level * level, data, min: [0, 0, 0], max: [1, 1, 1] } }
+}
+
 function at(t: Table, x: number, c: number): number {
   const lo = t.min[c] ?? 0
   const hi = t.max[c] ?? 1
@@ -134,7 +153,7 @@ const TAGS = /\b(sRGB|Display\s?P3|P3|Rec\.?\s?709|BT\.?\s?709|\d+\s?(grid|pt|po
  */
 export function defaultName(fileName: string): string {
   const words = fileName
-    .replace(/\.cube$/i, '')
+    .replace(/\.(cube|png)$/i, '')
     .replace(/[^\x20-\x7e]/g, '')
     .replace(/[_-]+/g, ' ')
     .replace(TAGS, ' ')
@@ -154,14 +173,29 @@ function grayOut(cube: Cube, level: number): number {
 }
 
 /**
- * Whether the LUT is made for finished pictures, which is what the fit gives it. A LUT for linear pictures lifts
- * middle gray strongly (0.67 to 0.77 in 22 such files; 0.47 to 0.53 in 14 LUTs for finished pictures). A LUT for log
- * footage makes the darkest tenth black (at most 0.014 in 27 such files; at least 0.028 in the 14).
- * shortcut: a LUT for finished pictures that crushes the darkest tenth or brightens by a stop is refused too; offer a
- * way past the refusal when a reader meets one.
+ * Whether the LUT's grays are not those of a LUT for log footage, which makes the darkest tenth black (at most 0.014
+ * in 27 such files) and middle gray bright (0.79 in the test LUT). Of 247 LUTs for finished pictures (14 files, the
+ * test LUTs and the 227 color HaldCLUTs of the RawTherapee Film Simulation Collection) one makes the darkest tenth
+ * black (CrispWarm), and its middle gray is 0.49. The grays cannot tell a LUT for a linear tone curve from a look:
+ * see madeForLinear.
  */
 export function forFinishedPictures(cube: Cube): boolean {
-  return grayOut(cube, 0.5) < 0.6 && grayOut(cube, 0.1) > 0.02
+  return !(grayOut(cube, 0.1) <= 0.02 && grayOut(cube, 0.5) >= 0.65)
+}
+
+/** The film simulations of github.com/abpy/FujifilmCameraProfiles. */
+const FUJI_FILMS =
+  'astia|bleach bypass|classic chrome|classic neg|eterna|nostalgic neg|pro neg hi|pro neg std|provia|reala ace|velvia'
+
+/**
+ * Whether a LUT is one of FujifilmCameraProfiles' LUTs for pictures with a linear tone curve, by its file name or its
+ * header comments. Its "Provia to" files are for finished pictures. The table itself cannot tell: those LUTs lift
+ * middle gray to 0.666 to 0.774, and looks for finished pictures reach 1.0. A renamed file without its header is
+ * not recognised.
+ */
+export function madeForLinear(name: string, header: string): boolean {
+  if (new RegExp(`^(${FUJI_FILMS})_(srgb|displayp3)\\.(cube|png)$`, 'i').test(name)) return true
+  return header.includes('github.com/abpy/FujifilmCameraProfiles') && !/^provia to /i.test(name)
 }
 
 /** A log curve that a LUT can be made for, and that the fit can convert to sRGB input. */
@@ -245,15 +279,20 @@ export function toSrgbInput(cube: Cube, curve: LogCurve): string {
 }
 
 /**
- * Read a .cube file for the fit. A LUT for F-Log2 or F-Log2C footage (by its name and shape) is converted to sRGB
- * input; `converted` names its curve. Throws as parseCube does.
+ * Read a LUT for the fit. A LUT for F-Log2 or F-Log2C footage (by its name and shape) is converted to sRGB input;
+ * `text` is the converted .cube text and `converted` names its curve, both null when it is not converted.
  */
-export function readLut(name: string, text: string): { cube: Cube; text: string; converted: LogCurve | null } {
-  const cube = parseCube(text)
+export function readTable(name: string, cube: Cube): { cube: Cube; text: string | null; converted: LogCurve | null } {
   const curve = logCurveOf(name)
-  if (!curve || forFinishedPictures(cube) || !fitsFlog2(cube)) return { cube, text, converted: null }
+  if (!curve || forFinishedPictures(cube) || !fitsFlog2(cube)) return { cube, text: null, converted: null }
   const converted = toSrgbInput(cube, curve)
   return { cube: parseCube(converted), text: converted, converted: curve }
+}
+
+/** Read a .cube file for the fit (readTable); `text` is the converted text, if converted. Throws as parseCube does. */
+export function readLut(name: string, text: string): { cube: Cube; text: string; converted: LogCurve | null } {
+  const read = readTable(name, parseCube(text))
+  return { ...read, text: read.text ?? text }
 }
 
 /** The film simulations of github.com/abpy/FujifilmCameraProfiles that also have a file for finished pictures. */
@@ -265,24 +304,30 @@ const FUJI_CONVERSIONS: Record<string, string> = {
 
 /**
  * What to tell the reader about a LUT before it is fitted, or null. `stop`: the fit would be wrong, so there is none
- * (`finished` is forFinishedPictures; `converted`, the curve of a log LUT that toSrgbInput converted). The fit reads every LUT as sRGB. A Display P3 file, known by its name only,
+ * (`finished` is forFinishedPictures; `converted`, the curve of a log LUT that toSrgbInput converted; `linear`, madeForLinear). The fit reads every LUT as sRGB. A Display P3 file, known by its name only,
  * then differs by a ΔE of 0.3 to 0.7 on average (measured on six such files), so it is fitted with a note.
  */
 export function cubeAdvice(
   name: string,
   finished: boolean,
   converted: LogCurve | null = null,
+  linear = false,
 ): { text: string; stop: boolean } | null {
-  const fuji = /^(.+)_(sRGB|DisplayP3)\.cube$/i.exec(name)
+  const fuji = /^(.+)_(sRGB|DisplayP3)\.(cube|png)$/i.exec(name)
   const conversion = FUJI_CONVERSIONS[fuji?.[1]?.toLowerCase() ?? '']
+  if (linear)
+    return {
+      stop: true,
+      text:
+        `${name} is made for pictures with a linear tone curve (FujifilmCameraProfiles), not for finished pictures, so the result would be wrong.` +
+        (conversion ? ` Choose ${conversion} from the folder "provia conversion luts" instead.` : ''),
+    }
   if (converted && finished)
     return { stop: false, text: `${name} is made for ${converted} footage, so it is converted for sRGB pictures.` }
   if (!finished)
     return {
       stop: true,
-      text:
-        `${name} is not made for finished pictures. It expects linear or log input, so the result would be wrong.` +
-        (conversion ? ` Choose ${conversion} from the folder "provia conversion luts" instead.` : ''),
+      text: `${name} is not made for finished pictures. It expects log footage, so the result would be wrong.`,
     }
   if (/display\s?p3|\bp3\b/i.test(name.replace(/[_-]/g, ' ')))
     return {
@@ -290,6 +335,11 @@ export function cubeAdvice(
       text: `${name} is made for Display P3 screens. Its colors come out slightly different here. Choose the sRGB file if there is one.`,
     }
   return null
+}
+
+/** What to tell the reader about a .png file that is not a HaldCLUT picture. */
+export function haldProblem(name: string): string {
+  return `${name} is not a HaldCLUT. Choose a HaldCLUT .png file (a square picture, such as 512 or 1728 pixels wide) or a .cube file.`
 }
 
 /** What to tell the reader about a file that parseCube refused with `reason`. */

@@ -1,13 +1,14 @@
-// Fit a .cube LUT as a film simulation in a Web Worker (worker.ts).
+// Fit a LUT as a film simulation in a Web Worker (worker.ts).
 import { SETTINGS } from './settings'
 import type { FirmwareTables } from './model'
+import type { Cube } from './cube'
 import type { Score } from './groups'
 
 export type { FirmwareTables } from './model'
 export { storedTables, storeTables, tablesOfFirmware } from './firmwareFile'
 
 export interface FitRequest {
-  cube: string
+  cube: Cube
   firmware: FirmwareTables
 }
 
@@ -46,11 +47,11 @@ const STAGES: Record<string, [before: number, most: number]> = {
 export const FIT_STEPS = (START_NAMES.length - 1) * SETTINGS.probe + SETTINGS.fitNfev + 100
 
 /**
- * Fit a .cube text; `onProgress` gets the evaluations done, 0 to FIT_STEPS. Rejects with the reason the LUT cannot be
+ * Fit a LUT; `onProgress` gets the evaluations done, 0 to FIT_STEPS. Rejects with the reason the LUT cannot be
  * fitted. When `signal` aborts, the worker stops: no more progress comes and the promise never settles.
  */
 export function fitInWorker(
-  cube: string,
+  cube: Cube,
   firmware: FirmwareTables,
   onProgress: (step: number) => void,
   signal?: AbortSignal,

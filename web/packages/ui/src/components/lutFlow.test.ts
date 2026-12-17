@@ -3,7 +3,7 @@ import { parseCube } from '../lib/lut/cube'
 import { canStart, initial, reduce, type Action, type LutFile, type State } from './lutFlow'
 
 const run = (...actions: Action[]) => actions.reduce(reduce, initial('a.jpg'))
-const lut = (name: string): LutFile => ({ name, text: '', cube: parseCube('LUT_1D_SIZE 2\n0 0 0\n1 1 1\n') })
+const lut = (name: string): LutFile => ({ name, cube: parseCube('LUT_1D_SIZE 2\n0 0 0\n1 1 1\n') })
 const chosen = (file: LutFile): Action => ({ type: 'lut', file, error: null, note: null, name: file.name })
 /** A fit's result whose record is the one byte `mark`. */
 const fitOf = (mark: number) => ({ type: 'done', record: Uint8Array.from([mark]) }) as FitDone
@@ -62,6 +62,17 @@ describe('the LUT flow', () => {
     expect(refused).toMatchObject({ file: null, fit: null, error: 'not for finished pictures', name: 'Log' })
     expect(canStart(refused)).toBe(false)
     expect(reduce(fitted, { type: 'lut', file: null, error: 'a web page', note: null }).name).toBe('First')
+  })
+
+  it('fits a refused LUT only when the reader says it is made for finished pictures', () => {
+    const file = lut('velvia_sRGB.cube')
+    const refused = reduce(initial(''), { type: 'lut', file: null, error: 'refused', note: null, refused: file })
+    expect(canStart(refused)).toBe(false)
+    const taken = reduce(refused, { type: 'override' })
+    expect([taken.file, taken.refused, taken.error, canStart(taken)]).toEqual([file, null, null, true])
+    // another LUT forgets the refused one
+    const next = reduce(refused, chosen(lut('Plain.cube')))
+    expect(reduce(next, { type: 'override' }).file?.name).toBe('Plain.cube')
   })
 
   it('is ready for the next LUT after a save, unless another LUT was chosen meanwhile', () => {
