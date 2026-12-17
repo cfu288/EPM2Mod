@@ -30,7 +30,8 @@ API (JSON):
   ``{"action": "settings"}`` (open System Settings where the user allows it).
 - ``GET /webcam/stream.mjpg``: the webcam's motion JPEG stream, for the page and for OBS (no token: OBS sends none;
   the Host must still be this server).
-- ``GET /api/tether``: the tether run (``camtether.Tether.state``), or ``{"status": "idle", "folder": ""}``.
+- ``GET /api/tether``: the tether run (``camtether.Tether.state``), or ``{"status": "idle", "folder": ""}``, with
+  ``supported``: the connected camera runs a build with tethering (``App.tether_supported``).
   ``POST /api/tether/start`` with ``{"folder": PATH, "only": "both", "jpeg" or "raw"}``: start one, which waits for
   the camera. ``POST /api/tether/shoot``: one photo from the computer. ``POST /api/tether/stop``: end it.
   ``POST /api/tether/choose``: the folder picked in the system's dialog (macOS), or 501. ``POST /api/tether/open``:
@@ -246,6 +247,7 @@ class App:
         webcam: camwebcam.Controller | None = None,
         open_camera: Callable[[], Any] | None = None,
         device: camdevice.Device | None = None,
+        on_usb: Callable[[], bool] | None = None,
     ) -> None:
         """Make the app for a locator; the token is new and random. ``static``: the app page, default the locator's."""
         self.paths = paths
@@ -261,6 +263,11 @@ class App:
         #: Opens the camera's link for a tether run; default: the macOS MTP link with the checkout's allow-list.
         self.open_camera = open_camera or self._open_mtp
         self.tether: camtether.Tether | None = None
+        #: An E-PM2 in USB mode MTP is on the bus (no connection); default ``macptp.camera_on_usb``.
+        self.on_usb = on_usb or self._on_usb
+        #: The build label read from the camera on the bus: None not read on this plug-in, '' none or unreadable.
+        self.label: str | None = None
+        self.reading = False
         self.last_seen = time.monotonic()
         #: A page has called the server (the menu bar app's calls do not count).
         self.page_seen = False
@@ -282,16 +289,78 @@ class App:
         allow = read_json(self.paths.cam_allow)
         return macptp.open_mtp(camshell.AllowList.load(allow))
 
+    @staticmethod
+    def _on_usb() -> bool:
+        """``macptp.camera_on_usb``."""
+        from . import macptp
+
+        return macptp.camera_on_usb()
+
     def tether_state(self) -> dict[str, Any]:
         """The tether run's state, or idle with no folder; ``available`` is False where tethering is not offered."""
         if self.tether is None:
-            return {
+            state: dict[str, Any] = {
                 "available": TETHER_AVAILABLE,
                 "status": "idle",
                 "folder": "",
                 "only": "both",
             }
-        return self.tether.state()
+        else:
+            state = self.tether.state()
+        return {**state, "supported": self.tether_supported()}
+
+    def tether_supported(self) -> bool:
+        """Return True when the connected camera runs a build with tethering (experiments/2026-12-17-app-menu).
+
+        A tether run or a webcam session already proves the build. Otherwise the build label is read once per
+        plug-in, in a thread, while nothing else holds the camera; until it is read the answer is False. Tethering
+        needs objsync, which every build of ``cammovie.WEBCAM_LABELS`` has (usb-tools-9 or later).
+        """
+        if not TETHER_AVAILABLE:
+            return False
+        if self.tether is not None and self.tether.status in camtether.RUNNING:
+            return True
+        webcam = self.webcam
+        if (
+            webcam is not None
+            and webcam.thread is not None
+            and webcam.thread.is_alive()
+        ):
+            return True
+        if not self.on_usb():
+            # shortcut: a replug between two page polls (3 s) keeps the label; a firmware update takes longer
+            self.label = None
+            return False
+        checking = webcam is not None and webcam.checked["status"] == "checking"
+        with self.lock:
+            start = self.label is None and not self.reading and not checking
+            self.reading = self.reading or start
+        if start:
+            threading.Thread(target=self._read_label, daemon=True).start()
+        return self.label in cammovie.WEBCAM_LABELS
+
+    def _read_label(self) -> None:
+        """Open the camera, read its build label (a peek), close it. A firmware without peek has none; a camera that
+        did not open is read again at the next call."""
+        from . import camprim
+        from .camlink import StartError
+
+        try:
+            link = self.open_camera()
+        except (UnavailableError, OSError):
+            self.reading = False
+            return
+        try:
+            label = cammovie.firmware_label(lambda a, n: camprim.peek(link, a, n))
+            self.label = label or ""
+        except StartError:
+            self.label = ""  # no peek operation: Olympus's firmware or an older EPM2Mod
+        except (UnavailableError, PermissionError):
+            pass
+        finally:
+            with contextlib.suppress(Exception):
+                link.close()
+            self.reading = False
 
     def tether_start(self, body: Any) -> dict[str, Any]:
         """Start a tether run from the body of ``POST /api/tether/start``.

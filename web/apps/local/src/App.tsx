@@ -20,16 +20,37 @@ import {
 } from '@epm2mod/ui'
 import { api, type ArtSlot, type Build, type Card, type Firmware, type Job } from './api'
 import { FLOWS, initial, labels, noStabilizer, onTimeline, reduce, startReady, type Action, type State } from './flow'
-import { canSwitch, initialMode, MODE_NAMES, reduceMode, type ModeState, type Suggest } from './mode'
+import { AppMenu } from './AppMenu'
+import {
+  canLeave,
+  canStartOver,
+  hasMenu,
+  initialMode,
+  MODE_NAMES,
+  reduceMode,
+  tools,
+  TOOL_TITLES,
+  type ModeState,
+  type Suggest,
+  type Tool,
+} from './mode'
 import { Choice, primary, secondary, Step } from './parts'
 import { TetherPage } from './Tether'
 import { Timeline } from './Timeline'
 import { deviceProblem, setUp } from './setupFlow'
-import { WebcamSetup } from './WebcamSetup'
+import { running as tetherRunning } from './tetherFlow'
+import { HELP as WEBCAM_HELP, WebcamSetup } from './WebcamSetup'
 
 const ZIP_NAME = 'EPM2Mod-card.zip'
 
 const HELP = `${REPO}/blob/main/docs/user/install.md`
+
+/** The guide that the menu's Help opens, for each tool. */
+const TOOL_HELP: Record<Tool, string> = {
+  firmware: HELP,
+  webcam: WEBCAM_HELP,
+  tether: `${REPO}/blob/main/docs/reference/cli.md#epm2mod-camera-tether`,
+}
 
 function useInterval(fn: () => void, ms: number | null) {
   useEffect(() => {
@@ -121,8 +142,6 @@ function StartStep(props: {
   onCard: (card: string) => void
   onNext: () => void
   ready: boolean
-  /** Open the tether screen; undefined where tethering is not offered (it runs on macOS only). */
-  onTether?: () => void
 }) {
   return (
     <Step
@@ -191,14 +210,6 @@ function StartStep(props: {
           }}
         />
       </div>
-      {props.onTether && (
-        <p className="text-sm">
-          <button type="button" onClick={props.onTether} className="underline">
-            Shoot tethered
-          </button>
-          : each photo you take lands on this computer. It needs the EPM2Mod USB developer build on the camera.
-        </p>
-      )}
     </Step>
   )
 }
@@ -544,7 +555,6 @@ function InstallStep(props: {
 function Installer(props: {
   state: State
   dispatch: (action: Action) => void
-  onTether: () => void
   onLock: (why: '' | 'busy') => void
   onBackToWebcam?: () => void
 }) {
@@ -577,19 +587,6 @@ function Installer(props: {
       },
     )
   }, [dispatch])
-
-  // tethering is offered where the server says so (macOS); a server without it answers an error
-  const [tether, setTether] = useState(false)
-  useEffect(() => {
-    api.tether().then(
-      (run) => {
-        setTether(run.available !== false)
-      },
-      () => {
-        setTether(false)
-      },
-    )
-  }, [])
 
   useEffect(() => {
     api.build().then(setBuild, (error: unknown) => {
@@ -681,7 +678,6 @@ function Installer(props: {
             go('firmware')
           }}
           ready={build !== null && startReady(state)}
-          onTether={tether ? props.onTether : undefined}
         />
       )}
       {step === 'firmware' && (
@@ -753,10 +749,6 @@ function Installer(props: {
   )
 }
 
-/** The page that `#page=tether` in the address opens, else the app's modes. */
-const firstView = () =>
-  new URLSearchParams(window.location.hash.slice(1)).get('page') === 'tether' ? 'tether' : 'modes'
-
 /** What the first screen needs: whether the webcam can be set up here, and whether it is. */
 async function probe(): Promise<{ webcamHere: boolean; suggest: Suggest }> {
   const webcam = await api.webcam().catch(() => null)
@@ -765,34 +757,21 @@ async function probe(): Promise<{ webcamHere: boolean; suggest: Suggest }> {
   return { webcamHere: true, suggest: device && setUp({ device, menubar: device.menubar ?? 'off' }) ? 'set-up' : '' }
 }
 
-/** The header's switch to the other mode; grayed, with its reason, while something runs. */
-function ModeSwitch({ mode, onSwitch }: { mode: ModeState; onSwitch: () => void }) {
-  if ((mode.mode !== 'firmware' && mode.mode !== 'webcam') || !mode.webcamHere || mode.locked === 'closed') return null
-  const other = mode.mode === 'firmware' ? 'webcam' : 'firmware'
-  const reason = 'Writing, please wait'
-  return (
-    <>
-      {!canSwitch(mode) && <span className="text-ink-soft text-sm">{reason}</span>}
-      <button type="button" className="btn px-3 py-1 text-sm" disabled={!canSwitch(mode)} onClick={onSwitch}>
-        Switch to {MODE_NAMES[other]}
-      </button>
-    </>
-  )
-}
-
-/** The first screen: the two things a person opens EPM2Mod for. Once the webcam is set up, its card says so and
- * offers to remove it. */
+/** The first screen: one card for each tool offered here. Once the webcam is set up, its card says so and offers to
+ * remove it. */
 function Chooser({
+  tools: offered,
   suggest,
   onChoose,
   onRemoved,
 }: {
+  tools: Tool[]
   suggest: Suggest
-  onChoose: (mode: 'firmware' | 'webcam') => void
+  onChoose: (mode: Tool) => void
   onRemoved: () => void
 }) {
   const [removed, setRemoved] = useState(false)
-  const card = (mode: 'firmware' | 'webcam', title: string, line: string) => (
+  const card = (mode: Tool, line: string) => (
     <button
       type="button"
       onClick={() => {
@@ -802,7 +781,7 @@ function Chooser({
     >
       <span className="flex items-center gap-x-4">
         <span className="flex-1">
-          <span className="font-display text-xl font-extrabold">{title}</span>
+          <span className="font-display text-xl font-extrabold">{TOOL_TITLES[mode]}</span>
           <span className="text-ink-soft mt-1 block">{line}</span>
         </span>
         <ChevronRightIcon aria-hidden="true" className="size-6 shrink-0" />
@@ -815,7 +794,6 @@ function Chooser({
         <div className="space-y-3">
           {card(
             'firmware',
-            'Install or update firmware',
             "Put EPM2Mod on the camera, change its film simulations, or go back to Olympus's firmware.",
           )}
           {suggest === 'set-up' ? (
@@ -828,10 +806,14 @@ function Chooser({
           ) : (
             card(
               'webcam',
-              'Set up the webcam',
               'Use your camera as a webcam over its USB cable in video apps. Requires EPM2Mod firmware on the camera.',
             )
           )}
+          {offered.includes('tether') &&
+            card(
+              'tether',
+              'Each photo you take with the connected camera goes straight into a folder on this computer.',
+            )}
           {removed && (
             <p role="status">
               The webcam has been removed. Quit and reopen your video apps to refresh their camera lists.
@@ -896,7 +878,6 @@ function WebcamCard({ onRemoved }: { onRemoved: () => void }) {
 
 /** The local app: a choice of mode at launch, then the firmware installer or the webcam, one at a time. */
 export default function App() {
-  const [view, setView] = useState<'modes' | 'tether'>(firstView)
   const [mode, dispatchMode] = useReducer(reduceMode, initialMode)
   const [installer, dispatchInstaller] = useReducer(reduce, initial)
 
@@ -906,6 +887,19 @@ export default function App() {
     })
   }, [])
 
+  // tethered shooting is offered while the connected camera has it, or while a run goes
+  const tetherHere = useCallback(() => {
+    api.tether().then(
+      (run) => {
+        dispatchMode({ type: 'tether', here: run.supported === true || tetherRunning(run) })
+      },
+      () => undefined,
+    )
+  }, [])
+  useEffect(tetherHere, [tetherHere])
+  // not in the webcam setup: the label read would race the setup's camera check
+  useInterval(tetherHere, mode.mode === 'loading' || mode.mode === 'webcam' || mode.locked === 'closed' ? null : 3000)
+
   // tell the server the page is open; it stops a few minutes after the page is closed
   useInterval(
     useCallback(() => {
@@ -914,7 +908,8 @@ export default function App() {
     10000,
   )
 
-  const name = mode.mode === 'firmware' || mode.mode === 'webcam' ? MODE_NAMES[mode.mode] : ''
+  const tool = mode.mode === 'loading' || mode.mode === 'chooser' ? null : mode.mode
+  const name = tool ? MODE_NAMES[tool] : ''
   useEffect(() => {
     document.title = name ? `EPM2Mod ${name}` : 'EPM2Mod'
   }, [name])
@@ -931,29 +926,33 @@ export default function App() {
     dispatchMode({ type: 'suggest', suggest: '' })
   }, [])
 
-  if (view === 'tether')
-    return (
-      <TetherPage
-        onBack={() => {
-          setView('modes')
-        }}
-      />
-    )
-
   return (
     <PageFrame
       subtitle={name}
-      actions={
-        <ModeSwitch
-          mode={mode}
-          onSwitch={() => {
-            dispatchMode({ type: 'switch' })
-          }}
-        />
+      actions={mode.locked === 'busy' && <span className="text-ink-soft text-sm">Writing, please wait</span>}
+      menu={
+        tool &&
+        hasMenu(mode) && (
+          <AppMenu
+            tools={tools(mode)}
+            current={tool}
+            canLeave={canLeave(mode)}
+            startOver={mode.webcamHere ? canStartOver(mode) : undefined}
+            help={TOOL_HELP[tool]}
+            onOpen={(to) => {
+              dispatchMode({ type: 'open', mode: to })
+            }}
+            onStartOver={() => {
+              dispatchMode({ type: 'startOver' })
+              dispatchInstaller({ type: 'restart' })
+            }}
+          />
+        )
       }
     >
       {mode.mode === 'chooser' && (
         <Chooser
+          tools={tools(mode)}
           suggest={mode.suggest}
           onChoose={(to) => {
             dispatchMode({ type: 'choose', mode: to })
@@ -966,13 +965,10 @@ export default function App() {
           state={installer}
           dispatch={dispatchInstaller}
           onLock={onLock}
-          onTether={() => {
-            setView('tether')
-          }}
           onBackToWebcam={
             mode.fromWebcam
               ? () => {
-                  dispatchMode({ type: 'switch' })
+                  dispatchMode({ type: 'open', mode: 'webcam' })
                 }
               : undefined
           }
@@ -999,6 +995,7 @@ export default function App() {
           />
         </main>
       )}
+      {mode.mode === 'tether' && <TetherPage />}
     </PageFrame>
   )
 }

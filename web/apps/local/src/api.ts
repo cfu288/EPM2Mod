@@ -73,6 +73,8 @@ export type Keep = 'both' | 'jpeg' | 'raw'
 export interface TetherState {
   /** False where tethering is not offered (it runs on macOS only); only an idle state carries it. */
   available?: boolean
+  /** The connected camera runs a build with tethered shooting, or a run goes (`App.tether_supported`). */
+  supported?: boolean
   status: 'idle' | 'waiting' | 'connected' | 'reconnecting' | 'stopped' | 'failed'
   folder: string
   only: Keep

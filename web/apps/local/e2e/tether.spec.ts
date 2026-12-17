@@ -7,6 +7,7 @@ async function fakeServer(page: Page) {
   const run = {
     status: 'idle' as Status,
     available: true,
+    supported: true,
     folder: '',
     only: 'both',
     photos: 0,
@@ -67,7 +68,8 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 })
     const run = await fakeServer(page)
     await page.goto('/#token=t0k3n')
-    await page.getByRole('button', { name: 'Shoot tethered' }).click()
+    await page.getByRole('button', { name: 'Menu' }).click()
+    await page.getByRole('menuitemradio', { name: 'Tethered shooting' }).click()
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('')
     await expect(page.getByRole('button', { name: 'Start' })).toBeDisabled()
     await shot(page, `${String(width)}-1-setup`)
