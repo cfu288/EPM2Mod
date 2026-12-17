@@ -31,13 +31,18 @@ interface Opts {
   jobDone?: boolean
   /** The connected camera runs a build with tethered shooting. */
   tether?: boolean
+  /** The camera's build label (`GET /api/tether`): null none read, '' no EPM2Mod label. */
+  label?: string | null
+  /** The camera check the server already holds, and whether the camera is on the bus. */
+  checked?: object
+  camera?: boolean
 }
 
 /** The calls of `epm2mod serve`. */
 async function fakeServer(page: Page, opts: Opts = {}) {
   const job = { value: null as object | null }
   const now = {
-    check: { status: '', error: '', problem: '' } as object,
+    check: opts.checked ?? ({ status: '', error: '', problem: '' } as object),
     device: opts.device,
     menubar: opts.menubar ?? 'off',
     tether: opts.tether === true,
@@ -49,11 +54,32 @@ async function fakeServer(page: Page, opts: Opts = {}) {
     if (path === '/api/job') return route.fulfill({ json: job.value })
     if (path === '/api/tether')
       return route.fulfill({
-        json: { status: 'idle', folder: '', only: 'both', available: true, supported: now.tether },
+        json: {
+          status: 'idle',
+          folder: '',
+          only: 'both',
+          available: true,
+          supported: now.tether,
+          label: opts.label ?? null,
+        },
       })
     if (path === '/api/make') {
       const { firmware } = route.request().postDataJSON() as { firmware: string }
-      job.value = { ...JOB, firmware, done: opts.jobDone === true, step: opts.jobDone === true ? 2 : 1 }
+      job.value = {
+        ...JOB,
+        firmware,
+        done: opts.jobDone === true,
+        step: opts.jobDone === true ? 2 : 1,
+        ...(firmware === 'films'
+          ? {
+              camera_steps: [
+                { id: 'eject', text: 'Eject the card (Mac: ⏏ in Finder) and take it out.' },
+                { id: 'insert', text: 'Put the card in the camera and switch it on.' },
+                { id: 'load-films', text: 'MENU → SETUP → gears tab → J → Load Looks → Load → OK.' },
+              ],
+            }
+          : {}),
+      }
       return route.fulfill({ json: job.value })
     }
     const action =
@@ -66,12 +92,13 @@ async function fakeServer(page: Page, opts: Opts = {}) {
           error: '',
           check: now.check,
           firmware: { need: '2027.02.15', installer: true },
+          ...(opts.camera === undefined ? {} : { camera: opts.camera }),
           ...opts.webcam,
         },
       })
     }
     if (path === '/api/camera-device' && now.device) {
-      if (action === 'on') now.device = 'waiting'
+      if (action === 'on') now.device = now.device === 'update' ? 'on' : 'waiting'
       if (action === 'menubar-on') now.menubar = 'on'
       if (action === 'remove') [now.device, now.menubar] = ['off', 'off']
       return route.fulfill({ json: { status: now.device, error: '', macos: 15, menubar: now.menubar } })
@@ -108,8 +135,8 @@ for (const width of [1280, 390]) {
       await page.goto('/#token=t0k3n')
       await expect(page.getByRole('heading', { name: 'What do you want to do?' })).toBeVisible()
       await expect(page).toHaveTitle('EPM2Mod')
-      await expect(page.locator('main button')).toHaveCount(2)
-      await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0)
+      await expect(page.locator('main button')).toHaveCount(3)
+      await expect(page.getByRole('button', { name: 'Menu', exact: true })).toHaveCount(0)
       await common(page)
       await shot(page, `${String(width)}-01-chooser`)
 
@@ -271,9 +298,9 @@ for (const width of [1280, 390]) {
       const now = await fakeServer(page, { device: 'off' })
       await page.goto('/#token=t0k3n')
       await expect(page.getByRole('heading', { name: 'What do you want to do?' })).toBeVisible()
-      await expect(page.locator('main button')).toHaveCount(2)
+      await expect(page.locator('main button')).toHaveCount(3)
       now.tether = true
-      await expect(page.locator('main button')).toHaveCount(3, { timeout: 5000 })
+      await expect(page.locator('main button')).toHaveCount(4, { timeout: 5000 })
       await common(page)
       await shot(page, `${String(width)}-16-chooser-tether`)
       await page.getByRole('button', { name: /^Tethered shooting/ }).click()
@@ -291,6 +318,87 @@ for (const width of [1280, 390]) {
       await page.getByRole('menuitemradio', { name: 'Set up the webcam' }).click()
       await page.getByRole('button', { name: 'Menu' }).click()
       await expect(page.getByRole('menuitemradio', { name: 'Tethered shooting' })).toHaveCount(0)
+    })
+  })
+}
+
+for (const width of [1280, 390]) {
+  test.describe(`live state and Film simulations at ${String(width)} px`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+    })
+
+    test('the set-up card offers to start a stopped menu bar app, also in the menu', async ({ page }) => {
+      await fakeServer(page, { device: 'on', menubar: 'stopped' })
+      await page.goto('/#token=t0k3n')
+      await expect(page.getByText('The menu bar app is not running.')).toBeVisible()
+      await common(page)
+      await shot(page, `${String(width)}-20-card-menubar-stopped`)
+      await page.getByRole('button', { name: /^Install or update firmware/ }).click()
+      await page.getByRole('button', { name: 'Menu' }).click()
+      await expect(page.getByRole('menuitem', { name: 'Start the menu bar app' })).toBeVisible()
+      await shot(page, `${String(width)}-21-menu-start-menubar`)
+    })
+
+    test("the set-up card offers to update an earlier copy's camera", async ({ page }) => {
+      await fakeServer(page, { device: 'update', menubar: 'on' })
+      await page.goto('/#token=t0k3n')
+      await expect(page.getByRole('button', { name: 'Update the webcam' })).toBeVisible()
+      await common(page)
+      await shot(page, `${String(width)}-22-card-update`)
+      await page.getByRole('button', { name: 'Update the webcam' }).click()
+      await expect(page.getByText(/icon in the menu bar/)).toBeVisible()
+    })
+
+    test('the setup says which steps are done, and step 1 follows the cable', async ({ page }) => {
+      await fakeServer(page, {
+        device: 'on',
+        menubar: 'stopped',
+        camera: true,
+        checked: { status: 'ok', error: '', problem: '' },
+      })
+      await page.goto('/#token=t0k3n')
+      await page.getByRole('button', { name: /^Install or update firmware/ }).click()
+      await page.getByRole('button', { name: 'Menu' }).click()
+      await page.getByRole('menuitemradio', { name: 'Set up the webcam' }).click()
+      await expect(page.getByText('Steps 1 and 2 are already complete on this Mac.')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Start the menu bar app' })).toBeVisible()
+      await common(page)
+      await shot(page, `${String(width)}-23-setup-resumed-step-3`)
+    })
+
+    test('Film simulations: choose, card, write, load', async ({ page }) => {
+      await fakeServer(page, { device: 'off', jobDone: true })
+      await page.goto('/#token=t0k3n')
+      await page.getByRole('button', { name: /^Film simulations/ }).click()
+      await expect(page.getByRole('heading', { name: 'Choose the film simulations' })).toBeVisible()
+      await common(page)
+      await shot(page, `${String(width)}-30-film-choose`)
+      await page.getByRole('button', { name: 'Next' }).click()
+      await expect(page.getByRole('heading', { name: 'Where to put the files' })).toBeVisible()
+      await common(page)
+      await shot(page, `${String(width)}-31-film-where`)
+      await page.getByRole('button', { name: 'Write to SD card' }).click()
+      await expect(page.getByRole('heading', { name: 'Load on the camera' })).toBeVisible()
+      await common(page)
+      await shot(page, `${String(width)}-33-film-load`)
+      await page.getByRole('button', { name: 'Done' }).click()
+      await expect(page.getByRole('heading', { name: 'What do you want to do?' })).toBeVisible()
+    })
+
+    test('Film simulations: writing, and a camera without EPM2Mod', async ({ page }) => {
+      await fakeServer(page, { device: 'off', label: '' })
+      await page.goto('/#token=t0k3n')
+      await page.getByRole('button', { name: /^Film simulations/ }).click()
+      await expect(page.getByText(/does not report EPM2Mod firmware/)).toBeVisible()
+      await common(page)
+      await shot(page, `${String(width)}-34-film-no-epm2mod`)
+      await page.getByRole('button', { name: 'Next' }).click()
+      await page.getByRole('button', { name: 'Write to SD card' }).click()
+      await expect(page.getByRole('heading', { name: 'Writing' })).toBeVisible()
+      await expect(page.locator('header')).toContainText('Writing, please wait')
+      await common(page)
+      await shot(page, `${String(width)}-32-film-writing`)
     })
   })
 }

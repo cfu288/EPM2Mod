@@ -1,8 +1,9 @@
-// The app's mode, as one reducer: the chooser at launch, then one tool at a time: the firmware installer, the webcam
-// setup or tethered shooting (experiments/2026-12-16-app-modes/DESIGN.md, experiments/2026-12-16-menubar/DESIGN.md,
-// experiments/2026-12-17-app-menu/DESIGN.md). Each tool keeps its own reducer: flow.ts, setupFlow.ts, tetherFlow.ts.
+// The app's mode, as one reducer: the chooser at launch, then one tool at a time: the firmware installer, the film
+// simulations, the webcam setup or tethered shooting (experiments/2026-12-16-app-modes/DESIGN.md, experiments/2026-12-16-menubar/DESIGN.md,
+// experiments/2026-12-17-app-menu/DESIGN.md). Each tool keeps its own reducer: flow.ts, looksFlow.ts, setupFlow.ts,
+// tetherFlow.ts.
 
-export type Tool = 'firmware' | 'webcam' | 'tether'
+export type Tool = 'firmware' | 'looks' | 'webcam' | 'tether'
 export type Mode = 'loading' | 'chooser' | Tool
 
 /** The webcam is set up on this Mac: the chooser's card says so and offers to remove it. */
@@ -23,7 +24,7 @@ export interface ModeState {
 }
 
 export type ModeAction =
-  | { type: 'probe'; webcamHere: boolean; suggest: Suggest }
+  | { type: 'probe'; webcamHere: boolean; suggest: Suggest; writing?: boolean }
   | { type: 'choose'; mode: Tool }
   | { type: 'open'; mode: Tool }
   | { type: 'startOver' }
@@ -45,16 +46,18 @@ export const initialMode: ModeState = {
 /** What each tool is called in the chooser, the menu, the header and the browser tab. */
 export const TOOL_TITLES: Record<Tool, string> = {
   firmware: 'Install or update firmware',
+  looks: 'Film simulations',
   webcam: 'Set up the webcam',
   tether: 'Tethered shooting',
 }
 
-const isTool = (mode: Mode): mode is Tool => mode === 'firmware' || mode === 'webcam' || mode === 'tether'
+const isTool = (mode: Mode): mode is Tool => mode !== 'loading' && mode !== 'chooser'
 
 /** The tools offered here, in the chooser's and the menu's order. Tethered shooting stays while it is open, so a
  * pulled cable does not close it. */
 export const tools = (s: ModeState): Tool[] => [
   'firmware',
+  'looks',
   ...(s.webcamHere ? (['webcam'] as const) : []),
   ...(s.tetherHere || s.mode === 'tether' ? (['tether'] as const) : []),
 ]
@@ -72,12 +75,12 @@ export function reduceMode(state: ModeState, action: ModeAction): ModeState {
   switch (action.type) {
     case 'probe':
       if (state.mode !== 'loading') return state
-      // with no webcam there is one job: the installer opens at once
+      // with no webcam there is one job: the installer opens at once; it opens on a job the server is writing
       return {
         ...state,
         webcamHere: action.webcamHere,
         suggest: action.webcamHere ? action.suggest : '',
-        mode: action.webcamHere ? 'chooser' : 'firmware',
+        mode: action.webcamHere && !action.writing ? 'chooser' : 'firmware',
       }
     case 'choose':
       if (state.mode !== 'chooser' || !tools(state).includes(action.mode)) return state
