@@ -243,7 +243,7 @@ Which bank an id belongs to depends on the shooting mode. In P mode, it also dep
 Two consequences for testing:
 
 - After a mode change, column 3 of id 43 holds the mode the camera left. In the lab, 43 read `3,3,5,3,0` after switching S → P. Restoring columns 1 and 2 does not undo this.
-- Power-off writes column 3 or 4 again from the stored value for every id in the current mode's bank list. Read the table after a power cycle to see what the camera keeps ([final-read.txt](../../tools/release-test/host/final-read.txt)).
+- Power-off writes column 3 or 4 again from the stored value for every id in the current mode's bank list. Read the table after a power cycle to see what the camera keeps.
 
 ### camera snapshot and camera diff
 
@@ -316,7 +316,7 @@ Each check lists the criteria it proves in `[IDS]`. `OP` is `==`, `!=`, `>=`, or
 | `expect event NAME [FIELD OP VALUE ...] [count OP N]` | An event from the Debug Log dictionary and its fields | Events from the step | Enough events match (`count` defaults to at least 1) |
 | `require ID == VALUE` | Info id and number | A `get` run before the first step | The values are equal |
 
-Header lines produce no operation: `test`, `build`, `criteria`, `changes`, `step`, and `camera-only`. See [camera-scripts.md](../dev/camera-scripts.md#source-statements).
+Header lines produce no operation: `test`, `build`, `criteria`, `changes`, `step`, and `camera-only`. A `walk` line has no bytes in the card file: only the cable runner takes it. See [camera-scripts.md](../dev/camera-scripts.md#source-statements).
 
 ## Settings
 
@@ -361,8 +361,10 @@ Menu paths are taken from the guides in `docs/guide/` or the firmware's menu tab
 | 111 | Picture Mode | 2 = Natural, 100 = ART1, 101 = ART2, 105 = ART6 | u8, 0 | 3 (4 when info 109 = 1 or 2) | camera (release-2), lab |
 | 159 | One of the camera's ART settings | 0 while an ART Myset is loaded or after Load Looks and ART BKT On; 1 otherwise | u8, 0 | 3 | camera (probe-159b) |
 | 257 | Light Box: MENU → SETUP → Custom Menu → D → ▶/Info Settings → ▶ Info → Light Box | 0 = Off, 1 = On | u8, 0 | 3 | camera, lab |
+| 262 | Unknown; changed with 295 by keys in live view | 10 before, 45 after RAW Data Edit's keys landed in live view; columns 1 and 2 only | unknown | unknown | camera (e2e run 2, release-3); meaning unknown |
 | 273 | Level Gauge: MENU → SETUP → Custom Menu → D → ▶/Info Settings → LV-Info → Level Gauge | 0 = Off, 1 = On | u8, 0 | 3 | camera, lab |
 | 291 | AF Mode, Still Picture (Custom Menu A) | 0 = S-AF, 1 = MF | u8, 0 | 3 (4 when info 109 = 2) | camera, lab |
+| 295 | Live Control's cursor (inferred: a Live Control ISO change writes it) | 10 before, 45 after RAW Data Edit's keys landed in live view; columns 1 and 2 only | unknown | unknown | lab (sdk-api), camera (e2e run 2, release-3) |
 | 318 | Unknown | Firmware list: 0, 2, 1. A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 337 | Last place touched on the mode screen (low half) | 0 after Reset/Myset; 4, then 42 after touching the iAUTO position | u32, 0 | none | camera (myset-panel-12, 13) |
 | 363 | Picture Mode's ART companion | Menu writes 1 with ART1 and 0 with ART2; meaning unknown | u8, 0 | none | lab |
@@ -396,6 +398,7 @@ Menu paths are taken from the guides in `docs/guide/` or the firmware's menu tab
 | 672 | AF Mode S-AF+MF | 1 with AF Mode S-AF means S-AF+MF | u8, 0 | 3 (4 when info 109 = 2) | camera, lab |
 | 677 | AF Mode C-AF+TR | 1 with AF Mode C-AF means C-AF+TR | u8, 0 | 3 (4 when info 109 = 2) | lab |
 | 681 | One of the camera's ART settings (third element of tag 0x6BF1) | Goes to 0 with 159 | u8, 0 | 3 (4 in the ART and scene lists) | camera (probe-159b) |
+| 694 | Unknown; changed by keys in live view | 1 before, 2 after RAW Data Edit's keys landed in live view; columns 1 to 3 | unknown | unknown | camera (e2e run 2, release-3); meaning unknown |
 | 1034 | Unknown; changed by playback's INFO key | 0 to 3 across the INFO presses in guide-shots run 1; only column 1 changes | u16, 0 | none | unknown |
 
 To identify an unknown id, change one menu row in the lab and compare `app tool getmodeinfo` before and after. Use `experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs` with `app key` lines, as the 2026-12-11 probe did for the mode change. Good first candidates:

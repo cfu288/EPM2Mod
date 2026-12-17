@@ -1,0 +1,69 @@
+{
+ "about": "The scenario of each criterion of the camera scripts in tools/release-test, as a photographer would say it: SCRIPT -> ID -> sentence. A check's report line shows it. From the release test plans (docs/release-tests/myset-panel-14.md, regression-shipped.md, webcam-5.md) and the stress notes of 2026-12-11.",
+ "release-1": {
+  "PRE": "The script starts from live view in P, A, S or M.",
+  "C1": "Mysets for iAUTO can be turned On from its row in Custom Menu B.",
+  "C2": "Myset1 saves its shooting mode, Picture Mode and exposure settings.",
+  "C3": "Myset2 saves its own settings, apart from Myset1.",
+  "C4": "Myset3 saves its own settings.",
+  "C5": "Myset4 saves its own settings.",
+  "C6": "Each saved Myset loads from the mode screen with its own shooting mode.",
+  "C7": "Leaving a Myset brings back the settings from before it.",
+  "C8": "The mode screen offers only the saved Mysets.",
+  "C11": "The settings of every Myset bank are kept after the saves and loads.",
+  "PNL": "The mode screen shows the saved Mysets in the place of iAUTO wherever the cursor is.",
+  "GRB": "Every screen copy the script takes is written whole.",
+  "BTN": "A Myset entered on the mode screen is left by one press of Fn.",
+  "LINES": "Focus peaking shows its lines in MF live view.",
+  "GATE": "The Debug Log does not fill with the same entry while the peaking lines show.",
+  "B50": "Each ART BKT picture records the name of its film simulation.",
+  "LIST": "The mode screen marks the Myset that is on.",
+  "HLP": "The help box of Mysets for iAUTO shows its sentence, as in the emulator.",
+  "STK": "The Button Function screen with Fn on Myset1 looks as in the emulator."
+ },
+ "release-2": {
+  "PRE": "The script starts from live view in P, A, S or M.",
+  "ROWS": "A Myset holds Peaking, Preset MF distance, Lowest S/S Setting and the three Spot Metering rows.",
+  "FN": "Fn set to a Myset switches to it with one press and back with the next.",
+  "DROP": "A change made while a Myset is on is dropped when the Myset is left.",
+  "REC": "The record button set to a Myset switches to it and back.",
+  "FNF": "Setting Fn Function to another function while a Myset is on leaves the Myset.",
+  "PMF": "Fn set to Preset MF switches to MF at the preset distance and back.",
+  "MOV": "Fn does nothing to a Myset in movie mode.",
+  "LOOK": "Load Looks puts the look pack's film simulations in the ART menu, and each picture records its name.",
+  "GRB": "Every screen copy the script takes is written whole."
+ },
+ "release-3": {
+  "PRE": "The script starts from live view in P, A, S or M.",
+  "RAW": "A JPEG that RAW Data Edit develops with Custom1 records the film simulation's name.",
+  "GRB": "Every screen copy the script takes is written whole.",
+  "END": "The playback display setting is the same after the run as before it."
+ },
+ "regression-shipped": {
+  "PRE": "The script starts from live view in P or A.",
+  "IBS": "With Disable IBIS, Image Stabilizer is gray in Shooting Menu 2.",
+  "IV": "Time Lapse Settings On starts the interval standby, and Off ends it.",
+  "LG": "Level Gauge can be turned On from its row in LV-Info.",
+  "LBX": "Light Box can be turned On from its row in Playback Info.",
+  "SPT": "Spot metering at the AF target can be turned On from its row.",
+  "LSS": "Lowest S/S Setting keeps ISO Auto at ISO 200 until the shutter speed reaches the set limit.",
+  "PK": "Focus peaking shows its lines in MF.",
+  "LOOK": "Load Looks loads the look pack.",
+  "ABK": "RAW Data Edit's ART BKT develops one JPEG per film simulation that is On, each with its name."
+ },
+ "regression-lss": {
+  "PRE": "The script starts from live view in P or A.",
+  "LSS": "Lowest S/S Setting keeps ISO Auto at ISO 200 until the shutter speed reaches the set limit."
+ },
+ "stress-1": {
+  "PRE": "The script starts from live view, with the record button on REC.",
+  "UNSAVED": "Fn bound to a Myset that was never saved is refused.",
+  "CONFLICT": "Fn in Myset1 and the record button on Myset2: the record button is refused, and Fn leaves Myset1.",
+  "PARTIAL": "With two of four Mysets saved the mode screen lists two, and with none it is iAUTO again."
+ },
+ "stress-2": {
+  "PRE": "The script starts from live view.",
+  "PMFMODES": "Preset MF pressed while already in MF, and in movie mode, is handled cleanly.",
+  "MISSING": "Load Looks with no look pack on the card reports that there is no file."
+ }
+}

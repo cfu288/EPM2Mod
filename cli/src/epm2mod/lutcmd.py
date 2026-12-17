@@ -1,4 +1,5 @@
-"""``epm2mod lut convert`` and ``epm2mod lut tune``: fit a .cube LUT as a film simulation, and choose the fitter's settings.
+"""``epm2mod lut convert`` and ``epm2mod lut tune``: fit a .cube LUT or a HaldCLUT picture as a film simulation, and
+choose the fitter's settings.
 
 ``convert`` reads a LUT as the page does (a LUT for F-Log2 or F-Log2C footage is converted to sRGB input, another log
 or linear LUT is refused), fits it with the settings of the settings file, and returns a ``LutResult``:
@@ -7,11 +8,12 @@ the scores of the colour groups that the page shows, each against ``REGION_LIMIT
 ``tune`` fits every LUT of a corpus with each configuration of ``GRID`` and keeps the winner by ``choose``: no LUT's
 natural or skin score may be worse than the base configuration's by more than that LUT's noise band or 0.10, and among the
 configurations that pass, the lowest sum of natural, skin, highlights, gray tint, bright warm and red clip wins. It writes the winner into
-the settings file and the evidence table beside it. Needs numpy (the ``looks`` extra).
+the settings file and the evidence table beside it. Needs numpy, and Pillow for a HaldCLUT (the ``looks`` extra).
 """
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import subprocess
@@ -37,7 +39,13 @@ CANNOT_REACH = (
     "The camera cannot change colors as strongly as your LUT does. Strong colors come out closer to the "
     "camera's own colors."
 )
-REFUSED = "{name} is not made for finished pictures. It expects linear or log input, so the result would be wrong."
+#: Why a LUT is refused, and the way past the refusal (the page's cube cubeAdvice, with the command's option).
+REFUSED = "{name} is not made for finished pictures. It expects log footage, so the result would be wrong."
+REFUSED_LINEAR = (
+    "{name} is made for pictures with a linear tone curve (FujifilmCameraProfiles), not for finished pictures,"
+    " so the result would be wrong."
+)
+OVERRIDE = " If it is made for finished pictures, run again with --finished-pictures."
 #: The most seconds one fit may take in the website's code path (manifest key ``lut_fit_script``) on the tuning computer.
 TIME_LIMIT = 60.0
 #: The test LUTs that ``time_fits`` times; the slowest counts.
@@ -54,7 +62,7 @@ NOISE_STEP = 0.25 / 255
 
 
 class LutError(FileError):
-    """The LUT cannot be fitted: not a .cube file, or not made for finished pictures."""
+    """The LUT cannot be fitted: not a .cube file or a HaldCLUT, or not made for finished pictures."""
 
 
 @dataclass(frozen=True)
@@ -109,18 +117,60 @@ class LutResult:
         return asdict(self)
 
 
-def read(name: str, text: str) -> tuple[Any, str | None]:
-    """Return the LUT as the fit reads it and the curve it was converted from.
+def read(name: str, text: str, finished: bool = False) -> tuple[Any, str | None]:
+    """Return the LUT of a .cube text as the fit reads it and the curve it was converted from. ``finished``: the user
+    says the LUT is made for finished pictures, so it is never refused for its input.
 
     Raises:
-        LutError: if the text is not a .cube LUT or the LUT expects linear or log input of an unknown curve.
+        LutError: if the text is not a .cube LUT, or as ``_checked``.
     """
     try:
-        cube, _, converted = lutfit.read_lut(name, text)
+        cube = lutfit.parse_cube(text)
     except (AssertionError, ValueError, IndexError) as error:
         raise LutError(f"{name} is not a .cube LUT: {error}") from None
+    header = "".join(
+        line for line in text.splitlines() if line.lstrip().startswith("#")
+    )
+    return _checked(name, cube, header, finished)
+
+
+def read_hald(name: str, data: bytes, finished: bool = False) -> tuple[Any, str | None]:
+    """Return the LUT of a HaldCLUT picture (a .png file's bytes) as the fit reads it, and the curve it was converted
+    from; ``finished`` as ``read``. Needs Pillow (the ``looks`` extra).
+
+    Raises:
+        LutError: if the data is not a HaldCLUT picture, or as ``_checked``.
+    """
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            rgb = image.convert("RGB")
+    except OSError:
+        raise LutError(f"{name} is not a HaldCLUT: not a picture") from None
+    try:
+        cube = lutfit.parse_hald(rgb.width, rgb.height, np.asarray(rgb), 3)
+    except ValueError as error:
+        raise LutError(f"{name} is not a HaldCLUT: {error}") from None
+    return _checked(name, cube, "", finished)
+
+
+def _checked(
+    name: str, cube: Any, header: str, finished: bool
+) -> tuple[Any, str | None]:
+    """Return the LUT converted from F-Log2 or F-Log2C footage if it is made for that, and the curve.
+
+    Raises:
+        LutError: unless ``finished``, if the file is a FujifilmCameraProfiles LUT for a linear tone curve (by its
+            name or header), or if the LUT's grays are those of a LUT for log footage of an unknown curve.
+    """
+    if finished:
+        return cube, None
+    if lutfit.made_for_linear(name, header):
+        raise LutError(REFUSED_LINEAR.format(name=name) + OVERRIDE)
+    cube, _, converted = lutfit.read_table(name, cube)
     if converted is None and not lutfit.for_finished_pictures(cube):
-        raise LutError(REFUSED.format(name=name))
+        raise LutError(REFUSED.format(name=name) + OVERRIDE)
     return cube, converted
 
 
@@ -171,13 +221,18 @@ def convert(
     settings: dict[str, Any],
     out: Path | None = None,
     progress: Callable[[str, int, float], None] | None = None,
+    finished: bool = False,
 ) -> LutResult:
-    """Fit a LUT file as the page does and write its fit file to ``out`` if given.
+    """Fit a LUT file as the page does and write its fit file to ``out`` if given; ``finished`` as ``read``.
 
     Raises:
         LutError: as ``read``.
     """
-    cube, converted = read(lut.name, lut.read_text(errors="replace"))
+    cube, converted = (
+        read_hald(lut.name, lut.read_bytes(), finished)
+        if lut.suffix.lower() == ".png"
+        else read(lut.name, lut.read_text(errors="replace"), finished)
+    )
     started = time.monotonic()
     fit = lutfit.fit_lut(model, tables, cube, settings, progress=progress)
     seconds = time.monotonic() - started

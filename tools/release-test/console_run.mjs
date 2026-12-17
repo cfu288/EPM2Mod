@@ -1,5 +1,5 @@
 // console_run.mjs LINE...: boot the firmware in the om-emu boot lab, type each LINE on its debug console, print one
-// JSON line per LINE: {line, prompt, console}. Run through emuenv (console_check.py does this).
+// JSON line per LINE: {line, prompt, console}. Run through emuenv (cli/tests/integration/test_console.py does this).
 // The console port is plain storage in the lab: three hooks feed the S_SHELL getc from a queue.
 // A LINE `@hold NAME`, `@free NAME` or `@wait MS` presses or releases a lab key or runs the lab on.
 // Timing as the inventory runs of 2026-12-09: 3 s boot, up to 5 s for the prompt, 300 ms after it.

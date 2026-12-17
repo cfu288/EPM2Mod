@@ -1,5 +1,5 @@
 {
- "about": "Facts that live in more than one file. When a file of a group is edited, the agent hook (.claude/hooks/doc_links.py) names the other files of that group. 'truth' is where the fact comes from; 'copies' repeat it. Paths are globs from the repository root. cli/tests/test_doc_links.py checks that every glob matches a file.",
+ "about": "Facts that live in more than one file. When a file of a group is edited, the agent hook (.claude/hooks/doc_links.py) names the other files of that group. 'truth' is where the fact comes from; 'copies' repeat it. Paths are globs from the repository root. cli/tests/lint/test_doc_links.py checks that every glob matches a file.",
  "groups": [
   {
    "name": "Load Looks menu path and options",
@@ -51,7 +51,7 @@
     "web/apps/site/src/pages/Films.tsx",
     "web/apps/site/src/App.test.tsx",
     "web/packages/ui/src/lib/preset.ts",
-    "cli/tests/test_lookfile.py",
+    "cli/tests/component/test_lookfile.py",
     "cli/src/epm2mod/readme.py"
    ],
    "regenerate": [

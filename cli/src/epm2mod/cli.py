@@ -260,6 +260,8 @@ COMMON_JSON = {
     "error.override": "the flag that overrides a refusal (exit status 4), else null",
 }
 _DOWNLOAD = "when original Olympus firmware is not downloaded yet"
+#: The suffix of the camera log entry that `release record` writes.
+_MARKDOWN = ".md"
 _FILES = {
     "files": "each file written, or with --dry-run to be written",
     "files[].path": "where it goes",
@@ -635,7 +637,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "lut",
             DEVELOPERS,
-            "Fit a .cube LUT as a film simulation, and choose the fitter's settings (convert, tune).",
+            "Fit a .cube LUT or a HaldCLUT .png as a film simulation, and choose the fitter's settings (convert, tune).",
             "nothing by itself: give an action",
             True,
             "",
@@ -645,13 +647,14 @@ COMMANDS: dict[str, Command] = {
         Command(
             "lut convert",
             DEVELOPERS,
-            "Fit a .cube LUT as a film simulation, as the website does, and score it.",
+            "Fit a .cube LUT or a HaldCLUT .png as a film simulation, as the website does, and score it.",
             "the fit file, the score of each color group against its limit, and the warnings the website shows",
             True,
             _DOWNLOAD,
             (
                 "epm2mod lut convert Look.cube",
                 "epm2mod lut convert Look.cube --json",
+                "epm2mod lut convert 'Kodak Portra 400 2.png'",
             ),
             {
                 "name": "the LUT's file name",
@@ -672,7 +675,7 @@ COMMANDS: dict[str, Command] = {
             },
             {
                 1: "a color group is over its limit or the website would show a note",
-                7: "the file is not a .cube LUT, or it expects linear or log input",
+                7: "the file is not a .cube LUT or a HaldCLUT, or it is made for log footage or a linear tone curve",
             },
         ),
         Command(
@@ -839,6 +842,18 @@ COMMANDS: dict[str, Command] = {
             True,
             "",
             ("epm2mod camera battery",),
+            {},
+            {6: "no camera in USB mode MTP, no agent, or a firmware without usb-tools"},
+        ),
+        Command(
+            "camera label",
+            DEVELOPERS,
+            "Read the build label of the firmware that the camera runs, over USB mode MTP (the label of its "
+            "Firmware screen, as the build description names it). Reads memory only.",
+            "one line: the label, like 2027.02.15, or 'none' for a firmware without one (Olympus's own)",
+            True,
+            "",
+            ("epm2mod camera label",),
             {},
             {6: "no camera in USB mode MTP, no agent, or a firmware without usb-tools"},
         ),
@@ -1053,18 +1068,24 @@ COMMANDS: dict[str, Command] = {
         Command(
             "release record",
             RELEASES,
-            "Record the result of the camera run in the test plan.",
-            "the plan's Result section: the firmware's sha256 and the summary lines of script read",
+            "Record the result of the camera run in the test plan. When every line passes, also write the "
+            "plan's Tested line into a camera log entry.",
+            "the plan's Result section: the firmware's sha256 and the summary lines of the sealed run records "
+            "and read files; when it passes, the camera log entry DAY-NAME-release-record with the line "
+            "'Tested: PLAN SHA256 PASS'",
             True,
             "",
             (
                 "epm2mod release record myset-panel-7 --read read.log --firmware E1019999.BIN",
+                "epm2mod release record --record RECORD --read soak.read "
+                "--firmware E1019999.BIN",
             ),
             {
                 "plan": "the plan file",
                 "sha256": "the sha256 of the firmware",
                 "problems": "why the result "
                 "does not allow a release (empty if it does)",
+                "tested": "the camera log entry with the plan's Tested line (null when the result does not pass)",
             },
             {1: "the result is not all PASS, or the plan does not cover every change"},
         ),
@@ -1343,7 +1364,9 @@ def _lut_convert(args: argparse.Namespace, ctx: Context) -> int:
     settings = lutfit.load_settings(ctx.checkout().location("lut_settings"))
     lut = Path(args.lut)
     out = Path(args.out) if args.out else Path(lut.with_suffix(".npz").name)
-    result = lutcmd.convert(lut, model, tables, settings, out)
+    result = lutcmd.convert(
+        lut, model, tables, settings, out, finished=args.finished_pictures
+    )
     if args.json:
         _document(args.command_name, True, **result.to_json())
     else:
@@ -2029,6 +2052,20 @@ def _cam_battery(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+def _cam_label(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera label``: print the running firmware's build label, read by peek."""
+    from . import cammovie, camshell, macptp
+
+    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    link = macptp.open_mtp(allow)
+    try:
+        label = cammovie.firmware_label(link.peek)
+    finally:
+        link.close()
+    print(label or "none")
+    return 0
+
+
 def _cam_tether(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera tether``."""
     from . import camshell, camtether, macptp, testplan
@@ -2457,7 +2494,13 @@ def _release_record(args: argparse.Namespace, ctx: Context) -> int:
     checkout, build, path = _plan_build(args, ctx)
     text = read_text(path, NotFoundError)
     digest = sha256_bytes(read_bytes(Path(args.firmware), NotFoundError))
-    reads = [read_text(Path(name), NotFoundError) for name in args.read]
+    reads = [read_text(Path(name), NotFoundError) for name in args.read or []]
+    reads += [
+        testplan.record_lines(read_json(Path(name)), build.name, digest)
+        for name in args.records or []
+    ]
+    if not reads:
+        raise UsageError("give the run's results: --record FILE or --read FILE")
     carried = []
     for item in args.carried or []:
         run, _, name = item.partition(":")
@@ -2473,9 +2516,25 @@ def _release_record(args: argparse.Namespace, ctx: Context) -> int:
     text = testplan.with_result(text, digest, reads, carried, bases)
     write_text(path, text, BuildError)
     problems = testplan.problems(checkout, build, text, {digest})
+    tested = None
+    if not problems:  # the plan's camera evidence, from the plan as written
+        day = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+        tested = checkout.camera_log / f"{day}-{build.name}-release-record{_MARKDOWN}"
+        write_text(
+            tested,
+            f"# {day}: the release test plan of {build.name} passed\n\n"
+            f"Written by `epm2mod release record` from the plan's Result section, firmware sha256 `{digest}`.\n\n"
+            f"{testplan.tested_line(checkout, build.name, text)} firmware {digest}\n",
+            BuildError,
+        )
     if args.json:
         _document(
-            args.command_name, True, plan=str(path), sha256=digest, problems=problems
+            args.command_name,
+            True,
+            plan=str(path),
+            sha256=digest,
+            problems=problems,
+            tested=str(tested) if tested else None,
         )
     else:
         print(
@@ -2483,6 +2542,8 @@ def _release_record(args: argparse.Namespace, ctx: Context) -> int:
         )
         for problem in problems:
             print(f"not passed: {problem}")
+        if tested:
+            print(f"wrote the plan's Tested line into {checkout.relative(tested)}")
     return DIFFERS if problems else 0
 
 
@@ -2517,6 +2578,7 @@ HANDLERS: dict[str, Handler] = {
     "camera usb-mode": _cam_usb_mode,
     "camera usb-switch": _cam_usb_switch,
     "camera battery": _cam_battery,
+    "camera label": _cam_label,
     "camera webcam": _cam_webcam,
     "camera commands": _cam_commands,
     "script check": _script,
@@ -2798,12 +2860,19 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         _add_eject(parser)
         _add_json(parser)
     elif command == "lut convert":
-        parser.add_argument("lut", metavar="LUT", help="a .cube LUT file")
+        parser.add_argument(
+            "lut", metavar="LUT", help="a .cube LUT file or a HaldCLUT .png file"
+        )
         parser.add_argument(
             "-o",
             "--out",
             metavar="FILE",
             help="the fit file to write; default: the LUT's name with .npz",
+        )
+        parser.add_argument(
+            "--finished-pictures",
+            action="store_true",
+            help="fit a LUT that was refused for its input: you know it is made for finished pictures",
         )
         _add_json(parser)
     elif command == "lut tune":
@@ -3136,11 +3205,19 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             )
         else:
             parser.add_argument(
+                "--record",
+                action="append",
+                dest="records",
+                metavar="FILE",
+                help="a sealed camera run record of the build on this firmware: its "
+                "criteria and each script's end status; give it once per record",
+            )
+            parser.add_argument(
                 "--read",
                 action="append",
-                required=True,
                 metavar="FILE",
-                help="the output of 'epm2mod script read' for the run; give it once per script",
+                help="the output of 'epm2mod script read' or of a check that prints PASS and FAIL lines (the "
+                "webcam's .read files); give it once per file",
             )
             parser.add_argument(
                 "--firmware",

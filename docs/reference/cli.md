@@ -775,7 +775,7 @@ epm2mod look pack LIST --card /path/to/card
 
 ### epm2mod lut
 
-Fit a .cube LUT as a film simulation, and choose the fitter's settings (convert, tune).
+Fit a .cube LUT or a HaldCLUT .png as a film simulation, and choose the fitter's settings (convert, tune).
 
 ```
 epm2mod lut [-h] ACTION ...
@@ -793,10 +793,10 @@ epm2mod lut --help
 
 ### epm2mod lut convert
 
-Fit a .cube LUT as a film simulation, as the website does, and score it.
+Fit a .cube LUT or a HaldCLUT .png as a film simulation, as the website does, and score it.
 
 ```
-epm2mod lut convert [-h] [-o FILE] [--json] LUT
+epm2mod lut convert [-h] [-o FILE] [--finished-pictures] [--json] LUT
 ```
 
 - Output: the fit file, the score of each color group against its limit, and the warnings the website shows.
@@ -804,8 +804,9 @@ epm2mod lut convert [-h] [-o FILE] [--json] LUT
 
 | Argument | What | Default |
 |---|---|---|
-| `LUT` | a .cube LUT file |  |
+| `LUT` | a .cube LUT file or a HaldCLUT .png file |  |
 | `-o, --out FILE` | the fit file to write; default: the LUT's name with .npz |  |
+| `--finished-pictures` | fit a LUT that was refused for its input: you know it is made for finished pictures |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
 
 `--json` keys beside the keys of every document:
@@ -827,13 +828,14 @@ epm2mod lut convert [-h] [-o FILE] [--json] LUT
 - `fit_file`: the fit file written
 
 - Exit 1: a color group is over its limit or the website would show a note.
-- Exit 7: the file is not a .cube LUT, or it expects linear or log input.
+- Exit 7: the file is not a .cube LUT or a HaldCLUT, or it is made for log footage or a linear tone curve.
 
 Examples:
 
 ```sh
 epm2mod lut convert Look.cube
 epm2mod lut convert Look.cube --json
+epm2mod lut convert 'Kodak Portra 400 2.png'
 ```
 
 ### epm2mod lut tune
@@ -1169,6 +1171,25 @@ Examples:
 epm2mod camera battery
 ```
 
+### epm2mod camera label
+
+Read the build label of the firmware that the camera runs, over USB mode MTP (the label of its Firmware screen, as the build description names it). Reads memory only.
+
+```
+epm2mod camera label [-h]
+```
+
+- Output: one line: the label, like 2027.02.15, or 'none' for a firmware without one (Olympus's own).
+- Needs: a checkout. Network: never.
+
+- Exit 6: no camera in USB mode MTP, no agent, or a firmware without usb-tools.
+
+Examples:
+
+```sh
+epm2mod camera label
+```
+
 ### epm2mod camera webcam
 
 Use the camera as a 1080p webcam over USB mode MTP (no admin rights): a motion JPEG stream for OBS (build usb-tools-6).
@@ -1437,19 +1458,20 @@ epm2mod release plan myset-panel-7 --check
 
 ### epm2mod release record
 
-Record the result of the camera run in the test plan.
+Record the result of the camera run in the test plan. When every line passes, also write the plan's Tested line into a camera log entry.
 
 ```
-epm2mod release record [-h] --read FILE --firmware FILE [--carried RUN:FILE] [--base-firmware BUILD=FILE] [--json] [NAME]
+epm2mod release record [-h] [--record FILE] [--read FILE] --firmware FILE [--carried RUN:FILE] [--base-firmware BUILD=FILE] [--json] [NAME]
 ```
 
-- Output: the plan's Result section: the firmware's sha256 and the summary lines of script read.
+- Output: the plan's Result section: the firmware's sha256 and the summary lines of the sealed run records and read files; when it passes, the camera log entry DAY-NAME-release-record with the line 'Tested: PLAN SHA256 PASS'.
 - Needs: a checkout. Network: never.
 
 | Argument | What | Default |
 |---|---|---|
 | `NAME` | the build to release; default: the pinned build |  |
-| `--read FILE` | the output of 'epm2mod script read' for the run; give it once per script |  |
+| `--record FILE` | a sealed camera run record of the build on this firmware: its criteria and each script's end status; give it once per record |  |
+| `--read FILE` | the output of 'epm2mod script read' or of a check that prints PASS and FAIL lines (the webcam's .read files); give it once per file |  |
 | `--firmware FILE` | the firmware file that the camera ran (E1019999.BIN of the card) |  |
 | `--carried RUN:FILE` | a run carried over from the tested build that the plan's section Carry-over names: the output of 'epm2mod script read' or of the host checks; only that run's listed criteria count |  |
 | `--base-firmware BUILD=FILE` | the firmware file that the carried-over runs of the tested build BUILD ran; once per build |  |
@@ -1460,6 +1482,7 @@ epm2mod release record [-h] --read FILE --firmware FILE [--carried RUN:FILE] [--
 - `plan`: the plan file
 - `sha256`: the sha256 of the firmware
 - `problems`: why the result does not allow a release (empty if it does)
+- `tested`: the camera log entry with the plan's Tested line (null when the result does not pass)
 
 - Exit 1: the result is not all PASS, or the plan does not cover every change.
 
@@ -1467,6 +1490,7 @@ Examples:
 
 ```sh
 epm2mod release record myset-panel-7 --read read.log --firmware E1019999.BIN
+epm2mod release record --record RECORD --read soak.read --firmware E1019999.BIN
 ```
 
 ### epm2mod release check

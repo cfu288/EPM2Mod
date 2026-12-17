@@ -154,8 +154,17 @@ class PtpTransport:
         return code
 
     def shell(self, line: str) -> str:
-        """Run one line; return its console text (``camprim.shell`` checks it first)."""
+        """Run one line; return its console text (``camprim.shell`` checks it first).
+
+        Over MTP the camera answers a shell line only while live holds our session: without it the line stalls both
+        bulk endpoints, and every later request fails with a pipe error until a USB port reset (e2e run 2: after
+        004 part 2 and after the Myset restore, a first shell line on a new link). So the first line of an MTP link
+        that live has not opened sends live ``OPEN_ONLY`` first, which leaves the camera's screen as it is.
+        """
         with self.lock:
+            if self.product == camshell.MTP_PID and not self.lived:
+                code, _, _ = self.wrap.request(LIVE, [OPEN_ONLY])
+                self.lived = code == OK
             return self.shell_session.run(line)
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
@@ -168,7 +177,7 @@ class PtpTransport:
         return answer, data
 
     def events(self) -> bytes:
-        """The events the wrap heard (the macOS helper hears them; another wrap none)."""
+        """The events the wrap heard (the macOS helper and the Linux MTP link hear them; the Storage link none)."""
         with self.lock:
             return self._events()
 
@@ -215,7 +224,11 @@ def connect(allow: camshell.AllowList, mode: str) -> PtpTransport | None:
                 return None
             raise UnavailableError("no camera 07b4:012e on USB")
     session, close = camshell.open_camera(mtp=mode == "mtp")
-    link = PtpTransport(session.wrap, camshell.Guard(allow), close)
+    wrap = session.wrap
+    hear = wrap.events if isinstance(wrap, camshell.BulkWrap) else (lambda: b"")
+    link = PtpTransport(
+        wrap, camshell.Guard(allow, may_grab=mode == "mtp"), close, hear
+    )
     link.product = CLASSES[mode]
     return link
 

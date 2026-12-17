@@ -50,7 +50,7 @@ if __name__ == "__main__":
     if converted:
         print(f"{a.lut.name} is made for {converted} footage, so it is converted for sRGB pictures.")
     elif not lutfit.for_finished_pictures(cube):
-        raise SystemExit(f"{a.lut.name} is not made for finished pictures. It expects linear or log input, so the result would be wrong.")
+        raise SystemExit(f"{a.lut.name} is not made for finished pictures. It expects log footage, so the result would be wrong.")
     fit = fit_lut(*load_inputs(), cube, a.fast, progress=lambda s, nf, c: print(f"  {s}: {nf} evaluations, cost {c:.1f}"))
     print(f"{a.lut.name}: {time.time() - t0:.0f} s; gain {fit['gain']}; S {fit['S']}; H {fit['H']}; A {fit['A']}")
     if a.out:
