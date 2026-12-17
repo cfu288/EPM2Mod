@@ -56,6 +56,7 @@ export type Action =
   | { type: 'customize'; on: boolean }
   | { type: 'make'; custom: boolean }
   | { type: 'job'; job: Job | null }
+  | { type: 'resume'; job: Job }
   | { type: 'refused'; problem: string }
   | { type: 'problem'; problem: string | null }
   | { type: 'restart' }
@@ -86,7 +87,7 @@ export const noStabilizer = (state: State) => state.noStabilizer && state.firmwa
 export function canGo(state: State, step: StepId): boolean {
   const target = CHOICE_STEPS.indexOf(step)
   if (target < 0 || step === state.step || !FLOWS[state.firmware].includes(step)) return false
-  // while a job runs, or after it made the files, the way back is Start over; a failed job can go back
+  // while a job runs, or after it made the files, the way back is Home; a failed job can go back
   if (state.step === 'build' && state.job?.error == null) return false
   if (state.step === 'install') return false
   const flow = FLOWS[state.firmware]
@@ -105,13 +106,16 @@ export function reduce(state: State, action: Action): State {
     case 'card':
       return { ...state, card: action.card }
     case 'cards': {
-      // a card is chosen for the user only when it is the only one
+      // a card is chosen for the user only when it is the only one, or the only camera card
       const { cards } = action
+      const camera = cards.filter((c) => c.camera)
       const card = cards.some((c) => c.path === state.card)
         ? state.card
         : cards.length === 1
           ? (cards[0]?.path ?? '')
-          : ''
+          : camera.length === 1
+            ? (camera[0]?.path ?? '')
+            : ''
       return card === state.card ? state : { ...state, card }
     }
     case 'firmware':
@@ -135,6 +139,10 @@ export function reduce(state: State, action: Action): State {
       const made = job?.done === true && job.error === null
       return { ...state, job, step: made && state.step === 'build' ? 'install' : state.step }
     }
+    case 'resume':
+      // the page opened while the server writes: show that job on Build, so the tools stay locked
+      if (state.job !== null || action.job.done) return state
+      return { ...state, step: 'build', firmware: action.job.firmware, job: action.job, problem: null }
     case 'refused':
       return { ...state, step: 'start', problem: action.problem }
     case 'problem':

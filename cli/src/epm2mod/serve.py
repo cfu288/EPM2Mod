@@ -22,11 +22,17 @@ API (JSON):
 - ``GET /api/zip``: the files of the last finished job, as a zip.
 - ``GET /api/ping``: the page is still open. ``POST /api/quit``: stop the server.
 - ``GET /api/webcam``: the webcam's state (``camwebcam.Controller.state``; status ``unavailable`` when this folder
-  cannot drive a camera). ``POST /api/webcam`` with ``{"action": "start", "width": 1920}`` or ``{"action": "stop"}``.
+  cannot drive a camera). ``POST /api/webcam`` with ``{"action": "start", "width": 1920}``, ``{"action": "stop"}``
+  or ``{"action": "size", "width": 1280}`` (the size of the next session, also one a video app starts).
 - ``GET /api/webcam/report``: the session's report (``camwebcam.Report``), for a test run's record.
+- ``GET /api/camera-device``: the switch of the camera "EPM2Mod E-PM2" for Zoom, Meet and FaceTime
+  (``camdevice.Device.state``). ``POST /api/camera-device`` with ``{"action": "on"}``, ``{"action": "off"}`` or
+  ``{"action": "settings"}`` (open System Settings where the user allows it).
 - ``GET /webcam/stream.mjpg``: the webcam's motion JPEG stream, for the page and for OBS (no token: OBS sends none;
   the Host must still be this server).
-- ``GET /api/tether``: the tether run (``camtether.Tether.state``), or ``{"status": "idle", "folder": ""}``.
+- ``GET /api/tether``: the tether run (``camtether.Tether.state``), or ``{"status": "idle", "folder": ""}``, with
+  ``supported``: the connected camera runs a build with tethering (``App.tether_supported``), and ``label``: its
+  build label (None: no camera or not read yet; '': none, as Olympus's firmware).
   ``POST /api/tether/start`` with ``{"folder": PATH, "only": "both", "jpeg" or "raw"}``: start one, which waits for
   the camera. ``POST /api/tether/shoot``: one photo from the computer. ``POST /api/tether/stop``: end it.
   ``POST /api/tether/choose``: the folder picked in the system's dialog (macOS), or 501. ``POST /api/tether/open``:
@@ -45,6 +51,7 @@ import hmac
 import io
 import json
 import mimetypes
+import os
 import secrets
 import signal
 import subprocess
@@ -61,7 +68,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import cammovie, camwebcam
+from . import camdevice, cammovie, camwebcam
 from . import camtether
 from . import cards as card_list
 from .builds import BuildDescription
@@ -80,6 +87,12 @@ from .pipeline import STEPS, Outcome, install, restore, set_films
 
 #: How long the server waits for the page before it stops. Browsers slow timers in background tabs to one a minute.
 IDLE_SECONDS = 180.0
+#: How long a server the menu bar app started (``serve --background``) stays with nothing to do, until a page calls it.
+BACKGROUND_IDLE = 30.0
+#: A video app opened the camera this recently: the server stays (a session that ended in an error keeps no thread).
+CALL_HOLD = 15.0
+#: The header of the menu bar app's calls: they do not keep a server alive as a page does.
+MENUBAR_HEADER = "X-EPM2-Client"
 
 #: The largest request body: a list of twelve choices and a path.
 _MAX_BODY = 16 * 1024
@@ -234,6 +247,8 @@ class App:
         films_runner: Callable[..., Outcome] = run_films,
         webcam: camwebcam.Controller | None = None,
         open_camera: Callable[[], Any] | None = None,
+        device: camdevice.Device | None = None,
+        on_usb: Callable[[], bool] | None = None,
     ) -> None:
         """Make the app for a locator; the token is new and random. ``static``: the app page, default the locator's."""
         self.paths = paths
@@ -249,10 +264,26 @@ class App:
         #: Opens the camera's link for a tether run; default: the macOS MTP link with the checkout's allow-list.
         self.open_camera = open_camera or self._open_mtp
         self.tether: camtether.Tether | None = None
+        #: An E-PM2 in USB mode MTP is on the bus (no connection); default ``macptp.camera_on_usb``.
+        self.on_usb = on_usb or self._on_usb
+        #: The build label read from the camera on the bus: None not read on this plug-in, '' none or unreadable.
+        self.label: str | None = None
+        self.reading = False
         self.last_seen = time.monotonic()
+        #: A page has called the server (the menu bar app's calls do not count).
+        self.page_seen = False
         self.quit = threading.Event()
         #: The webcam, or None when this folder cannot drive a camera (no allow-list in its manifest).
         self.webcam = webcam
+        #: The camera for Zoom, Meet and FaceTime; default: none (unavailable).
+        self.device = device or camdevice.Device(None, 0)
+        if webcam is not None:
+            # a video app does not start a session while a tether run holds the camera
+            webcam.refuse = lambda: (
+                "Tethered shooting is using the camera: stop it in EPM2Mod, then reopen the video app"
+                if self.camera_user() == "tether"
+                else ""
+            )
 
     def _open_mtp(self) -> Any:
         """The camera over MTP (``macptp.open_mtp``), with the project's shell allow-list.
@@ -266,22 +297,112 @@ class App:
         allow = read_json(self.paths.cam_allow)
         return macptp.open_mtp(camshell.AllowList.load(allow))
 
+    @staticmethod
+    def _on_usb() -> bool:
+        """``macptp.camera_on_usb``."""
+        from . import macptp
+
+        return macptp.camera_on_usb()
+
+    def webcam_state(self) -> dict[str, Any]:
+        """``GET /api/webcam``: the webcam's state with ``camera``, an E-PM2 in USB mode MTP on the bus. Where the
+        webcam can be set up (macOS 13 or later), the setup's check follows the camera: when it leaves the bus, a
+        finished check is cleared, so the setup asks for the camera again."""
+        webcam = self.webcam
+        assert webcam is not None
+        if self.device.macos < 13:
+            return webcam.state()
+        usb = self.on_usb()
+        with webcam.lock:
+            if not usb and webcam.checked["status"] in ("ok", "error"):
+                webcam.checked = {"status": "", "error": "", "problem": ""}
+        return {**webcam.state(), "camera": usb}
+
     def tether_state(self) -> dict[str, Any]:
         """The tether run's state, or idle with no folder; ``available`` is False where tethering is not offered."""
         if self.tether is None:
-            return {
+            state: dict[str, Any] = {
                 "available": TETHER_AVAILABLE,
                 "status": "idle",
                 "folder": "",
                 "only": "both",
             }
-        return self.tether.state()
+        else:
+            state = self.tether.state()
+        supported = self.tether_supported()
+        # the camera's build label for the Film simulations tool: None not read or no camera, '' none
+        return {**state, "supported": supported, "label": self.label}
+
+    def tether_supported(self) -> bool:
+        """Return True when the connected camera runs a build with tethering (experiments/2026-12-17-app-menu).
+
+        A tether run already proves the build; while a webcam session holds the camera it is not offered. Otherwise the build label is read once per
+        plug-in, in a thread, while nothing else holds the camera; until it is read the answer is False. Tethering
+        needs objsync, which every build of ``cammovie.WEBCAM_LABELS`` has (usb-tools-9 or later).
+        """
+        if not TETHER_AVAILABLE:
+            return False
+        if self.tether is not None and self.tether.status in camtether.RUNNING:
+            return True
+        webcam = self.webcam
+        if self.camera_user() == "webcam":
+            # the webcam holds the camera: tethering is not offered, and the label is not read meanwhile
+            return False
+        if not self.on_usb():
+            # shortcut: a replug between two page polls (3 s) keeps the label; a firmware update takes longer
+            self.label = None
+            return False
+        checking = webcam is not None and webcam.checked["status"] == "checking"
+        with self.lock:
+            start = self.label is None and not self.reading and not checking
+            self.reading = self.reading or start
+        if start:
+            threading.Thread(target=self._read_label, daemon=True).start()
+        return self.label in cammovie.WEBCAM_LABELS
+
+    def _read_label(self) -> None:
+        """Open the camera, read its build label (a peek), close it. A firmware without peek has none; a camera that
+        did not open is read again at the next call."""
+        from . import camprim
+        from .camlink import StartError
+
+        try:
+            link = self.open_camera()
+        except (UnavailableError, OSError):
+            self.reading = False
+            return
+        try:
+            label = cammovie.firmware_label(lambda a, n: camprim.peek(link, a, n))
+            self.label = label or ""
+        except StartError:
+            self.label = ""  # no peek operation: Olympus's firmware or an older EPM2Mod
+        except (UnavailableError, PermissionError):
+            pass
+        finally:
+            with contextlib.suppress(Exception):
+                link.close()
+            self.reading = False
+
+    def camera_user(self) -> str:
+        """What holds the camera now: ``webcam`` (a session), ``tether`` (a run), or "" (nothing). One owner at a
+        time: a tether run does not start during a session, and a video app does not start one during a run.
+        """
+        webcam = self.webcam
+        if (
+            webcam is not None
+            and webcam.thread is not None
+            and webcam.thread.is_alive()
+        ):
+            return "webcam"
+        if self.tether is not None and self.tether.status in camtether.RUNNING:
+            return "tether"
+        return ""
 
     def tether_start(self, body: Any) -> dict[str, Any]:
         """Start a tether run from the body of ``POST /api/tether/start``.
 
         Raises:
-            ValueError: a bad body, or a run is going.
+            ValueError: a bad body, a run is going, or the webcam uses the camera.
         """
         if not TETHER_AVAILABLE:
             raise ValueError("tethering works on macOS only")
@@ -296,6 +417,10 @@ class App:
         with self.lock:
             if self.tether is not None and self.tether.status in camtether.RUNNING:
                 raise ValueError("tethering runs already: stop it first")
+            if self.camera_user() == "webcam":
+                raise ValueError(
+                    "The webcam is using the camera. Close the video app or select Stop in the menu bar, then try again."
+                )
             self.tether = camtether.Tether(
                 self.open_camera, folder, only, say=lambda _: None
             )
@@ -320,6 +445,10 @@ class App:
             "streaming",
             "waiting",
         )
+        if self.webcam is not None:
+            streaming = streaming or self.webcam.checked["status"] == "checking"
+            called = self.webcam.last_call
+            streaming = streaming or (called is not None and now - called < CALL_HOLD)
         return not running and not streaming and now - self.last_seen > limit
 
     def build(self) -> dict[str, Any]:
@@ -339,6 +468,7 @@ class App:
                 "size": card.size,
                 "free": card.free,
                 "label": card_list.describe(card),
+                "camera": card_list.is_camera_card(card.path),
             }
             for card in self.list_cards()
         ]
@@ -479,8 +609,9 @@ class Handler(BaseHTTPRequestHandler):
         """Answer a request from elsewhere with 403 and return True."""
         path = urlsplit(self.path).path
         if self._host_ok() and (not path.startswith("/api/") or self._api_ok()):
-            if path.startswith("/api/"):
+            if path.startswith("/api/") and not self.headers.get(MENUBAR_HEADER):
                 self.app.last_seen = time.monotonic()
+                self.app.page_seen = True
             return False
         self._json(HTTPStatus.FORBIDDEN, {"error": "forbidden"})
         return True
@@ -511,12 +642,14 @@ class Handler(BaseHTTPRequestHandler):
                     },
                 )
             else:
-                self._json(HTTPStatus.OK, app.webcam.state())
+                self._json(HTTPStatus.OK, app.webcam_state())
         elif path == "/api/webcam/report" and app.webcam is not None:
             # the session's report as ``camera webcam --report`` writes it: frames, lines, samples (camera run A1)
             self._json(HTTPStatus.OK, app.webcam.report.__dict__)
+        elif path == "/api/camera-device":
+            self._json(HTTPStatus.OK, app.device.state())
         elif path == "/webcam/stream.mjpg" and app.webcam is not None:
-            camwebcam.send_mjpeg(self, app.webcam.latest, app.webcam.report)
+            app.webcam.stream_to(self)
         elif path == "/api/tether":
             self._json(HTTPStatus.OK, app.tether_state())
         elif path == "/api/job":
@@ -543,11 +676,20 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlsplit(self.path).path
         if path == "/api/quit":
-            self.app.quit.set()
+            app = self.app
+            if app.camera_user() and not self.headers.get(MENUBAR_HEADER):
+                # a page's Close: a video call or a tether run on this server goes on, and the server ends after it
+                app.page_seen, app.last_seen = False, 0.0
+                self._json(HTTPStatus.OK, {"ok": True, "stays": app.camera_user()})
+                return
+            app.quit.set()
             self._json(HTTPStatus.OK, {"ok": True})
             return
         if path == "/api/webcam":
             self._webcam()
+            return
+        if path == "/api/camera-device":
+            self._camera_device()
             return
         tether = self.app.tether
         if path in ("/api/tether/shoot", "/api/tether/stop"):
@@ -624,12 +766,50 @@ class Handler(BaseHTTPRequestHandler):
                 webcam.start(int(body.get("width", 1920)))
             elif action == "stop":
                 threading.Thread(target=webcam.stop, daemon=True).start()
+            elif action == "size":
+                webcam.choose(int(body.get("width", 1920)))
+            elif action == "check":
+                webcam.check()
+            elif action == "mirror":
+                webcam.set_mirror(body.get("on") is True)
             else:
-                raise ValueError("send an action: start or stop")
+                raise ValueError("send an action: start, stop, size, check or mirror")
         except (ValueError, TypeError) as error:
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return
         self._json(HTTPStatus.ACCEPTED, webcam.state())
+
+    def _camera_device(self) -> None:
+        """Answer ``POST /api/camera-device``: switch the camera for Zoom, Meet and FaceTime, or open System Settings."""
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            body = (
+                json.loads(self.rfile.read(length)) if 0 < length <= _MAX_BODY else {}
+            )
+        except ValueError:
+            body = {}
+        action = body.get("action") if isinstance(body, dict) else None
+        device = self.app.device
+        try:
+            if action in ("on", "off"):
+                self._json(HTTPStatus.ACCEPTED, device.turn(action == "on"))
+            elif action == "settings":
+                device.open_settings()
+                self._json(HTTPStatus.OK, device.state())
+            elif action in ("menubar-on", "menubar-off"):
+                self._json(HTTPStatus.OK, device.menubar(action == "menubar-on"))
+            elif action == "remove":
+                # the webcam ends first, so the camera's settings come back before the camera goes
+                if self.app.webcam is not None:
+                    self.app.webcam.stop()
+                device.menubar(False)
+                self._json(HTTPStatus.ACCEPTED, device.turn(False))
+            else:
+                raise ValueError(
+                    "send an action: on, off, settings, menubar-on, menubar-off or remove"
+                )
+        except ValueError as error:
+            self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
 
     def _file(self, path: str) -> None:
         """Send a file of the page; ``/`` is ``index.html``."""
@@ -690,17 +870,43 @@ def page_url(app: App, httpd: ThreadingHTTPServer) -> str:
     return f"http://127.0.0.1:{httpd.server_port}/#token={app.token}"
 
 
-def make_webcam(paths: Locator) -> camwebcam.Controller | None:
+def app_owns_agent() -> bool:
+    """Return True for the Mac app's server (the app's launcher sets ``EPM2MOD_APP``).
+
+    That server ends earlier servers and helpers and loads the camera agent at its start, and unloads the agent at
+    its end. A server started from a checkout (the camera runs over ssh) leaves the agent as it is: an agent loaded
+    from ssh saw no camera (``macptp``, 2026-12-12).
+    """
+    return sys.platform == "darwin" and bool(os.environ.get("EPM2MOD_APP"))
+
+
+def make_webcam(
+    paths: Locator, width: int | None = None
+) -> camwebcam.Controller | None:
     """The app's webcam over USB mode MTP on macOS, from a checkout or a release folder; None on another system.
 
     The camera's allow-list is read at each start (``paths.cam_allow``, which a release's manifest names), and the
     video decoder comes from ``webcam_decoder``.
     """
     from . import camshell, macptp
+    from .camlink import StartError
     from .fileio import read_json
 
     if sys.platform != "darwin":
         return None  # this round the webcam is built and tested for macOS only (owner, 2026-12-13)
+    if app_owns_agent():
+        # an earlier start that is still running holds the camera: end it before this one listens and opens it
+        for line in macptp.end_stale():
+            print(f"camera: {line}", flush=True)
+        # the app owns the camera agent: loaded now with this install's helper, unloaded when the server ends
+        try:
+            for line in macptp.agent_start():
+                print(f"camera: {line}", flush=True)
+        except StartError as error:
+            print(
+                f"camera: the agent did not start ({error}); a helper of this server opens the camera",
+                flush=True,
+            )
     # the user's Debug Log, brightness and Rec View, across the sessions
     kept: dict[str, int] = {}
     firmware = webcam_firmware(paths.pinned_build())
@@ -709,18 +915,28 @@ def make_webcam(paths: Locator) -> camwebcam.Controller | None:
         """The camera over MTP with the shipped allow-list."""
         return macptp.open_mtp(camshell.AllowList.load(read_json(paths.cam_allow)))
 
+    def said(line: str) -> None:
+        """A camera step, in the session's report and the server's log: what was set, and what was restored."""
+        webcam.log(f"camera: {line}")
+
     webcam = camwebcam.Controller(
-        # the camera's steps go to the server's log (start.log in a release): what was set, and what was restored
+        # the camera's steps go to the report and the server's log (start.log in a release)
         lambda: cammovie.open_recorder(
             open_link,
-            lambda line: print(f"webcam: {line}", file=sys.stderr, flush=True),
+            said,
             kept,
             firmware,
             macptp.JOURNAL,
         ),
         webcam_decoder,
+        # each session's report, for a test or a look after the server ended (camera task 035)
+        reports=macptp.HOME / "webcam-reports",
     )
     webcam.firmware = firmware
+    if width is not None:
+        webcam.choose(width)
+    # from now on, a video app that opens EPM2Mod E-PM2 starts the webcam with no Start press
+    webcam.listen(tries=10)
     return webcam
 
 
@@ -800,8 +1016,18 @@ def stop_on_signals(app: App) -> None:
             signal.signal(getattr(signal, name), lambda *_: app.quit.set())
 
 
-def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
+def serve(
+    paths: Locator,
+    port: int = 0,
+    browser: bool = True,
+    background: bool = False,
+    width: int | None = None,
+    mirror: bool = False,
+) -> None:
     """Run the local app until the process is stopped.
+
+    ``background`` (the menu bar app's start): no browser, and the server ends ``BACKGROUND_IDLE`` s after its work
+    until a page calls it. ``width``: the picture size a video app's session takes; ``mirror``: flip it left to right.
 
     Raises:
         UnavailableError: if the app page is not built.
@@ -810,7 +1036,10 @@ def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
         raise UnavailableError(
             f"{paths.app}: the app page is not built: npm ci && npm run build:app"
         )
-    app = App(paths, webcam=make_webcam(paths))
+    webcam = make_webcam(paths, width)
+    if webcam is not None:
+        webcam.set_mirror(mirror)
+    app = App(paths, webcam=webcam, device=camdevice.make_device())
     httpd = server(app, port)
     url = page_url(app, httpd)
     print(f"EPM2Mod is open in your browser: {url}", flush=True)
@@ -818,12 +1047,18 @@ def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
         "Leave this window open while you use the page. It stops when you select Close the installer.",
         flush=True,
     )
-    if browser:
+    if browser and not background:
         webbrowser.open(url)
+    if not background:
+        # the user opened the app: bring the webcam's parts up to this build (a menu bar app's start is a call)
+        threading.Thread(target=app.device.launch, daemon=True).start()
 
     def watch() -> None:
         """Stop the server on Close the installer, or when the page has been gone for ``IDLE_SECONDS``."""
-        while not app.quit.wait(5.0) and not app.idle(time.monotonic()):
+        while not app.quit.wait(5.0) and not app.idle(
+            time.monotonic(),
+            BACKGROUND_IDLE if background and not app.page_seen else IDLE_SECONDS,
+        ):
             pass
         httpd.shutdown()
 
@@ -837,4 +1072,10 @@ def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
         if app.webcam is not None:
             # end the camera session: the card writes come back and Debug Log, brightness and Rec View are restored
             app.webcam.stop()
+            if app_owns_agent():
+                # the camera agent ends with the app, so no helper outlives it (owner's Mac, 2026-12-16)
+                from . import macptp
+
+                for line in macptp.agent_uninstall():
+                    print(f"camera: {line}", flush=True)
     print("The installer has closed.", flush=True)

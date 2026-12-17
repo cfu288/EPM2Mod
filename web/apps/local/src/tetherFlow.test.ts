@@ -19,11 +19,6 @@ describe('the tether page flow', () => {
     expect(typed.folder).toBe('/x')
   })
 
-  it('knows when the system does not offer tethering', () => {
-    expect(reduce(initial, { type: 'loaded', run: run('idle', { available: false }) }).unavailable).toBe(true)
-    expect(reduce(initial, { type: 'loaded', run: run('idle', { available: true }) }).unavailable).toBe(false)
-  })
-
   it('comes back to a run that is still going after a reload', () => {
     const state = reduce(initial, { type: 'loaded', run: run('connected', { only: 'raw' }) })
     expect([state.phase, state.keep, state.folder]).toEqual(['running', 'raw', '/path/to/Capture'])

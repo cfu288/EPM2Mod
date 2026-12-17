@@ -78,6 +78,55 @@ class Reader(unittest.TestCase):
         self.assertEqual(numbers, list(range(numbers[0], numbers[-1] + 1)))
         self.assertEqual(reader.missed, 0)
 
+    def follow(self, ram: FakeRam, seconds: float, pace: float = 0.1) -> tuple[W.FrameReader, list[W.Frame]]:
+        """Record and read for ``seconds`` fake s, polling every ``pace`` s."""
+        clock = Clock(ram)
+        ram.record(0.0)
+        clock.wait(0.2)
+        reader = W.FrameReader(ram.peek, cammovie.find_samples(ram.peek), clock)
+        frames: list[W.Frame] = []
+        for _ in range(round(seconds / pace)):
+            frames += reader.poll()
+            clock.wait(pace)
+        return reader, frames
+
+    def assert_exact(self, ram: FakeRam, frames: list[W.Frame], first_lap: int = 0) -> None:
+        """Every frame once, in order, and each the encoder's bytes exactly, after the first ``first_lap`` frames."""
+        numbers = [f.number for f in frames]
+        self.assertEqual(numbers, list(range(numbers[0], numbers[-1] + 1)))
+        wrong = [f.number for f in frames[first_lap:] if f.data != ram.written[f.number]]
+        self.assertEqual(wrong, [])
+
+    def test_cuts_are_exact(self) -> None:
+        """Each frame ends one byte before the next frame's delimiter, and before a wrap where the bytes stop
+        changing: no byte after it, which Apple's decoder refuses (task 036)."""
+        ram = FakeRam()
+        reader, frames = self.follow(ram, 10.0)
+        # the first poll's wrap has no earlier read of the bytes after its frame: the stream starts after it
+        self.assertEqual(reader.cuts["long"], 0)
+        self.assertLessEqual(reader.cuts["dropped"], 1)
+        self.assertGreater(reader.cuts["wrap"], 5)
+        self.assert_exact(ram, frames, first_lap=60)
+        self.assertEqual(reader.missed, 0)
+
+    def test_a_lagging_address(self) -> None:
+        """A sample that shows the address of the frame 60 before (for up to 2 s on the camera) changes no cut: the
+        frame before it ends at the next delimiter, and a frame after a wrap waits for its address."""
+        ram = FakeRam()
+        ram.lag = {n: 0.5 for n in range(70, 300, 13)}  # every 13th frame, after wraps too
+        reader, frames = self.follow(ram, 10.0)
+        self.assert_exact(ram, frames, first_lap=60)
+        self.assertEqual(reader.missed, 0)
+
+    def test_final_counts(self) -> None:
+        """A final byte count ends a frame before a wrap (the samples show it for about 1 frame in 10, task 036)."""
+        ram = FakeRam()
+        ram.counts = True
+        reader, frames = self.follow(ram, 5.0)
+        self.assertGreater(reader.cuts["count"], 0)
+        self.assertEqual(reader.cuts["long"], 0)
+        self.assert_exact(ram, frames)
+
     def test_behind_counts_missed(self) -> None:
         """A poll more than 60 frames late counts the lost frames."""
         ram = FakeRam()
@@ -100,8 +149,14 @@ class Reader(unittest.TestCase):
         reader.poll()
         reader.new_recording()
         ram.record(clock())
-        clock.wait(0.3)
-        self.assertEqual([f.number for f in reader.poll()][:1], [1])
+        numbers: list[int] = []
+        for _ in range(30):  # until the reader has seen the ring wrap and gives the held frames out
+            clock.wait(0.1)
+            numbers += [f.number for f in reader.poll()]
+        # the new numbers, from 1, or from after the ring's first wrap when the reader never read the ring's top
+        self.assertLess(numbers[0], 60)
+        self.assertEqual(numbers, list(range(numbers[0], numbers[-1] + 1)))
+        self.assertLessEqual(reader.cuts["dropped"], 1)
 
     def test_numbers_wrap_at_65536(self) -> None:
         """The encoder's frame numbers wrap at 65,536: the reader goes on with no frame lost (camera long3)."""
@@ -150,8 +205,8 @@ class Stream(unittest.TestCase):
         seen = [r[1] for r in report.frames]
         gap = max(b - a for a, b in zip(seen, seen[1:]))
         # the camera's timeline (R1d): ready 0.77 s after the end press, recording 0.47 s after the start press;
-        # the run adds at most two polls
-        self.assertLessEqual(gap, 0.77 + 0.47 + 2 * W.PACE + 0.01)
+        # the run adds at most a poll and a frame at each end (a frame is complete once the next one starts)
+        self.assertLessEqual(gap, 0.77 + 0.47 + 2 * (W.PACE + 1001 / 30000) + 0.01)
         numbers = [r[0] for r in report.frames]
         after = [b for a, b in zip(numbers, numbers[1:]) if b < a]
         self.assertEqual(
@@ -455,6 +510,62 @@ class Http(unittest.TestCase):
         self.assertGreaterEqual(counts["parts"], 3)
         self.assertEqual(counts["errors"], 0)
 
+    def test_h264_from_a_keyframe(self) -> None:
+        """The camera extension's stream: each unit as its length, the mirror flag and the unit, from the last
+        keyframe on; nothing before the first keyframe."""
+        latest, report = W.Latest(), W.Report()
+        server = W.serve(latest, report, 0)
+        self.addCleanup(server.shutdown)
+        key, p_frame = W.AUD + b"\x10\x00\x00\x01\x65key", W.AUD + b"\x10\x00\x00\x01\x41p"
+        latest.add(p_frame)  # before any keyframe: left out
+        latest.add(key)
+        latest.add(p_frame)
+        latest.mirror = True
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        connection.request("GET", "/stream.h264", headers={"User-Agent": W.CAMERA_DEVICE})
+        response = connection.getresponse()
+        self.assertEqual(response.status, 200)
+        got = []
+        for _ in range(2):
+            length = int.from_bytes(response.read(4), "big")
+            got.append((response.read(1), response.read(length)))
+        self.assertEqual(got, [(b"\x01", key), (b"\x01", p_frame)])
+        latest.add(key)  # a newer keyframe: the client goes on with it
+        length = int.from_bytes(response.read(4), "big")
+        self.assertEqual((response.read(1), response.read(length)), (b"\x01", key))
+        connection.close()
+
+    def test_preview_path(self) -> None:
+        """The menu bar's preview asks for /stream.mjpg?preview: it gets the stream (it got 404 before)."""
+        latest, report = W.Latest(), W.Report()
+        server = W.serve(latest, report, 0)
+        self.addCleanup(server.shutdown)
+        latest.put(b"\xff\xd8frame\xff\xd9")
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        connection.request("GET", "/stream.mjpg?preview")
+        self.assertEqual(connection.getresponse().status, 200)
+        connection.close()
+
+    def test_jpegs_only_for_a_reader(self) -> None:
+        """A session with no motion JPEG client decodes only until it knows the picture's size; every frame still
+        goes to the camera extension's stream."""
+        decoded: list[bytes] = []
+
+        class Counting(StubDecoder):
+            def jpegs(self, unit: bytes) -> list[tuple[bytes, int, int]]:
+                decoded.append(unit)
+                return super().jpegs(unit)
+
+        ram, latest, report = FakeRam(), W.Latest(), W.Report()
+        clock = Clock(ram)
+        W.run(
+            lambda: FakeRecorder(ram, clock, []), Counting(), latest, report, threading.Event(), seconds=3.0,
+            say=lambda _: None, clock=clock, wait=clock.wait,
+        )
+        self.assertEqual(len(decoded), 1)
+        self.assertGreater(latest.count, 30)  # from the first keyframe after the ring's first wrap
+        self.assertEqual((report.width, report.height), (1920, 1080))
+
     def test_read_stream_waits_for_a_slow_start(self) -> None:
         """A first frame later than the read timeout was the 180 s run's one viewer error (2026-12-13: the first
         frame came 6.07 s after the start, the timeout was 5 s); the reader names the error's kind.
@@ -533,6 +644,33 @@ class Decode(unittest.TestCase):
         jpeg, width, height = out[0]
         self.assertEqual((width, height), (1920, 1080))
         self.assertEqual(Image.open(io.BytesIO(jpeg)).size, (1280, 720))
+
+
+class Mirror(unittest.TestCase):
+    """Mirror flips the picture left to right in the stream itself, for every app (the menu bar app's Mirror)."""
+
+    def test_mirror(self) -> None:
+        """A frame dark on the left and light on the right comes out light on the left once mirrored."""
+        try:
+            import av
+            from PIL import Image
+        except ImportError:
+            self.skipTest("PyAV or Pillow not installed (uv sync --extra webcam)")
+        import io
+
+        image = Image.new("RGB", (64, 32), "black")
+        image.paste((255, 255, 255), (32, 0, 64, 32))
+        frame = av.VideoFrame.from_image(image)
+        decoder = W.Decoder(64)
+        def left(jpeg: bytes) -> int:
+            """The gray level near the left edge."""
+            return int(Image.open(io.BytesIO(jpeg)).convert("L").getpixel((4, 16)))  # type: ignore[arg-type]
+        self.assertLess(left(decoder._jpeg(frame)), 40)
+        decoder.mirror = True
+        self.assertGreater(left(decoder._jpeg(frame)), 215)
+        self.assertGreater(left(decoder._jpeg(frame)), 215)  # the filter is made once and reused
+        decoder.mirror = False
+        self.assertLess(left(decoder._jpeg(frame)), 40)
 
 
 class Verdicts(unittest.TestCase):

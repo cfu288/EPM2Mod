@@ -5,8 +5,14 @@ import type { TetherState } from './api'
 
 /** A fake `epm2mod serve` for the tether calls: the camera connects at the first poll after Start, a shot adds a
  * photo of two files. */
-function server(options: { choose?: string | null; saves?: TetherState['only']; available?: boolean } = {}) {
-  let run: TetherState = { status: 'idle', folder: '', only: 'both', available: options.available ?? true }
+function server(options: { choose?: string | null; saves?: TetherState['only']; supported?: boolean } = {}) {
+  let run: TetherState = {
+    status: 'idle',
+    folder: '',
+    only: 'both',
+    available: true,
+    supported: options.supported ?? true,
+  }
   const started: unknown[] = []
   const reply = (value: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(value), { status }))
   vi.stubGlobal(
@@ -54,7 +60,7 @@ function server(options: { choose?: string | null; saves?: TetherState['only']; 
 }
 
 beforeEach(() => {
-  window.location.hash = '#token=secret&page=tether'
+  window.location.hash = '#token=secret'
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -63,13 +69,26 @@ afterEach(() => {
 
 const folder = () => screen.getByLabelText('Folder for the photos')
 
+/** Open Tethered shooting from the header's menu (no webcam here: the app opens on the installer). */
+async function openTether(user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByRole('heading', { name: 'Where to put the files' })
+  await user.click(screen.getByRole('button', { name: 'Menu' }))
+  await user.click(await screen.findByRole('menuitemradio', { name: 'Tethered shooting' }))
+  await screen.findByLabelText('Folder for the photos')
+}
+
 describe('the tether page', () => {
   it('starts with no folder, connects, takes photos and stops', async () => {
     const { started } = server({ choose: '/path/to/Session/Capture' })
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByLabelText('Folder for the photos')
+    await openTether(user)
     expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled()
+    // no app names in the app: the setup gives the same advice for every editor
+    expect(document.body.textContent).not.toMatch(/Capture One|Lightroom|Darktable|RawTherapee/)
+    expect(screen.getByLabelText('Folder for the photos')).toHaveAccessibleDescription(
+      'To see each photo in your editor as it arrives, choose the folder your editor watches.',
+    )
     await user.click(await screen.findByRole('button', { name: 'Choose…' }))
     await user.click(screen.getByRole('radio', { name: 'JPEG only' }))
     await user.click(screen.getByRole('button', { name: 'Start' }))
@@ -99,7 +118,8 @@ describe('the tether page', () => {
     server({ saves: 'jpeg', choose: '/path/to/Session/Capture' })
     const user = userEvent.setup()
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: 'Choose…' }))
+    await openTether(user)
+    await user.click(screen.getByRole('button', { name: 'Choose…' }))
     await user.click(screen.getByRole('radio', { name: 'RAW only' }))
     await user.click(screen.getByRole('button', { name: 'Start' }))
     expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
@@ -113,7 +133,8 @@ describe('the tether page', () => {
     server({ choose: '/path/to/Session/Capture' })
     const user = userEvent.setup()
     render(<App />)
-    expect(await screen.findByRole('button', { name: 'Start' })).toBeDisabled()
+    await openTether(user)
+    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Choose…' }))
     expect(folder()).toHaveValue('/path/to/Session/Capture')
     expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled()
@@ -123,32 +144,21 @@ describe('the tether page', () => {
     server()
     const user = userEvent.setup()
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: 'Choose…' }))
+    await openTether(user)
+    await user.click(screen.getByRole('button', { name: 'Choose…' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('the folder dialog is on macOS only')
   })
 
-  it('is offered on macOS only', async () => {
-    server({ available: false })
-    render(<App />)
-    expect(await screen.findByText('Tethered shooting works on macOS only.')).toBeInTheDocument()
-  })
-
-  it('hides the link where tethering is not offered', async () => {
-    server({ available: false })
-    window.location.hash = '#token=secret'
-    render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Shoot tethered' })).not.toBeInTheDocument()
-  })
-
-  it('goes back to the installer and comes in from its first step', async () => {
-    server()
-    window.location.hash = '#token=secret'
+  it('is not offered while the camera has no tethering, and the firmware steps do not name it (K8, K11)', async () => {
+    server({ supported: false })
     const user = userEvent.setup()
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: 'Shoot tethered' }))
-    expect(await screen.findByLabelText('Folder for the photos')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Back to the installer' }))
-    expect(screen.getByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Where to put the files' })
+    expect(screen.getByRole('main')).not.toHaveTextContent(/tether/i)
+    await user.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(screen.getAllByRole('menuitemradio').map((item) => item.textContent)).toEqual([
+      'Install or update firmware',
+      'Film simulations',
+    ])
   })
 })

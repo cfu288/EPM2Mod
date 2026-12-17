@@ -336,7 +336,7 @@ epm2mod inspect E1019999.BIN
 Open the installer page in the browser.
 
 ```
-epm2mod serve [-h] [--port PORT] [--no-browser]
+epm2mod serve [-h] [--port PORT] [--no-browser] [--background] [--width {1920,1280,640}] [--mirror]
 ```
 
 - Output: the page's address; the page writes the card.
@@ -346,6 +346,9 @@ epm2mod serve [-h] [--port PORT] [--no-browser]
 |---|---|---|
 | `--port PORT` | the port on 127.0.0.1; default: a free one |  |
 | `--no-browser` | print the page's address in place of opening the browser |  |
+| `--background` | for the menu bar app: no browser, and stop 30 s after the webcam stops unless a page is open |  |
+| `--width WIDTH` | the webcam's picture width when a video app starts it; default 1920 |  |
+| `--mirror` | flip the webcam's picture left to right |  |
 
 Examples:
 
@@ -1090,7 +1093,7 @@ epm2mod camera agent [-h] {install,uninstall,status}
 
 | Argument | What | Default |
 |---|---|---|
-| `what` | install: put the helper in place (the one a release carries, else built with swiftc) and load the agent; uninstall: unload it; status: whether it answers |  |
+| `what` | install: load the agent with the installed app's signed helper, else with this copy's own helper (the one a release carries, else built with swiftc); uninstall: unload it; status: whether it answers |  |
 
 - Exit 6: not macOS, no helper that macOS starts and no swiftc (the Xcode command line tools), or launchctl refused.
 

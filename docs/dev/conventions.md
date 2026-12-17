@@ -173,7 +173,7 @@ gh workflow run release.yml -f kind=final -f from=v2026.11.29-rc.1 -f summary="T
 
 To build a release zip locally without publishing, run `uv run epm2mod release package --release-version V`. Pull requests also run `installer.yml` with version `DATE-dev` using the unstamped tested image.
 
-**macOS signing.** `installer.yml` builds and signs `EPM2Mod-V.dmg` with `release/mac/make-dmg.sh` and Apple notarization using secrets in the `release` environment (`MAC_CERT_P12` and `MAC_CERT_PASSWORD` and `APPLE_ID` and `APPLE_TEAM_ID` and `APPLE_APP_PASSWORD`). `release/mac/keychain.sh` creates a temporary keychain and deletes it before running anything from the zip. Notarization times out after 45 minutes. If credentials expire, update them with `gh secret set NAME --env release`. Locally on macOS, `release/mac/make-dmg.sh ZIP` signs ad hoc unless `EPM2MOD_SIGN_IDENTITY` and `EPM2MOD_NOTARY_PROFILE` are set.
+**macOS signing.** `installer.yml` builds and signs `EPM2Mod-V.dmg` with `release/mac/make-dmg.sh` and Apple notarization using secrets in the `release` environment (`MAC_CERT_P12` and `MAC_CERT_PASSWORD` and `APPLE_ID` and `APPLE_TEAM_ID` and `APPLE_APP_PASSWORD`). The camera extension also needs two Developer ID provisioning profiles in base64. `MAC_APP_PROFILE` is the profile of App ID `io.github.cfu288.epm2mod` with System Extension. `MAC_CAMERA_EXT_PROFILE` is the profile of App ID `io.github.cfu288.epm2mod.camera.extension`. `make-dmg.sh` refuses to sign without them. `release/mac/keychain.sh` creates a temporary keychain and deletes it before running anything from the zip. Notarization times out after 45 minutes. If credentials expire, update them with `gh secret set NAME --env release`. Locally on macOS, `release/mac/make-dmg.sh ZIP` signs ad hoc unless `EPM2MOD_SIGN_IDENTITY` and `EPM2MOD_NOTARY_PROFILE` are set.
 
 ## Checks
 
@@ -199,7 +199,8 @@ GitHub Actions workflows in `.github/workflows/`:
 | Firmware checks | `firmware.yml` | Runs `tools/ci.sh python` on pull requests and `main`, or `tools/ci.sh docs` when a change touches only Markdown and images. Its job Check the camera evidence runs `tools/camera_evidence.py` |
 | Menu comparison | `menus.yml` | Runs `tools/menu-check.sh` across 10 sharded crawl jobs plus a comparison job |
 | Website | `site.yml` | Runs `tools/ci.sh web` and deploys GitHub Pages from `main` |
-| Installer | `installer.yml` | Builds and smoke-tests the release zip and macOS `.dmg` on Linux, macOS, and Windows |
+| Installer | `installer.yml` | Builds and smoke-tests the release zip and macOS `.dmg` on Linux, macOS, and Windows, and checks the camera extension in the `.dmg` with `release/mac/check-dmg.py` |
+| Camera extension | `camera-extension.yml` | Compiles EPM2Mod.app's program and its camera extension, and checks the extension's stream reader with no camera |
 | PR title | `pr-title.yml` | Runs `tools/check_pr_text.py` on pull request titles and bodies |
 | Release | `release.yml` | Runs checks, packages artifacts, and publishes a GitHub release manually from `main` |
 

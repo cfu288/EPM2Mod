@@ -173,11 +173,11 @@ export const features: Feature[] = [
     id: 'webcam',
     name: 'Webcam',
     summary:
-      "The camera streams 1080p at 30 pictures a second to OBS Studio. It needs a Mac, the camera's USB cable and the EPM2Mod firmware that the installer writes (MENU → SETUP → wrench tab → Firmware reads EPM2Mod 2027.02.15).",
+      'The webcam works on a Mac. Over its USB cable, the camera becomes a webcam, so your video calls and recordings use your own lenses. It needs the EPM2Mod firmware that the installer writes.',
     steps: [
-      'Open EPM2Mod on the Mac and select Use the camera as a webcam.',
+      'Drag EPM2Mod to Applications, open it, and select Set up the webcam. Follow its three steps once.',
       'Switch the camera off, plug its USB cable into the Mac, and switch it on. On the USB screen, choose MTP and press OK.',
-      'Select Start, then follow the OBS steps on the page.',
+      'Choose EPM2Mod E-PM2 as the camera in your video app. The webcam starts by itself, with EPM2Mod closed.',
     ],
     screens: [],
   },

@@ -1,8 +1,9 @@
 """Layer 3 of the camera API: the USB webcam (``epm2mod camera webcam``).
 
 While the camera records a movie, its encoder writes each H.264 frame into RAM and notes it in one of 60 sample
-objects (number, start address, byte count). ``FrameReader`` follows those samples with peek, ``Decoder`` turns each
-frame into a JPEG, and ``serve`` gives the JPEGs to OBS or a browser as a motion JPEG stream. ``run`` keeps the
+objects (number, start address, byte count). ``FrameReader`` follows those samples with peek and cuts each frame
+exactly. ``serve`` gives the frames as they are to the camera extension, which decodes them with the Mac's hardware
+(``send_h264``), and as JPEGs (``Decoder``) to OBS or a browser as a motion JPEG stream, made only while one reads it. ``run`` keeps the
 stream going: it restarts the recording before the camera's own end, starts it again when the camera ended it, and
 opens the camera again after the cable was pulled. Every camera action goes through a ``Recorder`` (layer 2,
 ``cammovie``); this module only reads RAM.
@@ -14,15 +15,18 @@ https://github.com/superhighfives/mark-one); no Mark One code is copied here.
 from __future__ import annotations
 
 import contextlib
+import datetime
 import fractions
 import http.server
 import json
 import queue
 import re
 import statistics
+import struct
+import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -40,6 +44,7 @@ from .cammovie import (
     battery_refusal,
     Temperature,
     WrongFirmware,
+    check_firmware,
     find_samples,
     read_samples,
 )
@@ -52,8 +57,9 @@ AUD = b"\x00\x00\x00\x01\x09"
 #: The encoder's frame numbers count modulo this (camera long3 2026-12-13: 65,533 was followed by 12; the reader took
 #: that for a new recording and lost 0.5 s).
 FRAME_WRAP = 65536
-#: Seconds between polls: 3 frames a poll at 30 fps.
-PACE = 0.1
+#: Seconds from one poll's start to the next: one frame at 29.97 fps, so frames leave as evenly as they come (a 0.1 s
+#: pace polled every 133 ms and sent about four frames at once, client gap p95 122 ms in camera task 036).
+PACE = 1001 / 30000
 #: The camera ends a recording at its frame limit (47,850 frames, about 26.6 min; camera recend2 2026-12-13: count
 #: 47,880, limit 47,850, the byte total 1.29 x 2^31 with no effect). A planned restart comes this many frames before
 #: it, read every ``FRAMES_CHECK`` s. A ``segment`` above 0 restarts by time instead, for short gap probes.
@@ -64,6 +70,8 @@ LIFTED = 1_000_000
 #: How often the run logs the battery (s): the level word and the power source, by peek. No voltage is read while the
 #: level is full, because the shell's pwr vbat races the battery task (``MovieRecorder.battery``).
 BATTERY_CHECK = 60.0
+#: The session reports a controller keeps in its folder (``Controller.reports``), the newest.
+REPORTS_KEEP = 20
 
 
 @dataclass(frozen=True)
@@ -109,6 +117,11 @@ PHOTO_PAUSE_MAX = 5.0
 READ_TIMEOUT = 30.0
 #: No frame for this long: ask the recorder whether the camera ended the recording (a shutter press does).
 STALL = 0.5
+#: A stream with no new frame for this long (s) is paused on the page: a photo or a restart.
+PAUSED_AFTER = 1.0
+#: After the last video app and OBS close the stream, the session stops this many seconds later, unless one opens it
+#: again: a mainstream webcam goes off when the last app closes it, and an app switch does not restart the camera.
+IDLE_STOP = 10.0
 #: Seconds between tries to open the camera again after it left USB.
 RETRY = 1.0
 #: How many starts in a row the camera may refuse (a CameraStateError) before the session ends with that reason.
@@ -184,6 +197,19 @@ class Jpegs(Protocol):
     def jpegs(self, unit: bytes) -> list[tuple[bytes, int, int]]:
         """Decode one access unit; return (JPEG, width, height) per frame out."""
 
+    def skip(self) -> None:
+        """Units are left out from now on: start again at the next keyframe."""
+
+
+def keyframe(unit: bytes) -> bool:
+    """True for an access unit with an IDR slice: a decoder can start there."""
+    i = unit.find(b"\x00\x00\x01")
+    while 0 <= i < len(unit) - 3:
+        if unit[i + 3] & 0x1F == 5:
+            return True
+        i = unit.find(b"\x00\x00\x01", i + 3)
+    return False
+
 
 @dataclass
 class Frame:
@@ -195,14 +221,25 @@ class Frame:
 
 
 class FrameReader:
-    """Follows the encoder's samples: each ``poll`` returns the frames completed since the last one.
+    """Follows the encoder's samples: each ``poll`` returns the frames completed since the last one, cut exactly.
 
-    Frame n is complete once frame n + 1 started. It runs to frame n + 1's start, or, where the encoder wrapped to
-    the start of its buffer, for its byte count. A frame that no longer starts with a delimiter was overwritten
-    before it was read: it counts in ``missed``. A new recording numbers its frames from 1 again, while the samples
-    it has not reached yet still hold the old recording's frames (camera, runseg): call ``new_recording`` before the
-    recording starts again, and the reader leaves those out.
+    Frame n is complete once frame n + 1 started. The samples give each frame's start, but a sample's address can lag
+    its number by up to 2 s (1 frame in 108, camera task 036: the encoder writes the samples through the CPU cache,
+    as Mark One found), so the reader takes the frame boundaries from the bytes. Every frame starts with a delimiter,
+    and the next frame starts one byte after the frame ends: a frame ends one byte before the first delimiter after
+    its start. Where the encoder wrapped to the start of its ring, no delimiter follows the frame: it ends where the
+    bytes stop differing from what the reader read there before (``ram``), or at its final byte count. A frame that
+    no longer starts with a delimiter was overwritten before it was read: it counts in ``missed``. A new recording
+    numbers its frames from 1 again, while the samples it has not reached yet still hold the old recording's frames
+    (camera, runseg): call ``new_recording`` before the recording starts again, and the reader leaves those out.
+
+    The boundary checks follow Mark One by Charlie Gleason (MIT): a delimiter search for the frame's end, and a copy of
+    the ring to tell new bytes from old.
     """
+
+    #: The bytes of the ring the reader keeps a copy of, centred on the first frame it reads (the camera's ring is
+    #: about 2.8 MB, camera task 036).
+    RAM = 0x800000
 
     def __init__(
         self, peek: Peek, first: int, clock: Callable[[], float] = time.monotonic
@@ -213,6 +250,30 @@ class FrameReader:
         self.missed = 0
         self.sizes: list[int] = []
         self.stale: set[tuple[int, int]] = set()
+        #: Where frame ``last`` + 1 starts (None: not known), and True when a delimiter there showed it.
+        self.next: int | None = None
+        self.sure = False
+        #: The ring's start, where the frame after a wrap starts; the first wrap shows it.
+        self.base: int | None = None
+        #: How each frame's end was found: next (the next frame's delimiter), wrap (the copy of the ring), count (the
+        #: sample's final count), long (none of them: the frame keeps the bytes after it); stale (polls that
+        #: waited because a sample still held an address given out before); and dropped (a frame of the first
+        #: poll's backlog with no end to find: the stream starts after it).
+        self.cuts = dict.fromkeys(
+            ("next", "wrap", "count", "long", "stale", "dropped"), 0
+        )
+        #: The frames read before the reader saw the ring's first wrap: they go out with the frames after it, or not
+        #: at all when nothing shows where that wrap's frame ends (its bytes after it were never read).
+        self.held: list[Frame] = []
+        #: Frames are held until the first wrap: at a session's start only (``new_recording`` ends it).
+        self.holding = True
+        #: The first bytes of each frame given out, by address: a sample that still points there is stale.
+        self.given: dict[int, tuple[int, bytes]] = {}
+        #: The bytes last read at each address from ``low`` (``known`` 1 where read): the frames cut, and the old
+        #: bytes after a frame before a wrap.
+        self.low = 0
+        self.ram = bytearray()
+        self.known = bytearray()
 
     def new_recording(self) -> None:
         """Note the samples as they are now: the next recording's frames are the ones that differ.
@@ -222,7 +283,10 @@ class FrameReader:
         """
         table = read_samples(self.peek, self.first) or {}
         self.stale = {(n, v[0]) for n, v in table.items()}
-        self.last = 0
+        self.last, self.next, self.sure = 0, None, False
+        if self.held or self.given:
+            # a restart or a photo during the session: its frames go out at once, the ended recording's held ones not
+            self.holding, self.held = False, []
 
     def poll(self) -> list[Frame]:
         """Return the frames completed since the last poll, oldest first.
@@ -243,7 +307,7 @@ class FrameReader:
         if self.last > VIDEO_SAMPLES and min(table) < self.last - VIDEO_SAMPLES:
             # a recording that ``new_recording`` was not told of: follow the new numbers only
             table = {n: v for n, v in table.items() if n < self.last - VIDEO_SAMPLES}
-            self.last = 0
+            self.last, self.next, self.sure = 0, None, False
         newest = max(table)
         if not self.last:
             self.last = (
@@ -251,38 +315,210 @@ class FrameReader:
             )  # from the recording's first frame, its IDR frame
         elif self.last < min(table) - 1:
             self.missed += min(table) - 1 - self.last
-            self.last = min(table) - 1
-        spans: list[tuple[int, int, int]] = []  # number, start, length
-        for n in range(self.last + 1, newest):
-            if n not in table or n + 1 not in table:
-                break
-            start, count = table[n]
-            after = table[n + 1][0]
-            cap = 2 * max(self.sizes[-30:], default=0x20000)
-            length = (
-                after - start if after > start else count or min(cap, VIDEO_CAPACITY)
-            )
-            spans.append((n, start, length))
+            self.last, self.next, self.sure = min(table) - 1, None, False
         frames: list[Frame] = []
-        i = 0
-        while i < len(spans):
-            j = i  # frames that lie one after another: one read
-            while j + 1 < len(spans) and spans[j][1] + spans[j][2] == spans[j + 1][1]:
-                j += 1
-            data = self._read(spans[i][1], sum(s[2] for s in spans[i : j + 1]))
-            at = 0
-            for n, _, length in spans[i : j + 1]:
-                unit, at, self.last = data[at : at + length], at + length, n
-                if unit.startswith(AUD):
-                    frames.append(Frame(n, unit, seen))
-                    self.sizes.append(length)
-                else:
-                    self.missed += 1
-            i = j + 1
+        # the bytes read in this poll from address ``at``, of which the first ``keep`` are kept (``_keep``)
+        at, data, keep = 0, b"", 0
+        n = self.last + 1
+        while n < newest and n in table and n + 1 in table:
+            sure, start = self.sure, self._start(table, n)
+            if start is None:
+                # its sample still holds the address of the frame 60 before: read it at a later poll
+                self.cuts["stale"] += 1
+                break
+            if not at <= start < at + len(data) - len(AUD):
+                self._keep(at, data[:keep])
+                at, keep = start, 0
+                data = self._read(start, self._ahead(table, n, start, newest))
+            dropped = self.cuts["dropped"]
+            unit, after, used = self._cut(data[start - at :], start, table, n)
+            if unit is None:
+                self._keep(at, data[:keep])
+                at, data, keep = start, self._read(start, self._cap()), 0
+                unit, after, used = self._cut(data, start, table, n, final=True)
+                if self.cuts["dropped"] > dropped:
+                    # their stream would break at this frame: start after it
+                    frames.clear()
+                    self.held.clear()
+            if not sure and unit and (after is None or after[0] != table[n + 1][0]):
+                # a start no delimiter showed needs its end where the next sample says: else it may be another frame
+                if self.given:
+                    self.cuts["stale"] += 1
+                    break
+                unit, after, used = b"", None, 0  # the first poll: leave it out
+            keep = start - at + used
+            self.last = n
+            self.next, self.sure = after if after else (None, False)
+            if unit and unit.startswith(AUD):
+                frames.append(Frame(n, unit, seen))
+                self.sizes.append(len(unit))
+                self.given[start] = (n, unit[:64])
+                if len(self.given) > 2 * VIDEO_SAMPLES:
+                    del self.given[next(iter(self.given))]
+            elif self.cuts["dropped"] == dropped:
+                self.missed += 1
+            n += 1
+        self._keep(at, data[:keep])
         del self.sizes[:-60]
         if self.last > VIDEO_SAMPLES:
             self.stale = set()  # the encoder has used every sample since
+        self.held += frames
+        self.holding = (
+            self.holding and self.base is None and len(self.held) <= 2 * VIDEO_SAMPLES
+        )
+        if self.holding:
+            return (
+                []
+            )  # no wrap seen yet (a lap is about 36 frames): more than two laps held means none will come
+        frames, self.held = self.held, []
         return frames
+
+    def _start(self, table: dict[int, tuple[int, int]], n: int) -> int | None:
+        """Where frame ``n`` starts: where a delimiter showed it; else the ring's start after a wrap, or its sample,
+        whichever is not the stale address of the frame 60 before (None: neither)."""
+        if self.sure:
+            return self.next
+        for start in (self.next, table[n][0]):
+            if start is not None and not self._old(start, n):
+                return start
+        return None
+
+    def _ahead(
+        self, table: dict[int, tuple[int, int]], n: int, start: int, newest: int
+    ) -> int:
+        """How much to read from ``start``: through the next delimiter of every frame from ``n`` whose next sample
+        lies after it, else the most a frame takes."""
+        end = start
+        while (
+            n < newest
+            and n + 1 in table
+            and end < table[n + 1][0] <= end + VIDEO_CAPACITY + 1
+        ):
+            end, n = table[n + 1][0], n + 1
+        return end - start + len(AUD) if end > start else self._cap()
+
+    def _cap(self) -> int:
+        """The most bytes a frame read without a known end takes: twice the largest recent frame."""
+        return min(2 * max(self.sizes[-30:], default=0x60000), VIDEO_CAPACITY)
+
+    def _cut(
+        self,
+        data: bytes,
+        start: int,
+        table: dict[int, tuple[int, int]],
+        n: int,
+        final: bool = False,
+    ) -> tuple[bytes | None, tuple[int, bool] | None, int]:
+        """Frame ``n`` from ``data`` (the bytes from its ``start``); where the next frame starts, with True when a
+        delimiter there showed it (None: not known); and how many bytes of ``data`` to keep as read (``ram``).
+
+        None for the frame when ``data`` does not show its end and ``final`` is False: read more.
+        """
+        if not data.startswith(AUD):
+            return b"", None, 0  # overwritten: no end to find
+        i = data.find(AUD, 1)
+        if i > 0 and (
+            i == table[n + 1][0] - start or self._new(start + i, data[i : i + 64])
+        ):
+            self.cuts["next"] += 1
+            return data[: i - 1], (start + i, True), i
+        count = table[n][1]
+        if 0 < count < len(data):
+            how, end = "count", count
+        else:
+            how, end = "wrap", self._new_end(start, data)
+            if end >= len(data):
+                if not final:
+                    return None, None, 0
+                if self.holding:
+                    self._learn_base(table, n, start)
+                    # the ring's first wrap the reader sees, its top never read (camera 036, 038 and 039: 1 frame
+                    # each): nothing went out yet, so the stream starts after this frame, at a keyframe
+                    self.cuts["dropped"] += 1
+                    return b"", None, len(data)
+                # nothing shows the end: the frame keeps what follows it
+                self.cuts["long"] += 1
+                unit = data[: i - 1] if i > 0 else data
+                return unit, None, len(unit)
+        self.cuts[how] += 1
+        if data[end + 1 : end + 1 + len(AUD)] == AUD:
+            return data[:end], (start + end + 1, True), end + 1
+        self._learn_base(table, n, start)
+        # the encoder wrapped: the bytes after the frame stay as they are until the next lap
+        return (
+            data[:end],
+            (self.base, False) if self.base is not None else None,
+            len(data),
+        )
+
+    def _learn_base(
+        self, table: dict[int, tuple[int, int]], n: int, start: int
+    ) -> None:
+        """After frame ``n`` (from ``start``) ended in a wrap: note where the next frame starts, the ring's start."""
+        if (
+            self.base is None
+            and table[n + 1][0] < start
+            and not self._old(table[n + 1][0], n + 1)
+        ):
+            self.base = table[n + 1][0]
+
+    def _keep(self, at: int, data: bytes) -> None:
+        """Note ``data`` as the bytes at ``at`` (the copy of the ring ``_new_end`` and ``_old`` compare with)."""
+        if not data:
+            return
+        if not self.ram:
+            self.low = max(0, at - self.RAM // 2)
+            self.ram, self.known = bytearray(self.RAM), bytearray(self.RAM)
+        o = at - self.low
+        lo, hi = max(o, 0), min(o + len(data), self.RAM)
+        if lo < hi:
+            self.ram[lo:hi] = data[lo - o : hi - o]
+            self.known[lo:hi] = b"\x01" * (hi - lo)
+
+    def _new(self, at: int, data: bytes) -> bool:
+        """True if ``data`` at ``at`` differs from the bytes read there before (all known)."""
+        o = at - self.low
+        if not self.ram or o < 0 or o + len(data) > self.RAM:
+            return False
+        return (
+            0 not in self.known[o : o + len(data)]
+            and self.ram[o : o + len(data)] != data
+        )
+
+    def _old(self, at: int, n: int) -> bool:
+        """True if ``at``, frame ``n``'s address, is the stale one of its sample: frame ``n`` - 60 starts there, its
+        first bytes unchanged."""
+        number, head = self.given.get(at, (0, b""))
+        return number == n - VIDEO_SAMPLES and self._read(at, len(head)) == head
+
+    def _unchanged(self, at: int, data: bytes) -> bool:
+        """True if every byte of ``data`` at ``at`` was read there before, with the same value."""
+        o = at - self.low
+        if not self.ram or o < 0 or o + len(data) > self.RAM:
+            return False
+        return (
+            0 not in self.known[o : o + len(data)]
+            and self.ram[o : o + len(data)] == data
+        )
+
+    def _new_end(self, at: int, data: bytes) -> int:
+        """Where the frame the encoder wrote last before it wrapped ends in ``data`` (read from ``at``): at the first
+        64 bytes that are unchanged since the reader read them. ``len(data)`` when the bytes do not show it.
+
+        A stray changed byte further on (one the reader never read) does not move the end.
+        """
+        o = at - self.low
+        if not self.ram or o < 0 or o + len(data) > self.RAM:
+            return len(data)
+        for block in range(0, len(data) - 63, 64):
+            if self._unchanged(at + block, data[block : block + 64]):
+                end = block
+                # shortcut: a frame whose last byte equals the old byte there ends 1 byte short (1 wrap in 256 on
+                # random bytes); a firmware frame list as in Mark One's revision 3 would remove the guess
+                while end > 0 and self._unchanged(at + end - 1, data[end - 1 : end]):
+                    end -= 1
+                return end
+        return len(data)
 
     def _unwrap(self, n: int) -> int:
         """The frame number ``n`` (modulo ``FRAME_WRAP``) that lies nearest the last frame given out."""
@@ -322,15 +558,14 @@ class Decoder:
         self.ctx.thread_count = 1
         self.width, self.started, self.count = width, False, 0
         self.encoder: Any = None
+        #: Flip each frame left to right (the menu bar app's Mirror), for every app that shows the stream.
+        self.mirror = False
+        self.flip: Any = None
 
     def jpegs(self, unit: bytes) -> list[tuple[bytes, int, int]]:
         """Decode one access unit; return (JPEG, width, height) per frame out, none before the first IDR frame."""
         if not self.started:
-            if not any(
-                unit[i + 3] & 0x1F == 5
-                for i in range(len(unit) - 3)
-                if unit[i : i + 3] == b"\x00\x00\x01"
-            ):
+            if not keyframe(unit):
                 return []
             self.started = True
         try:
@@ -338,6 +573,10 @@ class Decoder:
         except self.av.error.InvalidDataError:
             return []
         return [(self._jpeg(f), f.width, f.height) for f in frames]
+
+    def skip(self) -> None:
+        """Units are left out from now on (no motion JPEG client): decode again from the next keyframe."""
+        self.started = False
 
     def _jpeg(self, frame: Any) -> bytes:
         """One decoded frame as a JPEG ``width`` wide."""
@@ -350,16 +589,60 @@ class Decoder:
             self.encoder.qmin = self.encoder.qmax = 3
         out = frame.reformat(width=self.width, height=height, format="yuvj420p")
         out.pts, self.count = self.count, self.count + 1
+        out.time_base = self.encoder.time_base
+        if self.mirror:
+            if self.flip is None:
+                self.flip = self.av.filter.Graph()
+                source, sink = self.flip.add_buffer(template=out), self.flip.add(
+                    "buffersink"
+                )
+                flip = self.flip.add("hflip")
+                source.link_to(flip)
+                flip.link_to(sink)
+                self.flip.configure()
+            self.flip.push(out)
+            out = self.flip.pull()
         return b"".join(bytes(p) for p in self.encoder.encode(out))
 
 
 class Latest:
-    """The newest JPEG, for every client: ``wait`` blocks until a frame newer than the client's last one exists."""
+    """The newest frames, for every client: the newest JPEG (``put``, ``wait``) for the motion JPEG clients, and the
+    H.264 access units from the last keyframe on (``add``, ``units``) for the camera extension.
+    """
 
     def __init__(self) -> None:
         """Start with no frame."""
         self.cond = threading.Condition()
         self.number, self.jpeg = 0, b""
+        #: The units added so far, and the last keyframe's unit and those after it.
+        self.count, self.group = 0, list[bytes]()
+        #: The motion JPEG clients now: the JPEGs are made only while there is one.
+        self.readers = 0
+        #: Flip the picture left to right: each unit sent to the camera extension says so (``send_h264``).
+        self.mirror = False
+
+    def add(self, unit: bytes) -> None:
+        """Add an access unit and wake the clients; none before the first keyframe, which nothing could decode."""
+        with self.cond:
+            if keyframe(unit):
+                self.group = []
+            elif not self.group:
+                return
+            self.group.append(unit)
+            self.count += 1
+            self.cond.notify_all()
+
+    def units(self, after: int, timeout: float = 5.0) -> tuple[int, list[bytes]] | None:
+        """Return (count, units) added after a client's ``after`` (0 for a new client), or None after ``timeout`` s.
+
+        A new client, or one that fell behind the last keyframe, gets the units from the last keyframe on.
+        """
+        with self.cond:
+            if not self.cond.wait_for(lambda: self.count > after, timeout):
+                return None
+            new = self.count - after
+            fits = after and new <= len(self.group)
+            return self.count, self.group[-new:] if fits else list(self.group)
 
     def put(self, jpeg: bytes) -> None:
         """Make ``jpeg`` the newest frame and wake the clients."""
@@ -382,9 +665,11 @@ class Report:
     product: int = 0
     width: int = 0
     height: int = 0
-    #: One row per served frame: encoder number, first seen, served.
+    #: One row per frame given to the clients: encoder number, first seen, given out.
     frames: list[tuple[int, float, float]] = field(default_factory=list)
     missed: int = 0
+    #: How the reader found each frame's end (``FrameReader.cuts``).
+    cuts: dict[str, int] = field(default_factory=dict)
     restarts: list[float] = field(default_factory=list)
     reconnects: list[tuple[float, float]] = field(default_factory=list)
     skipped: int = 0
@@ -497,6 +782,11 @@ PAGE = (
     b"img{width:100%;height:100%;object-fit:contain}</style><img src=/stream.mjpg>"
 )
 BOUNDARY = "epm2frame"
+#: The User-Agent of the camera extension in EPM2Mod.app: Zoom, Meet or
+#: FaceTime reads the stream through it, so it is not counted as OBS.
+CAMERA_DEVICE = "EPM2Mod camera extension"
+#: The start of the camera helper's sentence when no camera is on USB.
+NO_CAMERA = "no Olympus camera"
 
 
 def send_mjpeg(
@@ -520,24 +810,74 @@ def send_mjpeg(
     )
     handler.send_header("Cache-Control", "no-store")
     handler.end_headers()
+    with latest.cond:
+        latest.readers += 1
+    try:
+        with _client(handler, report) as who:
+            number = 0
+            while True:
+                got = latest.wait(number)
+                if got is None:
+                    continue
+                number, jpeg = got
+                handler.wfile.write(
+                    f"--{BOUNDARY}\r\nContent-Type: image/jpeg\r\nContent-Length: {len(jpeg)}\r\n\r\n".encode()
+                    + jpeg
+                    + b"\r\n"
+                )
+                report.clients[who] = report.clients.get(who, 0) + 1
+    finally:
+        with latest.cond:
+            latest.readers -= 1
+
+
+def send_h264(
+    handler: http.server.BaseHTTPRequestHandler, latest: Latest, report: Report
+) -> None:
+    """Answer one request with the H.264 stream until the client leaves: the camera extension decodes it.
+
+    Each access unit goes out as its length (4 bytes, big-endian), a flags byte (1: mirror the picture) and the unit
+    (Annex B, from a keyframe with its parameter sets on). ``Report.clients`` counts the units each client got.
+
+    Args:
+        handler: The request being answered.
+        latest: Where the units come from.
+        report: Counts the units.
+
+    Camera:
+        None: serves frames already read.
+    """
+    handler.send_response(200)
+    handler.send_header("Content-Type", "application/octet-stream")
+    handler.send_header("Cache-Control", "no-store")
+    handler.end_headers()
+    with _client(handler, report) as who:
+        count = 0
+        while True:
+            got = latest.units(count)
+            if got is None:
+                continue
+            count, units = got
+            flags = bytes([latest.mirror])
+            handler.wfile.write(
+                b"".join(struct.pack(">I", len(u)) + flags + u for u in units)
+            )
+            report.clients[who] = report.clients.get(who, 0) + len(units)
+
+
+@contextlib.contextmanager
+def _client(
+    handler: http.server.BaseHTTPRequestHandler, report: Report
+) -> Iterator[str]:
+    """Count one stream client in ``Report.active`` while it reads, by its address and User-Agent; a client that
+    leaves ends the stream quietly."""
     who = f"{handler.client_address[0]} {handler.headers.get('User-Agent', '')}".strip()
     if "preview" in handler.path:
         who += " (preview)"
     report.clients.setdefault(who, 0)
     report.active[who] = report.active.get(who, 0) + 1
-    number = 0
     try:
-        while True:
-            got = latest.wait(number)
-            if got is None:
-                continue
-            number, jpeg = got
-            handler.wfile.write(
-                f"--{BOUNDARY}\r\nContent-Type: image/jpeg\r\nContent-Length: {len(jpeg)}\r\n\r\n".encode()
-                + jpeg
-                + b"\r\n"
-            )
-            report.clients[who] = report.clients.get(who, 0) + 1
+        yield who
     except (BrokenPipeError, ConnectionResetError):
         pass
     finally:
@@ -545,16 +885,24 @@ def send_mjpeg(
         report.active[who] = report.active.get(who, 1) - 1
 
 
-def serve(latest: Latest, report: Report, port: int) -> http.server.ThreadingHTTPServer:
+def serve(
+    latest: Latest,
+    report: Report,
+    port: int,
+    answer: Callable[[http.server.BaseHTTPRequestHandler], None] | None = None,
+) -> http.server.ThreadingHTTPServer:
     """Start the HTTP server on 127.0.0.1:``port`` in a thread and return it.
 
     ``/`` is a page that shows only the stream (an OBS Browser source). ``/stream.mjpg`` is the motion JPEG stream
-    (an OBS Media Source): a client that connects before the first frame waits for it.
+    (an OBS Media Source): a client that connects before the first frame waits for it. ``/stream.h264`` is the H.264
+    stream for the camera extension (``send_h264``).
 
     Args:
         latest: Where the frames come from.
         report: Counts the frames each client got (``Report.clients``).
         port: The TCP port.
+        answer: Answers each stream request in place of ``send_mjpeg`` (``Controller.stream_to``: it sees each
+            client open and close).
 
     Returns:
         The running server; ``shutdown()`` stops it and frees the port.
@@ -589,10 +937,15 @@ def serve(latest: Latest, report: Report, port: int) -> http.server.ThreadingHTT
                 self.end_headers()
                 self.wfile.write(PAGE)
                 return
-            if self.path != "/stream.mjpg":
+            if self.path.split("?")[0] not in ("/stream.mjpg", "/stream.h264"):
                 self.send_error(404)
                 return
-            send_mjpeg(self, latest, report)
+            if answer is not None:
+                answer(self)
+            elif self.path.startswith("/stream.h264"):
+                send_h264(self, latest, report)
+            else:
+                send_mjpeg(self, latest, report)
 
     server = _Server(("127.0.0.1", port), Handler)
     server.daemon_threads = True
@@ -687,14 +1040,18 @@ def run(
         say(f"{clock() - began:8.2f} {text}")
 
     def worker() -> None:
-        """Decode each access unit in order (a decoder cannot skip one); serve its JPEG."""
+        """Serve each access unit in order to the camera extension, and its JPEG while a motion JPEG client reads (or
+        until the first picture gave the size): a decoder cannot skip a unit, so it starts again at a keyframe.
+        """
         while (frame := units.get()) is not None:
+            latest.add(frame.data)
+            report.frames.append((frame.number, frame.seen - began, clock() - began))
+            if not latest.readers and report.width:
+                decoder.skip()
+                continue
             for jpeg, width, height in decoder.jpegs(frame.data):
                 latest.put(jpeg)
                 report.width, report.height = width, height
-                report.frames.append(
-                    (frame.number, frame.seen - began, clock() - began)
-                )
 
     thread = threading.Thread(target=worker, daemon=True)
     thread.start()
@@ -955,6 +1312,7 @@ def _stream(
         if ended is not None and (now := recorder.trace()) != seen:
             seen = now
             line(f"restart step: {now}")
+        polled = clock()
         try:
             frames = reader.poll()
         except UnavailableError as error:
@@ -987,10 +1345,10 @@ def _stream(
                     line("restart: planned, before the camera's own end")
                     snap("restart", "stream")
                 ended, segment = None, clock()
-        report.missed = reader.missed
+        report.missed, report.cuts = reader.missed, dict(reader.cuts)
         if session is not None:
             session.restarting = ended is not None
-        wait(PACE)
+        wait(max(0.0, PACE - (clock() - polled)))
 
 
 #: The image sensor's reading this close to its lock threshold (raw counts; the warn-to-lock span is 0x15 on this body,
@@ -1158,9 +1516,16 @@ def sample(
 
 
 def _follow(peek: Peek, old: FrameReader, clock: Callable[[], float]) -> FrameReader:
-    """A reader on the samples' new place that goes on from ``old``'s last frame and missed count."""
+    """A reader on the samples' new place that goes on from ``old``'s last frame and counts, with what it knows of
+    the encoder's ring (the same ring): no wait for a wrap after a photo."""
     reader = FrameReader(peek, find_samples(peek), clock)
-    reader.last, reader.missed = old.last, old.missed
+    reader.last, reader.missed, reader.cuts = old.last, old.missed, old.cuts
+    reader.base, reader.low, reader.ram, reader.known = (
+        old.base,
+        old.low,
+        old.ram,
+        old.known,
+    )
     return reader
 
 
@@ -1178,10 +1543,15 @@ class Controller:
         clock: Callable[[], float] = time.monotonic,
         wait: Callable[[float], None] = time.sleep,
         port: int = 8484,
+        reports: Path | None = None,
     ) -> None:
         """Use ``open_recorder`` for each session and ``make_decoder(width)`` for its decoder, and serve the stream
-        for OBS on 127.0.0.1:``port`` (0: any free port, for tests); nothing starts yet.
+        for OBS on 127.0.0.1:``port`` (0: any free port, for tests); nothing starts yet. ``reports``: the folder
+        that gets each session's report when it ends (``save_report``); None: none is saved.
         """
+        self.reports = reports
+        #: The session's start in UTC, the name of its report file.
+        self.started = ""
         self.open_recorder, self.make_decoder = open_recorder, make_decoder
         self.clock, self.wait = clock, wait
         self.latest, self.report = Latest(), Report()
@@ -1196,6 +1566,175 @@ class Controller:
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
         self.lock = threading.Lock()
+        #: The session's start on ``clock``, from its first line: how old its last frame is (``paused``).
+        self.began: float | None = None
+        #: Stream requests since the app started; a close stops the session only if no request came after it.
+        self.opens = 0
+        #: Why a video app may not start a session now ("" when it may): the app's other camera user.
+        self.refuse: Callable[[], str] = lambda: ""
+        #: A video app or OBS read this session: when the last one leaves, the session stops (``_idle_stop``).
+        self.used = False
+        #: Seconds from the last client's close to the stop (``IDLE_STOP``).
+        self.grace = IDLE_STOP
+        #: Why the last session stopped: "no app" when no app used the camera any more; "" for Stop.
+        self.ended = ""
+        #: The setup's camera check (``check``): status "" (not run), checking, ok or error, with the error's
+        #: sentence and its kind (firmware, no-camera or "").
+        self.checked: dict[str, str] = {"status": "", "error": "", "problem": ""}
+        #: When a video app last opened the stream (``clock``), or None.
+        self.last_call: float | None = None
+        #: Flip the picture left to right (``set_mirror``), and the running session's decoder.
+        self.mirror = False
+        self.decoder: Jpegs | None = None
+
+    def listen(self, tries: int = 1) -> bool:
+        """Serve the stream from now on, so a video app that opens EPM2Mod E-PM2 starts a session (``_call``);
+        False, with the error, when another program holds the address. ``tries``: attempts 0.5 s apart (the menu
+        bar app frees the address when a server starts).
+        """
+        for attempt in range(tries):
+            if self.server is not None:
+                break
+            try:
+                self.server = serve(self.latest, self.report, self.port, self.stream_to)
+            except OSError:
+                if attempt + 1 < tries:
+                    time.sleep(0.5)
+                    continue
+                self.status = "error"
+                self.error = (
+                    "another program already uses the webcam's address: quit any other EPM2Mod, then "
+                    "open EPM2Mod again"
+                )
+                return False
+        return True
+
+    def stream_to(self, handler: http.server.BaseHTTPRequestHandler) -> None:
+        """Send the stream to one client until it leaves, and follow its open and close (``_open``, ``_close``).
+
+        The page's own preview (``?preview``) is not followed: it neither starts nor keeps a session.
+        """
+        send = send_h264 if handler.path.startswith("/stream.h264") else send_mjpeg
+        if "preview" in handler.path:
+            send(handler, self.latest, self.report)
+            return
+        agent = handler.headers.get("User-Agent", "")
+        self._open(agent)
+        try:
+            send(handler, self.latest, self.report)
+        finally:
+            self._close(agent)
+
+    def _open(self, agent: str) -> None:
+        """A client opened the stream. The camera extension's request means a video app opened EPM2Mod E-PM2: start a
+        session at the chosen size, unless one runs or the last one ended in an error (Try again on the page starts
+        it). A Stop during the call does not come back here: the extension keeps its request open.
+        """
+        self.opens += 1
+        call = CAMERA_DEVICE in agent
+        if call:
+            self.last_call = self.clock()
+        # a refusal for another camera user ("busy") is gone once that user is: the next open tries again
+        if call and (self.status in ("idle", "stopped") or self.problem == "busy"):
+            refused = self.refuse()
+            if refused:
+                with self.lock:
+                    self.status, self.error, self.problem = "error", refused, "busy"
+            else:
+                self.start(self.width)
+        self.used = True
+        self.log(
+            f"open: {'a video app' if call else 'OBS'} ({agent or 'no User-Agent'})"
+        )
+
+    def _close(self, agent: str) -> None:
+        """A client closed the stream; when it was the last one, stop the session ``grace`` s later (``_idle_stop``)."""
+        state = self.state()
+        self.log(
+            f"close: {'a video app' if CAMERA_DEVICE in agent else 'OBS'} left, "
+            f"{state['calls']} calls and {state['viewers']} viewers remain"
+        )
+        if self.used and state["calls"] + state["viewers"] == 0:
+            threading.Thread(
+                target=self._idle_stop, args=(self.opens, self.stop_event), daemon=True
+            ).start()
+
+    def _idle_stop(self, opens: int, session: threading.Event) -> None:
+        """Stop the session that ran at the last close, if no client opened the stream in the ``grace`` s since and
+        none reads it now."""
+        if session.wait(
+            self.grace
+        ):  # real time, also in tests; a Stop meanwhile ends the wait
+            return
+        # a client that opened just before the close (``opens`` already counted it) reads now: CI run 49949334102
+        state = self.state()
+        if (
+            opens != self.opens
+            or session is not self.stop_event
+            or self.status not in ("starting", "streaming", "waiting")
+            or state["calls"] + state["viewers"] > 0
+        ):
+            return
+        self.log(
+            f"auto-stop: no app used the camera for {self.grace:g} s; stopping, the camera's settings go back"
+        )
+        self.ended = "no app"
+        self.stop()
+
+    def set_mirror(self, on: bool) -> None:
+        """Flip the picture left to right from now on, also in a running session."""
+        self.mirror = self.latest.mirror = on
+        if isinstance(self.decoder, Decoder):
+            self.decoder.mirror = on
+
+    def check(self) -> None:
+        """Check the camera for the setup in a thread: open it, read its firmware (peeks only), close it, and get the
+        video decoder ready, so the first call does not wait for its download. A running session passes at once.
+        """
+        with self.lock:
+            if self.checked["status"] == "checking":
+                return
+            if self.thread is not None and self.thread.is_alive():
+                self.checked = {"status": "ok", "error": "", "problem": ""}
+                return
+            self.checked = {"status": "checking", "error": "", "problem": ""}
+        threading.Thread(target=self._check, daemon=True).start()
+
+    def _check(self) -> None:
+        """The check of ``check``; its result goes to ``checked``."""
+        try:
+            recorder = self.open_recorder()
+            try:
+                check_firmware(recorder.peek, self.firmware)
+            finally:
+                recorder.close()
+            self.make_decoder(self.width)
+            self.checked = {"status": "ok", "error": "", "problem": ""}
+        except (UnavailableError, PermissionError) as error:
+            problem = (
+                "firmware"
+                if isinstance(error, WrongFirmware)
+                else "no-camera" if NO_CAMERA in str(error) else ""
+            )
+            self.checked = {"status": "error", "error": str(error), "problem": problem}
+
+    def log(self, text: str) -> None:
+        """One session line in the report (on the session's clock) and in the app's log (start.log)."""
+        at = self.clock() - self.began if self.began is not None else 0.0
+        self.report.lines.append((at, text))
+        print(f"webcam: {at:8.2f} {text}", file=sys.stderr, flush=True)
+
+    def choose(self, width: int) -> None:
+        """The size the next session takes, also when a video app starts it; a running session keeps its own.
+
+        Raises:
+            ValueError: a width other than 1920, 1280 or 640.
+        """
+        if width not in (1920, 1280, 640):
+            raise ValueError(f"width {width}: choose 1920, 1280 or 640")
+        with self.lock:
+            if self.thread is None or not self.thread.is_alive():
+                self.width = width
 
     def start(self, width: int = 1920) -> None:
         """Start a session in a thread; nothing happens while one runs.
@@ -1209,18 +1748,20 @@ class Controller:
             if self.thread is not None and self.thread.is_alive():
                 return
             self.stop_event = threading.Event()
+            # the clients connected now stay counted: a call that opened the camera before this session reads it
+            active = self.report.active
             self.report.reset()
-            self.width = width
-            if self.server is None:
-                try:
-                    self.server = serve(self.latest, self.report, self.port)
-                except OSError:
-                    self.status = "error"
-                    self.error = (
-                        "another program already uses the webcam's address: quit any other EPM2Mod, then "
-                        "open EPM2Mod again"
-                    )
-                    return
+            self.report.active = active
+            self.width, self.began, self.ended = width, None, ""
+            self.started = datetime.datetime.now(datetime.timezone.utc).strftime(
+                "%Y-%m-%dT%H-%M-%SZ"
+            )
+            # a call or OBS reading already: its close stops this session too
+            self.used = any(
+                n and not who.endswith("(preview)") for who, n in active.items()
+            )
+            if not self.listen():
+                return
             self.status, self.error, self.problem = "starting", "", ""
             self.thread = threading.Thread(target=self._run, daemon=True)
             self.thread.start()
@@ -1237,7 +1778,8 @@ class Controller:
 
     def state(self) -> dict[str, Any]:
         """The session's state for the page: status, error, width, the frame rate of the last 2 s, the stream's
-        address for OBS (``/stream.mjpg`` a Media Source, ``/`` a Browser Source) and its viewers.
+        address for OBS (``/stream.mjpg`` a Media Source, ``/`` a Browser Source), its viewers (OBS) and its calls
+        (the camera for Zoom, Meet and FaceTime).
         """
         rows = (
             [r for r in self.report.frames if r[2] >= self.report.frames[-1][2] - 2.0]
@@ -1251,6 +1793,10 @@ class Controller:
         )
         return {
             "status": self.status,
+            # the setup's camera check (``check``)
+            "check": dict(self.checked),
+            # why the last session stopped: "no app" (no app used the camera any more) or "" (Stop)
+            "ended": self.ended,
             # the firmware date the webcam needs, and whether this installer writes it (the page's line before Start)
             "firmware": {
                 "need": self.firmware.need,
@@ -1261,12 +1807,25 @@ class Controller:
             # the camera's heat warning is on (the session goes on); the last temperature sample
             "warning": self.report.warning,
             "temperature": self.report.samples[-1] if self.report.samples else None,
+            # the body temperature of the session's last sample (about once a minute; inferred °C), for the menu
+            "celsius": (
+                self.report.samples[-1].get("body_celsius")
+                if self.report.samples
+                and self.status in ("starting", "streaming", "waiting")
+                else None
+            ),
             # the card's free bytes before and after the session, and the movie writes it skipped (card writes off)
             "free_before": self.report.free_before,
             "free_after": self.report.free_after,
             "skipped": self.report.skipped,
             "width": self.width,
+            "mirror": self.mirror,
             "fps": round(fps, 1),
+            # no frame for over a second while streaming: the camera saves a photo, or restarts its recording
+            "paused": self.status == "streaming"
+            and self.began is not None
+            and bool(self.report.frames)
+            and self.clock() - self.began - self.report.frames[-1][2] > PAUSED_AFTER,
             "address": (
                 f"http://127.0.0.1:{self.server.server_address[1]}"
                 if self.server is not None
@@ -1275,7 +1834,11 @@ class Controller:
             "viewers": sum(
                 n
                 for who, n in self.report.active.items()
-                if not who.endswith("(preview)")
+                if not who.endswith("(preview)") and CAMERA_DEVICE not in who
+            ),
+            # the camera for Zoom, Meet and FaceTime reading the stream: a call shows the picture
+            "calls": sum(
+                n for who, n in self.report.active.items() if CAMERA_DEVICE in who
             ),
         }
 
@@ -1283,6 +1846,9 @@ class Controller:
         """Follow the session's timed lines into ``status``."""
         words = text.split(maxsplit=1)
         line = words[1] if len(words) > 1 else ""
+        if self.began is None:
+            with contextlib.suppress(ValueError, IndexError):
+                self.began = self.clock() - float(words[0])
         if line.startswith(("start:", "reconnect:")):
             self.status = "streaming"
         elif line.startswith("camera left:") and self.status != "stopping":
@@ -1291,9 +1857,11 @@ class Controller:
     def _run(self) -> None:
         """One session, until ``stop``; an error that ends it becomes ``error``."""
         try:
+            self.decoder = self.make_decoder(self.width)
+            self.set_mirror(self.mirror)
             run(
                 self.open_recorder,
-                self.make_decoder(self.width),
+                self.decoder,
                 self.latest,
                 self.report,
                 self.stop_event,
@@ -1308,6 +1876,32 @@ class Controller:
                 self.problem = "firmware"
             elif isinstance(error, TooHot):
                 self.problem = "heat"
+        finally:
+            self.save_report()
+
+    def save_report(self) -> None:
+        """Write the ended session's state and report to ``reports``/<UTC start>.json and keep the newest
+        ``REPORTS_KEEP``: a server that exits right after the session (the menu bar app's) loses neither.
+        """
+        if self.reports is None:
+            return
+        path = self.reports / f"{self.started}.json"
+        self.log(f"report: {path}")
+        try:
+            self.reports.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                json.dumps(
+                    {"state": self.state(), "report": self.report.__dict__}, indent=1
+                )
+                + "\n"
+            )
+            for old in sorted(self.reports.glob("*.json"))[:-REPORTS_KEEP]:
+                old.unlink()
+        except (
+            OSError,
+            RuntimeError,
+        ) as error:  # RuntimeError: a client's count changed while it was written
+            print(f"webcam: report not saved: {error}", file=sys.stderr, flush=True)
 
 
 def read_stream(url: str, stop: threading.Event, counts: dict[str, int]) -> None:

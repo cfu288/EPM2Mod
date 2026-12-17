@@ -186,6 +186,14 @@ agent of your login session. No admin rights are needed. `uv run epm2mod camera 
 `uv run epm2mod camera agent uninstall` removes it. Without the agent, a command run from a Terminal of the login
 session starts the helper itself.
 
+When the Mac app is installed, a checkout uses the app's signed helper and never writes over it. Without the app, a
+checkout builds its own helper, `ptp_helper-unsigned`. macOS ties the Removable Volumes permission to the helper's code,
+so a swapped helper file loses the camera.
+
+The Mac app owns the agent while it runs. When it starts, the app ends any server or helper that an earlier start left
+running, and loads the agent with its own helper. When the app quits, it unloads the agent. While the agent runs,
+no command starts a second helper: a socket that does not answer restarts the agent.
+
 ### camera battery
 
 To check the battery before a long run, connect the camera in USB mode MTP and run `uv run epm2mod camera battery`. It
