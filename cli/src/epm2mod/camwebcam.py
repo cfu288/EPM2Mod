@@ -1570,6 +1570,8 @@ class Controller:
         self.began: float | None = None
         #: Stream requests since the app started; a close stops the session only if no request came after it.
         self.opens = 0
+        #: Why a video app may not start a session now ("" when it may): the app's other camera user.
+        self.refuse: Callable[[], str] = lambda: ""
         #: A video app or OBS read this session: when the last one leaves, the session stops (``_idle_stop``).
         self.used = False
         #: Seconds from the last client's close to the stop (``IDLE_STOP``).
@@ -1632,8 +1634,14 @@ class Controller:
         call = CAMERA_DEVICE in agent
         if call:
             self.last_call = self.clock()
-        if call and self.status in ("idle", "stopped"):
-            self.start(self.width)
+        # a refusal for another camera user ("busy") is gone once that user is: the next open tries again
+        if call and (self.status in ("idle", "stopped") or self.problem == "busy"):
+            refused = self.refuse()
+            if refused:
+                with self.lock:
+                    self.status, self.error, self.problem = "error", refused, "busy"
+            else:
+                self.start(self.width)
         self.used = True
         self.log(
             f"open: {'a video app' if call else 'OBS'} ({agent or 'no User-Agent'})"

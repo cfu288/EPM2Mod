@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer } from 'react'
 import { REPO } from '@epm2mod/ui'
 import { api } from './api'
 import { primary, secondary } from './parts'
-import { alarming, initialSetup, line, problemParts, reduceSetup, screen, step } from './setupFlow'
+import { alarming, autoCheck, initialSetup, line, problemParts, reduceSetup, resumed, screen, step } from './setupFlow'
 
 const DOWNLOAD = `${REPO}/releases/latest`
 /** The webcam guide: everything the screen does not say. */
@@ -37,7 +37,7 @@ export function WebcamSetup({
       Promise.allSettled([
         api.webcam().then(
           (s) => {
-            if (s.check) dispatch({ type: 'server', check: s.check, firmware: s.firmware })
+            if (s.check) dispatch({ type: 'server', check: s.check, firmware: s.firmware, camera: s.camera })
           },
           () => undefined,
         ),
@@ -58,12 +58,17 @@ export function WebcamSetup({
     }
   }, [poll])
 
-  const check = () => {
-    dispatch({ type: 'check' })
+  const check = useCallback((auto = false) => {
+    dispatch({ type: 'check', auto })
     api.webcamAction('check').catch((error: unknown) => {
       dispatch({ type: 'server', check: { status: 'error', error: message(error), problem: '' } })
     })
-  }
+  }, [])
+  // a camera that comes onto the bus is checked at once, so step 1 follows the cable
+  const auto = autoCheck(state)
+  useEffect(() => {
+    if (auto) check(true)
+  }, [auto, check])
   const turnDevice = () => {
     dispatch({ type: 'deviceTurn' })
     api.deviceAction('on').then(
@@ -135,6 +140,7 @@ export function WebcamSetup({
         </ol>
       )}
 
+      {resumed(state) && <p>{resumed(state)}</p>}
       <p role="status" className={alarming(state) ? 'border-ink border-l-4 pl-3 font-bold' : 'font-bold'}>
         {line(state)}
       </p>
@@ -188,16 +194,30 @@ export function WebcamSetup({
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-        {view === 'connect' && button('Check the camera', check)}
-        {view === 'checking' && button('Checking…', check, true)}
-        {view === 'check-problem' && button('Check again', check)}
+        {view === 'connect' &&
+          button('Check the camera', () => {
+            check()
+          })}
+        {view === 'checking' && button('Checking…', () => undefined, true)}
+        {view === 'check-problem' &&
+          button('Check again', () => {
+            check()
+          })}
         {view === 'firmware' && state.firmware.installer && button('Install the firmware first', onFirmware)}
         {view === 'firmware' && (
-          <button type="button" className={secondary} onClick={check}>
+          <button
+            type="button"
+            className={secondary}
+            onClick={() => {
+              check()
+            }}
+          >
             Check again
           </button>
         )}
         {view === 'allow' && button('Allow the camera', turnDevice)}
+        {view === 'update' && button('Update the webcam', turnDevice)}
+        {view === 'menubar-stopped' && button('Start the menu bar app', turnMenubar)}
         {view === 'approve' && (
           <>
             {button('Open System Settings', () => {

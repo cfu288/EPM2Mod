@@ -156,6 +156,9 @@ describe('the tether page', () => {
     await screen.findByRole('heading', { name: 'Where to put the files' })
     expect(screen.getByRole('main')).not.toHaveTextContent(/tether/i)
     await user.click(screen.getByRole('button', { name: 'Menu' }))
-    expect(screen.getAllByRole('menuitemradio').map((item) => item.textContent)).toEqual(['Install or update firmware'])
+    expect(screen.getAllByRole('menuitemradio').map((item) => item.textContent)).toEqual([
+      'Install or update firmware',
+      'Film simulations',
+    ])
   })
 })

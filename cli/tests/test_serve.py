@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import support  # noqa: E402
 from support import ROOT, write_manifest  # noqa: E402
 
-from epm2mod import camera_steps, cards, cli, pipeline, serve, stock  # noqa: E402
+from epm2mod import camdevice, camera_steps, camtether, cards, cli, pipeline, serve, stock  # noqa: E402
 from epm2mod.builds import pinned_description  # noqa: E402
 from epm2mod.cardio import Content, Planned  # noqa: E402
 from epm2mod.cards import Card  # noqa: E402
@@ -683,8 +683,9 @@ class TetherSupportedTests(unittest.TestCase):
         app.webcam = mock.Mock(thread=None, checked={"status": "checking"})
         self.assertFalse(app.tether_supported())
         self.assertEqual(opened, [])
+        # F8: a webcam session holds the camera: tethering is not offered, and the label is not read
         app.webcam = mock.Mock(thread=mock.Mock(is_alive=lambda: True))
-        self.assertTrue(app.tether_supported())
+        self.assertFalse(app.tether_supported())
         self.assertEqual(opened, [])
 
     def test_not_offered_off_macos(self) -> None:
@@ -692,3 +693,81 @@ class TetherSupportedTests(unittest.TestCase):
         with mock.patch.object(serve, "TETHER_AVAILABLE", False):
             self.assertFalse(app.tether_supported())
         self.assertEqual(opened, [])
+
+
+class WebcamStateTests(unittest.TestCase):
+    """``GET /api/webcam`` in the setup: step 1 follows the camera on the bus (experiments/2026-12-16-menubar)."""
+
+    def app(self, usb: list[bool], macos: int = 15) -> serve.App:
+        app = serve.App(
+            PATHS,
+            static=Path(tempfile.gettempdir()),
+            on_usb=lambda: usb[0],
+            device=camdevice.Device(None, macos),
+        )
+        webcam = mock.Mock(lock=threading.Lock(), checked={"status": "ok", "error": "", "problem": ""})
+        webcam.state = lambda: {"check": dict(webcam.checked)}
+        app.webcam = webcam
+        return app
+
+    def test_camera_leaves_and_comes_back(self) -> None:
+        """A passed check stays while the camera is there; it is cleared when the camera leaves and stays cleared
+        when it comes back, so the page checks it again."""
+        usb = [True]
+        app = self.app(usb)
+        self.assertEqual(app.webcam_state(), {"check": {"status": "ok", "error": "", "problem": ""}, "camera": True})
+        usb[0] = False
+        self.assertEqual(app.webcam_state()["check"]["status"], "")
+        self.assertFalse(app.webcam_state()["camera"])
+        usb[0] = True
+        self.assertEqual(app.webcam_state(), {"check": {"status": "", "error": "", "problem": ""}, "camera": True})
+
+    def test_a_running_check_and_old_macos_are_left_alone(self) -> None:
+        """A check that is running is not cleared; before macOS 13 the bus is not read."""
+        app = self.app([False])
+        assert app.webcam is not None
+        app.webcam.checked = {"status": "checking", "error": "", "problem": ""}
+        self.assertEqual(app.webcam_state()["check"]["status"], "checking")
+        old = self.app([False], macos=12)
+        self.assertEqual(old.webcam_state(), {"check": {"status": "ok", "error": "", "problem": ""}})
+
+
+class CameraOwnerTests(unittest.TestCase):
+    """One camera user at a time, and a page's Close does not end a call (state-machine review F6, F8)."""
+
+    def app(self) -> serve.App:
+        webcam = mock.Mock(thread=None, status="idle", checked={"status": ""}, last_call=None)
+        app = serve.App(PATHS, static=Path(tempfile.gettempdir()), on_usb=lambda: True, webcam=webcam)
+        available = mock.patch.object(serve, "TETHER_AVAILABLE", True)
+        available.start()
+        self.addCleanup(available.stop)
+        return app
+
+    def test_no_tether_run_during_a_webcam_session(self) -> None:
+        app = self.app()
+        assert app.webcam is not None
+        app.webcam.thread = mock.Mock(is_alive=lambda: True)
+        with self.assertRaisesRegex(ValueError, "The webcam is using the camera"):
+            app.tether_start({"folder": tempfile.gettempdir()})
+
+    def test_no_webcam_session_during_a_tether_run(self) -> None:
+        app = self.app()
+        assert app.webcam is not None
+        self.assertEqual(app.webcam.refuse(), "")
+        app.tether = mock.Mock(status=next(iter(camtether.RUNNING)))
+        self.assertIn("Tethered shooting is using the camera", app.webcam.refuse())
+
+    def test_close_keeps_a_call(self) -> None:
+        """A page's quit with a session running: the server stays and ends after the session; the menu bar app's
+        quit and a quit with nothing running stop it."""
+        app = self.app()
+        assert app.webcam is not None
+        app.webcam.thread = mock.Mock(is_alive=lambda: True)
+        running = Running(app)
+        self.addCleanup(running.close)
+        status, body = running.request("POST", "/api/quit")
+        self.assertEqual((status, json.loads(body)["stays"]), (200, "webcam"))
+        self.assertFalse(app.quit.is_set())
+        self.assertFalse(app.page_seen)
+        running.request("POST", "/api/quit", headers={serve.MENUBAR_HEADER: "menubar"})
+        self.assertTrue(app.quit.is_set())

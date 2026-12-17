@@ -72,6 +72,8 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // opening the menu never starts the camera: the preview reads only a picture that already goes out
     func menuWillOpen(_ menu: NSMenu) {
         open = true
+        // Start at Login may have changed in System Settings
+        if shot == nil { refreshLogin() }
         preview.follow(live: shown.live, menuOpen: true)
     }
 

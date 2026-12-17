@@ -8,16 +8,20 @@ the app's program (``Contents/MacOS/EPM2Mod``) with ``camera activate`` (or ``de
 
 States for the page: ``unavailable`` (not the Mac app, or macOS before 13), ``move`` (the app is not in
 /Applications, where macOS requires it), ``off``, ``turning-on``, ``waiting`` (for the approval), ``on``,
-``turning-off``, ``error`` (with the program's line).
+``update`` (macOS runs the extension of another build of the app), ``updating`` (the request to replace it is
+going), ``restart`` (macOS finishes the request after a restart of the Mac), ``turning-off``, ``error`` (with the program's
+line).
 
 The menu bar app (``EPM2Mod Webcam``, a login item inside the app) runs the webcam every day. The same program
-switches it: ``EPM2Mod menubar on|off|status`` (status prints ``on``, ``off`` or ``approval``).
+switches it: ``EPM2Mod menubar on|off|status|running`` (status prints ``on``, ``off`` or ``approval`` for the login
+item; running prints ``yes`` or ``no``).
 """
 
 from __future__ import annotations
 
 import os
 import platform
+import plistlib
 import re
 import subprocess
 import sys
@@ -35,16 +39,18 @@ CACHE = 2.0
 TURNING = ("turning-on", "turning-off")
 
 
-def parse_list(text: str) -> str:
-    """The extension's state in ``systemextensionsctl list`` output: ``on``, ``waiting`` or ``off``.
+def parse_list(text: str, build: str = "") -> str:
+    """The extension's state in ``systemextensionsctl list`` output: ``on``, ``waiting``, ``update`` or ``off``.
 
     With several lines for the extension (an old version waiting to be removed), the most active one counts.
 
     Args:
         text: The command's output.
+        build: This app's extension's bundle version; "" counts every line.
 
     Returns:
-        ``on`` for "[activated enabled]", ``waiting`` for "[activated waiting for user]", else ``off``.
+        ``on`` for "[activated enabled]", ``waiting`` for "[activated waiting for user]", ``update`` when only
+        another build is enabled, else ``off``.
     """
     states = set()
     for line in text.splitlines():
@@ -52,11 +58,32 @@ def parse_list(text: str) -> str:
             continue
         found = re.search(r"\[([^\]]*)\]\s*$", line)
         tag = found.group(1) if found else ""
+        version = re.search(r"\(([^()/]*)/([^()]*)\)", line)
+        if build and (version is None or version.group(2) != build):
+            if tag == "activated enabled":
+                states.add("update")
+            continue
         if tag == "activated enabled":
             states.add("on")
         elif "waiting for user" in tag:
             states.add("waiting")
-    return "on" if "on" in states else "waiting" if "waiting" in states else "off"
+    for state in ("on", "waiting", "update"):
+        if state in states:
+            return state
+    return "off"
+
+
+def bundled_build(app: Path) -> str:
+    """The bundle version of the camera extension inside ``app``, or "" when it has none."""
+    plist = (
+        app
+        / "Contents/Library/SystemExtensions"
+        / f"{EXTENSION_ID}.systemextension/Contents/Info.plist"
+    )
+    try:
+        return str(plistlib.loads(plist.read_bytes()).get("CFBundleVersion", ""))
+    except (OSError, plistlib.InvalidFileException):
+        return ""
 
 
 def mac_major() -> int:
@@ -123,6 +150,10 @@ class Device:
         self.action = ""
         self.error = ""
         self.cached: tuple[float, str] | None = None
+        #: The last request finished, but macOS completes it only after a restart of the Mac.
+        self.restart = False
+        #: This app's extension's bundle version (``bundled_build``), read at the first listing.
+        self.build: str | None = None
 
     @property
     def program(self) -> Path | None:
@@ -136,7 +167,9 @@ class Device:
         """``parse_list`` of the listing, reused for ``CACHE`` seconds."""
         now = self.clock()
         if self.cached is None or now - self.cached[0] > CACHE:
-            self.cached = (now, parse_list(self.listing()))
+            if self.build is None:
+                self.build = bundled_build(self.app) if self.app else ""
+            self.cached = (now, parse_list(self.listing(), self.build))
         return self.cached[1]
 
     def status(self) -> str:
@@ -155,6 +188,8 @@ class Device:
                 ):  # 3: no answer yet; the listing tells
                     self.error = output.splitlines()[-1] if output else "no answer"
                     self.error += f" (exit {process.returncode})"
+                # macOS finishes the request at the next start (app/main.swift: "done; restart the Mac to finish")
+                self.restart = "restart the Mac" in output
                 self.process = None
                 self.cached = None
                 process = None
@@ -166,24 +201,56 @@ class Device:
                     return (
                         "on"
                         if listed == "on"
-                        else "waiting" if listed == "waiting" else "turning-on"
+                        else (
+                            "waiting"
+                            if listed == "waiting"
+                            else "updating" if listed == "update" else "turning-on"
+                        )
                     )
                 return "turning-off"
+            if self.restart and listed != (
+                "on" if self.action == "activate" else "off"
+            ):
+                return "restart"
             return listed
 
     def menubar_status(self) -> str:
-        """The menu bar app: ``on``, ``off``, ``approval`` (turned off under Login Items), or ``unavailable``
-        where the camera is; its answer is reused for ``CACHE`` seconds."""
+        """The menu bar app: ``on`` (running), ``stopped`` (a login item that is not running), ``approval`` (turned
+        off under Login Items), ``off``, or ``unavailable`` where the camera is; reused for ``CACHE`` seconds.
+        """
         if self.status() in ("unavailable", "move") or self.program is None:
             return "unavailable"
         now = self.clock()
         if self.menubar_cached is None or now - self.menubar_cached[0] > CACHE:
-            answer = self.run([str(self.program), "menubar", "status"]).strip()
-            self.menubar_cached = (
-                now,
-                answer if answer in ("on", "off", "approval") else "off",
+            program = str(self.program)
+            running = self.run([program, "menubar", "running"]).strip() == "yes"
+            login = self.run([program, "menubar", "status"]).strip()
+            answer = (
+                "on"
+                if running
+                else (
+                    "stopped"
+                    if login == "on"
+                    else "approval" if login == "approval" else "off"
+                )
             )
+            self.menubar_cached = (now, answer)
         return self.menubar_cached[1]
+
+    def launch(self) -> None:
+        """At the app's start, when the webcam is set up (the menu bar app is a login item): replace the extension
+        of another build with this app's (macOS replaces it without asking when the version is greater), and start
+        the menu bar app when it is not running. A refusal shows in ``state``."""
+        menubar = self.menubar_status()
+        if menubar not in ("on", "stopped"):
+            return
+        if self.status() == "update":
+            self.turn(True)
+        if menubar == "stopped":
+            try:
+                self.menubar(True)
+            except ValueError as error:
+                print(f"menu bar app: {error}", file=sys.stderr, flush=True)
 
     def menubar(self, on: bool) -> dict[str, Any]:
         """``POST /api/camera-device`` ``menubar-on`` or ``menubar-off``: start the menu bar app and add it to the
@@ -206,12 +273,15 @@ class Device:
         return self.state()
 
     def state(self) -> dict[str, Any]:
-        """``GET /api/camera-device``: the state, the program's error, the macOS major version, and the menu bar
-        app's state (``menubar_status``)."""
+        """``GET /api/camera-device``: the state, the program's error, the macOS major version, the menu bar
+        app's state (``menubar_status``), and ``update``: macOS runs the extension of another build of the app.
+        """
         status = self.status()
         return {
             "status": status,
             "error": self.error if status == "error" else "",
+            "update": status not in ("unavailable", "move")
+            and self._listed() == "update",
             "macos": self.macos,
             "menubar": self.menubar_status(),
         }
@@ -235,6 +305,7 @@ class Device:
             if self.process is None:
                 self.action = "activate" if on else "deactivate"
                 self.error = ""
+                self.restart = False
                 self.cached = None
                 self.process = self.spawn([str(program), "camera", self.action])
         return self.state()
