@@ -13,8 +13,8 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 part=${1:-all}
 case "$part " in
-  "all "|"python "|"web "|"docs "|"firmware ") ;;
-  *) echo "usage: tools/ci.sh [python|web|docs|firmware]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;;
+  "all "|"python "|"web "|"docs "|"cli "|"firmware ") ;;
+  *) echo "usage: tools/ci.sh [python|web|docs|cli|firmware]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;;
 esac
 export UV_LOCKED=1  # an out-of-date uv.lock is an error here, as in CI
 export CI=1  # the unit tests then fail where they would skip (cli/tests/support.py, needs)
@@ -49,8 +49,8 @@ if [ "$part" = all ] || [ "$part" = web ]; then
 fi
 [ "$part" = web ] && exit 0
 
-# docs: the checks of a change to documents only (Markdown and images), which need no firmware, emulator or browser
-if [ "$part" != docs ]; then
+# docs and cli: checks that need no firmware, emulator or assembler
+if [ "$part" != docs ] && [ "$part" != cli ]; then
   step "the set-up is the pinned one"
   quiet uv run epm2mod repo init --check
 fi
@@ -97,13 +97,31 @@ oldest_python() {
   quiet env -u UV_LOCKED PYTHONPYCACHEPREFIX="$tmp/pycache" \
     uv run --no-project --python 3.10.22 python -m compileall -q cli/src/epm2mod
 }
-generated() { quiet uv run epm2mod repo generate --check; quiet gen/run.sh --check; quiet uv run python tools/freespace.py live; }
+generated() {
+  quiet uv run epm2mod repo generate --check
+  [ "$part" = cli ] && return 0
+  quiet gen/run.sh --check
+  quiet uv run python tools/freespace.py live
+}
 step "the installer page, built from this tree (the release tests read it)"
 step "black, mypy (the files that cli/pyproject.toml names), the doc and writing checks (cli/tests/lint)"
 step "the package compiles under Python 3.10, the oldest that cli/pyproject.toml allows"
-step "generated documents and generated specs; no build writes into a live `sdk api` handler (tools/freespace.py live)"
+step "generated documents and generated specs; no build writes into a live \`sdk api\` handler (tools/freespace.py live)"
 bg app_page; bg format_and_types; bg lint; bg oldest_python; bg generated
 join  # before the next steps: the generators write every spec again, and the tests and the builds read the specs
+
+if [ "$part" = cli ]; then
+  step "unit, component and non-emulator integration tests (cli/tests)"
+  mkdir -p build/test-reports
+  tier() { quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --junitxml="../build/test-reports/$1.xml" "${@:2}"; }
+  bg tier unit-component tests/unit tests/component
+  LAB=(tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_emulator_scripts.py)
+  bg tier integration -m "not slow" tests/integration "${LAB[@]/#/--ignore=}"
+  join
+  echo
+  echo "tools/ci.sh: every check of cli passed"
+  exit 0
+fi
 
 # only the build that ships, so the time does not grow with the number of candidates
 pinned=$(uv run epm2mod build list --json | jq -r .pinned)

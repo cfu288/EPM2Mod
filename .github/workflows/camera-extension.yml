@@ -12,6 +12,7 @@ on:
       - '.github/workflows/camera-extension.yml'
   pull_request:
     paths: *paths
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -81,6 +82,7 @@ jobs:
       # Screen captures of the menu in its states, for the design review (not a check: a runner may refuse them). The
       # live states read a stream in the webcam's format for the preview.
       - name: Capture the menu bar app's menu
+        if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
         run: |
           app="$RUNNER_TEMP/out/EPM2Mod Webcam.app/Contents/MacOS/EPM2Mod Webcam"
@@ -113,6 +115,7 @@ jobs:
           pkill -f fake-stream.py || true
       # The menu bar app's cost while it waits for a video app (no server runs then): memory and CPU after 30 s.
       - name: Measure the idle menu bar app
+        if: github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p "$RUNNER_TEMP/idle"
           EPM2MOD_SUPPORT="$RUNNER_TEMP/idle" "$RUNNER_TEMP/out/EPM2Mod Webcam.app/Contents/MacOS/EPM2Mod Webcam" &
@@ -121,7 +124,7 @@ jobs:
           ps -o rss=,%cpu=,time= -p "$p" | awk '{printf "idle menu bar app: %.1f MB resident, %s%% CPU, %s CPU time in 30 s\n", $1/1024, $2, $3}'
           kill "$p"
       - name: Upload the menu captures
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: menubar-shots
