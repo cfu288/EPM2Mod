@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  autoCheck,
   deviceProblem,
   initialSetup,
+  installed,
   line,
   problemParts,
   reduceSetup,
+  resumed,
   screen,
   setUp,
   step,
@@ -89,5 +92,70 @@ describe('the webcam setup (A2 to A4)', () => {
   it("says macOS's refusals in plain words", () => {
     expect(deviceProblem('failed: x (OSSystemExtensionError 10)')).toMatch(/administrator/)
     expect(deviceProblem('failed: the request timed out')).toBe('The request timed out. Select Try again.')
+  })
+})
+
+describe('each step follows the live state (owner, 2026-12-17)', () => {
+  const camera = (on: boolean, status: SetupState['check']['status'] = 'ok') =>
+    ({ type: 'server', check: { status, error: '', problem: '' }, camera: on }) as const
+
+  it('the camera leaves mid-setup: step 1 comes back; it comes back: the page checks it again and moves on', () => {
+    let s = run(device('off'), camera(true))
+    expect(screen(s)).toBe('allow')
+    // the server clears its check when the camera leaves the bus
+    s = reduceSetup(s, camera(false, ''))
+    expect([screen(s), step(screen(s)), autoCheck(s)]).toEqual(['connect', 1, false])
+    s = reduceSetup(s, camera(true, ''))
+    expect(autoCheck(s)).toBe(true)
+    s = reduceSetup(s, { type: 'check', auto: true })
+    expect([screen(s), autoCheck(s)]).toEqual(['checking', false])
+    expect(screen(reduceSetup(s, camera(true)))).toBe('allow')
+  })
+
+  it('a failed check is not repeated by itself while the camera stays', () => {
+    const s = run(device('off'), { ...checked('error', 'firmware', 'x'), camera: true })
+    expect([screen(s), autoCheck(s)]).toEqual(['firmware', false])
+  })
+
+  it("macOS runs an earlier build's camera: step 2 asks to update it, and the update moves on", () => {
+    let s = run(device('update', 'on'), camera(true))
+    expect([screen(s), step(screen(s))]).toEqual(['update', 2])
+    expect(line(s)).toBe('This Mac still uses the camera from an earlier copy of EPM2Mod. Update it to this copy.')
+    s = reduceSetup(s, { type: 'deviceTurn' })
+    expect(screen(s)).toBe('updating')
+    expect(screen(reduceSetup(s, device('update', 'on')))).toBe('updating')
+    expect(screen(reduceSetup(s, device('on', 'on')))).toBe('done')
+  })
+
+  it('a refusal while an earlier build runs says so, not "did not find the camera"', () => {
+    const s = run({ ...device('error', 'on', 'failed: x (OSSystemExtensionError 4)'), update: true }, camera(true))
+    expect(line(s)).toBe(
+      'This Mac still uses the camera from an earlier copy of EPM2Mod. Select Try again to update it.',
+    )
+    expect(deviceProblem('failed: x (OSSystemExtensionError 4)')).toMatch(/did not find/)
+  })
+
+  it('the menu bar app is not running: step 3 offers to start it', () => {
+    let s = run(device('on', 'stopped'), camera(true))
+    expect([screen(s), step(screen(s))]).toEqual(['menubar-stopped', 3])
+    s = reduceSetup(s, { type: 'menubarTurn' })
+    expect(reduceSetup(s, device('on', 'stopped')).menubar).toBe('turning-on')
+    expect(screen(reduceSetup(s, device('on', 'on')))).toBe('done')
+  })
+
+  it('a setup that opens on a later step says which steps are done, until the user presses a step', () => {
+    expect(resumed(run(device('on', 'stopped'), camera(true)))).toBe('Steps 1 and 2 are already complete on this Mac.')
+    expect(resumed(run(device('off'), camera(true)))).toBe(
+      'Step 1 is complete: the camera is connected and has the webcam firmware.',
+    )
+    expect(resumed(run(device('off'), camera(false, '')))).toBe('')
+    expect(resumed(run(device('off'), camera(true), { type: 'deviceTurn' }, device('on', 'off')))).toBe('')
+  })
+
+  it('the first screen shows the webcam set up while something is left to do', () => {
+    expect(installed({ status: 'on', menubar: 'on' })).toBe(true)
+    expect(installed({ status: 'update', menubar: 'stopped' })).toBe(true)
+    expect(installed({ status: 'off', menubar: 'stopped' })).toBe(false)
+    expect(installed({ status: 'on', menubar: 'off' })).toBe(false)
   })
 })

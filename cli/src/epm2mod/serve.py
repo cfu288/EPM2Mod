@@ -31,7 +31,8 @@ API (JSON):
 - ``GET /webcam/stream.mjpg``: the webcam's motion JPEG stream, for the page and for OBS (no token: OBS sends none;
   the Host must still be this server).
 - ``GET /api/tether``: the tether run (``camtether.Tether.state``), or ``{"status": "idle", "folder": ""}``, with
-  ``supported``: the connected camera runs a build with tethering (``App.tether_supported``).
+  ``supported``: the connected camera runs a build with tethering (``App.tether_supported``), and ``label``: its
+  build label (None: no camera or not read yet; '': none, as Olympus's firmware).
   ``POST /api/tether/start`` with ``{"folder": PATH, "only": "both", "jpeg" or "raw"}``: start one, which waits for
   the camera. ``POST /api/tether/shoot``: one photo from the computer. ``POST /api/tether/stop``: end it.
   ``POST /api/tether/choose``: the folder picked in the system's dialog (macOS), or 501. ``POST /api/tether/open``:
@@ -276,6 +277,13 @@ class App:
         self.webcam = webcam
         #: The camera for Zoom, Meet and FaceTime; default: none (unavailable).
         self.device = device or camdevice.Device(None, 0)
+        if webcam is not None:
+            # a video app does not start a session while a tether run holds the camera
+            webcam.refuse = lambda: (
+                "Tethered shooting is using the camera: stop it in EPM2Mod, then reopen the video app"
+                if self.camera_user() == "tether"
+                else ""
+            )
 
     def _open_mtp(self) -> Any:
         """The camera over MTP (``macptp.open_mtp``), with the project's shell allow-list.
@@ -296,6 +304,20 @@ class App:
 
         return macptp.camera_on_usb()
 
+    def webcam_state(self) -> dict[str, Any]:
+        """``GET /api/webcam``: the webcam's state with ``camera``, an E-PM2 in USB mode MTP on the bus. Where the
+        webcam can be set up (macOS 13 or later), the setup's check follows the camera: when it leaves the bus, a
+        finished check is cleared, so the setup asks for the camera again."""
+        webcam = self.webcam
+        assert webcam is not None
+        if self.device.macos < 13:
+            return webcam.state()
+        usb = self.on_usb()
+        with webcam.lock:
+            if not usb and webcam.checked["status"] in ("ok", "error"):
+                webcam.checked = {"status": "", "error": "", "problem": ""}
+        return {**webcam.state(), "camera": usb}
+
     def tether_state(self) -> dict[str, Any]:
         """The tether run's state, or idle with no folder; ``available`` is False where tethering is not offered."""
         if self.tether is None:
@@ -307,12 +329,14 @@ class App:
             }
         else:
             state = self.tether.state()
-        return {**state, "supported": self.tether_supported()}
+        supported = self.tether_supported()
+        # the camera's build label for the Film simulations tool: None not read or no camera, '' none
+        return {**state, "supported": supported, "label": self.label}
 
     def tether_supported(self) -> bool:
         """Return True when the connected camera runs a build with tethering (experiments/2026-12-17-app-menu).
 
-        A tether run or a webcam session already proves the build. Otherwise the build label is read once per
+        A tether run already proves the build; while a webcam session holds the camera it is not offered. Otherwise the build label is read once per
         plug-in, in a thread, while nothing else holds the camera; until it is read the answer is False. Tethering
         needs objsync, which every build of ``cammovie.WEBCAM_LABELS`` has (usb-tools-9 or later).
         """
@@ -321,12 +345,9 @@ class App:
         if self.tether is not None and self.tether.status in camtether.RUNNING:
             return True
         webcam = self.webcam
-        if (
-            webcam is not None
-            and webcam.thread is not None
-            and webcam.thread.is_alive()
-        ):
-            return True
+        if self.camera_user() == "webcam":
+            # the webcam holds the camera: tethering is not offered, and the label is not read meanwhile
+            return False
         if not self.on_usb():
             # shortcut: a replug between two page polls (3 s) keeps the label; a firmware update takes longer
             self.label = None
@@ -362,11 +383,26 @@ class App:
                 link.close()
             self.reading = False
 
+    def camera_user(self) -> str:
+        """What holds the camera now: ``webcam`` (a session), ``tether`` (a run), or "" (nothing). One owner at a
+        time: a tether run does not start during a session, and a video app does not start one during a run.
+        """
+        webcam = self.webcam
+        if (
+            webcam is not None
+            and webcam.thread is not None
+            and webcam.thread.is_alive()
+        ):
+            return "webcam"
+        if self.tether is not None and self.tether.status in camtether.RUNNING:
+            return "tether"
+        return ""
+
     def tether_start(self, body: Any) -> dict[str, Any]:
         """Start a tether run from the body of ``POST /api/tether/start``.
 
         Raises:
-            ValueError: a bad body, or a run is going.
+            ValueError: a bad body, a run is going, or the webcam uses the camera.
         """
         if not TETHER_AVAILABLE:
             raise ValueError("tethering works on macOS only")
@@ -381,6 +417,10 @@ class App:
         with self.lock:
             if self.tether is not None and self.tether.status in camtether.RUNNING:
                 raise ValueError("tethering runs already: stop it first")
+            if self.camera_user() == "webcam":
+                raise ValueError(
+                    "The webcam is using the camera. Close the video app or select Stop in the menu bar, then try again."
+                )
             self.tether = camtether.Tether(
                 self.open_camera, folder, only, say=lambda _: None
             )
@@ -602,7 +642,7 @@ class Handler(BaseHTTPRequestHandler):
                     },
                 )
             else:
-                self._json(HTTPStatus.OK, app.webcam.state())
+                self._json(HTTPStatus.OK, app.webcam_state())
         elif path == "/api/webcam/report" and app.webcam is not None:
             # the session's report as ``camera webcam --report`` writes it: frames, lines, samples (camera run A1)
             self._json(HTTPStatus.OK, app.webcam.report.__dict__)
@@ -636,7 +676,13 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlsplit(self.path).path
         if path == "/api/quit":
-            self.app.quit.set()
+            app = self.app
+            if app.camera_user() and not self.headers.get(MENUBAR_HEADER):
+                # a page's Close: a video call or a tether run on this server goes on, and the server ends after it
+                app.page_seen, app.last_seen = False, 0.0
+                self._json(HTTPStatus.OK, {"ok": True, "stays": app.camera_user()})
+                return
+            app.quit.set()
             self._json(HTTPStatus.OK, {"ok": True})
             return
         if path == "/api/webcam":
@@ -1003,6 +1049,9 @@ def serve(
     )
     if browser and not background:
         webbrowser.open(url)
+    if not background:
+        # the user opened the app: bring the webcam's parts up to this build (a menu bar app's start is a call)
+        threading.Thread(target=app.device.launch, daemon=True).start()
 
     def watch() -> None:
         """Stop the server on Close the installer, or when the page has been gone for ``IDLE_SECONDS``."""
