@@ -3,7 +3,7 @@ and the creative looks of experiments/2026-11-22-lut-import (make_luts.py there,
 
     uv run python web/scripts/make_lut_fixtures.py
 
-The fitter tests (fit.test.ts, cli/tests/test_lut_symptoms.py) read them. Each LUT is a formula, so the files are
+The fitter tests (fit.test.ts, cli/tests/component/test_lut_symptoms.py) read them. Each LUT is a formula, so the files are
 the same on every run.
 """
 

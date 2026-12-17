@@ -7,7 +7,8 @@
 //   SYMS=data/specs/raw-edit-art-bkt-N.json (its _symbols; without it the run hooks are off: a stock image)
 //   STANDIN=1: skip play_cic_decode_raw (no CIC interrupt in the emulator) and the histogram statistics 0x7E575651
 //   (a division by zero on the engine's zero output), and treat the image-engine blocks 0x99000000-0x9AF00000 as plain
-//   storage. HEADS=DIR: write the first 64 KB of each JPEG on the card there at the end. Stand-ins, not hardware
+//   storage. HEADS=DIR: write the first 64 KB of each JPEG on the card there at the end. GUI=1: print the GUI state
+//   (u16 at 0xBE4FD096, what camprim.gui_state peeks) after each step. Stand-ins, not hardware
 //   models: the pictures are empty; the control flow, the EXIF block and the card writes are the firmware's.
 import fs from 'node:fs';
 const ROOT = new URL('../e101/', import.meta.url).href;
@@ -59,5 +60,6 @@ for (const step of process.argv.slice(2)) {
   else if (f[0] === 'key') { if (!KEYS[f[1]]) { console.log('unknown key', f[1]); process.exit(2); } press(e, f[1]); run(Number(f[2] || 120)); release(e, f[1]); run(400); }
   else if (f[0] === 'shot') { fs.mkdirSync(process.env.SHOTS, { recursive: true }); screenshot(e, `${process.env.SHOTS}/${f[1]}.png`); }
   else { console.log('unknown step', step); process.exit(2); }
+  if (process.env.GUI) say('GUI', hex(e.rd(0xBE4FD096, 2)[0] | (e.rd(0xBE4FD096, 2)[1] << 8)), 'media writing', e.r32(0xA02B0D08), 'after', step);
 }
 fin('done');

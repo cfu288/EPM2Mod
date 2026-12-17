@@ -518,12 +518,20 @@ class Settings(unittest.TestCase):
 
     def test_a_restore_after_a_reconnect_writes_a_value_the_lab_never_saw(self) -> None:
         camera = FakeCamera()
-        camera.settings[10] = [5, 5]  # the owner's camera at T2; 5 is not in the allow-list's values for 10
+        camera.settings[10] = [3, 3]  # 3 is not in the allow-list's values for 10 (the lab's picker never wrote it)
         cam, _ = cam_for(camera)
         with camrecipes.settings_for(cam, {camrecipes.QUALITY: 1}) as restored:
             cam.link = camera.link()  # the cable came out and back: a new link with a new guard
         self.assertEqual([(r.info, r.ok, r.error) for r in restored], [(10, True, None)])
-        self.assertEqual(camera.settings[10], [5, 5])
+        self.assertEqual(camera.settings[10], [3, 3])
+
+    def test_image_quality_mn_and_lf_are_written_on_a_link_that_never_read_them(self) -> None:
+        # 5 (MN) is the owner's value that run 9 failed to write back; 2 (LF) is the LUT check's develop (lab picker)
+        for value in (5, 2):
+            camera = FakeCamera()
+            cam, _ = cam_for(camera)
+            camrecipes.write_setting(cam, camrecipes.QUALITY, value)
+            self.assertEqual(camera.settings[10], [value, value])
 
     def test_a_restore_that_does_not_stay_is_recorded(self) -> None:
         camera = FakeCamera()

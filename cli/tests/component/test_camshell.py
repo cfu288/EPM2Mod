@@ -98,7 +98,7 @@ REFUSED_LINES = [
     "app Set_CameraInfo 6 01536",
     "app Set_CameraInfo 447 01",
     "app Set_CameraUserInfo 6 00",
-    "app Set_CameraInfo 10 5",
+    "app Set_CameraInfo 10 3",
     "help; sdk api F07",
     "help\nsdk api F07",
     "x" * 128,
