@@ -11,7 +11,7 @@ run), or at its final count, or, before a wrap, where the run's own reads show t
 proof is that VideoToolbox decodes all of them (``exact.h264``, run.sh on a Mac).
 
 Usage: uv run python replay_reader.py RUN_DIR [OUT_DIR]   (from a checkout's cli/, so epm2mod is the branch's)
-Prints one JSON line with the counts; with OUT_DIR, writes OUT_DIR/exact.h264 (the exact frames) and
+Prints one JSON line with the counts and PASS or FAIL (exit 1: a cut long, not exact, repeated or out of order); with OUT_DIR, writes OUT_DIR/exact.h264 (the exact frames) and
 OUT_DIR/reader.h264 (the frames the reader gave out), each as whole keyframe groups only.
 """
 
@@ -26,6 +26,7 @@ from pathlib import Path
 from epm2mod import camwebcam as W
 from epm2mod.cammovie import SAMPLE_CLASS, SAMPLE_SECOND, SAMPLE_SIZE, VIDEO_CAPACITY, VIDEO_SAMPLES
 
+FAILED = False
 FIRST = 0xA0300000  # where the fake samples lie
 LOW, SPAN = 0xA5000000, 0x800000  # the fake RAM around the ring
 
@@ -161,6 +162,13 @@ def main() -> None:
         "not given out": sum(1 for n in span if n in frames and n not in set(numbers)),
         "cuts": dict(result), "reader": reader.cuts, "missed": reader.missed,
     }))
+    bad = (
+        reader.cuts["long"] or len(numbers) != len(set(numbers)) or numbers != sorted(numbers)
+        or set(result) - {"exact", "no exact frame to compare"}
+    )
+    global FAILED
+    FAILED = bool(bad)
+    print("FAIL: a cut is long, not exact, repeated or out of order" if bad else "PASS: every cut exact, none long")
     if dest:
         # whole keyframe groups only, so a frame missing from the records cannot break the frames after it
         dest.mkdir(parents=True, exist_ok=True)
@@ -188,3 +196,4 @@ def keyframe(unit: bytes) -> bool:
 
 if __name__ == "__main__":
     main()
+    sys.exit(1 if FAILED else 0)
