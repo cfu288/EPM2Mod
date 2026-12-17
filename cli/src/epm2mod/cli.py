@@ -2963,8 +2963,9 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         parser.add_argument(
             "what",
             choices=("install", "uninstall", "status"),
-            help="install: put the helper in place (the one a release carries, else built with swiftc) and load "
-            "the agent; uninstall: unload it; status: whether it answers",
+            help="install: load the agent with the installed app's signed helper, else with this copy's own "
+            "helper (the one a release carries, else built with swiftc); uninstall: unload it; status: whether it "
+            "answers",
         )
     elif command == "camera webcam":
         parser.add_argument(

@@ -148,19 +148,69 @@ class Helper(unittest.TestCase):
 
 
 class ShippedHelper(unittest.TestCase):
-    """A release carries the helper built on macOS, so a user's Mac needs no swiftc."""
+    """Only the app writes its helper file: macOS ties the camera permission to that file's code (2026-12-17)."""
 
-    def test_the_shipped_helper_is_copied_not_compiled(self) -> None:
-        import tempfile
+    def place(self, helper: bytes | None, shipped: bytes | None, signed: set[str], rebuild: bool = False) -> tuple[str, str, bytes | None]:
+        """Run ``helper_binary`` on fake files; return the chosen file's name, the line, and ``HELPER``'s bytes after.
+        ``signed``: the names ("helper", "shipped") that ``signed`` calls signed."""
         from unittest import mock
 
         with tempfile.TemporaryDirectory() as folder:
-            home, shipped = Path(folder) / "home", Path(folder) / "ptp_helper"
-            shipped.write_bytes(b"helper")
-            with mock.patch.multiple(macptp, HOME=home, HELPER=home / "ptp_helper", SHIPPED=shipped), \
+            home = Path(folder) / "home"
+            home.mkdir()
+            names = {home / "ptp_helper": "helper", Path(folder) / "ptp_helper": "shipped"}
+            if helper is not None:
+                (home / "ptp_helper").write_bytes(helper)
+            if shipped is not None:
+                (Path(folder) / "ptp_helper").write_bytes(shipped)
+            with mock.patch.multiple(macptp, HOME=home, HELPER=home / "ptp_helper",
+                                     UNSIGNED=home / "ptp_helper-unsigned", SHIPPED=Path(folder) / "ptp_helper"), \
                     mock.patch.object(macptp, "blocked", return_value=False), \
-                    mock.patch.object(macptp, "_compile", side_effect=AssertionError("compiled")):
-                self.assertEqual(macptp.helper_binary(rebuild=True).read_bytes(), b"helper")
+                    mock.patch.object(macptp, "signed", side_effect=lambda path: names.get(path) in signed and path.exists()), \
+                    mock.patch.object(macptp, "_compile", side_effect=lambda built: built.write_bytes(b"built")):
+                path, line = macptp.helper_binary(rebuild=rebuild)
+                after = (home / "ptp_helper").read_bytes() if (home / "ptp_helper").exists() else None
+                return path.name, line, after
+
+    def test_signed_reads_the_team(self) -> None:
+        """codesign's lines for the app's helper and for swiftc's ad hoc build (macOS 15.7, 2026-12-17)."""
+        from unittest import mock
+
+        def signed(team: str) -> bool:
+            answer = subprocess.CompletedProcess([], 0, "", f"Signature=x\nTeamIdentifier={team}\n")
+            with mock.patch.object(macptp.subprocess, "run", return_value=answer):
+                return macptp.signed(Path(__file__))
+
+        self.assertTrue(signed("DRQ753V879"))
+        self.assertFalse(signed("not set"))
+
+    def test_the_app_copies_its_signed_helper(self) -> None:
+        name, line, after = self.place(None, b"app", {"shipped"})
+        self.assertEqual((name, after), ("ptp_helper", b"app"))
+        self.assertTrue(line.startswith("copied the shipped helper to "))
+
+    def test_the_app_restores_its_helper_over_another_one(self) -> None:
+        name, line, after = self.place(b"adhoc", b"app", {"shipped"})
+        self.assertEqual((name, after), ("ptp_helper", b"app"))
+        self.assertIn("restored the app's signed helper", line)
+
+    def test_the_app_keeps_its_own_copy(self) -> None:
+        self.assertEqual(self.place(b"app", b"app", {"shipped", "helper"}), ("ptp_helper", "", b"app"))
+
+    def test_a_checkout_uses_the_installed_apps_helper(self) -> None:
+        name, line, after = self.place(b"app", None, {"helper"}, rebuild=True)
+        self.assertEqual((name, after), ("ptp_helper", b"app"))
+        self.assertIn("never replaces it", line)
+
+    def test_a_checkout_builds_its_own_file(self) -> None:
+        name, line, after = self.place(b"adhoc", None, set(), rebuild=True)
+        self.assertEqual((name, after), ("ptp_helper-unsigned", b"adhoc"))
+        self.assertTrue(line.startswith("built "))
+
+    def test_an_unsigned_shipped_helper_never_replaces_the_apps_file(self) -> None:
+        name, _, after = self.place(None, b"zip", set())
+        self.assertEqual((name, after), ("ptp_helper-unsigned", None))
+
 
 def cam_for(camera: FakeCamera) -> tuple[camrecipes.Cam, list[float]]:
     """A recipe context with a made-up clock that each wait moves."""
@@ -236,6 +286,11 @@ class StaleHelpers(unittest.TestCase):
         self.assertEqual(
             [pid for pid, _ in macptp.stale(self.ROWS, 301, 200)], [100, 101, 103, 201]
         )
+
+    def test_a_checkouts_helper_counts(self) -> None:
+        """A checkout's own helper file (``UNSIGNED``) left running is found as the app's is."""
+        rows = [(500, 1, "/x/EPM2Mod/ptp_helper-unsigned serve /x/EPM2Mod/ptp-agent.sock")]
+        self.assertEqual([pid for pid, _ in macptp.stale(rows, 301, 200)], [500])
 
     def test_term_first_then_kill(self) -> None:
         """Each gets SIGTERM; the one that does not end in time gets SIGKILL."""
@@ -348,32 +403,6 @@ class StaleHelpers(unittest.TestCase):
         ) as run, mock.patch.object(macptp.time, "sleep"):
             self.assertEqual(macptp.open_mtp(ALLOW, Path("/nonexistent")), "link")
         self.assertEqual(run.call_args_list[0].args[0][:3], ["launchctl", "kickstart", "-k"])
-
-
-class AgentLifecycle(unittest.TestCase):
-    """The app loads the agent with this install's helper at its start (the server unloads it at its quit)."""
-
-    def started(self, old: bytes | None, shipped: bytes) -> bool:
-        from unittest import mock
-
-        with tempfile.TemporaryDirectory() as folder:
-            home = Path(folder) / "home"
-            home.mkdir()
-            if old is not None:
-                (home / "ptp_helper").write_bytes(old)
-            (Path(folder) / "ptp_helper").write_bytes(shipped)
-            with mock.patch.multiple(macptp, HELPER=home / "ptp_helper", SHIPPED=Path(folder) / "ptp_helper"), \
-                    mock.patch.object(macptp, "blocked", return_value=False), \
-                    mock.patch.object(macptp, "agent_install", return_value=[]) as install:
-                macptp.agent_start()
-        return bool(install.call_args.kwargs["rebuild"])
-
-    def test_same_helper_is_kept(self) -> None:
-        self.assertFalse(self.started(b"v1", b"v1"))
-
-    def test_new_install_replaces_the_helper(self) -> None:
-        self.assertTrue(self.started(b"v1", b"v2"))
-        self.assertTrue(self.started(None, b"v2"))
 
 
 class Sentences(unittest.TestCase):

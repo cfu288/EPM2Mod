@@ -7,10 +7,11 @@ check and the same shell allow-list.
 
 ``open_mtp`` connects to the per-user launch agent's socket (``SOCKET``) when the agent runs, so a command started
 from ssh or another program still reaches the camera; otherwise it starts the helper itself, which works from a
-Terminal of the login session. ``agent_install`` compiles the helper with swiftc (the Xcode command line tools) to
-``HELPER`` and loads the agent with launchctl, in the user's
-own folders: no admin rights. The owner runs it from
-a Terminal of the login session: after a reinstall from ssh the agent saw no camera (2026-12-12, cause not known).
+Terminal of the login session. ``agent_install`` puts the helper in place (``helper_binary``: the app's signed copy,
+or a checkout's own swiftc build) and loads the agent with launchctl, in the user's own folders: no admin rights.
+After a reinstall from ssh the agent saw no camera (2026-12-12, cause not known then); on 2026-12-17 the same symptom
+came from a helper file swapped between a checkout's build and the app's signed copy, which macOS's Removable
+Volumes permission refuses (``helper_binary``).
 
 Camera-tested 2026-12-11 (the MTP probe of the USB live view experiment): in MTP mode the camera answers 0x9484 peek
 through ImageCaptureCore, though GetDeviceInfo does not list it, at 28.6 MB/s.
@@ -19,7 +20,6 @@ through ImageCaptureCore, though GetDeviceInfo does not list it, at 28.6 MB/s.
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import json
 import os
 import re
@@ -44,8 +44,11 @@ HOME = Path.home() / "Library" / "Application Support" / "EPM2Mod"
 SOCKET = HOME / "ptp-agent.sock"
 #: The camera's settings that a webcam session changed, while it runs (``cammovie.MovieRecorder.journal``).
 JOURNAL = HOME / "camera-restore.json"
-#: The compiled helper: one fixed name, so the permission macOS attaches to it holds across sessions.
+#: The app's helper, a copy of its signed ``SHIPPED``: one fixed name, so the permission macOS attaches to it holds
+#: across sessions and app updates. Only the app writes it (``helper_binary``).
 HELPER = HOME / "ptp_helper"
+#: The helper of a checkout, or of a release with no signed helper, when no app is installed: its own file.
+UNSIGNED = HOME / "ptp_helper-unsigned"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 #: The helper's source, next to this module.
 SOURCE = Path(__file__).with_name("ptp_helper.swift")
@@ -151,28 +154,69 @@ class HelperWrap:
         return bytes.fromhex(json.loads(data or b"{}").get("events", ""))
 
 
-def helper_binary(rebuild: bool = False) -> Path:
-    """The helper, at the one fixed path ``HELPER``: macOS keeps the user's permission for the camera on that file,
-    so it is replaced only by ``agent_install`` (``rebuild``), and made here only when it is missing. It is a copy
-    of ``SHIPPED`` when the release carries one that macOS starts, else swiftc builds it.
+def helper_binary(rebuild: bool = False) -> tuple[Path, str]:
+    """The helper to start, and what was done to put it in place ("" for nothing).
+
+    macOS ties the user's Removable Volumes permission to the helper's path and code: an Allow given to an unsigned
+    build pins that build, and the app's signed helper at the same path is then refused ("Failed to match existing
+    code requirement", owner's Mac 2026-12-17), and the reverse. So only the app writes ``HELPER``:
+
+    - The app (``SHIPPED`` is signed with a team and macOS starts it) keeps a copy of it at ``HELPER``, and puts it
+      back whenever the file there differs.
+    - Anything else (a checkout, a release without a signed helper) uses the installed app's helper when ``HELPER``
+      is signed, else its own build at ``UNSIGNED``: a copy of ``SHIPPED`` when macOS starts it, else swiftc's,
+      made when missing or on ``rebuild``.
 
     Raises:
         StartError: when there is no helper macOS starts and swiftc is missing or fails.
     """
-    if HELPER.exists() and not rebuild:
-        return HELPER
-    HOME.mkdir(parents=True, exist_ok=True)
-    built = HELPER.with_name(HELPER.name + ".new")
+    if signed(SHIPPED) and not blocked(SHIPPED):
+        if HELPER.is_file() and HELPER.read_bytes() == SHIPPED.read_bytes():
+            return HELPER, ""
+        replaced = HELPER.exists()
+        _place(HELPER, lambda built: shutil.copyfile(SHIPPED, built))
+        if replaced:
+            return (
+                HELPER,
+                f"restored the app's signed helper to {HELPER}: the file there was another one",
+            )
+        return HELPER, f"copied the shipped helper to {HELPER}"
+    if signed(HELPER):
+        return (
+            HELPER,
+            f"uses the installed app's signed helper {HELPER} (this copy never replaces it)",
+        )
+    if UNSIGNED.exists() and not rebuild:
+        return UNSIGNED, ""
     if SHIPPED.is_file() and not blocked(SHIPPED):
-        shutil.copyfile(SHIPPED, built)
-        built.chmod(0o755)
-    else:
-        _compile(built)
-    built.replace(HELPER)
-    HELPER.with_name("ptp_helper.sha256").write_text(
-        hashlib.sha256(SOURCE.read_bytes()).hexdigest() + "\n", encoding="utf-8"
-    )
-    return HELPER
+        _place(UNSIGNED, lambda built: shutil.copyfile(SHIPPED, built))
+        return UNSIGNED, f"copied the shipped helper to {UNSIGNED}"
+    _place(UNSIGNED, _compile)
+    return UNSIGNED, f"built {UNSIGNED}"
+
+
+def _place(path: Path, make: Callable[[Path], object]) -> None:
+    """Make the helper at ``path`` through a new file, so a failed make leaves the old one."""
+    HOME.mkdir(parents=True, exist_ok=True)
+    built = path.with_name(path.name + ".new")
+    make(built)
+    built.chmod(0o755)
+    built.replace(path)
+
+
+def signed(path: Path) -> bool:
+    """Return True if ``path`` is signed with a team's certificate, as the app's helper is; False for an ad hoc
+    build (swiftc signs ad hoc), a missing file, or not macOS."""
+    if not path.is_file():
+        return False
+    try:
+        answer = subprocess.run(
+            ["codesign", "-dv", str(path)], capture_output=True, text=True
+        )
+    except OSError:  # not macOS
+        return False
+    team = re.search(r"^TeamIdentifier=(.+)$", answer.stderr, re.M)
+    return answer.returncode == 0 and team is not None and team.group(1) != "not set"
 
 
 def blocked(path: Path) -> bool:
@@ -373,7 +417,7 @@ def _open_mtp(allow: camshell.AllowList, sock: Path) -> PtpTransport:
         return transport
     else:
         proc = subprocess.Popen(
-            [str(helper_binary()), "stdio"],
+            [str(helper_binary()[0]), "stdio"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )
@@ -417,8 +461,8 @@ def over(
 #: The command lines of an EPM2Mod server (the app start script runs ``python -m epm2mod serve``; a checkout ``epm2mod
 #: serve``) and of the helper's two modes.
 SERVER = re.compile(r"(?:-m |/|^)epm2mod serve\b")
-STDIO = re.compile(r"ptp_helper stdio\b")
-SERVE = re.compile(r"ptp_helper serve\b")
+STDIO = re.compile(r"ptp_helper\S* stdio\b")
+SERVE = re.compile(r"ptp_helper\S* serve\b")
 
 
 def processes() -> list[tuple[int, int, str]]:
@@ -540,7 +584,7 @@ PLIST_TEXT = """<?xml version="1.0" encoding="UTF-8"?>
 
 def agent_install(rebuild: bool = True) -> list[str]:
     """Put the helper in place (``helper_binary``) and load the launch agent in the user's login session; return
-    what was done. ``rebuild``: replace the helper even when one is there.
+    what was done. ``rebuild``: build a checkout's own helper again even when one is there.
 
     Raises:
         StartError: not macOS, no helper macOS starts and no swiftc, or launchctl refused.
@@ -549,7 +593,7 @@ def agent_install(rebuild: bool = True) -> list[str]:
         raise StartError("the camera agent is for macOS")
     domain = f"gui/{os.getuid()}"
     unload(domain)
-    binary = helper_binary(rebuild=rebuild)
+    binary, made = helper_binary(rebuild=rebuild)
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     PLIST.write_text(
         PLIST_TEXT.format(
@@ -565,28 +609,20 @@ def agent_install(rebuild: bool = True) -> list[str]:
             f"launchctl did not load the agent ({answer.stderr.strip()}): log in on the Mac's screen, then run "
             "again"
         )
-    made = (
-        "copied the shipped helper to"
-        if SHIPPED.is_file() and not blocked(SHIPPED)
-        else "built"
-    )
-    return [f"{made} {binary}", f"wrote {PLIST}", f"loaded {LABEL} in {domain}"]
+    return [
+        line for line in (made, f"wrote {PLIST}", f"loaded {LABEL} in {domain}") if line
+    ]
 
 
 def agent_start() -> list[str]:
     """At the app's start: load the agent, in place of any earlier one, with this install's helper; return what was
-    done. The helper file is replaced only when this install ships a different one, since macOS keeps the user's
-    camera permission on that file (``helper_binary``). The app's quit unloads it (``agent_uninstall``).
+    done. The helper file is replaced only when it is not the app's own signed copy (``helper_binary``). The app's
+    quit unloads it (``agent_uninstall``).
 
     Raises:
         StartError: as ``agent_install``.
     """
-    differs = (
-        SHIPPED.is_file()
-        and not blocked(SHIPPED)
-        and (not HELPER.exists() or HELPER.read_bytes() != SHIPPED.read_bytes())
-    )
-    return agent_install(rebuild=differs)
+    return agent_install(rebuild=False)
 
 
 def loaded(domain: str) -> bool:
