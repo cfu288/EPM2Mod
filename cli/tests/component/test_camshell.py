@@ -353,6 +353,14 @@ class GuardTests(unittest.TestCase):
         self.assertIsNotNone(guard.check("app Set_CameraInfo 6 1280"))
         self.assertIsNone(guard.check("app Set_CameraUserInfo 6 1280"))
 
+    def test_backlit_lcd_takes_its_menu_values(self) -> None:
+        # the camera-queue 047 probe could not write Hold back after sdk api A09 8 wrote 8
+        guard = camshell.Guard(ALLOW)
+        for value in (8, 30, 60, 255):
+            for store in ("app Set_CameraInfo", "app Set_CameraUserInfo"):
+                self.assertIsNone(guard.check(f"{store} 161 {value}"), (store, value))
+        self.assertIsNotNone(guard.check("app Set_CameraUserInfo 161 9"))
+
     def test_a_large_value_read_from_the_camera_may_be_set_back(self) -> None:
         guard = camshell.Guard(ALLOW)
         guard.learn("app Get_CameraUserInfo 6", "value:3670010\n")  # setting 337 held this on the camera
