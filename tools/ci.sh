@@ -99,6 +99,7 @@ oldest_python() {
 }
 generated() {
   quiet uv run epm2mod repo generate --check
+  quiet uv run python web/scripts/make_lut_fixtures.py --check
   [ "$part" = cli ] && return 0
   quiet gen/run.sh --check
   quiet uv run python tools/freespace.py live
