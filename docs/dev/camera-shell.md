@@ -242,7 +242,7 @@ It exits 6 after `--timeout` seconds (default 120) with the mode the camera is i
 To switch the camera's USB Mode from the computer, connect it in USB mode MTP and run
 `uv run epm2mod camera usb-mode storage` (or `mtp`, or `auto`). The camera reads the value back; the new mode takes
 effect at the next plug-in. With `mtp` or `storage` the camera shows no selection screen. To switch now, without
-a replug, use `camera usb-switch`.
+a replug, use `camera usb-switch`. To see the setting without changing it, run `uv run epm2mod camera usb-mode` with no mode.
 
 ### camera usb-switch
 
