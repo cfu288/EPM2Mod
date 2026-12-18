@@ -96,6 +96,9 @@ uv run python gen/card-runner/mkspec_end.py "$work/runner-end-6" card-runner-end
 uv run python gen/card-runner/mkspec_end.py "$work/runner-end-7" card-runner-end-6 usb-tools-12 webcam-7 2027.02.11
 # then the pinned build webcam-7-pin-hole-wb: webcam-7 with card-looks-11 in place of card-looks-10
 uv run python gen/stock-films/pin_hole_wb.py webcam-7 webcam-7-pin-hole-wb 2027.02.15
+# then usb-lcd on webcam-7-pin-hole-wb: the Backlit LCD timer runs while the camera is connected over USB in MTP with no
+# session of ours; it writes usb-lcd, its log dictionary and data/builds/usb-lcd.json
+uv run python gen/usb-lcd/mkspec.py "$work/usb-lcd"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may

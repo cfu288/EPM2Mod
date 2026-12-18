@@ -2647,6 +2647,35 @@ def backlight(link: Transport, on: Literal[0, 1]) -> str:
     return shell(link, f"sdk api A11 {on}")
 
 
+@primitive_of("sdk api A09 8", ())
+def start_save_lcd(link: Transport) -> str:
+    """Start the Backlit LCD timer for 8 s (``sdk api A09 8``, CameraCommon::startSaveLcd); it writes 8 into setting 161.
+
+    Use: Probe the Backlit LCD timer in a USB state; read setting 161 first and write the read value back after
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+
+    Returns:
+        The console text: the method's name and its result code
+
+    Raises:
+        PermissionError: the allow-list or the never-send list refused the line; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        > sdk api A09 8
+        CameraCommon::startSaveLcd, 0
+        API_SUCCESS
+
+    Camera:
+        V lab 2026-12-18 in the PC sub-app (GUI 0x6003): the save level read 1 after 8.0 s, and a key set it back
+        to 0 (the usb-backlight experiment notes). Whether level 1 dims or darkens the screen: unknown until a camera
+        run.
+    """
+    return shell(link, "sdk api A09 8")
+
+
 @primitive_of("sdk api <query>", ("l01",))
 def sdk_api(link: Transport, query: str) -> str:
     """The SDK test wrappers: each calls one method of the camera's API objects and prints the result (``sdk api
