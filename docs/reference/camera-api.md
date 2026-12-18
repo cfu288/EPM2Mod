@@ -221,6 +221,7 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
+| `sdk api A09 8` | SETTING | none | `CameraCommon::startSaveLcd, 0` (text): the method called; `result` (API_SUCCESS or API_ERROR_*): the method's result code | The stock SDK call that starts the Backlit LCD timer; the camera does not start it while it is connected over USB |
 | `sdk api A11 <bit>` | SETTING | `bit`: 0 or 1, 0 backlight off, 1 backlight on | `CameraCommon::ctrlLcdBacklight, 0` (text): the method called; `result` (API_SUCCESS or API_ERROR_*): the method's result code | The stock SDK switch for the monitor's backlight; the camera keeps the backlight on for a whole USB session |
 | `sdk api <query>` | READ | `query`: name, one of `sdk_queries` (the table below); `arguments`: decimal, optional, only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none | `Class::method` (text): the API method the query called, for example `Maintenance::getApiVersion`; `result` (API_SUCCESS, API_ERROR_*, or a decimal or hex code): the method's result code; `NAME value lines` (text and hex or decimal): the values the method returns; `sdk api l06` gives API_MAINTENANCE_* counters in hex (RELEASE is the shutter count) | The SDK test wrappers: each calls one method of the camera's API objects and prints the result |
 <!-- END GENERATED: cam-api -->
@@ -362,6 +363,7 @@ Menu paths are taken from the guides in `docs/guide/` or the firmware's menu tab
 | 111 | Picture Mode | 2 = Natural, 100 = ART1, 101 = ART2, 105 = ART6 | u8, 0 | 3 (4 when info 109 = 1 or 2) | camera (release-2), lab |
 | 143 | Noise Filter: MENU → SETUP → Custom Menu → E. Exp/Metering/ISO → Noise Filter | -2 = Off, -1 = Low, 0 = Standard, 1 = High (the EXIF NoiseFilter value) | unknown | unknown | lab (menu diff and develop, webcam-5, 2026-12-14) |
 | 159 | Gradation Auto: MENU → Shooting Menu 1 → Picture Mode → Natural → ▶ → Gradation | 1 = Auto, 0 = Normal, High Key or Low Key (key in 105); the menu writes 681 with it. A RAW Data Edit JPEG at 1 has EXIF Gradation "Normal; Auto-Override", at 0 "Normal; User-Selected". 0 while an ART Myset is loaded or after Load Looks and ART BKT On | u8, 0 | 3 | lab (menu diff and develop, webcam-5, 2026-12-14); camera (probe-159b; Auto-Override in lut-check run 9) |
+| 161 | Backlit LCD: MENU → Custom Menu → D → Backlit LCD | seconds: 8, 30, 60; 255 = Hold | u8, unknown | unknown | camera (2026-12-18: read 255, and 8 after `sdk api A09 8`) |
 | 257 | Light Box: MENU → SETUP → Custom Menu → D → ▶/Info Settings → ▶ Info → Light Box | 0 = Off, 1 = On | u8, 0 | 3 | camera, lab |
 | 262 | Unknown; changed with 295 by keys in live view | 10 before, 45 after RAW Data Edit's keys landed in live view; columns 1 and 2 only | unknown | unknown | camera (e2e run 2, release-3); meaning unknown |
 | 273 | Level Gauge: MENU → SETUP → Custom Menu → D → ▶/Info Settings → LV-Info → Level Gauge | 0 = Off, 1 = On | u8, 0 | 3 | camera, lab |

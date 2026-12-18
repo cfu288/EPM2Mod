@@ -1302,8 +1302,17 @@ value:1
 
 | Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|---|
+| `sdk api A09 8` | SETTING | none | The stock SDK call that starts the Backlit LCD timer; the camera does not start it while it is connected over USB | Probe the Backlit LCD timer in a USB state: read setting 161 first and write the read value back after the probe, because the call writes 8 into it | the method's name and its result code | the setting's value; a setting can lead to a card file (lab: Debug Log 1, then MENU, wrote EPM2LOG.BIN) | V lab 2026-12-18: in the PC sub-app (GUI 0x6003, PC state 2) `sdk api A09 8` answered CameraCommon::startSaveLcd, 0 / API_SUCCESS and gave the prompt back on webcam-7-pin-hole-wb (Disable IBIS); the level read 1 after 8.0 s, UP and OK each set it to 0 and it read 1 again 8.0 s later (experiments/2026-12-18-usb-backlight/NOTES.md section 4, results/pc-a09.json); whether level 1 is a dim or a dark screen is unknown until a camera run |
 | `sdk api A11 <bit>` | SETTING | `bit` (0 or 1): 0 backlight off, 1 backlight on | The stock SDK switch for the monitor's backlight; the camera keeps the backlight on for a whole USB session | Switch the backlight off at the start of an unattended USB session to save battery, and back on (1) at its end | the method's name and its result code | the setting's value; a setting can lead to a card file (lab: Debug Log 1, then MENU, wrote EPM2LOG.BIN) | V lab 2026-12-13: `sdk api A11 0` and `A11 1`, twice each, answered CameraCommon::ctrlLcdBacklight, 0 / API_SUCCESS and gave the prompt back on webcam-2 (Disable IBIS); the lab has no backlight, so that the light goes off is unknown until a camera run (experiments/2026-12-11-usb-live-view/BACKLIGHT.md) |
 | `sdk api <query>` | READ | `query` (name): one of `sdk_queries` (the table below); `arguments` (decimal, optional): only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none | The SDK test wrappers: each calls one method of the camera's API objects and prints the result | Read state through the camera's API; see the table of queries | the method's name, its result code, the values it returns | none | V lab (NOTES 2) |
+
+`sdk api A09 8`, lab 2026-12-18:
+
+```text
+> sdk api A09 8
+CameraCommon::startSaveLcd, 0
+API_SUCCESS
+```
 
 `sdk api A11 <bit>`, lab 2026-12-13:
 

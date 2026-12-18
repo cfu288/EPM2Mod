@@ -1,0 +1,126 @@
+{
+ "name": "usb-lcd",
+ "description": "While the camera is connected over USB in MTP and no session of ours holds live view, start the Backlit LCD timer (setting 161, stock api_tft_Set_Save_Brightness_Mode(1)) at each GUI state change of the PC sub-app (0x6003-0x6005), and in live view (0x5100) where a webcam session leaves the camera, so the screen dims after the user's Backlit LCD time and a key wakes it; never in Storage; while our session holds live view, stop it (mode 0). 255 B in segment 3 at 0x7EE3CC98 and one 5-byte jump at the end of log-menu's T_GUI; the Debug Log writes usb_lcd (3848); the build id 8b1f6c17a583ffce of data/logdict/events-8b1f6c17a583ffce.json in the log's block header (experiments/2026-12-18-usb-backlight/NOTES.md). Needs the specs of data/builds/webcam-7-pin-hole-wb.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "8b1f6c17a583ffce",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1BC78",
+   "expect": "6cff00008259288cdd484c6cffc0088188dd1a4c6cff000082f1d85930dd334c6cffc0088188dd054c6cff0000421c5c2c5920f80834f80c14f82824f80004dd114c6cffc0088188dde34b6cff00008259288cddfd4b6cffc0088188ddcf4b6cff000082f1d85930dde84b6cffc0088188ddba4b6cff000042105c2cf80838f80008f80c18f82828ccb100a001c805ccea005c405e54f0405920f91444f162f80a30f80e10f82e2072dda74b6cffc0088188dd794b6cff00008259288cdd934b6cffc0088188dd654b6cff000082f1dc5930dd7e4b6cffc0088188dd504b6cff0000421cf80a34f80e14f82e24f802045920dd5e4b6cffc0088188dd304b6c",
+   "new": "cfe8f2e683fac0fd9fa002c5349a03fca480fe5e60a002c805cc8e00fca4f4b70ebfa001c86d9a02fca4705c5a60a001c8779a018001dd140b85ff8008ca6a8cf8c40ca005c809a006c805cca900fca480fe5e60a000c905cc9c00fca4f4b70ebfa001c82e8c1cfac80051c805cc8700fca480fe5e60a002c97cfca4705c5a60a001c8729a068001ddc20a85ff8008ca189a05fca4705c5a60a001c90c9a0400ddaa0a85ff80082ca100dde02a84ff00041481fca8705c5a60f8c008f211fca8745c5a60f8c010f211fca8f4b70ebff8c018f211f1e4f1d9f8c110fca880fe5e60f8c018f2118c1cf2112c080fddacc768ff0000f2fbcbcbcee8dc62649dff",
+   "_addr": "0x7EE3CC98",
+   "_note": "L_GUI (255 B in segment 3, reclaim-space row 6, entered only from T_GUI in segment 2): in 0x6003-0x6005 with the PC state 2 (MTP) and no session of ours, Set_Save_Brightness_Mode(1) when the mode is not 1; in a 0x5xxx/0x6xxx state while live_on is 1, Set_Save_Brightness_Mode(0) when the mode is 1; in 0x5100 with the PC state 2 and live_on 0, Set_Save_Brightness_Mode(1) when the mode is not 1; writes usb_lcd; then jmp R_GUI"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1734",
+   "expect": "a1",
+   "new": "45",
+   "_addr": "0x7EBF2754",
+   "_note": "log-menu's T_GUI, last instruction: `jmp R_GUI` 0x7E8131F4 -> `jmp L_GUI` 0x7EE3CC98, which ends with that jump (byte 1 of the jmp)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1735",
+   "expect": "0a",
+   "new": "a5",
+   "_addr": "0x7EBF2755",
+   "_note": "log-menu's T_GUI, last instruction: `jmp R_GUI` 0x7E8131F4 -> `jmp L_GUI` 0x7EE3CC98, which ends with that jump (byte 2 of the jmp)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1736",
+   "expect": "c2",
+   "new": "24",
+   "_addr": "0x7EBF2756",
+   "_note": "log-menu's T_GUI, last instruction: `jmp R_GUI` 0x7E8131F4 -> `jmp L_GUI` 0x7EE3CC98, which ends with that jump (byte 3 of the jmp)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1737",
+   "expect": "ff",
+   "new": "00",
+   "_addr": "0x7EBF2757",
+   "_note": "log-menu's T_GUI, last instruction: `jmp R_GUI` 0x7E8131F4 -> `jmp L_GUI` 0x7EE3CC98, which ends with that jump (byte 4 of the jmp)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "6b",
+   "new": "8b",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 6b -> 8b (data/logdict/events-8b1f6c17a583ffce.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "a8",
+   "new": "1f",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 a8 -> 1f (data/logdict/events-8b1f6c17a583ffce.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "2c",
+   "new": "6c",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 2c -> 6c (data/logdict/events-8b1f6c17a583ffce.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "f1",
+   "new": "17",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 f1 -> 17 (data/logdict/events-8b1f6c17a583ffce.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "31",
+   "new": "a5",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 31 -> a5 (data/logdict/events-8b1f6c17a583ffce.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "7d",
+   "new": "83",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 7d -> 83 (data/logdict/events-8b1f6c17a583ffce.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "e8",
+   "new": "ff",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 e8 -> ff (data/logdict/events-8b1f6c17a583ffce.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "5e",
+   "new": "ce",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 5e -> ce (data/logdict/events-8b1f6c17a583ffce.json)"
+  }
+ ]
+}
