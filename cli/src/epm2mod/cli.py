@@ -855,11 +855,12 @@ COMMANDS: dict[str, Command] = {
         Command(
             "camera usb-mode",
             DEVELOPERS,
-            "Set the camera's USB Mode over USB mode MTP (no admin rights): mtp, storage or auto, read back.",
+            "Set the camera's USB Mode over USB mode MTP (no admin rights): mtp, storage or auto, read back; with "
+            "no mode, read it and change nothing.",
             "the value the camera read back",
             True,
             "",
-            ("epm2mod camera usb-mode storage", "epm2mod camera usb-mode mtp"),
+            ("epm2mod camera usb-mode", "epm2mod camera usb-mode storage"),
             {},
             {
                 6: "no camera in USB mode MTP, no agent, a firmware without usb-tools, or the value did not read back"
@@ -2243,13 +2244,21 @@ USB_MODES = {"mtp": 4, "storage": 0, "auto": 255}
 
 
 def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod camera usb-mode``: open our session without shooting, write setting 82, read it back."""
-    from . import camconnect, camrecipes
+    """Run ``epm2mod camera usb-mode``: open our session without shooting, write setting 82 and read it back; with no
+    mode, only read it."""
+    from . import camconnect, camprim, camrecipes
 
     with camconnect.connected(ctx.checkout()) as link:
         cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
         camrecipes.open_session(cam)
-        camrecipes.write_setting(cam, 82, USB_MODES[args.mode])
+        if args.mode is None:
+            value = camprim.get_setting(link, camrecipes.USB_MODE, stored=True)
+        else:
+            camrecipes.write_setting(cam, 82, USB_MODES[args.mode])
+    if args.mode is None:
+        names = {v: k for k, v in USB_MODES.items()}
+        print(f"USB Mode {names.get(value, 'unknown')} ({value})")
+        return 0
     print(
         f"USB Mode {args.mode} ({USB_MODES[args.mode]}): takes effect at the next plug-in; "
         f"epm2mod camera usb-switch switches now, with the cable left in"
@@ -3383,9 +3392,10 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
     elif command == "camera usb-mode":
         parser.add_argument(
             "mode",
+            nargs="?",
             choices=tuple(USB_MODES),
             help="mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: "
-            "the camera asks",
+            "the camera asks; none: read the setting only",
         )
     elif command == "camera state":
         parser.add_argument(

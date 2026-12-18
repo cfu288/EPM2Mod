@@ -1184,10 +1184,10 @@ epm2mod camera agent status
 
 ### epm2mod camera usb-mode
 
-Set the camera's USB Mode over USB mode MTP (no admin rights): mtp, storage or auto, read back.
+Set the camera's USB Mode over USB mode MTP (no admin rights): mtp, storage or auto, read back; with no mode, read it and change nothing.
 
 ```
-epm2mod camera usb-mode [-h] {mtp,storage,auto}
+epm2mod camera usb-mode [-h] [{mtp,storage,auto}]
 ```
 
 - Output: the value the camera read back.
@@ -1195,15 +1195,15 @@ epm2mod camera usb-mode [-h] {mtp,storage,auto}
 
 | Argument | What | Default |
 |---|---|---|
-| `mode` | mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: the camera asks |  |
+| `mode` | mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: the camera asks; none: read the setting only |  |
 
 - Exit 6: no camera in USB mode MTP, no agent, a firmware without usb-tools, or the value did not read back.
 
 Examples:
 
 ```sh
+epm2mod camera usb-mode
 epm2mod camera usb-mode storage
-epm2mod camera usb-mode mtp
 ```
 
 ### epm2mod camera usb-switch

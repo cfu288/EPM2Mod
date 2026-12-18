@@ -136,5 +136,21 @@ class EndsTheSession(unittest.TestCase):
         self.assertEqual(self.run_cli("camera", "usb-mode", "auto"), [camlink.OPEN_ONLY, camlink.END_SESSION, "closed"])
 
 
+
+class UsbModeRead(unittest.TestCase):
+    def test_a_bare_usb_mode_only_reads(self) -> None:
+        camera = FakeCamera()
+        camera.usb = "mtp"
+        camera.settings[82] = [255, 255]
+        out = io.StringIO()
+        with mock.patch.object(camlink, "connect", lambda allow, mode: camera.open(mode)), contextlib.redirect_stdout(
+            out
+        ), contextlib.redirect_stderr(io.StringIO()):
+            status = cli.main(["--project", str(ROOT), "camera", "usb-mode"])
+        self.assertEqual((status, out.getvalue().strip()), (0, "USB Mode auto (255)"))
+        lines = [str(e[1]) for e in getattr(camera.connected, "log", []) if e[0] == "shell"]
+        self.assertEqual(lines, ["app Get_CameraUserInfo 82"])
+
+
 if __name__ == "__main__":
     unittest.main()
