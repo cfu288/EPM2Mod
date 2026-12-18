@@ -110,6 +110,27 @@ class Controller(unittest.TestCase):
         self.assertEqual(webcam.state()["address"], address)
         webcam.stop()
 
+    def test_the_first_motion_jpeg_client_makes_the_decoder(self) -> None:
+        """A session makes no decoder (so no PyAV download) until a motion JPEG client reads the stream; then it
+        makes one, at the session's size, and the client gets pictures."""
+        webcam, _ = controller()
+        made: list[int] = []
+        webcam.make_decoder = lambda width: made.append(width) or StubDecoder()  # type: ignore[func-returns-value]
+        webcam.start(1280)
+        until(lambda: webcam.state()["status"] == "streaming")
+        time.sleep(0.3)
+        self.assertEqual(made, [])
+        port = int(webcam.state()["address"].rsplit(":", 1)[1])
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        conn.request("GET", "/stream.mjpg", headers={"Host": f"127.0.0.1:{port}"})
+        answer = conn.getresponse()
+        self.assertEqual(answer.status, 200)
+        while not answer.fp.readline().lower().startswith(b"content-length:"):
+            pass
+        conn.close()
+        self.assertEqual(made, [1280])
+        webcam.stop()
+
     def test_port_in_use_says_so(self) -> None:
         """Another program on the port: error, naming it, and no session starts."""
         import socket
@@ -144,8 +165,8 @@ class Controller(unittest.TestCase):
         webcam.stop()
 
     def test_setup_check(self) -> None:
-        """B2: the setup's check passes a webcam firmware, gets the decoder ready, closes the camera and starts no
-        session; another firmware is a firmware problem; no camera is a no-camera problem."""
+        """B2: the setup's check passes a webcam firmware, makes no decoder (no PyAV download for a setup), closes the
+        camera and starts no session; another firmware is a firmware problem; no camera is a no-camera problem."""
         from epm2mod import cammovie
 
         label = ["2027.02.04"]  # webcam-2
@@ -166,7 +187,7 @@ class Controller(unittest.TestCase):
         webcam.check()
         until(lambda: webcam.state()["check"]["status"] != "checking")
         self.assertEqual(webcam.state()["check"]["status"], "ok")
-        self.assertEqual((made, closed, webcam.state()["status"]), ([1920], [True], "idle"))
+        self.assertEqual((made, closed, webcam.state()["status"]), ([], [True], "idle"))
         label[0] = "2026.11.20"
         webcam.check()
         until(lambda: webcam.state()["check"]["status"] != "checking")
