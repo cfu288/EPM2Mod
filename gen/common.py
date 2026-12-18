@@ -176,10 +176,13 @@ def extend_dictionary(specs, new_events, note_fn, spec_name, feature):
 
 
 def write_build(build_name, desc):
-    """Write data/builds/<build_name>.json, preserving sha256 and camera_tested right after specs."""
+    """Write data/builds/<build_name>.json, preserving sha256 and camera_tested right after specs, and the
+    no_stabilizer variant's sha256 at the end of no_stabilizer."""
     desc = dict(desc)
     for key in ("sha256", "camera_tested"):
         desc.pop(key, None)
+    if "no_stabilizer" in desc:
+        desc["no_stabilizer"] = {k: v for k, v in desc["no_stabilizer"].items() if k != "sha256"}
     out = os.path.join(ROOT, "data", "builds", build_name + ".json")
     if os.path.exists(out):
         with open(out) as fh:
@@ -187,6 +190,8 @@ def write_build(build_name, desc):
         record = {key: old[key] for key in ("sha256", "camera_tested") if key in old}
         at = list(desc).index("specs") + 1
         desc = dict(list(desc.items())[:at] + list(record.items()) + list(desc.items())[at:])
+        if "sha256" in old.get("no_stabilizer", {}) and "no_stabilizer" in desc:
+            desc["no_stabilizer"]["sha256"] = old["no_stabilizer"]["sha256"]
     with open(out, "w") as fh:
         json.dump(desc, fh, indent=1)
         fh.write("\n")
