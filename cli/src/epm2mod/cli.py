@@ -723,7 +723,7 @@ COMMANDS: dict[str, Command] = {
             },
             {
                 1: "a color group of a slot is over its limit",
-                6: "no camera in Storage mode, no cable helper on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come",
+                6: "no camera in Storage mode, no root entry on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come",
             },
         ),
         Command(
@@ -802,20 +802,20 @@ COMMANDS: dict[str, Command] = {
         Command(
             "camera run",
             DEVELOPERS,
-            "Run a script of allowlisted shell lines on the camera over USB (camera in USB mode Storage).",
+            "Run a script of allowlisted shell lines on the camera over USB (MTP, or Storage where this computer has "
+            "the shell there).",
             "each line and its answer, also in the transcript file; with --dry-run, the lines it would send",
             True,
             "",
             (
                 "epm2mod camera run SCRIPT --dry-run",
-                "uv sync --extra usb",
-                "sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera run SCRIPT",
+                "epm2mod camera run SCRIPT",
             ),
             {},
             {
                 1: "an expect, save or until step failed",
-                6: "no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a "
-                "line that the shell answered with an error (its text is in the transcript)",
+                6: "no camera in USB mode MTP (or Storage), no agent on macOS, a USB error, or a line that the "
+                "shell answered with an error (its text is in the transcript)",
                 7: "the script has a bad step, or the guard refuses one of its lines: nothing is sent; a line "
                 "with a {NAME} value can still be refused during the run, after the lines before it were sent",
             },
@@ -829,13 +829,12 @@ COMMANDS: dict[str, Command] = {
             "",
             (
                 "epm2mod camera snapshot BEFORE --dry-run",
-                "uv sync --extra usb",
-                "sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot BEFORE",
+                "epm2mod camera snapshot BEFORE",
             ),
             {},
             {
-                6: "no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a "
-                "settings table that ends before @E",
+                6: "no camera in USB mode MTP (or Storage), no agent on macOS, a USB error, or a settings table "
+                "that ends before @E",
                 7: "the guard refuses one of the lines (with --dry-run too)",
             },
         ),
@@ -897,9 +896,10 @@ COMMANDS: dict[str, Command] = {
             {},
             {
                 3: "no such build, or its image is not made yet",
-                5: "the image is not Olympus's firmware, not camera-tested and not signed by CI; the menu comparison "
-                "has not passed; the camera runs an unknown build or one without the USB operations; or the "
-                "battery is under 80 % (nothing was sent)",
+                5: "a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu "
+                "comparison); the camera runs an unknown build or one without the USB operations; a candidate would "
+                "need the root entry, which writes only Olympus's firmware and camera-tested builds; or the battery "
+                "is under 80 % (nothing was sent)",
                 6: "no camera in USB mode MTP, the camera refused a step before the write, no root entry, the "
                 "camera did not come back, or it came back with another label",
             },
@@ -1500,7 +1500,7 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
     with no hands, and score the JPEGs."""
     import time
 
-    from . import camconnect, camlink, camrecipes, lutcheck
+    from . import camconnect, camflash, camlink, camrecipes, lutcheck
 
     _, _, model, tables = _lut_inputs(ctx)
     checkout = ctx.checkout()
@@ -1533,15 +1533,12 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
     card: lutcheck.Card
     storage: lutcheck.Storage
     if sys.platform == "darwin":
-        # macOS: the Storage shell needs root, so the owner's cable helper runs those steps (a program of this checkout)
-        requests = Path(args.requests).expanduser()
+        # macOS: the Storage shell needs root, so the root entry runs those steps
         card = lutcheck.DiskutilCard()
-        storage = lutcheck.RequestStorage(
-            requests / "in",
-            requests / "out",
-            checkout.relative(checkout.location("lut_check_shell")),
-            checkout.root.name,
-            time.sleep,
+        storage = lutcheck.RootStorage(
+            camflash.run_root_output,
+            connect,
+            lambda link: camrecipes.Cam(link, say=say),
         )
     else:
         card = lutcheck.UdisksCard(args.device)
@@ -2354,20 +2351,26 @@ def _cam_flash(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera flash``: the checks, the write, the owner's presses, and the label after."""
     from . import camconnect, camflash, camlink
 
-    if args.olympus_firmware == (args.build is not None):
+    checkout = ctx.checkout()
+    if args.image_on_stdin is not None:
+        # the camera's side of a flash that another computer checked (--mac there)
+        if args.build is None or args.olympus_firmware:
+            raise UsageError("--image-on-stdin needs the image's name")
+        label = None if args.image_on_stdin == "none" else args.image_on_stdin
+        image = camflash.Image(args.build, sys.stdin.buffer.read(), label)
+    elif args.olympus_firmware == (args.build is not None):
         raise UsageError(
             "name a build, or give --olympus-firmware for Olympus's firmware"
         )
-    checkout = ctx.checkout()
-    image = camflash.resolve(checkout, args.build, args.no_stabilizer)
-    signature = b""
-    if args.build is not None:
-        sig = (
-            Path(args.signature)
-            if args.signature
-            else (image_path(checkout, image.name).with_suffix(".BIN.sig"))
-        )
-        signature = sig.read_bytes() if sig.is_file() else b""
+    else:
+        image = camflash.resolve(checkout, args.build, args.no_stabilizer)
+    if args.mac:
+        status = camflash.flash_on(checkout, image, args.mac, _hint)
+        if status == 0:
+            print(
+                f"flashed {image.name}: the camera reads label {image.label or 'none'}"
+            )
+        return status
     allow = camconnect.allow_list(checkout)
     host = camflash.Host(
         open_link=lambda mode: camlink.connect(allow, mode),
@@ -2378,7 +2381,7 @@ def _cam_flash(args: argparse.Namespace, ctx: Context) -> int:
         log=checkout.camera_log,
         say=_hint,
     )
-    camflash.flash(checkout, image, signature, host)
+    camflash.flash(checkout, image, host, checked=args.image_on_stdin is not None)
     print(f"flashed {image.name}: the camera reads label {image.label or 'none'}")
     return 0
 
@@ -2638,7 +2641,8 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera run``, ``camera snapshot`` or ``camera diff`` (developers)."""
     from . import camconnect, camshell
 
-    allow = camconnect.allow_list(ctx.checkout())
+    checkout = ctx.checkout()
+    allow = camconnect.allow_list(checkout)
     if args.action == "diff":
         snapshots = [read_json(Path(args.a)), read_json(Path(args.b))]
         for path, doc in zip((args.a, args.b), snapshots):
@@ -2657,11 +2661,8 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
                 print(f"would send {line!r}")
             print(f"would write {args.out}")
             return 0
-        session, close = camshell.open_camera()
-        try:
-            document = camshell.take_snapshot(session.run, allow)
-        finally:
-            close()
+        with camconnect.connected(checkout, "auto") as link:
+            document = camshell.take_snapshot(link.shell, allow)
         write_json(Path(args.out), document)
         print(f"wrote {args.out}: {len(document['settings'])} settings")
         return 0
@@ -2686,11 +2687,11 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
     if transcript.resolve() == script.resolve():
         raise UsageError(f"{transcript}: the transcript would overwrite the script")
     # When no camera is found, keep the last run's transcript: open it only after the camera is.
-    session, close = camshell.open_camera()
+    _, link = camconnect.open_link(checkout, "auto")
     try:
         log = transcript.open("w", encoding="utf-8")
     except OSError as error:
-        close()
+        link.close()
         raise FileError(f"{transcript}: {error.strerror}") from None
     with log:
 
@@ -2704,7 +2705,7 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
         try:
             try:
                 status = camshell.run_script(
-                    steps, camshell.Guard(allow), session.run, say, store=store
+                    steps, camshell.Guard(allow), link.shell, say, store=store
                 )
             except UnavailableError as error:
                 if str(error) == camshell.HUNG:
@@ -2713,7 +2714,8 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
                     ) from None
                 raise
             finally:
-                close()
+                with contextlib.suppress(UnavailableError, OSError):
+                    link.close()  # ends our live session over MTP
                 state.parent.mkdir(parents=True, exist_ok=True)
                 if any(earlier.get(k, v) != v for k, v in store.items()):
                     # A rerun after a failed restore would otherwise overwrite the values saved first.
@@ -3273,12 +3275,6 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         _add_json(parser)
     elif command == "lut camera-check":
         parser.add_argument(
-            "--requests",
-            metavar="DIR",
-            default="~/usb-live",
-            help="on macOS: the cable helper's folder, with in and out; default: %(default)s",
-        )
-        parser.add_argument(
             "--device",
             metavar="DEV",
             help="on Linux: the camera card's partition, for example /dev/sdb1; default: the FAT partition of the OLYMPUS disk",
@@ -3496,9 +3492,16 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         )
         _add_no_stabilizer(parser)
         parser.add_argument(
-            "--signature",
-            metavar="FILE",
-            help="CI's signature of the image; default: the image's path with .sig added",
+            "--mac",
+            metavar="USER@HOST:DIR",
+            help="run the start-up checks here, then send only the image over ssh to the computer the camera is on, "
+            "where DIR is a checkout, and write it there",
+        )
+        parser.add_argument(
+            "--image-on-stdin",
+            metavar="LABEL",
+            help="the camera's side of --mac: read the image on stdin, which the sending command checked, and "
+            "prove the write by LABEL (none for Olympus's firmware)",
         )
     elif command == "camera state":
         parser.add_argument(

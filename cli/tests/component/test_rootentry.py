@@ -2,7 +2,7 @@
 
 - the data root is the install's, never the current folder;
 - no project lookup from the current folder at all;
-- an image needs Olympus's sha256, a camera-tested sha256 of the install's data, or CI's signature;
+- an image needs Olympus's sha256 or a camera-tested sha256 of the install's data;
 - exactly one Olympus device on the bus;
 - the write goes only after the camera's check passed;
 - the install is root's alone.
@@ -103,7 +103,7 @@ def test_the_data_root_is_the_install_never_the_current_folder(
 ) -> None:
     monkeypatch.setattr(rootentry, "DATA", install_data(tmp_path))
     monkeypatch.chdir(ROOT)  # a checkout whose builds do not hold the image
-    assert run(bench, "flash", stdin=flashgate.frame(IMAGE, b"")) == 0
+    assert run(bench, "flash", stdin=IMAGE) == 0
     assert bench.camera.written == IMAGE
 
 
@@ -120,32 +120,16 @@ def test_no_project_lookup_from_the_current_folder(
     assert bench.camera.usb == "mtp"
 
 
-def test_an_image_without_a_known_sha256_or_signature_is_refused_before_usb(bench: Bench) -> None:
-    assert run(bench, "flash", stdin=flashgate.frame(IMAGE, b"not a signature")) == 5
+def test_an_image_without_a_known_sha256_is_refused_before_usb(bench: Bench) -> None:
+    assert run(bench, "flash", stdin=IMAGE) == 5
     assert bench.opened == 0 and bench.camera.written is None
-
-
-def test_a_signed_image_is_written(bench: Bench, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    key = tmp_path / "key"
-    keygen = str(flashgate.SSH_KEYGEN)
-    import subprocess
-
-    subprocess.run([keygen, "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
-    (tmp_path / "sha").write_text(SHA)
-    subprocess.run([keygen, "-q", "-Y", "sign", "-f", str(key), "-n", flashgate.NAMESPACE, str(tmp_path / "sha")], check=True)
-    signers = tmp_path / "allowed_signers"
-    signers.write_text(f"{flashgate.IDENTITY} {(tmp_path / 'key.pub').read_text()}")
-    monkeypatch.setattr(flashgate, "SIGNERS", signers)
-    signature = (tmp_path / "sha.sig").read_bytes()
-    assert run(bench, "flash", stdin=flashgate.frame(IMAGE, signature)) == 0
-    assert bench.camera.written == IMAGE
 
 
 def test_two_olympus_devices_are_refused(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(rootentry, "DATA", ROOT)
     monkeypatch.setattr(flashgate, "known", lambda data: {SHA: "test"})
     bench.devices = [0x012E, 0x012E]
-    assert run(bench, "flash", stdin=flashgate.frame(IMAGE, b"")) == 5
+    assert run(bench, "flash", stdin=IMAGE) == 5
     assert run(bench, "usb-switch", "mtp") == 5
     assert bench.opened == 0
 
@@ -153,7 +137,7 @@ def test_two_olympus_devices_are_refused(bench: Bench, monkeypatch: pytest.Monke
 def test_the_write_goes_only_after_the_check_passed(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(flashgate, "known", lambda data: {SHA: "test"})
     bench.camera.check_passes = lambda image: False
-    assert run(bench, "flash", stdin=flashgate.frame(IMAGE, b"")) == 6
+    assert run(bench, "flash", stdin=IMAGE) == 6
     assert camlink.FIRMUP_CHECK in bench.ops()
     assert camlink.FIRMUP_WRITE not in bench.ops()
     assert bench.camera.written is None
@@ -161,7 +145,7 @@ def test_the_write_goes_only_after_the_check_passed(bench: Bench, monkeypatch: p
 
 def test_the_write_follows_a_passed_check_once(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(flashgate, "known", lambda data: {SHA: "test"})
-    assert run(bench, "flash", stdin=flashgate.frame(IMAGE, b"")) == 0
+    assert run(bench, "flash", stdin=IMAGE) == 0
     ops = bench.ops()
     assert ops.count(camlink.FIRMUP_WRITE) == 1 and ops.index(camlink.FIRMUP_CHECK) < ops.index(camlink.FIRMUP_WRITE)
 
@@ -170,7 +154,7 @@ def test_another_firmware_model_is_refused(bench: Bench, monkeypatch: pytest.Mon
     other = bytearray(IMAGE)
     other[2:4] = b"\x20\x20"
     monkeypatch.setattr(flashgate, "known", lambda data: {hashlib.sha256(other).hexdigest(): "test"})
-    assert run(bench, "flash", stdin=flashgate.frame(bytes(other), b"")) == 5
+    assert run(bench, "flash", stdin=bytes(other)) == 5
     assert bench.opened == 0
 
 
@@ -207,3 +191,11 @@ def test_the_entry_runs_the_install_with_python_isolated() -> None:
     assert shebang == f"#!{flashgate.ROOT_INSTALL}/venv/bin/python3 -I"
     assert f'"{rootentry.DATA}/cli/src"' in script
     assert re.search(r"from epm2mod\.rootentry import main", script)
+
+
+def test_usb_switch_prints_usb_mode_as_it_was(bench: Bench, capsys: pytest.CaptureFixture[str]) -> None:
+    bench.camera.settings[82] = [255, 0]
+    bench.camera.flash[82] = 255
+    assert run(bench, "usb-switch", "mtp") == 0
+    assert "USB Mode was 255 0" in capsys.readouterr().out
+    assert bench.camera.usb == "mtp"

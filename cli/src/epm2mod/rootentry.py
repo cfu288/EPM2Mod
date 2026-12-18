@@ -1,7 +1,7 @@
 """The root entry: the two camera steps that need root on macOS, run from the root-owned install.
 
     sudo -n /opt/epm2mod/bin/epm2mod-root usb-switch mtp     # USB mode Storage to MTP
-    sudo -n /opt/epm2mod/bin/epm2mod-root flash < FRAMED     # write an image (flashgate.frame) in USB mode Storage
+    sudo -n /opt/epm2mod/bin/epm2mod-root flash < IMAGE      # write a known image in USB mode Storage
 
 macOS gives the camera's mass-storage interface only to root, so these two steps run here. The owner installs this
 code where only root can write (the root entry guide of the developer documents), and two sudoers lines allow exactly these two command lines.
@@ -10,8 +10,8 @@ The rules, each tested in the root entry's component test:
 - The data (allow-list, build descriptions) comes from the install (``DATA``), never from the current folder or an
   argument.
 - The install's files are owned by root and writable by no one else (``check_install``).
-- ``flash`` takes the image on stdin and writes only Olympus's firmware, a camera-tested build of ``DATA`` or an
-  image signed by CI (``flashgate.allowed``), for the E-PM2 (``cardio.check_model``).
+- ``flash`` takes the image on stdin and writes only Olympus's firmware or a camera-tested build of ``DATA``
+  (``flashgate.allowed``), for the E-PM2 (``cardio.check_model``).
 - The bus holds exactly one Olympus device, in USB mode Storage, before anything is opened.
 - The write goes only after the camera's check of the upload passed (``camrecipes.flash``).
 """
@@ -27,7 +27,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import camconnect, camlink, camrecipes, camshell, flashgate
+from . import camconnect, camlink, camprim, camrecipes, camshell, flashgate
 from .camlink import PtpTransport
 from .cardio import check_model
 from .errors import CheckError, Epm2ModError, UnavailableError
@@ -37,7 +37,7 @@ from .paths import RepoPaths
 DATA = flashgate.ROOT_INSTALL / "src"
 #: The longest wait for the camera to open after it shows on the bus (s).
 OPEN_WAIT = 20.0
-USAGE = "usage: epm2mod-root usb-switch mtp | epm2mod-root flash < FRAMED-IMAGE"
+USAGE = "usage: epm2mod-root usb-switch mtp | epm2mod-root flash < IMAGE"
 
 
 @dataclass
@@ -107,12 +107,21 @@ def open_storage(data: RepoPaths, bus: Bus) -> PtpTransport:
 
 def usb_switch_mtp(data: RepoPaths, bus: Bus) -> None:
     """Switch the camera from USB mode Storage to MTP; the class is confirmed by the product id (root opens no MTP
-    link: the user's command reads USB Mode back)."""
+    link: the user's command reads USB Mode back).
+
+    First it prints USB Mode as it was, stored and current (``USB Mode was S C``) on stdout, so a caller can write it
+    back over MTP later (``lutcheck.RootStorage``).
+    """
     if not single_camera(bus, "storage"):
         bus.say("usb-switch: already mtp")
         return
     link = open_storage(data, bus)
     cam = camrecipes.Cam(link, bus.say, bus.wait, bus.clock)
+    was = [
+        camprim.get_setting(link, camrecipes.USB_MODE, stored)
+        for stored in (True, False)
+    ]
+    print(f"USB Mode was {was[0]} {was[1]}", flush=True)
 
     def mtp(mode: str) -> None:
         """The camera back in MTP, seen on the bus; until then not there."""
@@ -123,15 +132,15 @@ def usb_switch_mtp(data: RepoPaths, bus: Bus) -> None:
 
 
 def flash(data: RepoPaths, raw: bytes, bus: Bus) -> None:
-    """Write the framed image ``raw`` in USB mode Storage after the gates; the camera then leaves USB to write.
+    """Write the image ``raw`` in USB mode Storage after the gates; the camera then leaves USB to write.
 
     Raises:
         CheckError: the image may not be written, or the bus does not hold the camera alone in Storage.
         CheckError: the battery is too low (from the same rule as ``camflash``).
         camrecipes.FlashFailed: the camera refused a step or its check; nothing was written.
     """
-    image, signature = flashgate.unframe(raw)
-    why = flashgate.allowed(data, image, signature)
+    image = flashgate.read_image(raw)
+    why = flashgate.allowed(data, image)
     check_model(image)
     bus.say(f"flash: image accepted ({why})")
     if not single_camera(bus, "storage"):
