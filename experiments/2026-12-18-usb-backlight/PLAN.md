@@ -28,7 +28,7 @@ A program decides each criterion. It reads the level word 0x605A5C74 (0 bright, 
 | A3 | 1 | Setting 161 reads the same value before and after | lab L5 | F2 |
 | A4 | 3 | With Hold (255), action 1 with `backlit_lcd` 255 and the level stays 0 | lab H1 | not run (lab only) |
 | A5 | 4 | While our session holds live view: action 4 or 5, never 1, and the level is never set to 1 by the timer | cells | F4 |
-| A6 | 4 | After the webcam session ends: the backlight is on (the server's `confirmed`), the server's line `screen: dims after N s (Backlit LCD)`, then the level reads 1 at the Backlit LCD time | `test_cammovie` (`sdk api A09 <161>` is the last shell line before `live 0x200`; none for Hold) | F5 |
+| A6 | 4 | After the webcam session ends: the backlight is on (the server's `confirmed`), then action 1 and the level reads 1 at the Backlit LCD time | cells (the table) | F5 |
 | A7 | 5 | In Storage: action 3 only, no mode call, mode 0 and level 0 after the Backlit LCD time | lab S1, S2; cells | F7 |
 | A8 | 6 | boot-test and update-path-test pass; L_GUI is entered only from T_GUI (segment 2) | checks | the flash itself |
 | A9 | all | Every register and the flags are kept by L_GUI | cells | — |
@@ -54,7 +54,7 @@ two calls per key press in 0x6003).
 | Unplug | — | to N: the stock shooting sub-app takes over (stock) | to N: stock re-arms in live view (NOTES section 1) | to N, stock | to N; TPC_OFF clears live_on | to N; live_on cleared | — |
 | Session start (`live 3`) | impossible | impossible | to L; no T_GUI at once, the timer runs on until the next T_GUI (I) | shell `live` answers in Storage too: L_GUI stops at the next T_GUI if mode 1 (none: mode 0) | — | — | — |
 | Session start shooting (`live 257/258`) | impossible | impossible | to W: GUI 0x5xxx, L_GUI stops the timer (action 4) | to W, action 5 (mode 0) | to W, action 4 or 5 | — | — |
-| Session end (`live 512`, CloseSession) | — | — | — | — | to M at the next T_GUI: action 1 | GUI stays 0x5100 and no T_GUI follows (V camera 047 F5), so L_GUI never runs: the webcam server starts the timer itself, `sdk api A09 <161>` as its last shell line before `live 512` (none for Hold; V camera 047 P1/P2: A09 at 0x5100 gave level 1 after 10 s). A CloseSession without `live 512` (the server died) leaves the backlight off as the session set it: nothing to dim | — |
+| Session end (`live 512`, CloseSession) | — | — | — | — | to M at the next T_GUI: action 1 | to M: GUI back to 0x600x, action 1 (I: the GUI returns there) | — |
 | Key press | stock | stock (no T_GUI change) | stock wake (level 0, timer restarted, V lab); T_GUI: action 2 | stock; action 3 | stock wake; T_GUI: action 4 (timer stopped) | stock; action 4 or 5 | — |
 | Touch | stock | U | U: whether a tap wakes (NOTES section 3) | U | U | U | — |
 | Backlit LCD time passes | stock | stock | level 1 (dimmed), V lab | nothing (timer off) | level 1 if no T_GUI since `live 3` (I) | nothing (stopped) unless the stock shooting sub-app re-arms it (stock, U) | — |

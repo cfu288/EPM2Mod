@@ -2647,17 +2647,14 @@ def backlight(link: Transport, on: Literal[0, 1]) -> str:
     return shell(link, f"sdk api A11 {on}")
 
 
-@primitive_of("sdk api A09 <seconds>", (8,))
-def start_save_lcd(link: Transport, seconds: int) -> str:
-    """Start the Backlit LCD timer for ``seconds`` (``sdk api A09``, CameraCommon::startSaveLcd); it writes them into
-    setting 161.
+@primitive_of("sdk api A09 8", ())
+def start_save_lcd(link: Transport) -> str:
+    """Start the Backlit LCD timer for 8 s (``sdk api A09 8``, CameraCommon::startSaveLcd); it writes 8 into setting 161.
 
-    Use: At the end of a webcam session, start the timer at the user's Backlit LCD time (setting 161 as read, so the
-    call writes the same value)
+    Use: Probe the Backlit LCD timer in a USB state; read setting 161 first and write the read value back after
 
     Args:
         link: The open camera link; over MTP, live must hold our session.
-        seconds: 8, 30 or 60, Backlit LCD's timed values.
 
     Returns:
         The console text: the method's name and its result code
@@ -2672,10 +2669,11 @@ def start_save_lcd(link: Transport, seconds: int) -> str:
         API_SUCCESS
 
     Camera:
-        V camera 2026-12-18 (camera queue 047, P1 and P2): over MTP in our session at GUI 0x5100 (shooting, as a
-        webcam session leaves it), A09 8 answered API_SUCCESS, the mode read 1 and the save level 1 after 10 s. Whether level 1 dims or darkens the screen: unknown.
+        V lab 2026-12-18 in the PC sub-app (GUI 0x6003): the save level read 1 after 8.0 s, and a key set it back
+        to 0 (the usb-backlight experiment notes). Whether level 1 dims or darkens the screen: unknown until a camera
+        run.
     """
-    return shell(link, f"sdk api A09 {seconds}")
+    return shell(link, "sdk api A09 8")
 
 
 @primitive_of("sdk api <query>", ("l01",))
