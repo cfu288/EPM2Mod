@@ -9,6 +9,7 @@ on:
     paths: &paths
       - 'release/mac/camera-extension/**'
       - 'cli/src/epm2mod/camwebcam.py'
+      - 'cli/src/epm2mod/ptp_helper.swift'
       - '.github/workflows/camera-extension.yml'
   pull_request:
     paths: *paths
@@ -55,6 +56,10 @@ jobs:
           ( sleep 3 && /usr/bin/python3 release/mac/camera-extension/checks/fake-stream.py "$RUNNER_TEMP/frames.units" 30 ) &
           "$out/reader-check" read 20 5 8484 h264
           wait
+      # The camera helper's request loop against a fake camera: its memory stays flat over 3,000 reads (the
+      # 2026-12-18 soak's helper grew to 1,534 MB in 30 min with no autorelease pool per request).
+      - name: Check the camera helper's memory
+        run: '"$RUNNER_TEMP/out/helper-check" 3000'
       # The menu bar app against a fake server and launch script: its status words, the start of a server when the
       # extension asks for the stream, Start, Stop, the size, and the hold after a Stop (experiments/2026-12-16-menubar).
       - name: Check the menu bar app

@@ -1,0 +1,737 @@
+{
+"source": "soak 046 (2026-12-18), wrap records before the restart: report.json wraps and table.csv; seen is the final byte count a poll showed before the cut (0: none)",
+"cases": [
+{
+"number": 174,
+"start": 2773808938,
+"bytes": 29254,
+"seen": 0
+},
+{
+"number": 262,
+"start": 2773794798,
+"bytes": 30505,
+"seen": 0
+},
+{
+"number": 349,
+"start": 2773798915,
+"bytes": 30294,
+"seen": 0
+},
+{
+"number": 437,
+"start": 2773819524,
+"bytes": 29661,
+"seen": 29661
+},
+{
+"number": 525,
+"start": 2773806133,
+"bytes": 30438,
+"seen": 0
+},
+{
+"number": 613,
+"start": 2773815449,
+"bytes": 30582,
+"seen": 0
+},
+{
+"number": 701,
+"start": 2773812064,
+"bytes": 31998,
+"seen": 0
+},
+{
+"number": 789,
+"start": 2773805894,
+"bytes": 30378,
+"seen": 0
+},
+{
+"number": 876,
+"start": 2773804458,
+"bytes": 30634,
+"seen": 0
+},
+{
+"number": 964,
+"start": 2773819036,
+"bytes": 29909,
+"seen": 0
+},
+{
+"number": 1138,
+"start": 2773791229,
+"bytes": 31310,
+"seen": 0
+},
+{
+"number": 1226,
+"start": 2773807386,
+"bytes": 33312,
+"seen": 0
+},
+{
+"number": 1313,
+"start": 2773808623,
+"bytes": 30465,
+"seen": 0
+},
+{
+"number": 1400,
+"start": 2773800729,
+"bytes": 30065,
+"seen": 0
+},
+{
+"number": 1488,
+"start": 2773808161,
+"bytes": 29532,
+"seen": 0
+},
+{
+"number": 1665,
+"start": 2773814652,
+"bytes": 31129,
+"seen": 0
+},
+{
+"number": 1752,
+"start": 2773800246,
+"bytes": 30581,
+"seen": 0
+},
+{
+"number": 1840,
+"start": 2773810556,
+"bytes": 31943,
+"seen": 0
+},
+{
+"number": 1928,
+"start": 2773815092,
+"bytes": 29552,
+"seen": 0
+},
+{
+"number": 2016,
+"start": 2773805023,
+"bytes": 29988,
+"seen": 0
+},
+{
+"number": 2104,
+"start": 2773808179,
+"bytes": 29059,
+"seen": 0
+},
+{
+"number": 2193,
+"start": 2773817844,
+"bytes": 29138,
+"seen": 29138
+},
+{
+"number": 2281,
+"start": 2773776659,
+"bytes": 48008,
+"seen": 48008
+},
+{
+"number": 2369,
+"start": 2773816235,
+"bytes": 32819,
+"seen": 0
+},
+{
+"number": 2457,
+"start": 2773806295,
+"bytes": 30486,
+"seen": 0
+},
+{
+"number": 2545,
+"start": 2773798197,
+"bytes": 29877,
+"seen": 0
+},
+{
+"number": 2633,
+"start": 2773804737,
+"bytes": 29880,
+"seen": 0
+},
+{
+"number": 2722,
+"start": 2773820473,
+"bytes": 29901,
+"seen": 0
+},
+{
+"number": 2810,
+"start": 2773817325,
+"bytes": 30467,
+"seen": 0
+},
+{
+"number": 2898,
+"start": 2773796270,
+"bytes": 29333,
+"seen": 0
+},
+{
+"number": 3075,
+"start": 2773805153,
+"bytes": 30257,
+"seen": 0
+},
+{
+"number": 3163,
+"start": 2773795316,
+"bytes": 30076,
+"seen": 0
+},
+{
+"number": 3250,
+"start": 2773813964,
+"bytes": 30563,
+"seen": 0
+},
+{
+"number": 3339,
+"start": 2773806519,
+"bytes": 29681,
+"seen": 0
+},
+{
+"number": 3426,
+"start": 2773801955,
+"bytes": 29834,
+"seen": 0
+},
+{
+"number": 3514,
+"start": 2773811307,
+"bytes": 29796,
+"seen": 0
+},
+{
+"number": 3602,
+"start": 2773795928,
+"bytes": 28770,
+"seen": 28770
+},
+{
+"number": 3691,
+"start": 2773793742,
+"bytes": 47906,
+"seen": 0
+},
+{
+"number": 3780,
+"start": 2773821059,
+"bytes": 30742,
+"seen": 0
+},
+{
+"number": 3868,
+"start": 2773799941,
+"bytes": 29665,
+"seen": 0
+},
+{
+"number": 3955,
+"start": 2773792303,
+"bytes": 29906,
+"seen": 0
+},
+{
+"number": 4043,
+"start": 2773800496,
+"bytes": 30859,
+"seen": 0
+},
+{
+"number": 4133,
+"start": 2773815433,
+"bytes": 30841,
+"seen": 0
+},
+{
+"number": 4221,
+"start": 2773799935,
+"bytes": 30115,
+"seen": 0
+},
+{
+"number": 4310,
+"start": 2773793993,
+"bytes": 29911,
+"seen": 29911
+},
+{
+"number": 4398,
+"start": 2773810319,
+"bytes": 30664,
+"seen": 0
+},
+{
+"number": 4574,
+"start": 2773807287,
+"bytes": 30494,
+"seen": 0
+},
+{
+"number": 4662,
+"start": 2773791336,
+"bytes": 31197,
+"seen": 0
+},
+{
+"number": 4751,
+"start": 2773800621,
+"bytes": 29586,
+"seen": 0
+},
+{
+"number": 4839,
+"start": 2773802098,
+"bytes": 30920,
+"seen": 0
+},
+{
+"number": 4928,
+"start": 2773812712,
+"bytes": 31021,
+"seen": 0
+},
+{
+"number": 5016,
+"start": 2773810825,
+"bytes": 29333,
+"seen": 0
+},
+{
+"number": 5103,
+"start": 2773797103,
+"bytes": 31393,
+"seen": 0
+},
+{
+"number": 5280,
+"start": 2773801095,
+"bytes": 30958,
+"seen": 0
+},
+{
+"number": 5369,
+"start": 2773814888,
+"bytes": 29774,
+"seen": 29774
+},
+{
+"number": 5457,
+"start": 2773813896,
+"bytes": 29875,
+"seen": 0
+},
+{
+"number": 5546,
+"start": 2773796062,
+"bytes": 29739,
+"seen": 0
+},
+{
+"number": 5634,
+"start": 2773807072,
+"bytes": 30103,
+"seen": 0
+},
+{
+"number": 5722,
+"start": 2773809144,
+"bytes": 30452,
+"seen": 0
+},
+{
+"number": 5810,
+"start": 2773805473,
+"bytes": 29983,
+"seen": 0
+},
+{
+"number": 5985,
+"start": 2773811043,
+"bytes": 30324,
+"seen": 0
+},
+{
+"number": 6074,
+"start": 2773800617,
+"bytes": 31739,
+"seen": 0
+},
+{
+"number": 6162,
+"start": 2773794485,
+"bytes": 31486,
+"seen": 0
+},
+{
+"number": 6250,
+"start": 2773788619,
+"bytes": 33312,
+"seen": 0
+},
+{
+"number": 6338,
+"start": 2773792538,
+"bytes": 29930,
+"seen": 0
+},
+{
+"number": 6427,
+"start": 2773821130,
+"bytes": 30072,
+"seen": 0
+},
+{
+"number": 6515,
+"start": 2773800635,
+"bytes": 29505,
+"seen": 0
+},
+{
+"number": 6603,
+"start": 2773807963,
+"bytes": 29811,
+"seen": 0
+},
+{
+"number": 6779,
+"start": 2773807751,
+"bytes": 30403,
+"seen": 0
+},
+{
+"number": 6866,
+"start": 2773817210,
+"bytes": 30439,
+"seen": 0
+},
+{
+"number": 6955,
+"start": 2773804488,
+"bytes": 31611,
+"seen": 0
+},
+{
+"number": 7043,
+"start": 2773818251,
+"bytes": 29618,
+"seen": 0
+},
+{
+"number": 7131,
+"start": 2773814530,
+"bytes": 28973,
+"seen": 28973
+},
+{
+"number": 7220,
+"start": 2773795224,
+"bytes": 29049,
+"seen": 0
+},
+{
+"number": 7307,
+"start": 2773801122,
+"bytes": 29928,
+"seen": 0
+},
+{
+"number": 7484,
+"start": 2773790617,
+"bytes": 30892,
+"seen": 0
+},
+{
+"number": 7571,
+"start": 2773794078,
+"bytes": 30921,
+"seen": 0
+},
+{
+"number": 7658,
+"start": 2773802462,
+"bytes": 29350,
+"seen": 0
+},
+{
+"number": 7746,
+"start": 2773792709,
+"bytes": 29799,
+"seen": 0
+},
+{
+"number": 7835,
+"start": 2773813653,
+"bytes": 28865,
+"seen": 0
+},
+{
+"number": 7923,
+"start": 2773815363,
+"bytes": 30170,
+"seen": 0
+},
+{
+"number": 8011,
+"start": 2773799204,
+"bytes": 48628,
+"seen": 48628
+},
+{
+"number": 8098,
+"start": 2773794737,
+"bytes": 31121,
+"seen": 0
+},
+{
+"number": 8185,
+"start": 2773795571,
+"bytes": 30926,
+"seen": 0
+},
+{
+"number": 8273,
+"start": 2773801114,
+"bytes": 29670,
+"seen": 0
+},
+{
+"number": 8360,
+"start": 2773799279,
+"bytes": 29824,
+"seen": 0
+},
+{
+"number": 8447,
+"start": 2773798122,
+"bytes": 28708,
+"seen": 0
+},
+{
+"number": 8624,
+"start": 2773810785,
+"bytes": 30986,
+"seen": 0
+},
+{
+"number": 8712,
+"start": 2773791692,
+"bytes": 30687,
+"seen": 0
+},
+{
+"number": 8799,
+"start": 2773792185,
+"bytes": 30094,
+"seen": 0
+},
+{
+"number": 8888,
+"start": 2773805785,
+"bytes": 29303,
+"seen": 0
+},
+{
+"number": 8976,
+"start": 2773793428,
+"bytes": 29942,
+"seen": 0
+},
+{
+"number": 9062,
+"start": 2773796840,
+"bytes": 28856,
+"seen": 0
+},
+{
+"number": 9241,
+"start": 2773805761,
+"bytes": 47304,
+"seen": 47304
+},
+{
+"number": 9507,
+"start": 2773792781,
+"bytes": 29476,
+"seen": 0
+},
+{
+"number": 9595,
+"start": 2773812968,
+"bytes": 32041,
+"seen": 0
+},
+{
+"number": 9683,
+"start": 2773810853,
+"bytes": 29086,
+"seen": 0
+},
+{
+"number": 9772,
+"start": 2773813477,
+"bytes": 30133,
+"seen": 0
+},
+{
+"number": 9860,
+"start": 2773811039,
+"bytes": 29231,
+"seen": 0
+},
+{
+"number": 9948,
+"start": 2773818052,
+"bytes": 30028,
+"seen": 0
+},
+{
+"number": 10125,
+"start": 2773792072,
+"bytes": 29456,
+"seen": 0
+},
+{
+"number": 10213,
+"start": 2773819633,
+"bytes": 30891,
+"seen": 0
+},
+{
+"number": 10301,
+"start": 2773813304,
+"bytes": 31055,
+"seen": 0
+},
+{
+"number": 10390,
+"start": 2773802744,
+"bytes": 31008,
+"seen": 0
+},
+{
+"number": 10477,
+"start": 2773796058,
+"bytes": 29873,
+"seen": 0
+},
+{
+"number": 10566,
+"start": 2773804275,
+"bytes": 30052,
+"seen": 0
+},
+{
+"number": 10654,
+"start": 2773801110,
+"bytes": 29744,
+"seen": 0
+},
+{
+"number": 10742,
+"start": 2773793959,
+"bytes": 29411,
+"seen": 0
+},
+{
+"number": 10831,
+"start": 2773818192,
+"bytes": 49301,
+"seen": 49301
+},
+{
+"number": 10920,
+"start": 2773811998,
+"bytes": 30550,
+"seen": 0
+},
+{
+"number": 11008,
+"start": 2773795116,
+"bytes": 29601,
+"seen": 0
+},
+{
+"number": 11097,
+"start": 2773819839,
+"bytes": 31525,
+"seen": 0
+},
+{
+"number": 11185,
+"start": 2773818933,
+"bytes": 32549,
+"seen": 0
+},
+{
+"number": 11272,
+"start": 2773792468,
+"bytes": 30616,
+"seen": 0
+},
+{
+"number": 11360,
+"start": 2773806704,
+"bytes": 30016,
+"seen": 0
+},
+{
+"number": 11448,
+"start": 2773795848,
+"bytes": 30014,
+"seen": 0
+},
+{
+"number": 11625,
+"start": 2773789228,
+"bytes": 32456,
+"seen": 0
+},
+{
+"number": 11713,
+"start": 2773809703,
+"bytes": 30212,
+"seen": 30212
+},
+{
+"number": 11801,
+"start": 2773809355,
+"bytes": 29932,
+"seen": 29932
+},
+{
+"number": 11888,
+"start": 2773792427,
+"bytes": 30996,
+"seen": 0
+},
+{
+"number": 11976,
+"start": 2773805163,
+"bytes": 30140,
+"seen": 30140
+},
+{
+"number": 12065,
+"start": 2773815962,
+"bytes": 51340,
+"seen": 0
+}
+]
+}

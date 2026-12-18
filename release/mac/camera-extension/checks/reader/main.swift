@@ -11,6 +11,10 @@
 //                                                at least 29 fps, every buffer 1920 x 1080, no gap over 0.5 s, median
 //                                                decode 33 ms at most, and a sample buffer in the extension's stream
 //                                                format for every frame
+//   reader-check replay UNITS.h264 FRAMES.csv
+//                                                decode a webcam run's saved units (camwebcam's frames.h264, cut by the
+//                                                byte counts in its frames.csv: number,seen,returned,bytes) with the
+//                                                extension's decoder; prints each unit that does not decode; pass: none
 import Accelerate
 import CoreGraphics
 import CoreMedia
@@ -177,6 +181,32 @@ func read(seconds: Double, first: Double, port: UInt16, h264: Bool) -> Never {
     exit(checks.allSatisfy { $0.1 } ? 0 : 1)
 }
 
+func replay(units: String, frames: String) {
+    guard let file = FileHandle(forReadingAtPath: units),
+        let rows = try? String(contentsOfFile: frames, encoding: .utf8).split(whereSeparator: \.isNewline).dropFirst()
+    else {
+        print("FAIL: cannot read \(units) or \(frames)")
+        exit(1)
+    }
+    var bad: [String] = []
+    let decoder = H264Decoder(width: 1920, height: 1080, log: { _ in })
+    var decoded = 0
+    for (index, row) in rows.enumerated() {
+        let cells = row.split(separator: ",")
+        guard let size = cells.last.flatMap({ Int($0) }), let unit = try? file.read(upToCount: size), unit.count == size
+        else {
+            print("FAIL: frames.csv row \(index + 2) has no unit in \(units)")
+            exit(1)
+        }
+        let before = decoder.failures
+        if decoder.decode(unit) != nil { decoded += 1 }
+        if decoder.failures > before { bad.append("unit \(index) (frame \(cells[0]), \(size) bytes)") }
+    }
+    for line in bad { print("did not decode: " + line) }
+    print((bad.isEmpty ? "PASS: " : "FAIL: ") + "\(bad.count) of \(rows.count) units did not decode; \(decoded) pictures")
+    exit(bad.isEmpty ? 0 : 1)
+}
+
 switch args.first {
 case "make-jpeg" where args.count == 4:
     makeJPEG(path: args[1], width: Int(args[2])!, height: Int(args[3])!)
@@ -186,7 +216,11 @@ case "read" where args.count >= 3:
     read(
         seconds: Double(args[1])!, first: Double(args[2])!, port: args.dropFirst(3).first.flatMap { UInt16($0) } ?? 8484,
         h264: args.last == "h264")
+case "replay" where args.count == 3:
+    replay(units: args[1], frames: args[2])
 default:
-    print("usage: reader-check make-jpeg PATH WIDTH HEIGHT | make-h264 PATH SECONDS | read SECONDS FIRST [PORT] [h264]")
+    print(
+        "usage: reader-check make-jpeg PATH WIDTH HEIGHT | make-h264 PATH SECONDS | read SECONDS FIRST [PORT] [h264]"
+            + " | replay UNITS.h264 FRAMES.csv")
     exit(2)
 }
