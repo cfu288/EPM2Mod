@@ -13,9 +13,9 @@ session of ours (usb-tools' live_on not 1) it calls the stock api_tft_Set_Save_B
 the screen and starts the timer again (stock). In a 0x6xxx or 0x5xxx state while our session holds live view
 (live_on 1, PC state not 0) it calls Set_Save_Brightness_Mode(0) when the mode is 1, so the timer never acts during a
 webcam session, where the computer sets the backlight. Each call, and each refusal in 0x6003-0x6005, writes usb_lcd.
-The code sits in a run of console-restore's string pool in segment 1 (0x7E799818-0x7E799A10) that no spec uses, as
-log-pc-off's and usb-tools-12's code do; only T_GUI, in segment 2, enters it, so it never runs before segment 2 is
-loaded and never on the update path. The build usb-lcd is webcam-7-pin-hole-wb with
+The code sits in a free run of reclaimed code in segment 3 (0x7EE3CC98-0x7EE3CEA4). Only T_GUI enters it, and T_GUI
+is called from the GUI state setter in segment 3, so the code runs only when segment 3 is loaded, never on the update
+path. Nothing goes into segment 1. The build usb-lcd is webcam-7-pin-hole-wb with
 this spec last.
 """
 
@@ -32,10 +32,10 @@ import common as C  # noqa: E402
 NAME, BASE_BUILD, BUILD, LABEL = "usb-lcd", "webcam-7-pin-hole-wb", "usb-lcd", "2027.02.16"
 NOTES = "experiments/2026-12-18-usb-backlight/NOTES.md"
 TGUI_JMP = 0x7EBF2753                     # log-menu's T_GUI, last instruction: jmp R_GUI (card-runner-10)
-# a run of console-restore's string pool in segment 1 that no spec of the base uses (tools/freespace.py area 0x7E799818),
-# beside usb-tools-12's gates and log-pc-off's code; the reclaimed `sdk` run that NOTES.md section 5 names holds the
-# `sdk api` handlers p32 and p33 again since console-restore, so it has no room
-CODE, CODE_END = 0x7E799818, 0x7E799A10
+# a free run of reclaim-space row 6 in segment 3 (reclaimed code that nothing calls; tools/freespace.py area
+# 0x7EE3CBF2). Segment 3 is never loaded on the update path, so a mistake here is recovered by a card update. T_GUI is
+# entered from the GUI state setter 0x7ECDF5E9, which is in segment 3, so segment 3 is loaded whenever L_GUI runs.
+CODE, CODE_END = 0x7EE3CC98, 0x7EE3CEA4
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)          # the flush task: the log block header's build id
 PC_STATE = 0x605EFE80                     # the PC sub-app's USB mode: 0 none, 1 Storage, 2 MTP (NOTES.md section 2)
 LIVE_ON_U = 0x7F0EB7F4 + 0x40000000       # usb-tools-12's live_on (overlay B), the uncached view as usb.s reads it
@@ -164,25 +164,25 @@ def main():
     syms, section = C.link_asm(work, "lcd", SRC, [(".text", CODE)], CODE, ext.items())
     code = section(".text")
     assert CODE + len(code) <= CODE_END, "L_GUI does not fit: %d B" % len(code)
-    o.add(CODE, code, "L_GUI (%d B in console-restore's string pool, entered only from T_GUI in segment 2): in 0x6003-0x6005 with the PC state 2 (MTP) "
+    o.add(CODE, code, "L_GUI (%d B in segment 3, reclaim-space row 6, entered only from T_GUI in segment 2): in 0x6003-0x6005 with the PC state 2 (MTP) "
           "and no session of ours, Set_Save_Brightness_Mode(1) when the mode is not 1; in a 0x5xxx/0x6xxx state while "
           "live_on is 1, Set_Save_Brightness_Mode(0) when the mode is 1; writes usb_lcd; then jmp R_GUI" % len(code))
     _, site_section = C.link_asm(work, "site", "    .text\n    jmp L_GUI\n", [(".text", TGUI_JMP)], TGUI_JMP,
                                  [("L_GUI", syms["L_GUI"])])
     jmp = site_section(".text")
     assert len(jmp) == 5 and jmp[0] == 0xDC, jmp.hex()
-    # only the bytes that change: the jump's displacement is an in-place edit of console-restore's and card-runner-10's
-    # output, which tools/freespace.py follows only over the same bytes
+    # one op per changed byte: earlier specs (card-runner-10, then console-restore) each edited part of this jump in
+    # place, and tools/freespace.py follows such a chain of in-place edits only over bytes that one spec wrote last
     old = o.get(TGUI_JMP, 5)
-    lo = next(i for i in range(5) if old[i] != jmp[i])
-    hi = next(i for i in range(5, 0, -1) if old[i - 1] != jmp[i - 1])
-    o.add(TGUI_JMP + lo, jmp[lo:hi], "log-menu's T_GUI, last instruction: `jmp R_GUI` 0x%08X -> `jmp L_GUI` 0x%08X, "
-          "which ends with that jump (bytes %d-%d of the jmp)" % (r_gui, syms["L_GUI"], lo, hi - 1))
+    for i in range(5):
+        if old[i] != jmp[i]:
+            o.add(TGUI_JMP + i, jmp[i:i + 1], "log-menu's T_GUI, last instruction: `jmp R_GUI` 0x%08X -> `jmp L_GUI` "
+                  "0x%08X, which ends with that jump (byte %d of the jmp)" % (r_gui, syms["L_GUI"], i))
     C.patch_build_id(o, blk, old_id, bid, FLUSH)
     C.spec(NAME, "While the camera is connected over USB in MTP and no session of ours holds live view, start the "
            "Backlit LCD timer (setting 161, stock api_tft_Set_Save_Brightness_Mode(1)) at each GUI state change of the "
            "PC sub-app (0x6003-0x6005), so the screen dims after the user's Backlit LCD time and a key wakes it; never "
-           "in Storage; while our session holds live view, stop it (mode 0). %d B at 0x%08X (a run of console-restore's string pool, entered only from segment 2) and one "
+           "in Storage; while our session holds live view, stop it (mode 0). %d B in segment 3 at 0x%08X and one "
            "5-byte jump at the end of log-menu's T_GUI; the Debug Log writes usb_lcd (%d); the build id %s of "
            "data/logdict/events-%s.json in the log's block header (%s). Needs the specs of data/builds/%s.json "
            "before it." % (len(code), CODE, EVENTS[0]["id"], bid.hex(), bid.hex(), NOTES, BASE_BUILD),

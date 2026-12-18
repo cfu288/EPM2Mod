@@ -82,7 +82,7 @@ Known limits (by design, stated for the owner):
 
 | Check | Command | Result |
 |---|---|---|
-| Free space and live handlers | `uv run epm2mod build make usb-lcd` (step 2) | PASS (202 B at 0x7E799818) |
+| Free space and live handlers | `uv run epm2mod build make usb-lcd` (step 2) | PASS (202 B at 0x7EE3CC98, segment 3) |
 | Load order | `uv run python emulator/hookcheck.py data/builds/usb-lcd.json` | exit 0: 109 transfers, 0 new |
 | Start-up | `emulator/boot-test build/usb-lcd.BIN`; Disable IBIS through `build make --disable-ibis` | exit 0 both |
 | Update path | `emulator/update-path-test` on both images | exit 0 both |
@@ -92,13 +92,16 @@ Known limits (by design, stated for the owner):
 
 The code is no longer at the address that NOTES.md section 5 names (0x7E9BB480). The free-space check refused that
 address because the `sdk api` handlers p32 and p33 are live there again since console-restore. The code now sits in a
-run of console-restore's string pool in segment 1, next to usb-tools-12's gates, and only T_GUI (segment 2) enters it.
+free run of reclaimed code in segment 3 (0x7EE3CC98-0x7EE3CEA4, reclaim-space row 6), which is not loaded on the update
+path. Only T_GUI (segment 2) enters it, and T_GUI is called from the GUI state setter 0x7ECDF5E9 in segment 3, so
+segment 3 is loaded whenever the code runs (V static). Nothing goes into segment 1. The only other change is the 4-byte
+displacement of T_GUI's last jump (segment 2).
 It is 202 B rather than 60-80 B, because the `usb_lcd` record takes about half of it.
 
 ## 5. Camera plan
 
 Queue task: `.local/camera-queue/047-usb-lcd.md`. Phase P runs on the webcam-7-pin-hole-wb build already on the camera
-(no flash). Phase F runs on usb-lcd (Disable IBIS, sha256 `f28f9523040b7bb6a9f36431ab32778ef1755d1ffaa7dea61c3962f18d910753`). Each row's program is a step of [scripts/camera_lcd.py](scripts/camera_lcd.py), which prints `PASS ID` or `FAIL ID`.
+(no flash). Phase F runs on usb-lcd (Disable IBIS, sha256 `6034e93dbb7c997060982e96c82720a1f0b3ef6157cc767293668f4d84897e45`). Each row's program is a step of [scripts/camera_lcd.py](scripts/camera_lcd.py), which prints `PASS ID` or `FAIL ID`.
 
 | Id | Phase | Step | Pass |
 |---|---|---|---|

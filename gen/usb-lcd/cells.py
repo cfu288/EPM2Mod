@@ -50,7 +50,7 @@ def main():
     """Run every cell; print one line per failing cell and a summary."""
     desc = json.load(open(os.path.join(ROOT, "data", "builds", "usb-lcd.json")))
     blk, _ = C.image(desc["specs"])
-    entry = 0x7E799818
+    entry = 0x7EE3CC98
     site = blk[0x7EBF2753 - C.BASE:0x7EBF2753 - C.BASE + 5]
     assert site[0] == 0xDC and (0x7EBF2753 + struct.unpack("<i", site[1:5])[0]) & 0xFFFFFFFF == entry, site.hex()
     code = bytes.fromhex(SPEC["0x%08X" % entry]["new"])
