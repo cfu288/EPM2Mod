@@ -706,7 +706,7 @@ class WebcamStateTests(unittest.TestCase):
             on_usb=lambda: usb[0],
             device=camdevice.Device(None, macos),
         )
-        webcam = mock.Mock(lock=threading.Lock(), checked={"status": "ok", "error": "", "problem": ""})
+        webcam = mock.Mock(lock=threading.Lock(), checked={"status": "ok", "error": "", "problem": ""}, thread=None)
         webcam.state = lambda: {"check": dict(webcam.checked)}
         app.webcam = webcam
         return app
@@ -716,12 +716,16 @@ class WebcamStateTests(unittest.TestCase):
         when it comes back, so the page checks it again."""
         usb = [True]
         app = self.app(usb)
-        self.assertEqual(app.webcam_state(), {"check": {"status": "ok", "error": "", "problem": ""}, "camera": True})
+        self.assertEqual(
+            app.webcam_state(), {"check": {"status": "ok", "error": "", "problem": ""}, "camera": True, "user": ""}
+        )
         usb[0] = False
         self.assertEqual(app.webcam_state()["check"]["status"], "")
         self.assertFalse(app.webcam_state()["camera"])
         usb[0] = True
-        self.assertEqual(app.webcam_state(), {"check": {"status": "", "error": "", "problem": ""}, "camera": True})
+        self.assertEqual(
+            app.webcam_state(), {"check": {"status": "", "error": "", "problem": ""}, "camera": True, "user": ""}
+        )
 
     def test_a_running_check_and_old_macos_are_left_alone(self) -> None:
         """A check that is running is not cleared; before macOS 13 the bus is not read."""
@@ -729,6 +733,7 @@ class WebcamStateTests(unittest.TestCase):
         assert app.webcam is not None
         app.webcam.checked = {"status": "checking", "error": "", "problem": ""}
         self.assertEqual(app.webcam_state()["check"]["status"], "checking")
+        self.assertEqual(app.webcam_state()["user"], "webcam")  # the menu bar app leaves the camera alone
         old = self.app([False], macos=12)
         self.assertEqual(old.webcam_state(), {"check": {"status": "ok", "error": "", "problem": ""}})
 

@@ -257,6 +257,14 @@ class FakeRecorder:
         self.limit = 7158278
         return True
 
+    def nolimit(self) -> int:
+        """nolimit with no session: 0x2019, or 0x2005 for a firmware without it (``refuse_lift``)."""
+        return 0x2005 if self.refuse_lift else 0x2019
+
+    def keep_dark(self) -> None:
+        """The backlight off."""
+        self.calls.append("dark")
+
     def ready(self) -> bool:
         """Ready for a start press 0.77 s after the end press, as the camera was (R1d 2026-12-13)."""
         return (
@@ -341,6 +349,8 @@ class FakeLink:
         self.settings = {447: 0, 31: 0, 19: 5, 24: 3, 43: 3}
         self.backlight = 1
         self.label = "2027.02.04"  # webcam-2's build label
+        #: True: a firmware without nolimit (before usb-tools-9), whatever its label.
+        self.old_firmware = False
         #: A photo's save: the card reads busy this long after the full press (s; camera run T3, 2026-12-13: 2.96 s
         #: from the end key's release to card idle and live view, less 0.27 s to live view, less 0.75 s of shutter
         #: levels, gives 1.94 s after the last level, 2.44 s after the full press).
@@ -376,10 +386,12 @@ class FakeLink:
         return self.ram.peek(address, length)
 
     def live(self, parameter: int) -> int:
-        """0x9487 live."""
+        """0x9487 live. Live view coming up turns the backlight on, as the camera did after an off sent before it
+        (owner, 2026-12-18); so does a recording's start (I)."""
         self.log.append(("live", hex(parameter)))
         if parameter & 0xFF in (1, 2):
             self.gui, self.switch = 0x5300, 1 if parameter & 0x100 else 0
+            self.backlight = 1
         elif parameter == 0x200:
             self.switch = 0
         return 0x2001
@@ -432,6 +444,7 @@ class FakeLink:
                     self.ram.recording = False
                 else:
                     self.ram.record(self.clock() + self.start_latency)
+                    self.backlight = 1
                     self.unlisted.append((f"PC13{len(self.card) + len(self.unlisted) + 1:04d}.MOV", 0))
         return ""
 
@@ -459,6 +472,8 @@ class FakeLink:
         if code == 0x100B:
             self.log.append(("delete", self.card.pop(params[0])[0]))
             return 0x2001, b""
+        if code == 0x948A:  # nolimit with no session of ours: nothing stored; a firmware without it: 0x2005
+            return (0x2005 if self.old_firmware else 0x2019), b""
         return 0x2005, b""
 
     def events(self) -> bytes:

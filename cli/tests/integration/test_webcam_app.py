@@ -170,14 +170,18 @@ class Controller(unittest.TestCase):
         from epm2mod import cammovie
 
         label = ["2027.02.04"]  # webcam-2
+        answer = [0x2019]  # nolimit with no session: a webcam firmware
         closed: list[bool] = []
 
         class Camera:
-            """A camera that answers the label peek."""
+            """A camera that answers the label peek and nolimit."""
 
             def peek(self, address: int, length: int) -> bytes:
                 assert address == cammovie.LABEL
                 return label[0].encode("utf-16-le")[:length].ljust(length, b"\x00")
+
+            def nolimit(self) -> int:
+                return answer[0]
 
             def close(self) -> None:
                 closed.append(True)
@@ -188,7 +192,7 @@ class Controller(unittest.TestCase):
         until(lambda: webcam.state()["check"]["status"] != "checking")
         self.assertEqual(webcam.state()["check"]["status"], "ok")
         self.assertEqual((made, closed, webcam.state()["status"]), ([], [True], "idle"))
-        label[0] = "2026.11.20"
+        label[0], answer[0] = "2026.11.20", 0x2005  # a build before usb-tools-9
         webcam.check()
         until(lambda: webcam.state()["check"]["status"] != "checking")
         self.assertEqual(webcam.state()["check"]["problem"], "firmware")
@@ -635,7 +639,6 @@ class Firmware(unittest.TestCase):
             paths.build("webcam-2"), label="2026.12.20"
         )  # a release stamps its own date
         firmware = serve.webcam_firmware(webcam)
-        self.assertEqual(firmware.labels["2026.12.20"], "webcam-2")
         self.assertTrue(firmware.installer)
         self.assertEqual(
             firmware.need, "2026.12.20"

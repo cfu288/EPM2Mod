@@ -10,6 +10,7 @@ import json
 import os
 import re
 import struct
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -110,15 +111,22 @@ class Card(unittest.TestCase):
         self.assertEqual(link.settings[447], 0)
 
     def test_wrong_firmware(self) -> None:
-        """Another build or Olympus's firmware: no live session; the sentence names the build to flash."""
+        """A firmware without nolimit (before usb-tools-9): no live session; the sentence names the build to flash."""
         for label, named in (("2027.01.23", "EPM2Mod 2027.01.23"), ("\x00" * 10, "Olympus's firmware")):
             link, rec, _ = camera()
-            link.label = label
+            link.label, link.old_firmware = label, True
             with self.assertRaises(M.WrongFirmware) as raised:
                 rec.start()
             self.assertIn(named, str(raised.exception))
             self.assertIn(f"EPM2Mod {M.WEBCAM_LABEL}", str(raised.exception))  # the date, not a build name (X5)
             self.assertFalse(any(kind == "live" for kind, _ in link.log))
+
+    def test_any_label_with_the_webcam_firmware(self) -> None:
+        """The check asks the camera, not a label list: a build label no list holds (a later build) starts."""
+        link, rec, _ = camera()
+        link.label = "2099.01.01"
+        rec.start()
+        self.assertTrue(any(kind == "live" for kind, _ in link.log))
 
     def test_webcam_labels_match_the_builds(self) -> None:
         """Every build with usb-tools-9 or later is in WEBCAM_LABELS under its own label, and no other build is."""
@@ -247,6 +255,39 @@ class Card(unittest.TestCase):
         rec.finish()
         self.assertEqual(link.settings[19], 5)
         self.assertTrue(any("Rec View written back to 5" in line for line in said))
+
+    def test_screen_dark_after_live_view_came_up(self) -> None:
+        """Live view and a recording's start turn the light on (the fake, as the camera did on 2026-12-18): the start
+        sends the off after them, and ``keep_dark`` sends it again after a restart; one line for the first."""
+        link, rec, said = camera()
+        rec.start()
+        self.assertEqual(link.backlight, 0)
+        rec.end_recording()
+        rec.start_recording()
+        self.assertEqual(link.backlight, 1)
+        rec.keep_dark()
+        self.assertEqual((link.backlight, rec.darks), (0, 2))
+        self.assertEqual(sum("backlight off" in line for line in said), 1)
+        rec.finish()
+        self.assertTrue(any("2 backlight offs sent" in line for line in said))
+
+    def test_user_values_journaled_before_any_write(self) -> None:
+        """A session killed at its first write still leaves the user's values for the next start (the brightness
+        that read -7 in every session since 2026-12-15)."""
+        with tempfile.TemporaryDirectory() as folder:
+            link, rec, _ = camera()
+            rec.journal = Path(folder) / "camera-restore.json"
+            original = link.shell
+
+            def killed(line: str) -> str:
+                if line.startswith(("app Set_CameraUserInfo", "app Set_CameraInfo")):
+                    raise KeyboardInterrupt  # the app is killed at the session's first setting write
+                return original(line)
+
+            link.shell = killed  # type: ignore[method-assign]
+            with self.assertRaises(KeyboardInterrupt):
+                rec.start()
+            self.assertEqual(json.loads(rec.journal.read_text()), {"debug log": 0, "brightness": 0, "rec view": 5})
 
     def test_screen_dark_then_back(self) -> None:
         """The backlight is off and the brightness -7 during the session; both back after it."""

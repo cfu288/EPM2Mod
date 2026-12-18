@@ -109,6 +109,8 @@ SNAPSHOTS = Snapshots()
 #: outside the restarts).
 GAP_MAX = 0.5
 FRAMES_CHECK = 5.0
+#: Seconds between two backlight offs while streaming: the camera turns the light back on (``Recorder.keep_dark``).
+DARK_EVERY = 5.0
 SEGMENT = 0.0
 #: A planned restart: with no new recording this long after the end press, the run starts it as after any end.
 RESTART_GIVE_UP = 8.0
@@ -162,6 +164,12 @@ class Recorder(Protocol):
 
     def lift_limit(self) -> bool:
         """Lift the recording's frame limit (usb-tools-9 nolimit); return True if the camera took it."""
+
+    def nolimit(self) -> int:
+        """Send nolimit mode 0 and return the camera's answer: 0x2005 on a firmware without it (``check_firmware``)."""
+
+    def keep_dark(self) -> None:
+        """Switch the monitor's backlight off again: the camera turns it back on (sent every ``DARK_EVERY`` s)."""
 
     def temperature(self) -> Temperature:
         """The camera's temperatures (layer 2 reads them)."""
@@ -1466,6 +1474,9 @@ def _stream(
     ended = 0.0  # when the restart's end press (or photo) went out
     seen = ""  # the last camera state logged during a restart
     checked = clock()  # when the frame count was last read
+    darkened = (
+        clock()
+    )  # when the backlight off was last sent (the recorder's start sent one)
     lift = True  # False once the camera refused nolimit
     powered = (
         clock() - snapshots.every
@@ -1574,6 +1585,9 @@ def _stream(
                         "limit: not lifted by this firmware; the recording restarts before it"
                     )
             due = left <= MARGIN_FRAMES
+        if state == "streaming" and clock() - darkened >= DARK_EVERY:
+            darkened = clock()
+            recorder.keep_dark()
         phase = "photo" if photo is not None else "stream"
         interval = (
             snapshots.heavy_every if phase in snapshots.heavy else snapshots.every
@@ -2038,7 +2052,7 @@ class Controller:
         try:
             recorder = self.open_recorder()
             try:
-                check_firmware(recorder.peek, self.firmware)
+                check_firmware(recorder.peek, recorder.nolimit, self.firmware)
             finally:
                 recorder.close()
             self.checked = {"status": "ok", "error": "", "problem": ""}

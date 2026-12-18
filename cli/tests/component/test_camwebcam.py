@@ -700,6 +700,15 @@ class Stream(unittest.TestCase):
             any(text.startswith("limit: lifted") for _, text in report.lines)
         )
 
+    def test_backlight_off_again_while_streaming(self) -> None:
+        """The camera turns the backlight back on (2026-12-18): the run sends the off every ``DARK_EVERY`` s while it
+        streams, and none during a restart."""
+        with mock.patch.object(W, "MARGIN_FRAMES", 47850 - 300), mock.patch.object(FakeRecorder, "refuse_lift", True):
+            _, calls = session(31.0)
+        self.assertTrue(5 <= calls.count("dark") <= 6, calls.count("dark"))
+        end = calls.index("end")
+        self.assertNotIn("dark", calls[end : calls.index("start again", end)])
+
     def test_restart_by_frames(self) -> None:
         """A firmware without nolimit: the restart comes MARGIN_FRAMES before the camera's frame limit."""
         with (
