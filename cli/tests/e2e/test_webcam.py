@@ -22,6 +22,7 @@ from typing import Any
 import pytest
 
 import envs
+import support
 from checks import Measure
 from envs import REPORTS, ROOT, Env
 
@@ -176,7 +177,7 @@ def test_soak(env: Env, measure: Measure) -> None:
         server = camwebcam.serve(latest, report, PORT)
         url = f"http://127.0.0.1:{PORT}/stream.mjpg"
         threading.Thread(
-            target=camwebcam.read_stream, args=(url, stop, counts), daemon=True
+            target=support.read_stream, args=(url, stop, counts), daemon=True
         ).start()
         threading.Thread(target=judge, args=(time.monotonic(),), daemon=True).start()
         try:

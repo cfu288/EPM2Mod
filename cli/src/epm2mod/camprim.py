@@ -1666,7 +1666,7 @@ def lens_confdata_lens(link: Transport) -> str:
         > lens confdata lens
         LENS_INFO_CONFDATA
         id            = 0 0 14 10 0 0
-        serial_number = ABJG27304
+        serial_number = ABCD12345
 
     Camera:
         V lab; V lab 2026-12-07 s10 adapter too (class READ; example from camera 2026-12-07).
@@ -2645,6 +2645,35 @@ def backlight(link: Transport, on: Literal[0, 1]) -> str:
         probe in the usb-live-view experiment notes.
     """
     return shell(link, f"sdk api A11 {on}")
+
+
+@primitive_of("sdk api A09 8", ())
+def start_save_lcd(link: Transport) -> str:
+    """Start the Backlit LCD timer for 8 s (``sdk api A09 8``, CameraCommon::startSaveLcd); it writes 8 into setting 161.
+
+    Use: Probe the Backlit LCD timer in a USB state; read setting 161 first and write the read value back after
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+
+    Returns:
+        The console text: the method's name and its result code
+
+    Raises:
+        PermissionError: the allow-list or the never-send list refused the line; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        > sdk api A09 8
+        CameraCommon::startSaveLcd, 0
+        API_SUCCESS
+
+    Camera:
+        V lab 2026-12-18 in the PC sub-app (GUI 0x6003): the save level read 1 after 8.0 s, and a key set it back
+        to 0 (the usb-backlight experiment notes). Whether level 1 dims or darkens the screen: unknown until a camera
+        run.
+    """
+    return shell(link, "sdk api A09 8")
 
 
 @primitive_of("sdk api <query>", ("l01",))

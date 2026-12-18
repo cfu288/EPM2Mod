@@ -1,10 +1,10 @@
 // The app's mode, as one reducer: the chooser at launch, then one tool at a time: the firmware installer, the film
-// simulations, the webcam setup or tethered shooting (experiments/2026-12-16-app-modes/DESIGN.md, experiments/2026-12-16-menubar/DESIGN.md,
-// experiments/2026-12-17-app-menu/DESIGN.md). Each tool keeps its own reducer: flow.ts, looksFlow.ts, setupFlow.ts,
-// tetherFlow.ts.
+// simulations, the webcam setup or tethered shooting (docs/dev/local-app.md). Each tool keeps its own reducer:
+// flow.ts, looksFlow.ts, setupFlow.ts, tetherFlow.ts.
 
 export type Tool = 'firmware' | 'looks' | 'webcam' | 'tether'
-export type Mode = 'loading' | 'chooser' | Tool
+/** `gone`: the server stopped answering; every screen gives way to the one that says so. */
+export type Mode = 'loading' | 'chooser' | 'gone' | Tool
 
 /** The webcam is set up on this Mac: the chooser's card says so and offers to remove it. */
 export type Suggest = '' | 'set-up'
@@ -21,18 +21,22 @@ export interface ModeState {
   locked: '' | 'busy' | 'closed'
   /** Firmware mode was opened from the webcam's firmware screen: its last button leads back. */
   fromWebcam: boolean
+  /** Pings in a row that the server did not answer. */
+  misses: number
 }
 
 export type ModeAction =
-  | { type: 'probe'; webcamHere: boolean; suggest: Suggest; writing?: boolean }
+  /** `writing`: the tool that shows the job the server is writing now (a page reloaded during a write). */
+  | { type: 'probe'; webcamHere: boolean; suggest: Suggest; writing?: Tool }
   | { type: 'choose'; mode: Tool }
   | { type: 'open'; mode: Tool }
-  | { type: 'startOver' }
+  | { type: 'home' }
   | { type: 'tether'; here: boolean }
   | { type: 'firmwareForWebcam' }
   | { type: 'lock'; why: ModeState['locked'] }
   | { type: 'suggest'; suggest: Suggest }
-  | { type: 'home' }
+  | { type: 'setupDone' }
+  | { type: 'ping'; ok: boolean }
 
 export const initialMode: ModeState = {
   mode: 'loading',
@@ -41,6 +45,7 @@ export const initialMode: ModeState = {
   suggest: '',
   locked: '',
   fromWebcam: false,
+  misses: 0,
 }
 
 /** What each tool is called in the chooser, the menu, the header and the browser tab. */
@@ -51,7 +56,7 @@ export const TOOL_TITLES: Record<Tool, string> = {
   tether: 'Tethered shooting',
 }
 
-const isTool = (mode: Mode): mode is Tool => mode !== 'loading' && mode !== 'chooser'
+const isTool = (mode: Mode): mode is Tool => mode !== 'loading' && mode !== 'chooser' && mode !== 'gone'
 
 /** The tools offered here, in the chooser's and the menu's order. Tethered shooting stays while it is open, so a
  * pulled cable does not close it. */
@@ -69,18 +74,21 @@ export const hasMenu = (s: ModeState) => isTool(s.mode) && s.locked !== 'closed'
 export const canLeave = (s: ModeState) => hasMenu(s) && s.locked === ''
 
 /** Home has a first screen to go back to. */
-export const canStartOver = (s: ModeState) => canLeave(s) && s.webcamHere
+export const canGoHome = (s: ModeState) => canLeave(s) && s.webcamHere
+
+/** The server is told the page is open while it answers and the user has not closed the app to move it. */
+export const pinging = (s: ModeState) => s.mode !== 'gone' && s.locked !== 'closed'
 
 export function reduceMode(state: ModeState, action: ModeAction): ModeState {
   switch (action.type) {
     case 'probe':
       if (state.mode !== 'loading') return state
-      // with no webcam there is one job: the installer opens at once; it opens on a job the server is writing
+      // with no webcam there is one job: the installer opens at once; a job the server is writing opens its tool
       return {
         ...state,
         webcamHere: action.webcamHere,
         suggest: action.webcamHere ? action.suggest : '',
-        mode: action.webcamHere && !action.writing ? 'chooser' : 'firmware',
+        mode: action.writing ?? (action.webcamHere ? 'chooser' : 'firmware'),
       }
     case 'choose':
       if (state.mode !== 'chooser' || !tools(state).includes(action.mode)) return state
@@ -88,8 +96,8 @@ export function reduceMode(state: ModeState, action: ModeAction): ModeState {
     case 'open':
       if (!canLeave(state) || state.mode === action.mode || !tools(state).includes(action.mode)) return state
       return { ...state, mode: action.mode, fromWebcam: false }
-    case 'startOver':
-      return canStartOver(state) ? { ...state, mode: 'chooser', fromWebcam: false } : state
+    case 'home':
+      return canGoHome(state) ? { ...state, mode: 'chooser', fromWebcam: false } : state
     case 'tether':
       return state.tetherHere === action.here ? state : { ...state, tetherHere: action.here }
     case 'firmwareForWebcam':
@@ -97,11 +105,16 @@ export function reduceMode(state: ModeState, action: ModeAction): ModeState {
       return { ...state, mode: 'firmware', fromWebcam: true }
     case 'lock':
       return state.locked === action.why ? state : { ...state, locked: action.why }
-    case 'home':
+    case 'setupDone':
       // the webcam setup is done: back to the first screen, which now shows it set up
       return state.mode === 'webcam' ? { ...state, mode: 'chooser', suggest: 'set-up' } : state
     case 'suggest':
       // the webcam was removed or set up while the chooser shows
       return state.suggest === action.suggest ? state : { ...state, suggest: action.suggest }
+    case 'ping':
+      // two failed pings in a row: the server has ended
+      if (!pinging(state)) return state
+      if (action.ok) return state.misses === 0 ? state : { ...state, misses: 0 }
+      return state.misses + 1 >= 2 ? { ...state, misses: 2, mode: 'gone' } : { ...state, misses: state.misses + 1 }
   }
 }

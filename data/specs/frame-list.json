@@ -1,0 +1,27 @@
+{
+ "name": "frame-list",
+ "description": "A list of the frames the movie encoder finished: the Video Encode handler's call of its leaf 0x7EE9FCDE at 0x7EEA8CAD goes to F_LIST (92 B in segment 3 at 0x7EE3CE00), which does the leaf's stores and adds {address, bytes, 90 kHz timestamp, frame number} to a 32-entry list at 0x7E4F7200-0x7E4F7408 (uncached alias 0xBE4F7200: magic 0x54534C46, count, then the entries; the count starts at 0 where the magic word is missing; entry = count % 32, number written last, then the count), so a USB reader cuts each frame at its exact size (experiments/2026-12-19-wrap-count/NOTES.md). Runs once a frame while a movie records; nothing in segment 1.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_ram": "0x7E4F7200-0x7E4F7408 (uncached 0xBE4F7200): the frame list, 8 B of header and 32 entries of 16 B; not cleared at start",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1BDE0",
+   "expect": "ffc0088188ddbe4a6cff00004204cc5c0100421c4210420442145824a000c105cc4a015848420c584442085c0c7042185c085e54f0405920f91444f162f80a30f80e10f82e2072dda14a6cffc0088188dd734a6cff00008259288cdd",
+   "new": "f81060f814648001f81068fcdd00724fbe71fcc8464c5354c80d00f81104fccc464c535461f8050484f8e01ff8c004f161f80058f82860f158f81108f80064f8110cf80018f81110f80050f8111444fcdd00724fbef8150400de0000",
+   "_addr": "0x7EE3CE00",
+   "_note": "F_LIST (92 B in segment 3, reclaim-space row 6, entered only from the Video Encode handler in segment 3): the leaf 0x7EE9FCDE's three stores, then the frame's {address, bytes, timestamp, number} at entry count % 32 of the list 0x7E4F7200 (uncached), then count + 1; returns 0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA87C8E",
+   "expect": "3170ffff",
+   "new": "5341f9ff",
+   "_addr": "0x7EEA8CAE",
+   "_note": "the Video Encode handler's `call 0x7EE9FCDE,[],0` -> `call F_LIST 0x7EE3CE00,[],0` (the displacement)"
+  }
+ ]
+}

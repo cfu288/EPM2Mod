@@ -57,6 +57,11 @@ MOV_READY, MOV_FN_READY = 2, 0x7E6C48D0
 #: The recorder's frame count and frame limit: the camera ends a recording when the count reaches the limit
 #: (camera recend2 2026-12-13: ended at 1,608 s, count 47,880, limit 47,850, with the byte total at 1.29 x 2^31).
 FRAMES, FRAME_LIMIT = 0xA05B1D7C, 0xA05B1D44
+#: The firmware's frame list (the spec frame-list; uncached view): a magic word, the count of frames added, then
+#: ``FRAME_LIST_ENTRIES`` entries {address, bytes, 90 kHz timestamp, frame number}, frame k of the count at entry
+#: k % ``FRAME_LIST_ENTRIES``. The Video Encode handler adds each frame as it ends; builds without it never write the
+#: magic word there.
+FRAME_LIST, FRAME_LIST_MAGIC, FRAME_LIST_ENTRIES = 0xBE4F7200, 0x54534C46, 32
 #: usb-tools' card-write switch: 0 off, else 1 + the movie writes skipped (the card-write notes, camera-log usb-tools-5).
 WRITE_SWITCH = 0xBF0EB7FC
 
@@ -154,6 +159,43 @@ def read_samples(peek: Peek, first: int) -> dict[int, tuple[int, int]] | None:
         ):  # number 0 is a frame too: the numbers wrap at 65,536
             table[number] = (start, count if done == 1 else 0)
     return table
+
+
+def read_frame_list(
+    peek: Peek, since: int = 0
+) -> tuple[int, dict[int, tuple[int, int]]] | None:
+    """Return the frame list's count and frame number -> (start address, byte count) of its entries, in one peek.
+
+    Only the entries added from the ``since``-th frame on are given (a count ``read_frame_list`` returned before a new
+    recording), and never the oldest one, which the camera may be writing over.
+
+    Args:
+        peek: Camera RAM reader.
+        since: The count before which entries are left out.
+
+    Returns:
+        (count, entries), or None when the firmware keeps no frame list (no magic word).
+
+    Raises:
+        UnavailableError: The link failed.
+
+    Example:
+        >>> read_frame_list(link.peek)
+        (5120, {5089: (2773050640, 48195), ...})
+    """
+    raw = peek(FRAME_LIST, 8 + 16 * FRAME_LIST_ENTRIES)
+    magic, count = struct.unpack_from("<II", raw)
+    if magic != FRAME_LIST_MAGIC:
+        return None
+    entries: dict[int, tuple[int, int]] = {}
+    for k in range(max(since, count - FRAME_LIST_ENTRIES + 1), count):
+        start, size, _, number = struct.unpack_from(
+            "<IIII", raw, 8 + 16 * (k % FRAME_LIST_ENTRIES)
+        )
+        if 0x40000000 <= start < 0x80000000:
+            start += 0x40000000  # the uncached view, as peek reads it
+        entries[number] = (start, size)
+    return count, entries
 
 
 #: The muxer's track objects: class words, then the sample capacity, chunk capacity, sample count and chunk count at
@@ -1005,8 +1047,8 @@ WEBCAM_LABELS = {
     "2027.02.10": "usb-tools-12",
     "2027.02.11": "webcam-7",
     "2027.02.15": "webcam-7-pin-hole-wb",
-    "2027.02.23": "usb-flash-mtp",
-    "2027.02.24": "usb-flash-mtp-b",
+    "2027.02.21": "usb-lcd",
+    "2027.02.22": "usb-lcd-frames",
 }
 #: The firmware a camera needs for the webcam when the installer's own build has none: the pinned webcam build, so the
 #: page never names a candidate that is not camera-tested (a candidate's label is still accepted above).

@@ -12,11 +12,10 @@ Exit status 0: done, 1: a step failed (the reason on stderr).
 """
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
-from epm2mod import camlink, camrecipes, camshell, lutcheck
+from epm2mod import camconnect, camlink, camrecipes, camshell, lutcheck
 from epm2mod.errors import UnavailableError
 from epm2mod.paths import RepoPaths
 
@@ -45,7 +44,7 @@ def main(argv=None, connect=None, cam_of=None):
     a = ap.parse_args(argv)
     if connect is None:
         root = Path(__file__).resolve().parents[1]
-        allow = camshell.AllowList.load(json.loads(RepoPaths(root).cam_allow.read_text()))
+        allow = camconnect.allow_list(RepoPaths(root))
         connect = mac_connect(allow)
     cam_of = cam_of or (lambda link: camrecipes.Cam(link, say=lambda text: print(text, flush=True)))
     try:

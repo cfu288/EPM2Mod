@@ -122,6 +122,19 @@ Verified on macOS with an E-PM2 on 2026-12-07 (Linux has not been tested with ha
 
 ## Using `epm2mod camera`
 
+When Python code needs a camera link, open it with `camconnect.connected`. It loads the allow-list of the data root
+you pass. It closes the link when the block ends, also after an error:
+
+```python
+from pathlib import Path
+
+from epm2mod import camconnect, cammovie
+from epm2mod.paths import RepoPaths
+
+with camconnect.connected(RepoPaths(Path("/path/to/epm2-tools"))) as link:
+    print(cammovie.firmware_label(link.peek))
+```
+
 ### camera run
 
 Validate a script and preview what it sends without opening USB:
@@ -200,18 +213,36 @@ To check the battery before a long run, connect the camera in USB mode MTP and r
 prints the level in % and the raw voltage readings vbat16 and vbat8. The level stays at 100 for most of a charge, so
 the raw readings show the discharge first.
 
-### camera label
+### camera state
 
-To check which build the camera runs, connect it in USB mode MTP and run `uv run epm2mod camera label`. It reads the
-build label from the camera's memory and prints it, like `2027.02.15`, or `none` for Olympus's own firmware. It
-writes nothing to the camera.
+Before a camera task, check which build the camera runs: `uv run epm2mod camera state --expect-build NAME`. It exits
+1 when the camera runs another build, so a task stops before it starts on the wrong firmware. Without the option it
+prints the camera's state and changes nothing:
+
+```text
+usb: mtp
+label: 2027.02.15
+builds: webcam-7-pin-hole-wb
+gui: 0x5100
+battery: 100 %, power source 0x200
+```
+
+The USB mode comes from the bus. In USB mode MTP the command also reads the build label of the firmware from the
+camera's memory, with the builds whose description has it, the screen's GUI state and the battery. In USB mode
+Storage it opens nothing, so the label is not read there.
+
+### camera wait
+
+To wait for the camera after a restart or a replug, run `uv run epm2mod camera wait usb --mode mtp` (or `storage`,
+`any`, or `none` for "has left USB"). It looks at the bus twice a second, opens nothing, and prints the mode it saw.
+It exits 6 after `--timeout` seconds (default 120) with the mode the camera is in.
 
 ### camera usb-mode
 
 To switch the camera's USB Mode from the computer, connect it in USB mode MTP and run
 `uv run epm2mod camera usb-mode storage` (or `mtp`, or `auto`). The camera reads the value back; the new mode takes
 effect at the next plug-in. With `mtp` or `storage` the camera shows no selection screen. To switch now, without
-a replug, use `camera usb-switch`.
+a replug, use `camera usb-switch`. To see the setting without changing it, run `uv run epm2mod camera usb-mode` with no mode.
 
 ### camera usb-switch
 
@@ -328,7 +359,7 @@ Expect `counters.USF` (dust reduction, inferred) and battery readings to change 
 
 ### Check that a flash took
 
-The build label sits at `0x7EBB2FEC` as UTF-16LE (`data/specs/build-label.json`). In USB mode MTP, `epm2mod camera label` prints it. In USB mode Storage, dump and inspect it:
+The build label sits at `0x7EBB2FEC` as UTF-16LE (`data/specs/build-label.json`). In USB mode MTP, `epm2mod camera state` prints it. In USB mode Storage, dump and inspect it:
 
 ```text
 send file cd /
@@ -760,7 +791,7 @@ usage:lens data lens [value]
 > lens confdata lens
 LENS_INFO_CONFDATA
 id            = 0 0 14 10 0 0
-serial_number = ABJG27304
+serial_number = ABCD12345
 firm_version  = 1004
 ```
 
@@ -1237,8 +1268,17 @@ value:1
 
 | Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|---|
+| `sdk api A09 8` | SETTING | none | The stock SDK call that starts the Backlit LCD timer; the camera does not start it while it is connected over USB | Probe the Backlit LCD timer in a USB state: read setting 161 first and write the read value back after the probe, because the call writes 8 into it | the method's name and its result code | the setting's value; a setting can lead to a card file (lab: Debug Log 1, then MENU, wrote EPM2LOG.BIN) | V lab 2026-12-18: in the PC sub-app (GUI 0x6003, PC state 2) `sdk api A09 8` answered CameraCommon::startSaveLcd, 0 / API_SUCCESS and gave the prompt back on webcam-7-pin-hole-wb (Disable IBIS); the level read 1 after 8.0 s, UP and OK each set it to 0 and it read 1 again 8.0 s later (experiments/2026-12-18-usb-backlight/NOTES.md section 4, results/pc-a09.json); whether level 1 is a dim or a dark screen is unknown until a camera run |
 | `sdk api A11 <bit>` | SETTING | `bit` (0 or 1): 0 backlight off, 1 backlight on | The stock SDK switch for the monitor's backlight; the camera keeps the backlight on for a whole USB session | Switch the backlight off at the start of an unattended USB session to save battery, and back on (1) at its end | the method's name and its result code | the setting's value; a setting can lead to a card file (lab: Debug Log 1, then MENU, wrote EPM2LOG.BIN) | V lab 2026-12-13: `sdk api A11 0` and `A11 1`, twice each, answered CameraCommon::ctrlLcdBacklight, 0 / API_SUCCESS and gave the prompt back on webcam-2 (Disable IBIS); the lab has no backlight, so that the light goes off is unknown until a camera run (experiments/2026-12-11-usb-live-view/BACKLIGHT.md) |
 | `sdk api <query>` | READ | `query` (name): one of `sdk_queries` (the table below); `arguments` (decimal, optional): only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none | The SDK test wrappers: each calls one method of the camera's API objects and prints the result | Read state through the camera's API; see the table of queries | the method's name, its result code, the values it returns | none | V lab (NOTES 2) |
+
+`sdk api A09 8`, lab 2026-12-18:
+
+```text
+> sdk api A09 8
+CameraCommon::startSaveLcd, 0
+API_SUCCESS
+```
 
 `sdk api A11 <bit>`, lab 2026-12-13:
 

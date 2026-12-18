@@ -102,7 +102,7 @@ def criterion(env: Env, measure: Measure, script: str, cid: str) -> None:
 
 
 def label(env: Env, measure: Measure) -> None:
-    """The camera runs the build's firmware: the label it reports over MTP (as ``epm2mod camera label`` reads it) is
+    """The camera runs the build's firmware: the label it reports over MTP (as ``epm2mod camera state`` reads it) is
     the build description's."""
     if env.name != "camera":
         pytest.skip(f"{env.name}: the label is read from the camera")

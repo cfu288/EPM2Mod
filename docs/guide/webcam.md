@@ -49,6 +49,16 @@ For OBS, select **Start** in the menu, then add a **Media Source** with **Local 
 
 Open EPM2Mod and select **Remove the webcam** on the first screen. The menu bar icon disappears, and EPM2Mod E-PM2 is removed from your video apps once you quit and reopen each app.
 
+## Remove EPM2Mod from your Mac
+
+To remove EPM2Mod and every file it keeps on your Mac:
+
+1. Open EPM2Mod and select **Remove the webcam** on the first screen. Then close the EPM2Mod tab in your browser.
+2. Move EPM2Mod from Applications to the Trash.
+3. In Finder, choose **Go → Go to Folder**, enter `~/Library/Application Support/EPM2Mod`, and move that folder to the Trash. It holds the files EPM2Mod downloaded and the webcam's reports.
+4. Choose **Go → Go to Folder** again and enter `~/Library/LaunchAgents`. If it holds `org.epm2mod.ptp-agent.plist`, move that file to the Trash too, so the camera helper no longer starts when you log in.
+5. Log out and log back in, so no part of EPM2Mod keeps running.
+
 ## If something is wrong
 
 | The menu says | Do this |

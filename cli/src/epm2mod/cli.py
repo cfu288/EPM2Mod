@@ -855,11 +855,12 @@ COMMANDS: dict[str, Command] = {
         Command(
             "camera usb-mode",
             DEVELOPERS,
-            "Set the camera's USB Mode over USB mode MTP (no admin rights): mtp, storage or auto, read back.",
+            "Set the camera's USB Mode over USB mode MTP (no admin rights): mtp, storage or auto, read back; with "
+            "no mode, read it and change nothing.",
             "the value the camera read back",
             True,
             "",
-            ("epm2mod camera usb-mode storage", "epm2mod camera usb-mode mtp"),
+            ("epm2mod camera usb-mode", "epm2mod camera usb-mode storage"),
             {},
             {
                 6: "no camera in USB mode MTP, no agent, a firmware without usb-tools, or the value did not read back"
@@ -892,23 +893,56 @@ COMMANDS: dict[str, Command] = {
             {6: "no camera in USB mode MTP, no agent, or a firmware without usb-tools"},
         ),
         Command(
-            "camera label",
+            "camera state",
             DEVELOPERS,
-            "Read the build label of the firmware that the camera runs, over USB mode MTP (the label of its "
-            "Firmware screen, as the build description names it). Reads memory only.",
-            "one line: the label, like 2027.02.15, or 'none' for a firmware without one (Olympus's own)",
+            "Show the camera's state: its USB mode, and over USB mode MTP the build label of its firmware (as on "
+            "its Firmware screen) with the builds that have it, its screen and its battery. Reads memory only.",
+            "a line each for usb, label, builds, gui and battery; with --expect-build, whether the camera runs "
+            "that build",
             True,
             "",
-            ("epm2mod camera label",),
+            (
+                "epm2mod camera state",
+                "epm2mod camera state --expect-build webcam-7-pin-hole-wb",
+            ),
+            {
+                "usb": "the USB mode on the bus: mtp, storage, none, or 07b4:XXXX for another product id",
+                "label": "the build label, like 2027.02.15; null in USB mode Storage or for a firmware without one",
+                "builds": "the builds whose description has that label",
+                "gui": "the screen's GUI state, like 0x5100; null in USB mode Storage",
+                "battery": "the battery level in %; null in USB mode Storage",
+                "power_source": "the power source word (0x200: battery); null in USB mode Storage",
+            },
+            {
+                1: "with --expect-build: the camera runs another build, or its label cannot be read (USB mode "
+                "Storage)",
+                3: "--expect-build names no build, or a build without a label",
+                6: "no camera on USB, no agent, or a firmware without usb-tools",
+            },
+        ),
+        Command(
+            "camera wait",
+            DEVELOPERS,
+            "Wait until the camera is on USB in a mode, or has left USB; looks at the bus twice a second and "
+            "opens nothing.",
+            "one line: the USB mode seen",
+            True,
+            "",
+            (
+                "epm2mod camera wait usb --mode mtp",
+                "epm2mod camera wait usb --mode none --timeout 30",
+            ),
             {},
-            {6: "no camera in USB mode MTP, no agent, or a firmware without usb-tools"},
+            {
+                6: "the camera was not in that mode within the timeout; the message names the mode it is in"
+            },
         ),
         Command(
             "camera tether",
             DEVELOPERS,
             "Write each photo the camera takes into a folder on this computer, under its camera file name: shot "
             "with the camera's shutter button, or from this computer with --shoot (USB mode MTP, build "
-            "usb-tools-6).",
+            "usb-tools-6, macOS only).",
             "a line per file written; with --report, the run's report and a PASS or FAIL line per check",
             True,
             "",
@@ -940,8 +974,9 @@ COMMANDS: dict[str, Command] = {
         Command(
             "camera webcam",
             DEVELOPERS,
-            "Use the camera as a 1080p webcam over USB mode MTP (no admin rights): a motion JPEG stream for OBS "
-            "(build usb-tools-6).",
+            "Use the camera as a 1080p webcam over USB mode MTP on macOS (no admin rights): H.264 for the EPM2Mod "
+            "camera extension and a motion JPEG stream for OBS (a build with the webcam's firmware side, usb-tools-9 "
+            "or later).",
             "the stream's address, then a timed line per camera action on stderr",
             True,
             "",
@@ -1442,7 +1477,7 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
     with no hands, and score the JPEGs."""
     import time
 
-    from . import camlink, camrecipes, camshell, lutcheck
+    from . import camconnect, camlink, camrecipes, lutcheck
 
     _, _, model, tables = _lut_inputs(ctx)
     checkout = ctx.checkout()
@@ -1457,7 +1492,7 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
             )
         return _lut_report(args, ctx, jpegs, slots, model, tables)
     raw = checkout.location("lut_test_raw").read_bytes()
-    allow = camshell.AllowList.load(read_json(checkout.cam_allow))
+    allow = camconnect.allow_list(checkout)
 
     def say(text: str) -> None:
         """Print a step on stderr with the time, so that --json stays one object."""
@@ -2209,17 +2244,21 @@ USB_MODES = {"mtp": 4, "storage": 0, "auto": 255}
 
 
 def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod camera usb-mode``: open our session without shooting, write setting 82, read it back."""
-    from . import camrecipes, camshell, macptp
+    """Run ``epm2mod camera usb-mode``: open our session without shooting, write setting 82 and read it back; with no
+    mode, only read it."""
+    from . import camconnect, camprim, camrecipes
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
-    link = macptp.open_mtp(allow)
-    try:
+    with camconnect.connected(ctx.checkout()) as link:
         cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
         camrecipes.open_session(cam)
-        camrecipes.write_setting(cam, 82, USB_MODES[args.mode])
-    finally:
-        link.close()
+        if args.mode is None:
+            value = camprim.get_setting(link, camrecipes.USB_MODE, stored=True)
+        else:
+            camrecipes.write_setting(cam, 82, USB_MODES[args.mode])
+    if args.mode is None:
+        names = {v: k for k, v in USB_MODES.items()}
+        print(f"USB Mode {names.get(value, 'unknown')} ({value})")
+        return 0
     print(
         f"USB Mode {args.mode} ({USB_MODES[args.mode]}): takes effect at the next plug-in; "
         f"epm2mod camera usb-switch switches now, with the cable left in"
@@ -2229,9 +2268,9 @@ def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera usb-switch``: write USB Mode, save it, restart the camera and reconnect."""
-    from . import camlink, camrecipes, camshell
+    from . import camconnect, camlink, camrecipes
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    allow = camconnect.allow_list(ctx.checkout())
     now, link = camlink.connect_any(allow)
     if args.mode == "storage" and now != "storage" and not camlink.storage_shell():
         link.close()
@@ -2262,44 +2301,86 @@ def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam_battery(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera battery``: open our session without shooting and read the battery."""
-    from . import camrecipes, camshell, macptp
+    from . import camconnect, camrecipes
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
-    link = macptp.open_mtp(allow)
-    try:
+    with camconnect.connected(ctx.checkout()) as link:
         cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
         camrecipes.open_session(cam)
         battery = camrecipes.read_battery(cam)
-    finally:
-        link.close()
     print(
         f"level {battery.level} %, vbat16 0x{battery.vbat16:X}, vbat8 0x{battery.vbat8:X}"
     )
     return 0
 
 
-def _cam_label(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod camera label``: print the running firmware's build label, read by peek."""
-    from . import cammovie, camshell, macptp
+def _cam_state(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera state``: the USB mode from the bus, and over MTP the label, the GUI state and the
+    battery, read by peek."""
+    from . import camconnect, cammovie, camprim, camrecipes
+    from .builds import with_label
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
-    link = macptp.open_mtp(allow)
-    try:
-        label = cammovie.firmware_label(link.peek)
-    finally:
-        link.close()
-    print(label or "none")
+    checkout = ctx.checkout()
+    want = None
+    if args.expect_build:
+        want = checkout.build(args.expect_build).label
+        if want is None:
+            raise NotFoundError(f"the build {args.expect_build} has no label")
+    usb = camconnect.usb_mode()
+    label = gui = level = source = None
+    if usb == "mtp":
+        with camconnect.connected(checkout) as link:
+            label = cammovie.firmware_label(link.peek)
+            gui = camprim.gui_state(link)
+            power = camrecipes.read_power(camrecipes.Cam(link))
+            level, source = power.level, power.source
+    elif usb == "none":
+        raise UnavailableError("no camera on USB: plug it in and switch it on")
+    builds = with_label(checkout, label) if label else []
+    if args.json:
+        _document(
+            args.command_name,
+            True,
+            usb=usb,
+            label=label,
+            builds=builds,
+            gui=None if gui is None else f"0x{gui:04X}",
+            battery=level,
+            power_source=None if source is None else f"0x{source:X}",
+        )
+    else:
+        unread = "not read in USB mode Storage" if usb == "storage" else "none"
+        print(f"usb: {usb}")
+        print(f"label: {label or unread}")
+        print(f"builds: {', '.join(builds) or 'none'}")
+        print(f"gui: {unread if gui is None else f'0x{gui:04X}'}")
+        print(
+            f"battery: {unread if level is None else f'{level} %, power source 0x{source:X}'}"
+        )
+    if want is not None and label != want:
+        print(
+            f"not {args.expect_build}: the camera runs label {label or 'unknown'}, not {want}",
+            file=sys.stderr,
+        )
+        return DIFFERS
+    return 0
+
+
+def _cam_wait(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera wait usb``: wait until the bus shows the camera in a USB mode, or without it."""
+    from . import camconnect
+
+    print(camconnect.wait_usb(args.mode, args.timeout))
     return 0
 
 
 def _cam_tether(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera tether``."""
-    from . import camshell, camtether, macptp, testplan
+    from . import camconnect, camtether, testplan
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    checkout = ctx.checkout()
     settings = camtether.command_settings(args.raw_jpeg, args.debug_log)
     report = camtether.run(
-        lambda: macptp.open_mtp(allow),
+        lambda: camconnect.open_link(checkout)[1],
         Path(args.folder).expanduser(),
         shoot=args.shoot,
         count=args.count,
@@ -2334,9 +2415,9 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera webcam`` until Ctrl-C, SIGTERM, SIGHUP, ``--stop-file`` or ``--seconds``."""
     import threading
 
-    from . import camlink, cammovie, camshell, camwebcam, macptp, testplan
+    from . import camconnect, camlink, cammovie, camwebcam, macptp, testplan
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    checkout = ctx.checkout()
     decoder = camwebcam.Decoder(args.width)
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
@@ -2366,7 +2447,7 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
 
     def open_link() -> camlink.Transport:
         """The camera over MTP; its USB product id goes into the report."""
-        link = macptp.open_mtp(allow)
+        _, link = camconnect.open_link(checkout)
         report.product = link.product
         return link
 
@@ -2471,9 +2552,9 @@ def _cam_commands(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera run``, ``camera snapshot`` or ``camera diff`` (developers)."""
-    from . import camshell
+    from . import camconnect, camshell
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    allow = camconnect.allow_list(ctx.checkout())
     if args.action == "diff":
         snapshots = [read_json(Path(args.a)), read_json(Path(args.b))]
         for path, doc in zip((args.a, args.b), snapshots):
@@ -2807,7 +2888,8 @@ HANDLERS: dict[str, Handler] = {
     "camera usb-mode": _cam_usb_mode,
     "camera usb-switch": _cam_usb_switch,
     "camera battery": _cam_battery,
-    "camera label": _cam_label,
+    "camera state": _cam_state,
+    "camera wait": _cam_wait,
     "camera webcam": _cam_webcam,
     "camera commands": _cam_commands,
     "script check": _script,
@@ -3310,9 +3392,34 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
     elif command == "camera usb-mode":
         parser.add_argument(
             "mode",
+            nargs="?",
             choices=tuple(USB_MODES),
             help="mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: "
-            "the camera asks",
+            "the camera asks; none: read the setting only",
+        )
+    elif command == "camera state":
+        parser.add_argument(
+            "--expect-build",
+            metavar="NAME",
+            help="exit 1 unless the camera runs the build NAME (its label is the description's)",
+        )
+        _add_json(parser)
+    elif command == "camera wait":
+        parser.add_argument(
+            "event", choices=("usb",), help="usb: the camera on the USB bus"
+        )
+        parser.add_argument(
+            "--mode",
+            choices=("mtp", "storage", "any", "none"),
+            default="any",
+            help="the USB mode to wait for; none: until the camera has left USB",
+        )
+        parser.add_argument(
+            "--timeout",
+            metavar="SECONDS",
+            type=float,
+            default=120.0,
+            help="the longest wait",
         )
     elif command == "camera usb-switch":
         parser.add_argument(

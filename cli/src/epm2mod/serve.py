@@ -296,11 +296,9 @@ class App:
         Raises:
             StartError: no camera, not macOS, or no helper.
         """
-        from . import camshell, macptp
-        from .fileio import read_json
+        from . import camconnect
 
-        allow = read_json(self.paths.cam_allow)
-        return macptp.open_mtp(camshell.AllowList.load(allow))
+        return camconnect.open_link(self.paths)[1]
 
     @staticmethod
     def _on_usb() -> bool:
@@ -324,14 +322,9 @@ class App:
         return {**webcam.state(), "camera": usb}
 
     def tether_state(self) -> dict[str, Any]:
-        """The tether run's state, or idle with no folder; ``available`` is False where tethering is not offered."""
+        """The tether run's state, or idle with no folder; ``supported`` is False where tethering is not offered."""
         if self.tether is None:
-            state: dict[str, Any] = {
-                "available": TETHER_AVAILABLE,
-                "status": "idle",
-                "folder": "",
-                "only": "both",
-            }
+            state: dict[str, Any] = {"status": "idle", "folder": "", "only": "both"}
         else:
             state = self.tether.state()
         supported = self.tether_supported()
@@ -897,9 +890,8 @@ def make_webcam(
     The camera's allow-list is read at each start (``paths.cam_allow``, which a release's manifest names), and the
     video decoder comes from ``webcam_decoder``.
     """
-    from . import camshell, macptp
+    from . import camconnect, macptp
     from .camlink import StartError
-    from .fileio import read_json
 
     if sys.platform != "darwin":
         return None  # this round the webcam is built and tested for macOS only (owner, 2026-12-13)
@@ -922,7 +914,7 @@ def make_webcam(
 
     def open_link() -> Any:
         """The camera over MTP with the shipped allow-list."""
-        return macptp.open_mtp(camshell.AllowList.load(read_json(paths.cam_allow)))
+        return camconnect.open_link(paths)[1]
 
     def said(line: str) -> None:
         """A camera step, in the session's report and the server's log: what was set, and what was restored."""
@@ -964,33 +956,45 @@ def webcam_firmware(build: BuildDescription) -> cammovie.Firmware:
 
 #: PyAV for the webcam's decoder, pinned with the sha256 of each wheel (a release installs it on the first start).
 PYAV_REQUIREMENTS = Path(__file__).with_name("webcam-requirements.txt")
+#: The file in the PyAV folder that holds the sha256 of the ``PYAV_REQUIREMENTS`` it was installed from.
+PYAV_STAMP = "requirements.sha256"
 
 
 def webcam_decoder(width: int) -> camwebcam.Decoder:
-    """``camwebcam.Decoder(width)``; in a release folder without PyAV, install it first (once, into the folder).
+    """``camwebcam.Decoder(width)``; in a release folder, install PyAV first when it is missing or was installed from
+    another ``PYAV_REQUIREMENTS`` (an app update that changed the pin).
 
     A release's start script names its uv (``EPM2MOD_UV``) and the folder for PyAV (``EPM2MOD_PYAV``); uv installs
-    only the wheels whose sha256 ``PYAV_REQUIREMENTS`` lists.
+    only the wheels whose sha256 ``PYAV_REQUIREMENTS`` lists, and the folder keeps that file's sha256 in
+    ``PYAV_STAMP``.
 
     Raises:
         StartError: PyAV is missing and could not be installed.
     """
+    import hashlib
     import importlib
     import os
+    import shutil
 
     from .camlink import StartError
 
     folder = os.environ.get("EPM2MOD_PYAV")
+    uv = os.environ.get("EPM2MOD_UV")
     if folder and folder not in sys.path:
         sys.path.insert(0, folder)
-    try:
-        importlib.import_module("av")
-    except ImportError:
-        uv = os.environ.get("EPM2MOD_UV")
-        if not (uv and folder):
+    if not (uv and folder):
+        try:
+            importlib.import_module("av")
+        except ImportError:
             raise StartError(
                 "PyAV is not installed: run `uv sync --extra webcam`"
             ) from None
+        return camwebcam.Decoder(width)
+    want = hashlib.sha256(PYAV_REQUIREMENTS.read_bytes()).hexdigest()
+    stamp = Path(folder) / PYAV_STAMP
+    if not stamp.is_file() or stamp.read_text().strip() != want:
+        # the wheels of another pin go first, so no file of the old version is left beside the new one
+        shutil.rmtree(folder, ignore_errors=True)
         done = subprocess.run(
             [
                 uv,
@@ -1014,6 +1018,7 @@ def webcam_decoder(width: int) -> camwebcam.Decoder:
                 "the webcam's video decoder (PyAV, about 30 MB) did not download: check the internet connection, "
                 "then start again"
             )
+        stamp.write_text(want)
     return camwebcam.Decoder(width)
 
 

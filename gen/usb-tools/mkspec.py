@@ -1,5 +1,5 @@
-"""Write data/specs/usb-tools-8.json, its log dictionary and data/builds/usb-tools-8.json: the PTP operations 0x9484
-peek, 0x9487 live, 0x9488 gather and 0x9489 objsync for USB live view and tethering, and the switch that keeps a live view recording off the card
+"""Write data/specs/usb-tools-12.json, its log dictionary and data/builds/usb-tools-12.json: the PTP operations 0x9484
+peek, 0x9487 live, 0x948A nolimit and 0x9489 objsync for USB live view and tethering, and the switch that keeps a live view recording off the card
 (experiments/2026-12-11-usb-live-view/PLAN.md, NOTES.md, ENCODER-NO-CARD.md).
 
     uv run python gen/usb-tools/mkspec.py WORKDIR
@@ -10,7 +10,7 @@ normal start (never on the update path), and its builders run only when a USB co
 at power-on. The kernel's word 0x7F0EB484 at 0x7E44B720 is the start of overlay B's constructor table, which the
 walker 0x7E44B6B0 reads with a count of 0 (case 5, `mov 0,d2`), so it reads none of the tail. Two hook sites replace
 the first 7 bytes of one registration each in builder A (Storage) and builder B (MTP) with a call to REG_A or REG_B,
-which register 0x9484, 0x9487 and 0x9488, set the registers those bytes set, and return to the stock registration. The Debug Log writes usb_tools_reg at each op list build,
+which register 0x9484, 0x9487, 0x948A and 0x9489, set the registers those bytes set, and return to the stock registration. The Debug Log writes usb_tools_reg at each op list build,
 usb_peek_refused at each refused peek, usb_live_start at each live and usb_nolimit at each nolimit.
 
 Card writes off (usb-tools-3): live with 0x100 in its parameter sets a word in the tail, `writes_off`. A third hook
@@ -217,7 +217,7 @@ def main():
     used = len(code)
     code += b"\xff" * (VARS - LO - used) + section(".vars")
     assert LO + len(code) == END
-    o.add(LO, code, "REG_A, REG_B, peek (0x9484), live (0x9487), nolimit (0x948A, modes 0-2), close and tpcoff: %d B in overlay B's 0xFF "
+    o.add(LO, code, "REG_A, REG_B, peek (0x9484), live (0x9487), nolimit (0x948A, mode 0), close and tpcoff: %d B in overlay B's 0xFF "
           "tail (0x7F0EB484-0x7F0EB800; the constructor table word 0x7F0EB484 is read with a count of 0), %d B left; "
           "the words saved_a1 and writes_off at 0x%08X" % (used, VARS - LO - used, VARS))
     stock, _ = image([])
@@ -232,9 +232,9 @@ def main():
     assert o.get(SEG2B, SEG2B_END - SEG2B) == b"\xff" * (SEG2B_END - SEG2B), "the tail area is in use"
     o.add(SEG2B, seg2b, "objsync's descriptor copy (copy12): %d B in segment 2's 0xFF tail" % len(seg2b))
     for site, old, sect, what in ((SITE_A, OLD_A, ".hooka", "builder A (Storage): `mov 0x9117,d0; clr d1` -> "
-                                   "`call REG_A,[d2,d3,a2,a3],20`, which registers 0x9484, 0x9487, 0x9488 and 0x9489 and sets d0 and d1 as before"),
+                                   "`call REG_A,[d2,d3,a2,a3],20`, which registers 0x9484, 0x9487, 0x948A and 0x9489 and sets d0 and d1 as before"),
                                   (SITE_B, OLD_B, ".hookb", "builder B (MTP): `mov 0x1001,d0; mov 1,d1; mov 1,a1` -> "
-                                   "`call REG_B,[d2,d3,a2,a3],20`, which registers 0x9484, 0x9487, 0x9488 and 0x9489 and sets d0, d1, a1 as before")):
+                                   "`call REG_B,[d2,d3,a2,a3],20`, which registers 0x9484, 0x9487, 0x948A and 0x9489 and sets d0, d1, a1 as before")):
         hook = section(sect)
         assert len(hook) == len(old) // 2 and hook[0] == 0xDD, hook.hex()
         assert struct.unpack("<i", hook[1:5])[0] + site == syms["REG_A" if sect == ".hooka" else "REG_B"]
@@ -299,18 +299,22 @@ def main():
          "status 50 with that parameter and answers 0x2001, or 0x2019 when there is no PC object; 0x948A nolimit with mode 0, while the card "
          "writes are off and a session is open, sets the recorder's frame limit (0x605B1D44) to 7,158,278 so a live view "
          "recording does not end at its stock limit, or answers 0x2019 and stores nothing; under the same guard, the muxer's video and audio "
-         "add-sample (segment 3, 0x7EEAE2D8, 0x7EEB117D) call gates in segment 2 that set a full sample table's counts to 0 "
+         "add-sample (segment 3, 0x7EEAE2D8, 0x7EEB117D) call gates in segment 1 (0x%08X) that set a full sample table's counts to 0 "
          "so the RAM tables never end the recording; 0x9489 objsync, while live holds our session, adds each "
          "object of the card that the MTP object list does not hold under a new handle and sends ObjectAdded for it, or "
          "answers 0x2019 or 0x2002. live with 0x100 in its parameter (257, 258) also switches "
          "the movie writer's card writes off until CloseSession, a new USB connection or power-off; the writer "
          "(segment 1, 0x7E6D70C2) then writes nothing while a session is open. All need an open "
          "session and are registered in builder A (Storage) and builder B (MTP) just before a stock registration. "
-         "%d B of code in overlay B's 0xFF tail (from 0x%08X) and objsync in segment 2; five hook sites; the Debug Log writes "
+         "%d B of code in overlay B's 0xFF tail (from 0x%08X) and objsync in segment 2; seven hook sites (two in builders A and "
+         "B, CloseSession, TPC_OFF and the ADJ gate in overlay B; the video and audio add-sample in segment 3), one edit of the "
+         "PC sub-app's state table (segment 3, 0x%08X) and the movie writer rewritten in place (segment 1, 0x%08X); the Debug Log writes "
          "usb_tools_reg, usb_peek_refused, usb_live_start, usb_nolimit, usb_table_wrap, usb_session_close and usb_objsync (%d-%d); the build id %s of "
          "data/logdict/events-%s.json in the log's block header. Developer tool: peek reads any RAM. Needs the specs "
-         "of data/builds/%s.json before it." % (NOTES, used, LO, EVENTS[0]["id"], max(e["id"] for e in EVENTS), bid.hex(),
-                                                 bid.hex(), BASE_BUILD), o.ops, _build_id=bid.hex())
+         "of data/builds/%s.json before it." % (NOTES, SEG2C, used, LO, STATE_6005 + 4, SITE_W, EVENTS[0]["id"], max(e["id"] for e in EVENTS), bid.hex(),
+                                                 bid.hex(), BASE_BUILD), o.ops, _build_id=bid.hex(),
+         _ram="live_on, saved_a1 and writes_off at 0x%08X-0x%08X (overlay B's tail); objsync's scan in the upper half of "
+         "OpenSession's node pool from 0xBDDD6000 + 10,001 x 48 and its descriptor copy after it" % (VARS, END))
 
     desc = dict(desc)
     desc["what"] = desc["what"].replace(BASE_BUILD, BUILD).replace(desc["label"], LABEL)

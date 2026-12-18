@@ -79,6 +79,8 @@ uv run python gen/myset/mkspec_label.py "$work/myset-label"
 # cursor place, marks the Myset that is on, and a touch on a row picks it from any cursor place; it writes its log
 # dictionary and data/builds/myset-panel-14.json
 uv run python gen/myset/mkspec_list.py "$work/myset-list"
+# then pin-hole-wb: myset-panel-14 with card-looks-11 (Pin Hole without its white balance) in place of card-looks-10
+uv run python gen/stock-films/pin_hole_wb.py myset-panel-14 pin-hole-wb 2027.02.14
 # then the USB live view tools (usb-tools-12) on data/builds/myset-panel-14.json: the PTP operations 0x9484 peek, 0x9487 live and 0x948A
 # nolimit in overlay B's 0xFF tail, the card-write switch and 0x9489 objsync in segment 2, the muxer gates in a string pool of
 # segment 1; it writes usb-tools-12, its log dictionary and its build (usb-tools-10 and -11 stay as committed: webcam-3, -5, -6)
@@ -90,8 +92,16 @@ uv run python gen/card-runner/mkspec_end.py "$work/runner-end-4" card-runner-end
 uv run python gen/card-runner/mkspec_end.py "$work/runner-end-5" card-runner-end-4 usb-tools-10 webcam-5 2027.02.07
 # then webcam-6: the same end on usb-tools-11 (the muxer gates out of the `sdk api` handler p32)
 uv run python gen/card-runner/mkspec_end.py "$work/runner-end-6" card-runner-end-5 usb-tools-11 webcam-6 2027.02.09
-# then webcam-7: the same end on usb-tools-12 (wrapfull leaves a table of capacity 0 alone), the build to pin
+# then webcam-7: the same end on usb-tools-12 (wrapfull leaves a table of capacity 0 alone)
 uv run python gen/card-runner/mkspec_end.py "$work/runner-end-7" card-runner-end-6 usb-tools-12 webcam-7 2027.02.11
+# then the pinned build webcam-7-pin-hole-wb: webcam-7 with card-looks-11 in place of card-looks-10
+uv run python gen/stock-films/pin_hole_wb.py webcam-7 webcam-7-pin-hole-wb 2027.02.15
+# then usb-lcd on webcam-7-pin-hole-wb: the Backlit LCD timer runs while the camera is connected over USB in MTP with no
+# session of ours; it writes usb-lcd, its log dictionary and data/builds/usb-lcd.json
+uv run python gen/usb-lcd/mkspec.py "$work/usb-lcd"
+# then the frame list on usb-lcd: the Video Encode handler adds each finished frame to a list in RAM, so the webcam reader
+# cuts every frame at its exact size; it writes frame-list and data/builds/usb-lcd-frames.json
+uv run python gen/frame-list/mkspec.py "$work/frame-list"
 # then usb-flash-mtp on the pinned build webcam-7-pin-hole-wb: builder B (MTP) registers the stock firmware-update ops
 # to a wrapper in segment 3; it writes its log dictionary and the builds usb-flash-mtp and usb-flash-mtp-b (label only)
 uv run python gen/usb-flash-mtp/mkspec.py "$work/usb-flash-mtp"

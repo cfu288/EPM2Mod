@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from . import camscript, camshell
+from . import camconnect, camscript, camshell
 from .builds import NO_STABILIZER, BuildDescription
 from .camscript import Format, SourceError, Test
 from .errors import BuildError, Epm2ModError, UnavailableError
@@ -184,7 +184,7 @@ def open_lab(
         seed=stamp_seed(paths, description, no_stabilizer),
         form=Format.load(tables),
         settings=tables["lab"],
-        guard=camshell.AllowList.load(read_json(paths.cam_allow)),
+        guard=camconnect.allow_list(paths),
         deny=deny_prefixes(read_json(paths.location("script_deny"))),
         screens=read_json(paths.location("script_screens")),
         event_ids={e["name"]: e["id"] for e in events["events"]},

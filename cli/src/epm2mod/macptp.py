@@ -304,28 +304,38 @@ NO_CAMERA = "no Olympus camera in USB mode MTP"
 def camera_on_usb(product: int = camshell.MTP_PID) -> bool:
     """Return True when macOS lists an E-PM2 with USB ``product`` on the bus (``ioreg``): 0x012F (303) is MTP,
     0x012E (302) Storage."""
+    return any(
+        device.get("idProduct") == product and device.get("USB Product Name") == "E-PM2"
+        for device in _olympus_devices()
+    )
+
+
+def usb_products() -> list[int]:
+    """Return the USB product id of each Olympus device (vendor 0x07B4) that macOS lists on the bus (``ioreg``)."""
+    return [int(device.get("idProduct", 0)) for device in _olympus_devices()]
+
+
+def _olympus_devices() -> list[dict[str, Any]]:
+    """Return the ``ioreg`` entry of each USB device with the Olympus vendor id (0x07B4); none when it fails."""
     listing = subprocess.run(["ioreg", "-a", "-p", "IOUSB", "-l"], capture_output=True)
     if listing.returncode or not listing.stdout:
-        return False
+        return []
     try:
         root = plistlib.loads(listing.stdout)
     except plistlib.InvalidFileException:
-        return False
+        return []
     devices = (
         [root]
         if isinstance(root, dict)
         else list(root) if isinstance(root, list) else []
     )
+    found = []
     while devices:
         device = devices.pop()
-        if (
-            device.get("idVendor") == camshell.VID
-            and device.get("idProduct") == product
-            and device.get("USB Product Name") == "E-PM2"
-        ):
-            return True
+        if device.get("idVendor") == camshell.VID:
+            found.append(device)
         devices.extend(device.get("IORegistryEntryChildren", []))
-    return False
+    return found
 
 
 def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:
@@ -423,8 +433,7 @@ def _open_mtp(allow: camshell.AllowList, sock: Path) -> PtpTransport:
     """
     if sys.platform != "darwin":
         raise StartError(
-            "the MTP link runs on macOS (ImageCaptureCore); on this computer choose Storage on the camera's USB "
-            "screen"
+            "this command runs on macOS only: it needs the ImageCaptureCore link to the camera in USB mode MTP"
         )
     link = None
     if sock.exists():

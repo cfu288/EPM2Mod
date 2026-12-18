@@ -47,6 +47,7 @@ from .cammovie import (
     WrongFirmware,
     check_firmware,
     find_samples,
+    read_frame_list,
     read_samples,
 )
 from .errors import UnavailableError
@@ -114,8 +115,6 @@ RESTART_GIVE_UP = 8.0
 #: W13: the longest picture pause for a photo during the stream (s). From the full press to live view is 2.88 s of
 #: camera time (T3 2026-12-13: 4.08 s and 4.23 s in all); the webcam design note, section 9.
 PHOTO_PAUSE_MAX = 5.0
-#: The built-in viewer's read timeout (s): longer than a session's start, 6.07 s on the camera (2026-12-13).
-READ_TIMEOUT = 30.0
 #: No frame for this long: ask the recorder whether the camera ended the recording (a shutter press does).
 STALL = 0.5
 #: A stream with no new frame for this long (s) is paused on the page: a photo or a restart.
@@ -230,7 +229,10 @@ class FrameReader:
     and the next frame starts one byte after the frame ends: a frame ends one byte before the first delimiter after
     its start. Where the encoder wrapped to the start of its ring, no delimiter follows the frame: it ends where the
     bytes stop differing from what the reader read there before (``ram``); its final byte count, where an earlier
-    poll saw it (``counts``), settles the last byte. A frame that
+    poll saw it (``counts``), settles the last byte. A firmware that keeps a frame list (``read_frame_list``) gives
+    each finished frame's start and exact size: the reader gives each listed frame out at the first poll that lists
+    it, and cuts by the bytes only a frame the list no longer holds (``unlisted``, after a stall of the reader). A
+    frame that
     no longer starts with a delimiter was overwritten before it was read: it counts in ``missed``. A new recording
     numbers its frames from 1 again, while the samples it has not reached yet still hold the old recording's frames
     (camera, runseg): call ``new_recording`` before the recording starts again, and the reader leaves those out.
@@ -246,6 +248,10 @@ class FrameReader:
     #: The bytes of the ring the reader keeps a copy of, centred on the first frame it reads (the camera's ring is
     #: about 2.8 MB, camera task 036).
     RAM = 0x800000
+
+    #: Polls without the frame list's magic word before the reader stops looking for it (about 10 s at 30 polls a
+    #: second): a build without the list costs one more peek a poll only that long.
+    LIST_TRIES = 300
 
     def __init__(
         self,
@@ -264,14 +270,16 @@ class FrameReader:
         self.sure = False
         #: The ring's start, where the frame after a wrap starts; the first wrap shows it.
         self.base: int | None = None
-        #: How each frame's end was found: next (the next frame's delimiter), wrap (the copy of the ring), count (the
-        #: sample's final count), long (none of them: the frame keeps the bytes after it); stale (polls that
-        #: waited because a sample still held an address given out before); dropped (a frame of the first
-        #: poll's backlog with no end to find: the stream starts after it). At a wrap where the copy cannot settle
-        #: the last byte: awaited (cuts at the count an earlier poll saw, ``counts``) and fallback (cuts at the copy's
-        #: end, no count seen).
+        #: How each frame's end was found: listed (the firmware's frame list), next (the next frame's delimiter),
+        #: wrap (the copy of the ring), count (the sample's final count), long (none of them: the frame keeps the
+        #: bytes after it); stale (polls that waited because a sample still held an address given out before);
+        #: dropped (a frame of the first poll's backlog with no end to find: the stream starts after it). At a wrap
+        #: where the copy cannot settle the last byte: awaited (cuts at the count an earlier poll saw, ``counts``)
+        #: and fallback (cuts at the copy's end, no count seen). With a frame list: unlisted (a frame it did not
+        #: hold at its start, cut by the bytes instead).
         self.cuts = dict.fromkeys(
             (
+                "listed",
                 "next",
                 "wrap",
                 "count",
@@ -280,8 +288,17 @@ class FrameReader:
                 "dropped",
                 "awaited",
                 "fallback",
+                "unlisted",
             ),
             0,
+        )
+        #: The frame list's entries at the last poll, numbered as ``table`` (frame -> start, bytes); True once the
+        #: firmware showed a list; the polls that looked for it; the count from which its entries are this
+        #: recording's.
+        self.listed: dict[int, tuple[int, int]] = {}
+        self.has_list, self.list_polls, self.list_since = False, 0, 0
+        self.list_first: int | None = (
+            None  # the count at the first read, until it moves
         )
         #: The frames read before the reader saw the ring's first wrap: they go out with the frames after it, or not
         #: at all when nothing shows where that wrap's frame ends (its bytes after it were never read).
@@ -315,6 +332,8 @@ class FrameReader:
         table = read_samples(self.peek, self.first) or {}
         self.stale = {(n, v[0]) for n, v in table.items()}
         self.last, self.next, self.sure = 0, None, False
+        found = read_frame_list(self.peek)
+        self.list_since = found[0] if found else 0
         self.counts = {}
         if self.held or self.given:
             # a restart or a photo during the session: its frames go out at once, the ended recording's held ones not
@@ -331,16 +350,30 @@ class FrameReader:
             raise UnavailableError("the encoder's samples moved")
         seen = self.clock()
         table = {n: v for n, v in table.items() if (n, v[0]) not in self.stale}
+        listed = self._frame_list(table)
         if self.last:
             # the encoder numbers frames modulo 65,536 (camera long3 2026-12-13: 65,533 then 12): count on from last
             table = {self._unwrap(n): v for n, v in table.items()}
+            listed = {self._unwrap(n): v for n, v in listed.items()}
+        self.listed = listed
         if not table:
             return []
-        if self.last > VIDEO_SAMPLES and min(table) < self.last - VIDEO_SAMPLES:
-            # a recording that ``new_recording`` was not told of: follow the new numbers only
+        # numbers that fell far behind the last frame given out: a recording that ``new_recording`` was not told
+        # of. The list shows it, the samples may only lag: a sample can still show the frame 60 before, and with the
+        # list the reader runs ahead of the samples (soak 047b: 15 false restarts sent 503 frames twice)
+        shown = listed if self.has_list else table
+        if (
+            self.last > VIDEO_SAMPLES
+            and shown
+            and min(shown) < self.last - VIDEO_SAMPLES
+        ):
             table = {n: v for n, v in table.items() if n < self.last - VIDEO_SAMPLES}
+            listed = {n: v for n, v in listed.items() if n < self.last - VIDEO_SAMPLES}
+            self.listed = listed
             self.last, self.next, self.sure = 0, None, False
             self.counts = {}
+            if not table:
+                return []  # the new recording's samples show at a later poll
         newest = max(table)
         self.counts.update((n, v) for n, v in table.items() if v[1])
         if not self.last:
@@ -354,18 +387,35 @@ class FrameReader:
         # the bytes read in this poll from address ``at``, of which the first ``keep`` are kept (``_keep``)
         at, data, keep = 0, b"", 0
         n = self.last + 1
-        while n < newest and n in table and n + 1 in table:
-            sure, start = self.sure, self._start(table, n)
+        # a listed frame is complete with its start and size known: it needs neither its next frame nor its sample,
+        # whose address lags through the CPU cache (soak 047: a poll later, more at a wrap)
+        while n in listed or (n < newest and n in table and n + 1 in table):
+            entry = listed.get(n)
+            sure, start = self.sure, entry[0] if entry else self._start(table, n)
             if start is None:
                 # its sample still holds the address of the frame 60 before: read it at a later poll
                 self.cuts["stale"] += 1
                 break
-            if not at <= start < at + len(data) - len(AUD):
+            need = entry[1] if entry else len(AUD) + 1
+            if not at <= start <= at + len(data) - need:
                 self._keep(at, data[:keep])
                 at, keep = start, 0
-                data = self._read(start, self._ahead(table, n, start, newest))
+                data = self._read(
+                    start,
+                    (
+                        self._run(listed, n)
+                        if entry
+                        else self._ahead(table, n, start, newest)
+                    ),
+                )
             dropped = self.cuts["dropped"]
-            unit, after, used = self._cut(data[start - at :], start, table, n)
+            unit: bytes | None
+            if entry:
+                unit, after, used = self._listed(data[start - at :], listed, n)
+            else:
+                if self.has_list:
+                    self.cuts["unlisted"] += 1
+                unit, after, used = self._cut(data[start - at :], start, table, n)
             if unit is None:
                 self._keep(at, data[:keep])
                 at, data, keep = start, self._read(start, self._cap()), 0
@@ -374,7 +424,12 @@ class FrameReader:
                     # their stream would break at this frame: start after it
                     frames.clear()
                     self.held.clear()
-            if not sure and unit and (after is None or after[0] != table[n + 1][0]):
+            if (
+                not sure
+                and not entry
+                and unit
+                and (after is None or after[0] != table[n + 1][0])
+            ):
                 # a start no delimiter showed needs its end where the next sample says: else it may be another frame
                 if self.given:
                     self.cuts["stale"] += 1
@@ -399,7 +454,10 @@ class FrameReader:
             self.stale = set()  # the encoder has used every sample since
         self.held += frames
         self.holding = (
-            self.holding and self.base is None and len(self.held) <= 2 * VIDEO_SAMPLES
+            self.holding
+            and not self.has_list  # the list ends every frame: no wrap to wait for
+            and self.base is None
+            and len(self.held) <= 2 * VIDEO_SAMPLES
         )
         if self.holding:
             return (
@@ -431,6 +489,27 @@ class FrameReader:
         ):
             end, n = table[n + 1][0], n + 1
         return end - start + len(AUD) if end > start else self._cap()
+
+    @staticmethod
+    def _run(listed: dict[int, tuple[int, int]], n: int) -> int:
+        """How much to read from listed frame ``n``'s start: through each listed frame that follows it in the ring."""
+        start, end = listed[n][0], sum(listed[n])
+        while n + 1 in listed and listed[n + 1][0] == end + 1:
+            n += 1
+            end = sum(listed[n])
+        return end - start
+
+    def _listed(
+        self, data: bytes, listed: dict[int, tuple[int, int]], n: int
+    ) -> tuple[bytes, tuple[int, bool] | None, int]:
+        """Listed frame ``n`` from ``data`` (the bytes from its start), as ``_cut`` returns it: the next frame's start
+        where the list holds it."""
+        size = listed[n][1]
+        if not data.startswith(AUD):
+            return b"", None, 0  # overwritten before it was read
+        self.cuts["listed"] += 1
+        after = listed.get(n + 1)
+        return data[:size], (after[0], True) if after else None, size
 
     def _cap(self) -> int:
         """The most bytes a frame read without a known end takes: twice the largest recent frame."""
@@ -499,8 +578,8 @@ class FrameReader:
 
     def _probe(self, n: int, how: str, start: int, data: bytes, end: int) -> None:
         """Record frame ``n``, cut at ``end`` bytes from ``start`` before a wrap, for the wrap probe: no peek here."""
-        if len(self.wraps) >= self.WRAPS_KEPT:
-            return
+        if self.has_list or len(self.wraps) >= self.WRAPS_KEPT:
+            return  # the list gives every size: nothing to diagnose at a wrap
         at, o = start + end, start + end - self.low
         inside = self.ram and 0 <= o and o + self.PROBE <= self.RAM
         self.wraps.append(
@@ -534,6 +613,35 @@ class FrameReader:
                 table = read_samples(self.peek, self.first) or {}
                 # the frame's final byte count, if its sample shows it by now
                 record["count"] = table.get(record["number"] % FRAME_WRAP, (0, 0))[1]
+
+    def _frame_list(
+        self, table: dict[int, tuple[int, int]]
+    ) -> dict[int, tuple[int, int]]:
+        """The frame list's entries of this recording (``read_frame_list``); {} for a firmware without it.
+
+        Raises:
+            UnavailableError: The link failed.
+        """
+        if not self.has_list and self.list_polls >= self.LIST_TRIES:
+            return {}
+        self.list_polls += 1
+        found = read_frame_list(self.peek, self.list_since)
+        if found is None:
+            return {}
+        if not self.has_list:
+            # RAM keeps a list across power-off, also under a build without one: a list counts once a sample shows its
+            # newest frame at the same start, or once its count moves
+            entries = found[1]
+            newest = max(entries) if entries else None
+            shown = (
+                newest is not None
+                and table.get(newest, (None, 0))[0] == entries[newest][0]
+            )
+            if not shown and self.list_first in (None, found[0]):
+                self.list_first = found[0]
+                return {}
+            self.has_list = True
+        return found[1]
 
     def _learn_base(
         self, table: dict[int, tuple[int, int]], n: int, start: int
@@ -774,6 +882,9 @@ class Report:
     height: int = 0
     #: One row per frame given to the clients: encoder number, first seen, given out.
     frames: list[tuple[int, float, float]] = field(default_factory=list)
+    #: Keep only about the newest this many rows of ``frames`` (None: all, for ``--report``); the app's server keeps
+    #: enough for its rate and the minute samples (``state``, ``sample``).
+    keep_frames: int | None = None
     missed: int = 0
     #: How the reader found each frame's end (``FrameReader.cuts``).
     cuts: dict[str, int] = field(default_factory=dict)
@@ -802,7 +913,9 @@ class Report:
     def reset(self) -> None:
         """Start a fresh report while keeping the clients still reading the stream."""
         with _CLIENTS:
-            vars(self).update(vars(Report(active=self.active)))
+            vars(self).update(
+                vars(Report(active=self.active, keep_frames=self.keep_frames))
+            )
 
     def snapshot(self) -> dict[str, Any]:
         """Copy the client maps while stream handlers cannot change them."""
@@ -1175,6 +1288,8 @@ def run(
         while (frame := units.get()) is not None:
             latest.add(frame.data)
             report.frames.append((frame.number, frame.seen - began, clock() - began))
+            if report.keep_frames and len(report.frames) > 2 * report.keep_frames:
+                del report.frames[: -report.keep_frames]
             if not latest.readers and report.width:
                 decoder.skip()
                 continue
@@ -1698,6 +1813,42 @@ def _follow(peek: Peek, old: FrameReader, clock: Callable[[], float]) -> FrameRe
     return reader
 
 
+class OnDemand:
+    """A decoder made at the first motion JPEG client (OBS, the menu's preview), so a session that only the camera
+    extension reads never needs PyAV, and the app never downloads it for one."""
+
+    def __init__(
+        self, make: Callable[[], Jpegs], latest: Latest, say: Callable[[str], None]
+    ) -> None:
+        """Call ``make`` when ``latest`` first has a reader; ``say`` gets the reason when it fails."""
+        self.make, self.latest, self.say = make, latest, say
+        self.decoder: Jpegs | None = None
+        self.failed = False
+        #: Flip each frame left to right, passed on to the decoder.
+        self.mirror = False
+
+    def jpegs(self, unit: bytes) -> list[tuple[bytes, int, int]]:
+        """Decode one access unit once a motion JPEG client reads; before that, none."""
+        if self.decoder is None:
+            if self.failed or not self.latest.readers:
+                return []
+            try:
+                self.decoder = self.make()
+            except UnavailableError as error:
+                # the camera extension's stream goes on; only the motion JPEG clients get no pictures
+                self.failed = True
+                self.say(f"motion JPEG: {error}")
+                return []
+        if isinstance(self.decoder, Decoder):
+            self.decoder.mirror = self.mirror
+        return self.decoder.jpegs(unit)
+
+    def skip(self) -> None:
+        """Units are left out from now on: the decoder starts again at the next keyframe."""
+        if self.decoder is not None:
+            self.decoder.skip()
+
+
 class Controller:
     """One webcam session at a time, for the app: start, stop, its state, and its frames (``latest``).
 
@@ -1723,7 +1874,7 @@ class Controller:
         self.started = ""
         self.open_recorder, self.make_decoder = open_recorder, make_decoder
         self.clock, self.wait = clock, wait
-        self.latest, self.report = Latest(), Report()
+        self.latest, self.report = Latest(), Report(keep_frames=3600)  # 2 min at 30 fps
         #: The stream for OBS on ``STREAM_PORT``, from the first start on (one address for every session).
         self.port = port
         self.server: http.server.ThreadingHTTPServer | None = None
@@ -1756,7 +1907,7 @@ class Controller:
         self.last_call: float | None = None
         #: Flip the picture left to right (``set_mirror``), and the running session's decoder.
         self.mirror = False
-        self.decoder: Jpegs | None = None
+        self.decoder: OnDemand | None = None
 
     def listen(self, tries: int = 1) -> bool:
         """Serve the stream from now on, so a video app that opens EPM2Mod E-PM2 starts a session (``_call``);
@@ -1863,12 +2014,12 @@ class Controller:
     def set_mirror(self, on: bool) -> None:
         """Flip the picture left to right from now on, also in a running session."""
         self.mirror = self.latest.mirror = on
-        if isinstance(self.decoder, Decoder):
+        if self.decoder is not None:
             self.decoder.mirror = on
 
     def check(self) -> None:
-        """Check the camera for the setup in a thread: open it, read its firmware (peeks only), close it, and get the
-        video decoder ready, so the first call does not wait for its download. A running session passes at once.
+        """Check the camera for the setup in a thread: open it, read its firmware (peeks only) and close it. A running
+        session passes at once.
         """
         with self.lifecycle, self.lock:
             refused = self.refuse()
@@ -1890,7 +2041,6 @@ class Controller:
                 check_firmware(recorder.peek, self.firmware)
             finally:
                 recorder.close()
-            self.make_decoder(self.width)
             self.checked = {"status": "ok", "error": "", "problem": ""}
         except (UnavailableError, OSError) as error:
             problem = (
@@ -2047,7 +2197,10 @@ class Controller:
     def _run(self) -> None:
         """One session, until ``stop``; an error that ends it becomes ``error``."""
         try:
-            self.decoder = self.make_decoder(self.width)
+            width = self.width
+            self.decoder = OnDemand(
+                lambda: self.make_decoder(width), self.latest, self.log
+            )
             self.set_mirror(self.mirror)
             run(
                 self.open_recorder,
@@ -2081,8 +2234,15 @@ class Controller:
         try:
             self.reports.mkdir(parents=True, exist_ok=True)
             path.write_text(
-                json.dumps(
-                    {"state": self.state(), "report": self.report.snapshot()}, indent=1
+                json.dumps(  # one row per frame and the wrap records stay out: a day of calls filled MBs
+                    {
+                        "state": self.state(),
+                        "report": {
+                            k: v
+                            for k, v in self.report.snapshot().items()
+                            if k not in ("frames", "wraps")
+                        },
+                    }
                 )
                 + "\n"
             )
@@ -2090,41 +2250,3 @@ class Controller:
                 old.unlink()
         except OSError as error:
             print(f"webcam: report not saved: {error}", file=sys.stderr, flush=True)
-
-
-def read_stream(url: str, stop: threading.Event, counts: dict[str, int]) -> None:
-    """Read the motion JPEG stream at ``url`` until ``stop``, counting its JPEG parts in ``counts["parts"]``.
-
-    A built-in viewer for runs with no OBS (check W7), started in a thread. It reconnects after an error.
-
-    Args:
-        url: The stream's address.
-        stop: Ends the reading when set.
-        counts: Gets "parts", the JPEG parts read, and "errors".
-
-    Camera:
-        None: reads the computer's own server.
-    """
-    import urllib.request
-
-    counts.setdefault("parts", 0)
-    counts.setdefault("errors", 0)
-    while not stop.is_set():
-        try:
-            # longer than a session's start (6.07 s on the camera): the first part comes only then
-            with urllib.request.urlopen(url, timeout=READ_TIMEOUT) as answer:
-                while not stop.is_set():
-                    head = answer.readline()
-                    if not head:
-                        break
-                    if head.lower().startswith(b"content-length:"):
-                        length = int(head.split(b":")[1])
-                        answer.readline()
-                        answer.read(length)
-                        counts["parts"] += 1
-        except OSError as error:
-            # the kind too: the 180 s run of 2026-12-13 logged one error and nothing else
-            counts["errors"] += 1
-            kind = f"error {type(error).__name__}"
-            counts[kind] = counts.get(kind, 0) + 1
-            stop.wait(1.0)

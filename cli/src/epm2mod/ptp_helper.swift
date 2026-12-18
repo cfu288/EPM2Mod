@@ -95,6 +95,9 @@ final class Camera: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
     var tid: UInt32 = 0
     let heard = NSLock()
     var events = Data(), items: [UInt32] = []
+    /// What `heard` keeps when no client asks (a webcam session never does): the newest events up to this many bytes,
+    /// whole containers only, and the newest items.
+    let eventsKept = 65536, itemsKept = 4096
 
     /// The events and items heard since the last call, as JSON, and forget them.
     func takeHeard() -> Data {
@@ -218,7 +221,10 @@ final class Camera: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
     }
     func deviceDidBecomeReady(withCompleteContentCatalog device: ICCameraDevice) {}
     func cameraDevice(_ camera: ICCameraDevice, didAdd items: [ICCameraItem]) {
-        heard.lock(); self.items += items.map { $0.ptpObjectHandle }; heard.unlock()
+        heard.lock()
+        self.items += items.map { $0.ptpObjectHandle }
+        if self.items.count > itemsKept { self.items.removeFirst(self.items.count - itemsKept) }
+        heard.unlock()
     }
     func cameraDevice(_ camera: ICCameraDevice, didRemove items: [ICCameraItem]) {}
     func cameraDevice(_ camera: ICCameraDevice, didReceiveThumbnail thumbnail: CGImage?, for item: ICCameraItem,
@@ -228,7 +234,10 @@ final class Camera: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
     func cameraDevice(_ camera: ICCameraDevice, didRenameItems items: [ICCameraItem]) {}
     func cameraDeviceDidChangeCapability(_ camera: ICCameraDevice) {}
     func cameraDevice(_ camera: ICCameraDevice, didReceivePTPEvent eventData: Data) {
-        heard.lock(); events.append(eventData); heard.unlock()
+        heard.lock()
+        if events.count + eventData.count > eventsKept { events = Data() }  // the old ones go whole, never half
+        events.append(eventData)
+        heard.unlock()
     }
     func cameraDeviceDidRemoveAccessRestriction(_ device: ICDevice) {}
     func cameraDeviceDidEnableAccessRestriction(_ device: ICDevice) {}

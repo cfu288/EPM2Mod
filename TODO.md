@@ -127,6 +127,8 @@ From the review of 2026-11-25. First decide if each check is worth having.
   known: whether a cold start in ART mode with a film simulation reaches one before the copy ends. Probe:
   `experiments/2026-11-24-slow-boot/NOTES.md` §7 in that state. A clean fix for 0x7E56C6A5 moves 219 bytes into a dead
   function of segment 1 ([load-order.md](docs/dev/load-order.md) §5).
+- Stock debug output: usb-tools-12 leaves out the two debug prints of the movie writer's short-write path
+  (0x7E6D70C2, segment 1) to make room. When the writer is next changed, put them back.
 - Debug Log: unknown whether the ring RAM survives a crash restart; a ring overflows after about 100 s of peaking
   without a menu (`experiments/2026-11-15-log/evaluation-1.md`).
 - To explore, not decided: a loader, as [OMKit](https://github.com/necrostaz/omkit) has for the OM-5 Mark II. One
