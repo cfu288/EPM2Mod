@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 SUPPORT = os.environ["EPM2MOD_SUPPORT"]
 RECORD = os.environ["EPM2MOD_RECORD"]
 TOKEN = "fake-token"
-state = {"status": "idle", "error": "", "problem": "", "width": 1920, "mirror": False}
+state = {"status": "idle", "error": "", "problem": "", "width": 1920, "mirror": False, "user": ""}
 
 
 def record(line):
@@ -71,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
             with open(failure) as text:
                 state.update(status="error", error=text.read().strip())
         elif body.get("action") == "start":
-            state.update(status="streaming", width=body.get("width", 1920))
+            state.update(status="streaming", width=body.get("width", 1920), user="webcam")
         elif body.get("action") == "mirror":
             state["mirror"] = body.get("on") is True
         elif body.get("action") == "size":
@@ -79,6 +79,7 @@ class Handler(BaseHTTPRequestHandler):
         elif body.get("action") == "stop":
             if state["status"] != "error":
                 state["status"] = "stopped"
+            state["user"] = ""
             threading.Thread(target=end, daemon=True).start()
         self.answer()
 

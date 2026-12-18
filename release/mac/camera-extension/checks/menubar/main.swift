@@ -1,5 +1,6 @@
 // menubar-check: the menu bar app's webcam (menubar/Webcam.swift) with no camera, against fake-launch.sh and
-// fake-server.py (experiments/2026-12-16-menubar/DESIGN.md, checks M1 to M5).
+// fake-server.py (experiments/2026-12-16-menubar/DESIGN.md, checks M1 to M5), and its screen watch
+// (menubar/Screen.swift, checks S1 and S2) against a fake camera agent.
 //   menubar-check FAKE_LAUNCH [STREAM_PORT]   with STREAM_PORT, also the preview against fake-stream.py on that port;
 //   exit 0: every check passed; 1: one failed (each failure is printed)
 // It listens on 127.0.0.1:8484 (MENUBAR_CHECK_PORT: another port), so nothing else may use it while it runs.
@@ -175,12 +176,14 @@ check(webcam.launches == 1, "M2: two requests at once start one server (\(webcam
 check(record("launches") == "--background --width 1280\n", "M2: launch.sh --background --width 1280 (\(record("launches").trimmingCharacters(in: .newlines)))")
 check(!webcam.listening && record("calls").contains("stream port: bound"), "M5: it freed the stream port for the server")
 check(spin(5) { record("calls").contains("POST size 1280 token=true menubar=true") }, "M3: a server at another size gets the menu's size")
+check(spin(3) { webcam.cameraFree }, "S3: a running server with no session and no camera user: the screen watch may run")
 // the menu is open when the picture starts going out: the preview starts then (MenuBar's webcam.changed)
 let opened = CommandLine.arguments.count > 2 ? Preview(port: UInt16(CommandLine.arguments[2])!) { _ in } : nil
 webcam.changed = { opened?.follow(live: webcam.menu.live, menuOpen: true) }
 webcam.start()
 check(spin(5) { record("calls").contains("POST start 1280 token=true menubar=true") }, "M3: Start sends start at the menu's size")
 check(spin(5) { webcam.menu.status == "Live" && webcam.menu.live }, "M1: the menu shows Live")
+check(!webcam.cameraFree, "S3: a session runs: the screen watch hands the camera over")
 if let opened {
     check(spin(3) { opened.frames > 0 }, "preview: it starts when the picture goes out while the menu is open (\(opened.frames) frames)")
 }
@@ -191,6 +194,7 @@ check(!record("calls").contains("POST size 640"), "M3: no size change while a se
 webcam.stop()
 check(spin(5) { record("calls").contains("POST stop  token=true menubar=true") || record("calls").contains("POST stop token=true menubar=true") }, "M3: Stop sends stop")
 check(spin(10) { !running() && webcam.listening }, "M5: when the server ends, it listens again")
+check(webcam.cameraFree, "S3: no server: the screen watch may run")
 if let opened { check(!opened.reading, "preview: it stops when the picture stops") }
 for _ in 0..<4 {
     knock("EPM2Mod camera extension")
@@ -261,6 +265,200 @@ check(spin(5) { broken.menu.status == "Unable to start the webcam" && !broken.me
 check(broken.held, "F10: retries from the same video call stay on hold")
 broken.start()
 check(broken.launches == 2, "F10: a fresh Start retries the launch")
+
+// S1: the screen watch's rule, each cell of the table in Screen.swift
+do {
+    var w = ScreenWatch()
+    check(w.read(0) == nil && w.level == 0 && !w.dark, "S1: not watching, reading 0: watch, nothing sent")
+    w = ScreenWatch()
+    check(w.read(1) == .dark && w.dark, "S1: not watching, reading 1 (dimmed at the plug-in or a session's end): off")
+    w = ScreenWatch()
+    _ = w.read(0)
+    check(w.read(0) == nil, "S1: lit, reading 0: nothing")
+    check(w.read(1) == .dark && w.dark, "S1: lit, 0 → 1 (the timer): off")
+    check(w.read(1) == nil && w.dark, "S1: dark, reading 1: nothing")
+    check(w.read(0) == .light && !w.dark, "S1: dark, 1 → 0 (a key press): on")
+    _ = w.read(1)
+    w.settled(0)
+    check(w.read(0) == nil && w.dark, "S1: dark, a level the command's session reset to 0 is no key press")
+    check(w.read(1) == .dark, "S1: dark, 0 → 1 again: off again")
+    var u = w
+    check(u.stop(handOver: false) == nil && u == ScreenWatch(), "S1: dark, unplug: stop, nothing sent")
+    var s = w
+    check(s.stop(handOver: true) == .light && s == ScreenWatch(), "S1: dark, a server starts or the app quits: on")
+    var l = ScreenWatch()
+    _ = l.read(0)
+    check(l.stop(handOver: true) == nil, "S1: lit, a server starts or the app quits: nothing sent")
+    var idle = ScreenWatch()
+    check(idle.stop(handOver: true) == nil, "S1: not watching, any stop: nothing sent")
+}
+
+/// A camera agent on a Unix socket that answers as ptp_helper serve does, for a camera in MTP whose level word is
+/// `level`: peek, live 3 and 0x200, the shell line and its read-back.
+final class FakeAgent {
+    let path = "/tmp/epm2-screen-check-\(getpid()).sock"
+    private let lock = NSLock()
+    private var _level = 0, _backlight = 1, _live = false
+    private var _lines: [String] = []
+    /// live 3 sets the level to 0, as usb-lcd's action 4 does in live view (0x5100).
+    var liveView = false
+    var failShell = false
+    private func locked<T>(_ body: () -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return body()
+    }
+    var level: Int { get { locked { _level } } set { locked { _level = newValue } } }
+    var backlight: Int { locked { _backlight } }
+    var live: Bool { locked { _live } }
+    var lines: [String] { locked { _lines } }
+
+    init() {
+        unlink(path)
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        withUnsafeMutableBytes(of: &address.sun_path) { raw in
+            path.utf8CString.withUnsafeBytes { raw.copyBytes(from: $0.prefix(raw.count - 1)) }
+        }
+        _ = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        Darwin.listen(fd, 1)
+        Thread { [self] in
+            while true {
+                let client = accept(fd, nil, nil)
+                if client >= 0 { serve(client) }
+            }
+        }.start()
+    }
+
+    private func serve(_ fd: Int32) {
+        defer { close(fd) }
+        write(fd, 0x2001, [], Data("{}".utf8))
+        while let (code, params, data) = read(fd) {
+            lock.lock()
+            var answer: (UInt16, [UInt32], Data) = (0x2001, [], Data())
+            switch code {
+            case 0x9484: answer.2 = withUnsafeBytes(of: UInt32(_level).littleEndian) { Data($0) }
+            case 0x9487:
+                _live = params.first == 3
+                if _live && liveView { _level = 0 }
+            case 0x902B:
+                let line = String(decoding: data, as: UTF8.self)
+                _lines.append(line)
+                if !_live || failShell {
+                    answer.1 = [1]
+                } else {
+                    answer.1 = [0]
+                    if line.hasPrefix("sdk api A11 ") { _backlight = Int(line.suffix(1)) ?? -1 }
+                }
+            case 0x902A: answer.2 = Data("CameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS\n\0".utf8)
+            default: answer.0 = 0x2005
+            }
+            lock.unlock()
+            write(fd, answer.0, answer.1, answer.2)
+        }
+    }
+
+    private func read(_ fd: Int32) -> (UInt16, [UInt32], Data)? {
+        func exactly(_ n: Int) -> Data? {
+            var out = Data(count: n), have = 0
+            while have < n {
+                let got = out.withUnsafeMutableBytes { recv(fd, $0.baseAddress! + have, n - have, 0) }
+                if got <= 0 { return nil }
+                have += got
+            }
+            return out
+        }
+        guard let head = exactly(4) else { return nil }
+        let length = Int(head.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) })
+        guard let body = exactly(length) else { return nil }
+        let code = body.withUnsafeBytes { $0.loadUnaligned(as: UInt16.self) }
+        let count = Int(body.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 2, as: UInt16.self) })
+        let params = (0..<count).map { i in body.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4 + 4 * i, as: UInt32.self) } }
+        return (code, params, body.subdata(in: (4 + 4 * count)..<length))
+    }
+
+    private func write(_ fd: Int32, _ code: UInt16, _ params: [UInt32], _ data: Data) {
+        var out = Data()
+        out.append(contentsOf: withUnsafeBytes(of: UInt32(4 + 4 * params.count + data.count)) { Array($0) })
+        out.append(contentsOf: withUnsafeBytes(of: code) { Array($0) })
+        out.append(contentsOf: withUnsafeBytes(of: UInt16(params.count)) { Array($0) })
+        for p in params { out.append(contentsOf: withUnsafeBytes(of: p) { Array($0) }) }
+        out.append(data)
+        _ = out.withUnsafeBytes { send(fd, $0.baseAddress, $0.count, 0) }
+    }
+}
+
+// S2: the screen watch against a fake camera agent, each event of the table through Screen's own connection code
+do {
+    let agent = FakeAgent()
+    var said: [String] = []
+    var screen = Screen(socket: agent.path, every: 0) { said.append($0) }
+    func poll(camera: Bool = true, free: Bool = true) {
+        screen.tick(camera: camera, free: free)
+        screen.drain()
+    }
+    poll()
+    check(agent.lines.isEmpty && agent.backlight == 1, "S2: plug-in, level 0: nothing sent")
+    agent.level = 1
+    poll()
+    check(agent.lines == ["sdk api A11 0"] && agent.backlight == 0 && !agent.live,
+        "S2: the timer dims (0 → 1): backlight off, inside live 3 ... live 0x200 (\(agent.lines))")
+    poll()
+    check(agent.lines.count == 1, "S2: still dimmed: nothing more sent")
+    agent.level = 0
+    poll()
+    check(agent.backlight == 1 && agent.lines.last == "sdk api A11 1", "S2: a key press (1 → 0): backlight on")
+    agent.level = 1
+    poll()
+    poll(camera: false)
+    check(agent.backlight == 0 && agent.lines.count == 3, "S2: unplug while dark: nothing sent")
+    poll()
+    check(agent.backlight == 0 && agent.lines.count == 4, "S2: plug in again, dimmed: backlight off")
+    poll(free: false)
+    check(agent.backlight == 1 && agent.lines.count == 5, "S2: a server starts while dark: backlight on first")
+    poll(free: false)
+    check(agent.lines.count == 5, "S2: while the server runs: nothing sent")
+    poll()
+    check(agent.backlight == 0 && agent.lines.count == 6, "S2: the server ended, dimmed: backlight off")
+    screen.quit()
+    check(agent.backlight == 1 && agent.lines.count == 7, "S2: the app quits while dark: backlight on")
+    check(said.contains { $0.contains("backlight off, level 1 after") }, "S2: a log line per command (\(said.first ?? ""))")
+
+    // live view (0x5100): the command's own session resets the level, which is no key press
+    screen = Screen(socket: agent.path, every: 0) { said.append($0) }
+    agent.liveView = true
+    agent.level = 1
+    poll()
+    check(agent.backlight == 0 && agent.level == 0, "S2: live view: backlight off, the session reset the level to 0")
+    poll()
+    check(agent.backlight == 0 && agent.lines.count == 8, "S2: live view: that reset does not switch it on")
+    agent.liveView = false
+    screen.quit()
+    check(agent.backlight == 1, "S2: live view: the quit switches it on")
+
+    // a command the camera refuses: forgotten, the next reading tries again
+    screen = Screen(socket: agent.path, every: 0) { said.append($0) }
+    agent.level = 1
+    agent.failShell = true
+    poll()
+    check(agent.backlight == 1 && said.last?.hasSuffix("not sent") == true,
+        "S2: a refused line is logged (\(said.last ?? ""))")
+    agent.failShell = false
+    poll()
+    check(agent.backlight == 0, "S2: the next reading sends it again")
+
+    // no agent: nothing happens
+    let none = Screen(socket: "/tmp/epm2-no-agent-\(getpid()).sock", every: 0) { said.append($0) }
+    let before = said.count
+    none.tick(camera: true, free: true)
+    none.drain()
+    none.quit()
+    check(said.count == before, "S2: no agent: no line, no wait")
+    unlink(agent.path)
+}
 
 try? FileManager.default.removeItem(at: folder)
 print(failures == 0 ? "every check passed" : "\(failures) check(s) failed")
