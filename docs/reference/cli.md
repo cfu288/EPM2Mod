@@ -1129,7 +1129,7 @@ epm2mod camera diff BEFORE AFTER
 
 ### epm2mod camera tether
 
-Write each photo the camera takes into a folder on this computer, under its camera file name: shot with the camera's shutter button, or from this computer with --shoot (USB mode MTP, build usb-tools-6).
+Write each photo the camera takes into a folder on this computer, under its camera file name: shot with the camera's shutter button, or from this computer with --shoot (USB mode MTP, build usb-tools-6, macOS only).
 
 ```
 epm2mod camera tether [-h] [--shoot N] [--count N] [--only {both,jpeg,raw}] [--raw-jpeg] [--debug-log] [--report FILE] DIR
@@ -1270,7 +1270,7 @@ epm2mod camera label
 
 ### epm2mod camera webcam
 
-Use the camera as a 1080p webcam over USB mode MTP (no admin rights): a motion JPEG stream for OBS (build usb-tools-6).
+Use the camera as a 1080p webcam over USB mode MTP on macOS (no admin rights): H.264 for the EPM2Mod camera extension and a motion JPEG stream for OBS (a build with the webcam's firmware side, usb-tools-9 or later).
 
 ```
 epm2mod camera webcam [-h] [--width {1920,1280,640}] [--port PORT] [--seconds SECONDS] [--report FILE] [--segment SECONDS] [--stop-file FILE] [--tether DIR] [--shoot N]
