@@ -39,6 +39,7 @@ class FakeRam:
             W.HEAP: bytearray(4 * 449),
             SAMPLES_CACHED + 0x40000000: bytearray(W.VIDEO_SAMPLES * W.SAMPLE_SIZE),
             RING: bytearray(RING_SIZE),
+            W.FRAME_LIST: bytearray(8 + 16 * W.FRAME_LIST_ENTRIES),
         }
         struct.pack_into(
             "<7I",
@@ -73,6 +74,13 @@ class FakeRam:
         self.fixes: list[tuple[float, int, int]] = []  # (time, sample offset, address) to write back
         #: Write each frame's final byte count into its sample when the frame ends (the camera shows it rarely).
         self.counts = False
+        #: Keep the firmware's frame list (gen/frame-list/mkspec.py): an entry as each frame ends; ``list_shift`` moves
+        #: its addresses (a list that names the wrong place).
+        self.frame_list = False
+        self.list_shift = 0
+        #: End each frame with the byte that was there before (not 0): the copy of the ring then cuts a frame before
+        #: a wrap 1 byte short (soak 045 and 046 on the camera).
+        self.same_last = False
 
     def record(self, now: float) -> None:
         """Start a recording at ``now``: its frames are numbered from 1."""
@@ -95,7 +103,8 @@ class FakeRam:
             slice_ = b"\x00\x00\x01" + (b"\x65" if self.number % 15 == 1 else b"\x41")
             body = AUD + struct.pack("<I", self.number | 0x01010101) + slice_
             body += rng.randbytes(size - len(body) - 1).replace(b"\x00", b"\x01")
-            body += bytes([rng.randrange(1, 256)])  # the stop bit's byte
+            old = self.mem[RING][self.at + size - 1]
+            body += bytes([old if self.same_last and old else rng.randrange(1, 256)])  # the stop bit's byte
             self.mem[RING][self.at : self.at + size] = body
             self.written[self.number] = body
             k = (self.number - 1) % W.VIDEO_SAMPLES
@@ -108,6 +117,15 @@ class FakeRam:
             if self.counts and self.number > 1:
                 struct.pack_into("<II", samples, ((k - 1) % W.VIDEO_SAMPLES) * W.SAMPLE_SIZE + 0x64, self.last, 1)
             struct.pack_into("<II", samples, at + 0x14, 0, 0)  # this frame's count: not final
+            if self.frame_list:
+                listed = self.mem[W.FRAME_LIST]
+                count = struct.unpack_from("<I", listed, 4)[0]
+                entry = 8 + 16 * (count % W.FRAME_LIST_ENTRIES)
+                struct.pack_into(
+                    "<IIII", listed, entry, RING - 0x40000000 + self.at + self.list_shift, size, 3003 * self.number,
+                    self.number % 65536,
+                )
+                struct.pack_into("<II", listed, 0, W.FRAME_LIST_MAGIC, count + 1)
             self.last = size
             self.at += size + 1
             self.due += 1001 / 30000

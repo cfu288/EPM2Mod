@@ -46,6 +46,7 @@ from .cammovie import (
     WrongFirmware,
     check_firmware,
     find_samples,
+    read_frame_list,
     read_samples,
 )
 from .errors import UnavailableError
@@ -228,7 +229,9 @@ class FrameReader:
     as Mark One found), so the reader takes the frame boundaries from the bytes. Every frame starts with a delimiter,
     and the next frame starts one byte after the frame ends: a frame ends one byte before the first delimiter after
     its start. Where the encoder wrapped to the start of its ring, no delimiter follows the frame: it ends where the
-    bytes stop differing from what the reader read there before (``ram``), or at its final byte count. A frame that
+    bytes stop differing from what the reader read there before (``ram``), or at its final byte count. A firmware
+    that keeps a frame list (``read_frame_list``) gives each frame's exact size: the reader cuts every frame there,
+    and the bytes only for a frame the list does not hold (``unlisted``). A frame that
     no longer starts with a delimiter was overwritten before it was read: it counts in ``missed``. A new recording
     numbers its frames from 1 again, while the samples it has not reached yet still hold the old recording's frames
     (camera, runseg): call ``new_recording`` before the recording starts again, and the reader leaves those out.
@@ -240,6 +243,10 @@ class FrameReader:
     #: The bytes of the ring the reader keeps a copy of, centred on the first frame it reads (the camera's ring is
     #: about 2.8 MB, camera task 036).
     RAM = 0x800000
+
+    #: Polls without the frame list's magic word before the reader stops looking for it (about 10 s at 30 polls a
+    #: second): a build without the list costs one more peek a poll only that long.
+    LIST_TRIES = 300
 
     def __init__(
         self, peek: Peek, first: int, clock: Callable[[], float] = time.monotonic
@@ -255,13 +262,20 @@ class FrameReader:
         self.sure = False
         #: The ring's start, where the frame after a wrap starts; the first wrap shows it.
         self.base: int | None = None
-        #: How each frame's end was found: next (the next frame's delimiter), wrap (the copy of the ring), count (the
-        #: sample's final count), long (none of them: the frame keeps the bytes after it); stale (polls that
-        #: waited because a sample still held an address given out before); and dropped (a frame of the first
-        #: poll's backlog with no end to find: the stream starts after it).
+        #: How each frame's end was found: listed (the firmware's frame list), next (the next frame's delimiter),
+        #: wrap (the copy of the ring), count (the sample's final count), long (none of them: the frame keeps the
+        #: bytes after it); stale (polls that waited because a sample still held an address given out before);
+        #: dropped (a frame of the first poll's backlog with no end to find: the stream starts after it); and
+        #: unlisted (with a frame list: a frame it did not hold at its start, cut by the bytes instead).
         self.cuts = dict.fromkeys(
-            ("next", "wrap", "count", "long", "stale", "dropped"), 0
+            ("listed", "next", "wrap", "count", "long", "stale", "dropped", "unlisted"),
+            0,
         )
+        #: The frame list's entries at the last poll, numbered as ``table`` (frame -> start, bytes); True once the
+        #: firmware showed a list; the polls that looked for it; the count from which its entries are this
+        #: recording's.
+        self.listed: dict[int, tuple[int, int]] = {}
+        self.has_list, self.list_polls, self.list_since = False, 0, 0
         #: The frames read before the reader saw the ring's first wrap: they go out with the frames after it, or not
         #: at all when nothing shows where that wrap's frame ends (its bytes after it were never read).
         self.held: list[Frame] = []
@@ -284,6 +298,8 @@ class FrameReader:
         table = read_samples(self.peek, self.first) or {}
         self.stale = {(n, v[0]) for n, v in table.items()}
         self.last, self.next, self.sure = 0, None, False
+        found = read_frame_list(self.peek)
+        self.list_since = found[0] if found else 0
         if self.held or self.given:
             # a restart or a photo during the session: its frames go out at once, the ended recording's held ones not
             self.holding, self.held = False, []
@@ -299,9 +315,12 @@ class FrameReader:
             raise UnavailableError("the encoder's samples moved")
         seen = self.clock()
         table = {n: v for n, v in table.items() if (n, v[0]) not in self.stale}
+        listed = self._frame_list()
         if self.last:
             # the encoder numbers frames modulo 65,536 (camera long3 2026-12-13: 65,533 then 12): count on from last
             table = {self._unwrap(n): v for n, v in table.items()}
+            listed = {self._unwrap(n): v for n, v in listed.items()}
+        self.listed = listed
         if not table:
             return []
         if self.last > VIDEO_SAMPLES and min(table) < self.last - VIDEO_SAMPLES:
@@ -331,11 +350,20 @@ class FrameReader:
                 at, keep = start, 0
                 data = self._read(start, self._ahead(table, n, start, newest))
             dropped = self.cuts["dropped"]
-            unit, after, used = self._cut(data[start - at :], start, table, n)
+            entry = self.listed.get(n)
+            size = entry[1] if entry and entry[0] == start else None
+            sure = sure or size is not None  # the list shows where the frame starts
+            if self.has_list and size is None:
+                self.cuts["unlisted"] += 1
+            unit, after, used = self._cut(
+                data[start - at :], start, table, n, size=size
+            )
             if unit is None:
                 self._keep(at, data[:keep])
                 at, data, keep = start, self._read(start, self._cap()), 0
-                unit, after, used = self._cut(data, start, table, n, final=True)
+                unit, after, used = self._cut(
+                    data, start, table, n, final=True, size=size
+                )
                 if self.cuts["dropped"] > dropped:
                     # their stream would break at this frame: start after it
                     frames.clear()
@@ -408,14 +436,21 @@ class FrameReader:
         table: dict[int, tuple[int, int]],
         n: int,
         final: bool = False,
+        size: int | None = None,
     ) -> tuple[bytes | None, tuple[int, bool] | None, int]:
         """Frame ``n`` from ``data`` (the bytes from its ``start``); where the next frame starts, with True when a
         delimiter there showed it (None: not known); and how many bytes of ``data`` to keep as read (``ram``).
+        ``size``: the frame's byte count from the frame list, None when the list does not give it.
 
         None for the frame when ``data`` does not show its end and ``final`` is False: read more.
         """
         if not data.startswith(AUD):
             return b"", None, 0  # overwritten: no end to find
+        if size is not None and 0 < size and size + 1 + len(AUD) <= len(data):
+            self.cuts["listed"] += 1
+            return self._ended(data, size, start, table, n)
+        if size is not None and not final:
+            return None, None, 0
         i = data.find(AUD, 1)
         if i > 0 and (
             i == table[n + 1][0] - start or self._new(start + i, data[i : i + 64])
@@ -441,6 +476,19 @@ class FrameReader:
                 unit = data[: i - 1] if i > 0 else data
                 return unit, None, len(unit)
         self.cuts[how] += 1
+        return self._ended(data, end, start, table, n)
+
+    def _ended(
+        self,
+        data: bytes,
+        end: int,
+        start: int,
+        table: dict[int, tuple[int, int]],
+        n: int,
+    ) -> tuple[bytes, tuple[int, bool] | None, int]:
+        """Frame ``n`` cut at ``end`` bytes of ``data`` (from its ``start``), as ``_cut`` returns it: the next frame
+        starts one byte later where a delimiter shows, else the encoder wrapped to the ring's start.
+        """
         if data[end + 1 : end + 1 + len(AUD)] == AUD:
             return data[:end], (start + end + 1, True), end + 1
         self._learn_base(table, n, start)
@@ -450,6 +498,21 @@ class FrameReader:
             (self.base, False) if self.base is not None else None,
             len(data),
         )
+
+    def _frame_list(self) -> dict[int, tuple[int, int]]:
+        """The frame list's entries of this recording (``read_frame_list``); {} for a firmware without it.
+
+        Raises:
+            UnavailableError: The link failed.
+        """
+        if not self.has_list and self.list_polls >= self.LIST_TRIES:
+            return {}
+        self.list_polls += 1
+        found = read_frame_list(self.peek, self.list_since)
+        if found is None:
+            return {}
+        self.has_list = True
+        return found[1]
 
     def _learn_base(
         self, table: dict[int, tuple[int, int]], n: int, start: int
