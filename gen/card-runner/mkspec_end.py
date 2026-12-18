@@ -1,11 +1,12 @@
-"""Write data/specs/card-runner-end.json, its log dictionary and data/builds/runner-end.json: the card runner ends
+"""Write the spec SPEC, its log dictionary and the build BUILD (BASE_BUILD with SPEC last): the card runner ends
 each run on the Firmware screen, not with three half presses of the shutter button (end.s).
 
     uv run python gen/card-runner/mkspec_end.py WORKDIR [SPEC BASE_BUILD BUILD LABEL]
     WORKDIR  scratch folder for the assembler files (outside the repository)
-    SPEC ... the same end on another base build, for example card-runner-end-2 usb-tools-8 webcam-1 2027.02.02
+    SPEC ... default card-runner-end usb-tools-7 runner-end 2027.01.31; gen/run.sh gives them for each webcam
+             build, for example card-runner-end-6 usb-tools-12 webcam-7 2027.02.11
 
-The base is data/builds/usb-tools-7.json. console-restore moved card-runner-10's code unchanged into the string pool
+console-restore moved card-runner-10's code unchanged into the string pool
 0x7E813170-0x7E813ED0 of segment 1 (tools/space-ledger/candidates.tsv: nothing reads it); the end's loop is found
 there by its bytes. The 82 bytes from the loop to RUNNER's `ret` become `jmp ENDW` and nops; ENDW and its walk go
 into the same pool after the last piece that console-restore put there. The Debug Log gets cmd_shown (3335) and
