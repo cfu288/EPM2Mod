@@ -296,11 +296,9 @@ class App:
         Raises:
             StartError: no camera, not macOS, or no helper.
         """
-        from . import camshell, macptp
-        from .fileio import read_json
+        from . import camconnect
 
-        allow = read_json(self.paths.cam_allow)
-        return macptp.open_mtp(camshell.AllowList.load(allow))
+        return camconnect.open_link(self.paths)[1]
 
     @staticmethod
     def _on_usb() -> bool:
@@ -892,9 +890,8 @@ def make_webcam(
     The camera's allow-list is read at each start (``paths.cam_allow``, which a release's manifest names), and the
     video decoder comes from ``webcam_decoder``.
     """
-    from . import camshell, macptp
+    from . import camconnect, macptp
     from .camlink import StartError
-    from .fileio import read_json
 
     if sys.platform != "darwin":
         return None  # this round the webcam is built and tested for macOS only (owner, 2026-12-13)
@@ -917,7 +914,7 @@ def make_webcam(
 
     def open_link() -> Any:
         """The camera over MTP with the shipped allow-list."""
-        return macptp.open_mtp(camshell.AllowList.load(read_json(paths.cam_allow)))
+        return camconnect.open_link(paths)[1]
 
     def said(line: str) -> None:
         """A camera step, in the session's report and the server's log: what was set, and what was restored."""
