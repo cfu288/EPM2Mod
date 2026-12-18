@@ -1030,6 +1030,9 @@ webcam = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "av", version = "17.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "black" },
     { name = "mypy" },
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -1070,6 +1073,7 @@ provides-extras = ["usb", "webcam"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "av", specifier = ">=12" },
     { name = "black", specifier = ">=24" },
     { name = "mypy", specifier = ">=1.10" },
     { name = "numpy", specifier = ">=1.24" },

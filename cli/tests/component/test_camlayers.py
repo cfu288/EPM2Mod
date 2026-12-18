@@ -262,6 +262,50 @@ class WedgedAgent(unittest.TestCase):
         self.assertIsInstance(got, camlink.StartError)
 
 
+class LeftSocket(unittest.TestCase):
+    """An unloaded agent's socket is no running agent (soak 045: the server's stop left it, and the next read said
+    "restarting it", then "no Olympus camera in USB mode MTP" with the camera in MTP)."""
+
+    def test_uninstall_removes_the_socket(self) -> None:
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as folder:
+            sock = Path(folder) / "ptp-agent.sock"
+            sock.touch()
+            with mock.patch.object(macptp, "SOCKET", sock), mock.patch.object(
+                macptp, "PLIST", Path(folder) / "agent.plist"
+            ), mock.patch.object(macptp.subprocess, "run"):
+                done = macptp.agent_uninstall()
+            self.assertFalse(sock.exists())
+            self.assertIn(f"removed {sock}", done)
+
+    def test_a_socket_with_no_listener_says_the_agent_is_not_running(self) -> None:
+        """The socket goes, no restart is tried, and the error names the agent and how to start it."""
+        import socket
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as folder:
+            sock = Path(folder) / "s"
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            server.bind(str(sock))
+            server.close()  # the file stays, nothing listens
+
+            def helper() -> tuple[Path, str]:
+                raise camlink.StartError(macptp.NO_CAMERA + " (a helper outside the login session)")
+
+            with mock.patch.object(macptp.sys, "platform", "darwin"), mock.patch.object(
+                macptp, "agent_pid", return_value=None
+            ), mock.patch.object(macptp, "helper_binary", helper), mock.patch.object(
+                macptp, "camera_on_usb", return_value=True
+            ), mock.patch.object(macptp.subprocess, "run") as run:
+                with self.assertRaises(camlink.StartError) as caught:
+                    macptp.open_mtp(ALLOW, sock)
+            self.assertFalse(sock.exists())
+            self.assertEqual(run.call_args_list, [])
+            self.assertIn("the camera agent is not running", str(caught.exception))
+            self.assertIn("epm2mod camera agent install", str(caught.exception))
+
+
 class StaleHelpers(unittest.TestCase):
     """What an earlier start left holding the camera ends before this start opens it (owner's Mac, 2026-12-16)."""
 
