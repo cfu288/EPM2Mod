@@ -608,7 +608,7 @@
     {"field": "serial_number", "type": "text", "meaning": "the lens serial number; empty with no lens"},
     {"field": "firm_version", "type": "decimal", "meaning": "the lens firmware, 1004 = 1.004 (inferred)"}
    ],
-   "example": "> lens confdata lens\nLENS_INFO_CONFDATA\nid            = 0 0 14 10 0 0\nserial_number = ABJG27304\nfirm_version  = 1004",
+   "example": "> lens confdata lens\nLENS_INFO_CONFDATA\nid            = 0 0 14 10 0 0\nserial_number = ABCD12345\nfirm_version  = 1004",
    "example_source": "camera 2026-12-07"
   },
   {

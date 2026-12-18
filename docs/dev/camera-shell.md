@@ -760,7 +760,7 @@ usage:lens data lens [value]
 > lens confdata lens
 LENS_INFO_CONFDATA
 id            = 0 0 14 10 0 0
-serial_number = ABJG27304
+serial_number = ABCD12345
 firm_version  = 1004
 ```
 
