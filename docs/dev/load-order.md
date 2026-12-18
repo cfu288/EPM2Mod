@@ -129,6 +129,7 @@ All mod RAM sits in the gap between the kernel range and segment 1 (`0x7E4C9800�
 
 - **Film tables.** `0x7E4D1000` with `0x3200` B per entry across 12 entries (153,600 B, **V camera** 2026-11-18).
 - **Debug Log.** `0x7E4F9000–0x7E4FD2C0` (17,088 B) holding two 512-record ring buffers and `PST` (128 B) and a 512 B block buffer. A ring fills in about 100 s of peaking (**V static** and **V log**, `experiments/2026-11-15-log/NOTES.md`).
+- **Card runner and frame list.** The card runner takes `0x7E4F6800–0x7E4F7198` (`card-runner-10`). The frame list of `frame-list` takes `0x7E4F7200–0x7E4F7408` (520 B). It is written through the uncached mirror. RAM is not cleared at start, so F_LIST starts the count at 0 when the magic word is missing. No stock code names an address in `0x7E4F6000–0x7E4F9000` as an immediate (**V static**, a scan of every aligned and unaligned word). In the emulator lab no byte of `0x7E4F7198–0x7E4F9000` changes from reset to a USB plug (**V lab**, `gen/frame-list/lab.mjs`). The lab has no movie, so camera task 047c checks the range around one.
 - **Heaps.** Peaking forces image-work heap mode 1 while latched. The save guard preserves the previous mode while a still block is in use (**V code**, focus-peaking notes §12 and §18).
 - **Task stacks.** Tasks `0x90` and `0x91` each take `0x800` B from the kernel pool (peak stack use unmeasured). `T_CTOR` uses 128 B of Usr1's `0x800` B stack (**V static**).
 - Extending the kernel load range (§3) would overwrite this gap with `0xFF` at every reset (**V emulator**, firmware-dive notes §1).
