@@ -17,11 +17,11 @@
   {
    "type": "bytes",
    "block": 0,
-   "offset": "0x7D1733",
-   "expect": "dca10ac2ff",
-   "new": "dcc570baff",
-   "_addr": "0x7EBF2753",
-   "_note": "log-menu's T_GUI, last instruction: `jmp R_GUI` 0x7E8131F4 -> `jmp L_GUI` 0x7E799818, which ends with that jump"
+   "offset": "0x7D1734",
+   "expect": "a10ac2",
+   "new": "c570ba",
+   "_addr": "0x7EBF2754",
+   "_note": "log-menu's T_GUI, last instruction: `jmp R_GUI` 0x7E8131F4 -> `jmp L_GUI` 0x7E799818, which ends with that jump (bytes 1-3 of the jmp)"
   },
   {
    "type": "bytes",

@@ -171,8 +171,13 @@ def main():
                                  [("L_GUI", syms["L_GUI"])])
     jmp = site_section(".text")
     assert len(jmp) == 5 and jmp[0] == 0xDC, jmp.hex()
-    o.add(TGUI_JMP, jmp, "log-menu's T_GUI, last instruction: `jmp R_GUI` 0x%08X -> `jmp L_GUI` 0x%08X, which ends "
-          "with that jump" % (r_gui, syms["L_GUI"]))
+    # only the bytes that change: the jump's displacement is an in-place edit of console-restore's and card-runner-10's
+    # output, which tools/freespace.py follows only over the same bytes
+    old = o.get(TGUI_JMP, 5)
+    lo = next(i for i in range(5) if old[i] != jmp[i])
+    hi = next(i for i in range(5, 0, -1) if old[i - 1] != jmp[i - 1])
+    o.add(TGUI_JMP + lo, jmp[lo:hi], "log-menu's T_GUI, last instruction: `jmp R_GUI` 0x%08X -> `jmp L_GUI` 0x%08X, "
+          "which ends with that jump (bytes %d-%d of the jmp)" % (r_gui, syms["L_GUI"], lo, hi - 1))
     C.patch_build_id(o, blk, old_id, bid, FLUSH)
     C.spec(NAME, "While the camera is connected over USB in MTP and no session of ours holds live view, start the "
            "Backlit LCD timer (setting 161, stock api_tft_Set_Save_Brightness_Mode(1)) at each GUI state change of the "
