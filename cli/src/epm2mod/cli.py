@@ -892,16 +892,49 @@ COMMANDS: dict[str, Command] = {
             {6: "no camera in USB mode MTP, no agent, or a firmware without usb-tools"},
         ),
         Command(
-            "camera label",
+            "camera state",
             DEVELOPERS,
-            "Read the build label of the firmware that the camera runs, over USB mode MTP (the label of its "
-            "Firmware screen, as the build description names it). Reads memory only.",
-            "one line: the label, like 2027.02.15, or 'none' for a firmware without one (Olympus's own)",
+            "Show the camera's state: its USB mode, and over USB mode MTP the build label of its firmware (as on "
+            "its Firmware screen) with the builds that have it, its screen and its battery. Reads memory only.",
+            "a line each for usb, label, builds, gui and battery; with --expect-build, whether the camera runs "
+            "that build",
             True,
             "",
-            ("epm2mod camera label",),
+            (
+                "epm2mod camera state",
+                "epm2mod camera state --expect-build webcam-7-pin-hole-wb",
+            ),
+            {
+                "usb": "the USB mode on the bus: mtp, storage, none, or 07b4:XXXX for another product id",
+                "label": "the build label, like 2027.02.15; null in USB mode Storage or for a firmware without one",
+                "builds": "the builds whose description has that label",
+                "gui": "the screen's GUI state, like 0x5100; null in USB mode Storage",
+                "battery": "the battery level in %; null in USB mode Storage",
+                "power_source": "the power source word (0x200: battery); null in USB mode Storage",
+            },
+            {
+                1: "with --expect-build: the camera runs another build, or its label cannot be read (USB mode "
+                "Storage)",
+                3: "--expect-build names no build, or a build without a label",
+                6: "no camera on USB, no agent, or a firmware without usb-tools",
+            },
+        ),
+        Command(
+            "camera wait",
+            DEVELOPERS,
+            "Wait until the camera is on USB in a mode, or has left USB; looks at the bus twice a second and "
+            "opens nothing.",
+            "one line: the USB mode seen",
+            True,
+            "",
+            (
+                "epm2mod camera wait usb --mode mtp",
+                "epm2mod camera wait usb --mode none --timeout 30",
+            ),
             {},
-            {6: "no camera in USB mode MTP, no agent, or a firmware without usb-tools"},
+            {
+                6: "the camera was not in that mode within the timeout; the message names the mode it is in"
+            },
         ),
         Command(
             "camera tether",
@@ -2271,13 +2304,63 @@ def _cam_battery(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
-def _cam_label(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod camera label``: print the running firmware's build label, read by peek."""
-    from . import camconnect, cammovie
+def _cam_state(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera state``: the USB mode from the bus, and over MTP the label, the GUI state and the
+    battery, read by peek."""
+    from . import camconnect, cammovie, camprim, camrecipes
+    from .builds import with_label
 
-    with camconnect.connected(ctx.checkout()) as link:
-        label = cammovie.firmware_label(link.peek)
-    print(label or "none")
+    checkout = ctx.checkout()
+    want = None
+    if args.expect_build:
+        want = checkout.build(args.expect_build).label
+        if want is None:
+            raise NotFoundError(f"the build {args.expect_build} has no label")
+    usb = camconnect.usb_mode()
+    label = gui = level = source = None
+    if usb == "mtp":
+        with camconnect.connected(checkout) as link:
+            label = cammovie.firmware_label(link.peek)
+            gui = camprim.gui_state(link)
+            power = camrecipes.read_power(camrecipes.Cam(link))
+            level, source = power.level, power.source
+    elif usb == "none":
+        raise UnavailableError("no camera on USB: plug it in and switch it on")
+    builds = with_label(checkout, label) if label else []
+    if args.json:
+        _document(
+            args.command_name,
+            True,
+            usb=usb,
+            label=label,
+            builds=builds,
+            gui=None if gui is None else f"0x{gui:04X}",
+            battery=level,
+            power_source=None if source is None else f"0x{source:X}",
+        )
+    else:
+        unread = "not read in USB mode Storage" if usb == "storage" else "none"
+        print(f"usb: {usb}")
+        print(f"label: {label or unread}")
+        print(f"builds: {', '.join(builds) or 'none'}")
+        print(f"gui: {unread if gui is None else f'0x{gui:04X}'}")
+        print(
+            f"battery: {unread if level is None else f'{level} %, power source 0x{source:X}'}"
+        )
+    if want is not None and label != want:
+        print(
+            f"not {args.expect_build}: the camera runs label {label or 'unknown'}, not {want}",
+            file=sys.stderr,
+        )
+        return DIFFERS
+    return 0
+
+
+def _cam_wait(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera wait usb``: wait until the bus shows the camera in a USB mode, or without it."""
+    from . import camconnect
+
+    print(camconnect.wait_usb(args.mode, args.timeout))
     return 0
 
 
@@ -2796,7 +2879,8 @@ HANDLERS: dict[str, Handler] = {
     "camera usb-mode": _cam_usb_mode,
     "camera usb-switch": _cam_usb_switch,
     "camera battery": _cam_battery,
-    "camera label": _cam_label,
+    "camera state": _cam_state,
+    "camera wait": _cam_wait,
     "camera webcam": _cam_webcam,
     "camera commands": _cam_commands,
     "script check": _script,
@@ -3302,6 +3386,30 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             choices=tuple(USB_MODES),
             help="mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: "
             "the camera asks",
+        )
+    elif command == "camera state":
+        parser.add_argument(
+            "--expect-build",
+            metavar="NAME",
+            help="exit 1 unless the camera runs the build NAME (its label is the description's)",
+        )
+        _add_json(parser)
+    elif command == "camera wait":
+        parser.add_argument(
+            "event", choices=("usb",), help="usb: the camera on the USB bus"
+        )
+        parser.add_argument(
+            "--mode",
+            choices=("mtp", "storage", "any", "none"),
+            default="any",
+            help="the USB mode to wait for; none: until the camera has left USB",
+        )
+        parser.add_argument(
+            "--timeout",
+            metavar="SECONDS",
+            type=float,
+            default=120.0,
+            help="the longest wait",
         )
     elif command == "camera usb-switch":
         parser.add_argument(

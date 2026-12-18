@@ -514,6 +514,11 @@ def all_descriptions(paths: RepoPaths) -> list[BuildDescription]:
     return sorted(found, key=lambda description: description.name)
 
 
+def with_label(paths: RepoPaths, label: str) -> list[str]:
+    """Return the names of the builds whose description has the label ``label`` (the camera's Firmware screen)."""
+    return [d.name for d in all_descriptions(paths) if d.label == label]
+
+
 def pinned_path(paths: RepoPaths) -> Path:
     """Return the path of the description that the pinned file names.
 

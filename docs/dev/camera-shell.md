@@ -213,11 +213,29 @@ To check the battery before a long run, connect the camera in USB mode MTP and r
 prints the level in % and the raw voltage readings vbat16 and vbat8. The level stays at 100 for most of a charge, so
 the raw readings show the discharge first.
 
-### camera label
+### camera state
 
-To check which build the camera runs, connect it in USB mode MTP and run `uv run epm2mod camera label`. It reads the
-build label from the camera's memory and prints it, like `2027.02.15`, or `none` for Olympus's own firmware. It
-writes nothing to the camera.
+Before a camera task, check which build the camera runs: `uv run epm2mod camera state --expect-build NAME`. It exits
+1 when the camera runs another build, so a task stops before it starts on the wrong firmware. Without the option it
+prints the camera's state and changes nothing:
+
+```text
+usb: mtp
+label: 2027.02.15
+builds: webcam-7-pin-hole-wb
+gui: 0x5100
+battery: 100 %, power source 0x200
+```
+
+The USB mode comes from the bus. In USB mode MTP the command also reads the build label of the firmware from the
+camera's memory, with the builds whose description has it, the screen's GUI state and the battery. In USB mode
+Storage it opens nothing, so the label is not read there.
+
+### camera wait
+
+To wait for the camera after a restart or a replug, run `uv run epm2mod camera wait usb --mode mtp` (or `storage`,
+`any`, or `none` for "has left USB"). It looks at the bus twice a second, opens nothing, and prints the mode it saw.
+It exits 6 after `--timeout` seconds (default 120) with the mode the camera is in.
 
 ### camera usb-mode
 
@@ -341,7 +359,7 @@ Expect `counters.USF` (dust reduction, inferred) and battery readings to change 
 
 ### Check that a flash took
 
-The build label sits at `0x7EBB2FEC` as UTF-16LE (`data/specs/build-label.json`). In USB mode MTP, `epm2mod camera label` prints it. In USB mode Storage, dump and inspect it:
+The build label sits at `0x7EBB2FEC` as UTF-16LE (`data/specs/build-label.json`). In USB mode MTP, `epm2mod camera state` prints it. In USB mode Storage, dump and inspect it:
 
 ```text
 send file cd /
