@@ -35,7 +35,7 @@ import traceback
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, NoReturn
+from typing import Any, NoReturn
 
 from . import __version__, camera_steps, catalogue, container, readme
 from .builds import (
@@ -94,10 +94,6 @@ from .pipeline import (
 )
 from .spec import apply_specs, load_spec
 from .stock import STOCK_FIRMWARE, fetch, obtain_stock, read_stock, stock_path
-
-if TYPE_CHECKING:
-    from .camlink import PtpTransport
-    from .camshell import AllowList
 
 #: The version of the ``--json`` documents. A removed or renamed key, or a changed type, raises it; an added key
 #: does not, and readers ignore keys they do not know.
@@ -1447,7 +1443,7 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
     with no hands, and score the JPEGs."""
     import time
 
-    from . import camlink, camrecipes, camshell, lutcheck
+    from . import camconnect, camlink, camrecipes, lutcheck
 
     _, _, model, tables = _lut_inputs(ctx)
     checkout = ctx.checkout()
@@ -1462,7 +1458,7 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
             )
         return _lut_report(args, ctx, jpegs, slots, model, tables)
     raw = checkout.location("lut_test_raw").read_bytes()
-    allow = camshell.AllowList.load(read_json(checkout.cam_allow))
+    allow = camconnect.allow_list(checkout)
 
     def say(text: str) -> None:
         """Print a step on stderr with the time, so that --json stays one object."""
@@ -2213,27 +2209,14 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
 USB_MODES = {"mtp": 4, "storage": 0, "auto": 255}
 
 
-def _mtp_link(allow: AllowList) -> PtpTransport:
-    """Open the camera in USB mode MTP: the macOS helper there, pyusb elsewhere (no root on Linux)."""
-    from . import camlink
-
-    link = camlink.connect(allow, "mtp")
-    assert link is not None  # connect returns None only for Storage on macOS
-    return link
-
-
 def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera usb-mode``: open our session without shooting, write setting 82, read it back."""
-    from . import camrecipes, camshell
+    from . import camconnect, camrecipes
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
-    link = _mtp_link(allow)
-    try:
+    with camconnect.connected(ctx.checkout()) as link:
         cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
         camrecipes.open_session(cam)
         camrecipes.write_setting(cam, 82, USB_MODES[args.mode])
-    finally:
-        link.close()
     print(
         f"USB Mode {args.mode} ({USB_MODES[args.mode]}): takes effect at the next plug-in; "
         f"epm2mod camera usb-switch switches now, with the cable left in"
@@ -2243,9 +2226,9 @@ def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera usb-switch``: write USB Mode, save it, restart the camera and reconnect."""
-    from . import camlink, camrecipes, camshell
+    from . import camconnect, camlink, camrecipes
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    allow = camconnect.allow_list(ctx.checkout())
     now, link = camlink.connect_any(allow)
     if args.mode == "storage" and now != "storage" and not camlink.storage_shell():
         link.close()
@@ -2276,16 +2259,12 @@ def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam_battery(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera battery``: open our session without shooting and read the battery."""
-    from . import camrecipes, camshell
+    from . import camconnect, camrecipes
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
-    link = _mtp_link(allow)
-    try:
+    with camconnect.connected(ctx.checkout()) as link:
         cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
         camrecipes.open_session(cam)
         battery = camrecipes.read_battery(cam)
-    finally:
-        link.close()
     print(
         f"level {battery.level} %, vbat16 0x{battery.vbat16:X}, vbat8 0x{battery.vbat8:X}"
     )
@@ -2294,26 +2273,22 @@ def _cam_battery(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam_label(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera label``: print the running firmware's build label, read by peek."""
-    from . import cammovie, camshell
+    from . import camconnect, cammovie
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
-    link = _mtp_link(allow)
-    try:
+    with camconnect.connected(ctx.checkout()) as link:
         label = cammovie.firmware_label(link.peek)
-    finally:
-        link.close()
     print(label or "none")
     return 0
 
 
 def _cam_tether(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera tether``."""
-    from . import camshell, camtether, macptp, testplan
+    from . import camconnect, camtether, testplan
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    checkout = ctx.checkout()
     settings = camtether.command_settings(args.raw_jpeg, args.debug_log)
     report = camtether.run(
-        lambda: macptp.open_mtp(allow),
+        lambda: camconnect.open_link(checkout)[1],
         Path(args.folder).expanduser(),
         shoot=args.shoot,
         count=args.count,
@@ -2348,9 +2323,9 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera webcam`` until Ctrl-C, SIGTERM, SIGHUP, ``--stop-file`` or ``--seconds``."""
     import threading
 
-    from . import camlink, cammovie, camshell, camwebcam, macptp, testplan
+    from . import camconnect, camlink, cammovie, camwebcam, macptp, testplan
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    checkout = ctx.checkout()
     decoder = camwebcam.Decoder(args.width)
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
@@ -2380,7 +2355,7 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
 
     def open_link() -> camlink.Transport:
         """The camera over MTP; its USB product id goes into the report."""
-        link = macptp.open_mtp(allow)
+        _, link = camconnect.open_link(checkout)
         report.product = link.product
         return link
 
@@ -2485,9 +2460,9 @@ def _cam_commands(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera run``, ``camera snapshot`` or ``camera diff`` (developers)."""
-    from . import camshell
+    from . import camconnect, camshell
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    allow = camconnect.allow_list(ctx.checkout())
     if args.action == "diff":
         snapshots = [read_json(Path(args.a)), read_json(Path(args.b))]
         for path, doc in zip((args.a, args.b), snapshots):

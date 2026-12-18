@@ -122,6 +122,19 @@ Verified on macOS with an E-PM2 on 2026-12-07 (Linux has not been tested with ha
 
 ## Using `epm2mod camera`
 
+When Python code needs a camera link, open it with `camconnect.connected`. It loads the allow-list of the data root
+you pass. It closes the link when the block ends, also after an error:
+
+```python
+from pathlib import Path
+
+from epm2mod import camconnect, cammovie
+from epm2mod.paths import RepoPaths
+
+with camconnect.connected(RepoPaths(Path("/path/to/epm2-tools"))) as link:
+    print(cammovie.firmware_label(link.peek))
+```
+
 ### camera run
 
 Validate a script and preview what it sends without opening USB:
