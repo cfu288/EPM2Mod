@@ -183,7 +183,7 @@ class Reader(unittest.TestCase):
         The frames are stand-ins of each record's length whose last byte equals the old byte there, so only the
         count can end them exactly."""
         golden = Path(__file__).parents[1] / "golden"
-        cases = json.loads((golden / "soak046-wrap counts.json").read_text())["cases"]
+        cases = json.loads((golden / "soak046-wrap-counts.json").read_text())["cases"]
         self.assertEqual((len(cases), sum(1 for c in cases if c["seen"])), (122, 13))
         cuts = {"awaited": 0, "fallback": 0}
         for case in cases:
