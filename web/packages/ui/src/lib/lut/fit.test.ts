@@ -7,6 +7,8 @@ import { CURVE_POINTS, makeModel, renderPre, renormalise, type ModelData } from 
 import { encodeColourLook } from './record'
 
 const real: ModelData = json
+/** The fit tests take minutes: they run where SLOW_TESTS=1 (tools/ci.sh, so every pull request), not in a local `npm test`. */
+const SLOW = import.meta.env.SLOW_TESTS === '1'
 // A made-up camera: the synthetic tone tables, and every 16th patch of the test RAW with the JPEG colour that this
 // camera gives it with neutral stages. A LUT that only bends the tone curve then has a known, exact fit.
 const model = makeModel(real, SYNTHETIC_TABLES)
@@ -61,7 +63,7 @@ const curveError = (G: Float64Array[], curve: (v: number) => number) =>
   Math.max(...G.flatMap((g) => Array.from({ length: 1021 }, (_, x) => Math.abs((g[x] ?? 0) - 1020 * curve(x / 1020)))))
 
 // a few seconds each
-describe('fitLut on a made-up camera', { timeout: 120_000 }, () => {
+describe.runIf(SLOW)('fitLut on a made-up camera', { timeout: 120_000 }, () => {
   it('keeps the colours and the tone curves for a LUT that changes nothing', () => {
     const plain = fit((v) => v)
     expect(plain.score.natural.mean).toBeLessThan(0.2)
@@ -93,7 +95,7 @@ const fitOn = (patches: ModelData, cube: ReturnType<typeof parseCube>) =>
 const group = (fit: ReturnType<typeof fitOn>, id: string) => fit.score.groups.find((g) => g.id === id)
 
 // The kinds of LUT that photographers reported as hard to fit. About 30 seconds each on a fast computer.
-describe('fitLut on reported LUTs', { timeout: 300_000 }, () => {
+describe.runIf(SLOW)('fitLut on reported LUTs', { timeout: 300_000 }, () => {
   it('keeps a dimmed white, so highlights roll off as in the LUT', () => {
     // the LUT takes white to 229 of 255; a fit from neutral curves alone kept the camera's white (1.1 L* too light)
     const fit = fitOn(grayRich, testLut('dimmed-white'))
