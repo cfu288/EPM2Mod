@@ -1,0 +1,8 @@
+#!/opt/epm2mod/venv/bin/python3 -I
+"""The root entry of the camera commands: docs/dev/root-entry.md. -I keeps out the caller's environment and folders."""
+import sys
+
+sys.path.insert(0, "/opt/epm2mod/src/cli/src")
+from epm2mod.rootentry import main  # noqa: E402
+
+sys.exit(main())
