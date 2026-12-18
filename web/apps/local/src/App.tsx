@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useId, useReducer, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useReducer, useRef, useState } from 'react'
 import { ArrowDownTrayIcon, ArrowPathIcon, ChevronRightIcon } from '@heroicons/react/20/solid'
 import {
   choicesOf,
   filmById,
   FilmCredit,
   FIND_MENU,
-  FlashDrawing,
-  FlashSteps,
   FLASH_CREDIT,
   MenuEditor,
   PageFrame,
@@ -73,6 +71,9 @@ import { running as tetherRunning } from './tetherFlow'
 import { HELP as WEBCAM_HELP, WebcamSetup } from './WebcamSetup'
 
 const ZIP_NAME = 'EPM2Mod-card.zip'
+// loaded on the Install step: the camera drawings are most of the page's weight
+const FlashSteps = lazy(() => import('@epm2mod/ui/FlashSteps').then((module) => ({ default: module.FlashSteps })))
+const FlashDrawing = lazy(() => import('@epm2mod/ui/FlashDrawing').then((module) => ({ default: module.FlashDrawing })))
 /** The button that writes a look pack: to the card, or into a zip. */
 const writeLabel = (zip: boolean) => (zip ? 'Create zip' : 'Write to SD card')
 
@@ -574,28 +575,30 @@ function InstallStep(props: {
           Download {ZIP_NAME}
         </button>
       )}
-      <ol aria-label="Install steps" className="list-decimal space-y-2 pl-5">
-        {steps.map((step) =>
-          step === 'flash' ? (
-            <li key="flash" className="space-y-2">
-              <p>Update the camera&apos;s firmware:</p>
-              <FlashSteps />
-            </li>
-          ) : step.id === 'check-firmware' ? (
-            <li key={step.id} className="space-y-2">
-              <p>{step.text}</p>
-              <div className="max-w-xs">
-                <FlashDrawing step={FIND_MENU} />
-              </div>
-            </li>
-          ) : (
-            <li key={step.id}>
-              {step.text}
-              {films && step.id === 'load-films' && ' If there is no Load Looks row, install EPM2Mod first.'}
-            </li>
-          ),
-        )}
-      </ol>
+      <Suspense fallback={<p className="text-muted">Loading…</p>}>
+        <ol aria-label="Install steps" className="list-decimal space-y-2 pl-5">
+          {steps.map((step) =>
+            step === 'flash' ? (
+              <li key="flash" className="space-y-2">
+                <p>Update the camera&apos;s firmware:</p>
+                <FlashSteps />
+              </li>
+            ) : step.id === 'check-firmware' ? (
+              <li key={step.id} className="space-y-2">
+                <p>{step.text}</p>
+                <div className="max-w-xs">
+                  <FlashDrawing step={FIND_MENU} />
+                </div>
+              </li>
+            ) : (
+              <li key={step.id}>
+                {step.text}
+                {films && step.id === 'load-films' && ' If there is no Load Looks row, install EPM2Mod first.'}
+              </li>
+            ),
+          )}
+        </ol>
+      </Suspense>
       {job.slots.length > 0 && <ArtMenu title="The ART menu after Load Looks" slots={job.slots} />}
       <p className="text-ink-soft text-sm">
         <a className="hover:text-ink underline" href={HELP}>
