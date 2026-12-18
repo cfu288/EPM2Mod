@@ -192,13 +192,7 @@ final class Camera: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
         let info: [String: Any] = ["product": device?.usbProductID ?? 0, "name": device?.name ?? "", "events": true]
         _ = takeHeard()  // what an earlier client's session heard
         pipe.write(0x2001, [], (try? JSONSerialization.data(withJSONObject: info)) ?? Data())
-        while let (code, params, out) = pipe.read() {
-            if code == 0 { pipe.write(0x2001, [], takeHeard()); continue }
-            switch send(code, params, out) {
-            case .success(let (rc, rp, data)): pipe.write(rc, rp, data)
-            case .failure(let e): pipe.fail(e.localizedDescription)
-            }
-        }
+        answer(pipe, heard: takeHeard, send: send)
         close()
     }
 
@@ -240,6 +234,25 @@ final class Camera: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
     func cameraDeviceDidEnableAccessRestriction(_ device: ICDevice) {}
 }
 
+/// Answer every request on `pipe` until its input ends: operation 0 with `heard`, the others with `send`.
+///
+/// Each request runs in its own autorelease pool. The thread that serves has only the pool `Thread` makes around its
+/// whole block, so without one here Foundation's objects of every request stayed until the helper ended: about 16 KB
+/// a request (helper-check, release/mac/camera-extension/checks/helper), and the 2026-12-18 soak's helper grew from
+/// 16 MB to 1,534 MB in 30 min.
+func answer(_ pipe: Pipe, heard: () -> Data,
+            send: (UInt16, [UInt32], Data) -> Result<(UInt16, [UInt32], Data), Error>) {
+    while autoreleasepool(invoking: { () -> Bool in
+        guard let (code, params, out) = pipe.read() else { return false }
+        if code == 0 { pipe.write(0x2001, [], heard()); return true }
+        switch send(code, params, out) {
+        case .success(let (rc, rp, data)): pipe.write(rc, rp, data)
+        case .failure(let e): pipe.fail(e.localizedDescription)
+        }
+        return true
+    }) {}
+}
+
 /// Accept clients on a Unix socket, one at a time, each with its own session.
 func listen(_ path: String, _ camera: Camera) {
     unlink(path)
@@ -262,6 +275,7 @@ func listen(_ path: String, _ camera: Camera) {
     }
 }
 
+// The program. helper-check compiles this file without what follows (release/mac/camera-extension/build.sh).
 let args = CommandLine.arguments
 let camera = Camera()
 camera.start()

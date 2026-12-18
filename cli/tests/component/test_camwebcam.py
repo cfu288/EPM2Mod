@@ -5,12 +5,16 @@ The test names match the emulator and fake-camera plan in experiments/2026-12-13
 
 from __future__ import annotations
 
+import csv
 import http.client
 import inspect
+import json
+import struct
 import threading
 import time
 import unittest
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any, TypeVar
 
 T = TypeVar("T")
@@ -109,6 +113,57 @@ class Reader(unittest.TestCase):
         self.assert_exact(ram, frames, first_lap=60)
         self.assertEqual(reader.missed, 0)
 
+    @staticmethod
+    def wrap_cut(frame: bytes, after: bytes, start: int, n: int, chance: bool, show: float | None) -> tuple[W.FrameReader, bytes]:
+        """Cut ``frame`` at a wrap, ``after`` behind it, against a copy of the ring whose bytes all differ from the
+        frame's (but its last byte, with ``chance``). The frame's sample shows its final byte count ``show`` s after
+        the cut starts (None: never), as the camera does for about 13 ms a frame."""
+        now = [0.0]
+
+        def peek(address: int, length: int) -> bytes:
+            table = bytearray(length)
+            for k in range(cammovie.VIDEO_SAMPLES):
+                struct.pack_into("<I", table, k * cammovie.SAMPLE_SIZE, cammovie.SAMPLE_CLASS)
+                struct.pack_into("<I", table, k * cammovie.SAMPLE_SIZE + 0x70, cammovie.SAMPLE_SECOND)
+            k = n % cammovie.VIDEO_SAMPLES * cammovie.SAMPLE_SIZE
+            struct.pack_into("<II", table, k + 0x50, n % W.FRAME_WRAP, start)
+            if show is not None and now[0] >= show:
+                struct.pack_into("<II", table, k + 0x64, len(frame), 1)
+            return bytes(table)
+
+        reader = W.FrameReader(peek, 0xA0300000, lambda: now[0], lambda s: now.__setitem__(0, now[0] + s))
+        old = bytes(b ^ 0xFF for b in frame)
+        if chance:
+            old = old[:-1] + frame[-1:]
+        reader._keep(start, old + after)
+        unit, _, _ = reader._cut(frame + after, start, {n: (start, 0), n + 1: (start - 0x200000, 0)}, n)
+        return reader, unit or b""
+
+    def test_soak045_wrap_cuts(self) -> None:
+        """Replay of soak 045's wrap cuts: 7 frames whose last byte equalled the old byte there were cut 1 byte short
+        (VideoToolbox refused each, -12909). With the count the camera shows 6 ms into the wait, each ends at its
+        byte count; with none, the cut stays where the copy shows it, and counts as a fallback.
+
+        Each case puts the frame and the 128 bytes the wrap probe read after it in front of a copy of the ring that
+        matches the probe's record: the bytes after the frame as read, and the frame's last byte equal to the old one
+        (the last case, a cut that was right, differs from the copy throughout)."""
+        golden = Path(__file__).parents[1] / "golden"
+        cases = json.loads((golden / "soak045-wrap-cuts.json").read_text())["cases"]
+        blob, at = (golden / "soak045-wrap-cuts.h264").read_bytes(), 0
+        shown, never = [], []
+        for case in cases:
+            frame, after = blob[at : at + case["bytes"]], bytes.fromhex(case["after"])
+            at += case["bytes"]
+            chance = case["cut"] < case["bytes"]
+            reader, unit = self.wrap_cut(frame, after, case["start"], case["number"], chance, 0.006)
+            shown.append(unit == frame)
+            self.assertEqual((reader.cuts["awaited"], reader.cuts["rereads"]), (1, 3))
+            reader, unit = self.wrap_cut(frame, after, case["start"], case["number"], chance, None)
+            never.append(len(unit))  # 045's cut: 1 byte short for the first 7
+            self.assertEqual((reader.cuts["fallback"], reader.cuts["rereads"]), (1, W.FrameReader.COUNT_TRIES))
+        self.assertEqual(shown, [True] * len(cases))
+        self.assertEqual(never, [case["cut"] for case in cases])
+
     def test_a_lagging_address(self) -> None:
         """A sample that shows the address of the frame 60 before (for up to 2 s on the camera) changes no cut: the
         frame before it ends at the next delimiter, and a frame after a wrap waits for its address."""
@@ -117,6 +172,45 @@ class Reader(unittest.TestCase):
         reader, frames = self.follow(ram, 10.0)
         self.assert_exact(ram, frames, first_lap=60)
         self.assertEqual(reader.missed, 0)
+
+    def test_wrap_probe(self) -> None:
+        """Each frame cut at a wrap leaves one probe record: the bytes after its end as read at the cut, the reader's
+        copy of them, and the same bytes read again later; the frames are cut as without the probe."""
+        ram = FakeRam()
+        clock = Clock(ram)
+        ram.record(0.0)
+        clock.wait(0.2)
+        reader = W.FrameReader(ram.peek, cammovie.find_samples(ram.peek), clock)
+        frames: list[W.Frame] = []
+        for _ in range(100):
+            frames += reader.poll()
+            reader.probe_again()
+            clock.wait(0.1)
+        # a frame cut by its final count can end at a wrap too; the first lap's dropped frame goes out to no one
+        wrap = reader.cuts["wrap"] + reader.cuts["long"]
+        self.assertTrue(wrap <= len(reader.wraps) <= wrap + reader.cuts["count"])
+        done = [w for w in reader.wraps if w["at"] < clock() - 1]
+        self.assertTrue(done)
+        for w in done:
+            self.assertIsNotNone(w["again"])
+            self.assertEqual(len(bytes.fromhex(w["after"])), W.FrameReader.PROBE)
+            if w["number"] in ram.written and w["how"] == "wrap":
+                self.assertEqual(w["bytes"], len(ram.written[w["number"]]))
+        self.assertTrue(any(w["copy"] for w in done))
+        self.assertEqual([f for f in frames if f.data != ram.written[f.number]][60:], [])
+
+    def test_wrap_probe_bounded(self) -> None:
+        """The probe keeps at most WRAPS_KEPT records."""
+        with mock.patch.object(W.FrameReader, "WRAPS_KEPT", 3):
+            ram = FakeRam()
+            clock = Clock(ram)
+            ram.record(0.0)
+            clock.wait(0.2)
+            reader = W.FrameReader(ram.peek, cammovie.find_samples(ram.peek), clock)
+            for _ in range(100):
+                reader.poll()
+                clock.wait(0.1)
+        self.assertEqual(len(reader.wraps), 3)
 
     def test_final_counts(self) -> None:
         """A final byte count ends a frame before a wrap (the samples show it for about 1 frame in 10, task 036)."""
@@ -182,6 +276,51 @@ class Reader(unittest.TestCase):
             cammovie.find_samples(ram.peek)
 
 
+class RestartTable(unittest.TestCase):
+    """``RESTART``: every state with every event, each cell handled or ignored on purpose."""
+
+    STATES = ("streaming", "ending", "starting")
+    EVENTS = ("due", "photo", "camera ended", "ready", "frames", "give up")
+    #: (state, event) -> (next state, actions); a missing cell is ignored: same state, no action.
+    EXPECTED = {
+        # a planned restart: the end press, then the start press once the camera is ready
+        ("streaming", "due"): ("ending", ("end",)),
+        # a photo ends the recording: the reader is told at once
+        ("streaming", "photo"): ("ending", ("photo", "new recording")),
+        ("streaming", "camera ended"): ("streaming", ("new recording", "resume")),
+        # the reader is told of the new recording before its start press, so its frames come numbered from 1
+        ("ending", "ready"): ("starting", ("new recording", "start")),
+        ("ending", "give up"): ("streaming", ("new recording", "resume")),
+        # any frames after the start press are the new recording's, wrapped numbers or not: the restart is done
+        ("starting", "frames"): ("streaming", ("done",)),
+        ("starting", "give up"): ("streaming", ("new recording", "resume")),
+    }
+
+    def test_every_cell(self) -> None:
+        """Each of the 18 cells: the table's answer is the expected one; the rest change nothing."""
+        for state in self.STATES:
+            for event in self.EVENTS:
+                with self.subTest(state=state, event=event):
+                    got = W.RESTART.get((state, event), (state, ()))
+                    self.assertEqual(got, self.EXPECTED.get((state, event), (state, ())))
+        self.assertEqual(set(W.RESTART) - set(self.EXPECTED), set())
+
+    def test_paths(self) -> None:
+        """The paths a user's stream takes all come back to streaming: a planned restart, a photo, a restart the
+        camera never started (give-up), and the old recording's last frames during the end."""
+        paths = {
+            "planned": ["due", "frames", "ready", "frames"],
+            "photo": ["photo", "ready", "frames"],
+            "no start": ["due", "ready", "give up"],
+            "no ready": ["due", "frames", "give up"],
+        }
+        for name, events in paths.items():
+            state = "streaming"
+            for event in events:
+                state = W.RESTART.get((state, event), (state, ()))[0]
+            self.assertEqual(state, "streaming", name)
+
+
 class Stream(unittest.TestCase):
     """``run`` with the fake recorder (W3, W4, W8, W9, W10, W14)."""
 
@@ -212,6 +351,85 @@ class Stream(unittest.TestCase):
         self.assertEqual(
             after, [1, 1]
         )  # each new recording is served from its first frame
+
+    def test_restart_after_frame_32768(self) -> None:
+        """A planned restart of a recording past frame 32,768 ends at the new recording's first frames, with no
+        give-up and no second start press (soak 044, 2026-12-18: the reader numbered the new frame 1 as 65,537, the
+        restart never ended and the give-up cost a 4.98 s gap)."""
+        record = FakeRam.record
+        starts: list[float] = []
+
+        def late_record(ram: FakeRam, now: float) -> None:
+            """The first recording starts at frame 36,000, as 044's restart came at frame 36,041."""
+            record(ram, now)
+            if not starts:
+                ram.number = 36000
+            starts.append(now)
+
+        with mock.patch.object(FakeRam, "record", late_record):
+            report, calls = session(12.0, segment=6.0)
+        said = [text for _, text in report.lines]
+        self.assertEqual(len(report.restarts), 1)
+        self.assertEqual(calls.count("start again"), 1)
+        self.assertNotIn("resume", calls)
+        numbers = [r[0] for r in report.frames]
+        self.assertEqual([b for a, b in zip(numbers, numbers[1:]) if b != a + 1], [1])
+        self.assertLess(report.restarts[0] - 6.0, 2.0)
+        self.assertIn("restart state: starting -> streaming (frames)", said)
+
+    def test_replay_soak_044_restart(self) -> None:
+        """The samples of the soak's planned restart, as the camera showed them (044, 2026-12-18, server time 1203.5 s
+        to 1214 s, from run/table.csv: each sample's change, and each frame's size from run/frames.csv): the end
+        press at 1206.55 s, the camera ready at 1207.92 s, the new recording's samples from 1208.26 s. The restart
+        ends at its first frames, numbered from 1, with one start press and no give-up."""
+        rows = list(csv.DictReader((Path(__file__).parents[1] / "golden" / "soak044-restart-samples.csv").open()))
+        ram = FakeRam()
+        ring = 0xA5200000
+        ram.mem[ring] = bytearray(0x400000)
+        address: dict[int, int] = {}  # the start each frame number was written at
+
+        def advance(now: float) -> None:
+            """Write each sample as it changed by ``now``, and each new frame's bytes at its start."""
+            samples = ram.mem[SAMPLES_CACHED + 0x40000000]
+            while rows and float(rows[0]["t"]) <= now:
+                row = rows.pop(0)
+                number, start, count, size = (int(row[k], 0) for k in ("number", "start", "count", "bytes"))
+                at = int(row["slot"]) * cammovie.SAMPLE_SIZE
+                struct.pack_into("<II", samples, at + 0x50, number, start)
+                struct.pack_into("<II", samples, at + 0x64, count, int(count > 0))
+                size = size or 64  # the last frame before the end press: no later start gives its size
+                # a lagging sample shows the address of the frame 60 before: no new bytes there
+                if start and address.get(number - cammovie.VIDEO_SAMPLES) != start:
+                    address[number] = start
+                    body = W.AUD + struct.pack("<I", number | 0x01010101) + b"\x00\x00\x01\x41"
+                    body += bytes([0x55]) * (size - len(body))
+                    ram.mem[ring][start - ring : start - ring + size] = body
+
+        ram.advance = advance  # type: ignore[method-assign]
+        ram.record = lambda now: setattr(ram, "recording", True)  # type: ignore[method-assign]
+        clock, calls, report = Clock(ram), list[str](), W.Report()
+        recorder = FakeRecorder(ram, clock, calls)
+        recorder.ready_after = 1207.92 - 1206.55
+        W.run(
+            lambda: recorder,
+            StubDecoder(),
+            W.Latest(),
+            report,
+            threading.Event(),
+            seconds=7.5,  # to 1211 s: before a second restart falls due
+            say=lambda _: None,
+            clock=clock,
+            wait=clock.wait,
+            segment=1206.55 - 1203.5,
+        )
+        self.assertEqual(calls.count("start again"), 1)
+        self.assertNotIn("resume", calls)
+        self.assertEqual(len(report.restarts), 1)
+        self.assertLess(report.restarts[0] + 1203.5, 1208.6)  # the new samples' first frames came at 1208.26 s
+        # from 1205 s: the session's first lap of the ring may drop a frame (``FrameReader``), as at any start
+        numbers = [r[0] for r in report.frames if r[1] + 1203.5 > 1205.0]
+        self.assertEqual([b for a, b in zip(numbers, numbers[1:]) if b != a + 1], [1])
+        self.assertEqual(numbers[numbers.index(1) - 1], 36041)
 
     def test_no_restart_once_lifted(self) -> None:
         """With usb-tools-8 the run lifts the limit after the start and never restarts (W4: any length)."""
@@ -290,6 +508,14 @@ class Stream(unittest.TestCase):
         self.assertEqual(len(report.restarts), 1)
         self.assertTrue(any(text.startswith("restart step:") for text in said))
         self.assertEqual(calls.count("start"), 1)  # no reconnect
+
+    def test_wrap_probe_in_report(self) -> None:
+        """The session's report holds a wrap probe record for every frame cut at a wrap, each read again."""
+        report, _ = session(10.0, segment=5.0)
+        self.assertGreaterEqual(len(report.wraps), 3)
+        self.assertTrue(all(w["again"] is not None for w in report.wraps[:-1]))
+        wrap = report.cuts["wrap"] + report.cuts["long"]
+        self.assertTrue(wrap <= len(report.wraps) <= wrap + report.cuts["count"])
 
     def test_end(self) -> None:
         """The session ends with ``finish`` then ``close``; the skip count is in the report (W8)."""
@@ -563,6 +789,22 @@ class Http(unittest.TestCase):
         length = int.from_bytes(response.read(4), "big")
         self.assertEqual((response.read(1), response.read(length)), (b"\x01", key))
         connection.close()
+
+    def test_h264_across_a_keyframe(self) -> None:
+        """A client that wakes after a poll added frames and then a keyframe gets every one of them (soak 044: 1,904
+        of 53,021 units never reached the camera extension, as it got only the units from the keyframe on)."""
+        latest = W.Latest()
+        key, p_frame = W.AUD + b"\x10\x00\x00\x01\x65key", W.AUD + b"\x10\x00\x00\x01\x41p"
+        latest.add(key)
+        count, _ = latest.units(0, 0) or (0, [])
+        for unit in (p_frame, p_frame + b"2", key + b"2", p_frame + b"3"):  # one poll's frames
+            latest.add(unit)
+        self.assertEqual(latest.units(count, 0), (count + 4, [p_frame, p_frame + b"2", key + b"2", p_frame + b"3"]))
+        for _ in range(W.Latest.RECENT):  # a client further behind starts again at the last keyframe
+            latest.add(p_frame)
+        got = latest.units(count, 0)
+        assert got is not None
+        self.assertEqual(got[1][0], key + b"2")
 
     def test_preview_path(self) -> None:
         """The menu bar's preview asks for /stream.mjpg?preview: it gets the stream (it got 404 before)."""
