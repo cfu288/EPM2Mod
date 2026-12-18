@@ -346,10 +346,14 @@ def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:
         return _plain(lambda: _open_mtp(allow, sock))
     except StartError as error:
         busy = str(error).startswith(AGENT_BUSY)
-        if not (
-            busy
-            or (str(error).startswith(NO_CAMERA) and sock.exists() and camera_on_usb())
-        ):
+        unseen = str(error).startswith(NO_CAMERA) and camera_on_usb()
+        if unseen and not sock.exists():
+            # no agent runs: a helper outside the login session sees no camera (soak 045, after the server's stop)
+            raise StartError(
+                f"{NO_CAMERA}: the camera agent is not running; start it with `epm2mod camera agent install`, "
+                "then try again"
+            ) from None
+        if not (busy or (unseen and sock.exists())):
             raise
     why = (
         "another client's session holds it"
@@ -433,6 +437,10 @@ def _open_mtp(allow: camshell.AllowList, sock: Path) -> PtpTransport:
     if link is None and agent_pid() is not None:
         # the agent runs but its socket did not answer: a helper of this process would be a second one on the camera
         raise StartError(f"{AGENT_BUSY}: {camlink.REPLUG}")
+    if link is None and sock.exists():
+        # no agent behind the socket (soak 045: left by an agent unloaded earlier): the agent is not running
+        with contextlib.suppress(OSError):
+            sock.unlink()
     if link is not None:
         link.settimeout(HELLO_WAIT)
         reader, writer = link.makefile("rb"), link.makefile("wb")
@@ -699,6 +707,10 @@ def agent_uninstall() -> list[str]:
         ["launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}"], capture_output=True
     )
     done = [f"unloaded {LABEL}"]
+    if SOCKET.exists():
+        # the helper leaves its socket: one with no agent behind it reads as a wedged agent (soak 045)
+        SOCKET.unlink()
+        done.append(f"removed {SOCKET}")
     if PLIST.exists():
         PLIST.unlink()
         done.append(f"removed {PLIST}")
