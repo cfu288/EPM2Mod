@@ -27,7 +27,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "gen"))
 import common as C  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "frame-list", "usb-lcd", "usb-lcd-frames", "2027.02.17"
+NAME, BASE_BUILD, BUILD, LABEL = "frame-list", "usb-lcd", "usb-lcd-frames", "2027.02.22"
 NOTES = "experiments/2026-12-19-wrap-count/NOTES.md"
 SITE = 0x7EEA8CAD                         # the Video Encode handler: `call 0x7EE9FCDE,[],0` (dd 31 70 ff ff 00 00)
 LEAF = 0x7EE9FCDE                         # mov d0,(96,a0); mov d1,(100,a0); mov 1,d0; mov d0,(104,a0); clr d0; retf
