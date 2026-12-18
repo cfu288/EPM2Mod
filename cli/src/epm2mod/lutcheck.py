@@ -21,7 +21,6 @@ import contextlib
 import hashlib
 import io
 import json
-import re
 import subprocess
 import time
 from collections.abc import Callable, Container, Mapping, Sequence
@@ -636,7 +635,7 @@ class DirectStorage:
         link = self.connect("storage")
         if link is None:
             raise CheckError(
-                "no shell in USB mode Storage on this computer: on macOS the root entry runs these steps"
+                "no shell in USB mode Storage on this computer: on macOS the check asks for plug-ins in MTP"
             )
         return link
 
@@ -659,62 +658,53 @@ class DirectStorage:
             link.close()
 
 
-class RootStorage:
-    """The Storage steps on macOS, where the Storage shell needs root: the root entry (``rootentry``) switches the
-    camera to MTP and prints USB Mode as it was; the finish writes it back over MTP, after the root entry switched the
-    camera to MTP again. The check then ends with the camera in MTP."""
+class ReplugStorage:
+    """The Storage steps on macOS, where the Storage shell needs root: the owner plugs the camera in again in USB mode
+    MTP (``camflash.MTP_REPLUG``), and the command reads and writes USB Mode and Load Looks over MTP. The check then
+    needs two plug-ins by hand and ends with the camera in MTP."""
 
     def __init__(
         self,
-        root: Callable[[list[str]], tuple[int, str]],
         connect: Connect,
         cam_of: Callable[[camlink.Transport], camrecipes.Cam] = camrecipes.Cam,
+        say: Callable[[str], None] = print,
         wait: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        timeout: float = 1800.0,
     ) -> None:
-        """Use ``root`` to run the root entry (its exit status and stdout) and ``connect`` to open MTP links."""
-        self.root, self.connect, self.cam_of = root, connect, cam_of
-        self.wait, self.clock = wait, clock
+        """Use ``connect`` to open MTP links; wait up to ``timeout`` s for each plug-in."""
+        self.connect, self.cam_of, self.say = connect, cam_of, say
+        self.wait, self.clock, self.timeout = wait, clock, timeout
 
-    def _to_mtp(self) -> str:
-        """Run the root entry's switch to MTP; return its stdout.
+    def _mtp(self) -> camrecipes.Cam:
+        """Ask for the plug-in in MTP and return a recipe context on the MTP link, with our session open."""
+        from .camflash import MTP_REPLUG
 
-        Raises:
-            CheckError: it did not end with exit status 0.
-        """
-        status, out = self.root(["usb-switch", "mtp"])
-        if status:
-            raise CheckError(
-                f"the root entry did not switch the camera to MTP (exit status {status})"
-            )
-        return out
+        self.say(f"lut camera-check: unplug the cable; then {MTP_REPLUG}")
+        cam = self.cam_of(
+            connect_waiting(self.connect, "mtp", self.wait, self.clock, self.timeout)
+        )
+        camrecipes.open_session(cam)
+        return cam
 
     def to_mtp(self) -> UsbMode:
-        """Switch to MTP through the root entry; return USB Mode as its "USB Mode was" line gives it.
-
-        Raises:
-            CheckError: the switch failed or printed no such line.
-        """
-        out = self._to_mtp()
-        found = re.search(r"USB Mode was (-?\d+) (-?\d+)", out)
-        if found is None:
-            raise CheckError(
-                f"the root entry printed no USB Mode: {out.strip()[-200:]}"
+        """Return USB Mode, read over MTP after the owner's plug-in."""
+        cam = self._mtp()
+        try:
+            return (
+                camprim.get_setting(cam.link, USB_MODE, stored=True),
+                camprim.get_setting(cam.link, USB_MODE, stored=False),
             )
-        return int(found[1]), int(found[2])
+        finally:
+            cam.link.close()
 
     def finish(self, usb: UsbMode, reload: bool) -> None:
-        """Switch to MTP through the root entry, then run ``storage_finish`` over MTP."""
-        self._to_mtp()
-        link = connect_waiting(
-            self.connect, "mtp", self.wait, self.clock, camrecipes.SWITCH_WAIT
-        )
+        """Run ``storage_finish`` over MTP after the owner's plug-in."""
+        cam = self._mtp()
         try:
-            cam = self.cam_of(link)
-            camrecipes.open_session(cam)
             storage_finish(cam, usb, reload)
         finally:
-            link.close()
+            cam.link.close()
 
 
 def mount_waiting(

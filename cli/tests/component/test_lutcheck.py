@@ -489,35 +489,30 @@ class CameraCheck(unittest.TestCase):
             self.assertEqual(card.files(), before)
         self.assertIn("USB mode Storage", str(caught.exception))
 
-    def test_on_macos_the_storage_steps_go_through_the_root_entry(self) -> None:
-        from epm2mod import rootentry
-        from epm2mod.paths import RepoPaths
-
+    def test_on_macos_the_owner_plugs_the_camera_in_again_in_mtp(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             card, camera = self.setup(tmp)
             before = card.files()
             settings = {k: list(v) for k, v in camera.settings.items()}
-            seen: list[list[str]] = []
+            asked: list[str] = []
             clock = Clock()
-            products = lambda: {"mtp": [0x012F], "storage": [0x012E]}.get(camera.usb, [])  # noqa: E731
-            bus = rootentry.Bus(products, lambda allow: camera.open("storage"), lambda text: None, clock.wait, clock)
 
-            def root(argv: list[str]) -> tuple[int, str]:  # the root entry, run as sudo runs it
-                seen.append(argv)
-                out = io.StringIO()
-                with contextlib.redirect_stdout(out):
-                    rootentry.usb_switch_mtp(RepoPaths(ROOT), bus)
-                return 0, out.getvalue()
+            def connect(mode: str) -> camlink.Transport | None:
+                if mode == "storage":
+                    return None  # macOS without root: no shell in Storage
+                if asked and camera.usb == "storage":
+                    camera.restart()  # the owner's plug-in: a new start, MTP chosen on the USB screen
+                    camera.usb, camera.down = "mtp", 0
+                return camera.open(mode)
 
-            storage = lutcheck.RootStorage(
-                root, camera.open, lambda link: camrecipes.Cam(link, lambda _: None, clock.wait, clock), clock.wait, clock
+            storage = lutcheck.ReplugStorage(
+                connect, lambda link: camrecipes.Cam(link, lambda _: None, clock.wait, clock), asked.append, clock.wait, clock
             )
             got, _ = self.check(card, camera, Path(tmp) / "backup", storage)
             self.assertEqual(card.files(), before)
         self.assertEqual(len(got), lutcheck.JPEGS)
-        self.assertEqual(seen, [["usb-switch", "mtp"], ["usb-switch", "mtp"]])
+        self.assertEqual(len(asked), 2)  # two plug-ins in MTP
         self.assertEqual(camera.usb, "mtp")  # on macOS the check ends in MTP
-        settings[449] = [0, 0]
         self.assertEqual(camera.settings[82], settings[82])  # USB Mode written back over MTP
         self.assertEqual(camera.settings[449], [0, 0])
 
@@ -547,7 +542,7 @@ class CameraCheck(unittest.TestCase):
                     contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):  # fmt: skip
                 self.assertEqual(cli.main(["--project", str(ROOT), "lut", "camera-check", "--score", kept]), 0, err.getvalue())
             shutil.rmtree(kept)
-        self.assertEqual(seen, [("UdisksCard", "DirectStorage"), ("DiskutilCard", "RootStorage")])
+        self.assertEqual(seen, [("UdisksCard", "DirectStorage"), ("DiskutilCard", "ReplugStorage")])
 
     def test_a_run_that_stops_still_writes_its_log_lines(self) -> None:
         # lut-check over the cable runs 1 and 2 (2026-12-14) stopped with exit 6 and wrote no --log line

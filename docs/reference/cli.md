@@ -913,7 +913,7 @@ epm2mod lut camera-check [-h] [--device DEV] [--log FILE] [--walk] [--score DIR]
 - `passed`: true if no group of any slot is over its limit
 
 - Exit 1: a color group of a slot is over its limit.
-- Exit 6: no camera in Storage mode, no root entry on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come.
+- Exit 6: no camera in Storage mode, no plug-in in MTP on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come.
 
 Examples:
 
@@ -1218,7 +1218,7 @@ epm2mod camera usb-switch [-h] {storage,mtp}
 |---|---|---|
 | `mode` | storage: the card as a disk; mtp: MTP, which macOS reaches without admin rights |  |
 
-- Exit 6: no camera in either mode, a firmware without usb-tools, the save failed, the camera did not come back in the new mode within 20 s, or (storage) this computer has no shell in USB mode Storage.
+- Exit 6: no camera in either mode, a firmware without usb-tools, the save failed, or the camera did not come back in the new mode within 20 s (on macOS, from Storage to MTP: 30 minutes for the plug-in).
 
 Examples:
 
@@ -1229,7 +1229,7 @@ epm2mod camera usb-switch storage
 
 ### epm2mod camera flash
 
-Write a build's firmware into the camera over USB, then read its label to prove it: over USB mode MTP when the running build has the update operations there, else over Storage (on macOS through the root entry). The camera runs its own check of the image first.
+Write a build's firmware into the camera after its start-up checks, then read its label to prove it: over USB mode MTP when the running build has the update operations there, else by its card in USB mode Storage and a card update that the owner starts on the camera. No admin rights.
 
 ```
 epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--mac USER@HOST:DIR] [--image-on-stdin LABEL] [BUILD]
@@ -1247,8 +1247,8 @@ epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--mac USER@HOST
 | `--image-on-stdin LABEL` | the camera's side of --mac: read the image on stdin, which the sending command checked, and prove the write by LABEL (none for Olympus's firmware) |  |
 
 - Exit 3: no such build, or its image is not made yet.
-- Exit 5: a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu comparison); the camera runs an unknown build or one without the USB operations; a candidate would need the root entry, which writes only Olympus's firmware and camera-tested builds; or the battery is under 80 % (nothing was sent).
-- Exit 6: no camera in USB mode MTP, the camera refused a step before the write, no root entry, the camera did not come back, or it came back with another label.
+- Exit 5: a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu comparison), the camera runs an unknown build or one without the USB operations, or the battery is under 80 % (nothing was sent).
+- Exit 6: no camera in USB mode MTP, the camera refused a step before the write, the card did not mount, the camera did not come back, or it came back with another label.
 
 Examples:
 

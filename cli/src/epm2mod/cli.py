@@ -723,7 +723,7 @@ COMMANDS: dict[str, Command] = {
             },
             {
                 1: "a color group of a slot is over its limit",
-                6: "no camera in Storage mode, no root entry on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come",
+                6: "no camera in Storage mode, no plug-in in MTP on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come",
             },
         ),
         Command(
@@ -876,16 +876,16 @@ COMMANDS: dict[str, Command] = {
             ("epm2mod camera usb-switch mtp", "epm2mod camera usb-switch storage"),
             {},
             {
-                6: "no camera in either mode, a firmware without usb-tools, the save failed, the camera did not "
-                "come back in the new mode within 20 s, or (storage) this computer has no shell in USB mode Storage"
+                6: "no camera in either mode, a firmware without usb-tools, the save failed, or the camera did not "
+                "come back in the new mode within 20 s (on macOS, from Storage to MTP: 30 minutes for the plug-in)"
             },
         ),
         Command(
             "camera flash",
             DEVELOPERS,
-            "Write a build's firmware into the camera over USB, then read its label to prove it: over USB mode MTP "
-            "when the running build has the update operations there, else over Storage (on macOS through the "
-            "root entry). The camera runs its own check of the image first.",
+            "Write a build's firmware into the camera after its start-up checks, then read its label to prove it: "
+            "over USB mode MTP when the running build has the update operations there, else by its card in USB mode "
+            "Storage and a card update that the owner starts on the camera. No admin rights.",
             "a line per step on stderr; the camera log gets a row before and after",
             True,
             "",
@@ -897,11 +897,10 @@ COMMANDS: dict[str, Command] = {
             {
                 3: "no such build, or its image is not made yet",
                 5: "a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu "
-                "comparison); the camera runs an unknown build or one without the USB operations; a candidate would "
-                "need the root entry, which writes only Olympus's firmware and camera-tested builds; or the battery "
+                "comparison), the camera runs an unknown build or one without the USB operations, or the battery "
                 "is under 80 % (nothing was sent)",
-                6: "no camera in USB mode MTP, the camera refused a step before the write, no root entry, the "
-                "camera did not come back, or it came back with another label",
+                6: "no camera in USB mode MTP, the camera refused a step before the write, the card did not mount, "
+                "the camera did not come back, or it came back with another label",
             },
         ),
         Command(
@@ -1500,7 +1499,7 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
     with no hands, and score the JPEGs."""
     import time
 
-    from . import camconnect, camflash, camlink, camrecipes, lutcheck
+    from . import camconnect, camlink, camrecipes, lutcheck
 
     _, _, model, tables = _lut_inputs(ctx)
     checkout = ctx.checkout()
@@ -1533,12 +1532,10 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
     card: lutcheck.Card
     storage: lutcheck.Storage
     if sys.platform == "darwin":
-        # macOS: the Storage shell needs root, so the root entry runs those steps
+        # macOS: the Storage shell needs root, so the owner plugs the camera in again in MTP for those steps
         card = lutcheck.DiskutilCard()
-        storage = lutcheck.RootStorage(
-            camflash.run_root_output,
-            connect,
-            lambda link: camrecipes.Cam(link, say=say),
+        storage = lutcheck.ReplugStorage(
+            connect, lambda link: camrecipes.Cam(link, say=say), say
         )
     else:
         card = lutcheck.UdisksCard(args.device)
@@ -2289,9 +2286,10 @@ def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
 def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera usb-switch``: write USB Mode, save it, restart the camera and reconnect.
 
-    On macOS without root, USB mode Storage has no shell here: the root entry switches it back to MTP.
+    On macOS USB mode Storage has no shell without root, so the switch from Storage to MTP is the owner's plug-in
+    with MTP chosen on the camera's USB screen: the command says so, waits for it and reads USB Mode back.
     """
-    from . import camconnect, camflash, camlink, camprim, camrecipes, flashgate
+    from . import camconnect, camflash, camlink, camprim, camrecipes
 
     checkout = ctx.checkout()
     allow = camconnect.allow_list(checkout)
@@ -2300,12 +2298,8 @@ def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
             if args.mode == "storage":
                 print("USB mode storage: the camera is on USB as storage")
                 return 0
-            status = camflash.run_root(["usb-switch", "mtp"], b"")
-            if status:
-                raise camrecipes.SwitchFailed(
-                    f"the root entry did not switch the camera to MTP (exit status {status})"
-                )
-            camconnect.wait_usb("mtp", camflash.SWITCH_WAIT)
+            _hint(f"usb-switch: {camflash.MTP_REPLUG}")
+            camconnect.wait_usb("mtp", camflash.BACK_WAIT)
             link = camconnect.open_when_ready(
                 lambda mode: camlink.connect(allow, mode), "mtp", camflash.SWITCH_WAIT
             )
@@ -2314,18 +2308,8 @@ def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
                 got = camprim.get_setting(link, camrecipes.USB_MODE, stored=True)
             finally:
                 link.close()
-            if got != USB_MODES["mtp"]:
-                raise camrecipes.SwitchFailed(
-                    f"the camera came back as mtp but USB Mode reads {got}, not {USB_MODES['mtp']}: run again"
-                )
             print(f"USB mode mtp: USB Mode reads {got}")
             return 0
-        if args.mode == "storage" and not flashgate.ENTRY.exists():
-            # Without a way back from Storage, the camera would wait for a replug.
-            raise camrecipes.SwitchFailed(
-                "not switched: this computer has no shell in USB mode Storage, so only the root entry switches "
-                "the camera back to MTP: install it as the root entry guide of the developer documents says"
-            )
     now, link = camlink.connect_any(allow)
     cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
     try:
@@ -2349,7 +2333,7 @@ def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam_flash(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera flash``: the checks, the write, the owner's presses, and the label after."""
-    from . import camconnect, camflash, camlink
+    from . import camconnect, camflash, camlink, cardio
 
     checkout = ctx.checkout()
     if args.image_on_stdin is not None:
@@ -2375,9 +2359,8 @@ def _cam_flash(args: argparse.Namespace, ctx: Context) -> int:
     host = camflash.Host(
         open_link=lambda mode: camlink.connect(allow, mode),
         products=camconnect.usb_products,
-        root=camflash.run_root,
-        eject=camflash.eject_card,
-        storage_shell=camlink.storage_shell(),
+        card=camflash.mount_card,
+        eject=cardio.eject,
         log=checkout.camera_log,
         say=_hint,
     )

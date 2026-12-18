@@ -19,8 +19,8 @@ it is done.
 
 5. **A bad flash has been recoverable every time** (a normal card update). A possible freeze is not a reason to avoid
    an attempt. A deliberate boot-loop test needs the owner's agreement.
-6. **Write firmware only with `epm2mod camera flash`.** Its checks gate the write, and the owner's two ON/OFF presses
-   finish it. Never write firmware another way. For each build give the build description, its sha256, the flash
+6. **Write firmware only with `epm2mod camera flash`.** Its checks gate the write, and the owner's presses on the
+   camera finish it. Never write firmware another way. For each build give the build description, its sha256, the flash
    command, and what to check on the camera.
 7. **Before you offer a build that adds or moves a hook,** run `emulator/hookcheck.py`, `emulator/boot-test` and
    `emulator/update-path-test` on it (exit status 0 = pass), and for a menu change the emulator's screenshot

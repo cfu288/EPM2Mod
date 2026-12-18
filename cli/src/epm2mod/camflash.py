@@ -2,19 +2,17 @@
 
 The steps, each of which stops the flash before anything is written:
 
-1. The image is Olympus's firmware or a camera-tested build (``flashgate.known``), or it passes the start-up checks
-   here, on this exact image (``startup_checks``): hookcheck, boot-test, update-path-test, and for a build that
-   changes menus the menu comparison.
-2. The root entry writes known images only, so a candidate goes over USB mode MTP or, where this process has the
-   Storage shell itself, over Storage.
-3. Over USB mode MTP, the camera runs a known build with the USB operations, and its battery holds (``check_camera``).
-4. The camera log gets a "before" row.
+1. The image is Olympus's firmware or a camera-tested build (``known``), or it passes the start-up checks here, on
+   this exact image (``startup_checks``): hookcheck, boot-test, update-path-test, and for a build that changes menus
+   the menu comparison.
+2. Over USB mode MTP, the camera runs a known build with the USB operations, and its battery holds (``check_camera``).
+3. The camera log gets a "before" row.
 
-Then the write itself (``camrecipes.flash``, one recipe): in USB mode MTP when the running build has the firmware
-update operations there; otherwise in USB mode Storage, which on macOS without root is the root entry's
-(``flashgate.ENTRY``), fed the image on stdin. The camera leaves USB, the owner presses ON/OFF twice, and the command
-waits for the camera, brings it back to MTP and reads the label: it must be the build's. The camera log gets an
-"after" row with the result.
+Then one of two routes, both without admin rights. When the running build answers GetFirmwareUpdateMode in USB mode
+MTP, the write goes over MTP (``camrecipes.flash``); the owner presses ON/OFF twice when it ends. Otherwise the card
+route: the command switches the camera to USB mode Storage over MTP, copies the update file to the card as the card
+update does, and the owner starts the update on the camera (``card_steps``), then plugs the camera in again in MTP.
+Last the command reads the label over MTP: it must be the build's. The camera log gets an "after" row.
 """
 
 from __future__ import annotations
@@ -28,12 +26,11 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
 
-from . import camconnect, camlink, cammovie, camrecipes, flashgate
+from . import camconnect, camera_steps, camlink, cammovie, camrecipes, cardio
 from .builds import BuildDescription, all_descriptions
 from .camlink import PtpTransport
-from .camrecipes import Cam, FlashFailed
+from .camrecipes import Cam
 from .errors import (
     CheckError,
     Epm2ModError,
@@ -44,7 +41,7 @@ from .errors import (
 from .hashing import sha256_bytes
 from .paths import RepoPaths
 from .pipeline import image_path
-from .stock import EPM2_V16, read_stock
+from .stock import EPM2_V16, STOCK_FIRMWARE, read_stock
 
 #: The battery level a write needs on battery power (%), as the stock card update asks for a full battery.
 MIN_LEVEL = 80
@@ -56,6 +53,11 @@ BACK_WAIT = 1800.0
 SWITCH_WAIT = 60.0
 #: The spec whose operations a build needs for this command: peek, live and shell over MTP (usb-tools).
 USB_TOOLS = "usb-tools"
+#: The plug-in in USB mode MTP (the camera's USB screen; with USB Mode at Storage there is none).
+MTP_REPLUG = (
+    "switch the camera off, plug the cable in, switch the camera on and choose MTP on its USB screen. If it "
+    "connects as Storage with no USB screen, set MENU → SETUP → gears tab → U → USB Mode → Auto first"
+)
 #: The owner's step after the write.
 PRESSES = (
     "when the camera's screen shows that the update ended, press ON/OFF (the camera switches off), "
@@ -86,12 +88,10 @@ class Host:
     open_link: Callable[[str], PtpTransport | None]
     #: The product ids of the Olympus devices on the bus.
     products: Callable[[], list[int]]
-    #: Runs the root entry with arguments and stdin; returns its exit status.
-    root: Callable[[list[str], bytes], int]
-    #: Unmounts the card's disk after the switch to USB mode Storage.
-    eject: Callable[[], None]
-    #: Whether this process opens USB mode Storage itself (Linux, or root).
-    storage_shell: bool
+    #: Mounts the camera's card after the switch to USB mode Storage; returns its top folder.
+    card: Callable[[], Path]
+    #: Ejects the card's disk, so the camera has its card again.
+    eject: Callable[[Path], None]
     #: The camera log folder.
     log: Path
     say: Callable[[str], None] = print
@@ -101,8 +101,6 @@ class Host:
     checks: Callable[[RepoPaths, Image, Callable[[str], None]], None] = field(
         default=lambda data, image, say: startup_checks(data, image, say)
     )
-    #: Whether the root entry is installed (macOS without root needs it for Storage).
-    root_ready: Callable[[], bool] = lambda: flashgate.ENTRY.exists()
     today: Callable[[], datetime.date] = field(
         default=lambda: datetime.datetime.now(datetime.timezone.utc).date()
     )
@@ -271,7 +269,7 @@ def flash_on(
     host, _, folder = target.partition(":")
     if not host or not folder:
         raise UsageError(f"--mac {target}: give USER@HOST:DIR")
-    why = flashgate.known(data).get(image.sha)
+    why = known(data).get(image.sha)
     if why is None:
         startup_checks(data, image, say)
     say(
@@ -290,10 +288,10 @@ def flash(data: RepoPaths, image: Image, host: Host, checked: bool = False) -> N
 
     Raises:
         CheckError: a start-up check failed, or a check of the camera refused (exit status 5).
-        FlashFailed: the camera refused a step before the write, or the root entry failed (exit status 6).
+        FlashFailed: the camera refused a step before the write (exit status 6).
         UnavailableError: the camera did not come back, or runs another label after the write (exit status 6).
     """
-    why = flashgate.known(data).get(image.sha)
+    why = known(data).get(image.sha)
     if why is None and not checked:
         host.checks(data, image, host.say)
     host.say(
@@ -305,17 +303,6 @@ def flash(data: RepoPaths, image: Image, host: Host, checked: bool = False) -> N
         before = check_camera(data, link, host.say)
         cam = Cam(link, host.say, host.wait, host.clock)
         over_mtp = camrecipes.firmup_registered(link)
-        if not over_mtp and not host.storage_shell and why is None:
-            raise CheckError(
-                "the running build has no update operations in USB mode MTP, and the root entry writes only "
-                "Olympus's firmware and camera-tested builds: flash this candidate from a build that has them"
-            )
-        if not over_mtp and not host.storage_shell and not host.root_ready():
-            # without the root entry the camera would stay in Storage with no way back but a replug
-            raise UnavailableError(
-                f"the running build has no update operations in USB mode MTP, and there is no root entry at "
-                f"{flashgate.ENTRY} for Storage: install it as the root entry guide of the developer documents says"
-            )
         log_row(
             host,
             image,
@@ -328,18 +315,24 @@ def flash(data: RepoPaths, image: Image, host: Host, checked: bool = False) -> N
             )
             camrecipes.flash(cam, link, image.data)
         else:
+            host.say(
+                "flash: the running build has no update operations in USB mode MTP: the card route"
+            )
             camrecipes.open_session(cam)
             new = camrecipes.usb_switch(cam, "mtp", "storage", host.open_link)
-            _write_in_storage(new, image, host)
+            if new is not None:
+                new.close()
     finally:
         # after the write or the switch the link is gone: the camera left USB
         with contextlib.suppress(UnavailableError, OSError):
             link.close()
-    camconnect.wait_usb("none", 30, host.products, host.wait, host.clock)
-    host.say(f"flash: written; {PRESSES}")
-    mode = camconnect.wait_usb("any", BACK_WAIT, host.products, host.wait, host.clock)
-    if mode == "storage":
-        _storage_to_mtp(host)
+    if over_mtp:
+        camconnect.wait_usb("none", 30, host.products, host.wait, host.clock)
+        host.say(f"flash: written; {PRESSES}")
+        camconnect.wait_usb("any", BACK_WAIT, host.products, host.wait, host.clock)
+    else:
+        _card_route(image, host)
+    camconnect.wait_usb("mtp", BACK_WAIT, host.products, host.wait, host.clock)
     after = _label(host)
     if after != image.label:
         log_row(host, image, image.name, f"Not proved: the camera reads label {after}")
@@ -352,43 +345,38 @@ def flash(data: RepoPaths, image: Image, host: Host, checked: bool = False) -> N
     host.say(f"flash: done; the camera runs {image.name} (label {after})")
 
 
-def _write_in_storage(link: camlink.Transport | None, image: Image, host: Host) -> None:
-    """Write in USB mode Storage: here when this process has the shell there, else through the root entry."""
-    if link is not None:
-        try:
-            camrecipes.flash(
-                Cam(link, host.say, host.wait, host.clock),
-                cast(camrecipes.FirmupLink, link),
-                image.data,
-            )
-        finally:
-            link.close()
-        return
-    host.eject()
-    status = host.root(["flash"], image.data)
-    if status:
-        raise FlashFailed(
-            f"the root entry stopped with exit status {status}: its message is above"
+def card_steps(image: Image) -> list[str]:
+    """Return the owner's steps of the card route, after the update file is on the card in the camera: the card
+    update, then the plug-in in USB mode MTP."""
+    steps = {
+        step.id: step.text
+        for step in camera_steps.flash_steps(
+            films=False, firmware=camera_steps.firmware_reads(image.label), art_shows=""
         )
+    }
+    return [
+        "Unplug the USB cable. Leave the card in the camera.",
+        steps["flash"],
+        steps["wait"],
+        steps["restart"],
+        f"Then switch the camera off and plug it in again in USB mode MTP: {MTP_REPLUG}",
+    ]
 
 
-def _storage_to_mtp(host: Host) -> None:
-    """Bring the camera back from USB mode Storage to MTP after the write."""
-    if host.storage_shell:
-        link = host.open_link("storage")
-        assert link is not None
-        new = camrecipes.usb_switch(
-            Cam(link, host.say, host.wait, host.clock), "storage", "mtp", host.open_link
-        )
-        if new is not None:
-            new.close()
-        return
-    status = host.root(["usb-switch", "mtp"], b"")
-    if status:
-        raise UnavailableError(
-            f"the root entry did not switch the camera to MTP (exit status {status})"
-        )
-    camconnect.wait_usb("mtp", SWITCH_WAIT, host.products, host.wait, host.clock)
+def _card_route(image: Image, host: Host) -> None:
+    """Copy the update file to the card of the camera in USB mode Storage, eject the card's disk, and tell the owner to
+    start the card update.
+
+    Raises:
+        CardError: the card did not mount, or has no room.
+        CheckError: the card gives back other bytes than were written.
+    """
+    top = host.card()
+    cardio.write(cardio.plan(top, {cardio.FIRMWARE: cardio.Content.of(image.data)}))
+    host.say(f"flash: {cardio.FIRMWARE} written to the card and read back")
+    host.eject(top)
+    for number, step in enumerate(card_steps(image), 1):
+        host.say(f"flash: owner step {number}: {step}")
 
 
 def _label(host: Host) -> str | None:
@@ -404,36 +392,13 @@ def _label(host: Host) -> str | None:
         link.close()
 
 
-def run_root(argv: list[str], stdin: bytes) -> int:
-    """Run the root entry with ``sudo -n`` (no password prompt: the sudoers lines allow exactly these commands)."""
-    if not flashgate.ENTRY.exists():
-        raise UnavailableError(
-            f"no root entry at {flashgate.ENTRY}: install it as the root entry guide of the developer documents says"
-        )
-    return subprocess.run(
-        ["/usr/bin/sudo", "-n", str(flashgate.ENTRY), *argv], input=stdin
-    ).returncode
+def mount_card() -> Path:
+    """Mount the camera's card once the system shows its disk after the switch to USB mode Storage, as the user; return
+    its top folder.
 
-
-def run_root_output(argv: list[str]) -> tuple[int, str]:
-    """Run the root entry as ``run_root`` does, with no stdin; return its exit status and its stdout (its stderr goes
-    to this process's)."""
-    if not flashgate.ENTRY.exists():
-        raise UnavailableError(
-            f"no root entry at {flashgate.ENTRY}: install it as the root entry guide of the developer documents says"
-        )
-    done = subprocess.run(
-        ["/usr/bin/sudo", "-n", str(flashgate.ENTRY), *argv],
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        text=True,
-    )
-    return done.returncode, done.stdout
-
-
-def eject_card() -> None:
-    """Unmount the camera's card disk once the system shows it after the switch to Storage (a mounted disk makes
-    OpenSession answer 0xA000); nothing when it does not show within 20 s."""
+    Raises:
+        CheckError: the disk did not show within 30 s, or did not mount.
+    """
     from . import lutcheck
 
     card = (
@@ -441,7 +406,23 @@ def eject_card() -> None:
     )
     start = time.monotonic()
     while not card.present():
-        if time.monotonic() - start > 20:
-            return
+        if time.monotonic() - start > 30:
+            raise CheckError(
+                "the camera's card did not show on this computer in USB mode Storage"
+            )
         time.sleep(0.5)
-    card.unmount()
+    return card.mount()
+
+
+def known(data: RepoPaths) -> dict[str, str]:
+    """Return the sha256 values that need no start-up checks: Olympus's firmware and the camera-tested builds of
+    ``data`` (a description's ``sha256``, or its no-stabilizer variant's), each with what it is.
+    """
+    found = {stock.sha256: stock.file_name for stock in STOCK_FIRMWARE.values()}
+    for description in all_descriptions(data):
+        if description.sha256:
+            found[description.sha256] = f"{description.name} (camera-tested)"
+        variant = description.no_stabilizer
+        if variant is not None and variant.sha256:
+            found[variant.sha256] = f"{description.name}-no-stabilizer (camera-tested)"
+    return found

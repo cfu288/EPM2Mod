@@ -115,8 +115,8 @@ Required fields for each entry in `allow.json`:
 3. On macOS, install the agent once with `uv run epm2mod camera agent install`.
 4. Connect the camera in USB mode MTP: switch it off, plug the cable in, switch it on and choose MTP if it asks.
 
-The camera commands need no admin rights in USB mode MTP. On macOS, USB mode Storage needs root: only the
-[root entry](root-entry.md) works there.
+The camera commands need no admin rights in USB mode MTP. On macOS, the shell in USB mode Storage needs root, so the
+commands work in MTP there.
 
 ## Using `epm2mod camera`
 
@@ -254,10 +254,9 @@ To move the camera between USB mode Storage and MTP with the cable left in, run 
 
 Each step
 prints a `usb-switch:` line on stderr. On macOS, MTP needs no admin rights. On macOS without root, a switch to
-Storage is confirmed by the USB product id alone, because the Storage shell needs root there. The way back from
-Storage to MTP then goes through the [root entry](root-entry.md), a root-owned copy of the command that two sudoers
-lines allow. Without
-the root entry, `usb-switch storage` refuses on macOS, so the camera never waits for a replug. Camera record: Storage
+Storage is confirmed by the USB product id alone, because the Storage shell needs root there. On macOS the way back
+from Storage to MTP is a plug-in by hand: `usb-switch mtp` says what to do, waits for the camera in MTP and reads USB
+Mode back. Camera record: Storage
 to MTP in 6 s on webcam-5 (experiments/2026-12-14-usb-reboot/results/camera-run-2.md); MTP to Storage is not run
 on a camera yet.
 
@@ -280,18 +279,20 @@ The command sends nothing and refuses in these cases:
 
 - A start-up check fails.
 - The camera runs an unknown build, or a build without the USB operations.
-- The image is a candidate and the running build has no update operations in USB mode MTP. The root entry writes
-  only Olympus's firmware and camera-tested builds.
 - The battery is under 80 %.
 
-Then it adds a "before" row to the camera log and writes the image with Olympus's update operations. The camera checks
-the uploaded image itself. The write goes once, and only after that check passed. When the running build has the update
-operations in USB mode MTP, the write goes over MTP. Otherwise the command switches the camera to Storage, unmounts the
-card's disk and writes there (on macOS through the root entry).
+Then it adds a "before" row to the camera log and takes one of two routes. Neither needs admin rights:
 
-When the camera's screen shows that the update ended, press ON/OFF (the camera switches off), then press ON/OFF again.
-The command waits up to 30 minutes for the camera, switches it back to MTP, and reads the label. It exits 0 only when
-the label is the build's, and adds the result to the camera log.
+- **MTP.** When the running build has the update operations in USB mode MTP, the command writes the image with
+  Olympus's update operations. The camera checks the uploaded image itself. The write goes once, only after that check
+  passed. When the camera's screen shows that the update ended, press ON/OFF (the camera switches off), then
+  press ON/OFF again.
+- **Card.** Otherwise the command switches the camera to USB mode Storage and copies the update file to the camera's
+  card, as `epm2mod install` does. Then it prints your steps: unplug the cable, start the card update on the camera,
+  and plug the camera in again in USB mode MTP.
+
+The command waits up to 30 minutes for the camera in MTP and reads the label. It exits 0 only when the label is the
+build's, and adds the result to the camera log.
 
 ### camera webcam
 
@@ -354,7 +355,7 @@ Exit statuses:
 |---|---|
 | 0 | Every step passed |
 | 1 | An `expect`, `save`, or `until` step failed |
-| 6 | Missing USB backend, non-root on macOS, camera not in Storage mode, shell error, or timeout |
+| 6 | No camera in USB mode MTP (or Storage), no agent on macOS, shell error, or timeout |
 | 7 | Invalid step syntax or refused command |
 
 ### When a line stops responding
