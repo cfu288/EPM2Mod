@@ -423,8 +423,7 @@ function macServer(options: { writing?: boolean; writingAtLoad?: boolean } = {})
     vi.fn((path: string, init?: RequestInit) => {
       if (path === '/api/webcam') return reply({ status: 'idle', error: '' })
       if (path === '/api/camera-device') return reply({ status: 'off', error: '', macos: 15, menubar: 'off' })
-      if (path === '/api/tether')
-        return reply({ status: 'idle', folder: '', only: 'both', available: true, supported: now.supported })
+      if (path === '/api/tether') return reply({ status: 'idle', folder: '', only: 'both', supported: now.supported })
       if (path === '/api/ping') return reply({ ok: true })
       // writing: the job made here writes on; writingAtLoad: a job already writes when the page opens (another tab)
       if (options.writing && path === '/api/make') {

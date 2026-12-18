@@ -324,14 +324,9 @@ class App:
         return {**webcam.state(), "camera": usb}
 
     def tether_state(self) -> dict[str, Any]:
-        """The tether run's state, or idle with no folder; ``available`` is False where tethering is not offered."""
+        """The tether run's state, or idle with no folder; ``supported`` is False where tethering is not offered."""
         if self.tether is None:
-            state: dict[str, Any] = {
-                "available": TETHER_AVAILABLE,
-                "status": "idle",
-                "folder": "",
-                "only": "both",
-            }
+            state: dict[str, Any] = {"status": "idle", "folder": "", "only": "both"}
         else:
             state = self.tether.state()
         supported = self.tether_supported()

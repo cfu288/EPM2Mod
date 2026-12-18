@@ -58,7 +58,6 @@ async function fakeServer(page: Page, opts: Opts = {}) {
           status: 'idle',
           folder: '',
           only: 'both',
-          available: true,
           supported: now.tether,
           label: opts.label ?? null,
         },
