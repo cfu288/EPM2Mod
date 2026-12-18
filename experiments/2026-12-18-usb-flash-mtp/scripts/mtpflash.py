@@ -1,4 +1,4 @@
-"""Firmware update over USB mode MTP with the stock update ops (build usb-flash-mtp, ../NOTES.md).
+"""Firmware update over USB mode MTP with the stock update ops (the spec usb-flash-mtp, in the build webcam-8; ../NOTES.md).
 
     uv run python experiments/2026-12-18-usb-flash-mtp/scripts/mtpflash.py probe
     uv run python experiments/2026-12-18-usb-flash-mtp/scripts/mtpflash.py write NAME IMAGE --i-flash-a-known-build
@@ -27,13 +27,13 @@ from epm2mod import camlink, camshell, catalogue, fileio
 
 #: Disable IBIS images: sha256 -> (build, label). Each passed hookcheck, boot-test and update-path-test (NOTES.md 4).
 KNOWN = {
-    "0a19b1a58b70bf0216722cfc65e703a346db1814ea7219f4c9ac7f27c35a3baa": ("usb-flash-mtp", "2027.02.23"),
-    "df40e1faa01228ec946ccd3e2a41f305cf4bcb5dd7af59fd4e59d8e16b5700a3": ("usb-flash-mtp-b", "2027.02.24"),
+    # the release build webcam-8 (data/builds/webcam-8.json): usb-lcd-frames with these update ops
+    "2a8d0d03ae6903cc7fca2e81f58e986b4455852c54fe18c365a2fe8563ffb1b3": ("webcam-8", "2027.02.25"),
     # the pinned build, camera-tested 2026-12-15 (data/builds/webcam-7-pin-hole-wb.json, no_stabilizer.sha256)
     "0e52efc0f1254b16be6f8eadb637fc67ec5acaab55c65ebe31fff07e5d95050b": ("webcam-7-pin-hole-wb", "2027.02.15"),
 }
 #: Labels of the builds that take the update ops over MTP (the source of a write).
-SOURCES = {"2027.02.23", "2027.02.24"}
+SOURCES = {"2027.02.25"}
 FLAG = "--i-flash-a-known-build"
 OK, CHUNK, LABEL, LABEL_BYTES = 0x2001, 0xF800, 0xBEBB300A, 20
 PASSED, STATE, RECEIVED = 0xA06E02EE, 0xA06E0300, 0xA06E02E8

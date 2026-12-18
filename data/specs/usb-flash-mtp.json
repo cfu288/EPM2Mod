@@ -1,25 +1,88 @@
 {
  "name": "usb-flash-mtp",
- "description": "The stock firmware-update operations in USB mode MTP (experiments/2026-12-18-usb-flash-mtp/NOTES.md): builder B (MTP) registers 0x911C, 0x9121, 0x9122, 0x9123, 0x9117, 0x9120, 0x9119, 0x9124 and 0x9125 as builder A (Storage) does, to a wrapper that calls the stock handler and writes a Debug Log record. Over MTP, 0x9123 and 0x9117 start the update only after the camera's check (0x9121) passed for the data in the buffer; otherwise they answer 0x2002. One hook at 0x7F089975; 448 B in segment 3 from 0x7EE3CCA0; the Debug Log writes usb_fw_reg, usb_fw_op, usb_fw_check and usb_fw_refused (3856-3859); the build id 11c82d08163a3490 of data/logdict/events-11c82d08163a3490.json in the log's block header. Needs the specs of data/builds/webcam-7-pin-hole-wb.json before it.",
+ "description": "The stock firmware-update operations in USB mode MTP (experiments/2026-12-18-usb-flash-mtp/NOTES.md): builder B (MTP) registers 0x911C, 0x9121, 0x9122, 0x9123, 0x9117, 0x9120, 0x9119, 0x9124 and 0x9125 as builder A (Storage) does, to a wrapper that calls the stock handler and writes a Debug Log record. Over MTP, 0x9123 and 0x9117 start the update only after the camera's check (0x9121) passed for the data in the buffer; otherwise they answer 0x2002. One hook at 0x7F089975; 456 B in segment 2 from 0x7E9B9C88; the Debug Log writes usb_fw_reg, usb_fw_op, usb_fw_check and usb_fw_refused (3856-3859); the build id f600188aadc63ca9 of data/logdict/events-f600188aadc63ca9.json in the log's block header. Needs the specs of data/builds/usb-lcd-frames.json before it.",
  "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
  "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
- "_build_id": "11c82d08163a3490",
+ "_build_id": "f600188aadc63ca9",
  "ops": [
   {
    "type": "bytes",
    "block": 0,
-   "offset": "0xA1BC80",
-   "expect": "dd484c6cffc0088188dd1a4c6cff000082f1d85930dd334c6cffc0088188dd054c6cff0000421c5c2c5920f80834f80c14f82824f80004dd114c6cffc0088188dde34b6cff00008259288cddfd4b6cffc0088188ddcf4b6cff000082f1d85930dde84b6cffc0088188ddba4b6cff000042105c2cf80838f80008f80c18f82828ccb100a001c805ccea005c405e54f0405920f91444f162f80a30f80e10f82e2072dda74b6cffc0088188dd794b6cff00008259288cdd934b6cffc0088188dd654b6cff000082f1dc5930dd7e4b6cffc0088188dd504b6cff0000421cf80a34f80e14f82e24f802045920dd5e4b6cffc0088188dd304b6cff00008259288cdd4a4b6cffc0088188dd1c4b6cff000082f1dc5930dd354b6cffc0088188dd074b6cff00004210f80a38f80208f80e18f82a285920dd154b6cffc0088188dde74a6cff00008259288cdd014b6cffc0088188ddd34a6cff000082f1d85930ddec4a6cffc0088188ddbe4a6cff00004204cc5c0100421c4210420442145824a000c105cc4a015848420c584442085c0c7042185c085e54f0405920f91444f162f80a30f80e10f82e2072dda14a6cffc0088188dd734a6cff00008259288cdd8d4a6cff",
-   "new": "8001fc8158cee3be80fffc815ccee3befcde10cee37e8f09f062f866029500fcdceacce37eddb01c2500f01422082bffc9e8850990002c100fdd58c868ff00002c041085019500dff014cff0f8fef8f1d296f06cfcdf10cee37e8509f063acc80c230829ffc9f704cce100f82f04fccb23910000c80afccb17910000c9228501fca458cee3bea000c805ccbf008502fcacee026ea0a001c805ccb000ca2bfccb25910000c80afccb19910000c90c8001fc8158cee3beca11fccb21910000c90900fc8158cee3bef1e899f0f34204fccb22910000c931f80610fca45ccee3bea1c864fc855ccee3befcacee026ea0f8c010f211fca000036ea02c120fdd95c768ff0000ca41fccb19910000c922f062fac80120c91af1e8f80010a000c811fca4e8026ea0fca5e0026ea0a4c919f066f8c110f21dfca0e8026ea02c110fdd54c768ff00005804dff018f8c110f21dfcacee026ea0f1e02c130fdd38c768ff00002c0220f07200f8120cdff018000000001c9100005a20097f219100002223097f229100007e20097f239100005324097f179100005324097f209101000b21097f199102007422097f249101008021097f25910200fb24097f01000000ffffffff",
-   "_addr": "0x7EE3CCA0",
-   "_note": "REG_F, fwop, its table of the 9 update ops and its two words (dirty, last): 448 B in segment 3's reclaimed run 0x7EE3CBF2-0x7EE3CFE2, between card-looks-11 and snap-focus"
+   "offset": "0x7D88F0",
+   "expect": "889c9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9910",
+   "_note": "`sdk api` table 0x7EBF8180, n28 (CustomPrint, printing), handler word: 0x7E9B9C88 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88FC",
+   "expect": "439d9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF991C",
+   "_note": "`sdk api` table 0x7EBF8180, n29 (CustomPrint, printing), handler word: 0x7E9B9D43 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8908",
+   "expect": "779d9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9928",
+   "_note": "`sdk api` table 0x7EBF8180, n30 (CustomPrint, printing), handler word: 0x7E9B9D77 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8914",
+   "expect": "b89d9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9934",
+   "_note": "`sdk api` table 0x7EBF8180, n31 (CustomPrint, printing), handler word: 0x7E9B9DB8 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8920",
+   "expect": "eb9d9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9940",
+   "_note": "`sdk api` table 0x7EBF8180, n32 (CustomPrint, printing), handler word: 0x7E9B9DEB -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D892C",
+   "expect": "1e9e9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF994C",
+   "_note": "`sdk api` table 0x7EBF8180, n33 (CustomPrint, printing), handler word: 0x7E9B9E1E -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8938",
+   "expect": "519e9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9958",
+   "_note": "`sdk api` table 0x7EBF8180, n34 (CustomPrint, printing), handler word: 0x7E9B9E51 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598C68",
+   "expect": "cfa0fafef0fea004c2683e2210fccc9b33c07e4204fccc4878bf7e420898dd3d61b4ff000c98dd7833feff3014fcdc151fc07edd6b33feff3014fcdcb733c07edd5e33feff3014fcdcd033c07edd5133feff3014fcdce933c07edd4433feff3014fcdc0234c07edd3733feff3014ca453df8200c210cfccc39b4bf7e42044708ddf660b4ff000ccd936e0004f004580cf82564f0f182fccc15030500ddcc48fbff800488dd3233feffb01c88dd576dfeff800800fafe1001dfa008cf80f8fefccd5a6e0004f004fa258000f0f182fccc16030500dd9448fbff800488ddfa32feffb01c88dd1f6dfeff800800df8008cfa0f8feec3e52988001dd5a78feffc010cd1a6e000499f008fa2a8400f0f282fccc22030500dd5348fbff800488ddb932feffb01c88ddde6cfeff800800dfa01ccf80f8fefccde56d0004f004f82568f0f182fccc17030500dd2048fbff800488dd8632feffb01c88ddab6cfeff800800df8008cf80f8fefccdb26d0004f004f8256cf0f182fccc1e030500dded47fbff800488dd5332feffb01c88dd786cfeff800800df8008cf80f8fefccd7f6d0004f004f82570f0f182fccc18030500ddba47fbff800488dd2032feffb01c88dd456cfeff800800df80",
+   "new": "00000000000000008001fc81489e9bbe80fffc814c9e9bbefcde009e9b7e8f09f062f866029500fcdcda9c9b7eddc04c6d00f01422082bffc9e8850990002c100fdd68f8b0ff00002c041085019500dff014cff0f8fef8f1d296f06cfcdf009e9b7e8509f063acc80c230829ffc9f704cce100f82f04fccb23910000c80afccb17910000c9228501fca4489e9bbea000c805ccbf008502fcacee026ea0a001c805ccb000ca2bfccb25910000c80afccb19910000c90c8001fc81489e9bbeca11fccb21910000c90900fc81489e9bbef1e899f0f34204fccb22910000c931f80610fca44c9e9bbea1c864fc854c9e9bbefcacee026ea0f8c010f211fca000036ea02c120fdda5f7b0ff0000ca41fccb19910000c922f062fac80120c91af1e8f80010a000c811fca4e8026ea0fca5e0026ea0a4c919f066f8c110f21dfca0e8026ea02c110fdd64f7b0ff00005804dff018f8c110f21dfcacee026ea0f1e02c130fdd48f7b0ff00002c0220f07200f8120cdff018000000001c9100005a20097f219100002223097f229100007e20097f239100005324097f179100005324097f209101000b21097f199102007422097f249101008021097f25910200fb24097f01000000ffffffff",
+   "_addr": "0x7E9B9C88",
+   "_note": "REG_F, fwop, its table of the 9 update ops and its two words (dirty, last): 456 B in segment 2, in the bytes of the `sdk api` handlers n28-n34 (CustomPrint) 0x7E9B9C88-0x7E9B9E78"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0xC68955",
    "expect": "2c041085019500",
-   "new": "dd2b33dbfff014",
+   "new": "dd1b0393fff014",
    "_addr": "0x7F089975",
    "_note": "builder B (MTP): `mov 0x1004,d0; mov 1,d1; mov 0,a1` -> `call REG_F,[d2,d3,a2,a3],20`, which registers the 9 update ops to fwop and sets d0, d1, a1 as before"
   },
@@ -27,73 +90,73 @@
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CEA",
-   "expect": "6b",
-   "new": "11",
+   "expect": "8b",
+   "new": "f6",
    "_addr": "0x7EBF2D0A",
-   "_note": "flush task, block header: build id byte 0 6b -> 11 (data/logdict/events-11c82d08163a3490.json)"
+   "_note": "flush task, block header: build id byte 0 8b -> f6 (data/logdict/events-f600188aadc63ca9.json)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CEB",
-   "expect": "a8",
-   "new": "c8",
+   "expect": "1f",
+   "new": "00",
    "_addr": "0x7EBF2D0B",
-   "_note": "flush task, block header: build id byte 1 a8 -> c8 (data/logdict/events-11c82d08163a3490.json)"
+   "_note": "flush task, block header: build id byte 1 1f -> 00 (data/logdict/events-f600188aadc63ca9.json)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CEC",
-   "expect": "2c",
-   "new": "2d",
+   "expect": "6c",
+   "new": "18",
    "_addr": "0x7EBF2D0C",
-   "_note": "flush task, block header: build id byte 2 2c -> 2d (data/logdict/events-11c82d08163a3490.json)"
+   "_note": "flush task, block header: build id byte 2 6c -> 18 (data/logdict/events-f600188aadc63ca9.json)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CED",
-   "expect": "f1",
-   "new": "08",
+   "expect": "17",
+   "new": "8a",
    "_addr": "0x7EBF2D0D",
-   "_note": "flush task, block header: build id byte 3 f1 -> 08 (data/logdict/events-11c82d08163a3490.json)"
+   "_note": "flush task, block header: build id byte 3 17 -> 8a (data/logdict/events-f600188aadc63ca9.json)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CF3",
-   "expect": "31",
-   "new": "16",
+   "expect": "a5",
+   "new": "ad",
    "_addr": "0x7EBF2D13",
-   "_note": "flush task, block header: build id byte 4 31 -> 16 (data/logdict/events-11c82d08163a3490.json)"
+   "_note": "flush task, block header: build id byte 4 a5 -> ad (data/logdict/events-f600188aadc63ca9.json)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CF4",
-   "expect": "7d",
-   "new": "3a",
+   "expect": "83",
+   "new": "c6",
    "_addr": "0x7EBF2D14",
-   "_note": "flush task, block header: build id byte 5 7d -> 3a (data/logdict/events-11c82d08163a3490.json)"
+   "_note": "flush task, block header: build id byte 5 83 -> c6 (data/logdict/events-f600188aadc63ca9.json)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CF5",
-   "expect": "e8",
-   "new": "34",
+   "expect": "ff",
+   "new": "3c",
    "_addr": "0x7EBF2D15",
-   "_note": "flush task, block header: build id byte 6 e8 -> 34 (data/logdict/events-11c82d08163a3490.json)"
+   "_note": "flush task, block header: build id byte 6 ff -> 3c (data/logdict/events-f600188aadc63ca9.json)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CF6",
-   "expect": "5e",
-   "new": "90",
+   "expect": "ce",
+   "new": "a9",
    "_addr": "0x7EBF2D16",
-   "_note": "flush task, block header: build id byte 7 5e -> 90 (data/logdict/events-11c82d08163a3490.json)"
+   "_note": "flush task, block header: build id byte 7 ce -> a9 (data/logdict/events-f600188aadc63ca9.json)"
   }
  ]
 }

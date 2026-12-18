@@ -62,7 +62,7 @@ const fwop = nodes.get(0x911C)?.handler ?? 0;
 const allOk = Object.entries(STOCK).every(([op, [phase]]) => {
   const n = nodes.get(+op); return n && n.handler === fwop && n.phase === phase && n.nosession === 0;
 });
-ok(fwop >= 0x7EE3CCA0 && fwop < 0x7EE3CEA4 && allOk, `builder B registered all 9 update ops to fwop (0x${fwop.toString(16)})`);
+ok(fwop >= 0x7E9B9C88 && fwop < 0x7E9B9E78 && allOk, `builder B registered all 9 update ops to fwop (0x${fwop.toString(16)})`);
 ok(nodes.has(0x1004) && nodes.get(0x1004).handler === 0x7F093825 && nodes.get(0x1004).phase === 1,
   'builder B still registers 0x1004 GetStorageIDs after the hook');
 ok(records.some((r) => r[0] === EV.reg && r[1] === 9), `usb_fw_reg written: ${JSON.stringify(records)}`);

@@ -8,7 +8,7 @@
   "warn",
   "error"
  ],
- "note": "The dictionary of data/builds/usb-flash-mtp.json and usb-flash-mtp-b.json: the events of data/logdict/events-6ba82cf1317de85e.json (data/specs/card-runner-end-6.json) and the update events of data/specs/usb-flash-mtp.json (experiments/2026-12-18-usb-flash-mtp/NOTES.md). Written by gen/usb-flash-mtp/mkspec.py.",
+ "note": "The dictionary of data/builds/webcam-8.json: the events of data/logdict/events-8b1f6c17a583ffce.json (data/specs/usb-lcd.json) and the update events of data/specs/usb-flash-mtp.json (experiments/2026-12-18-usb-flash-mtp/NOTES.md). Written by gen/usb-flash-mtp/mkspec.py.",
  "tables": {
   "bank_status": "bank_status-0adbad04",
   "card_status": "card_status-e0d07863",
@@ -122,6 +122,7 @@
   "usb_objsync-36f272f7",
   "usb_table_wrap-1d293775",
   "cmd_shown-bd50cd61",
+  "usb_lcd-6354e97a",
   "usb_fw_reg-4d942fc4",
   "usb_fw_op-ef653be0",
   "usb_fw_check-adc9f09c",

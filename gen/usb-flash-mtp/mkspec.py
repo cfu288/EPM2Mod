@@ -1,14 +1,17 @@
-"""Write data/specs/usb-flash-mtp.json, its log dictionary and the builds usb-flash-mtp and usb-flash-mtp-b: the
-stock firmware-update operations in USB mode MTP (fwmtp.s, experiments/2026-12-18-usb-flash-mtp/NOTES.md).
+"""Write data/specs/usb-flash-mtp.json, its log dictionary and the release build webcam-8: the stock firmware-update
+operations in USB mode MTP (fwmtp.s, experiments/2026-12-18-usb-flash-mtp/NOTES.md).
 
     uv run python gen/usb-flash-mtp/mkspec.py WORKDIR
     WORKDIR  scratch folder for the assembler files (outside the repository)
 
-The base is the pinned build webcam-7-pin-hole-wb. One hook in builder B (MTP) at 0x7F089975 calls REG_F, which
-registers 0x911C, 0x9121, 0x9122, 0x9123, 0x9117, 0x9120, 0x9119, 0x9124 and 0x9125 to the wrapper fwop. The code is
-in a hole of segment 3's reclaimed run 0x7EE3CBF2-0x7EE3CFE2 that no spec of the base uses. Builder B runs only when
-a USB connection in MTP starts, so nothing here runs at power-on or on the update path. The two builds have the same
-specs and differ only in their label, so a write of one over the other shows on the Firmware screen.
+The base is usb-lcd-frames (webcam-7-pin-hole-wb with usb-lcd and frame-list), and its log events join usb-lcd's
+dictionary. One hook in builder B (MTP) at 0x7F089975 calls REG_F, which registers 0x911C, 0x9121, 0x9122, 0x9123,
+0x9117, 0x9120, 0x9119, 0x9124 and 0x9125 to the wrapper fwop. The code is in segment 2, in the bytes of the `sdk api`
+handlers n28-n34 of CustomPrint (printing, an approved group; iso-low took n27 the same way), whose table words go to a
+stock `clr d0; retf`: segment 3's reclaimed run now holds usb-lcd's L_GUI and frame-list's F_LIST, and the other free
+runs are live `sdk api` handlers again since console-restore. Builder B runs only when a USB connection in MTP
+starts, so nothing here runs at power-on or on the update path. webcam-8 is the release build of the webcam release:
+it keeps the card runner (developer_tool), as myset-panel-14 did for v2026.12.11.
 """
 
 import copy
@@ -27,10 +30,15 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BASE_BUILD = "usb-flash-mtp", "webcam-7-pin-hole-wb"
-BUILDS = (("usb-flash-mtp", "2027.02.23"), ("usb-flash-mtp-b", "2027.02.24"))
+NAME, BASE_BUILD = "usb-flash-mtp", "usb-lcd-frames"
+BUILDS = (("webcam-8", "2027.02.25"),)
 NOTES = "experiments/2026-12-18-usb-flash-mtp/NOTES.md"
-LO, HI = 0x7EE3CCA0, 0x7EE3CEA4               # the hole between card-looks-11 (to 0x7EE3CC98) and snap-focus
+# segment 2: the `sdk api` handlers n28-n34 of CustomPrint (printing, an approved group, as iso-low's n27), whole
+# functions in address order; each table word goes to a stock `clr d0; retf`, so no shell line enters them
+LO, HI = 0x7E9B9C88, 0x7E9B9E78
+TABLE, STUB = 0x7EBF8180, 0x7E611AE7         # the `sdk api` table (636 x 12 B, handler at +8); stock `clr d0; retf`
+HANDLERS = {"n28": 0x7E9B9C88, "n29": 0x7E9B9D43, "n30": 0x7E9B9D77, "n31": 0x7E9B9DB8, "n32": 0x7E9B9DEB,
+            "n33": 0x7E9B9E1E, "n34": 0x7E9B9E51}
 SITE, OLD = 0x7F089975, "2c0410" "8501" "9500"   # builder B's 0x1004 registration: mov 0x1004,d0; mov 1,d1; mov 0,a1
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
 FEATURE = "usb-flash"
@@ -75,7 +83,7 @@ def dictionary(specs):
     assert not {e["id"] for e in EVENTS} & {e["id"] for e in d["events"]}
     events = d["events"] + [dict(copy.deepcopy(e), spec=NAME, feature=FEATURE) for e in EVENTS]
     bid = L.build_id(events)
-    d["note"] = ("The dictionary of data/builds/usb-flash-mtp.json and usb-flash-mtp-b.json: the events of "
+    d["note"] = ("The dictionary of data/builds/webcam-8.json: the events of "
                  "data/logdict/events-%s.json (%s) and the update events of data/specs/%s.json (%s). Written by "
                  "gen/usb-flash-mtp/mkspec.py." % (old, prev, NAME, NOTES))
     d["events"] = events
@@ -97,7 +105,15 @@ def main():
     stock, _ = image([])
     o = Ops(blk, b"")
     assert o.get(SITE, len(OLD) // 2).hex() == OLD, "builder B's 0x1004 registration moved"
-    assert o.get(LO, HI - LO) == stock[LO - BASE:HI - BASE], "the segment 3 hole is in use"
+    assert o.get(LO, HI - LO) == stock[LO - BASE:HI - BASE], "the handlers n28-n34 are in use"
+    assert o.get(STUB, 3) == bytes.fromhex("00de00"), "the stub is not stock"
+    words = {}
+    for k in range(636):
+        at = TABLE + 12 * k + 8
+        w = struct.unpack("<I", o.get(at, 4))[0]
+        if LO <= w < HI:
+            words[at] = w
+    assert sorted(words.values()) == sorted(HANDLERS.values()), {hex(a): hex(w) for a, w in words.items()}
     old_id, bid = dictionary(desc["specs"])
 
     lo_put = 0x7E4C9514                          # log_put: the third `movm [d2,d3,a2,a3],(sp); mov psw,d2` of log-menu
@@ -124,8 +140,12 @@ def main():
 
     code = section(".text")
     assert LO + len(code) <= HI, "fwmtp.s does not fit: %d B, %d free" % (len(code), HI - LO)
-    o.add(LO, code, "REG_F, fwop, its table of the 9 update ops and its two words (dirty, last): %d B in segment 3's "
-          "reclaimed run 0x7EE3CBF2-0x7EE3CFE2, between card-looks-11 and snap-focus" % len(code))
+    for at, w in sorted(words.items()):
+        name = [n for n, a in HANDLERS.items() if a == w][0]
+        o.add(at, struct.pack("<I", STUB), "`sdk api` table 0x%08X, %s (CustomPrint, printing), handler word: 0x%08X "
+              "-> 0x%08X, a stock `clr d0; retf`: the shell command cannot enter the code below" % (TABLE, name, w, STUB))
+    o.add(LO, code, "REG_F, fwop, its table of the 9 update ops and its two words (dirty, last): %d B in segment 2, in "
+          "the bytes of the `sdk api` handlers n28-n34 (CustomPrint) 0x%08X-0x%08X" % (len(code), LO, HI))
     hook = section(".hookf")
     assert len(hook) == len(OLD) // 2 and hook[0] == 0xDD, hook.hex()
     assert struct.unpack("<i", hook[1:5])[0] + SITE == syms["REG_F"]
@@ -148,7 +168,7 @@ def main():
          "0x9122, 0x9123, 0x9117, 0x9120, 0x9119, 0x9124 and 0x9125 as builder A (Storage) does, to a wrapper that "
          "calls the stock handler and writes a Debug Log record. Over MTP, 0x9123 and 0x9117 start the update only "
          "after the camera's check (0x9121) passed for the data in the buffer; otherwise they answer 0x2002. One hook "
-         "at 0x%08X; %d B in segment 3 from 0x%08X; the Debug Log writes usb_fw_reg, usb_fw_op, usb_fw_check and "
+         "at 0x%08X; %d B in segment 2 from 0x%08X; the Debug Log writes usb_fw_reg, usb_fw_op, usb_fw_check and "
          "usb_fw_refused (%d-%d); the build id %s of data/logdict/events-%s.json in the log's block header. Needs the "
          "specs of data/builds/%s.json before it." % (NOTES, SITE, len(code), LO, EVENTS[0]["id"], EVENTS[-1]["id"],
                                                      bid.hex(), bid.hex(), BASE_BUILD), o.ops, _build_id=bid.hex())

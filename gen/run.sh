@@ -102,8 +102,8 @@ uv run python gen/usb-lcd/mkspec.py "$work/usb-lcd"
 # then the frame list on usb-lcd: the Video Encode handler adds each finished frame to a list in RAM, so the webcam reader
 # cuts every frame at its exact size; it writes frame-list and data/builds/usb-lcd-frames.json
 uv run python gen/frame-list/mkspec.py "$work/frame-list"
-# then usb-flash-mtp on the pinned build webcam-7-pin-hole-wb: builder B (MTP) registers the stock firmware-update ops
-# to a wrapper in segment 3; it writes its log dictionary and the builds usb-flash-mtp and usb-flash-mtp-b (label only)
+# then usb-flash-mtp on usb-lcd-frames: builder B (MTP) registers the stock firmware-update ops to a wrapper in
+# segment 2; it writes its log dictionary and the release build webcam-8
 uv run python gen/usb-flash-mtp/mkspec.py "$work/usb-flash-mtp"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }

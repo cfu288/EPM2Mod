@@ -1049,6 +1049,7 @@ WEBCAM_LABELS = {
     "2027.02.15": "webcam-7-pin-hole-wb",
     "2027.02.21": "usb-lcd",
     "2027.02.22": "usb-lcd-frames",
+    "2027.02.25": "webcam-8",
 }
 #: The firmware a camera needs for the webcam when the installer's own build has none: the pinned webcam build, so the
 #: page never names a candidate that is not camera-tested (a candidate's label is still accepted above).
