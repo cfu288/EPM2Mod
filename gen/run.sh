@@ -95,6 +95,9 @@ uv run python gen/card-runner/mkspec_end.py "$work/runner-end-7" card-runner-end
 # then usb-lcd on webcam-7-pin-hole-wb: the Backlit LCD timer runs while the camera is connected over USB in MTP with no
 # session of ours; it writes usb-lcd, its log dictionary and data/builds/usb-lcd.json
 uv run python gen/usb-lcd/mkspec.py "$work/usb-lcd"
+# then the frame list on usb-lcd: the Video Encode handler adds each finished frame to a list in RAM, so the webcam reader
+# cuts every frame at its exact size; it writes frame-list and data/builds/usb-lcd-frames.json
+uv run python gen/frame-list/mkspec.py "$work/frame-list"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may

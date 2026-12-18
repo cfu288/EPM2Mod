@@ -1,0 +1,5 @@
+# 2026-12-18: data/builds/usb-lcd-frames.json, the camera keeps a list of the frames the movie encoder finished
+
+| Date (UTC) | Build | sha256 | Result |
+|---|---|---|---|
+| 2026-12-18 | `data/builds/usb-lcd-frames.json`, label 2027.02.17: usb-lcd with `frame-list` applied last. The Video Encode handler's call of its leaf at 0x7EEA8CAD goes to F_LIST (79 B in segment 3 at 0x7EE3CE00, reclaim-space row 6), which does the leaf's stores and adds {address, bytes, 90 kHz timestamp, frame number} to a 32-entry list at 0x7E4F7200-0x7E4F7408 (RAM gap, written through the uncached mirror). The webcam reader cuts every frame at its listed size. Nothing in segment 1. Emulator: hookcheck, boot-test and update-path-test pass on both variants; `gen/frame-list/check.py` passes 100 of 100 frames (2026-12-18). Camera test: camera task 047 (phases F and S), one flash for usb-lcd and the frame list. | Disable IBIS `46433d9cd6c23e1070c1e12535b99a24a6fec7b592a6cf6db15d8ec20d9c2121`; standard `24e035c031e11ac1146388a84a2777be9e75757e680102ea57fe77d87b1a42f3` | Candidate, not flashed. |
