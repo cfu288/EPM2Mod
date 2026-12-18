@@ -12,7 +12,10 @@ session of ours (usb-tools' live_on not 1) it calls the stock api_tft_Set_Save_B
 1 already: the stock code then reads setting 161 (255, Hold, never dims) and starts the timer, and a key press wakes
 the screen and starts the timer again (stock). In a 0x6xxx or 0x5xxx state while our session holds live view
 (live_on 1, PC state not 0) it calls Set_Save_Brightness_Mode(0) when the mode is 1, so the timer never acts during a
-webcam session, where the computer sets the backlight. Each call, and each refusal in 0x6003-0x6005, writes usb_lcd.
+webcam session, where the computer sets the backlight. A webcam session ends with the camera in live view (0x5100)
+and the timer stopped (camera 047b), so in 0x5100 with the PC state 2 and no session of ours it calls
+Set_Save_Brightness_Mode(1) when the mode is not 1 (no record when it is: T_GUI runs about 10 times a second there).
+Each call, and each refusal in 0x6003-0x6005, writes usb_lcd.
 The code sits in a free run of reclaimed code in segment 3 (0x7EE3CC98-0x7EE3CEA4). Only T_GUI enters it, and T_GUI
 is called from the GUI state setter in segment 3, so the code runs only when segment 3 is loaded, never on the update
 path. Nothing goes into segment 1. The build usb-lcd is webcam-7-pin-hole-wb with
@@ -29,7 +32,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "gen"))
 import common as C  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "usb-lcd", "webcam-7-pin-hole-wb", "usb-lcd", "2027.02.16"
+NAME, BASE_BUILD, BUILD, LABEL = "usb-lcd", "webcam-7-pin-hole-wb", "usb-lcd", "2027.02.21"
 NOTES = "experiments/2026-12-18-usb-backlight/NOTES.md"
 TGUI_JMP = 0x7EBF2753                     # log-menu's T_GUI, last instruction: jmp R_GUI (card-runner-10)
 # a free run of reclaim-space row 6 in segment 3 (reclaimed code that nothing calls; tools/freespace.py area
@@ -47,7 +50,8 @@ EVENTS = [
      "doc": "A GUI state change in the PC sub-app (0x6003-0x6005), or in a 0x5xxx/0x6xxx state while our USB session "
      "holds live view. what.action: 1 = the Backlit LCD timer started (MTP, no session), 2 = it runs already, "
      "3 = not MTP (Storage or no mode yet): nothing done, 4 = stopped for our session, 5 = our session and no timer "
-     "to stop. state: setting 161 (Backlit LCD: 8, 30, 60 s, 255 Hold), the save mode and the level (0 bright, "
+     "to stop, 6 = started in live view (0x5100) in MTP with no session of ours, where our session leaves the camera. "
+     "state: setting 161 (Backlit LCD: 8, 30, 60 s, 255 Hold), the save mode and the level (0 bright, "
      "1 dimmed) after the action, and usb-tools' live_on",
      "args": [{"name": "what", "format": "hex", "fields": [
          {"name": "gui", "shift": 0, "bits": 16, "format": "hex"},
@@ -102,7 +106,21 @@ L_GUI:
     beq 9f
     mov (LIVE_ON_U),d0
     cmp 1,d0
+    beq 6f
+    mov d3,d0                    # live view (0x5100) in MTP after our session: it leaves the camera there, and the
+    exthu d0                     # timer stopped (camera 047b); T_GUI runs about 10 times a second there
+    cmp 0x5100,d0
     bne 9f
+    mov (PC_STATE),d0
+    cmp 2,d0
+    bne 9f
+    mov (MODE),d0
+    cmp 1,d0
+    beq 9f                       # it runs: no record
+    mov 6,a2                     # 6: start it
+    mov 1,d0
+    call SETMODE,[d2],8
+    bra 8f
 6:  mov 5,a2                     # 5: our session, no timer to stop
     mov (MODE),d0
     cmp 1,d0
@@ -166,7 +184,8 @@ def main():
     assert CODE + len(code) <= CODE_END, "L_GUI does not fit: %d B" % len(code)
     o.add(CODE, code, "L_GUI (%d B in segment 3, reclaim-space row 6, entered only from T_GUI in segment 2): in 0x6003-0x6005 with the PC state 2 (MTP) "
           "and no session of ours, Set_Save_Brightness_Mode(1) when the mode is not 1; in a 0x5xxx/0x6xxx state while "
-          "live_on is 1, Set_Save_Brightness_Mode(0) when the mode is 1; writes usb_lcd; then jmp R_GUI" % len(code))
+          "live_on is 1, Set_Save_Brightness_Mode(0) when the mode is 1; in 0x5100 with the PC state 2 and live_on 0, "
+          "Set_Save_Brightness_Mode(1) when the mode is not 1; writes usb_lcd; then jmp R_GUI" % len(code))
     _, site_section = C.link_asm(work, "site", "    .text\n    jmp L_GUI\n", [(".text", TGUI_JMP)], TGUI_JMP,
                                  [("L_GUI", syms["L_GUI"])])
     jmp = site_section(".text")
@@ -181,8 +200,9 @@ def main():
     C.patch_build_id(o, blk, old_id, bid, FLUSH)
     C.spec(NAME, "While the camera is connected over USB in MTP and no session of ours holds live view, start the "
            "Backlit LCD timer (setting 161, stock api_tft_Set_Save_Brightness_Mode(1)) at each GUI state change of the "
-           "PC sub-app (0x6003-0x6005), so the screen dims after the user's Backlit LCD time and a key wakes it; never "
-           "in Storage; while our session holds live view, stop it (mode 0). %d B in segment 3 at 0x%08X and one "
+           "PC sub-app (0x6003-0x6005), and in live view (0x5100) where a webcam session leaves the camera, so the screen "
+           "dims after the user's Backlit LCD time and a key wakes it; never in Storage; while our session holds live "
+           "view, stop it (mode 0). %d B in segment 3 at 0x%08X and one "
            "5-byte jump at the end of log-menu's T_GUI; the Debug Log writes usb_lcd (%d); the build id %s of "
            "data/logdict/events-%s.json in the log's block header (%s). Needs the specs of data/builds/%s.json "
            "before it." % (len(code), CODE, EVENTS[0]["id"], bid.hex(), bid.hex(), NOTES, BASE_BUILD),
@@ -190,8 +210,8 @@ def main():
     desc = dict(desc)
     desc["what"] = desc["what"].replace(desc["label"], LABEL)
     desc["what"] += ("; while the camera is connected over USB in MTP with no webcam session, the screen dims after "
-                     "the Backlit LCD time and a button press wakes it, as in normal use; never in Storage, and the "
-                     "timer is stopped while a webcam session holds live view; with Debug Log On the log records "
+                     "the Backlit LCD time and a button press wakes it, as in normal use, also after a webcam session; never in "
+                     "Storage, and the timer is stopped while a webcam session holds live view; with Debug Log On the log records "
                      "each start, refusal and stop (data/specs/%s.json)" % NAME)
     desc["specs"] = desc["specs"] + ["data/specs/%s.json" % NAME]
     desc["label"] = LABEL

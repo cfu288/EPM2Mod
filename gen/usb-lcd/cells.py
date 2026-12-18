@@ -43,6 +43,8 @@ def expected(gui, pc, live, mode):
         return (None, 2) if mode == 1 else (1, 1)
     if gui >> 12 in (5, 6) and pc != 0 and live == 1:
         return (0, 4) if mode == 1 else (None, 5)  # our webcam session: the timer stays off
+    if gui == 0x5100 and pc == 2:
+        return (None, None) if mode == 1 else (1, 6)  # live view after our session: start it, quietly if it runs
     return None, None                            # every other state: L_GUI does nothing
 
 
