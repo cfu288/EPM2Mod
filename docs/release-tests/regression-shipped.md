@@ -7,8 +7,8 @@ The card holds the release look pack EPM2LOOK.BIN, sha256 `fa7d950a43149ba061e71
 This plan is written before the camera run. The run is one camera script of about four minutes,
 [regression-shipped.src](../../tools/release-test/regression-shipped.src). It starts in P or A, which the arm script
 checks. It ends with the values the owner's camera held after the myset-panel-14 flow.
-`epm2mod script read` gives the verdicts of the log and the settings. `release_check.py --regression` gives the
-verdicts of the pictures and the screen dump. An expectation marked camera has no emulator reference. The
+`epm2mod script read` gives the verdicts of the log and the settings. The camera suite's host checks
+(`cli/tests/e2e`) give the verdicts of the pictures and the screen dump. An expectation marked camera has no emulator reference. The
 emulator has no picture pipeline, autofocus or playback.
 
 | Feature | Criterion | Success | Deterministic | Not covered |
@@ -32,27 +32,26 @@ emulator has no picture pipeline, autofocus or playback.
 | SETS | Every setting the script does not write | No setting outside `expected.json` "regression" differs between the arm and the after read | yes |
 | CARD | The files on the card | Only EPM2LOG.BIN, EPM2MEM.BIN, EPM2S1A.BIN, EPM2S1B.BIN, 5 JPEGs and at most 1 ORF are new or changed; nothing is deleted | yes |
 | LOG | The run's Debug Log | One session holds the run, with one boot record, no firmware error other than the two stock DMA codes, and no gap marker | yes |
-| FLOW | The camera after the whole flow | From `host/before-flow.txt` to `host/restore.txt` the shutter count rises by 3, and no setting differs unless `expected.json` "flow" declares it | yes |
+| FLOW | The camera after the whole flow | From the session's start to its end the shutter count rises by 3, and no setting differs unless `expected.json` "flow" declares it | yes |
 
 ## Emulator check
 
-`epm2mod script check` runs the script from three starts (`tools/release-test/check-scripts.sh`). Every criterion
-passes there. The check lists the expectations marked camera as left to the camera.
+`cd cli && uv run pytest tests/integration/test_emulator_scripts.py -k regression-shipped` runs the script in the
+emulator. Every criterion passes there. The expectations marked camera are left to the camera.
 
 ## Commands
 
 ```sh
 uv run epm2mod script stage tools/release-test/regression-shipped.src CARD --build myset-panel-14 --disable-ibis
 uv run epm2mod script read EPM2LOG.BIN tools/release-test/regression-shipped.src --build myset-panel-14 --disable-ibis
-uv run --with pillow --with numpy python tools/release-test/release_check.py --regression RUN LAB
-uv run --with pillow --with numpy python tools/release-test/release_check.py --flow OUT --run regression
+cd cli && uv run pytest tests/e2e --build myset-panel-14 -k "regression-shipped or flow"
 ```
 
-`RUN` is the run's folder, with the files that run 1 of the release test has. `LAB` is the `cardout` folder of the
-script's emulator lab run. `OUT` holds the transcripts before-flow.log and restore.log.
+The camera suite runs the script on the camera over the cable and gives one PASS or FAIL line per criterion, FLOW
+included.
 
-To rerun LSS alone, use [regression-lss.src](../../tools/release-test/regression-lss.src) with the arm
-`host/arm-lss.txt`. `release_check.py --lss RUN` gives the invariance checks of that run.
+To rerun LSS alone, run [regression-lss.src](../../tools/release-test/regression-lss.src) with
+`cd cli && uv run pytest tests/e2e --build myset-panel-14 -k regression-lss`.
 
 ## Result
 
