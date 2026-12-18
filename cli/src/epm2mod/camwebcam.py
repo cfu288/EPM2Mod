@@ -232,8 +232,9 @@ class FrameReader:
     its start. Where the encoder wrapped to the start of its ring, no delimiter follows the frame: it ends where the
     bytes stop differing from what the reader read there before (``ram``); its final byte count, where an earlier
     poll saw it (``counts``), settles the last byte. A firmware that keeps a frame list (``read_frame_list``) gives
-    each frame's exact size: the reader cuts every frame there, and by the bytes only a frame the list does not hold
-    (``unlisted``). A frame that
+    each finished frame's start and exact size: the reader gives each listed frame out at the first poll that lists
+    it, and cuts by the bytes only a frame the list no longer holds (``unlisted``, after a stall of the reader). A
+    frame that
     no longer starts with a delimiter was overwritten before it was read: it counts in ``missed``. A new recording
     numbers its frames from 1 again, while the samples it has not reached yet still hold the old recording's frames
     (camera, runseg): call ``new_recording`` before the recording starts again, and the reader leaves those out.
@@ -374,36 +375,49 @@ class FrameReader:
         # the bytes read in this poll from address ``at``, of which the first ``keep`` are kept (``_keep``)
         at, data, keep = 0, b"", 0
         n = self.last + 1
-        while n < newest and n in table and n + 1 in table:
-            sure, start = self.sure, self._start(table, n)
+        # a listed frame is complete with its start and size known: it needs neither its next frame nor its sample,
+        # whose address lags through the CPU cache (soak 047: a poll later, more at a wrap)
+        while n in listed or (n < newest and n in table and n + 1 in table):
+            entry = listed.get(n)
+            sure, start = self.sure, entry[0] if entry else self._start(table, n)
             if start is None:
                 # its sample still holds the address of the frame 60 before: read it at a later poll
                 self.cuts["stale"] += 1
                 break
-            if not at <= start < at + len(data) - len(AUD):
+            need = entry[1] if entry else len(AUD) + 1
+            if not at <= start <= at + len(data) - need:
                 self._keep(at, data[:keep])
                 at, keep = start, 0
-                data = self._read(start, self._ahead(table, n, start, newest))
+                data = self._read(
+                    start,
+                    (
+                        self._run(listed, n)
+                        if entry
+                        else self._ahead(table, n, start, newest)
+                    ),
+                )
             dropped = self.cuts["dropped"]
-            entry = self.listed.get(n)
-            size = entry[1] if entry and entry[0] == start else None
-            sure = sure or size is not None  # the list shows where the frame starts
-            if self.has_list and size is None:
-                self.cuts["unlisted"] += 1
-            unit, after, used = self._cut(
-                data[start - at :], start, table, n, size=size
-            )
+            unit: bytes | None
+            if entry:
+                unit, after, used = self._listed(data[start - at :], listed, n)
+            else:
+                if self.has_list:
+                    self.cuts["unlisted"] += 1
+                unit, after, used = self._cut(data[start - at :], start, table, n)
             if unit is None:
                 self._keep(at, data[:keep])
                 at, data, keep = start, self._read(start, self._cap()), 0
-                unit, after, used = self._cut(
-                    data, start, table, n, final=True, size=size
-                )
+                unit, after, used = self._cut(data, start, table, n, final=True)
                 if self.cuts["dropped"] > dropped:
                     # their stream would break at this frame: start after it
                     frames.clear()
                     self.held.clear()
-            if not sure and unit and (after is None or after[0] != table[n + 1][0]):
+            if (
+                not sure
+                and not entry
+                and unit
+                and (after is None or after[0] != table[n + 1][0])
+            ):
                 # a start no delimiter showed needs its end where the next sample says: else it may be another frame
                 if self.given:
                     self.cuts["stale"] += 1
@@ -428,7 +442,10 @@ class FrameReader:
             self.stale = set()  # the encoder has used every sample since
         self.held += frames
         self.holding = (
-            self.holding and self.base is None and len(self.held) <= 2 * VIDEO_SAMPLES
+            self.holding
+            and not self.has_list  # the list ends every frame: no wrap to wait for
+            and self.base is None
+            and len(self.held) <= 2 * VIDEO_SAMPLES
         )
         if self.holding:
             return (
@@ -461,6 +478,27 @@ class FrameReader:
             end, n = table[n + 1][0], n + 1
         return end - start + len(AUD) if end > start else self._cap()
 
+    @staticmethod
+    def _run(listed: dict[int, tuple[int, int]], n: int) -> int:
+        """How much to read from listed frame ``n``'s start: through each listed frame that follows it in the ring."""
+        start, end = listed[n][0], sum(listed[n])
+        while n + 1 in listed and listed[n + 1][0] == end + 1:
+            n += 1
+            end = sum(listed[n])
+        return end - start
+
+    def _listed(
+        self, data: bytes, listed: dict[int, tuple[int, int]], n: int
+    ) -> tuple[bytes, tuple[int, bool] | None, int]:
+        """Listed frame ``n`` from ``data`` (the bytes from its start), as ``_cut`` returns it: the next frame's start
+        where the list holds it."""
+        size = listed[n][1]
+        if not data.startswith(AUD):
+            return b"", None, 0  # overwritten before it was read
+        self.cuts["listed"] += 1
+        after = listed.get(n + 1)
+        return data[:size], (after[0], True) if after else None, size
+
     def _cap(self) -> int:
         """The most bytes a frame read without a known end takes: twice the largest recent frame."""
         return min(2 * max(self.sizes[-30:], default=0x60000), VIDEO_CAPACITY)
@@ -472,21 +510,14 @@ class FrameReader:
         table: dict[int, tuple[int, int]],
         n: int,
         final: bool = False,
-        size: int | None = None,
     ) -> tuple[bytes | None, tuple[int, bool] | None, int]:
         """Frame ``n`` from ``data`` (the bytes from its ``start``); where the next frame starts, with True when a
         delimiter there showed it (None: not known); and how many bytes of ``data`` to keep as read (``ram``).
-        ``size``: the frame's byte count from the frame list, None when the list does not give it.
 
         None for the frame when ``data`` does not show its end and ``final`` is False: read more.
         """
         if not data.startswith(AUD):
             return b"", None, 0  # overwritten: no end to find
-        if size is not None and 0 < size and size + 1 + len(AUD) <= len(data):
-            self.cuts["listed"] += 1
-            return self._ended(data, size, start, table, n, "listed")
-        if size is not None and not final:
-            return None, None, 0
         i = data.find(AUD, 1)
         if i > 0 and (
             i == table[n + 1][0] - start or self._new(start + i, data[i : i + 64])
@@ -522,21 +553,6 @@ class FrameReader:
             else:
                 self.cuts["fallback"] += 1
         self.cuts[how] += 1
-        return self._ended(data, end, start, table, n, how)
-
-    def _ended(
-        self,
-        data: bytes,
-        end: int,
-        start: int,
-        table: dict[int, tuple[int, int]],
-        n: int,
-        how: str,
-    ) -> tuple[bytes, tuple[int, bool] | None, int]:
-        """Frame ``n`` cut at ``end`` bytes of ``data`` (from its ``start``, found by ``how``), as ``_cut`` returns
-        it: the next frame starts one byte later where a delimiter shows, else the encoder wrapped to the ring's
-        start (a record for the wrap probe).
-        """
         if data[end + 1 : end + 1 + len(AUD)] == AUD:
             return data[:end], (start + end + 1, True), end + 1
         self._learn_base(table, n, start)

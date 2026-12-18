@@ -380,15 +380,6 @@ class Reader(unittest.TestCase):
         self.assert_exact(ram, frames)
         self.assertEqual(reader.cuts["unlisted"], 0)
 
-    def test_a_frame_list_at_the_wrong_place_falls_back(self) -> None:
-        """Entries whose address is not the frame's start are not used: the bytes cut the frame, counted unlisted."""
-        ram = FakeRam()
-        ram.frame_list, ram.list_shift = True, 4
-        reader, frames = self.follow(ram, 5.0)
-        self.assertEqual(reader.cuts["listed"], 0)
-        self.assertGreater(reader.cuts["unlisted"], 100)
-        self.assert_exact(ram, frames, first_lap=60)
-
     def test_no_frame_list(self) -> None:
         """A firmware without the list: the reader stops looking for it after ``LIST_TRIES`` polls."""
         ram = FakeRam()
@@ -397,6 +388,74 @@ class Reader(unittest.TestCase):
         with mock.patch.object(W.FrameReader, "LIST_TRIES", 5):
             reader, _ = self.follow(FakeRam(), 2.0)
         self.assertEqual(reader.list_polls, 5)
+
+    def test_soak047_replay(self) -> None:
+        """Replay of soak 047's first 3.5 s on the camera (92 polls, golden/soak047-polls.csv from run/table.csv,
+        list.csv and frames.csv): each sample and list entry as the polls read them, and each frame's bytes at its
+        listed start. Every listed frame goes out at the poll that first lists it, at its listed size, wraps too (the
+        camera's run gave them out a poll later and stalled at wraps, 47 ms against 36 ms). The list is the
+        camera's truth: each entry ends one byte before the next frame's start; the samples' final counts that
+        differ from it are 0 or a later frame's count (the camera clears the count, and its write-back cache shows
+        a reused sample's count before its number).
+
+        The first poll's samples reach back to frame 30, older than the list's 31 entries (59-89): frames 30-56 are
+        overwritten (missed, as on the camera) and 57-58 are cut by the bytes (unlisted; 58 at the wrap, as on the
+        camera: wrap 1, fallback 1)."""
+        rows = list(csv.DictReader((Path(__file__).parents[1] / "golden" / "soak047-polls.csv").open()))
+        size = {int(r["number"]): int(r["bytes_or_count"]) for r in rows if r["kind"] in "FL"}
+        start = {int(r["number"]): int(r["start"], 0) for r in rows if r["kind"] == "L"}
+        for r in rows:
+            if r["kind"] == "S":
+                start.setdefault(int(r["number"]), int(r["start"], 0))
+        chained = [n for n in start if n + 1 in start and start[n + 1] > start[n] and n in size]
+        self.assertEqual([n for n in chained if start[n] + size[n] + 1 != start[n + 1]], [])
+        for r in rows:
+            n, count = int(r["number"]), int(r["bytes_or_count"])
+            if r["kind"] == "S" and r["final_or_index"] == "1" and count != size.get(n, count):
+                self.assertTrue(count == 0 or count in [size.get(m) for m in range(n + 1, n + 120)], r)
+        ram, ring = FakeRam(), 0xA5200000
+        ram.mem[ring] = bytearray(0x400000)
+        samples, listed = ram.mem[SAMPLES_CACHED + 0x40000000], ram.mem[cammovie.FRAME_LIST]
+        written: dict[int, bytes] = {}
+        polls: list[tuple[float, list[dict[str, str]]]] = []
+        for r in rows[sum(r["kind"] == "F" for r in rows) :]:
+            if not polls or polls[-1][0] != float(r["t"]):
+                polls.append((float(r["t"]), []))
+            polls[-1][1].append(r)
+        now = [0.0]
+        reader = W.FrameReader(ram.peek, SAMPLES_CACHED + 0x40000000, lambda: now[0])
+        frames: list[W.Frame] = []
+        late = []
+        for t, changes in polls:
+            now[0] = t
+            for r in changes:
+                n, slot = int(r["number"]), int(r["slot"])
+                if n in size and n not in written:  # a frame its sample or the list shows: the encoder wrote it
+                    body = W.AUD + struct.pack("<I", n | 0x01010101) + b"\x00\x00\x01\x41"
+                    written[n] = body + bytes([0x55]) * (size[n] - len(body))
+                    ram.mem[ring][start[n] - ring : start[n] - ring + size[n]] = written[n]
+                if r["kind"] == "S":
+                    at = slot * cammovie.SAMPLE_SIZE
+                    struct.pack_into("<II", samples, at + 0x50, n, int(r["start"], 0))
+                    struct.pack_into("<II", samples, at + 0x64, int(r["bytes_or_count"]), int(r["final_or_index"]))
+                elif r["kind"] == "L":
+                    struct.pack_into("<IIII", listed, 8 + 16 * slot, int(r["start"], 0), size[n], 0, n)
+                else:
+                    struct.pack_into("<II", listed, 0, cammovie.FRAME_LIST_MAGIC, int(r["final_or_index"]))
+            out = reader.poll()
+            frames += out
+            given = {f.number for f in out}
+            late += [int(r["number"]) for r in changes if r["kind"] == "L" and int(r["number"]) not in given]
+        self.assertEqual([f.number for f in frames], list(range(57, frames[-1].number + 1)))
+        self.assertEqual([f.number for f in frames if f.data != written[f.number]], [])
+        self.assertEqual(late, [])
+        self.assertGreater(frames[-1].number, 160)
+        self.assertGreaterEqual(sum(1 for f in frames if start.get(f.number + 1, start[f.number]) < start[f.number]), 2)
+        self.assertEqual(
+            {k: reader.cuts[k] for k in ("listed", "unlisted", "stale", "wrap", "fallback", "dropped")},
+            {"listed": len(frames) - 2, "unlisted": 29, "stale": 0, "wrap": 1, "fallback": 1, "dropped": 0},
+        )
+        self.assertEqual(reader.missed, 27)
 
     def test_read_frame_list(self) -> None:
         """The newest 31 entries of the list (the oldest may be half written), from ``since`` on, cached addresses

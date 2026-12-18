@@ -74,10 +74,8 @@ class FakeRam:
         self.fixes: list[tuple[float, int, int]] = []  # (time, sample offset, address) to write back
         #: Write each frame's final byte count into its sample when the frame ends (the camera shows it rarely).
         self.counts = False
-        #: Keep the firmware's frame list (gen/frame-list/mkspec.py): an entry as each frame ends; ``list_shift`` moves
-        #: its addresses (a list that names the wrong place).
+        #: Keep the firmware's frame list (gen/frame-list/mkspec.py): an entry as each frame ends.
         self.frame_list = False
-        self.list_shift = 0
         #: End each frame with the byte that was there before (not 0): the copy of the ring then cuts a frame before
         #: a wrap 1 byte short (soak 045 and 046 on the camera).
         self.same_last = False
@@ -122,7 +120,7 @@ class FakeRam:
                 count = struct.unpack_from("<I", listed, 4)[0]
                 entry = 8 + 16 * (count % W.FRAME_LIST_ENTRIES)
                 struct.pack_into(
-                    "<IIII", listed, entry, RING - 0x40000000 + self.at + self.list_shift, size, 3003 * self.number,
+                    "<IIII", listed, entry, RING - 0x40000000 + self.at, size, 3003 * self.number,
                     self.number % 65536,
                 )
                 struct.pack_into("<II", listed, 0, W.FRAME_LIST_MAGIC, count + 1)
