@@ -389,19 +389,12 @@ class Reader(unittest.TestCase):
             reader, _ = self.follow(FakeRam(), 2.0)
         self.assertEqual(reader.list_polls, 5)
 
-    def test_soak047_replay(self) -> None:
-        """Replay of soak 047's first 3.5 s on the camera (92 polls, golden/soak047-polls.csv from run/table.csv,
-        list.csv and frames.csv): each sample and list entry as the polls read them, and each frame's bytes at its
-        listed start. Every listed frame goes out at the poll that first lists it, at its listed size, wraps too (the
-        camera's run gave them out a poll later and stalled at wraps, 47 ms against 36 ms). The list is the
-        camera's truth: each entry ends one byte before the next frame's start; the samples' final counts that
-        differ from it are 0 or a later frame's count (the camera clears the count, and its write-back cache shows
-        a reused sample's count before its number).
-
-        The first poll's samples reach back to frame 30, older than the list's 31 entries (59-89): frames 30-56 are
-        overwritten (missed, as on the camera) and 57-58 are cut by the bytes (unlisted; 58 at the wrap, as on the
-        camera: wrap 1, fallback 1)."""
-        rows = list(csv.DictReader((Path(__file__).parents[1] / "golden" / "soak047-polls.csv").open()))
+    def replay(self, name: str) -> tuple[W.FrameReader, list[W.Frame], dict[int, bytes], dict[int, int], list[int]]:
+        """Replay a soak's recorded polls (golden/NAME: the samples and list entries as each poll read them, each
+        frame's bytes at its start) through a reader; return it, the frames it gave out, each frame's bytes, each
+        frame's start, and the listed frames it did not give out at the poll that first listed them. Checks the
+        list against the ring on the way: each entry ends one byte before the next frame's start."""
+        rows = list(csv.DictReader((Path(__file__).parents[1] / "golden" / name).open()))
         size = {int(r["number"]): int(r["bytes_or_count"]) for r in rows if r["kind"] in "FL"}
         start = {int(r["number"]): int(r["start"], 0) for r in rows if r["kind"] == "L"}
         for r in rows:
@@ -446,6 +439,21 @@ class Reader(unittest.TestCase):
             frames += out
             given = {f.number for f in out}
             late += [int(r["number"]) for r in changes if r["kind"] == "L" and int(r["number"]) not in given]
+        return reader, frames, written, start, late
+
+    def test_soak047_replay(self) -> None:
+        """Replay of soak 047's first 3.5 s on the camera (92 polls, golden/soak047-polls.csv from run/table.csv,
+        list.csv and frames.csv): each sample and list entry as the polls read them, and each frame's bytes at its
+        listed start. Every listed frame goes out at the poll that first lists it, at its listed size, wraps too (the
+        camera's run gave them out a poll later and stalled at wraps, 47 ms against 36 ms). The list is the
+        camera's truth: each entry ends one byte before the next frame's start; the samples' final counts that
+        differ from it are 0 or a later frame's count (the camera clears the count, and its write-back cache shows
+        a reused sample's count before its number).
+
+        The first poll's samples reach back to frame 30, older than the list's 31 entries (59-89): frames 30-56 are
+        overwritten (missed, as on the camera) and 57-58 are cut by the bytes (unlisted; 58 at the wrap, as on the
+        camera: wrap 1, fallback 1)."""
+        reader, frames, written, start, late = self.replay("soak047-polls.csv")
         self.assertEqual([f.number for f in frames], list(range(57, frames[-1].number + 1)))
         self.assertEqual([f.number for f in frames if f.data != written[f.number]], [])
         self.assertEqual(late, [])
@@ -456,6 +464,21 @@ class Reader(unittest.TestCase):
             {"listed": len(frames) - 2, "unlisted": 29, "stale": 0, "wrap": 1, "fallback": 1, "dropped": 0},
         )
         self.assertEqual(reader.missed, 27)
+
+    def test_soak047b_no_frame_twice(self) -> None:
+        """Replay of soak 047b around its first replay (215460.9-215462.5 s, golden/soak047b-polls.csv): with the
+        list the reader runs ahead of the samples, and one lagging sample (543 in a table of 547-606, after frame
+        604 went out) looked like a new recording, so the camera's run sent 570-604 again. Every frame goes out
+        once, in order, at the poll that first lists it."""
+        reader, frames, written, _, late = self.replay("soak047b-polls.csv")
+        numbers = [f.number for f in frames]
+        self.assertEqual(numbers, sorted(set(numbers)))  # never twice, never back
+        first = min(f.number for f in frames if f.number >= 572)  # the replay's first poll lists 572-602
+        self.assertEqual(numbers[numbers.index(first) :], list(range(first, numbers[-1] + 1)))
+        self.assertGreater(numbers[-1], 620)
+        # the first poll's backlog (553-555, older than the list) is cut by the bytes of a ring the replay rebuilt
+        self.assertEqual([f.number for f in frames if f.number >= first and f.data != written[f.number]], [])
+        self.assertEqual([n for n in late if n >= first], [])
 
     def test_read_frame_list(self) -> None:
         """The newest 31 entries of the list (the oldest may be half written), from ``since`` on, cached addresses

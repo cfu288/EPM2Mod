@@ -357,11 +357,22 @@ class FrameReader:
         self.listed = listed
         if not table:
             return []
-        if self.last > VIDEO_SAMPLES and min(table) < self.last - VIDEO_SAMPLES:
-            # a recording that ``new_recording`` was not told of: follow the new numbers only
+        # numbers that fell far behind the last frame given out: a recording that ``new_recording`` was not told
+        # of. The list shows it, the samples may only lag: a sample can still show the frame 60 before, and with the
+        # list the reader runs ahead of the samples (soak 047b: 15 false restarts sent 503 frames twice)
+        shown = listed if self.has_list else table
+        if (
+            self.last > VIDEO_SAMPLES
+            and shown
+            and min(shown) < self.last - VIDEO_SAMPLES
+        ):
             table = {n: v for n, v in table.items() if n < self.last - VIDEO_SAMPLES}
+            listed = {n: v for n, v in listed.items() if n < self.last - VIDEO_SAMPLES}
+            self.listed = listed
             self.last, self.next, self.sure = 0, None, False
             self.counts = {}
+            if not table:
+                return []  # the new recording's samples show at a later poll
         newest = max(table)
         self.counts.update((n, v) for n, v in table.items() if v[1])
         if not self.last:
