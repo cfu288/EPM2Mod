@@ -510,9 +510,11 @@ function InstallStep(props: {
     : {
         original: 'Original Olympus firmware is',
         epm2mod: 'EPM2Mod is',
-        films: job.slots.some((slot) => slot.film !== null)
-          ? 'The film simulations are'
-          : 'The Olympus art filters are',
+        // a job whose slots are not listed wrote the chosen film simulations
+        films:
+          job.slots.length === 0 || job.slots.some((slot) => slot.film !== null)
+            ? 'The film simulations are'
+            : 'The Olympus art filters are',
       }[job.firmware]
   const steps = listed(job.camera_steps)
   return (
@@ -1106,7 +1108,7 @@ function WebcamCard({
   return (
     <section aria-labelledby="webcam-card" className="border-ink border-2 p-5">
       <h2 id="webcam-card" className="font-display text-xl font-extrabold">
-        The webcam is set up
+        {action ? 'The webcam is not ready' : 'The webcam is set up'}
       </h2>
       <p role="status" className={action ? 'mt-1 font-bold' : 'text-ink-soft mt-1'}>
         {line}
