@@ -1474,19 +1474,13 @@
    "example_source": "camera 2026-12-07"
   },
   {
-   "line": "sdk api A09 <seconds>",
+   "line": "sdk api A09 8",
    "class": "SETTING",
-   "what": "starts the Backlit LCD timer through CameraCommon::startSaveLcd (handler 0x7E9A1D63, method 0x7E99D819): it writes the seconds into setting 161 (Backlit LCD) and calls api_tft_Set_Save_Brightness_Mode(1), which starts timer 31 for that time; when it expires the save level 0x605A5C74 becomes 1, and a key press sets it back to 0 and starts the timer again",
-   "evidence": "V lab 2026-12-18: in the PC sub-app (GUI 0x6003, PC state 2) `sdk api A09 8` answered CameraCommon::startSaveLcd, 0 / API_SUCCESS and gave the prompt back on webcam-7-pin-hole-wb (Disable IBIS); the level read 1 after 8.0 s, UP and OK each set it to 0 and it read 1 again 8.0 s later (experiments/2026-12-18-usb-backlight/NOTES.md section 4, results/pc-a09.json); whether level 1 is a dim or a dark screen is unknown until a camera run; V camera 2026-12-18 (camera queue 047, P1 and P2): `sdk api A09 8` over MTP in our session, at GUI 0x5100 (shooting, as a webcam session leaves it), answered API_SUCCESS, the mode read 1 and the level 1 after 10 s; 30 and 60 are Backlit LCD's other timed values (I: the same call)",
-   "args": [
-    {
-     "name": "seconds",
-     "type": "8, 30 or 60",
-     "range": "Backlit LCD's timed values; it writes them into setting 161"
-    }
-   ],
+   "what": "starts the Backlit LCD timer through CameraCommon::startSaveLcd (handler 0x7E9A1D63, method 0x7E99D819): it writes 8 into setting 161 (Backlit LCD) and calls api_tft_Set_Save_Brightness_Mode(1), which starts timer 31 for 8 s; when it expires the save level 0x605A5C74 becomes 1, and a key press sets it back to 0 and starts the timer again",
+   "evidence": "V lab 2026-12-18: in the PC sub-app (GUI 0x6003, PC state 2) `sdk api A09 8` answered CameraCommon::startSaveLcd, 0 / API_SUCCESS and gave the prompt back on webcam-7-pin-hole-wb (Disable IBIS); the level read 1 after 8.0 s, UP and OK each set it to 0 and it read 1 again 8.0 s later (experiments/2026-12-18-usb-backlight/NOTES.md section 4, results/pc-a09.json); whether level 1 is a dim or a dark screen is unknown until a camera run",
+   "args": [],
    "why": "The stock SDK call that starts the Backlit LCD timer; the camera does not start it while it is connected over USB",
-   "use": "At the end of a webcam session, start the timer at the user's Backlit LCD time (setting 161 as read, so the call writes the same value): the session's live view leaves the camera in a shooting state where nothing else starts it",
+   "use": "Probe the Backlit LCD timer in a USB state: read setting 161 first and write the read value back after the probe, because the call writes 8 into it",
    "output": "the method's name and its result code",
    "returns": [
     {

@@ -137,7 +137,6 @@ def placeholders(data: dict[str, Any]) -> dict[str, str]:
         "<n>": r"\d{1,5}",
         "<num>": r"(?:3505|0x0db1)",
         "<bit>": r"[01]",
-        "<seconds>": r"(?:8|30|60)",  # Backlit LCD's timed values (setting 161; 255 is Hold)
         "<word>": r"[A-Za-z0-9_.-]{1,32}",
         "<lba>": r"\d{1,10}",
         "<memaddr>": r"[0-9a-f]{8}",

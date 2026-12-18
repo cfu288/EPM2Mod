@@ -62,23 +62,6 @@ class Session(unittest.TestCase):
         self.assertTrue(any("key 4617 (start)" in line for line in said))
         self.assertTrue(any("live 0x200" in line for line in said))
 
-    def test_the_dim_timer_starts_again_at_the_end(self) -> None:
-        """The session ends with the Backlit LCD timer started at the user's time, the last shell line before live
-        0x200: its live view left the camera in a shooting state with the timer stopped, and no GUI change came after
-        it (camera 047 F5). Hold starts no timer."""
-        for seconds, sent in ((30, ["sdk api A09 30"]), (255, [])):
-            link, rec, said = camera()
-            link.settings[161] = seconds
-            rec.start()
-            rec.finish()
-            end = link.log.index(("live", "0x200"))
-            shell = [line for kind, line in link.log[:end] if kind == "shell"]
-            self.assertEqual([line for line in shell if line.startswith("sdk api A09")], sent)
-            if sent:
-                self.assertEqual(shell[-1], sent[0])
-            self.assertEqual(link.settings[161], seconds)
-            self.assertTrue(any(line.startswith("[") and "Backlit LCD" in line for line in said), said)
-
     def test_start_ends_at_the_first_new_frame(self) -> None:
         """Starting again returns as soon as the new recording's first frame is in the samples.
 
