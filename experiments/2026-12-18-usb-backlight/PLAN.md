@@ -86,8 +86,8 @@ Known limits (by design, stated for the owner):
 | Load order | `uv run python emulator/hookcheck.py data/builds/usb-lcd.json` | exit 0: 109 transfers, 0 new |
 | Start-up | `emulator/boot-test build/usb-lcd.BIN`; Disable IBIS through `build make --disable-ibis` | exit 0 both |
 | Update path | `emulator/update-path-test` on both images | exit 0 both |
-| State table | `uv run python gen/usb-lcd/cells.py` | exit 0: 216 of 216 cells ([results](results/cells-usb-lcd.txt)) |
-| Lab | `OM_EMU_DIR=$PWD/emulator/om-emu OM_EMU_MODEL=E101 tools/node.sh node gen/usb-lcd/lab.mjs build/usb-lcd-no-stabilizer.BIN build/emu/state/webcam-7-pin-hole-wb-no-stabilizer-p.json OUT` | exit 0, 9 of 9 ([results](results/lab-usb-lcd.json)): dim 8,046 ms after the start, UP wakes, dims again 8,101 ms after the key, 161 still 8; Storage never starts; Hold never dims |
+| State table | `uv run python gen/usb-lcd/cells.py` | exit 0: 216 of 216 cells |
+| Lab | `OM_EMU_DIR=$PWD/emulator/om-emu OM_EMU_MODEL=E101 tools/node.sh node gen/usb-lcd/lab.mjs build/usb-lcd-no-stabilizer.BIN build/emu/state/webcam-7-pin-hole-wb-no-stabilizer-p.json OUT` | exit 0, 9 of 9 (writes OUT/lab.json): dim 8,046 ms after the start, UP wakes, dims again 8,101 ms after the key, 161 still 8; Storage never starts; Hold never dims |
 | Menus | none: the build changes no menu (menu_differs as the base) | — |
 
 The code is no longer at the address that NOTES.md section 5 names (0x7E9BB480). The free-space check refused that
