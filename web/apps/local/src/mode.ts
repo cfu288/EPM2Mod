@@ -1,7 +1,6 @@
 // The app's mode, as one reducer: the chooser at launch, then one tool at a time: the firmware installer, the film
-// simulations, the webcam setup or tethered shooting (experiments/2026-12-16-app-modes/DESIGN.md, experiments/2026-12-16-menubar/DESIGN.md,
-// experiments/2026-12-17-app-menu/DESIGN.md). Each tool keeps its own reducer: flow.ts, looksFlow.ts, setupFlow.ts,
-// tetherFlow.ts.
+// simulations, the webcam setup or tethered shooting (docs/dev/local-app.md). Each tool keeps its own reducer:
+// flow.ts, looksFlow.ts, setupFlow.ts, tetherFlow.ts.
 
 export type Tool = 'firmware' | 'looks' | 'webcam' | 'tether'
 /** `gone`: the server stopped answering; every screen gives way to the one that says so. */

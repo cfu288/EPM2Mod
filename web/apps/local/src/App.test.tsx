@@ -439,7 +439,7 @@ function macServer(options: { writing?: boolean; writingAtLoad?: boolean } = {})
 
 const menuItems = () => screen.getAllByRole('menuitemradio')
 
-describe('the menu (experiments/2026-12-17-app-menu/DESIGN.md)', () => {
+describe('the menu (docs/dev/local-app.md)', () => {
   it('goes between the tools, keeps the installer step, and starts over (K1 to K4, K6)', async () => {
     macServer()
     const user = userEvent.setup()

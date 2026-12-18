@@ -1,4 +1,4 @@
-// The header's menu (experiments/2026-12-17-app-menu/DESIGN.md): every tool, the current one checked, then Help and
+// The header's menu (docs/dev/local-app.md): every tool, the current one checked, then Help and
 // Home, and Start the menu bar app while it is not running. A WAI-ARIA menu button: arrow keys move, Escape closes
 // and gives the focus back.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
