@@ -415,6 +415,22 @@ def run_root(argv: list[str], stdin: bytes) -> int:
     ).returncode
 
 
+def run_root_output(argv: list[str]) -> tuple[int, str]:
+    """Run the root entry as ``run_root`` does, with no stdin; return its exit status and its stdout (its stderr goes
+    to this process's)."""
+    if not flashgate.ENTRY.exists():
+        raise UnavailableError(
+            f"no root entry at {flashgate.ENTRY}: install it as the root entry guide of the developer documents says"
+        )
+    done = subprocess.run(
+        ["/usr/bin/sudo", "-n", str(flashgate.ENTRY), *argv],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    return done.returncode, done.stdout
+
+
 def eject_card() -> None:
     """Unmount the camera's card disk once the system shows it after the switch to Storage (a mounted disk makes
     OpenSession answer 0xA000); nothing when it does not show within 20 s."""

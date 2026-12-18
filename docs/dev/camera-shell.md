@@ -110,15 +110,13 @@ Required fields for each entry in `allow.json`:
 
 ## Set up
 
-Verified on macOS with an E-PM2 on 2026-12-07 (Linux has not been tested with hardware):
-
 1. Install `uv` 0.13 or later (`uv self update` if older).
-2. From the repository root, run `uv sync --extra usb` as your normal user (without `sudo`) to install `pyusb` with bundled `libusb`.
-3. Connect the camera via USB and turn it on. Select **Storage** on the camera's USB menu.
-4. Eject the SD card volume in Finder. Otherwise `OpenSession` returns `0xA000`.
-5. On macOS, run commands with `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera ...`. Root privileges are required to detach the macOS mass-storage driver. `--no-sync` and `PYTHONDONTWRITEBYTECODE=1` prevent root from writing root-owned files into `.venv`.
-6. If `sudo` cannot find `uv`, substitute `"$(command -v uv)"` for `uv`.
-7. To reclaim ownership of generated logs or snapshots, run `sudo chown "$USER" FILE`. If a previous `sudo` run left root-owned files in `.venv`, run `sudo chown -R "$USER" .venv`.
+2. From the repository root, run `uv sync --extra usb` to install `pyusb` with bundled `libusb`.
+3. On macOS, install the agent once with `uv run epm2mod camera agent install`.
+4. Connect the camera in USB mode MTP: switch it off, plug the cable in, switch it on and choose MTP if it asks.
+
+The camera commands need no admin rights in USB mode MTP. On macOS, USB mode Storage needs root: only the
+[root entry](root-entry.md) works there.
 
 ## Using `epm2mod camera`
 
@@ -146,7 +144,7 @@ uv run epm2mod camera run /path/to/script.txt --dry-run
 Run it on the camera (writes transcript to `/path/to/script.log` or `--out FILE`):
 
 ```sh
-sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera run /path/to/script.txt
+uv run epm2mod camera run /path/to/script.txt
 ```
 
 ### camera snapshot
@@ -154,7 +152,7 @@ sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera run /path/to/
 Save settings and counters and battery and lens and adapter state to JSON:
 
 ```sh
-sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot /path/to/before.json
+uv run epm2mod camera snapshot /path/to/before.json
 ```
 
 ### camera diff
@@ -295,27 +293,6 @@ When the camera's screen shows that the update ended, press ON/OFF (the camera s
 The command waits up to 30 minutes for the camera, switches it back to MTP, and reads the label. It exits 0 only when
 the label is the build's, and adds the result to the camera log.
 
-#### Sign an image
-
-A candidate build needs CI's signature before `camera flash` writes it. CI signs an image only when the three
-start-up checks pass on it (hookcheck, boot-test and update-path-test). The owner approves each signature:
-
-1. Push the branch that holds the build description.
-2. Run `gh workflow run flash-sign.yml --ref BRANCH -f build=NAME`.
-3. When the owner has approved the signing job, download the signature beside the image:
-   `gh run download RUN_ID -n flash-signature-NAME-no-stabilizer -D build`.
-
-The signature holds the image's sha256, so make the image from the same commit with
-`uv run epm2mod build make NAME --disable-ibis`.
-
-The owner sets up the signing once:
-
-1. Make the key pair on a computer that agents cannot read: `ssh-keygen -t ed25519 -N "" -C epm2mod-ci -f epm2mod-flash-key`.
-2. On GitHub, open the repository's Settings, Environments, and add the environment `flash-signing`. Under Deployment
-   protection rules, select Required reviewers and add yourself.
-3. In that environment, add the secret `FLASH_SIGNING_KEY` with the whole text of the file `epm2mod-flash-key`.
-4. Delete the file `epm2mod-flash-key`. Keep `epm2mod-flash-key.pub` for the [root entry's install](root-entry.md#install).
-
 ### camera webcam
 
 To use the camera as a webcam, flash the developer build `usb-tools-6`, install the agent (`camera agent`), and run
@@ -406,9 +383,9 @@ These recipes use the cable only. [Developer recipes](recipes.md) adds the tasks
 
 ### Snapshot the camera before and after a flash
 
-1. Before flashing, run `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot /path/to/before.json`.
+1. Before flashing, run `uv run epm2mod camera snapshot /path/to/before.json`.
 2. Flash the build and boot the camera.
-3. After flashing, run `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot /path/to/after.json`.
+3. After flashing, run `uv run epm2mod camera snapshot /path/to/after.json`.
 4. Compare both snapshots with `uv run epm2mod camera diff /path/to/before.json /path/to/after.json`.
 
 Expect `counters.USF` (dust reduction, inferred) and battery readings to change across restarts.

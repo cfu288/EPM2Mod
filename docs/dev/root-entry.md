@@ -6,12 +6,11 @@ It is a copy of this repository that only root can change, and two sudoers lines
 
 ```text
 sudo -n /opt/epm2mod/bin/epm2mod-root usb-switch mtp
-sudo -n /opt/epm2mod/bin/epm2mod-root flash < FRAMED-IMAGE
+sudo -n /opt/epm2mod/bin/epm2mod-root flash < IMAGE
 ```
 
-You never type these yourself: `epm2mod camera usb-switch` and `epm2mod camera flash` call them. The root entry
-replaces the cable helper `serve.sh` for these two steps. `epm2mod lut camera-check` on macOS still runs its Storage
-steps through the cable helper.
+You never type these yourself. On macOS, `epm2mod camera usb-switch`, `epm2mod camera flash` and
+`epm2mod lut camera-check` call them. No other program runs camera steps as root.
 
 ## What the root entry refuses
 
@@ -19,9 +18,8 @@ The code is [rootentry.py](../../cli/src/epm2mod/rootentry.py). It opens no came
 
 - A file or folder of the install, or of the Python it runs, is not owned by root or is writable by another user.
 - The command line is not one of the two above.
-- The image is not Olympus's firmware, not a camera-tested build of the install, and has no valid CI signature. CI
-  signs an image only after its start-up checks passed and the owner approved
-  ([camera-shell.md](camera-shell.md#sign-an-image)).
+- The image is not Olympus's firmware and not a camera-tested build of the install. A candidate build goes over USB
+  mode MTP, after `camera flash` ran its start-up checks on it ([camera-shell.md](camera-shell.md#camera-flash)).
 - The image is not E-PM2 firmware.
 - The bus holds more than one Olympus device, or the camera is not in USB mode Storage.
 - The battery is under 80 %.
@@ -31,8 +29,7 @@ It sends the write only after the camera's own check of the uploaded image passe
 
 ## Install
 
-You need an admin account on the Mac, and the file `epm2mod-flash-key.pub` from the signing set-up in
-[camera-shell.md](camera-shell.md#sign-an-image). Pick the commit to install (`COMMIT` below), usually the head of
+You need an admin account on the Mac. Pick the commit to install (`COMMIT` below), usually the head of
 main after the root entry's last change.
 
 1. Install Python 3.12 with the macOS installer from python.org. Then let only root change it:
@@ -54,10 +51,9 @@ main after the root entry's last change.
    sudo install -o root -g wheel -m 755 /opt/epm2mod/src/tools/root/epm2mod-root /opt/epm2mod/bin/epm2mod-root
    ```
 
-3. Add CI's public key:
+3. Let only root change the install:
 
    ```bash
-   printf 'epm2mod-ci %s\n' "$(cat /path/to/epm2mod-flash-key.pub)" | sudo tee /opt/epm2mod/allowed_signers > /dev/null
    sudo chown -R root:wheel /opt/epm2mod
    sudo chmod -R go-w /opt/epm2mod
    ```

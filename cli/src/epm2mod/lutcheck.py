@@ -21,6 +21,7 @@ import contextlib
 import hashlib
 import io
 import json
+import re
 import subprocess
 import time
 from collections.abc import Callable, Container, Mapping, Sequence
@@ -635,7 +636,7 @@ class DirectStorage:
         link = self.connect("storage")
         if link is None:
             raise CheckError(
-                "no shell in USB mode Storage on this computer: on macOS run the check with the cable helper"
+                "no shell in USB mode Storage on this computer: on macOS the root entry runs these steps"
             )
         return link
 
@@ -658,87 +659,62 @@ class DirectStorage:
             link.close()
 
 
-class RequestStorage:
-    """The Storage steps through the owner's root request server on macOS (the cable helper, which runs a tracked
-    program of the checkout as root): each step is a request file in ``inbox``, answered in ``outbox`` with a log
-    ending in "exit N"."""
+class RootStorage:
+    """The Storage steps on macOS, where the Storage shell needs root: the root entry (``rootentry``) switches the
+    camera to MTP and prints USB Mode as it was; the finish writes it back over MTP, after the root entry switched the
+    camera to MTP again. The check then ends with the camera in MTP."""
 
     def __init__(
         self,
-        inbox: Path,
-        outbox: Path,
-        program: str,
-        folder: str,
-        wait: Callable[[float], None],
-        timeout: float = 120.0,
+        root: Callable[[list[str]], tuple[int, str]],
+        connect: Connect,
+        cam_of: Callable[[camlink.Transport], camrecipes.Cam] = camrecipes.Cam,
+        wait: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        """Use the request server's folders, the program (a path in the checkout), and the checkout's folder name."""
-        self.inbox, self.outbox, self.program, self.folder = (
-            inbox,
-            outbox,
-            program,
-            folder,
-        )
-        self.wait, self.timeout = wait, timeout
+        """Use ``root`` to run the root entry (its exit status and stdout) and ``connect`` to open MTP links."""
+        self.root, self.connect, self.cam_of = root, connect, cam_of
+        self.wait, self.clock = wait, clock
 
-    def _request(self, name: str, words: Sequence[str]) -> str:
-        """Drop one request and return its log.
+    def _to_mtp(self) -> str:
+        """Run the root entry's switch to MTP; return its stdout.
 
         Raises:
-            CheckError: when the request does not end with "exit 0" within ``timeout``.
+            CheckError: it did not end with exit status 0.
         """
-        log = self.outbox / f"{name}.log"
-        log.unlink(missing_ok=True)
-        (self.inbox / f"{name}.dir").write_text(self.folder + "\n")
-        (self.inbox / f"{name}.probe").write_text(
-            " ".join([self.program, *words]) + "\n"
-        )
-        waited = 0.0
-        while waited < self.timeout:
-            text = log.read_text(errors="replace") if log.exists() else ""
-            if "\nexit " in "\n" + text:
-                if not text.rstrip().endswith("exit 0"):
-                    raise CheckError(
-                        f"the request {name} failed: {text.strip().splitlines()[-2:]}"
-                    )
-                return text
-            self.wait(1.0)
-            waited += 1.0
-        raise CheckError(
-            f"the request server did not answer {name} in {self.timeout:.0f} s: is the cable helper running?"
-        )
+        status, out = self.root(["usb-switch", "mtp"])
+        if status:
+            raise CheckError(
+                f"the root entry did not switch the camera to MTP (exit status {status})"
+            )
+        return out
 
     def to_mtp(self) -> UsbMode:
-        """Request the program's to-mtp step; return USB Mode as its "usb" line gives it.
+        """Switch to MTP through the root entry; return USB Mode as its "USB Mode was" line gives it.
 
         Raises:
-            CheckError: when the step fails or prints no "usb" line.
+            CheckError: the switch failed or printed no such line.
         """
-        text = self._request("lut-check-to-mtp", ["to-mtp"])
-        line = next((ln for ln in text.splitlines() if ln.startswith("usb ")), "")
-        if not line:
+        out = self._to_mtp()
+        found = re.search(r"USB Mode was (-?\d+) (-?\d+)", out)
+        if found is None:
             raise CheckError(
-                f"the request lut-check-to-mtp printed no usb line: {text.strip()[-200:]}"
+                f"the root entry printed no USB Mode: {out.strip()[-200:]}"
             )
-        return usb_of(line.split()[1])
+        return int(found[1]), int(found[2])
 
     def finish(self, usb: UsbMode, reload: bool) -> None:
-        """Request the program's finish step."""
-        self._request(
-            "lut-check-finish",
-            ["finish", *(["--reload"] if reload else []), usb_word(usb)],
+        """Switch to MTP through the root entry, then run ``storage_finish`` over MTP."""
+        self._to_mtp()
+        link = connect_waiting(
+            self.connect, "mtp", self.wait, self.clock, camrecipes.SWITCH_WAIT
         )
-
-
-def usb_word(usb: UsbMode) -> str:
-    """Return USB Mode as one word STORED:CURRENT (the request server passes only such words)."""
-    return f"{usb[0]}:{usb[1]}"
-
-
-def usb_of(word: str) -> UsbMode:
-    """Return USB Mode of ``usb_word``."""
-    stored, current = word.split(":")
-    return int(stored), int(current)
+        try:
+            cam = self.cam_of(link)
+            camrecipes.open_session(cam)
+            storage_finish(cam, usb, reload)
+        finally:
+            link.close()
 
 
 def mount_waiting(

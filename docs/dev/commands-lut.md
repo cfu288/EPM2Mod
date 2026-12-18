@@ -37,7 +37,7 @@ uv run epm2mod lut tune --luts /path/to/more-luts --jobs 24
 
 ## lut camera-check
 
-The command checks on the camera how well the fitter's prediction holds. It needs no hands. Connect the camera on the USB cable in USB mode Storage, with a build that has the USB tools and Load Looks (webcam-5 or later). On Linux the card mounts with udisksctl and the shell opens without root. On macOS the Storage shell needs root, so the command asks the owner's cable helper (`serve.sh`, folder `~/usb-live`) to run `tools/lut_camera_shell.py` from this checkout. The checkout must be a folder of `~/usb-probe`.
+The command checks on the camera how well the fitter's prediction holds. It needs no hands. Connect the camera on the USB cable in USB mode Storage, with a build that has the USB tools and Load Looks (webcam-5 or later). On Linux the card mounts with udisksctl and the shell opens without root. On macOS the Storage shell needs root, so the [root entry](root-entry.md) switches the camera to MTP, and the command writes USB Mode back over MTP at the end. On macOS the check ends with the camera in USB mode MTP.
 
 ```sh
 uv run epm2mod lut camera-check --log LOG

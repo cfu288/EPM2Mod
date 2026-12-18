@@ -881,7 +881,7 @@ epm2mod lut tune --luts /path/to/luts --jobs 24
 Develop the test RAW on the camera with the fitted test LUTs over the USB cable, with no hands, and score the JPEGs.
 
 ```
-epm2mod lut camera-check [-h] [--requests DIR] [--device DEV] [--log FILE] [--walk] [--score DIR] [--json]
+epm2mod lut camera-check [-h] [--device DEV] [--log FILE] [--walk] [--score DIR] [--json]
 ```
 
 - Output: each ART slot's color groups: camera against model and against the LUT; the camera-log lines.
@@ -889,7 +889,6 @@ epm2mod lut camera-check [-h] [--requests DIR] [--device DEV] [--log FILE] [--wa
 
 | Argument | What | Default |
 |---|---|---|
-| `--requests DIR` | on macOS: the cable helper's folder, with in and out; default: ~/usb-live | ~/usb-live |
 | `--device DEV` | on Linux: the camera card's partition, for example /dev/sdb1; default: the FAT partition of the OLYMPUS disk |  |
 | `--log FILE` | add the camera-log lines (Tested: PATH SHA256 PASS\|FAIL commit) to FILE |  |
 | `--walk` | the dry walk: every screen of the development, with no development and no setting changed, the GUI state and cursors logged after each key |  |
@@ -914,7 +913,7 @@ epm2mod lut camera-check [-h] [--requests DIR] [--device DEV] [--log FILE] [--wa
 - `passed`: true if no group of any slot is over its limit
 
 - Exit 1: a color group of a slot is over its limit.
-- Exit 6: no camera in Storage mode, no cable helper on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come.
+- Exit 6: no camera in Storage mode, no root entry on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come.
 
 Examples:
 
@@ -1043,7 +1042,7 @@ epm2mod camera run --help
 
 ### epm2mod camera run
 
-Run a script of allowlisted shell lines on the camera over USB (camera in USB mode Storage).
+Run a script of allowlisted shell lines on the camera over USB (MTP, or Storage where this computer has the shell there).
 
 ```
 epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] SCRIPT
@@ -1060,15 +1059,14 @@ epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] SCRIPT
 | `--dry-run` | check the script and print the lines it would send; send nothing |  |
 
 - Exit 1: an expect, save or until step failed.
-- Exit 6: no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a line that the shell answered with an error (its text is in the transcript).
+- Exit 6: no camera in USB mode MTP (or Storage), no agent on macOS, a USB error, or a line that the shell answered with an error (its text is in the transcript).
 - Exit 7: the script has a bad step, or the guard refuses one of its lines: nothing is sent; a line with a {NAME} value can still be refused during the run, after the lines before it were sent.
 
 Examples:
 
 ```sh
 epm2mod camera run SCRIPT --dry-run
-uv sync --extra usb
-sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera run SCRIPT
+epm2mod camera run SCRIPT
 ```
 
 ### epm2mod camera snapshot
@@ -1087,15 +1085,14 @@ epm2mod camera snapshot [-h] [--dry-run] OUT
 | `OUT` | the JSON file to write |  |
 | `--dry-run` | print the lines it would send; send and write nothing |  |
 
-- Exit 6: no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a settings table that ends before @E.
+- Exit 6: no camera in USB mode MTP (or Storage), no agent on macOS, a USB error, or a settings table that ends before @E.
 - Exit 7: the guard refuses one of the lines (with --dry-run too).
 
 Examples:
 
 ```sh
 epm2mod camera snapshot BEFORE --dry-run
-uv sync --extra usb
-sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot BEFORE
+epm2mod camera snapshot BEFORE
 ```
 
 ### epm2mod camera diff
