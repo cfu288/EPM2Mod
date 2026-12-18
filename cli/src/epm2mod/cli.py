@@ -897,9 +897,10 @@ COMMANDS: dict[str, Command] = {
             {},
             {
                 3: "no such build, or its image is not made yet",
-                5: "the image is not Olympus's firmware, not camera-tested and not signed by CI; the menu comparison "
-                "has not passed; the camera runs an unknown build or one without the USB operations; or the "
-                "battery is under 80 % (nothing was sent)",
+                5: "a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu "
+                "comparison); the camera runs an unknown build or one without the USB operations; a candidate would "
+                "need the root entry, which writes only Olympus's firmware and camera-tested builds; or the battery "
+                "is under 80 % (nothing was sent)",
                 6: "no camera in USB mode MTP, the camera refused a step before the write, no root entry, the "
                 "camera did not come back, or it came back with another label",
             },
@@ -2354,20 +2355,26 @@ def _cam_flash(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera flash``: the checks, the write, the owner's presses, and the label after."""
     from . import camconnect, camflash, camlink
 
-    if args.olympus_firmware == (args.build is not None):
+    checkout = ctx.checkout()
+    if args.image_on_stdin is not None:
+        # the camera's side of a flash that another computer checked (--mac there)
+        if args.build is None or args.olympus_firmware:
+            raise UsageError("--image-on-stdin needs the image's name")
+        label = None if args.image_on_stdin == "none" else args.image_on_stdin
+        image = camflash.Image(args.build, sys.stdin.buffer.read(), label)
+    elif args.olympus_firmware == (args.build is not None):
         raise UsageError(
             "name a build, or give --olympus-firmware for Olympus's firmware"
         )
-    checkout = ctx.checkout()
-    image = camflash.resolve(checkout, args.build, args.no_stabilizer)
-    signature = b""
-    if args.build is not None:
-        sig = (
-            Path(args.signature)
-            if args.signature
-            else (image_path(checkout, image.name).with_suffix(".BIN.sig"))
-        )
-        signature = sig.read_bytes() if sig.is_file() else b""
+    else:
+        image = camflash.resolve(checkout, args.build, args.no_stabilizer)
+    if args.mac:
+        status = camflash.flash_on(checkout, image, args.mac, _hint)
+        if status == 0:
+            print(
+                f"flashed {image.name}: the camera reads label {image.label or 'none'}"
+            )
+        return status
     allow = camconnect.allow_list(checkout)
     host = camflash.Host(
         open_link=lambda mode: camlink.connect(allow, mode),
@@ -2378,7 +2385,7 @@ def _cam_flash(args: argparse.Namespace, ctx: Context) -> int:
         log=checkout.camera_log,
         say=_hint,
     )
-    camflash.flash(checkout, image, signature, host)
+    camflash.flash(checkout, image, host, checked=args.image_on_stdin is not None)
     print(f"flashed {image.name}: the camera reads label {image.label or 'none'}")
     return 0
 
@@ -3496,9 +3503,16 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         )
         _add_no_stabilizer(parser)
         parser.add_argument(
-            "--signature",
-            metavar="FILE",
-            help="CI's signature of the image; default: the image's path with .sig added",
+            "--mac",
+            metavar="USER@HOST:DIR",
+            help="run the start-up checks here, then send only the image over ssh to the computer the camera is on, "
+            "where DIR is a checkout, and write it there",
+        )
+        parser.add_argument(
+            "--image-on-stdin",
+            metavar="LABEL",
+            help="the camera's side of --mac: read the image on stdin, which the sending command checked, and "
+            "prove the write by LABEL (none for Olympus's firmware)",
         )
     elif command == "camera state":
         parser.add_argument(

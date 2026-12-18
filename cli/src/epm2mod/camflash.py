@@ -2,8 +2,11 @@
 
 The steps, each of which stops the flash before anything is written:
 
-1. The image may be written (``flashgate.allowed``): Olympus's firmware, a camera-tested build, or signed by CI.
-2. A build that changes menus has passed the menu comparison on this image (``menus_checked``).
+1. The image is Olympus's firmware or a camera-tested build (``flashgate.known``), or it passes the start-up checks
+   here, on this exact image (``startup_checks``): hookcheck, boot-test, update-path-test, and for a build that
+   changes menus the menu comparison.
+2. The root entry writes known images only, so a candidate goes over USB mode MTP or, where this process has the
+   Storage shell itself, over Storage.
 3. Over USB mode MTP, the camera runs a known build with the USB operations, and its battery holds (``check_camera``).
 4. The camera log gets a "before" row.
 
@@ -18,6 +21,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime
+import shlex
 import subprocess
 import sys
 import time
@@ -30,7 +34,13 @@ from . import camconnect, camlink, cammovie, camrecipes, flashgate
 from .builds import BuildDescription, all_descriptions
 from .camlink import PtpTransport
 from .camrecipes import Cam, FlashFailed
-from .errors import CheckError, NotFoundError, UnavailableError
+from .errors import (
+    CheckError,
+    Epm2ModError,
+    NotFoundError,
+    UnavailableError,
+    UsageError,
+)
 from .hashing import sha256_bytes
 from .paths import RepoPaths
 from .pipeline import image_path
@@ -87,6 +97,10 @@ class Host:
     say: Callable[[str], None] = print
     wait: Callable[[float], None] = time.sleep
     clock: Callable[[], float] = time.monotonic
+    #: The start-up checks of an image that is not known (``startup_checks``).
+    checks: Callable[[RepoPaths, Image, Callable[[str], None]], None] = field(
+        default=lambda data, image, say: startup_checks(data, image, say)
+    )
     #: Whether the root entry is installed (macOS without root needs it for Storage).
     root_ready: Callable[[], bool] = lambda: flashgate.ENTRY.exists()
     today: Callable[[], datetime.date] = field(
@@ -120,33 +134,85 @@ def resolve(data: RepoPaths, build: str | None, no_stabilizer: bool) -> Image:
     return Image(description.name, path.read_bytes(), description.label, description)
 
 
-def menus_record(data: RepoPaths, name: str) -> Path:
-    """Return where the menu comparison's flash mode records a pass: the sha256 of the image it
-    crawled."""
-    return data.root / "build" / "emu" / "out" / "menu-check" / f"{name}.passed"
+#: Where ``startup_checks`` keeps the sha256 of each image that passed, so an identical image is not checked again.
+PASSED = Path("build") / "emu" / "out" / "flash-checks"
 
 
-def menus_checked(data: RepoPaths, image: Image) -> None:
-    """Refuse a build that changes menus (``menu_differs``) unless the menu comparison passed on its image.
+def startup_checks(data: RepoPaths, image: Image, say: Callable[[str], None]) -> None:
+    """Run the start-up checks on ``image``, the file that ``build make`` wrote, and refuse it on any failure.
 
-    The comparison crawls the build without the no-stabilizer specs, which change no menu: the record holds the sha256
-    of that image, which must be the one ``build make`` left.
+    The checks: the image is what its specs make now; the free-space and load-order check; hookcheck on the build's
+    specs in order; boot-test with the description's declared differences and update-path-test in the emulator; and,
+    for a build that changes menus (``menu_differs``), the menu comparison. A pass is kept under ``PASSED`` by its
+    sha256, so the same image is not checked twice.
 
     Raises:
-        CheckError: no record, or a record of another image.
+        CheckError: a check failed or could not run (no emulator: ``epm2mod repo init``); nothing was sent.
     """
-    if image.description is None or image.description.menu_differs is None:
-        return
-    base = image.name.removesuffix("-no-stabilizer")
-    record = menus_record(data, base)
-    plain = image_path(data, base)
-    crawled = record.read_text().strip() if record.is_file() else ""
-    made = sha256_bytes(plain.read_bytes()) if plain.is_file() else ""
-    if not crawled or crawled != made:
+    from .pipeline import build_image, check_free_space, check_in_emulator, load_specs
+
+    description = image.description
+    if description is None:
         raise CheckError(
-            f"{base} changes menus and its menu comparison has not passed on this image: run "
-            f"the menu comparison's flash mode on {base} (the camera shell guide, camera flash)"
+            f"{image.name} is not a build: only a build's image can be checked"
         )
+    passed = data.root / PASSED / image.sha
+    if passed.is_file():
+        say(
+            f"flash: the start-up checks passed on this image before ({passed.read_text().strip()})"
+        )
+        return
+    try:
+        stock = read_stock(data, description.stock_firmware)
+        _, digest = build_image(description, load_specs(data, description), stock)
+        if digest != image.sha:
+            raise CheckError(
+                f"{image.name} is not what its specs make now: make it again with epm2mod build make"
+            )
+        lines = [check_free_space(data, description)]
+        hookcheck = subprocess.run(
+            [
+                sys.executable,
+                str(data.location("hookcheck_tool")),
+                *description.specs,
+            ],
+            cwd=data.root,
+            capture_output=True,
+            text=True,
+        )
+        if hookcheck.returncode:
+            raise CheckError(
+                f"hookcheck failed: {(hookcheck.stdout + hookcheck.stderr).strip()}"
+            )
+        lines.append(
+            f"hookcheck: {hookcheck.stdout.strip().splitlines()[-1:] or 'pass'}"
+        )
+        lines += check_in_emulator(
+            data, image_path(data, image.name), description.boot_differs
+        )
+        if description.menu_differs is not None:
+            base = image.name.removesuffix("-no-stabilizer")
+            menus = subprocess.run(
+                [str(data.location("menu_check_tool")), "flash", base],
+                cwd=data.root,
+                capture_output=True,
+                text=True,
+            )
+            if menus.returncode:
+                raise CheckError(
+                    f"the menu comparison failed: {menus.stdout[-2000:]}{menus.stderr[-2000:]}"
+                )
+            lines.append("menu comparison: pass")
+    except Epm2ModError as error:
+        if isinstance(error, CheckError):
+            raise
+        raise CheckError(f"a start-up check failed or could not run: {error}") from None
+    for line in lines:
+        say(f"flash: {line}")
+    passed.parent.mkdir(parents=True, exist_ok=True)
+    passed.write_text(
+        f"{image.name} {datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d %H:%M} UTC\n"
+    )
 
 
 def check_camera(
@@ -189,24 +255,61 @@ def log_row(host: Host, image: Image, build: str, result: str) -> None:
         out.write(f"| {day} | {build} | `{image.sha}` | {result} |\n")
 
 
-def flash(data: RepoPaths, image: Image, signature: bytes, host: Host) -> None:
-    """Write ``image`` into the camera and prove it by its label; the steps are in this module's text.
+def flash_on(
+    data: RepoPaths, image: Image, target: str, say: Callable[[str], None]
+) -> int:
+    """Check ``image`` here (``startup_checks``, unless it is known), then send only the image over ssh to ``target``
+    (``USER@HOST:DIR``, a checkout on the computer the camera is on) and run the camera's side of the flash there.
+
+    Returns:
+        The exit status of the camera's side.
 
     Raises:
-        CheckError: the image may not be written (exit status 5).
-        CheckError: a check before the write refused (exit status 4).
+        UsageError: ``target`` is not ``USER@HOST:DIR``.
+        CheckError: a start-up check failed; nothing was sent.
+    """
+    host, _, folder = target.partition(":")
+    if not host or not folder:
+        raise UsageError(f"--mac {target}: give USER@HOST:DIR")
+    why = flashgate.known(data).get(image.sha)
+    if why is None:
+        startup_checks(data, image, say)
+    say(
+        f"flash: {image.name} sha256 {image.sha}: {why or 'start-up checks passed'}; sending it to {host}"
+    )
+    remote = (
+        f"cd {shlex.quote(folder)} && uv run --no-sync epm2mod camera flash {shlex.quote(image.name)} "
+        f"--image-on-stdin {shlex.quote(image.label or 'none')}"
+    )
+    return subprocess.run(["ssh", host, remote], input=image.data).returncode
+
+
+def flash(data: RepoPaths, image: Image, host: Host, checked: bool = False) -> None:
+    """Write ``image`` into the camera and prove it by its label; the steps are in this module's text. ``checked``:
+    the computer that sent the image ran the start-up checks (``flash_on``).
+
+    Raises:
+        CheckError: a start-up check failed, or a check of the camera refused (exit status 5).
         FlashFailed: the camera refused a step before the write, or the root entry failed (exit status 6).
         UnavailableError: the camera did not come back, or runs another label after the write (exit status 6).
     """
-    why = flashgate.allowed(data, image.data, signature)
-    host.say(f"flash: {image.name} sha256 {image.sha}: {why}")
-    menus_checked(data, image)
+    why = flashgate.known(data).get(image.sha)
+    if why is None and not checked:
+        host.checks(data, image, host.say)
+    host.say(
+        f"flash: {image.name} sha256 {image.sha}: {why or 'start-up checks passed'}"
+    )
     link = host.open_link("mtp")
     assert link is not None  # MTP opens without root everywhere
     try:
         before = check_camera(data, link, host.say)
         cam = Cam(link, host.say, host.wait, host.clock)
         over_mtp = camrecipes.firmup_registered(link)
+        if not over_mtp and not host.storage_shell and why is None:
+            raise CheckError(
+                "the running build has no update operations in USB mode MTP, and the root entry writes only "
+                "Olympus's firmware and camera-tested builds: flash this candidate from a build that has them"
+            )
         if not over_mtp and not host.storage_shell and not host.root_ready():
             # without the root entry the camera would stay in Storage with no way back but a replug
             raise UnavailableError(
@@ -227,7 +330,7 @@ def flash(data: RepoPaths, image: Image, signature: bytes, host: Host) -> None:
         else:
             camrecipes.open_session(cam)
             new = camrecipes.usb_switch(cam, "mtp", "storage", host.open_link)
-            _write_in_storage(new, image, signature, host)
+            _write_in_storage(new, image, host)
     finally:
         # after the write or the switch the link is gone: the camera left USB
         with contextlib.suppress(UnavailableError, OSError):
@@ -249,9 +352,7 @@ def flash(data: RepoPaths, image: Image, signature: bytes, host: Host) -> None:
     host.say(f"flash: done; the camera runs {image.name} (label {after})")
 
 
-def _write_in_storage(
-    link: camlink.Transport | None, image: Image, signature: bytes, host: Host
-) -> None:
+def _write_in_storage(link: camlink.Transport | None, image: Image, host: Host) -> None:
     """Write in USB mode Storage: here when this process has the shell there, else through the root entry."""
     if link is not None:
         try:
@@ -264,7 +365,7 @@ def _write_in_storage(
             link.close()
         return
     host.eject()
-    status = host.root(["flash"], flashgate.frame(image.data, signature))
+    status = host.root(["flash"], image.data)
     if status:
         raise FlashFailed(
             f"the root entry stopped with exit status {status}: its message is above"

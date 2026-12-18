@@ -44,6 +44,8 @@
  "site_features": "web/apps/site/src/features.ts",
  "camera_log": "docs/camera-log",
  "free_space_tool": "tools/freespace.py",
+ "hookcheck_tool": "emulator/hookcheck.py",
+ "menu_check_tool": "tools/menu-check.sh",
  "lint_tool": "tools/buildlint.py",
  "emulator_checks": ["emulator/boot-test", "emulator/update-path-test"],
  "firmware_map": "build/map/linear.txt",

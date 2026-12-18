@@ -17,8 +17,7 @@
 #                                     docs/release-tests/NAME.json declares; on a pass, it records the pass there
 #                                     ("passed"), which epm2mod release check requires
 #   tools/menu-check.sh flash NAME    the candidate NAME against its base build, with the screens that its description
-#                                     declares; on a pass, it writes the sha256 of build/NAME.BIN to
-#                                     build/emu/out/menu-check/NAME.passed, which epm2mod camera flash requires
+#                                     declares (epm2mod camera flash runs it on a build that changes menus)
 #
 # Needs jq, zsh and a clone that is set up: uv run epm2mod repo init. Exit status: 0 pass, 1 fail, 2 wrong arguments.
 # The hash lists are build/emu/out/menu-check/BUILD/IofN.tsv: a name and a sha256 for each screen, no picture. To see
@@ -33,7 +32,7 @@ case "${1:-all} ${2:-}" in
   crawl\ [1-9]*/[1-9]*) shard=$2; part=${2%/*}; parts=${2#*/} ;;
   compare\ [1-9]*) parts=$2 ;;
   release\ ?*|flash\ ?*) part=1; parts=1 ;;
-  *) sed -n '13,21p' "$0" >&2; exit 2 ;;
+  *) sed -n '13,20p' "$0" >&2; exit 2 ;;
 esac
 export UV_LOCKED=1
 
@@ -81,8 +80,7 @@ if [ "${1:-all}" = flash ]; then
   done
   echo; echo "== $name against $base"
   uv run python emulator/menucheck.py compare "$lists/$base" "$lists/$name" --description "data/builds/$name.json" || exit 1
-  sha256sum "build/$name.BIN" | cut -c1-64 > "$lists/$name.passed"
-  echo "tools/menu-check.sh: passed; recorded in $lists/$name.passed"
+  echo "tools/menu-check.sh: passed"
   exit 0
 fi
 

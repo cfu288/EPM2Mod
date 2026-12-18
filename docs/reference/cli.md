@@ -1235,7 +1235,7 @@ epm2mod camera usb-switch storage
 Write a build's firmware into the camera over USB, then read its label to prove it: over USB mode MTP when the running build has the update operations there, else over Storage (on macOS through the root entry). The camera runs its own check of the image first.
 
 ```
-epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--signature FILE] [BUILD]
+epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--mac USER@HOST:DIR] [--image-on-stdin LABEL] [BUILD]
 ```
 
 - Output: a line per step on stderr; the camera log gets a row before and after.
@@ -1246,10 +1246,11 @@ epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--signature FIL
 | `BUILD` | the build whose image 'epm2mod build make' wrote |  |
 | `--olympus-firmware` | write Olympus's firmware instead of a build |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
-| `--signature FILE` | CI's signature of the image; default: the image's path with .sig added |  |
+| `--mac USER@HOST:DIR` | run the start-up checks here, then send only the image over ssh to the computer the camera is on, where DIR is a checkout, and write it there |  |
+| `--image-on-stdin LABEL` | the camera's side of --mac: read the image on stdin, which the sending command checked, and prove the write by LABEL (none for Olympus's firmware) |  |
 
 - Exit 3: no such build, or its image is not made yet.
-- Exit 5: the image is not Olympus's firmware, not camera-tested and not signed by CI; the menu comparison has not passed; the camera runs an unknown build or one without the USB operations; or the battery is under 80 % (nothing was sent).
+- Exit 5: a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu comparison); the camera runs an unknown build or one without the USB operations; a candidate would need the root entry, which writes only Olympus's firmware and camera-tested builds; or the battery is under 80 % (nothing was sent).
 - Exit 6: no camera in USB mode MTP, the camera refused a step before the write, no root entry, the camera did not come back, or it came back with another label.
 
 Examples:
