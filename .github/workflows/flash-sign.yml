@@ -1,0 +1,106 @@
+# This workflow signs the sha256 of a build's firmware image after the start-up checks pass on it, so that the camera
+# flash command and the root entry accept the image (docs/dev/root-entry.md). The checks run first; the signing job
+# then waits for the owner's approval in the flash-signing environment, which holds the signing key.
+name: Sign a firmware image
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: The build to sign, a name in data/builds.
+        type: string
+        required: true
+      disable_ibis:
+        description: Sign the Disable IBIS image of the build (the owner's camera).
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flash-sign-${{ github.ref }}-${{ inputs.build }}-${{ inputs.disable_ibis }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Make the image and run the start-up checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      name: ${{ steps.image.outputs.name }}
+      sha256: ${{ steps.image.outputs.sha256 }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up the tools
+        uses: ./.github/actions/setup
+      - name: Find the binutils commit
+        id: binutils
+        run: echo "commit=$(git rev-parse HEAD:third_party/binutils-gdb)" >> "$GITHUB_OUTPUT"
+      - name: Cache the objdump
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/toolchain
+          key: mn103-binutils-${{ runner.os }}-${{ runner.arch }}-${{ steps.binutils.outputs.commit }}-${{ hashFiles('cli/src/epm2mod/init.py') }}
+      # Olympus's firmware is downloaded here and is never cached or uploaded.
+      - name: Build the objdump and get the emulator and Olympus's firmware
+        run: uv run epm2mod repo init
+      - name: Make the image
+        env:
+          BUILD: ${{ inputs.build }}
+          DISABLE_IBIS: ${{ inputs.disable_ibis }}
+        run: |
+          flag=(); [ "$DISABLE_IBIS" = true ] && flag=(--disable-ibis)
+          uv run epm2mod build make "$BUILD" "${flag[@]}"
+      - name: Run hookcheck
+        env:
+          BUILD: ${{ inputs.build }}
+        run: uv run python emulator/hookcheck.py "data/builds/$BUILD.json"
+      - name: Run boot-test and update-path-test
+        env:
+          BUILD: ${{ inputs.build }}
+          DISABLE_IBIS: ${{ inputs.disable_ibis }}
+        run: |
+          flag=(); [ "$DISABLE_IBIS" = true ] && flag=(--disable-ibis)
+          uv run epm2mod build check "$BUILD" "${flag[@]}"
+      - name: Find the image's sha256
+        id: image
+        env:
+          BUILD: ${{ inputs.build }}
+          DISABLE_IBIS: ${{ inputs.disable_ibis }}
+        run: |
+          name=$BUILD; [ "$DISABLE_IBIS" = true ] && name=$BUILD-no-stabilizer
+          sha=$(sha256sum "build/$name.BIN" | cut -c1-64)
+          echo "$name.BIN sha256 $sha"
+          { echo "name=$name"; echo "sha256=$sha"; } >> "$GITHUB_OUTPUT"
+  sign:
+    # The environment's required reviewer is the owner: this job waits for one approval per image.
+    name: Sign the image's sha256
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: flash-signing
+    steps:
+      - name: Sign
+        env:
+          KEY: ${{ secrets.FLASH_SIGNING_KEY }}
+          NAME: ${{ needs.check.outputs.name }}
+          SHA: ${{ needs.check.outputs.sha256 }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::the flash-signing environment needs the secret FLASH_SIGNING_KEY"; exit 1; }
+          umask 077
+          mkdir -p out
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          printf '%s' "$SHA" > "out/$NAME.BIN"
+          ssh-keygen -q -Y sign -f "$RUNNER_TEMP/key" -n epm2mod-flash "out/$NAME.BIN"
+          rm -f "$RUNNER_TEMP/key" "out/$NAME.BIN"
+          echo "signed $NAME.BIN sha256 $SHA"
+      - name: Keep the signature
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flash-signature-${{ needs.check.outputs.name }}
+          path: out/${{ needs.check.outputs.name }}.BIN.sig
+          if-no-files-found: error
