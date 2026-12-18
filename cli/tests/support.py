@@ -9,7 +9,9 @@ import os
 import struct
 import subprocess
 import sys
+import threading
 import unittest
+import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
@@ -172,3 +174,43 @@ def write_camera_run(folder: Path, build: str, sha256: str, name: str = "pin") -
     path = folder / f"2026-11-10-{name}-{build}.json"
     path.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
     return path
+
+
+#: The built-in viewer's read timeout (s): longer than a session's start, 6.07 s on the camera (2026-12-13).
+READ_TIMEOUT = 30.0
+
+
+def read_stream(url: str, stop: threading.Event, counts: dict[str, int]) -> None:
+    """Read the motion JPEG stream at ``url`` until ``stop``, counting its JPEG parts in ``counts["parts"]``.
+
+    A built-in viewer for runs with no OBS (check W7), started in a thread. It reconnects after an error.
+
+    Args:
+        url: The stream's address.
+        stop: Ends the reading when set.
+        counts: Gets "parts", the JPEG parts read, and "errors".
+
+    Camera:
+        None: reads the computer's own server.
+    """
+    counts.setdefault("parts", 0)
+    counts.setdefault("errors", 0)
+    while not stop.is_set():
+        try:
+            # longer than a session's start (6.07 s on the camera): the first part comes only then
+            with urllib.request.urlopen(url, timeout=READ_TIMEOUT) as answer:
+                while not stop.is_set():
+                    head = answer.readline()
+                    if not head:
+                        break
+                    if head.lower().startswith(b"content-length:"):
+                        length = int(head.split(b":")[1])
+                        answer.readline()
+                        answer.read(length)
+                        counts["parts"] += 1
+        except OSError as error:
+            # the kind too: the 180 s run of 2026-12-13 logged one error and nothing else
+            counts["errors"] += 1
+            kind = f"error {type(error).__name__}"
+            counts[kind] = counts.get(kind, 0) + 1
+            stop.wait(1.0)
