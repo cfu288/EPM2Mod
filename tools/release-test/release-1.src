@@ -3,7 +3,7 @@
 # for the help box. On the camera the box had not opened 3.5 s after the last key (myset-panel-6 run); the runner has
 # no wait on a state, so the wait is long. (2) STK: Fn Function is set to Myset1 before stop 6, so that the Button
 # Function dump of stop 7 has the same value as the emulator's replay of this script (the BTN step's menu walk
-# commits it later, as before). The host checks (cli/tests/envs.py, SCREEN_CHECKS) compare stops 6 and 7 with the emulator's replay.
+# commits it later, as before). The host checks (release_check.py) compare stops 6 and 7 with the emulator's replay.
 # Since myset-panel-14 the place shows the list at every stop (myset-list): PNL expects the list where it expected the
 # label, and LIST reads the myset_list records.
 test     release-1
