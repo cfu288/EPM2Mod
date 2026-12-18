@@ -2670,8 +2670,8 @@ def start_save_lcd(link: Transport) -> str:
 
     Camera:
         V lab 2026-12-18 in the PC sub-app (GUI 0x6003): the save level read 1 after 8.0 s, and a key set it back
-        to 0 (experiments/2026-12-18-usb-backlight/NOTES.md section 4). Whether level 1 dims or darkens the screen:
-        unknown until a camera run.
+        to 0 (the usb-backlight experiment notes). Whether level 1 dims or darkens the screen: unknown until a camera
+        run.
     """
     return shell(link, "sdk api A09 8")
 
