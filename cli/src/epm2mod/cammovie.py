@@ -57,7 +57,7 @@ MOV_READY, MOV_FN_READY = 2, 0x7E6C48D0
 #: The recorder's frame count and frame limit: the camera ends a recording when the count reaches the limit
 #: (camera recend2 2026-12-13: ended at 1,608 s, count 47,880, limit 47,850, with the byte total at 1.29 x 2^31).
 FRAMES, FRAME_LIMIT = 0xA05B1D7C, 0xA05B1D44
-#: The firmware's frame list (gen/frame-list/mkspec.py; uncached view): a magic word, the count of frames added, then
+#: The firmware's frame list (the spec frame-list; uncached view): a magic word, the count of frames added, then
 #: ``FRAME_LIST_ENTRIES`` entries {address, bytes, 90 kHz timestamp, frame number}, frame k of the count at entry
 #: k % ``FRAME_LIST_ENTRIES``. The Video Encode handler adds each frame as it ends; builds without it never write the
 #: magic word there.
