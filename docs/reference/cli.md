@@ -1184,10 +1184,10 @@ epm2mod camera agent status
 
 ### epm2mod camera usb-mode
 
-Set the camera's USB Mode over USB mode MTP (no admin rights): mtp, storage or auto, read back.
+Set the camera's USB Mode over USB mode MTP (no admin rights): mtp, storage or auto, read back; with no mode, read it and change nothing.
 
 ```
-epm2mod camera usb-mode [-h] {mtp,storage,auto}
+epm2mod camera usb-mode [-h] [{mtp,storage,auto}]
 ```
 
 - Output: the value the camera read back.
@@ -1195,15 +1195,15 @@ epm2mod camera usb-mode [-h] {mtp,storage,auto}
 
 | Argument | What | Default |
 |---|---|---|
-| `mode` | mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: the camera asks |  |
+| `mode` | mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: the camera asks; none: read the setting only |  |
 
 - Exit 6: no camera in USB mode MTP, no agent, a firmware without usb-tools, or the value did not read back.
 
 Examples:
 
 ```sh
+epm2mod camera usb-mode
 epm2mod camera usb-mode storage
-epm2mod camera usb-mode mtp
 ```
 
 ### epm2mod camera usb-switch
@@ -1249,23 +1249,66 @@ Examples:
 epm2mod camera battery
 ```
 
-### epm2mod camera label
+### epm2mod camera state
 
-Read the build label of the firmware that the camera runs, over USB mode MTP (the label of its Firmware screen, as the build description names it). Reads memory only.
+Show the camera's state: its USB mode, and over USB mode MTP the build label of its firmware (as on its Firmware screen) with the builds that have it, its screen and its battery. Reads memory only.
 
 ```
-epm2mod camera label [-h]
+epm2mod camera state [-h] [--expect-build NAME] [--json]
 ```
 
-- Output: one line: the label, like 2027.02.15, or 'none' for a firmware without one (Olympus's own).
+- Output: a line each for usb, label, builds, gui and battery; with --expect-build, whether the camera runs that build.
 - Needs: a checkout. Network: never.
 
-- Exit 6: no camera in USB mode MTP, no agent, or a firmware without usb-tools.
+| Argument | What | Default |
+|---|---|---|
+| `--expect-build NAME` | exit 1 unless the camera runs the build NAME (its label is the description's) |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `usb`: the USB mode on the bus: mtp, storage, none, or 07b4:XXXX for another product id
+- `label`: the build label, like 2027.02.15; null in USB mode Storage or for a firmware without one
+- `builds`: the builds whose description has that label
+- `gui`: the screen's GUI state, like 0x5100; null in USB mode Storage
+- `battery`: the battery level in %; null in USB mode Storage
+- `power_source`: the power source word (0x200: battery); null in USB mode Storage
+
+- Exit 1: with --expect-build: the camera runs another build, or its label cannot be read (USB mode Storage).
+- Exit 3: --expect-build names no build, or a build without a label.
+- Exit 6: no camera on USB, no agent, or a firmware without usb-tools.
 
 Examples:
 
 ```sh
-epm2mod camera label
+epm2mod camera state
+epm2mod camera state --expect-build webcam-7-pin-hole-wb
+```
+
+### epm2mod camera wait
+
+Wait until the camera is on USB in a mode, or has left USB; looks at the bus twice a second and opens nothing.
+
+```
+epm2mod camera wait [-h] [--mode {mtp,storage,any,none}] [--timeout SECONDS] {usb}
+```
+
+- Output: one line: the USB mode seen.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `event` | usb: the camera on the USB bus |  |
+| `--mode MODE` | the USB mode to wait for; none: until the camera has left USB | any |
+| `--timeout SECONDS` | the longest wait | 120.0 |
+
+- Exit 6: the camera was not in that mode within the timeout; the message names the mode it is in.
+
+Examples:
+
+```sh
+epm2mod camera wait usb --mode mtp
+epm2mod camera wait usb --mode none --timeout 30
 ```
 
 ### epm2mod camera webcam

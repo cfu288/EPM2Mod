@@ -8,12 +8,14 @@ which never looks in the current folder. ``mode`` is ``mtp``, ``storage`` or ``a
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Iterator
+import sys
+import time
+from collections.abc import Callable, Iterator
 
 from . import camlink, camshell
 from .camlink import PtpTransport
-from .errors import UnavailableError
 from .catalogue import Locator
+from .errors import UnavailableError
 from .fileio import read_json
 
 
@@ -54,3 +56,70 @@ def connected(data: Locator, mode: str = "mtp") -> Iterator[PtpTransport]:
         # a link that is already gone (a restart, a pulled cable) raises on close: the camera ended the session
         with contextlib.suppress(UnavailableError, OSError):
             link.close()
+
+
+#: The camera's USB modes by product id.
+MODES = {camshell.MTP_PID: "mtp", camshell.PID: "storage"}
+#: How often ``wait_usb`` looks at the bus (s), as ``camrecipes`` waits for a restart.
+USB_POLL = 0.5
+
+
+def usb_products() -> list[int]:
+    """Return the USB product id of each Olympus device (vendor 0x07B4) on the bus. Opens nothing.
+
+    Raises:
+        UnavailableError: Linux without the ``usb`` dependency group.
+    """
+    if sys.platform == "darwin":
+        from . import macptp
+
+        return macptp.usb_products()
+    try:
+        import libusb_package
+        import usb.core
+    except ImportError as error:
+        raise UnavailableError(
+            f"the USB backend is not installed ({error.name}): {camshell.SETUP}"
+        ) from None
+    found = usb.core.find(
+        find_all=True,
+        idVendor=camshell.VID,
+        backend=libusb_package.get_libusb1_backend(),
+    )
+    return [int(device.idProduct) for device in found]
+
+
+def usb_mode(products: Callable[[], list[int]] | None = None) -> str:
+    """Return the camera's USB mode from the bus: ``mtp``, ``storage``, ``none``, or ``07b4:XXXX`` for another product
+    id (one device; with more, the first)."""
+    found = (products or usb_products)()
+    if not found:
+        return "none"
+    return MODES.get(found[0], f"07b4:{found[0]:04x}")
+
+
+def wait_usb(
+    want: str,
+    timeout: float,
+    products: Callable[[], list[int]] | None = None,
+    wait: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> str:
+    """Wait until the bus shows the camera in USB mode ``want`` (``mtp``, ``storage``, ``any`` or ``none``: gone).
+
+    Returns:
+        The mode seen.
+
+    Raises:
+        UnavailableError: not seen within ``timeout`` s; the message names the last mode seen.
+    """
+    start = clock()
+    while True:
+        now = usb_mode(products)
+        if now == want or (want == "any" and now != "none"):
+            return now
+        if clock() - start >= timeout:
+            raise UnavailableError(
+                f"the camera was not on USB as {want} within {timeout:.0f} s: it is {now}"
+            )
+        wait(USB_POLL)
