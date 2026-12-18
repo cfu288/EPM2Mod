@@ -285,6 +285,27 @@ When the camera's screen shows that the update ended, press ON/OFF (the camera s
 The command waits up to 30 minutes for the camera, switches it back to MTP, and reads the label. It exits 0 only when
 the label is the build's, and adds the result to the camera log.
 
+#### Sign an image
+
+A candidate build needs CI's signature before `camera flash` writes it. CI signs an image only when the three
+start-up checks pass on it (hookcheck, boot-test and update-path-test). The owner approves each signature:
+
+1. Push the branch that holds the build description.
+2. Run `gh workflow run flash-sign.yml --ref BRANCH -f build=NAME`.
+3. When the owner has approved the signing job, download the signature beside the image:
+   `gh run download RUN_ID -n flash-signature-NAME-no-stabilizer -D build`.
+
+The signature holds the image's sha256, so make the image from the same commit with
+`uv run epm2mod build make NAME --disable-ibis`.
+
+The owner sets up the signing once:
+
+1. Make the key pair on a computer that agents cannot read: `ssh-keygen -t ed25519 -N "" -C epm2mod-ci -f epm2mod-flash-key`.
+2. On GitHub, open the repository's Settings, Environments, and add the environment `flash-signing`. Under Deployment
+   protection rules, select Required reviewers and add yourself.
+3. In that environment, add the secret `FLASH_SIGNING_KEY` with the whole text of the file `epm2mod-flash-key`.
+4. Delete the file `epm2mod-flash-key`. Keep `epm2mod-flash-key.pub`: the root entry's install needs it.
+
 ### camera webcam
 
 To use the camera as a webcam, flash the developer build `usb-tools-6`, install the agent (`camera agent`), and run
