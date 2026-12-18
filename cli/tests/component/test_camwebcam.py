@@ -342,6 +342,18 @@ class Reader(unittest.TestCase):
         self.assertEqual((reader.cuts["unlisted"], reader.cuts["wrap"], reader.cuts["dropped"]), (0, 0, 0))
         self.assertEqual(reader.missed, 0)
 
+    def test_frame_list_with_a_lagging_slot(self) -> None:
+        """A sample that still shows the frame 60 before, number and address, is no new recording: with the list the
+        reader runs ahead of the samples, and that old number fell below the last frame given out - 60 (soak 047b:
+        503 frames given out twice). Every frame goes out once, in order."""
+        ram = FakeRam()
+        ram.frame_list = True
+        ram.lag_slot = {n: 0.1 for n in range(90, 300, 17)}
+        reader, frames = self.follow(ram, 10.0, pace=1001 / 30000)
+        self.assert_exact(ram, frames)
+        self.assertGreater(len(frames), 250)
+        self.assertEqual(reader.missed, 0)
+
     def test_frame_list_with_numbers_wrapping(self) -> None:
         """The list's frame numbers wrap at 65,536 as the samples' do."""
         ram = FakeRam()
@@ -379,6 +391,19 @@ class Reader(unittest.TestCase):
             frames += reader.poll()
         self.assert_exact(ram, frames)
         self.assertEqual(reader.cuts["unlisted"], 0)
+
+    def test_a_list_that_does_not_move(self) -> None:
+        """A list left in RAM by an earlier start (kept across power-off, also after a flash to a build without one)
+        holds the magic word but never grows: the reader does not use it."""
+        ram = FakeRam()
+        listed = ram.mem[cammovie.FRAME_LIST]
+        struct.pack_into("<II", listed, 0, cammovie.FRAME_LIST_MAGIC, 40)
+        for k in range(8, 40):
+            struct.pack_into("<IIII", listed, 8 + 16 * (k % 32), 0x63000000, 99, 0, k)
+        reader, frames = self.follow(ram, 3.0)
+        self.assertFalse(reader.has_list)
+        self.assertEqual(reader.cuts["listed"], 0)
+        self.assert_exact(ram, frames, first_lap=60)
 
     def test_no_frame_list(self) -> None:
         """A firmware without the list: the reader stops looking for it after ``LIST_TRIES`` polls."""

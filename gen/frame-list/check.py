@@ -5,8 +5,8 @@ other registers kept, and the list holds each frame as the webcam reader (``camm
     uv run python gen/frame-list/check.py
 
 The boot lab records no movie (emulator/om-emu/docs/e101-boot-spec.md), so the frames are made here: 100 frames of a
-ring that wraps, sizes and offsets of each kind, numbers that wrap at 65,536 and a count that starts from whatever
-RAM held. The call site's displacement is checked against F_LIST in the built image.
+ring that wraps, sizes and offsets of each kind, numbers that wrap at 65,536, and RAM that holds the fill and a
+stray count at the start (the count must start at 0). The call site's displacement is checked against F_LIST in the built image.
 """
 
 import json
@@ -38,13 +38,13 @@ def main():
     if site[0] != 0xDD or (SITE + struct.unpack("<i", site[1:5])[0]) & 0xFFFFFFFF != CODE or site[5:] != b"\0\0":
         fails.append("the call site 0x%08X does not call F_LIST,[],0: %s" % (SITE, site.hex()))
     rng = random.Random(7)
-    frames, at, count0 = [], 0, 0x12345678
+    frames, at, count0 = [], 0, 0  # the first frame starts the count at 0
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "block0.bin")
         open(path, "wb").write(blk)
         with omemu.Emu() as emu:
             emu.load(path)
-            emu.write(LIST_U, struct.pack("<II", 0, count0))  # no magic yet; the count is what RAM held
+            emu.write(LIST_U, struct.pack("<II", 0x5A5A5A5A, 0x5A5A6303))  # RAM's fill and a count: no list yet
             if M.read_frame_list(emu.read) is not None:
                 fails.append("a list before the first frame")
             for k in range(100):

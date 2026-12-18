@@ -11,7 +11,7 @@ a ring wrap (wrap-count notes section 1). The call goes to F_LIST instead: it do
 {address, bytes, 90 kHz timestamp, frame number} to a 32-entry list written through the uncached mirror, so a USB
 read sees it at once. The frame number goes last, then the count. F_LIST uses d0, d1, a0, a1 and a2, which the handler
 reloads after the call, and returns 0 in d0 as the leaf does. The handler runs only while a movie records, so the
-list costs about 25 instructions a frame in every recording and nothing otherwise. The code is in segment 3 (never
+list costs about 30 instructions a frame in every recording and nothing otherwise. The code is in segment 3 (never
 loaded on the update path), the list in the RAM gap after the card runner's RAM; nothing goes into segment 1. No Debug
 Log event: 30 a second would flood the rings, and the count word is the state to read. The build usb-lcd-frames is
 usb-lcd with this spec last.
@@ -51,9 +51,14 @@ F_LIST:
     mov 1,d0
     mov d0,(104,a0)
     mov LIST_U,a1
+    mov (a1),d0
+    cmp MAGIC,d0
+    beq 1f
+    clr d0                       # no list yet: RAM is not cleared at start (camera 047: the 0x5A5A5A5A fill), so
+    mov d0,(4,a1)                # the count starts at 0, then the magic word, the host's sign that the build has it
     mov MAGIC,d0
-    mov d0,(a1)                  # the host's sign that the build has the list (RAM is not cleared at start)
-    mov (4,a1),d1                # count: frames added so far
+    mov d0,(a1)
+1:  mov (4,a1),d1                # count: frames added so far
     mov d1,d0
     and %(mask)d,d0
     asl 4,d0
@@ -104,7 +109,8 @@ def main():
     C.spec(NAME, "A list of the frames the movie encoder finished: the Video Encode handler's call of its leaf 0x%08X "
            "at 0x%08X goes to F_LIST (%d B in segment 3 at 0x%08X), which does the leaf's stores and adds {address, "
            "bytes, 90 kHz timestamp, frame number} to a %d-entry list at 0x%08X-0x%08X (uncached alias 0x%08X: magic "
-           "0x%08X, count, then the entries, entry = count %% %d, number written last, then the count), so a USB "
+           "0x%08X, count, then the entries; the count starts at 0 where the magic word is missing; entry = count %% %d, "
+           "number written last, then the count), so a USB "
            "reader cuts each frame at its exact size (%s). Runs once a frame while a movie records; nothing in "
            "segment 1." % (LEAF, SITE, len(code), CODE, ENTRIES, LIST, LIST_END, LIST + 0x40000000, MAGIC, ENTRIES,
                            NOTES), o.ops,

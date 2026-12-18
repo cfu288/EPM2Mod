@@ -71,6 +71,9 @@ class FakeRam:
         #: Frame numbers whose sample shows the address of the frame 60 before for this many seconds (the camera's
         #: cache write-back, 1 frame in 108 in task 036).
         self.lag: dict[int, float] = {}
+        #: Frames whose sample shows the frame 60 before, number and address, for this long (s; camera 047b: one
+        #: slot read 543 while the others read 547-606).
+        self.lag_slot: dict[int, float] = {}
         self.fixes: list[tuple[float, int, int]] = []  # (time, sample offset, address) to write back
         #: Write each frame's final byte count into its sample when the frame ends (the camera shows it rarely).
         self.counts = False
@@ -108,10 +111,15 @@ class FakeRam:
             k = (self.number - 1) % W.VIDEO_SAMPLES
             at = k * W.SAMPLE_SIZE + 0x50
             address = RING - 0x40000000 + self.at
+            number = self.number % 65536
             if self.number in self.lag:
                 self.fixes.append((self.due + self.lag[self.number], at + 4, address))
                 address = struct.unpack_from("<I", samples, at + 4)[0]
-            struct.pack_into("<II", samples, at, self.number % 65536, address)
+            if self.number in self.lag_slot:  # the whole slot still shows the frame 60 before (camera 047b)
+                self.fixes.append((self.due + self.lag_slot[self.number], at, number))
+                self.fixes.append((self.due + self.lag_slot[self.number], at + 4, address))
+                number, address = struct.unpack_from("<II", samples, at)
+            struct.pack_into("<II", samples, at, number, address)
             if self.counts and self.number > 1:
                 struct.pack_into("<II", samples, ((k - 1) % W.VIDEO_SAMPLES) * W.SAMPLE_SIZE + 0x64, self.last, 1)
             struct.pack_into("<II", samples, at + 0x14, 0, 0)  # this frame's count: not final

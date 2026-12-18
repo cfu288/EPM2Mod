@@ -299,6 +299,9 @@ class FrameReader:
         #: recording's.
         self.listed: dict[int, tuple[int, int]] = {}
         self.has_list, self.list_polls, self.list_since = False, 0, 0
+        self.list_first: int | None = (
+            None  # the count at the first read, until it moves
+        )
         #: The frames read before the reader saw the ring's first wrap: they go out with the frames after it, or not
         #: at all when nothing shows where that wrap's frame ends (its bytes after it were never read).
         self.held: list[Frame] = []
@@ -349,7 +352,7 @@ class FrameReader:
             raise UnavailableError("the encoder's samples moved")
         seen = self.clock()
         table = {n: v for n, v in table.items() if (n, v[0]) not in self.stale}
-        listed = self._frame_list()
+        listed = self._frame_list(table)
         if self.last:
             # the encoder numbers frames modulo 65,536 (camera long3 2026-12-13: 65,533 then 12): count on from last
             table = {self._unwrap(n): v for n, v in table.items()}
@@ -577,8 +580,8 @@ class FrameReader:
 
     def _probe(self, n: int, how: str, start: int, data: bytes, end: int) -> None:
         """Record frame ``n``, cut at ``end`` bytes from ``start`` before a wrap, for the wrap probe: no peek here."""
-        if len(self.wraps) >= self.WRAPS_KEPT:
-            return
+        if self.has_list or len(self.wraps) >= self.WRAPS_KEPT:
+            return  # the list gives every size: nothing to diagnose at a wrap
         at, o = start + end, start + end - self.low
         inside = self.ram and 0 <= o and o + self.PROBE <= self.RAM
         self.wraps.append(
@@ -613,7 +616,9 @@ class FrameReader:
                 # the frame's final byte count, if its sample shows it by now
                 record["count"] = table.get(record["number"] % FRAME_WRAP, (0, 0))[1]
 
-    def _frame_list(self) -> dict[int, tuple[int, int]]:
+    def _frame_list(
+        self, table: dict[int, tuple[int, int]]
+    ) -> dict[int, tuple[int, int]]:
         """The frame list's entries of this recording (``read_frame_list``); {} for a firmware without it.
 
         Raises:
@@ -625,7 +630,19 @@ class FrameReader:
         found = read_frame_list(self.peek, self.list_since)
         if found is None:
             return {}
-        self.has_list = True
+        if not self.has_list:
+            # RAM keeps a list across power-off, also under a build without one: a list counts once a sample shows its
+            # newest frame at the same start, or once its count moves
+            entries = found[1]
+            newest = max(entries) if entries else None
+            shown = (
+                newest is not None
+                and table.get(newest, (None, 0))[0] == entries[newest][0]
+            )
+            if not shown and self.list_first in (None, found[0]):
+                self.list_first = found[0]
+                return {}
+            self.has_list = True
         return found[1]
 
     def _learn_base(
@@ -867,6 +884,9 @@ class Report:
     height: int = 0
     #: One row per frame given to the clients: encoder number, first seen, given out.
     frames: list[tuple[int, float, float]] = field(default_factory=list)
+    #: Keep only about the newest this many rows of ``frames`` (None: all, for ``--report``); the app's server keeps
+    #: enough for its rate and the minute samples (``state``, ``sample``).
+    keep_frames: int | None = None
     missed: int = 0
     #: How the reader found each frame's end (``FrameReader.cuts``).
     cuts: dict[str, int] = field(default_factory=dict)
@@ -895,7 +915,9 @@ class Report:
     def reset(self) -> None:
         """Start a fresh report while keeping the clients still reading the stream."""
         with _CLIENTS:
-            vars(self).update(vars(Report(active=self.active)))
+            vars(self).update(
+                vars(Report(active=self.active, keep_frames=self.keep_frames))
+            )
 
     def snapshot(self) -> dict[str, Any]:
         """Copy the client maps while stream handlers cannot change them."""
@@ -1268,6 +1290,8 @@ def run(
         while (frame := units.get()) is not None:
             latest.add(frame.data)
             report.frames.append((frame.number, frame.seen - began, clock() - began))
+            if report.keep_frames and len(report.frames) > 2 * report.keep_frames:
+                del report.frames[: -report.keep_frames]
             if not latest.readers and report.width:
                 decoder.skip()
                 continue
@@ -1816,7 +1840,7 @@ class Controller:
         self.started = ""
         self.open_recorder, self.make_decoder = open_recorder, make_decoder
         self.clock, self.wait = clock, wait
-        self.latest, self.report = Latest(), Report()
+        self.latest, self.report = Latest(), Report(keep_frames=3600)  # 2 min at 30 fps
         #: The stream for OBS on ``STREAM_PORT``, from the first start on (one address for every session).
         self.port = port
         self.server: http.server.ThreadingHTTPServer | None = None
@@ -2174,8 +2198,15 @@ class Controller:
         try:
             self.reports.mkdir(parents=True, exist_ok=True)
             path.write_text(
-                json.dumps(
-                    {"state": self.state(), "report": self.report.snapshot()}, indent=1
+                json.dumps(  # one row per frame and the wrap records stay out: a day of calls filled MBs
+                    {
+                        "state": self.state(),
+                        "report": {
+                            k: v
+                            for k, v in self.report.snapshot().items()
+                            if k not in ("frames", "wraps")
+                        },
+                    }
                 )
                 + "\n"
             )
