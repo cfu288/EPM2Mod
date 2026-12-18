@@ -113,34 +113,56 @@ class Reader(unittest.TestCase):
         self.assert_exact(ram, frames, first_lap=60)
         self.assertEqual(reader.missed, 0)
 
+    @staticmethod
+    def wrap_cut(frame: bytes, after: bytes, start: int, n: int, chance: bool, show: float | None) -> tuple[W.FrameReader, bytes]:
+        """Cut ``frame`` at a wrap, ``after`` behind it, against a copy of the ring whose bytes all differ from the
+        frame's (but its last byte, with ``chance``). The frame's sample shows its final byte count ``show`` s after
+        the cut starts (None: never), as the camera does for about 13 ms a frame."""
+        now = [0.0]
+
+        def peek(address: int, length: int) -> bytes:
+            table = bytearray(length)
+            for k in range(cammovie.VIDEO_SAMPLES):
+                struct.pack_into("<I", table, k * cammovie.SAMPLE_SIZE, cammovie.SAMPLE_CLASS)
+                struct.pack_into("<I", table, k * cammovie.SAMPLE_SIZE + 0x70, cammovie.SAMPLE_SECOND)
+            k = n % cammovie.VIDEO_SAMPLES * cammovie.SAMPLE_SIZE
+            struct.pack_into("<II", table, k + 0x50, n % W.FRAME_WRAP, start)
+            if show is not None and now[0] >= show:
+                struct.pack_into("<II", table, k + 0x64, len(frame), 1)
+            return bytes(table)
+
+        reader = W.FrameReader(peek, 0xA0300000, lambda: now[0], lambda s: now.__setitem__(0, now[0] + s))
+        old = bytes(b ^ 0xFF for b in frame)
+        if chance:
+            old = old[:-1] + frame[-1:]
+        reader._keep(start, old + after)
+        unit, _, _ = reader._cut(frame + after, start, {n: (start, 0), n + 1: (start - 0x200000, 0)}, n)
+        return reader, unit or b""
+
     def test_soak045_wrap_cuts(self) -> None:
         """Replay of soak 045's wrap cuts: 7 frames whose last byte equalled the old byte there were cut 1 byte short
-        (VideoToolbox refused each, -12909); each now ends whole, and a frame cut right keeps its end.
+        (VideoToolbox refused each, -12909). With the count the camera shows 6 ms into the wait, each ends at its
+        byte count; with none, the cut stays where the copy shows it, and counts as a fallback.
 
         Each case puts the frame and the 128 bytes the wrap probe read after it in front of a copy of the ring that
         matches the probe's record: the bytes after the frame as read, and the frame's last byte equal to the old one
-        (the right cut's frame differs from the copy throughout)."""
-        try:
-            import av  # noqa: F401
-        except ImportError:
-            self.skipTest("PyAV not installed (uv sync --extra webcam)")
+        (the last case, a cut that was right, differs from the copy throughout)."""
         golden = Path(__file__).parents[1] / "golden"
         cases = json.loads((golden / "soak045-wrap-cuts.json").read_text())["cases"]
-        blob, at, ends = (golden / "soak045-wrap-cuts.h264").read_bytes(), 0, []
+        blob, at = (golden / "soak045-wrap-cuts.h264").read_bytes(), 0
+        shown, never = [], []
         for case in cases:
             frame, after = blob[at : at + case["bytes"]], bytes.fromhex(case["after"])
             at += case["bytes"]
-            old = bytes(b ^ 0xFF for b in frame)
-            if case["cut"] < case["bytes"]:
-                old = old[:-1] + frame[-1:]  # the chance the probe recorded: the last byte equals the old one
-            reader = W.FrameReader(lambda a, n: b"", 0)
-            reader.sps = bytes.fromhex(case["sps"])
-            start, n = case["start"], case["number"]
-            reader._keep(start, old + after)
-            unit, _, _ = reader._cut(frame + after, start, {n: (start, 0), n + 1: (start - 0x200000, 0)}, n)
-            ends.append(len(unit) if unit == frame[: len(unit or b"")] else -1)
-        # the old cut gave each of the first 7 its 045 length, ``cut``
-        self.assertEqual(ends, [case["bytes"] for case in cases])
+            chance = case["cut"] < case["bytes"]
+            reader, unit = self.wrap_cut(frame, after, case["start"], case["number"], chance, 0.006)
+            shown.append(unit == frame)
+            self.assertEqual((reader.cuts["awaited"], reader.cuts["rereads"]), (1, 3))
+            reader, unit = self.wrap_cut(frame, after, case["start"], case["number"], chance, None)
+            never.append(len(unit))  # 045's cut: 1 byte short for the first 7
+            self.assertEqual((reader.cuts["fallback"], reader.cuts["rereads"]), (1, W.FrameReader.COUNT_TRIES))
+        self.assertEqual(shown, [True] * len(cases))
+        self.assertEqual(never, [case["cut"] for case in cases])
 
     def test_a_lagging_address(self) -> None:
         """A sample that shows the address of the frame 60 before (for up to 2 s on the camera) changes no cut: the
