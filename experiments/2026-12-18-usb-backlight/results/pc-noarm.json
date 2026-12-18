@@ -1,0 +1,62 @@
+{
+ "pc": {
+  "gui0": "0x5100",
+  "setup": {
+   "gui": "0x5100",
+   "pc": 1,
+   "bl": [
+    "12 ms Set_Save_Brightness_Mode 0 from 0x7e675e43",
+    "12 ms timer31 0 ms from 0x7e68d83f",
+    "12 ms apply 0 from 0x7e68d888",
+    "290 ms CameraCommon::endSaveLcd 76 from 0x7ecd5a8f",
+    "290 ms api endSaveLcd from 0x7e99d927 sp+0 0x7e84b3d6",
+    "290 ms Set_Save_Brightness_Mode 0 from 0x7e974e0f",
+    "290 ms timer31 0 ms from 0x7e68d83f",
+    "290 ms apply 0 from 0x7e68d888",
+    "292 ms CameraCommon::endSaveLcd 118 from 0x7ece293b",
+    "292 ms api endSaveLcd from 0x7e99d927 sp+0 0x7ece640e",
+    "292 ms Set_Save_Brightness_Mode 0 from 0x7e974e0f",
+    "292 ms timer31 0 ms from 0x7e68d83f",
+    "292 ms apply 0 from 0x7e68d888",
+    "292 ms CameraCommon::endSaveLcd 123 from 0x7ecd5a8f",
+    "292 ms api endSaveLcd from 0x7e99d927 sp+0 0x7e84b3d6",
+    "292 ms Set_Save_Brightness_Mode 0 from 0x7e974e0f",
+    "292 ms timer31 0 ms from 0x7e68d83f",
+    "292 ms apply 0 from 0x7e68d888"
+   ]
+  },
+  "plug": {
+   "gui": "0x6003",
+   "pc": 2,
+   "bl": [
+    "6024 ms CameraCommon::endSaveLcd 149 from 0x7ece293b",
+    "6024 ms api endSaveLcd from 0x7e99d927 sp+0 0x7ebcdac0",
+    "6024 ms Set_Save_Brightness_Mode 0 from 0x7e974e0f",
+    "6024 ms timer31 0 ms from 0x7e68d83f",
+    "6024 ms apply 0 from 0x7e68d888"
+   ]
+  },
+  "ev_0300004F": "",
+  "after_0300004F": {
+   "gui": "0x6003",
+   "pc": 2,
+   "bl": []
+  },
+  "idle_30s": {
+   "gui": "0x6003",
+   "pc": 2,
+   "bl": []
+  },
+  "key_up": {
+   "gui": "0x6003",
+   "pc": 2,
+   "bl": []
+  },
+  "idle2_30s": {
+   "gui": "0x6003",
+   "pc": 2,
+   "bl": []
+  },
+  "stop": null
+ }
+}

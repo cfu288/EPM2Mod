@@ -1,0 +1,118 @@
+{
+ "pc": {
+  "gui0": "0x5100",
+  "setup": {
+   "gui": "0x5100",
+   "pc": 1,
+   "mode": 0,
+   "level": 0,
+   "bl": [
+    "12 ms Set_Save_Brightness_Mode 0 from 0x7e675e43",
+    "12 ms timer31 0 ms from 0x7e68d83f",
+    "12 ms apply 0 from 0x7e68d888",
+    "290 ms CameraCommon::endSaveLcd 76 from 0x7ecd5a8f",
+    "290 ms api endSaveLcd from 0x7e99d927 sp+0 0x7e84b3d6",
+    "290 ms Set_Save_Brightness_Mode 0 from 0x7e974e0f",
+    "290 ms timer31 0 ms from 0x7e68d83f",
+    "290 ms apply 0 from 0x7e68d888",
+    "292 ms CameraCommon::endSaveLcd 118 from 0x7ece293b",
+    "292 ms api endSaveLcd from 0x7e99d927 sp+0 0x7ece640e",
+    "292 ms Set_Save_Brightness_Mode 0 from 0x7e974e0f",
+    "292 ms timer31 0 ms from 0x7e68d83f",
+    "292 ms apply 0 from 0x7e68d888",
+    "292 ms CameraCommon::endSaveLcd 123 from 0x7ecd5a8f",
+    "292 ms api endSaveLcd from 0x7e99d927 sp+0 0x7e84b3d6",
+    "292 ms Set_Save_Brightness_Mode 0 from 0x7e974e0f",
+    "292 ms timer31 0 ms from 0x7e68d83f",
+    "292 ms apply 0 from 0x7e68d888"
+   ]
+  },
+  "plug": {
+   "gui": "0x6003",
+   "pc": 2,
+   "mode": 0,
+   "level": 0,
+   "bl": [
+    "6024 ms CameraCommon::endSaveLcd 149 from 0x7ece293b",
+    "6024 ms api endSaveLcd from 0x7e99d927 sp+0 0x7ebcdac0",
+    "6024 ms Set_Save_Brightness_Mode 0 from 0x7e974e0f",
+    "6024 ms timer31 0 ms from 0x7e68d83f",
+    "6024 ms apply 0 from 0x7e68d888"
+   ]
+  },
+  "sh_sh=sdk_api_A09_8": "CameraCommon::startSaveLcd, 0\r\nAPI_SUCCESS",
+  "after_sh=sdk_api_A09_8": {
+   "gui": "0x6003",
+   "pc": 2,
+   "mode": 1,
+   "level": 0,
+   "bl": [
+    "9442 ms CameraCommon::startSaveLcd 8 0 from 0x7e9a1dd0",
+    "9442 ms api startSaveLcd 8 from 0x7e99d86b stack 0xa0728870 0xa0728870 0x0 0x60474f94 0x60474f44 0x1 0xa 0x7e500d04 0x0 0x60474fcc 0x7e5003a2 0x1 0xffffffff 0xa0728871 0xffffffff 0x7ebf81e0",
+    "9442 ms Set_Save_Brightness_Mode 1 from 0x7e974e1b",
+    "9442 ms timer31 0 ms from 0x7e68d83f",
+    "9442 ms apply 0 from 0x7e68d84d",
+    "9442 ms timer31 8000 ms from 0x7e68d874"
+   ]
+  },
+  "idle_30s": {
+   "gui": "0x6003",
+   "pc": 2,
+   "mode": 1,
+   "level": 1,
+   "bl": [
+    "17459 ms apply 1 from 0x7e68e918"
+   ]
+  },
+  "key_up": {
+   "gui": "0x6003",
+   "pc": 2,
+   "mode": 1,
+   "level": 0,
+   "bl": [
+    "40810 ms apply 0 from 0x7e68e64c",
+    "40810 ms timer31 0 ms from 0x7e68e669",
+    "40810 ms timer31 8000 ms from 0x7e68e671",
+    "40930 ms apply 0 from 0x7e68e64c",
+    "40930 ms timer31 0 ms from 0x7e68e669",
+    "40930 ms timer31 8000 ms from 0x7e68e671"
+   ]
+  },
+  "idle2_30s": {
+   "gui": "0x6003",
+   "pc": 2,
+   "mode": 1,
+   "level": 1,
+   "bl": [
+    "48945 ms apply 1 from 0x7e68e918"
+   ]
+  },
+  "key_ok": {
+   "gui": "0x6003",
+   "pc": 2,
+   "mode": 1,
+   "level": 0,
+   "bl": [
+    "71944 ms apply 0 from 0x7e68e64c",
+    "71944 ms timer31 0 ms from 0x7e68e669",
+    "71944 ms timer31 8000 ms from 0x7e68e671",
+    "72064 ms apply 0 from 0x7e68e64c",
+    "72064 ms timer31 0 ms from 0x7e68e669",
+    "72064 ms timer31 8000 ms from 0x7e68e671"
+   ]
+  },
+  "idle3_20s": {
+   "gui": "0x6003",
+   "pc": 2,
+   "mode": 1,
+   "level": 1,
+   "bl": [
+    "80093 ms apply 1 from 0x7e68e918"
+   ]
+  },
+  "save_mode": 1,
+  "armed_ms": 8000,
+  "setting161": "value:8",
+  "stop": null
+ }
+}

@@ -1,0 +1,72 @@
+{
+ "storage": {
+  "usb": 1,
+  "lcd_before": "value:255",
+  "lcd": "value:8",
+  "setup": {
+   "bl": [
+    "12 ms Set_Save_Brightness_Mode 0 from 0x7e675e43",
+    "12 ms timer31 0 ms from 0x7e68d83f",
+    "12 ms apply 0 from 0x7e68d888",
+    "290 ms api endSaveLcd from 0x7e99d927 sp+0 0x7e84b3d6",
+    "290 ms Set_Save_Brightness_Mode 0 from 0x7e974e0f",
+    "290 ms timer31 0 ms from 0x7e68d83f",
+    "290 ms apply 0 from 0x7e68d888",
+    "292 ms api endSaveLcd from 0x7e99d927 sp+0 0x7ece640e",
+    "292 ms Set_Save_Brightness_Mode 0 from 0x7e974e0f",
+    "292 ms timer31 0 ms from 0x7e68d83f",
+    "292 ms apply 0 from 0x7e68d888",
+    "292 ms api endSaveLcd from 0x7e99d927 sp+0 0x7e84b3d6",
+    "292 ms Set_Save_Brightness_Mode 0 from 0x7e974e0f",
+    "292 ms timer31 0 ms from 0x7e68d83f",
+    "292 ms apply 0 from 0x7e68d888",
+    "6013 ms api endSaveLcd from 0x7e99d927 sp+0 0x1000006",
+    "6013 ms Set_Save_Brightness_Mode 0 from 0x7e974e0f",
+    "6013 ms timer31 0 ms from 0x7e68d83f",
+    "6013 ms apply 0 from 0x7e68d888"
+   ],
+   "gui": []
+  },
+  "idle_30s": {
+   "bl": [
+    "14350 ms api startSaveLcd 8 from 0x7e99d86b",
+    "14350 ms Set_Save_Brightness_Mode 1 from 0x7e974e1b",
+    "14350 ms timer31 0 ms from 0x7e68d83f",
+    "14350 ms apply 0 from 0x7e68d84d",
+    "14350 ms timer31 8000 ms from 0x7e68d874",
+    "22374 ms apply 1 from 0x7e68e918"
+   ],
+   "gui": []
+  },
+  "key_up": {
+   "bl": [
+    "36630 ms apply 0 from 0x7e68e64c",
+    "36630 ms timer31 0 ms from 0x7e68e669",
+    "36630 ms timer31 8000 ms from 0x7e68e671",
+    "36633 ms api endSaveLcd from 0x7e99d927 sp+0 0x1000006",
+    "36633 ms Set_Save_Brightness_Mode 0 from 0x7e974e0f",
+    "36633 ms timer31 0 ms from 0x7e68d83f",
+    "36633 ms apply 0 from 0x7e68d888"
+   ],
+   "gui": []
+  },
+  "before_plug": {
+   "bl": [],
+   "gui": []
+  },
+  "plug": {
+   "bl": [],
+   "gui": []
+  },
+  "pc_state": 1,
+  "plugged_idle_30s": {
+   "bl": [],
+   "gui": []
+  },
+  "plugged_key_up": {
+   "bl": [],
+   "gui": []
+  },
+  "stop": null
+ }
+}
