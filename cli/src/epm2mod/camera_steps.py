@@ -16,10 +16,15 @@ RESET = (
     "MENU → SETUP → camera 1 tab → Reset/Myset → set Reset to Full → OK → Yes → OK."
 )
 
-#: The menu path that loads the film file into the camera.
+#: The menu path that loads the look pack into the camera, in the camera's menu names. The site shows the same
+#: path; a lint test checks that every copy matches.
+LOAD_LOOKS_PATH = "MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK"
+
+#: The step that loads the look pack, with the way to show the Custom Menu tab first.
 LOAD_LOOKS = (
-    "If you do not see a gears tab in MENU → SETUP, turn it on first: wrench tab → Menu Display → Custom Menu → On. "
-    "Then go to MENU → SETUP → gears tab → J → Load Looks → Load → OK. The row reads Loaded."
+    "If MENU → SETUP has no Custom Menu tab (gears icon), turn it on first: "
+    "MENU → SETUP → Setup Menu (wrench tab) → Menu Display → Custom Menu → On. "
+    f"Then go to {LOAD_LOOKS_PATH}. The row reads Loaded."
 )
 
 

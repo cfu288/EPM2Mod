@@ -9,6 +9,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./flashSteps": "./src/lib/flashSteps.ts",
     "./theme.css": "./src/theme.css",
     "./test/setup": "./src/test/setup.ts"
   },

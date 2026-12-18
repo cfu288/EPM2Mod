@@ -1,4 +1,7 @@
 /// <reference types="vite/client" />
+// the module alone: docs.test.ts loads this file without the browser parts of the package
+import { LOAD_LOOKS_PATH } from '@epm2mod/ui/flashSteps'
+
 /** The camera features of the mod: the home page lists them, the features page explains them. */
 export interface Feature {
   id: string
@@ -31,7 +34,7 @@ export const features: Feature[] = [
     steps: [
       'Install EPM2Mod with the installer. It writes the firmware and the film simulations to the SD card.',
       'If EPM2Mod is already installed, select Film simulations → Next → Write to SD card to change just the look pack.',
-      'MENU → SETUP → Custom Menu → J → Load Looks → Load.',
+      `${LOAD_LOOKS_PATH}.`,
       'Press OK, select Picture Mode, and scroll right past Custom.',
     ],
     screens: [{ src: ui('quick-menu-portra.png'), alt: 'The quick menu with Picture Mode on Portra 400' }],
@@ -60,7 +63,7 @@ export const features: Feature[] = [
     steps: [
       'MENU → SETUP → Custom Menu → D → ▶/Info Settings → LV-Info → Level Gauge. Press RIGHT, choose On, and press OK.',
       'In live view, press INFO until the bars appear.',
-      'To calibrate, put the camera flat, then MENU → SETUP → Custom Menu → J → Level Adjust → Adjust.',
+      'To calibrate, put the camera flat, then MENU → SETUP → Custom Menu → J. Utility → Level Adjust → Adjust.',
     ],
     screens: [
       { src: ui('level-gauge.png'), alt: 'The level gauge in live view' },

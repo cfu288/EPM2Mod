@@ -15,7 +15,7 @@ On the camera:
   1. Copy EPM2LOOK.BIN to the top of the SD card.
   2. Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.
   3. Put the card in the camera and switch it on.
-  4. If you do not see a gears tab in MENU → SETUP, turn it on first: wrench tab → Menu Display → Custom Menu → On. Then go to MENU → SETUP → gears tab → J → Load Looks → Load → OK. ...
+  4. If MENU → SETUP has no Custom Menu tab (gears icon), turn it on first: MENU → SETUP → Setup Menu (wrench tab) → Menu Display → Custom Menu → On. Then go to MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK. ...
   5. Check that MENU → ART shows Portra 400 in ART 1.
 wrote /path/to/EPM2LOOK.BIN (films, sha256 d566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598)
   ART1  Portra 400

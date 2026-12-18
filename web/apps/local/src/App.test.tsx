@@ -41,7 +41,7 @@ function cameraSteps(body: MakeBody) {
         : []),
       { id: 'eject', text: 'Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.' },
       { id: 'insert', text: 'Put the card in the camera and switch it on.' },
-      { id: 'load-films', text: 'MENU → SETUP → gears tab → J → Load Looks → Load → OK.' },
+      { id: 'load-films', text: 'MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK.' },
       { id: 'check-art', text: `Check that MENU → ART shows ${art}` },
     ]
   return [
@@ -66,7 +66,7 @@ function cameraSteps(body: MakeBody) {
       id: 'check-firmware',
       text: 'Find the MENU button at the lower left of the arrow pad. Go to MENU → SETUP → wrench tab → Firmware and check that it reads Body : 1.6.',
     },
-    ...(films ? [{ id: 'load-films', text: 'MENU → SETUP → gears tab → J → Load Looks → Load → OK.' }] : []),
+    ...(films ? [{ id: 'load-films', text: 'MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK.' }] : []),
     { id: 'check-art', text: `Check that MENU → ART shows ${art}` },
   ]
 }
@@ -162,7 +162,7 @@ describe('the local app', () => {
     expect(within(steps).getByRole('region', { name: 'Flash steps' })).toBeInTheDocument()
     expect(steps).not.toHaveTextContent('Keep both held until')
     expect(steps).toHaveTextContent('Firmware and check that it reads Body : 1.6.')
-    expect(steps).toHaveTextContent('MENU → SETUP → gears tab → J → Load Looks → Load → OK.')
+    expect(steps).toHaveTextContent('MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK.')
     expect(steps).toHaveTextContent('Check that MENU → ART shows portra-400 in ART 1.')
     expect(steps).not.toHaveTextContent('Copy')
     expect(screen.queryByText(/derived from/)).toBeNull()
@@ -398,7 +398,7 @@ describe('the local app', () => {
     expect(await screen.findByRole('button', { name: 'Download EPM2Mod-card.zip' })).toBeInTheDocument()
     const steps = screen.getByRole('list', { name: 'Install steps' })
     expect(steps).toHaveTextContent('Copy DCOLYMP and EPM2LOOK.BIN to the top of the SD card.')
-    expect(steps).toHaveTextContent('MENU → SETUP → gears tab → J → Load Looks → Load → OK.')
+    expect(steps).toHaveTextContent('MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK.')
   })
 })
 

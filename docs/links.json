@@ -3,7 +3,7 @@
  "groups": [
   {
    "name": "Load Looks menu path and options",
-   "fact": "MENU → SETUP → Custom Menu → J → Load Looks → Load, and the row's options (Off / Load, no Built-in)",
+   "fact": "MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK, and the row's options (Off / Load, no Built-in)",
    "truth": [
     "data/specs/looks-menu-*.json",
     "data/specs/card-looks-*.json"
@@ -17,7 +17,10 @@
     "web/apps/site/src/features.ts",
     "web/apps/site/src/pages/Install.tsx",
     "web/apps/local/src/App.test.tsx",
-    "web/apps/local/e2e/install.spec.ts"
+    "web/apps/local/e2e/install.spec.ts",
+    "web/packages/ui/src/lib/flashSteps.ts",
+    "web/apps/site/src/LookPack.tsx",
+    "web/apps/local/e2e/modes.spec.ts"
    ]
   },
   {
