@@ -269,12 +269,21 @@ To write a build into the camera over the cable, make its image and run
 `uv run epm2mod camera flash NAME --disable-ibis`. To go back to Olympus's firmware, run
 `uv run epm2mod camera flash --olympus-firmware`. Start with the camera in USB mode MTP.
 
+When the camera is on another computer, run the command where you made the image and add
+`--mac USER@HOST:/path/to/epm2-tools`. The start-up checks run on your computer. Only the image goes over ssh to the
+checkout on the camera's computer, and the write runs there.
+
+Before it opens the camera, the command runs the start-up checks on the exact image: hookcheck, boot-test with the
+build's declared differences, update-path-test, and the menu comparison for a build that changes menus. They take
+minutes, so they run only before a flash. A pass is kept by the image's sha256, so the same image is not checked
+twice. Olympus's firmware and camera-tested builds skip the checks.
+
 The command sends nothing and refuses in these cases:
 
-- The image is not Olympus's firmware, not a camera-tested build and has no CI signature. The signature
-  (`NAME-no-stabilizer.BIN.sig` beside the image) comes from the firmware signing workflow.
-- The build changes menus and `tools/menu-check.sh flash NAME` has not passed on its image.
+- A start-up check fails.
 - The camera runs an unknown build, or a build without the USB operations.
+- The image is a candidate and the running build has no update operations in USB mode MTP. The root entry writes
+  only Olympus's firmware and camera-tested builds.
 - The battery is under 80 %.
 
 Then it adds a "before" row to the camera log and writes the image with Olympus's update operations. The camera checks
