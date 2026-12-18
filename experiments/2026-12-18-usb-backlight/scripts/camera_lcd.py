@@ -55,10 +55,21 @@ def lcd_seconds(link: camlink.PtpTransport) -> int:
     return camprim.get_setting(link, 161, stored=False)
 
 
+def step(name: str, action) -> None:
+    """Run one clean-up action; when it fails, print why and go on, so one refused line cannot skip the others."""
+    try:
+        action()
+    except Exception as error:  # noqa: BLE001  (every clean-up step must get its chance)
+        results.append(False)
+        print(f"FAIL {name}  {type(error).__name__}: {error}", flush=True)
+
+
 def probe() -> None:
-    """P1-P5 on the current firmware: arm the stock timer with A09 in a PC state and watch the level."""
+    """P1-P5 on the current firmware: arm the stock timer with A09 in a PC state and watch the level, one peek per
+    wait (a peek is PTP traffic, which P4 tests on its own)."""
     link = link_for("mtp")
     camprim.live(link, OPEN)
+    old = old_stored = None
     try:
         old = lcd_seconds(link)
         old_stored = camprim.get_setting(link, 161, stored=True)  # the guard sets back only values it read
@@ -67,33 +78,37 @@ def probe() -> None:
         mode, level, gui = words(link)
         verdict("P1", "API_SUCCESS" in answer and mode == 1,
                 f"GUI {gui:#x}, 161 was {old}, mode/level before {before[:2]}, A09: {answer.strip()!r}, mode {mode}")
-        time.sleep(10)
-        _, level, _ = words(link)
-        verdict("P2", level == 1, f"level {level} 10 s after A09 (look at the screen now: dim or dark?)")
+        time.sleep(8 + 4)  # A09 wrote 8 s
+        level = words(link)[1]
+        verdict("P2", level == 1, f"level {level} 12 s after A09 (look at the screen now: dim or dark?)")
         for bit in (0, 1):
             camprim.ui_key(link, camprim.Key.UP, bit)
-        _, woke, _ = words(link)
-        time.sleep(10)
-        _, again, _ = words(link)
-        verdict("P3", woke == 0 and again == 1, f"level {woke} after UP, {again} 10 s later")
-        first = words(link)[1]
+        woke = words(link)[1]
+        time.sleep(8 + 6)  # the camera took more than 10 s to dim again after a wake (047 phase P)
+        again = words(link)[1]
+        verdict("P3", woke == 0 and again == 1, f"level {woke} after UP, {again} 14 s later")
         time.sleep(1)
-        second = words(link)[1]
-        time.sleep(6)
-        third = words(link)[1]
-        verdict("P4", (first, second, third) == (1, 1, 1),
-                f"levels {first}, {second}, {third} over 7 s of peeks (0 = PTP traffic wakes the screen)")
+        second = words(link)[1]  # P3's last peek came 1 s ago from a dimmed screen: did it wake it?
+        verdict("P4", again == 1 and second == 1,
+                f"level {again}, then {second} 1 s after that peek (0 = PTP traffic wakes the screen)")
     finally:
-        now = lcd_seconds(link)
-        if now != old:  # A09 wrote 8: write the user's value back (stored, then current)
-            camprim.set_setting(link, 161, old_stored, stored=True)
-            camprim.set_setting(link, 161, old, stored=False)
-        verdict("P5", lcd_seconds(link) == old, f"161 back to {old} (A09 left {now})")
-        log_was = camprim.get_setting(link, 447, stored=True)  # Debug Log On for phase F (read at the next start)
-        for stored in (True, False):
-            camprim.set_setting(link, 447, 1, stored=stored)
-        print(f"Debug Log was {log_was} (1 On), now 1: write {log_was} back after phase F", flush=True)
-        camprim.live(link, CLOSE)
+        def restore_161() -> None:
+            now = lcd_seconds(link)
+            if old is not None and now != old:  # A09 wrote 8: write the user's value back (stored, then current)
+                camprim.set_setting(link, 161, old_stored, stored=True)
+                camprim.set_setting(link, 161, old, stored=False)
+            back = lcd_seconds(link)
+            verdict("P5", back == old, f"161 back to {old} (A09 left {now}, reads {back})")
+
+        def debug_log_on() -> None:
+            was = camprim.get_setting(link, 447, stored=True)  # Debug Log On for phase F (read at the next start)
+            for stored in (True, False):
+                camprim.set_setting(link, 447, 1, stored=stored)
+            print(f"Debug Log was {was} (1 On), now 1: write {was} back after phase F", flush=True)
+
+        step("P5", restore_161)
+        step("LOG", debug_log_on)
+        step("CLOSE", lambda: camprim.live(link, CLOSE))
 
 
 def idle(lcd: int) -> None:

@@ -1619,6 +1619,7 @@
   "257": "shutter full"
  },
  "settings": {
+  "161": {"name": "Backlit LCD (Custom Menu D; seconds: 8, 30, 60, 255 Hold). V code: the stock timer 31 reads it at each start (api_tft_Set_Save_Brightness_Mode, 0x7E68D7E2) and `sdk api A09 8` writes 8 into it; V camera 2026-12-18 (camera queue 047, phase P): the camera read 255 (Hold) before A09 and 8 after; written back by a probe to the value it read, so the user's choice survives", "values": [8, 30, 60, 255]},
   "19": {
    "name": "Rec View (Setup Menu; tenths of a second: 0 Off, 3 is 0.3 s, 5 is 0.5 s, 20 is 2 s, 255 Auto). V lab 2026-12-13 on webcam-2 (Disable IBIS): two steps up in its picker from 0.5 s to 2 s, then OK, changed user info 19 from 5 to 20 and no other of the 800 user values read; 19 = 0 set by cable showed Off in the menu row, Auto read 255 (experiments/2026-12-13-webcam-rebuild/lab/recview/NOTES.md); Off during a webcam session lets the camera go back to live view at once after a photo",
    "values": [0, 3, 5, 20, 255]
