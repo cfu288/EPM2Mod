@@ -1005,10 +1005,11 @@ WEBCAM_LABELS = {
     "2027.02.10": "usb-tools-12",
     "2027.02.11": "webcam-7",
     "2027.02.15": "webcam-7-pin-hole-wb",
+    "2027.02.16": "usb-lcd",
 }
-#: The firmware a camera needs for the webcam when the installer's own build has none: the newest webcam build (labels
-#: are build dates), so the date the page names follows each new webcam build.
-WEBCAM_LABEL = max(WEBCAM_LABELS)
+#: The firmware a camera needs for the webcam when the installer's own build has none: the pinned webcam build, so the
+#: page never names a candidate that is not camera-tested (a candidate's label is still accepted above).
+WEBCAM_LABEL = "2027.02.15"
 WEBCAM_BUILD = WEBCAM_LABELS[WEBCAM_LABEL]
 
 
