@@ -683,6 +683,7 @@ class MovieRecorder:
             self.journal.unlink(
                 missing_ok=True
             )  # everything is back: nothing for the next start to restore
+        self._dim_timer_back()  # the last shell line: a GUI change in our session would stop the timer again
         skipped = max(0, write_switch(self.peek) - 1)
         camprim.live(self.link, END_SESSION)
         after = write_switch(self.peek)
@@ -921,6 +922,22 @@ class MovieRecorder:
             f"screen: backlight on ({'confirmed' if lit else 'NOT confirmed: switch the camera off and on'}), "
             f"brightness back to {self.kept.get('brightness')}"
         )
+
+    def _dim_timer_back(self) -> None:
+        """Start the Backlit LCD timer at the user's time, so the screen dims as it did before the session.
+
+        The session's live view leaves the camera in a shooting state (GUI 0x5100) with the timer stopped, and no GUI
+        change follows the session's end there, so the firmware does not start it (camera 047 F5). Hold: no timer.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        seconds = camprim.get_setting(self.link, camrecipes.BACKLIT_LCD, stored=True)
+        if seconds not in camrecipes.BACKLIT_LCD_TIMES:
+            self._say(f"screen: Backlit LCD {seconds} (Hold), the screen stays lit")
+            return
+        answer = camprim.start_save_lcd(self.link, seconds).strip().replace("\n", " / ")
+        self._say(f"screen: dims after {seconds} s (Backlit LCD): {answer}")
 
     def _say(self, text: str) -> None:
         """One line with the clock's time, so a run log shows how long each step took."""

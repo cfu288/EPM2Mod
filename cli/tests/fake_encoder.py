@@ -330,7 +330,7 @@ class FakeLink:
         allow = json.loads((ROOT / "data" / "cam" / "allow.json").read_text())
         self.guard = camshell.Guard(camshell.AllowList.load(allow))
         # Debug Log Off, monitor brightness 0, Rec View 0.5 s, the mode in use and the P/A/S/M mode P
-        self.settings = {447: 0, 31: 0, 19: 5, 24: 3, 43: 3}
+        self.settings = {447: 0, 31: 0, 19: 5, 24: 3, 43: 3, 161: 30}
         self.backlight = 1
         self.label = "2027.02.04"  # webcam-2's build label
         #: A photo's save: the card reads busy this long after the full press (s; camera run T3, 2026-12-13: 2.96 s
@@ -379,6 +379,9 @@ class FakeLink:
     def shell(self, line: str) -> str:
         """``pwr level`` and the keys."""
         self.log.append(("shell", line))
+        if line.startswith("sdk api A09 "):
+            self.settings[161] = int(line.split()[-1])  # startSaveLcd writes the seconds into Backlit LCD
+            return "CameraCommon::startSaveLcd, 0\nAPI_SUCCESS\n"
         if line.startswith("sdk api A11 "):
             self.backlight = int(line.split()[-1])
             return "CameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS\n"

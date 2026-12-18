@@ -281,6 +281,14 @@
    "PC130003.MOV"
   ],
   [
+   "shell",
+   "app Get_CameraUserInfo 161"
+  ],
+  [
+   "shell",
+   "sdk api A09 30"
+  ],
+  [
    "live",
    "0x200"
   ],
