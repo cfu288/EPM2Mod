@@ -26,7 +26,12 @@ from typing import Any
 from epm2mod import camlink, camshell, catalogue, fileio
 
 #: Disable IBIS images: sha256 -> (build, label). Each passed hookcheck, boot-test and update-path-test (NOTES.md 4).
-KNOWN: dict[str, tuple[str, str]] = {}
+KNOWN = {
+    "0a19b1a58b70bf0216722cfc65e703a346db1814ea7219f4c9ac7f27c35a3baa": ("usb-flash-mtp", "2027.02.23"),
+    "df40e1faa01228ec946ccd3e2a41f305cf4bcb5dd7af59fd4e59d8e16b5700a3": ("usb-flash-mtp-b", "2027.02.24"),
+    # the pinned build, camera-tested 2026-12-15 (data/builds/webcam-7-pin-hole-wb.json, no_stabilizer.sha256)
+    "0e52efc0f1254b16be6f8eadb637fc67ec5acaab55c65ebe31fff07e5d95050b": ("webcam-7-pin-hole-wb", "2027.02.15"),
+}
 #: Labels of the builds that take the update ops over MTP (the source of a write).
 SOURCES = {"2027.02.23", "2027.02.24"}
 FLAG = "--i-flash-a-known-build"
@@ -124,7 +129,7 @@ def main(argv: list[str]) -> int:
         note("0x911C", answer=hex(link.op(0x911C, [])[0]))
         info = struct.pack("<IHHI", 0x80000001, 0xB001, 0, len(image))
         note("0x9125", answer=hex(link.op(0x9125, [0x80000001], info)[0]))
-        t0, bad = time.monotonic(), 0
+        t0 = time.monotonic()
         for off in range(0, len(image), CHUNK):
             part = image[off:off + CHUNK]
             code, _ = link.op(0x9119, [off, len(part)], part)

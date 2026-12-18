@@ -97,3 +97,25 @@ What a failure means:
   in MTP. Nothing is written; the next step traces the guards at 0x7EAB3605 and 0x7EAB310B.
 - A write that ends on an error screen or a camera that does not start: recover with a card update of the pinned
   build (every bad flash so far was recovered that way; the update path is not changed here).
+
+## 4. Emulator results (2026-12-18)
+
+| Check | Result |
+|---|---|
+| E1-E7, lab `fwmtplab.mjs`: usb-flash-mtp Disable IBIS booted, usb-flash-mtp-b Disable IBIS uploaded (683 chunks of 0xF800) | `all checks passed`, exit 0. Records: `usb_fw_reg` 9; `usb_fw_op` for 0x911C, the first and last chunk only, and 0x9123 (received 43,319,360); `usb_fw_check` answer 1, passed 1, state 1; `usb_fw_refused` reason 1 before any check and after a late chunk, reason 2 with the passed word at 0 |
+| E8: hookcheck, both builds, both variants | 109 transfers, 0 not in the pinned build; exit 0 |
+| E8: `epm2mod build check` (free-space, boot-test, update-path-test), both builds, both variants | PASS each, exit 0 |
+| E9: `gen/run.sh --check` | `every generated spec and build description is as committed` |
+| E10: `tools/freespace.py check --build`, both variants | PASS (0 FAIL) |
+
+In the lab 0x9122 answers 1 (busy) after a passed check, as in exp/usb-flash-check's lab (FIRMUP_SRV answers inside
+0x9121's queue write there). So `mtpflash.py` decides on the passed word 0xA06E02EE, read with peek.
+
+Builds (sha256 of the firmware file):
+
+| Build | Label | Disable IBIS | Standard |
+|---|---|---|---|
+| usb-flash-mtp | 2027.02.23 | `0a19b1a58b70bf0216722cfc65e703a346db1814ea7219f4c9ac7f27c35a3baa` | `5cf8185cfa2dfe3f15615266529cf502d07621a11cd6cc4d821f1f83f8b8f62b` |
+| usb-flash-mtp-b | 2027.02.24 | `df40e1faa01228ec946ccd3e2a41f305cf4bcb5dd7af59fd4e59d8e16b5700a3` | `3158706b8315bcda579c2f4329a4ffcefa685cd951abcbbc990f08c06046faaa` |
+
+Camera: not run yet (camera queue task 049).
