@@ -238,6 +238,10 @@ class FrameReader:
     the ring to tell new bytes from old.
     """
 
+    #: Bytes after a frame cut at the ring's wrap that the wrap probe keeps (``wraps``), and when it reads them again
+    #: (s after the cut). At most ``WRAPS_KEPT`` records a session: 2,048 records of about 3 KB, more than 50 min.
+    PROBE, PROBE_AGAIN, WRAPS_KEPT = 512, 0.1, 2048
+
     #: The bytes of the ring the reader keeps a copy of, centred on the first frame it reads (the camera's ring is
     #: about 2.8 MB, camera task 036).
     RAM = 0x800000
@@ -275,6 +279,11 @@ class FrameReader:
         self.low = 0
         self.ram = bytearray()
         self.known = bytearray()
+        #: The wrap probe (soak 044: all 6 frames VideoToolbox refused were cut at a wrap, some bytes too long or too
+        #: short): one record per frame cut at a wrap, with the ``PROBE`` bytes after its end as read at the cut, the
+        #: reader's copy of them, which of those it had read, and the same bytes read again ``PROBE_AGAIN`` s later
+        #: (``probe_again``, called after the frames went out).
+        self.wraps: list[dict[str, Any]] = []
 
     def new_recording(self) -> None:
         """Note the samples as they are now: the next recording's frames are the ones that differ.
@@ -440,17 +449,57 @@ class FrameReader:
                 # nothing shows the end: the frame keeps what follows it
                 self.cuts["long"] += 1
                 unit = data[: i - 1] if i > 0 else data
+                self._probe(n, "long", start, data, len(unit))
                 return unit, None, len(unit)
         self.cuts[how] += 1
         if data[end + 1 : end + 1 + len(AUD)] == AUD:
             return data[:end], (start + end + 1, True), end + 1
         self._learn_base(table, n, start)
+        self._probe(n, how, start, data, end)
         # the encoder wrapped: the bytes after the frame stay as they are until the next lap
         return (
             data[:end],
             (self.base, False) if self.base is not None else None,
             len(data),
         )
+
+    def _probe(self, n: int, how: str, start: int, data: bytes, end: int) -> None:
+        """Record frame ``n``, cut at ``end`` bytes from ``start`` before a wrap, for the wrap probe: no peek here."""
+        if len(self.wraps) >= self.WRAPS_KEPT:
+            return
+        at, o = start + end, start + end - self.low
+        inside = self.ram and 0 <= o and o + self.PROBE <= self.RAM
+        self.wraps.append(
+            {
+                "number": n,
+                "how": how,
+                "start": start,
+                "bytes": end,
+                "count": 0,
+                "at": self.clock(),
+                "after": data[end : end + self.PROBE].hex(),
+                "copy": bytes(self.ram[o : o + self.PROBE]).hex() if inside else "",
+                "known": bytes(self.known[o : o + self.PROBE]).hex() if inside else "",
+                "again": None,
+                "address": at,
+            }
+        )
+
+    def probe_again(self) -> None:
+        """Read again the bytes after each frame cut at a wrap ``PROBE_AGAIN`` s ago (one peek each).
+
+        Raises:
+            UnavailableError: The link failed.
+        """
+        for record in self.wraps[-8:]:
+            if (
+                record["again"] is None
+                and self.clock() - record["at"] >= self.PROBE_AGAIN
+            ):
+                record["again"] = self._read(record["address"], self.PROBE).hex()
+                table = read_samples(self.peek, self.first) or {}
+                # the frame's final byte count, if its sample shows it by now
+                record["count"] = table.get(record["number"] % FRAME_WRAP, (0, 0))[1]
 
     def _learn_base(
         self, table: dict[int, tuple[int, int]], n: int, start: int
@@ -711,6 +760,8 @@ class Report:
     samples: list[dict[str, Any]] = field(default_factory=list)
     #: The camera's heat warning came on during the session.
     warning: bool = False
+    #: The wrap probe's records (``FrameReader.wraps``).
+    wraps: list[dict[str, Any]] = field(default_factory=list)
     #: One row per photo during the stream: asked, frames back (None: the stream did not come back), taken.
     photos: list[tuple[float, float | None, bool]] = field(default_factory=list)
     requested_photos: int = 0
@@ -1261,6 +1312,7 @@ def _stream(
         if early and early.first == first
         else FrameReader(recorder.peek, first, clock)
     )
+    reader.wraps = report.wraps  # the wrap probe's records go into the report
     segment = last = clock()
     state = "streaming"  # of ``RESTART``
     ended = 0.0  # when the restart's end press (or photo) went out
@@ -1423,6 +1475,7 @@ def _stream(
         if frames:
             last = clock()
             act("frames")
+        reader.probe_again()  # after the frames went out
         report.missed, report.cuts = reader.missed, dict(reader.cuts)
         if session is not None:
             session.restarting = state != "streaming"
@@ -1597,7 +1650,12 @@ def _follow(peek: Peek, old: FrameReader, clock: Callable[[], float]) -> FrameRe
     """A reader on the samples' new place that goes on from ``old``'s last frame and counts, with what it knows of
     the encoder's ring (the same ring): no wait for a wrap after a photo."""
     reader = FrameReader(peek, find_samples(peek), clock)
-    reader.last, reader.missed, reader.cuts = old.last, old.missed, old.cuts
+    reader.last, reader.missed, reader.cuts, reader.wraps = (
+        old.last,
+        old.missed,
+        old.cuts,
+        old.wraps,
+    )
     reader.base, reader.low, reader.ram, reader.known = (
         old.base,
         old.low,

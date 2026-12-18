@@ -121,6 +121,45 @@ class Reader(unittest.TestCase):
         self.assert_exact(ram, frames, first_lap=60)
         self.assertEqual(reader.missed, 0)
 
+    def test_wrap_probe(self) -> None:
+        """Each frame cut at a wrap leaves one probe record: the bytes after its end as read at the cut, the reader's
+        copy of them, and the same bytes read again later; the frames are cut as without the probe."""
+        ram = FakeRam()
+        clock = Clock(ram)
+        ram.record(0.0)
+        clock.wait(0.2)
+        reader = W.FrameReader(ram.peek, cammovie.find_samples(ram.peek), clock)
+        frames: list[W.Frame] = []
+        for _ in range(100):
+            frames += reader.poll()
+            reader.probe_again()
+            clock.wait(0.1)
+        # a frame cut by its final count can end at a wrap too; the first lap's dropped frame goes out to no one
+        wrap = reader.cuts["wrap"] + reader.cuts["long"]
+        self.assertTrue(wrap <= len(reader.wraps) <= wrap + reader.cuts["count"])
+        done = [w for w in reader.wraps if w["at"] < clock() - 1]
+        self.assertTrue(done)
+        for w in done:
+            self.assertIsNotNone(w["again"])
+            self.assertEqual(len(bytes.fromhex(w["after"])), W.FrameReader.PROBE)
+            if w["number"] in ram.written and w["how"] == "wrap":
+                self.assertEqual(w["bytes"], len(ram.written[w["number"]]))
+        self.assertTrue(any(w["copy"] for w in done))
+        self.assertEqual([f for f in frames if f.data != ram.written[f.number]][60:], [])
+
+    def test_wrap_probe_bounded(self) -> None:
+        """The probe keeps at most WRAPS_KEPT records."""
+        with mock.patch.object(W.FrameReader, "WRAPS_KEPT", 3):
+            ram = FakeRam()
+            clock = Clock(ram)
+            ram.record(0.0)
+            clock.wait(0.2)
+            reader = W.FrameReader(ram.peek, cammovie.find_samples(ram.peek), clock)
+            for _ in range(100):
+                reader.poll()
+                clock.wait(0.1)
+        self.assertEqual(len(reader.wraps), 3)
+
     def test_final_counts(self) -> None:
         """A final byte count ends a frame before a wrap (the samples show it for about 1 frame in 10, task 036)."""
         ram = FakeRam()
@@ -417,6 +456,14 @@ class Stream(unittest.TestCase):
         self.assertEqual(len(report.restarts), 1)
         self.assertTrue(any(text.startswith("restart step:") for text in said))
         self.assertEqual(calls.count("start"), 1)  # no reconnect
+
+    def test_wrap_probe_in_report(self) -> None:
+        """The session's report holds a wrap probe record for every frame cut at a wrap, each read again."""
+        report, _ = session(10.0, segment=5.0)
+        self.assertGreaterEqual(len(report.wraps), 3)
+        self.assertTrue(all(w["again"] is not None for w in report.wraps[:-1]))
+        wrap = report.cuts["wrap"] + report.cuts["long"]
+        self.assertTrue(wrap <= len(report.wraps) <= wrap + report.cuts["count"])
 
     def test_end(self) -> None:
         """The session ends with ``finish`` then ``close``; the skip count is in the report (W8)."""
