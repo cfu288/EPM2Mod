@@ -41,7 +41,7 @@ if [ "$part" = all ] || [ "$part" = web ]; then
   step "web: npm ci, check, e2e"
   cd web
   quiet ../tools/node.sh npm ci --ignore-scripts
-  quiet ../tools/node.sh npm run check
+  quiet env SLOW_TESTS=1 ../tools/node.sh npm run check  # SLOW_TESTS: also the LUT fit tests
   # shellcheck disable=SC2086
   quiet ../tools/node.sh npx playwright install ${PLAYWRIGHT_INSTALL:-} chromium
   ../tools/node.sh npm run e2e  # shown: which tests ran and which were skipped
@@ -99,6 +99,7 @@ oldest_python() {
 }
 generated() {
   quiet uv run epm2mod repo generate --check
+  quiet uv run python web/scripts/make_lut_fixtures.py --check
   [ "$part" = cli ] && return 0
   quiet gen/run.sh --check
   quiet uv run python tools/freespace.py live

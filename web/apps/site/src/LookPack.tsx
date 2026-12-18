@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { ArrowDownTrayIcon } from '@heroicons/react/20/solid'
 import {
   CARD_NAME,
+  LOAD_LOOKS_PATH,
   lookFile,
   MenuEditor,
   openCustomLooks,
@@ -52,7 +53,7 @@ export function LookPack({
         )}
         <ol className="text-ink-soft list-decimal space-y-1 pl-5 text-sm">
           <li>Copy {CARD_NAME} to the top folder of your SD card.</li>
-          <li>On the camera: MENU → SETUP → Custom Menu → J → Load Looks → Load.</li>
+          <li>On the camera: {LOAD_LOOKS_PATH}.</li>
         </ol>
         <p className="text-muted text-sm">
           Load Looks needs EPM2Mod on the camera.{' '}

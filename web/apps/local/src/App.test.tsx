@@ -41,7 +41,7 @@ function cameraSteps(body: MakeBody) {
         : []),
       { id: 'eject', text: 'Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.' },
       { id: 'insert', text: 'Put the card in the camera and switch it on.' },
-      { id: 'load-films', text: 'MENU → SETUP → gears tab → J → Load Looks → Load → OK.' },
+      { id: 'load-films', text: 'MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK.' },
       { id: 'check-art', text: `Check that MENU → ART shows ${art}` },
     ]
   return [
@@ -66,7 +66,7 @@ function cameraSteps(body: MakeBody) {
       id: 'check-firmware',
       text: 'Find the MENU button at the lower left of the arrow pad. Go to MENU → SETUP → wrench tab → Firmware and check that it reads Body : 1.6.',
     },
-    ...(films ? [{ id: 'load-films', text: 'MENU → SETUP → gears tab → J → Load Looks → Load → OK.' }] : []),
+    ...(films ? [{ id: 'load-films', text: 'MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK.' }] : []),
     { id: 'check-art', text: `Check that MENU → ART shows ${art}` },
   ]
 }
@@ -138,7 +138,7 @@ describe('the local app', () => {
     const made = server()
     const user = userEvent.setup()
     render(<App />)
-    // no webcam here: the installer opens at once, with no chooser to start over to
+    // no webcam here: the installer opens at once, with no chooser for Home to go back to
     expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
     await waitFor(() => {
       expect(document.title).toBe('EPM2Mod Install or update firmware')
@@ -157,12 +157,12 @@ describe('the local app', () => {
     await user.click(screen.getByRole('button', { name: 'Use the default film simulations' }))
     expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path, no_stabilizer: false }])
     expect(await screen.findByRole('heading', { name: 'Install on the camera' })).toBeInTheDocument()
-    const steps = screen.getByRole('list', { name: 'Install steps' })
+    const steps = await screen.findByRole('list', { name: 'Install steps' })
     // the flash steps are the slides, in place of their lines of text
-    expect(within(steps).getByRole('region', { name: 'Flash steps' })).toBeInTheDocument()
+    expect(await within(steps).findByRole('region', { name: 'Flash steps' })).toBeInTheDocument()
     expect(steps).not.toHaveTextContent('Keep both held until')
     expect(steps).toHaveTextContent('Firmware and check that it reads Body : 1.6.')
-    expect(steps).toHaveTextContent('MENU → SETUP → gears tab → J → Load Looks → Load → OK.')
+    expect(steps).toHaveTextContent('MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK.')
     expect(steps).toHaveTextContent('Check that MENU → ART shows portra-400 in ART 1.')
     expect(steps).not.toHaveTextContent('Copy')
     expect(screen.queryByText(/derived from/)).toBeNull()
@@ -192,7 +192,7 @@ describe('the local app', () => {
     expect([first?.firmware, first?.card, first?.choices[1]]).toEqual(['films', CARD.path, 'ART2=c200'])
     expect(await screen.findByRole('heading', { name: 'Load on the camera' })).toBeInTheDocument()
     expect(screen.getByText('The film simulations are on the SD card.')).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Install steps' })).toHaveTextContent('Load Looks → Load → OK.')
+    expect(await screen.findByRole('list', { name: 'Install steps' })).toHaveTextContent('Load Looks → Load → OK.')
     expect(screen.getByText(/If there is no Load Looks row, install EPM2Mod first./)).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Flash steps' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Home' }))
@@ -251,7 +251,7 @@ describe('the local app', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(made).toEqual([{ firmware: 'original', choices: [], card: CARD.path, no_stabilizer: false }])
     expect(await screen.findByRole('heading', { name: 'Install on the camera' })).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Install steps' })).toHaveTextContent('such as Pop Art')
+    expect(await screen.findByRole('list', { name: 'Install steps' })).toHaveTextContent('such as Pop Art')
   })
 
   it('keeps its default film simulations: the look file of the repository tool', async () => {
@@ -396,9 +396,9 @@ describe('the local app', () => {
     expect(first?.card).toBeNull()
     expect(first?.choices.slice(0, 3)).toEqual(['ART1=portra-400', 'ART2=c200', 'ART3=superia-400'])
     expect(await screen.findByRole('button', { name: 'Download EPM2Mod-card.zip' })).toBeInTheDocument()
-    const steps = screen.getByRole('list', { name: 'Install steps' })
+    const steps = await screen.findByRole('list', { name: 'Install steps' })
     expect(steps).toHaveTextContent('Copy DCOLYMP and EPM2LOOK.BIN to the top of the SD card.')
-    expect(steps).toHaveTextContent('MENU → SETUP → gears tab → J → Load Looks → Load → OK.')
+    expect(steps).toHaveTextContent('MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK.')
   })
 })
 
@@ -423,8 +423,7 @@ function macServer(options: { writing?: boolean; writingAtLoad?: boolean } = {})
     vi.fn((path: string, init?: RequestInit) => {
       if (path === '/api/webcam') return reply({ status: 'idle', error: '' })
       if (path === '/api/camera-device') return reply({ status: 'off', error: '', macos: 15, menubar: 'off' })
-      if (path === '/api/tether')
-        return reply({ status: 'idle', folder: '', only: 'both', available: true, supported: now.supported })
+      if (path === '/api/tether') return reply({ status: 'idle', folder: '', only: 'both', supported: now.supported })
       if (path === '/api/ping') return reply({ ok: true })
       // writing: the job made here writes on; writingAtLoad: a job already writes when the page opens (another tab)
       if (options.writing && path === '/api/make') {
@@ -440,7 +439,7 @@ function macServer(options: { writing?: boolean; writingAtLoad?: boolean } = {})
 
 const menuItems = () => screen.getAllByRole('menuitemradio')
 
-describe('the menu (experiments/2026-12-17-app-menu/DESIGN.md)', () => {
+describe('the menu (docs/dev/local-app.md)', () => {
   it('goes between the tools, keeps the installer step, and starts over (K1 to K4, K6)', async () => {
     macServer()
     const user = userEvent.setup()

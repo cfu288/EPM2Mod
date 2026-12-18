@@ -35,7 +35,7 @@ import traceback
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import TYPE_CHECKING, Any, NoReturn
 
 from . import __version__, camera_steps, catalogue, container, readme
 from .builds import (
@@ -94,6 +94,10 @@ from .pipeline import (
 )
 from .spec import apply_specs, load_spec
 from .stock import STOCK_FIRMWARE, fetch, obtain_stock, read_stock, stock_path
+
+if TYPE_CHECKING:
+    from .camlink import PtpTransport
+    from .camshell import AllowList
 
 #: The version of the ``--json`` documents. A removed or renamed key, or a changed type, raises it; an added key
 #: does not, and readers ignore keys they do not know.
@@ -908,7 +912,7 @@ COMMANDS: dict[str, Command] = {
             DEVELOPERS,
             "Write each photo the camera takes into a folder on this computer, under its camera file name: shot "
             "with the camera's shutter button, or from this computer with --shoot (USB mode MTP, build "
-            "usb-tools-6).",
+            "usb-tools-6, macOS only).",
             "a line per file written; with --report, the run's report and a PASS or FAIL line per check",
             True,
             "",
@@ -940,8 +944,9 @@ COMMANDS: dict[str, Command] = {
         Command(
             "camera webcam",
             DEVELOPERS,
-            "Use the camera as a 1080p webcam over USB mode MTP (no admin rights): a motion JPEG stream for OBS "
-            "(build usb-tools-6).",
+            "Use the camera as a 1080p webcam over USB mode MTP on macOS (no admin rights): H.264 for the EPM2Mod "
+            "camera extension and a motion JPEG stream for OBS (a build with the webcam's firmware side, usb-tools-9 "
+            "or later).",
             "the stream's address, then a timed line per camera action on stderr",
             True,
             "",
@@ -2208,12 +2213,21 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
 USB_MODES = {"mtp": 4, "storage": 0, "auto": 255}
 
 
+def _mtp_link(allow: AllowList) -> PtpTransport:
+    """Open the camera in USB mode MTP: the macOS helper there, pyusb elsewhere (no root on Linux)."""
+    from . import camlink
+
+    link = camlink.connect(allow, "mtp")
+    assert link is not None  # connect returns None only for Storage on macOS
+    return link
+
+
 def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera usb-mode``: open our session without shooting, write setting 82, read it back."""
-    from . import camrecipes, camshell, macptp
+    from . import camrecipes, camshell
 
     allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
-    link = macptp.open_mtp(allow)
+    link = _mtp_link(allow)
     try:
         cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
         camrecipes.open_session(cam)
@@ -2262,10 +2276,10 @@ def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam_battery(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera battery``: open our session without shooting and read the battery."""
-    from . import camrecipes, camshell, macptp
+    from . import camrecipes, camshell
 
     allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
-    link = macptp.open_mtp(allow)
+    link = _mtp_link(allow)
     try:
         cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
         camrecipes.open_session(cam)
@@ -2280,10 +2294,10 @@ def _cam_battery(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam_label(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera label``: print the running firmware's build label, read by peek."""
-    from . import cammovie, camshell, macptp
+    from . import cammovie, camshell
 
     allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
-    link = macptp.open_mtp(allow)
+    link = _mtp_link(allow)
     try:
         label = cammovie.firmware_label(link.peek)
     finally:

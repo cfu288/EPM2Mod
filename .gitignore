@@ -51,3 +51,6 @@ cli/src/epm2mod/app/
 
 web/apps/site/public/lut/
 cli/src/epm2mod/ptp_helper
+
+# git worktrees of parallel work; never staged as embedded repositories
+/.worktrees/

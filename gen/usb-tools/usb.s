@@ -3,8 +3,8 @@
 # link callback's status 50 come from Mark One by Charlie Gleason (MIT, https://github.com/superhighfives/mark-one);
 # no Mark One code is copied here.
 #
-# mkspec.py links .text in overlay B's 0xFF tail and defines EV_REG, EV_PEEK, EV_LIVE, EV_GATHER, EV_CLOSE (event
-# ids). Overlay B is copied from flash at every normal start, so `writes_off` is 0 after power-on; nothing in .text
+# mkspec.py links .text in overlay B's 0xFF tail and defines EV_REG, EV_PEEK, EV_LIVE, EV_NOLIMIT, EV_CLOSE, EV_SYNC, EV_WRAP
+# (event ids). Overlay B is copied from flash at every normal start, so `writes_off` is 0 after power-on; nothing in .text
 # runs until a USB connection builds an op list.
 #
 # Card writes off: while `writes_off` is not 0 and a PTP session is open, the movie writer reports each write as done,
@@ -16,7 +16,7 @@
 # and the session teardowns 0x7F093413 and 0x7F0933B0 store 0 in it.
 #
 # REG_A and REG_B take the place of the first 7 bytes of one registration in builder A (Storage, 0x7F089754) and
-# builder B (MTP, 0x7F08993C): each registers 0x9484, 0x9487 and 0x9488, then loads the registers those 7 bytes set and
+# builder B (MTP, 0x7F08993C): each registers 0x9484, 0x9487, 0x948A and 0x9489, then loads the registers those 7 bytes set and
 # returns to the rest of the stock registration. Both are entered with `call ...,[d2,d3,a2,a3],20`, whose `ret`
 # gives the builder back d2, d3, a2 and a3.
 

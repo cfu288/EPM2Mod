@@ -25,6 +25,7 @@ from epm2mod import camwebcam as W
 from epm2mod.camlink import StartError
 from epm2mod.errors import UnavailableError
 
+import support
 from fake_encoder import SAMPLES_CACHED, Clock, FakeRam, FakeRecorder, StubDecoder
 
 
@@ -999,7 +1000,7 @@ class Http(unittest.TestCase):
         self.addCleanup(server.shutdown)
         stop, counts = threading.Event(), dict[str, int]()
         reader = threading.Thread(
-            target=W.read_stream,
+            target=support.read_stream,
             args=(
                 f"http://127.0.0.1:{server.server_address[1]}/stream.mjpg",
                 stop,
@@ -1100,9 +1101,9 @@ class Http(unittest.TestCase):
         server = W.serve(latest, report, 0)
         self.addCleanup(server.shutdown)
         stop, counts = threading.Event(), dict[str, int]()
-        with mock.patch.object(W, "READ_TIMEOUT", 0.2):
+        with mock.patch.object(support, "READ_TIMEOUT", 0.2):
             reader = threading.Thread(
-                target=W.read_stream,
+                target=support.read_stream,
                 args=(
                     f"http://127.0.0.1:{server.server_address[1]}/stream.mjpg",
                     stop,
@@ -1121,7 +1122,7 @@ class Http(unittest.TestCase):
         self.assertEqual(counts["errors"], 1)
         self.assertEqual(counts["error TimeoutError"], 1)
         self.assertGreater(counts["parts"], 0)  # it reconnected
-        self.assertGreater(W.READ_TIMEOUT, 6.07)
+        self.assertGreater(support.READ_TIMEOUT, 6.07)
 
     def test_page(self) -> None:
         """``/`` is a page with the stream only, on black."""

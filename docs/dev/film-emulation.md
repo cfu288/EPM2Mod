@@ -52,7 +52,7 @@ Main test image (`PB130001.ORF`):
 | Edge-of-gamut colors | 300 | extreme saturated colors |
 | Coarse color cube, markers, repeats | about 480 | coverage, patch location, uniformity |
 
-A second test RAW ([emulator/testraw/PB130002.ORF](../../emulator/testraw/PB130002.ORF)) fills two thirds of the frame with blue sky and sea and repeats main patches in the remaining third. A scene-independent film simulation produces identical patch colors in both files.
+A second test RAW `PB130002.ORF` fills two thirds of the frame with blue sky and sea and repeats main patches in the remaining third. [make_mock2.py](../../experiments/2026-11-09-film-portra/make_mock2.py) makes it; the repository does not keep it. A scene-independent film simulation produces identical patch colors in both files.
 
 Synthetic RAW tests do not measure real-world light spectra or scene-dependent sharpening and noise reduction or live view and movie rendering.
 

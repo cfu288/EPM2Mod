@@ -149,9 +149,9 @@
       "unit": "files",
       "limit": null,
       "limit_source": "",
-      "value": 22,
+      "value": 0,
       "previous": 22,
-      "measured": "2026-12-08",
+      "measured": "2026-12-18",
       "command": "git ls-files -- web/apps/site/public/ui | wc -l"
     },
     {

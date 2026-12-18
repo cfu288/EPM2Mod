@@ -115,8 +115,6 @@ RESTART_GIVE_UP = 8.0
 #: W13: the longest picture pause for a photo during the stream (s). From the full press to live view is 2.88 s of
 #: camera time (T3 2026-12-13: 4.08 s and 4.23 s in all); the webcam design note, section 9.
 PHOTO_PAUSE_MAX = 5.0
-#: The built-in viewer's read timeout (s): longer than a session's start, 6.07 s on the camera (2026-12-13).
-READ_TIMEOUT = 30.0
 #: No frame for this long: ask the recorder whether the camera ended the recording (a shutter press does).
 STALL = 0.5
 #: A stream with no new frame for this long (s) is paused on the page: a photo or a restart.
@@ -1815,6 +1813,42 @@ def _follow(peek: Peek, old: FrameReader, clock: Callable[[], float]) -> FrameRe
     return reader
 
 
+class OnDemand:
+    """A decoder made at the first motion JPEG client (OBS, the menu's preview), so a session that only the camera
+    extension reads never needs PyAV, and the app never downloads it for one."""
+
+    def __init__(
+        self, make: Callable[[], Jpegs], latest: Latest, say: Callable[[str], None]
+    ) -> None:
+        """Call ``make`` when ``latest`` first has a reader; ``say`` gets the reason when it fails."""
+        self.make, self.latest, self.say = make, latest, say
+        self.decoder: Jpegs | None = None
+        self.failed = False
+        #: Flip each frame left to right, passed on to the decoder.
+        self.mirror = False
+
+    def jpegs(self, unit: bytes) -> list[tuple[bytes, int, int]]:
+        """Decode one access unit once a motion JPEG client reads; before that, none."""
+        if self.decoder is None:
+            if self.failed or not self.latest.readers:
+                return []
+            try:
+                self.decoder = self.make()
+            except UnavailableError as error:
+                # the camera extension's stream goes on; only the motion JPEG clients get no pictures
+                self.failed = True
+                self.say(f"motion JPEG: {error}")
+                return []
+        if isinstance(self.decoder, Decoder):
+            self.decoder.mirror = self.mirror
+        return self.decoder.jpegs(unit)
+
+    def skip(self) -> None:
+        """Units are left out from now on: the decoder starts again at the next keyframe."""
+        if self.decoder is not None:
+            self.decoder.skip()
+
+
 class Controller:
     """One webcam session at a time, for the app: start, stop, its state, and its frames (``latest``).
 
@@ -1873,7 +1907,7 @@ class Controller:
         self.last_call: float | None = None
         #: Flip the picture left to right (``set_mirror``), and the running session's decoder.
         self.mirror = False
-        self.decoder: Jpegs | None = None
+        self.decoder: OnDemand | None = None
 
     def listen(self, tries: int = 1) -> bool:
         """Serve the stream from now on, so a video app that opens EPM2Mod E-PM2 starts a session (``_call``);
@@ -1980,12 +2014,12 @@ class Controller:
     def set_mirror(self, on: bool) -> None:
         """Flip the picture left to right from now on, also in a running session."""
         self.mirror = self.latest.mirror = on
-        if isinstance(self.decoder, Decoder):
+        if self.decoder is not None:
             self.decoder.mirror = on
 
     def check(self) -> None:
-        """Check the camera for the setup in a thread: open it, read its firmware (peeks only), close it, and get the
-        video decoder ready, so the first call does not wait for its download. A running session passes at once.
+        """Check the camera for the setup in a thread: open it, read its firmware (peeks only) and close it. A running
+        session passes at once.
         """
         with self.lifecycle, self.lock:
             refused = self.refuse()
@@ -2007,7 +2041,6 @@ class Controller:
                 check_firmware(recorder.peek, self.firmware)
             finally:
                 recorder.close()
-            self.make_decoder(self.width)
             self.checked = {"status": "ok", "error": "", "problem": ""}
         except (UnavailableError, OSError) as error:
             problem = (
@@ -2164,7 +2197,10 @@ class Controller:
     def _run(self) -> None:
         """One session, until ``stop``; an error that ends it becomes ``error``."""
         try:
-            self.decoder = self.make_decoder(self.width)
+            width = self.width
+            self.decoder = OnDemand(
+                lambda: self.make_decoder(width), self.latest, self.log
+            )
             self.set_mirror(self.mirror)
             run(
                 self.open_recorder,
@@ -2214,41 +2250,3 @@ class Controller:
                 old.unlink()
         except OSError as error:
             print(f"webcam: report not saved: {error}", file=sys.stderr, flush=True)
-
-
-def read_stream(url: str, stop: threading.Event, counts: dict[str, int]) -> None:
-    """Read the motion JPEG stream at ``url`` until ``stop``, counting its JPEG parts in ``counts["parts"]``.
-
-    A built-in viewer for runs with no OBS (check W7), started in a thread. It reconnects after an error.
-
-    Args:
-        url: The stream's address.
-        stop: Ends the reading when set.
-        counts: Gets "parts", the JPEG parts read, and "errors".
-
-    Camera:
-        None: reads the computer's own server.
-    """
-    import urllib.request
-
-    counts.setdefault("parts", 0)
-    counts.setdefault("errors", 0)
-    while not stop.is_set():
-        try:
-            # longer than a session's start (6.07 s on the camera): the first part comes only then
-            with urllib.request.urlopen(url, timeout=READ_TIMEOUT) as answer:
-                while not stop.is_set():
-                    head = answer.readline()
-                    if not head:
-                        break
-                    if head.lower().startswith(b"content-length:"):
-                        length = int(head.split(b":")[1])
-                        answer.readline()
-                        answer.read(length)
-                        counts["parts"] += 1
-        except OSError as error:
-            # the kind too: the 180 s run of 2026-12-13 logged one error and nothing else
-            counts["errors"] += 1
-            kind = f"error {type(error).__name__}"
-            counts[kind] = counts.get(kind, 0) + 1
-            stop.wait(1.0)

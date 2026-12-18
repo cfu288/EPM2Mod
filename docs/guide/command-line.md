@@ -35,7 +35,7 @@ On the camera:
   4. Wait 1 to 2 minutes until the light blinks. Do not touch or turn off the camera while the light is lit.
   5. Press ON/OFF to turn the camera off, then press it again to turn it back on.
   6. Find the MENU button at the lower left of the arrow pad. Go to MENU → SETUP → wrench tab → Firmware and check that it reads Body : 1.6  EPM2Mod 2027.01.23.
-  7. If you do not see a gears tab in MENU → SETUP, turn it on first: wrench tab → Menu Display → Custom Menu → On. Then go to MENU → SETUP → gears tab → J → Load Looks → Load → OK. The row reads Loaded.
+  7. If MENU → SETUP has no Custom Menu tab (gears icon), turn it on first: MENU → SETUP → Setup Menu (wrench tab) → Menu Display → Custom Menu → On. Then go to MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK. The row reads Loaded.
   8. Check that MENU → ART shows Portra 400 in ART 1.
 wrote /path/to/card/DCOLYMP/E1019999.BIN (firmware, sha256 1ea258a6...)
 wrote /path/to/card/EPM2LOOK.BIN (films, sha256 02e4a8c2...)
@@ -83,7 +83,7 @@ uv run epm2mod films set --card /path/to/card --film ART3=tri-x
 On the camera:
   1. Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.
   2. Put the card in the camera and switch it on.
-  3. If you do not see a gears tab in MENU → SETUP, turn it on first: wrench tab → Menu Display → Custom Menu → On. Then go to MENU → SETUP → gears tab → J → Load Looks → Load → OK. ...
+  3. If MENU → SETUP has no Custom Menu tab (gears icon), turn it on first: MENU → SETUP → Setup Menu (wrench tab) → Menu Display → Custom Menu → On. Then go to MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK. ...
   4. Check that MENU → ART shows Tri-X in ART 3.
 replaced /path/to/card/EPM2LOOK.BIN (films, sha256 c81806a2...)
   ART3  Tri-X
