@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canLeave, canStartOver, hasMenu, initialMode, reduceMode, tools, type ModeAction } from './mode'
+import { canLeave, canGoHome, hasMenu, initialMode, reduceMode, tools, type ModeAction } from './mode'
 
 const run = (...actions: ModeAction[]) => actions.reduce(reduceMode, initialMode)
 const here = { type: 'probe', webcamHere: true, suggest: '' } as const
@@ -19,8 +19,8 @@ describe('the app mode (K13)', () => {
     expect(s.suggest).toBe('')
     expect(tools(s)).toEqual(['firmware', 'looks'])
     expect(hasMenu(s)).toBe(true)
-    expect(canStartOver(s)).toBe(false)
-    expect(reduceMode(s, { type: 'startOver' })).toBe(s)
+    expect(canGoHome(s)).toBe(false)
+    expect(reduceMode(s, { type: 'home' })).toBe(s)
     expect(reduceMode(s, { type: 'open', mode: 'webcam' })).toBe(s)
   })
 
@@ -73,25 +73,25 @@ describe('the app mode (K13)', () => {
       }
   })
 
-  it('opens nothing and does not start over while writing, and does once done (K5)', () => {
+  it('opens nothing and does not go Home while writing, and does once done (K5)', () => {
     const locked = run(here, tether, { type: 'choose', mode: 'firmware' }, { type: 'lock', why: 'busy' })
     expect(hasMenu(locked)).toBe(true)
     expect(canLeave(locked)).toBe(false)
-    expect(canStartOver(locked)).toBe(false)
+    expect(canGoHome(locked)).toBe(false)
     expect(reduceMode(locked, { type: 'open', mode: 'webcam' })).toBe(locked)
     expect(reduceMode(locked, { type: 'open', mode: 'tether' })).toBe(locked)
-    expect(reduceMode(locked, { type: 'startOver' })).toBe(locked)
+    expect(reduceMode(locked, { type: 'home' })).toBe(locked)
     const free = reduceMode(locked, { type: 'lock', why: '' })
     expect(reduceMode(free, { type: 'open', mode: 'webcam' }).mode).toBe('webcam')
   })
 
   it('starts over from every tool (K6)', () => {
     for (const from of ['firmware', 'looks', 'webcam', 'tether'] as const) {
-      const s = run(here, tether, { type: 'choose', mode: from }, { type: 'startOver' })
+      const s = run(here, tether, { type: 'choose', mode: from }, { type: 'home' })
       expect(s.mode).toBe('chooser')
       expect(s.fromWebcam).toBe(false)
     }
-    expect(reduceMode(run(here), { type: 'startOver' })).toEqual(run(here))
+    expect(reduceMode(run(here), { type: 'home' })).toEqual(run(here))
   })
 
   it('goes to the installer for the webcam firmware and back', () => {
@@ -107,7 +107,7 @@ describe('the app mode (K13)', () => {
     const closed = run(here, { type: 'choose', mode: 'webcam' }, { type: 'lock', why: 'closed' })
     expect(hasMenu(closed)).toBe(false)
     expect(reduceMode(closed, { type: 'open', mode: 'firmware' })).toBe(closed)
-    expect(reduceMode(closed, { type: 'startOver' })).toBe(closed)
+    expect(reduceMode(closed, { type: 'home' })).toBe(closed)
   })
 
   it('returns the same state for a lock that does not change', () => {
@@ -116,15 +116,24 @@ describe('the app mode (K13)', () => {
   })
 
   it('goes back to the chooser, set up, from the done screen', () => {
-    const s = run(here, { type: 'choose', mode: 'webcam' }, { type: 'home' })
+    const s = run(here, { type: 'choose', mode: 'webcam' }, { type: 'setupDone' })
     expect([s.mode, s.suggest]).toEqual(['chooser', 'set-up'])
     const firmware = run(here, { type: 'choose', mode: 'firmware' })
-    expect(reduceMode(firmware, { type: 'home' })).toBe(firmware)
+    expect(reduceMode(firmware, { type: 'setupDone' })).toBe(firmware)
   })
 
   it('follows a removal or a setup while the chooser shows', () => {
     const s = run({ type: 'probe', webcamHere: true, suggest: 'set-up' })
     expect(reduceMode(s, { type: 'suggest', suggest: '' }).suggest).toBe('')
     expect(reduceMode(s, { type: 'suggest', suggest: 'set-up' })).toBe(s)
+  })
+
+  it('shows that the server has ended after two missed pings in a row, and not while the app is closed to move it', () => {
+    const chooser = reduceMode(initialMode, { type: 'probe', webcamHere: true, suggest: '' })
+    const miss = { type: 'ping', ok: false } as const
+    expect([miss, { type: 'ping', ok: true } as const, miss].reduce(reduceMode, chooser).mode).toBe('chooser')
+    expect(reduceMode(reduceMode(chooser, miss), miss).mode).toBe('gone')
+    const closed = reduceMode(chooser, { type: 'lock', why: 'closed' })
+    expect(reduceMode(reduceMode(closed, miss), miss)).toBe(closed)
   })
 })

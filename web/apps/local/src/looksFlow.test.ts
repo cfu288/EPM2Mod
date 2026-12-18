@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Card, Job } from './api'
 import {
+  canStartWrite,
   canWrite,
   firmwareLine,
   initialLooks,
@@ -27,7 +28,9 @@ const EVENTS = {
   jobRuns: { type: 'job', job: job(false) },
   jobOk: { type: 'job', job: job(true) },
   jobError: { type: 'job', job: job(true, 'The card is full: 2 MB free, 3 MB needed.') },
+  jobFails: { type: 'job', job: job(false, 'The card was taken out.') },
   reload: { type: 'resume', job: job(false) },
+  zipFails: { type: 'problem', problem: 'The zip could not be saved.' },
   home: { type: 'home' },
 } satisfies Record<string, LooksAction>
 
@@ -37,12 +40,12 @@ const STATES = {
   where: run(EVENTS.cardIn, EVENTS.next),
   whereNoCard: run(EVENTS.next),
   writing: run(EVENTS.cardIn, EVENTS.next, EVENTS.write),
+  writingFailed: run(EVENTS.cardIn, EVENTS.next, EVENTS.write, EVENTS.jobFails),
   load: run(EVENTS.cardIn, EVENTS.next, EVENTS.write, EVENTS.jobOk),
 } satisfies Record<string, LooksState>
 
 /** Each state's step, then the step after each event in the order of EVENTS. */
 const TABLE: Record<string, LooksStep[]> = {
-  //            next      back      cardIn    cardOut   write      refused  jobRuns    jobOk     jobError reload     home
   choose: [
     'choose',
     'where',
@@ -54,7 +57,9 @@ const TABLE: Record<string, LooksStep[]> = {
     'choose',
     'choose',
     'choose',
+    'choose',
     'writing',
+    'choose',
     'choose',
   ],
   where: [
@@ -68,7 +73,9 @@ const TABLE: Record<string, LooksStep[]> = {
     'where',
     'where',
     'where',
+    'where',
     'writing',
+    'where',
     'choose',
   ],
   whereNoCard: [
@@ -82,7 +89,9 @@ const TABLE: Record<string, LooksStep[]> = {
     'where',
     'where',
     'where',
+    'where',
     'writing',
+    'where',
     'choose',
   ],
   writing: [
@@ -97,9 +106,42 @@ const TABLE: Record<string, LooksStep[]> = {
     'load',
     'where',
     'writing',
+    'writing',
+    'writing',
     'choose',
   ],
-  load: ['load', 'load', 'load', 'load', 'load', 'load', 'load', 'load', 'load', 'load', 'load', 'choose'],
+  writingFailed: [
+    'writing',
+    'writing',
+    'where',
+    'writing',
+    'writing',
+    'writing',
+    'where',
+    'writing',
+    'load',
+    'where',
+    'writing',
+    'writing',
+    'writing',
+    'choose',
+  ],
+  load: [
+    'load',
+    'load',
+    'load',
+    'load',
+    'load',
+    'load',
+    'load',
+    'load',
+    'load',
+    'load',
+    'load',
+    'load',
+    'load',
+    'choose',
+  ],
 }
 
 describe('the Film simulations tool: every state × every event', () => {
@@ -134,6 +176,17 @@ describe('the Film simulations tool', () => {
     })
     expect(firmwareLine('')).toMatchObject({ install: true })
     expect(firmwareLine('2027.02.15').line).toBe('The connected camera runs EPM2Mod 2027.02.15 and can load these.')
+  })
+
+  it('Back after a failed write returns to the card step, and Try again writes again (A1)', () => {
+    const back = reduceLooks(STATES.writingFailed, EVENTS.back)
+    expect([back.step, back.job]).toEqual(['where', null])
+    expect(reduceLooks(STATES.writingFailed, EVENTS.write)).toMatchObject({ step: 'writing', job: null })
+  })
+
+  it('a second press of Write does not start a second job', () => {
+    expect(canStartWrite(STATES.where)).toBe(true)
+    expect(canStartWrite(STATES.writing)).toBe(false)
   })
 
   it('a reload does not reopen a finished job or a firmware job', () => {

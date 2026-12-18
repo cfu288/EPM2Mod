@@ -138,7 +138,7 @@ describe('the local app', () => {
     const made = server()
     const user = userEvent.setup()
     render(<App />)
-    // no webcam here: the installer opens at once, with no chooser to start over to
+    // no webcam here: the installer opens at once, with no chooser for Home to go back to
     expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
     await waitFor(() => {
       expect(document.title).toBe('EPM2Mod Install or update firmware')

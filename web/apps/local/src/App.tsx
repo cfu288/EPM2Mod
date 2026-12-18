@@ -29,14 +29,34 @@ import {
   type Job,
   type WebcamServer,
 } from './api'
-import { canWrite, firmwareLine, initialLooks, LOOKS_STEPS, reduceLooks, writing as looksWriting } from './looksFlow'
+import {
+  canStartWrite,
+  canWrite,
+  firmwareLine,
+  initialLooks,
+  LOOKS_STEPS,
+  reduceLooks,
+  writing as looksWriting,
+} from './looksFlow'
 import type { LooksAction, LooksState } from './looksFlow'
-import { FLOWS, initial, labels, noStabilizer, onTimeline, reduce, startReady, type Action, type State } from './flow'
+import {
+  canMake,
+  FLOWS,
+  initial,
+  labels,
+  noStabilizer,
+  onTimeline,
+  reduce,
+  startReady,
+  type Action,
+  type State,
+} from './flow'
 import { AppMenu } from './AppMenu'
 import {
   canLeave,
-  canStartOver,
+  canGoHome,
   hasMenu,
+  pinging,
   initialMode,
   reduceMode,
   tools,
@@ -53,6 +73,8 @@ import { running as tetherRunning } from './tetherFlow'
 import { HELP as WEBCAM_HELP, WebcamSetup } from './WebcamSetup'
 
 const ZIP_NAME = 'EPM2Mod-card.zip'
+/** The button that writes a look pack: to the card, or into a zip. */
+const writeLabel = (zip: boolean) => (zip ? 'Create zip' : 'Write to SD card')
 
 const HELP = `${REPO}/blob/main/docs/user/install.md`
 
@@ -403,7 +425,7 @@ function FilmsStep(props: {
             }}
             className={primary}
           >
-            {props.zip ? 'Create zip' : 'Write to SD card'}
+            {writeLabel(props.zip)}
           </button>
         </>
       }
@@ -596,7 +618,6 @@ function Installer(props: {
   const looks = useLooks(presetSlots)
   const { state, dispatch } = props
   const [build, setBuild] = useState<Build | null>(null)
-  const [cards, setCards] = useState<Card[]>([])
   const { step, firmware, zip, card, job, problem } = state
   const running = job !== null && !job.done
   const { onLock } = props
@@ -623,7 +644,6 @@ function Installer(props: {
   const refreshCards = useCallback(() => {
     return api.cards().then(
       (found) => {
-        setCards(found)
         dispatch({ type: 'cards', cards: found })
       },
       (error: unknown) => {
@@ -656,27 +676,20 @@ function Installer(props: {
     running ? 500 : null,
   )
 
-  const submitting = useRef(false)
   const startBuild = (custom: boolean) => {
-    if (submitting.current) return
-    submitting.current = true
+    if (!canMake(state)) return
     // the firmware has Olympus's art filters: every EPM2Mod install gets a look file, loaded with Load Looks; it
     // names all 12 slots, so 12 Olympus art filters are a look file too
     const wanted = firmware === 'original' ? [] : custom ? choicesOf(looks.items) : DEFAULT_CHOICES
     dispatch({ type: 'make', custom })
-    api
-      .make(firmware, wanted, zip ? null : card, noStabilizer(state))
-      .then(
-        (started) => {
-          dispatch({ type: 'job', job: started })
-        },
-        (error: unknown) => {
-          dispatch({ type: 'refused', problem: message(error) })
-        },
-      )
-      .finally(() => {
-        submitting.current = false
-      })
+    api.make(firmware, wanted, zip ? null : card, noStabilizer(state)).then(
+      (started) => {
+        dispatch({ type: 'job', job: started })
+      },
+      (error: unknown) => {
+        dispatch({ type: 'refused', problem: message(error) })
+      },
+    )
   }
 
   const downloadZip = () => {
@@ -721,7 +734,7 @@ function Installer(props: {
           onZip={(on) => {
             dispatch({ type: 'zip', zip: on })
           }}
-          cards={cards}
+          cards={state.cards}
           card={card}
           onCard={(path) => {
             dispatch({ type: 'card', card: path })
@@ -850,24 +863,17 @@ function LooksTool(props: {
     }, [dispatch]),
     busy ? 500 : null,
   )
-  const submitting = useRef(false)
   const write = () => {
-    if (submitting.current) return
-    submitting.current = true
+    if (!canStartWrite(state)) return
     dispatch({ type: 'write' })
-    api
-      .make('films', choicesOf(looks.items), state.zip ? null : state.card)
-      .then(
-        (job) => {
-          dispatch({ type: 'job', job })
-        },
-        (error: unknown) => {
-          dispatch({ type: 'refused', problem: message(error) })
-        },
-      )
-      .finally(() => {
-        submitting.current = false
-      })
+    api.make('films', choicesOf(looks.items), state.zip ? null : state.card).then(
+      (job) => {
+        dispatch({ type: 'job', job })
+      },
+      (error: unknown) => {
+        dispatch({ type: 'refused', problem: message(error) })
+      },
+    )
   }
   const firmware = firmwareLine(props.label)
   const current = LOOKS_STEPS.findIndex((s) => s.id === state.step)
@@ -906,7 +912,7 @@ function LooksTool(props: {
           </p>
           {firmware.install && (
             <button type="button" onClick={props.onFirmware} className={secondary}>
-              Install or update firmware
+              {TOOL_TITLES.firmware}
             </button>
           )}
           <p>This list replaces the camera&apos;s ART menu.</p>
@@ -933,7 +939,7 @@ function LooksTool(props: {
             }}
             onNext={write}
             ready={canWrite(state)}
-            next={state.zip ? 'Create zip' : 'Write to SD card'}
+            next={writeLabel(state.zip)}
             onBack={() => {
               dispatch({ type: 'back' })
             }}
@@ -941,7 +947,15 @@ function LooksTool(props: {
         </>
       )}
       {state.step === 'writing' && (
-        <BuildStep job={state.job} firmware="films" noStabilizer={false} onRetry={write} onBack={() => undefined} />
+        <BuildStep
+          job={state.job}
+          firmware="films"
+          noStabilizer={false}
+          onRetry={write}
+          onBack={() => {
+            dispatch({ type: 'back' })
+          }}
+        />
       )}
       {state.step === 'load' && state.job && (
         <InstallStep
@@ -952,7 +966,9 @@ function LooksTool(props: {
               (blob) => {
                 save(blob, ZIP_NAME)
               },
-              () => undefined,
+              (error: unknown) => {
+                dispatch({ type: 'problem', problem: message(error) })
+              },
             )
           }}
           onFinish={props.onHome}
@@ -968,11 +984,12 @@ function LooksTool(props: {
 async function probe(): Promise<{
   webcamHere: boolean
   suggest: Suggest
-  writing: boolean
+  writing?: Tool
   device?: DeviceServer | null
 }> {
   const job = await api.job().catch(() => null)
-  const writing = job !== null && !job.done
+  // a look pack alone is the Film simulations tool's job; any other is the installer's
+  const writing = job === null || job.done ? undefined : job.firmware === 'films' ? 'looks' : 'firmware'
   // the server is on this computer: a call that does not get through is tried again, so one slow start does not hide
   // the webcam; an answer, also an error, counts
   let webcam: WebcamServer | null | undefined
@@ -1207,23 +1224,21 @@ export default function App() {
 
   // tell the server the page is open; it stops a few minutes after the page is closed. Two failed calls in a row:
   // the server has ended, and every screen says so
-  const [misses, setMisses] = useState(0)
   useInterval(
     useCallback(() => {
       return api.ping().then(
         () => {
-          setMisses(0)
+          dispatchMode({ type: 'ping', ok: true })
         },
         () => {
-          setMisses((n) => n + 1)
+          dispatchMode({ type: 'ping', ok: false })
         },
       )
     }, []),
-    misses >= 2 || mode.locked === 'closed' ? null : 10000,
+    pinging(mode) ? 10000 : null,
   )
-  const gone = misses >= 2 && mode.locked !== 'closed'
 
-  const tool = mode.mode === 'loading' || mode.mode === 'chooser' ? null : mode.mode
+  const tool = mode.mode === 'loading' || mode.mode === 'chooser' || mode.mode === 'gone' ? null : mode.mode
   const name = tool ? TOOL_TITLES[tool] : ''
   useEffect(() => {
     document.title = name ? `EPM2Mod ${name}` : 'EPM2Mod'
@@ -1250,21 +1265,21 @@ export default function App() {
             tools={tools(mode)}
             current={tool}
             canLeave={canLeave(mode)}
-            startOver={mode.webcamHere ? canStartOver(mode) : undefined}
+            home={mode.webcamHere ? canGoHome(mode) : undefined}
             onStartMenubar={mode.suggest === 'set-up' && device?.menubar === 'stopped' ? startMenubar : undefined}
             help={TOOL_HELP[tool]}
             onOpen={(to) => {
               dispatchMode({ type: 'open', mode: to })
             }}
-            onStartOver={() => {
-              dispatchMode({ type: 'startOver' })
+            onHome={() => {
+              dispatchMode({ type: 'home' })
               dispatchInstaller({ type: 'restart' })
             }}
           />
         )
       }
     >
-      {gone && (
+      {mode.mode === 'gone' && (
         <main className="mx-auto max-w-3xl px-4 py-10">
           <Step title="EPM2Mod has closed">
             <p role="alert">
@@ -1274,7 +1289,7 @@ export default function App() {
           </Step>
         </main>
       )}
-      {!gone && mode.mode === 'chooser' && (
+      {mode.mode === 'chooser' && (
         <Chooser
           tools={tools(mode)}
           suggest={mode.suggest}
@@ -1284,13 +1299,13 @@ export default function App() {
           }}
         />
       )}
-      {!gone && mode.mode === 'firmware' && (
+      {mode.mode === 'firmware' && (
         <Installer
           state={installer}
           dispatch={dispatchInstaller}
           onLock={onLock}
           onHome={() => {
-            dispatchMode({ type: 'startOver' })
+            dispatchMode({ type: 'home' })
           }}
           onBackToWebcam={
             mode.fromWebcam
@@ -1301,12 +1316,12 @@ export default function App() {
           }
         />
       )}
-      {!gone && mode.mode === 'webcam' && (
+      {mode.mode === 'webcam' && (
         <main className="mx-auto max-w-3xl px-4 py-10">
           <WebcamSetup
             onLock={onLock}
             onHome={() => {
-              dispatchMode({ type: 'home' })
+              dispatchMode({ type: 'setupDone' })
             }}
             onFirmware={() => {
               // the firmware step at once when there is a card to write to; else the card step first
@@ -1324,7 +1339,7 @@ export default function App() {
           />
         </main>
       )}
-      {!gone && mode.mode === 'looks' && (
+      {mode.mode === 'looks' && (
         <LooksTool
           state={looksState}
           dispatch={dispatchLooks}
@@ -1336,11 +1351,11 @@ export default function App() {
           }}
           onHome={() => {
             dispatchLooks({ type: 'home' })
-            dispatchMode({ type: 'startOver' })
+            dispatchMode({ type: 'home' })
           }}
         />
       )}
-      {!gone && mode.mode === 'tether' && <TetherPage />}
+      {mode.mode === 'tether' && <TetherPage />}
     </PageFrame>
   )
 }
