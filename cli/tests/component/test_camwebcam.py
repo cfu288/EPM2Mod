@@ -114,35 +114,45 @@ class Reader(unittest.TestCase):
         self.assertEqual(reader.missed, 0)
 
     @staticmethod
-    def wrap_cut(frame: bytes, after: bytes, start: int, n: int, chance: bool, show: float | None) -> tuple[W.FrameReader, bytes]:
+    def wrap_cut(
+        frame: bytes, after: bytes, start: int, n: int, chance: bool, seen: bool
+    ) -> tuple[W.FrameReader, bytes, int]:
         """Cut ``frame`` at a wrap, ``after`` behind it, against a copy of the ring whose bytes all differ from the
-        frame's (but its last byte, with ``chance``). The frame's sample shows its final byte count ``show`` s after
-        the cut starts (None: never), as the camera does for about 13 ms a frame."""
-        now = [0.0]
+        frame's (but its last byte, with ``chance``). With ``seen``, a poll before the cut saw the frame's final byte
+        count; at the cut the camera has cleared it, as it does about 20 ms before the next frame shows (wrap count
+        notes 2026-12-19). Also returns the peeks and the clock's moves during the cut (0 each: it waits for
+        nothing)."""
+        now, shown, peeks = [0.0], [False], [0]
 
         def peek(address: int, length: int) -> bytes:
+            peeks[0] += 1
             table = bytearray(length)
             for k in range(cammovie.VIDEO_SAMPLES):
                 struct.pack_into("<I", table, k * cammovie.SAMPLE_SIZE, cammovie.SAMPLE_CLASS)
                 struct.pack_into("<I", table, k * cammovie.SAMPLE_SIZE + 0x70, cammovie.SAMPLE_SECOND)
             k = n % cammovie.VIDEO_SAMPLES * cammovie.SAMPLE_SIZE
             struct.pack_into("<II", table, k + 0x50, n % W.FRAME_WRAP, start)
-            if show is not None and now[0] >= show:
+            if shown[0]:
                 struct.pack_into("<II", table, k + 0x64, len(frame), 1)
             return bytes(table)
 
-        reader = W.FrameReader(peek, 0xA0300000, lambda: now[0], lambda s: now.__setitem__(0, now[0] + s))
+        reader = W.FrameReader(peek, 0xA0300000, lambda: now[0])
+        shown[0] = seen
+        reader.poll()  # the poll before the cut: frame n is the newest, so nothing is cut yet
+        shown[0] = False
         old = bytes(b ^ 0xFF for b in frame)
         if chance:
             old = old[:-1] + frame[-1:]
         reader._keep(start, old + after)
-        unit, _, _ = reader._cut(frame + after, start, {n: (start, 0), n + 1: (start - 0x200000, 0)}, n)
-        return reader, unit or b""
+        peeks[0], then = 0, now[0]
+        with mock.patch("time.sleep", side_effect=AssertionError("the reader slept at a wrap")):
+            unit, _, _ = reader._cut(frame + after, start, {n: (start, 0), n + 1: (start - 0x200000, 0)}, n)
+        return reader, unit or b"", peeks[0] + int(now[0] != then)
 
     def test_soak045_wrap_cuts(self) -> None:
         """Replay of soak 045's wrap cuts: 7 frames whose last byte equalled the old byte there were cut 1 byte short
-        (VideoToolbox refused each, -12909). With the count the camera shows 6 ms into the wait, each ends at its
-        byte count; with none, the cut stays where the copy shows it, and counts as a fallback.
+        (VideoToolbox refused each, -12909). With the count an earlier poll saw, each ends at its byte count; with
+        none, the cut stays where the copy shows it, and counts as a fallback. Neither reads or waits at the cut.
 
         Each case puts the frame and the 128 bytes the wrap probe read after it in front of a copy of the ring that
         matches the probe's record: the bytes after the frame as read, and the frame's last byte equal to the old one
@@ -155,14 +165,54 @@ class Reader(unittest.TestCase):
             frame, after = blob[at : at + case["bytes"]], bytes.fromhex(case["after"])
             at += case["bytes"]
             chance = case["cut"] < case["bytes"]
-            reader, unit = self.wrap_cut(frame, after, case["start"], case["number"], chance, 0.006)
+            reader, unit, waits = self.wrap_cut(frame, after, case["start"], case["number"], chance, True)
             shown.append(unit == frame)
-            self.assertEqual((reader.cuts["awaited"], reader.cuts["rereads"]), (1, 3))
-            reader, unit = self.wrap_cut(frame, after, case["start"], case["number"], chance, None)
+            self.assertEqual((reader.cuts["awaited"], waits), (1, 0))
+            reader, unit, waits = self.wrap_cut(frame, after, case["start"], case["number"], chance, False)
             never.append(len(unit))  # 045's cut: 1 byte short for the first 7
-            self.assertEqual((reader.cuts["fallback"], reader.cuts["rereads"]), (1, W.FrameReader.COUNT_TRIES))
+            self.assertEqual((reader.cuts["fallback"], waits), (1, 0))
         self.assertEqual(shown, [True] * len(cases))
         self.assertEqual(never, [case["cut"] for case in cases])
+
+    def test_soak046_wrap_counts(self) -> None:
+        """Replay of soak 046's 122 wrap cuts before its restart: a poll had seen the final byte count of 13 of them
+        before the cut, always equal to the bytes cut there. The reader cuts those 13 at the count and the rest
+        where the copy shows the end, and adds no delay at any wrap (046's rereads there raised the median gap
+        before a wrap frame from 43 ms in soak 045 to 235 ms).
+
+        The frames are stand-ins of each record's length whose last byte equals the old byte there, so only the
+        count can end them exactly."""
+        golden = Path(__file__).parents[1] / "golden"
+        cases = json.loads((golden / "soak046-wrap-counts.json").read_text())["cases"]
+        self.assertEqual((len(cases), sum(1 for c in cases if c["seen"])), (122, 13))
+        cuts = {"awaited": 0, "fallback": 0}
+        for case in cases:
+            frame = W.AUD + bytes((case["number"] + k) % 255 + 1 for k in range(case["bytes"] - len(W.AUD)))
+            reader, unit, waits = self.wrap_cut(
+                frame, b"\x55" * 256, case["start"], case["number"], True, bool(case["seen"])
+            )
+            self.assertEqual(waits, 0)
+            self.assertEqual(len(unit), case["bytes"] if case["seen"] else case["bytes"] - 1)
+            for k in cuts:
+                cuts[k] += reader.cuts[k]
+        self.assertEqual(cuts, {"awaited": 13, "fallback": 109})
+
+    def test_no_sleep_while_following(self) -> None:
+        """The reader never sleeps: a wrap cut takes the polls' samples as they are (soak 046: waiting there for a
+        count stalled the stream about every 3 s). It takes no sleep function, and never calls ``time.sleep``."""
+        self.assertNotIn("sleep", inspect.signature(W.FrameReader).parameters)
+        ram = FakeRam()
+        clock = Clock(ram)
+        ram.record(0.0)
+        clock.wait(0.2)
+        reader = W.FrameReader(ram.peek, cammovie.find_samples(ram.peek), clock)
+        frames: list[W.Frame] = []
+        for _ in range(100):
+            with mock.patch("time.sleep", side_effect=AssertionError("the reader slept")):
+                frames += reader.poll()
+            clock.wait(0.1)  # outside the reader: the fake clock sleeps too
+        self.assertGreater(reader.cuts["wrap"], 5)
+        self.assert_exact(ram, frames, first_lap=60)
 
     def test_a_lagging_address(self) -> None:
         """A sample that shows the address of the frame 60 before (for up to 2 s on the camera) changes no cut: the

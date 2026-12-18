@@ -229,8 +229,8 @@ class FrameReader:
     as Mark One found), so the reader takes the frame boundaries from the bytes. Every frame starts with a delimiter,
     and the next frame starts one byte after the frame ends: a frame ends one byte before the first delimiter after
     its start. Where the encoder wrapped to the start of its ring, no delimiter follows the frame: it ends where the
-    bytes stop differing from what the reader read there before (``ram``); its final byte count, which the reader
-    waits for there (``_final``), settles the last byte. A frame that
+    bytes stop differing from what the reader read there before (``ram``); its final byte count, where an earlier
+    poll saw it (``counts``), settles the last byte. A frame that
     no longer starts with a delimiter was overwritten before it was read: it counts in ``missed``. A new recording
     numbers its frames from 1 again, while the samples it has not reached yet still hold the old recording's frames
     (camera, runseg): call ``new_recording`` before the recording starts again, and the reader leaves those out.
@@ -243,11 +243,6 @@ class FrameReader:
     #: (s after the cut). At most ``WRAPS_KEPT`` records a session: 2,048 records of about 3 KB, more than 50 min.
     PROBE, PROBE_AGAIN, WRAPS_KEPT = 512, 0.1, 2048
 
-    #: At a wrap with no final byte count yet: how often (s) and how many times the reader reads the frame's sample
-    #: again for it. Soak 045: the camera shows a frame's count for about 13 ms (in 36 % of frames, polls 37 ms
-    #: apart), so 2 ms reads for up to 40 ms should catch it.
-    COUNT_EVERY, COUNT_TRIES = 0.002, 20
-
     #: The bytes of the ring the reader keeps a copy of, centred on the first frame it reads (the camera's ring is
     #: about 2.8 MB, camera task 036).
     RAM = 0x800000
@@ -257,10 +252,9 @@ class FrameReader:
         peek: Peek,
         first: int,
         clock: Callable[[], float] = time.monotonic,
-        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         """Follow the samples at ``first`` with ``peek``; nothing is read yet."""
-        self.peek, self.first, self.clock, self.sleep = peek, first, clock, sleep
+        self.peek, self.first, self.clock = peek, first, clock
         self.last = 0  # the number of the last frame given out; 0 before the first poll
         self.missed = 0
         self.sizes: list[int] = []
@@ -273,9 +267,9 @@ class FrameReader:
         #: How each frame's end was found: next (the next frame's delimiter), wrap (the copy of the ring), count (the
         #: sample's final count), long (none of them: the frame keeps the bytes after it); stale (polls that
         #: waited because a sample still held an address given out before); dropped (a frame of the first
-        #: poll's backlog with no end to find: the stream starts after it). At a wrap: awaited (cuts at the
-        #: count that ``_final`` read), fallback (cuts where no count came, at the copy's end) and rereads (the
-        #: extra sample reads that took).
+        #: poll's backlog with no end to find: the stream starts after it). At a wrap where the copy cannot settle
+        #: the last byte: awaited (cuts at the count an earlier poll saw, ``counts``) and fallback (cuts at the copy's
+        #: end, no count seen).
         self.cuts = dict.fromkeys(
             (
                 "next",
@@ -286,7 +280,6 @@ class FrameReader:
                 "dropped",
                 "awaited",
                 "fallback",
-                "rereads",
             ),
             0,
         )
@@ -307,6 +300,11 @@ class FrameReader:
         #: reader's copy of them, which of those it had read, and the same bytes read again ``PROBE_AGAIN`` s later
         #: (``probe_again``, called after the frames went out).
         self.wraps: list[dict[str, Any]] = []
+        #: The final byte counts the polls saw, by frame number: (start address, count). The camera shows a count
+        #: for one table read and clears it before the next frame shows, so a wrap cut, which waits for the next
+        #: frame, can only use one seen earlier (wrap count notes, 2026-12-19; reading again at the cut stalled each
+        #: wrap by about 200 ms in soak 046 and found none).
+        self.counts: dict[int, tuple[int, int]] = {}
 
     def new_recording(self) -> None:
         """Note the samples as they are now: the next recording's frames are the ones that differ.
@@ -317,6 +315,7 @@ class FrameReader:
         table = read_samples(self.peek, self.first) or {}
         self.stale = {(n, v[0]) for n, v in table.items()}
         self.last, self.next, self.sure = 0, None, False
+        self.counts = {}
         if self.held or self.given:
             # a restart or a photo during the session: its frames go out at once, the ended recording's held ones not
             self.holding, self.held = False, []
@@ -341,7 +340,9 @@ class FrameReader:
             # a recording that ``new_recording`` was not told of: follow the new numbers only
             table = {n: v for n, v in table.items() if n < self.last - VIDEO_SAMPLES}
             self.last, self.next, self.sure = 0, None, False
+            self.counts = {}
         newest = max(table)
+        self.counts.update((n, v) for n, v in table.items() if v[1])
         if not self.last:
             self.last = (
                 min(table) - 1
@@ -392,6 +393,7 @@ class FrameReader:
                 self.missed += 1
             n += 1
         self._keep(at, data[:keep])
+        self.counts = {k: v for k, v in self.counts.items() if k > self.last}
         del self.sizes[:-60]
         if self.last > VIDEO_SAMPLES:
             self.stale = set()  # the encoder has used every sample since
@@ -477,8 +479,8 @@ class FrameReader:
         if how == "wrap" and data[end + 1 : end + 1 + len(AUD)] != AUD:
             # the copy cannot tell the frame's last byte from an equal old byte there (soak 045: 7 of 1,011 wrap
             # cuts 1 byte short): the camera's count can
-            counted = self._final(n, start)
-            if 0 < counted < len(data):
+            address, counted = self.counts.get(n, (0, 0))
+            if address == start and 0 < counted < len(data):
                 how, end = "count", counted
                 self.cuts["awaited"] += 1
             else:
@@ -494,23 +496,6 @@ class FrameReader:
             (self.base, False) if self.base is not None else None,
             len(data),
         )
-
-    def _final(self, n: int, start: int) -> int:
-        """Frame ``n``'s final byte count, from its sample read again every ``COUNT_EVERY`` s, at most
-        ``COUNT_TRIES`` times; 0 when it did not show.
-
-        Raises:
-            UnavailableError: The link failed.
-        """
-        for _ in range(self.COUNT_TRIES):
-            self.sleep(self.COUNT_EVERY)
-            self.cuts["rereads"] += 1
-            address, count = (read_samples(self.peek, self.first) or {}).get(
-                n % FRAME_WRAP, (0, 0)
-            )
-            if count and address == start:
-                return count
-        return 0
 
     def _probe(self, n: int, how: str, start: int, data: bytes, end: int) -> None:
         """Record frame ``n``, cut at ``end`` bytes from ``start`` before a wrap, for the wrap probe: no peek here."""
@@ -612,7 +597,7 @@ class FrameReader:
         for block in range(0, len(data) - 63, 64):
             if self._unchanged(at + block, data[block : block + 64]):
                 end = block
-                # a frame whose last byte equals the old byte there ends 1 byte short here: ``_final`` settles it
+                # a frame whose last byte equals the old byte there ends 1 byte short here: a seen count settles it
                 while end > 0 and self._unchanged(at + end - 1, data[end - 1 : end]):
                     end -= 1
                 return end
