@@ -159,6 +159,8 @@ MONITOR_BRIGHTNESS = 31
 #: Rec View, the picture shown after each shot (user info 19, tenths of a second; 0 Off, 255 Auto; lab 2026-12-13,
 #: the Setup Menu's Rec View). A webcam session sets it Off so a photo goes back to live view at once.
 REC_VIEW, REC_VIEW_OFF = 19, 0
+#: Backlit LCD, the seconds before the screen dims (user info 161: 8, 30, 60; 255 Hold, never; Custom Menu D).
+BACKLIT_LCD, BACKLIT_LCD_TIMES = 161, (8, 30, 60)
 DIM_MONITOR = {MONITOR_BRIGHTNESS: -7}
 
 

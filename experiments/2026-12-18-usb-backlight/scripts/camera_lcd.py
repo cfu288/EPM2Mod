@@ -74,7 +74,7 @@ def probe() -> None:
         old = lcd_seconds(link)
         old_stored = camprim.get_setting(link, 161, stored=True)  # the guard sets back only values it read
         before = words(link)
-        answer = camprim.start_save_lcd(link)
+        answer = camprim.start_save_lcd(link, 8)
         mode, level, gui = words(link)
         verdict("P1", "API_SUCCESS" in answer and mode == 1,
                 f"GUI {gui:#x}, 161 was {old}, mode/level before {before[:2]}, A09: {answer.strip()!r}, mode {mode}")
