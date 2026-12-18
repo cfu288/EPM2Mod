@@ -882,6 +882,29 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
+            "camera flash",
+            DEVELOPERS,
+            "Write a build's firmware into the camera over USB, then read its label to prove it: over USB mode MTP "
+            "when the running build has the update operations there, else over Storage (on macOS through the "
+            "root entry). The camera runs its own check of the image first.",
+            "a line per step on stderr; the camera log gets a row before and after",
+            True,
+            "",
+            (
+                "epm2mod camera flash webcam-7-pin-hole-wb --disable-ibis",
+                "epm2mod camera flash --olympus-firmware",
+            ),
+            {},
+            {
+                3: "no such build, or its image is not made yet",
+                5: "the image is not Olympus's firmware, not camera-tested and not signed by CI; the menu comparison "
+                "has not passed; the camera runs an unknown build or one without the USB operations; or the "
+                "battery is under 80 % (nothing was sent)",
+                6: "no camera in USB mode MTP, the camera refused a step before the write, no root entry, the "
+                "camera did not come back, or it came back with another label",
+            },
+        ),
+        Command(
             "camera battery",
             DEVELOPERS,
             "Read the camera's battery over USB mode MTP: the level in % and the raw voltage (vbat16, vbat8).",
@@ -2267,18 +2290,46 @@ def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod camera usb-switch``: write USB Mode, save it, restart the camera and reconnect."""
-    from . import camconnect, camlink, camrecipes
+    """Run ``epm2mod camera usb-switch``: write USB Mode, save it, restart the camera and reconnect.
 
-    allow = camconnect.allow_list(ctx.checkout())
+    On macOS without root, USB mode Storage has no shell here: the root entry switches it back to MTP.
+    """
+    from . import camconnect, camflash, camlink, camprim, camrecipes, flashgate
+
+    checkout = ctx.checkout()
+    allow = camconnect.allow_list(checkout)
+    if not camlink.storage_shell():
+        if camconnect.usb_mode() == "storage":
+            if args.mode == "storage":
+                print("USB mode storage: the camera is on USB as storage")
+                return 0
+            status = camflash.run_root(["usb-switch", "mtp"], b"")
+            if status:
+                raise camrecipes.SwitchFailed(
+                    f"the root entry did not switch the camera to MTP (exit status {status})"
+                )
+            camconnect.wait_usb("mtp", camflash.SWITCH_WAIT)
+            link = camconnect.open_when_ready(
+                lambda mode: camlink.connect(allow, mode), "mtp", camflash.SWITCH_WAIT
+            )
+            try:
+                camrecipes.open_session(camrecipes.Cam(link, say=_hint))
+                got = camprim.get_setting(link, camrecipes.USB_MODE, stored=True)
+            finally:
+                link.close()
+            if got != USB_MODES["mtp"]:
+                raise camrecipes.SwitchFailed(
+                    f"the camera came back as mtp but USB Mode reads {got}, not {USB_MODES['mtp']}: run again"
+                )
+            print(f"USB mode mtp: USB Mode reads {got}")
+            return 0
+        if args.mode == "storage" and not flashgate.ENTRY.exists():
+            # Without a way back from Storage, the camera would wait for a replug.
+            raise camrecipes.SwitchFailed(
+                "not switched: this computer has no shell in USB mode Storage, so only the root entry switches "
+                "the camera back to MTP: install it as the root entry guide of the developer documents says"
+            )
     now, link = camlink.connect_any(allow)
-    if args.mode == "storage" and now != "storage" and not camlink.storage_shell():
-        link.close()
-        # Without a shell in Storage, usb-switch mtp cannot switch back: the camera would wait for a replug.
-        raise camrecipes.SwitchFailed(
-            "not switched: this computer has no shell in USB mode Storage, so it could not switch the camera "
-            "back to MTP; on macOS run the command as root"
-        )
     cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
     try:
         if now == "mtp":
@@ -2296,6 +2347,39 @@ def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
         return 0
     new.close()
     print(f"USB mode {args.mode}: USB Mode reads {value}")
+    return 0
+
+
+def _cam_flash(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera flash``: the checks, the write, the owner's presses, and the label after."""
+    from . import camconnect, camflash, camlink
+
+    if args.olympus_firmware == (args.build is not None):
+        raise UsageError(
+            "name a build, or give --olympus-firmware for Olympus's firmware"
+        )
+    checkout = ctx.checkout()
+    image = camflash.resolve(checkout, args.build, args.no_stabilizer)
+    signature = b""
+    if args.build is not None:
+        sig = (
+            Path(args.signature)
+            if args.signature
+            else (image_path(checkout, image.name).with_suffix(".BIN.sig"))
+        )
+        signature = sig.read_bytes() if sig.is_file() else b""
+    allow = camconnect.allow_list(checkout)
+    host = camflash.Host(
+        open_link=lambda mode: camlink.connect(allow, mode),
+        products=camconnect.usb_products,
+        root=camflash.run_root,
+        eject=camflash.eject_card,
+        storage_shell=camlink.storage_shell(),
+        log=checkout.camera_log,
+        say=_hint,
+    )
+    camflash.flash(checkout, image, signature, host)
+    print(f"flashed {image.name}: the camera reads label {image.label or 'none'}")
     return 0
 
 
@@ -2887,6 +2971,7 @@ HANDLERS: dict[str, Handler] = {
     "camera agent": _cam_agent,
     "camera usb-mode": _cam_usb_mode,
     "camera usb-switch": _cam_usb_switch,
+    "camera flash": _cam_flash,
     "camera battery": _cam_battery,
     "camera state": _cam_state,
     "camera wait": _cam_wait,
@@ -3396,6 +3481,24 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             choices=tuple(USB_MODES),
             help="mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: "
             "the camera asks; none: read the setting only",
+        )
+    elif command == "camera flash":
+        parser.add_argument(
+            "build",
+            metavar="BUILD",
+            nargs="?",
+            help="the build whose image 'epm2mod build make' wrote",
+        )
+        parser.add_argument(
+            "--olympus-firmware",
+            action="store_true",
+            help="write Olympus's firmware instead of a build",
+        )
+        _add_no_stabilizer(parser)
+        parser.add_argument(
+            "--signature",
+            metavar="FILE",
+            help="CI's signature of the image; default: the image's path with .sig added",
         )
     elif command == "camera state":
         parser.add_argument(

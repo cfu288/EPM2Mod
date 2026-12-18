@@ -256,9 +256,34 @@ To move the camera between USB mode Storage and MTP with the cable left in, run 
 
 Each step
 prints a `usb-switch:` line on stderr. On macOS, MTP needs no admin rights. On macOS without root, a switch to
-Storage is confirmed by the USB product id alone, because the Storage shell needs root there. Camera record: Storage
+Storage is confirmed by the USB product id alone, because the Storage shell needs root there. The way back from
+Storage to MTP then goes through the root entry, a root-owned copy of the command that two sudoers lines allow. Without
+the root entry, `usb-switch storage` refuses on macOS, so the camera never waits for a replug. Camera record: Storage
 to MTP in 6 s on webcam-5 (experiments/2026-12-14-usb-reboot/results/camera-run-2.md); MTP to Storage is not run
 on a camera yet.
+
+### camera flash
+
+To write a build into the camera over the cable, make its image and run
+`uv run epm2mod camera flash NAME --disable-ibis`. To go back to Olympus's firmware, run
+`uv run epm2mod camera flash --olympus-firmware`. Start with the camera in USB mode MTP.
+
+The command sends nothing and refuses in these cases:
+
+- The image is not Olympus's firmware, not a camera-tested build and has no CI signature. The signature
+  (`NAME-no-stabilizer.BIN.sig` beside the image) comes from the firmware signing workflow.
+- The build changes menus and `tools/menu-check.sh flash NAME` has not passed on its image.
+- The camera runs an unknown build, or a build without the USB operations.
+- The battery is under 80 %.
+
+Then it adds a "before" row to the camera log and writes the image with Olympus's update operations. The camera checks
+the uploaded image itself. The write goes once, and only after that check passed. When the running build has the update
+operations in USB mode MTP, the write goes over MTP. Otherwise the command switches the camera to Storage, unmounts the
+card's disk and writes there (on macOS through the root entry).
+
+When the camera's screen shows that the update ended, press ON/OFF (the camera switches off), then press ON/OFF again.
+The command waits up to 30 minutes for the camera, switches it back to MTP, and reads the label. It exits 0 only when
+the label is the build's, and adds the result to the camera log.
 
 ### camera webcam
 

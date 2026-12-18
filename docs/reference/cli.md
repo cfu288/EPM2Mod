@@ -1230,6 +1230,35 @@ epm2mod camera usb-switch mtp
 epm2mod camera usb-switch storage
 ```
 
+### epm2mod camera flash
+
+Write a build's firmware into the camera over USB, then read its label to prove it: over USB mode MTP when the running build has the update operations there, else over Storage (on macOS through the root entry). The camera runs its own check of the image first.
+
+```
+epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--signature FILE] [BUILD]
+```
+
+- Output: a line per step on stderr; the camera log gets a row before and after.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `BUILD` | the build whose image 'epm2mod build make' wrote |  |
+| `--olympus-firmware` | write Olympus's firmware instead of a build |  |
+| `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
+| `--signature FILE` | CI's signature of the image; default: the image's path with .sig added |  |
+
+- Exit 3: no such build, or its image is not made yet.
+- Exit 5: the image is not Olympus's firmware, not camera-tested and not signed by CI; the menu comparison has not passed; the camera runs an unknown build or one without the USB operations; or the battery is under 80 % (nothing was sent).
+- Exit 6: no camera in USB mode MTP, the camera refused a step before the write, no root entry, the camera did not come back, or it came back with another label.
+
+Examples:
+
+```sh
+epm2mod camera flash webcam-7-pin-hole-wb --disable-ibis
+epm2mod camera flash --olympus-firmware
+```
+
 ### epm2mod camera battery
 
 Read the camera's battery over USB mode MTP: the level in % and the raw voltage (vbat16, vbat8).
