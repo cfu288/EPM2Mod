@@ -13,13 +13,21 @@ from __future__ import annotations
 import json
 import re
 import struct
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from typing import Literal
 
 from . import camprim, camrecipes
-from .camlink import END_SESSION, PEEK_MAX, REPLUG, WRITES_OFF, StartError, Transport
+from .camlink import (
+    END_SESSION,
+    NOT_SUPPORTED,
+    PEEK_MAX,
+    REPLUG,
+    WRITES_OFF,
+    StartError,
+    Transport,
+)
 from .camprim import Key
 from .camprim import (
     ReplyError as ReplyError,
@@ -392,6 +400,8 @@ class MovieRecorder:
         self.journal: Path | None = None
         #: True once this session compared the heap peek with ``sc heapshow`` (``heap``).
         self.heap_checked = False
+        #: How many times this session sent the backlight off (``keep_dark``).
+        self.darks = 0
 
     # the Recorder protocol
 
@@ -416,7 +426,7 @@ class MovieRecorder:
             StartError: the firmware has no live operation, or no recording started.
             UnavailableError: the link failed.
         """
-        check_firmware(self.peek, self.firmware)
+        check_firmware(self.peek, self.nolimit, self.firmware)
         answer = camprim.live(self.link, 1 | WRITES_OFF)
         if answer != 0x2001:
             raise StartError(
@@ -429,14 +439,42 @@ class MovieRecorder:
         self._restore_journal()
         check_battery(self.cam)
         self._mode("after live 0x101")
+        self._keep_user_values()
         self._debug_log_on()
-        self._screen_off()
+        self._screen_dim()
         self._rec_view_off()
-        self._save_journal()
         self.delete_empty_movies()
         self._wait_state(RECORD_STATES, LIVE_WAIT)
         self._press_start("start")
         self._mode("recording")
+        # after the first frames: an off sent before live view came up did not hold (owner, 2026-12-18)
+        self.keep_dark()
+
+    def keep_dark(self) -> None:
+        """Switch the monitor's backlight off (``sdk api A11 0``); layer 3 calls this again every ``DARK_EVERY`` s.
+
+        The screen never went dark in a session that sent the off once, right after live 0x101 (owner, 2026-12-18),
+        though an off sent in live view after a session made it dark (owner, 22:28 UTC). Inferred cause: A11 sends the display
+        brightness codes 15 (off) and 16 (on) through api_disp_Disp_Set_Brightness_Ext (0x7E67B6D2), and the
+        camera's own brightness writes (0x7E6785B8, from the display device 0x7EB8D304 and the Backlit LCD level
+        0x7E68D92D) set a level 0-14 on the same display, so a write when live view or a recording starts replaces
+        the off. The firmware is not changed here, so the session sends the off again.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        answer = camprim.backlight(self.link, 0).strip().replace("\n", " / ")
+        self.darks += 1
+        if self.darks == 1 or "API_SUCCESS" not in answer:
+            self._say(f"screen: backlight off ({self.darks}): {answer}")
+
+    def nolimit(self) -> int:
+        """Send nolimit mode 0 (0x948A); return the camera's answer: 0x2005 on a firmware without the operation.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        return camprim.nolimit(self.link)
 
     def end_recording(self) -> None:
         """Press the movie key to end the recording, the first half of a planned restart.
@@ -778,10 +816,6 @@ class MovieRecorder:
             camrecipes.SettingNotSet: the camera read back another value.
             UnavailableError: the link failed.
         """
-        if "debug log" not in self.kept:
-            self.kept["debug log"] = camprim.get_setting(
-                self.link, camrecipes.DEBUG_LOG, stored=True
-            )
         camrecipes.write_setting(self.cam, camrecipes.DEBUG_LOG, 1)
         self._say(f"Debug Log On for the session (it was {self.kept['debug log']})")
 
@@ -863,10 +897,6 @@ class MovieRecorder:
             camrecipes.SettingNotSet: the camera read back another value.
             UnavailableError: the link failed.
         """
-        if "rec view" not in self.kept:
-            self.kept["rec view"] = camprim.get_setting(
-                self.link, camrecipes.REC_VIEW, stored=True
-            )
         camrecipes.write_setting(self.cam, camrecipes.REC_VIEW, camrecipes.REC_VIEW_OFF)
         self._say(f"Rec View Off for the session (it was {self.kept['rec view']})")
 
@@ -883,8 +913,20 @@ class MovieRecorder:
             )
             self._say(f"Rec View written back to {self.kept['rec view']}")
 
-    def _screen_off(self) -> None:
-        """Dim the monitor (setting 31 to -7, the user's value kept) and switch its backlight off for the session: the
+    def _keep_user_values(self) -> None:
+        """Read the user's values of ``JOURNAL_SETTINGS`` once per run and write them to ``journal`` before the session
+        changes any of them, so a session killed at any later step leaves them for the next start to write back.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        for name, info in JOURNAL_SETTINGS.items():
+            if name not in self.kept:
+                self.kept[name] = camprim.get_setting(self.link, info, stored=True)
+        self._save_journal()
+
+    def _screen_dim(self) -> None:
+        """Dim the monitor (setting 31 to -7, the user's value kept) until the backlight goes off (``keep_dark``): the
         camera does not charge over USB, so the screen is battery the webcam does not need.
 
         Raises:
@@ -892,16 +934,11 @@ class MovieRecorder:
             UnavailableError: the link failed.
         """
         brightness = camrecipes.MONITOR_BRIGHTNESS
-        if "brightness" not in self.kept:
-            self.kept["brightness"] = camprim.get_setting(
-                self.link, brightness, stored=True
-            )
         camrecipes.write_setting(
             self.cam, brightness, camrecipes.DIM_MONITOR[brightness]
         )
-        answer = camprim.backlight(self.link, 0).strip().replace("\n", " / ")
         self._say(
-            f"screen: brightness {camrecipes.DIM_MONITOR[brightness]} (was {self.kept['brightness']}), backlight off: {answer}"
+            f"screen: brightness {camrecipes.DIM_MONITOR[brightness]} (was {self.kept['brightness']})"
         )
 
     def _screen_back(self) -> None:
@@ -919,7 +956,7 @@ class MovieRecorder:
             )
         self._say(
             f"screen: backlight on ({'confirmed' if lit else 'NOT confirmed: switch the camera off and on'}), "
-            f"brightness back to {self.kept.get('brightness')}"
+            f"brightness back to {self.kept.get('brightness')}, {self.darks} backlight offs sent"
         )
 
     def _say(self, text: str) -> None:
@@ -1035,7 +1072,8 @@ MODE_NAMES = {
 #: read in the uncached view (lab 2026-12-13, webcam-2: both views read 2027.02.04 in the webcam rebuild's label lab).
 LABEL, LABEL_BYTES = 0xBEBB300A, 20
 #: The builds with the webcam's firmware side (usb-tools-9 or later: card writes off, live, nolimit), by label. A
-#: test checks it against every build description (``webcam_build``).
+#: test checks it against every build description (``webcam_build``). The webcam's own check asks the camera instead
+#: (``check_firmware``), so a later build works without a new entry here.
 WEBCAM_LABELS = {
     "2027.02.03": "usb-tools-9",
     "2027.02.04": "webcam-2",
@@ -1063,9 +1101,8 @@ def webcam_build(specs: Sequence[str]) -> bool:
 
 @dataclass(frozen=True)
 class Firmware:
-    """Which firmware the webcam takes, by build label, and what to tell a camera with another one."""
+    """What to tell a camera whose firmware has no webcam."""
 
-    labels: Mapping[str, str] = field(default_factory=lambda: dict(WEBCAM_LABELS))
     #: The firmware date to name (the camera's Setup Menu > Firmware shows it), and whether this installer writes it.
     need: str = WEBCAM_LABEL
     installer: bool = False
@@ -1100,22 +1137,29 @@ def firmware_label(peek: Callable[[int, int], bytes]) -> str | None:
 
 
 def check_firmware(
-    peek: Callable[[int, int], bytes], firmware: Firmware = Firmware()
-) -> str:
-    """Return the camera's build label when its firmware has the webcam; peeks only.
+    peek: Callable[[int, int], bytes],
+    nolimit: Callable[[], int],
+    firmware: Firmware = Firmware(),
+) -> str | None:
+    """Return the camera's build label (None for a build without one) when its firmware has the webcam's side.
+
+    The check asks the camera, not a list of labels: nolimit (0x948A) came with usb-tools-9, together with the card
+    writes off and live that the webcam needs. Sent with no session of ours it stores nothing and answers 0x2019; a
+    firmware without it answers 0x2005 (``camprim.nolimit``).
 
     Raises:
-        WrongFirmware: another build, Olympus's firmware, or a firmware without USB operations: the sentence says
-            what to install (``firmware.fix``).
+        WrongFirmware: Olympus's firmware, a build before usb-tools-9, or a firmware without USB operations: the
+            sentence says what to install (``firmware.fix``).
         UnavailableError: the link failed.
     """
     try:
         label = firmware_label(peek)
+        has = nolimit() != NOT_SUPPORTED
     except StartError:
         raise WrongFirmware(
             f"this camera's firmware has no webcam: {firmware.fix}"
         ) from None
-    if label is None or label not in firmware.labels:
+    if not has:
         named = f"EPM2Mod {label}" if label else "Olympus's firmware"
         raise WrongFirmware(
             f"this camera runs {named}, which has no webcam: {firmware.fix}"

@@ -1,6 +1,10 @@
 {
  "start, restart, finish": [
   [
+   "read",
+   "0x948a"
+  ],
+  [
    "live",
    "0x101"
   ],
@@ -22,6 +26,14 @@
   ],
   [
    "shell",
+   "app Get_CameraUserInfo 31"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 19"
+  ],
+  [
+   "shell",
    "app Set_CameraUserInfo 447 1"
   ],
   [
@@ -38,10 +50,6 @@
   ],
   [
    "shell",
-   "app Get_CameraUserInfo 31"
-  ],
-  [
-   "shell",
    "app Set_CameraUserInfo 31 -7"
   ],
   [
@@ -55,14 +63,6 @@
   [
    "shell",
    "app Get_CameraInfo 31"
-  ],
-  [
-   "shell",
-   "sdk api A11 0"
-  ],
-  [
-   "shell",
-   "app Get_CameraUserInfo 19"
   ],
   [
    "shell",
@@ -143,6 +143,10 @@
   [
    "shell",
    "app Get_CameraUserInfo 43"
+  ],
+  [
+   "shell",
+   "sdk api A11 0"
   ],
   [
    "shell",

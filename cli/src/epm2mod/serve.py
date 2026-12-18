@@ -308,7 +308,8 @@ class App:
         return macptp.camera_on_usb()
 
     def webcam_state(self) -> dict[str, Any]:
-        """``GET /api/webcam``: the webcam's state with ``camera``, an E-PM2 in USB mode MTP on the bus. Where the
+        """``GET /api/webcam``: the webcam's state with ``camera``, an E-PM2 in USB mode MTP on the bus, and ``user``,
+        what holds the camera (``camera_user``: the menu bar app watches the screen only while it is ""). Where the
         webcam can be set up (macOS 13 or later), the setup's check follows the camera: when it leaves the bus, a
         finished check is cleared, so the setup asks for the camera again."""
         webcam = self.webcam
@@ -319,7 +320,7 @@ class App:
         with webcam.lock:
             if not usb and webcam.checked["status"] in ("ok", "error"):
                 webcam.checked = {"status": "", "error": "", "problem": ""}
-        return {**webcam.state(), "camera": usb}
+        return {**webcam.state(), "camera": usb, "user": self.camera_user()}
 
     def tether_state(self) -> dict[str, Any]:
         """The tether run's state, or idle with no folder; ``supported`` is False where tethering is not offered."""
@@ -942,16 +943,12 @@ def make_webcam(
 
 
 def webcam_firmware(build: BuildDescription) -> cammovie.Firmware:
-    """The firmware the app's webcam takes: the webcam builds, and this installer's own build when it is one (a
-    release's build carries the release's date as its label); and what to tell a camera with another firmware.
+    """What to tell a camera whose firmware has no webcam: this installer's own build when it is a webcam build (a
+    release's build carries the release's date as its label), else the pinned webcam firmware.
     """
     if not cammovie.webcam_build(build.specs):
         return cammovie.Firmware()
-    return cammovie.Firmware(
-        {**cammovie.WEBCAM_LABELS, build.label or "": build.name},
-        build.label or cammovie.WEBCAM_LABEL,
-        installer=True,
-    )
+    return cammovie.Firmware(build.label or cammovie.WEBCAM_LABEL, installer=True)
 
 
 #: PyAV for the webcam's decoder, pinned with the sha256 of each wheel (a release installs it on the first start).

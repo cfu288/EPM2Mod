@@ -76,7 +76,6 @@ If your Mac rejected this copy of EPM2Mod during setup, get a new copy. Close EP
 
 - The webcam only works on a Mac running macOS 13 or later.
 - The camera does not charge over USB, so start long sessions with a full battery.
-- To save battery, the camera's screen stays dark while the webcam is running.
 - The video feed has no audio. Select your Mac's microphone in your video app.
 - Taking a photo during a webcam session pauses the video for about 5 seconds while the camera saves the image.
 
