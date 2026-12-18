@@ -1666,7 +1666,7 @@ def lens_confdata_lens(link: Transport) -> str:
         > lens confdata lens
         LENS_INFO_CONFDATA
         id            = 0 0 14 10 0 0
-        serial_number = ABJG27304
+        serial_number = ABCD12345
 
     Camera:
         V lab; V lab 2026-12-07 s10 adapter too (class READ; example from camera 2026-12-07).

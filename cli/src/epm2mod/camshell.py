@@ -38,7 +38,8 @@ from .errors import Epm2ModError, UnavailableError
 VID, PID = 0x07B4, 0x012E
 #: The camera in USB mode MTP (connection type 4; camera 2026-12-13).
 MTP_PID = 0x012F
-#: An OpenSession answer: a session is open already (PTP 0x201E), which the link then uses.
+#: An OpenSession answer: a session is open already (PTP 0x201E). Use it on both links: a client that exits
+#: without CloseSession leaves one open (Storage: camera task 047, 2026-12-18).
 SESSION_OPEN = 0x201E
 #: The four PTP operations that may be sent.
 OPEN, CLOSE, SHELL, READBACK = 0x1002, 0x1003, 0x902B, 0x902A
@@ -976,7 +977,7 @@ def open_camera(mtp: bool = False) -> tuple[Session, Callable[[], None]]:
             link = Wrap(eps[usb.util.ENDPOINT_OUT], eps[usb.util.ENDPOINT_IN])
         session = Session(link)
         code, _, _ = session.request(OPEN, [1])
-        if code not in (0x2001, SESSION_OPEN if mtp else 0x2001):
+        if code not in (0x2001, SESSION_OPEN):
             advice = (
                 ": the computer still has the card's disk mounted: eject it and run again"
                 if code == 0xA000

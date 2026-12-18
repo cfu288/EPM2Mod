@@ -423,8 +423,7 @@ def _open_mtp(allow: camshell.AllowList, sock: Path) -> PtpTransport:
     """
     if sys.platform != "darwin":
         raise StartError(
-            "the MTP link runs on macOS (ImageCaptureCore); on this computer choose Storage on the camera's USB "
-            "screen"
+            "this command runs on macOS only: it needs the ImageCaptureCore link to the camera in USB mode MTP"
         )
     link = None
     if sock.exists():

@@ -34,7 +34,7 @@ describe('App', () => {
       ['Docs', 'docs'],
     ] as const) {
       await user.click(within(nav()).getByRole('link', { name }))
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(name)
+      expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(name)
       expect(within(nav()).getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
       expect(window.location.pathname).toBe(`${import.meta.env.BASE_URL}${path}`)
     }
@@ -152,7 +152,7 @@ describe('Films', () => {
     const user = userEvent.setup()
     window.history.replaceState(null, '', `${import.meta.env.BASE_URL}docs`)
     render(<App />)
-    const guides = screen.getByRole('region', { name: 'User guides' })
+    const guides = await screen.findByRole('region', { name: 'User guides' })
     expect(
       within(screen.getByRole('region', { name: 'Developer' })).getByRole('link', {
         name: 'Feasibility and real limits',

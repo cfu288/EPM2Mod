@@ -25,6 +25,7 @@ export type LooksAction =
   | { type: 'cards'; cards: Card[] }
   | { type: 'write' }
   | { type: 'refused'; problem: string }
+  | { type: 'problem'; problem: string }
   | { type: 'job'; job: Job | null }
   | { type: 'resume'; job: Job }
   | { type: 'home' }
@@ -41,6 +42,13 @@ export const LOOKS_STEPS: { id: LooksStep; label: string }[] = [
 
 /** Write can start: a zip, or a card that is plugged in. */
 export const canWrite = (s: LooksState) => s.zip || s.cards.some((c) => c.path === s.card)
+
+/** The job on the Write step failed: Back and Try again are offered. */
+const failed = (s: LooksState) => s.step === 'writing' && s.job?.error != null
+
+/** Write can start now: from the card step, or again after a failed job. The page calls the server only then, so a
+ * second press does not start a second job. */
+export const canStartWrite = (s: LooksState) => (s.step === 'where' || failed(s)) && canWrite(s)
 
 /** A job is writing: the tools stay locked. */
 export const writing = (s: LooksState) => s.step === 'writing' && s.job?.done !== true
@@ -66,6 +74,7 @@ export function reduceLooks(state: LooksState, action: LooksAction): LooksState 
     case 'next':
       return state.step === 'choose' ? { ...state, step: 'where', problem: null } : state
     case 'back':
+      if (failed(state)) return { ...state, step: 'where', job: null }
       return state.step === 'where' ? { ...state, step: 'choose', problem: null } : state
     case 'zip':
       return { ...state, zip: action.zip }
@@ -82,9 +91,11 @@ export function reduceLooks(state: LooksState, action: LooksAction): LooksState 
       return { ...state, cards, card }
     }
     case 'write':
-      return state.step === 'where' && canWrite(state) ? { ...state, step: 'writing', job: null, problem: null } : state
+      return canStartWrite(state) ? { ...state, step: 'writing', job: null, problem: null } : state
     case 'refused':
       return state.step === 'writing' ? { ...state, step: 'where', problem: action.problem } : state
+    case 'problem':
+      return { ...state, problem: action.problem }
     case 'job': {
       const { job } = action
       if (state.step !== 'writing') return state

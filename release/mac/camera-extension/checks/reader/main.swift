@@ -12,7 +12,7 @@
 //                                                decode 33 ms at most, and a sample buffer in the extension's stream
 //                                                format for every frame
 //   reader-check replay UNITS.h264 FRAMES.csv
-//                                                decode a webcam run's saved units (camwebcam's frames.h264, cut by the
+//                                                decode a webcam run's saved units (a soak probe's frames.h264, cut by the
 //                                                byte counts in its frames.csv: number,seen,returned,bytes) with the
 //                                                extension's decoder; prints each unit that does not decode; pass: none
 import Accelerate

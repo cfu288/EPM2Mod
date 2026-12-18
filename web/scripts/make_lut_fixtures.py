@@ -1,18 +1,24 @@
 """Write the test LUTs of web/packages/ui/src/test/luts: one per kind of LUT that photographers reported as hard to fit,
 and the creative looks of experiments/2026-11-22-lut-import (make_luts.py there, without colour-science, 17 points).
 
-    uv run python web/scripts/make_lut_fixtures.py
+    uv run python web/scripts/make_lut_fixtures.py [--check]
+
+--check writes nothing and fails when a committed file differs from what this script makes (tools/ci.sh runs it).
 
 The fitter tests (fit.test.ts, cli/tests/component/test_lut_symptoms.py) read them. Each LUT is a formula, so the files are
 the same on every run.
 """
 
+import sys
 from pathlib import Path
 
 import numpy as np
 
 OUT = Path(__file__).resolve().parents[1] / "packages" / "ui" / "src" / "test" / "luts"
 LUMA = np.array([0.2126, 0.7152, 0.0722])
+#: --check: collect the names of the files that differ, instead of writing them.
+CHECK = "--check" in sys.argv[1:]
+stale: list[str] = []
 
 
 def grid(n: int) -> np.ndarray:
@@ -133,7 +139,11 @@ def write(name: str, rows: np.ndarray, size: int, one_d: bool, clip: bool = True
     """Write a .cube file of the rows, clipped to 0 to 1 unless `clip` is false."""
     head = f"# {name}: written by web/scripts/make_lut_fixtures.py\nLUT_{'1' if one_d else '3'}D_SIZE {size}\n"
     body = "".join(f"{r:.5f} {g:.5f} {b:.5f}\n" for r, g, b in (np.clip(rows, 0, 1) if clip else rows))
-    (OUT / f"{name}.cube").write_text(head + body)
+    path = OUT / f"{name}.cube"
+    if not CHECK:
+        path.write_text(head + body)
+    elif not path.exists() or path.read_text() != head + body:
+        stale.append(path.name)
 
 
 def main() -> None:
@@ -151,6 +161,8 @@ def main() -> None:
         write(name, look(rgb), 17, False)
     # the dimmed white as a LUT for F-Log2C footage: the page converts it back to sRGB input
     write("dimmed-white_F-Log2C", shoulder(from_flog2c(grid(33))), 33, False, clip=False)
+    if stale:
+        sys.exit(f"{OUT} differs from make_lut_fixtures.py: {', '.join(stale)}. Run it without --check to write them")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 // The webcam setup's state, as one reducer: the page renders it and sends actions; the server calls stay in the
 // component. Three steps: check the camera, allow it in macOS, turn on the menu bar app
-// (experiments/2026-12-16-menubar/DESIGN.md). The webcam itself runs from the menu bar app. Each step follows the
+// (docs/dev/local-app.md). The webcam itself runs from the menu bar app. Each step follows the
 // live state: the camera on the bus, the camera's build in macOS, the menu bar app running.
 
 /** The switch of the camera "EPM2Mod E-PM2" for video apps (`camdevice.Device`, cli/src/epm2mod). */

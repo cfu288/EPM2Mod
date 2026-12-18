@@ -389,26 +389,39 @@ class WebcamFromTheZipTests(unittest.TestCase):
         self.assertGreater(sum("--hash=sha256:" in line for line in lines), 1)
         start = (self.top / "start.sh").read_text()
         self.assertIn('export EPM2MOD_UV="$PWD/$UV" EPM2MOD_PYAV="$PWD/.uv/pyav"', start)
-        # without PyAV, the app installs exactly these wheels into the folder, then decodes
+        # without PyAV, the app installs exactly these wheels into the folder, then decodes; it installs again only
+        # when the requirements file changed (an app update with another pin)
         from unittest import mock
 
         from epm2mod import serve
 
-        with tempfile.TemporaryDirectory() as pyav:
+        with tempfile.TemporaryDirectory() as top:
+            pyav = str(Path(top) / "pyav")
             env = {"EPM2MOD_UV": "/path/to/uv", "EPM2MOD_PYAV": pyav}
-            with mock.patch.dict(os.environ, env), mock.patch(
-                "importlib.import_module", side_effect=ImportError
-            ), mock.patch.object(serve.subprocess, "run") as run, mock.patch.object(
-                serve.camwebcam, "Decoder"
-            ) as decoder:
-                run.return_value = subprocess.CompletedProcess([], 0, "", "")
+            stamp = Path(pyav) / serve.PYAV_STAMP
+
+            def install(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+                Path(pyav).mkdir()
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with mock.patch.dict(os.environ, env), mock.patch.object(
+                serve.subprocess, "run", side_effect=install
+            ) as run, mock.patch.object(serve.camwebcam, "Decoder") as decoder:
                 serve.webcam_decoder(1280)
-            command = run.call_args.args[0]
-            self.assertEqual(command[:4], ["/path/to/uv", "pip", "install", "--quiet"])
-            self.assertIn("--require-hashes", command)
-            self.assertEqual(command[command.index("--target") + 1], pyav)
-            self.assertEqual(command[-1], str(serve.PYAV_REQUIREMENTS))
-            decoder.assert_called_once_with(1280)
+                command = run.call_args.args[0]
+                self.assertEqual(command[:4], ["/path/to/uv", "pip", "install", "--quiet"])
+                self.assertIn("--require-hashes", command)
+                self.assertEqual(command[command.index("--target") + 1], pyav)
+                self.assertEqual(command[-1], str(serve.PYAV_REQUIREMENTS))
+                decoder.assert_called_with(1280)
+                serve.webcam_decoder(1280)
+                self.assertEqual(run.call_count, 1)
+                stamp.write_text("an older pin")
+                (Path(pyav) / "old.py").write_text("")
+                serve.webcam_decoder(1280)
+                self.assertEqual(run.call_count, 2)
+                self.assertFalse((Path(pyav) / "old.py").exists())
+                self.assertNotEqual(stamp.read_text(), "an older pin")
 
 
 if __name__ == "__main__":

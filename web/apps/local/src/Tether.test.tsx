@@ -10,7 +10,6 @@ function server(options: { choose?: string | null; saves?: TetherState['only']; 
     status: 'idle',
     folder: '',
     only: 'both',
-    available: true,
     supported: options.supported ?? true,
   }
   const started: unknown[] = []

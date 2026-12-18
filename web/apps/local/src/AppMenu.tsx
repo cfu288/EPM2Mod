@@ -1,4 +1,4 @@
-// The header's menu (experiments/2026-12-17-app-menu/DESIGN.md): every tool, the current one checked, then Help and
+// The header's menu (docs/dev/local-app.md): every tool, the current one checked, then Help and
 // Home, and Start the menu bar app while it is not running. A WAI-ARIA menu button: arrow keys move, Escape closes
 // and gives the focus back.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
@@ -13,10 +13,10 @@ export function AppMenu(props: {
   /** The menu can take the user elsewhere; false while the firmware is written. */
   canLeave: boolean
   /** Home can go back to the first screen; undefined where there is none. */
-  startOver?: boolean
+  home?: boolean
   help: string
   onOpen: (tool: Tool) => void
-  onStartOver: () => void
+  onHome: () => void
   /** The webcam is set up and its menu bar app is not running: the menu offers to start it. */
   onStartMenubar?: () => void
 }) {
@@ -139,18 +139,18 @@ export function AppMenu(props: {
             <span aria-hidden="true" className="w-4" />
             Help
           </a>
-          {props.startOver !== undefined && (
+          {props.home !== undefined && (
             <button
               type="button"
               role="menuitem"
               tabIndex={-1}
-              aria-disabled={!props.startOver || undefined}
+              aria-disabled={!props.home || undefined}
               onClick={() => {
-                if (!props.startOver) return
+                if (!props.home) return
                 close(false)
-                props.onStartOver()
+                props.onHome()
               }}
-              className={`${item} ${props.startOver ? '' : 'text-muted cursor-not-allowed'}`}
+              className={`${item} ${props.home ? '' : 'text-muted cursor-not-allowed'}`}
             >
               <span aria-hidden="true" className="w-4" />
               Home

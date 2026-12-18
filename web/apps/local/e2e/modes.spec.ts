@@ -58,7 +58,6 @@ async function fakeServer(page: Page, opts: Opts = {}) {
           status: 'idle',
           folder: '',
           only: 'both',
-          available: true,
           supported: now.tether,
           label: opts.label ?? null,
         },
@@ -75,7 +74,7 @@ async function fakeServer(page: Page, opts: Opts = {}) {
               camera_steps: [
                 { id: 'eject', text: 'Eject the card (Mac: ⏏ in Finder) and take it out.' },
                 { id: 'insert', text: 'Put the card in the camera and switch it on.' },
-                { id: 'load-films', text: 'MENU → SETUP → gears tab → J → Load Looks → Load → OK.' },
+                { id: 'load-films', text: 'MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK.' },
               ],
             }
           : {}),
