@@ -257,7 +257,8 @@ To move the camera between USB mode Storage and MTP with the cable left in, run 
 Each step
 prints a `usb-switch:` line on stderr. On macOS, MTP needs no admin rights. On macOS without root, a switch to
 Storage is confirmed by the USB product id alone, because the Storage shell needs root there. The way back from
-Storage to MTP then goes through the root entry, a root-owned copy of the command that two sudoers lines allow. Without
+Storage to MTP then goes through the [root entry](root-entry.md), a root-owned copy of the command that two sudoers
+lines allow. Without
 the root entry, `usb-switch storage` refuses on macOS, so the camera never waits for a replug. Camera record: Storage
 to MTP in 6 s on webcam-5 (experiments/2026-12-14-usb-reboot/results/camera-run-2.md); MTP to Storage is not run
 on a camera yet.
@@ -304,7 +305,7 @@ The owner sets up the signing once:
 2. On GitHub, open the repository's Settings, Environments, and add the environment `flash-signing`. Under Deployment
    protection rules, select Required reviewers and add yourself.
 3. In that environment, add the secret `FLASH_SIGNING_KEY` with the whole text of the file `epm2mod-flash-key`.
-4. Delete the file `epm2mod-flash-key`. Keep `epm2mod-flash-key.pub`: the root entry's install needs it.
+4. Delete the file `epm2mod-flash-key`. Keep `epm2mod-flash-key.pub` for the [root entry's install](root-entry.md#install).
 
 ### camera webcam
 
