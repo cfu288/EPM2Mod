@@ -49,8 +49,12 @@ plutil -lint -s "$MENUBAR/Contents/Info.plist"
 compile "$OUT/menubar-check" 13 "$HERE/checks/menubar/main.swift" "$HERE/menubar/Webcam.swift" \
   "$HERE/extension/MJPEG.swift"
 # the camera helper's request loop: ptp_helper.swift up to its program part, and the program of the check
-sed '/^let args = CommandLine.arguments$/,$d' "$HERE/../../../cli/src/epm2mod/ptp_helper.swift" > "$WORK/Helper.swift"
-compile "$OUT/helper-check" 11 "$WORK/Helper.swift" "$HERE/checks/helper/main.swift"
+# (make-dmg.sh runs this from a release zip, which has no cli/src: no helper-check there)
+HELPER_SOURCE="$HERE/../../../cli/src/epm2mod/ptp_helper.swift"
+if [ -f "$HELPER_SOURCE" ]; then
+  sed '/^let args = CommandLine.arguments$/,$d' "$HELPER_SOURCE" > "$WORK/Helper.swift"
+  compile "$OUT/helper-check" 11 "$WORK/Helper.swift" "$HERE/checks/helper/main.swift"
+fi
 sed "s/@VERSION@/$VERSION/g; s/@BUILD@/$BUILD/g" "$HERE/extension/Info.plist" > "$EXT/Contents/Info.plist"
 plutil -lint -s "$EXT/Contents/Info.plist"
 echo "$OUT (version $VERSION, build $BUILD)"
