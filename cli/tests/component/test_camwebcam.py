@@ -5,12 +5,15 @@ The test names match the emulator and fake-camera plan in experiments/2026-12-13
 
 from __future__ import annotations
 
+import csv
 import http.client
 import inspect
+import struct
 import threading
 import time
 import unittest
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any, TypeVar
 
 T = TypeVar("T")
@@ -182,6 +185,51 @@ class Reader(unittest.TestCase):
             cammovie.find_samples(ram.peek)
 
 
+class RestartTable(unittest.TestCase):
+    """``RESTART``: every state with every event, each cell handled or ignored on purpose."""
+
+    STATES = ("streaming", "ending", "starting")
+    EVENTS = ("due", "photo", "camera ended", "ready", "frames", "give up")
+    #: (state, event) -> (next state, actions); a missing cell is ignored: same state, no action.
+    EXPECTED = {
+        # a planned restart: the end press, then the start press once the camera is ready
+        ("streaming", "due"): ("ending", ("end",)),
+        # a photo ends the recording: the reader is told at once
+        ("streaming", "photo"): ("ending", ("photo", "new recording")),
+        ("streaming", "camera ended"): ("streaming", ("new recording", "resume")),
+        # the reader is told of the new recording before its start press, so its frames come numbered from 1
+        ("ending", "ready"): ("starting", ("new recording", "start")),
+        ("ending", "give up"): ("streaming", ("new recording", "resume")),
+        # any frames after the start press are the new recording's, wrapped numbers or not: the restart is done
+        ("starting", "frames"): ("streaming", ("done",)),
+        ("starting", "give up"): ("streaming", ("new recording", "resume")),
+    }
+
+    def test_every_cell(self) -> None:
+        """Each of the 18 cells: the table's answer is the expected one; the rest change nothing."""
+        for state in self.STATES:
+            for event in self.EVENTS:
+                with self.subTest(state=state, event=event):
+                    got = W.RESTART.get((state, event), (state, ()))
+                    self.assertEqual(got, self.EXPECTED.get((state, event), (state, ())))
+        self.assertEqual(set(W.RESTART) - set(self.EXPECTED), set())
+
+    def test_paths(self) -> None:
+        """The paths a user's stream takes all come back to streaming: a planned restart, a photo, a restart the
+        camera never started (give-up), and the old recording's last frames during the end."""
+        paths = {
+            "planned": ["due", "frames", "ready", "frames"],
+            "photo": ["photo", "ready", "frames"],
+            "no start": ["due", "ready", "give up"],
+            "no ready": ["due", "frames", "give up"],
+        }
+        for name, events in paths.items():
+            state = "streaming"
+            for event in events:
+                state = W.RESTART.get((state, event), (state, ()))[0]
+            self.assertEqual(state, "streaming", name)
+
+
 class Stream(unittest.TestCase):
     """``run`` with the fake recorder (W3, W4, W8, W9, W10, W14)."""
 
@@ -212,6 +260,85 @@ class Stream(unittest.TestCase):
         self.assertEqual(
             after, [1, 1]
         )  # each new recording is served from its first frame
+
+    def test_restart_after_frame_32768(self) -> None:
+        """A planned restart of a recording past frame 32,768 ends at the new recording's first frames, with no
+        give-up and no second start press (soak 044, 2026-12-18: the reader numbered the new frame 1 as 65,537, the
+        restart never ended and the give-up cost a 4.98 s gap)."""
+        record = FakeRam.record
+        starts: list[float] = []
+
+        def late_record(ram: FakeRam, now: float) -> None:
+            """The first recording starts at frame 36,000, as 044's restart came at frame 36,041."""
+            record(ram, now)
+            if not starts:
+                ram.number = 36000
+            starts.append(now)
+
+        with mock.patch.object(FakeRam, "record", late_record):
+            report, calls = session(12.0, segment=6.0)
+        said = [text for _, text in report.lines]
+        self.assertEqual(len(report.restarts), 1)
+        self.assertEqual(calls.count("start again"), 1)
+        self.assertNotIn("resume", calls)
+        numbers = [r[0] for r in report.frames]
+        self.assertEqual([b for a, b in zip(numbers, numbers[1:]) if b != a + 1], [1])
+        self.assertLess(report.restarts[0] - 6.0, 2.0)
+        self.assertIn("restart state: starting -> streaming (frames)", said)
+
+    def test_replay_soak_044_restart(self) -> None:
+        """The samples of the soak's planned restart, as the camera showed them (044, 2026-12-18, server time 1203.5 s
+        to 1214 s, from run/table.csv: each sample's change, and each frame's size from run/frames.csv): the end
+        press at 1206.55 s, the camera ready at 1207.92 s, the new recording's samples from 1208.26 s. The restart
+        ends at its first frames, numbered from 1, with one start press and no give-up."""
+        rows = list(csv.DictReader((Path(__file__).parents[1] / "golden" / "soak044-restart-samples.csv").open()))
+        ram = FakeRam()
+        ring = 0xA5200000
+        ram.mem[ring] = bytearray(0x400000)
+        address: dict[int, int] = {}  # the start each frame number was written at
+
+        def advance(now: float) -> None:
+            """Write each sample as it changed by ``now``, and each new frame's bytes at its start."""
+            samples = ram.mem[SAMPLES_CACHED + 0x40000000]
+            while rows and float(rows[0]["t"]) <= now:
+                row = rows.pop(0)
+                number, start, count, size = (int(row[k], 0) for k in ("number", "start", "count", "bytes"))
+                at = int(row["slot"]) * cammovie.SAMPLE_SIZE
+                struct.pack_into("<II", samples, at + 0x50, number, start)
+                struct.pack_into("<II", samples, at + 0x64, count, int(count > 0))
+                size = size or 64  # the last frame before the end press: no later start gives its size
+                # a lagging sample shows the address of the frame 60 before: no new bytes there
+                if start and address.get(number - cammovie.VIDEO_SAMPLES) != start:
+                    address[number] = start
+                    body = W.AUD + struct.pack("<I", number | 0x01010101) + b"\x00\x00\x01\x41"
+                    body += bytes([0x55]) * (size - len(body))
+                    ram.mem[ring][start - ring : start - ring + size] = body
+
+        ram.advance = advance  # type: ignore[method-assign]
+        ram.record = lambda now: setattr(ram, "recording", True)  # type: ignore[method-assign]
+        clock, calls, report = Clock(ram), list[str](), W.Report()
+        recorder = FakeRecorder(ram, clock, calls)
+        recorder.ready_after = 1207.92 - 1206.55
+        W.run(
+            lambda: recorder,
+            StubDecoder(),
+            W.Latest(),
+            report,
+            threading.Event(),
+            seconds=7.5,  # to 1211 s: before a second restart falls due
+            say=lambda _: None,
+            clock=clock,
+            wait=clock.wait,
+            segment=1206.55 - 1203.5,
+        )
+        self.assertEqual(calls.count("start again"), 1)
+        self.assertNotIn("resume", calls)
+        self.assertEqual(len(report.restarts), 1)
+        self.assertLess(report.restarts[0] + 1203.5, 1208.6)  # the new samples' first frames came at 1208.26 s
+        # from 1205 s: the session's first lap of the ring may drop a frame (``FrameReader``), as at any start
+        numbers = [r[0] for r in report.frames if r[1] + 1203.5 > 1205.0]
+        self.assertEqual([b for a, b in zip(numbers, numbers[1:]) if b != a + 1], [1])
+        self.assertEqual(numbers[numbers.index(1) - 1], 36041)
 
     def test_no_restart_once_lifted(self) -> None:
         """With usb-tools-8 the run lifts the limit after the start and never restarts (W4: any length)."""
@@ -563,6 +690,22 @@ class Http(unittest.TestCase):
         length = int.from_bytes(response.read(4), "big")
         self.assertEqual((response.read(1), response.read(length)), (b"\x01", key))
         connection.close()
+
+    def test_h264_across_a_keyframe(self) -> None:
+        """A client that wakes after a poll added frames and then a keyframe gets every one of them (soak 044: 1,904
+        of 53,021 units never reached the camera extension, as it got only the units from the keyframe on)."""
+        latest = W.Latest()
+        key, p_frame = W.AUD + b"\x10\x00\x00\x01\x65key", W.AUD + b"\x10\x00\x00\x01\x41p"
+        latest.add(key)
+        count, _ = latest.units(0, 0) or (0, [])
+        for unit in (p_frame, p_frame + b"2", key + b"2", p_frame + b"3"):  # one poll's frames
+            latest.add(unit)
+        self.assertEqual(latest.units(count, 0), (count + 4, [p_frame, p_frame + b"2", key + b"2", p_frame + b"3"]))
+        for _ in range(W.Latest.RECENT):  # a client further behind starts again at the last keyframe
+            latest.add(p_frame)
+        got = latest.units(count, 0)
+        assert got is not None
+        self.assertEqual(got[1][0], key + b"2")
 
     def test_preview_path(self) -> None:
         """The menu bar's preview asks for /stream.mjpg?preview: it gets the stream (it got 404 before)."""

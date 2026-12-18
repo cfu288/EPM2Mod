@@ -14,6 +14,7 @@ https://github.com/superhighfives/mark-one); no Mark One code is copied here.
 
 from __future__ import annotations
 
+import collections
 import contextlib
 import datetime
 import fractions
@@ -610,12 +611,16 @@ class Latest:
     H.264 access units from the last keyframe on (``add``, ``units``) for the camera extension.
     """
 
+    #: How many of the newest units a client that fell behind gets exactly (``units``): 2 s.
+    RECENT = 60
+
     def __init__(self) -> None:
         """Start with no frame."""
         self.cond = threading.Condition()
         self.number, self.jpeg = 0, b""
-        #: The units added so far, and the last keyframe's unit and those after it.
+        #: The units added so far, the last keyframe's unit and those after it, and the newest ``RECENT`` units.
         self.count, self.group = 0, list[bytes]()
+        self.recent: collections.deque[bytes] = collections.deque(maxlen=self.RECENT)
         #: The motion JPEG clients now: the JPEGs are made only while there is one.
         self.readers = 0
         #: Flip the picture left to right: each unit sent to the camera extension says so (``send_h264``).
@@ -626,6 +631,7 @@ class Latest:
         with self.cond:
             self.jpeg = b""
             self.group.clear()
+            self.recent.clear()
 
     def add(self, unit: bytes) -> None:
         """Add an access unit and wake the clients; none before the first keyframe, which nothing could decode."""
@@ -635,13 +641,17 @@ class Latest:
             elif not self.group:
                 return
             self.group.append(unit)
+            self.recent.append(unit)
             self.count += 1
             self.cond.notify_all()
 
     def units(self, after: int, timeout: float = 5.0) -> tuple[int, list[bytes]] | None:
         """Return (count, units) added after a client's ``after`` (0 for a new client), or None after ``timeout`` s.
 
-        A new client, or one that fell behind the last keyframe, gets the units from the last keyframe on.
+        A client gets every unit it missed while ``RECENT`` holds them, across keyframes: the soak of 2026-12-18 lost
+        1,904 of 53,021 units when a client given only the units from the last keyframe on woke after a poll that
+        added a keyframe and the frames before it. A new client, or one further behind, gets the units from the last
+        keyframe on.
         """
         with self.cond:
             if not self.cond.wait_for(
@@ -649,8 +659,9 @@ class Latest:
             ):
                 return None
             new = self.count - after
-            fits = after and new <= len(self.group)
-            return self.count, self.group[-new:] if fits else list(self.group)
+            if after and new <= len(self.recent):
+                return self.count, list(self.recent)[-new:]
+            return self.count, list(self.group)
 
     def put(self, jpeg: bytes) -> None:
         """Make ``jpeg`` the newest frame and wake the clients."""
@@ -1207,6 +1218,26 @@ def run(
         thread.join()
 
 
+#: A restart of the recording, planned or for a photo, as a table: (state, event) -> (next state, actions). The states:
+#: streaming; ending (the end press or the photo went out: the recording ends); starting (the start press went out).
+#: The events: due (a planned restart is due), photo (asked), ready (the camera takes a start press), frames (the poll
+#: gave frames), give up (``RESTART_GIVE_UP`` s after the end press), camera ended (no frame for ``STALL`` s and the
+#: encoder stopped). ``_stream`` runs the actions in order; a pair not in the table changes nothing. Frame numbers are
+#: no event: the reader is told of the new recording before its start press (``new recording``), so it numbers the
+#: new recording's frames from 1, and the first frames after the start press end the restart. The soak of 2026-12-18
+#: compared numbers instead, and with the old recording past frame 32,768 the reader took the new recording's frame 1
+#: for 65,537 (a wrap): the restart never ended, and the give-up's second start press cost a 4.98 s gap.
+RESTART: dict[tuple[str, str], tuple[str, tuple[str, ...]]] = {
+    ("streaming", "due"): ("ending", ("end",)),
+    ("streaming", "photo"): ("ending", ("photo", "new recording")),
+    ("streaming", "camera ended"): ("streaming", ("new recording", "resume")),
+    ("ending", "ready"): ("starting", ("new recording", "start")),
+    ("ending", "give up"): ("streaming", ("new recording", "resume")),
+    ("starting", "frames"): ("streaming", ("done",)),
+    ("starting", "give up"): ("streaming", ("new recording", "resume")),
+}
+
+
 def _stream(
     recorder: Recorder,
     early: FrameReader | None,
@@ -1231,10 +1262,8 @@ def _stream(
         else FrameReader(recorder.peek, first, clock)
     )
     segment = last = clock()
-    #: A planned restart in progress: when its end press went out, and whether its start press did.
-    ended: float | None = None
-    pressed = False
-    before = 0  # the last frame number of the recording being ended
+    state = "streaming"  # of ``RESTART``
+    ended = 0.0  # when the restart's end press (or photo) went out
     seen = ""  # the last camera state logged during a restart
     checked = clock()  # when the frame count was last read
     lift = True  # False once the camera refused nolimit
@@ -1268,21 +1297,66 @@ def _stream(
     photo: tuple[float, bool] | None = (
         None  # a photo's restart in progress: when it was asked, taken
     )
+    resumed = {
+        "give up": "the restart did not start the recording",
+        "camera ended": "the camera ended the recording",
+    }
+
+    def act(event: str) -> None:
+        """Move ``state`` on ``event`` (``RESTART``) and run the actions; log the change."""
+        nonlocal state, ended, photo, segment, last
+        was = state
+        state, actions = RESTART.get((state, event), (state, ()))
+        if state != was:
+            line(f"restart state: {was} -> {state} ({event})")
+        for action in actions:
+            if action == "end":
+                if session is not None:
+                    session.restarting = True
+                recorder.end_recording()
+                ended = clock()
+            elif action == "photo":
+                # a photo is a planned restart with the shutter between the end press and the start press
+                asked = clock()
+                if session is not None:
+                    session.restarting = True
+                    session.asked.clear()
+                taken = recorder.photo()
+                line(f"photo: {'taken' if taken else 'not taken'}; recording again")
+                photo, ended = (asked, taken), clock()
+            elif action == "new recording":
+                # the recording has ended: any frames from now on are the next one's, numbered from 1
+                reader.new_recording()
+            elif action == "start":
+                # at once: a fixed wait here cost 1.4 s of picture (camera R1d 2026-12-13)
+                recorder.start_recording()
+            elif action == "resume":
+                if photo is not None:
+                    report.photos.append((photo[0] - began, None, photo[1]))
+                    photo = None
+                recorder.resume()
+                line(f"resume: {resumed[event]}; recording again")
+                segment = last = clock()
+            elif action == "done":
+                if photo is not None:
+                    report.photos.append((photo[0] - began, clock() - began, photo[1]))
+                    line(f"photo: streaming again after {clock() - photo[0]:.2f} s")
+                    photo = None
+                    snap("photo", "photo")
+                else:
+                    report.restarts.append(clock() - began)
+                    line("restart: planned, before the camera's own end")
+                    snap("restart", "stream")
+                segment = clock()
+
     while not stop.is_set() and not (seconds and clock() - began >= seconds):
-        if session is not None and session.asked.is_set() and ended is None:
-            # a photo is a planned restart with the shutter between the end press and the start press
-            asked = clock()
-            session.restarting = True
-            taken = recorder.photo()
-            reader.new_recording()  # the recording has ended: any frames from now on are the next one's
-            line(f"photo: {'taken' if taken else 'not taken'}; recording again")
-            photo, ended, pressed = (asked, taken), clock(), False
-            session.asked.clear()
+        if session is not None and session.asked.is_set() and state == "streaming":
+            act("photo")
             continue
         due = False
-        if ended is None and every > 0:
+        if state == "streaming" and every > 0:
             due = clock() - segment >= every
-        elif ended is None and clock() - checked >= FRAMES_CHECK:
+        elif state == "streaming" and clock() - checked >= FRAMES_CHECK:
             checked = clock()
             left = recorder.frames_left()
             count = _count(recorder.muxer(), "video")
@@ -1304,46 +1378,29 @@ def _stream(
         interval = (
             snapshots.heavy_every if phase in snapshots.heavy else snapshots.every
         )
-        if ended is None and clock() - powered >= interval:
+        if state == "streaming" and clock() - powered >= interval:
             snap(opening if opening else "interval", phase)
             powered, opening = clock(), ""
         # never during a photo or restart: the camera saves and restarts with the link to itself; it comes after
         if (
-            ended is None
+            state == "streaming"
             and seconds
             and not midpoint
             and clock() - began >= seconds / 2
         ):
             midpoint = True
             snap("midpoint", phase)
+        # the reader keeps polling through the restart: the samples hold only 2 s, and a restart that blocked the
+        # reader for 5 s lost the new recording's first second (camera R1b 2026-12-13, frames 1-28)
         if due:
-            # the reader keeps polling through the restart: the samples hold only 2 s, and a restart that blocked
-            # the reader for 5 s lost the new recording's first second (camera R1b 2026-12-13, frames 1-28)
-            before, ended, pressed = reader.last, None, False
-            if session is not None:
-                session.restarting = True
-            recorder.end_recording()
-            ended = clock()
-        elif ended is not None:
-            if not pressed and recorder.ready():
-                # at once: a fixed wait here cost 1.4 s of picture (camera R1d 2026-12-13)
-                recorder.start_recording()
-                pressed = True
-            elif clock() - ended >= RESTART_GIVE_UP:
-                ended = None
-                if photo is not None:
-                    report.photos.append((photo[0] - began, None, photo[1]))
-                    photo = None
-                reader.new_recording()
-                recorder.resume()
-                line("resume: the restart did not start the recording; recording again")
-                segment = last = clock()
-        elif clock() - last > STALL and not recorder.running():
-            reader.new_recording()
-            recorder.resume()
-            line("resume: the camera ended the recording; recording again")
-            segment = last = clock()
-        if ended is not None and (now := recorder.trace()) != seen:
+            act("due")
+        elif state == "ending" and recorder.ready():
+            act("ready")
+        elif state != "streaming" and clock() - ended >= RESTART_GIVE_UP:
+            act("give up")
+        elif state == "streaming" and clock() - last > STALL and not recorder.running():
+            act("camera ended")
+        if state != "streaming" and (now := recorder.trace()) != seen:
             seen = now
             line(f"restart step: {now}")
         polled = clock()
@@ -1357,7 +1414,7 @@ def _stream(
             except UnavailableError as lost:
                 # between two recordings the camera frees the samples and makes new ones: during a restart that
                 # is a step, not a lost camera (camera R1c 2026-12-13: "0 video samples" ended the session)
-                if ended is None or "does not record" not in str(lost):
+                if state == "streaming" or "does not record" not in str(lost):
                     raise
                 wait(PACE)
             continue
@@ -1365,23 +1422,10 @@ def _stream(
             units.put(frame)
         if frames:
             last = clock()
-            if ended is not None and (
-                photo is not None or min(f.number for f in frames) < before
-            ):
-                # the new recording numbers from 1: the restart is done
-                if photo is not None:
-                    report.photos.append((photo[0] - began, clock() - began, photo[1]))
-                    line(f"photo: streaming again after {clock() - photo[0]:.2f} s")
-                    photo = None
-                    snap("photo", "photo")
-                else:
-                    report.restarts.append(clock() - began)
-                    line("restart: planned, before the camera's own end")
-                    snap("restart", "stream")
-                ended, segment = None, clock()
+            act("frames")
         report.missed, report.cuts = reader.missed, dict(reader.cuts)
         if session is not None:
-            session.restarting = ended is not None
+            session.restarting = state != "streaming"
         wait(max(0.0, PACE - (clock() - polled)))
 
 
