@@ -37,6 +37,8 @@ export interface State {
   zip: boolean
   /** The chosen card's path, '' for none. */
   card: string
+  /** The cards plugged in now. */
+  cards: Card[]
   /** The film editor is open instead of the film step's first page. */
   customizing: boolean
   /** The last job used the edited film simulations, for Try again. */
@@ -69,6 +71,7 @@ export const initial: State = {
   noStabilizer: false,
   zip: false,
   card: '',
+  cards: [],
   customizing: false,
   lastCustom: false,
   job: null,
@@ -82,6 +85,10 @@ export const startReady = (state: State) => state.zip || state.card !== ''
 /** The job is EPM2Mod for a broken image stabilizer: the tick stays when the user tries another firmware, but only
  * EPM2Mod uses it. */
 export const noStabilizer = (state: State) => state.noStabilizer && state.firmware === 'epm2mod'
+
+/** A build can start: no job is being started or written. The page calls the server only then, so a second press
+ * does not start a second job. */
+export const canMake = (state: State) => state.step !== 'build' || state.job?.done === true
 
 /** Whether the user can go to a step now (Next, Back, or the timeline). */
 export function canGo(state: State, step: StepId): boolean {
@@ -116,7 +123,7 @@ export function reduce(state: State, action: Action): State {
           : camera.length === 1
             ? (camera[0]?.path ?? '')
             : ''
-      return card === state.card ? state : { ...state, card }
+      return { ...state, cards, card }
     }
     case 'firmware':
       return { ...state, firmware: action.firmware }
@@ -133,6 +140,7 @@ export function reduce(state: State, action: Action): State {
     case 'customize':
       return { ...state, customizing: action.on }
     case 'make':
+      if (!canMake(state)) return state
       return { ...state, step: 'build', job: null, lastCustom: action.custom, problem: null }
     case 'job': {
       const { job } = action

@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDownTrayIcon } from '@heroicons/react/20/solid'
-import { FIND_MENU, FlashDrawing, FlashSteps, PRESET, REPO } from '@epm2mod/ui'
+import { FIND_MENU, FlashDrawing, FlashSteps, LOAD_LOOKS_PATH, PRESET, REPO } from '@epm2mod/ui'
 
 const DOWNLOAD = `${REPO}/releases/latest`
 const UV = 'https://docs.astral.sh/uv/getting-started/installation/'
@@ -18,8 +18,8 @@ function LoadLooks({ n }: { n: number }) {
   return (
     <Step n={n} title="Load the film simulations">
       <p>
-        The card also holds a look pack: the film simulations you chose for the 12 ART entries. Load it: MENU → SETUP →
-        gears tab → J → Load Looks → Load → OK.
+        The card also holds a look pack: the film simulations you chose for the 12 ART entries. Load it:{' '}
+        {LOAD_LOOKS_PATH}.
       </p>
     </Step>
   )

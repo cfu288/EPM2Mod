@@ -31,7 +31,7 @@ npm run check      # format, lint, type-check, unit tests, and both builds
 npm run e2e        # Playwright browser tests for both apps (first run: npx playwright install chromium)
 ```
 
-CI runs `npm run check` and `npm run e2e`. Browser tests stub backend API calls while `cli/tests/integration/test_serve.py` tests the real Python server and firmware build.
+CI runs `npm run check` and `npm run e2e`. The LUT fit tests take minutes, so they run only when `SLOW_TESTS=1` is set. CI sets it. To run them locally, use `SLOW_TESTS=1 npm test`. Browser tests stub backend API calls while `cli/tests/integration/test_serve.py` tests the real Python server and firmware build.
 
 To run the local app dev server against a live backend:
 

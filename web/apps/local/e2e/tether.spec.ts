@@ -6,7 +6,6 @@ type Status = 'idle' | 'waiting' | 'connected' | 'reconnecting' | 'stopped' | 'f
 async function fakeServer(page: Page) {
   const run = {
     status: 'idle' as Status,
-    available: true,
     supported: true,
     folder: '',
     only: 'both',

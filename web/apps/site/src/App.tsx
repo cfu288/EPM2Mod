@@ -1,13 +1,14 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Layout } from './Layout'
-import { Docs } from './pages/Docs'
 import { Features } from './pages/Features'
 import { Films } from './pages/Films'
 import { Home } from './pages/Home'
-import { Install } from './pages/Install'
+// loaded when opened: the camera drawings of Install and the Docs index are most of the page's weight
+const Install = lazy(() => import('./pages/Install').then((module) => ({ default: module.Install })))
+const Docs = lazy(() => import('./pages/Docs').then((module) => ({ default: module.Docs })))
 import { usePage, type Page } from './router'
 
-const PAGES: Record<Page, { title: string; view: () => React.JSX.Element }> = {
+const PAGES: Record<Page, { title: string; view: React.ComponentType }> = {
   home: { title: 'EPM2Mod: firmware for the Olympus PEN E-PM2', view: Home },
   features: { title: 'Features · EPM2Mod', view: Features },
   films: { title: 'Film Simulations · EPM2Mod', view: Films },
@@ -29,7 +30,9 @@ export default function App() {
 
   return (
     <Layout page={page}>
-      <View />
+      <Suspense fallback={<p className="text-muted px-4 py-10">Loading…</p>}>
+        <View />
+      </Suspense>
     </Layout>
   )
 }

@@ -73,6 +73,9 @@ export const FIND_MENU: FlashStep = {
   scene: { menu: true },
 }
 
+/** The menu path that loads the look pack, in the camera's menu names (LOAD_LOOKS_PATH in cli/src/epm2mod/camera_steps.py). */
+export const LOAD_LOOKS_PATH = 'MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK'
+
 /** The file of a step's drawing in docs/images/flashing/. */
 export const flashSvgName = (index: number) =>
   `${String(index + 1).padStart(2, '0')}-${FLASH_STEPS[index]?.id ?? ''}.svg`

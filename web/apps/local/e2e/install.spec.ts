@@ -59,7 +59,7 @@ async function fakeServer(page: Page) {
             },
             {
               id: 'load-films',
-              text: 'If you do not see a gears tab in MENU → SETUP, turn it on first: wrench tab → Menu Display → Custom Menu → On. Then go to MENU → SETUP → gears tab → J → Load Looks → Load → OK. The row reads Loaded.',
+              text: 'If MENU → SETUP has no Custom Menu tab (gears icon), turn it on first: MENU → SETUP → Setup Menu (wrench tab) → Menu Display → Custom Menu → On. Then go to MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK. The row reads Loaded.',
             },
           ]
         : [],

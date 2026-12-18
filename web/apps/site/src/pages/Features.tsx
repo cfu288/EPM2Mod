@@ -1,7 +1,7 @@
 import { features } from '../features'
 import { Chevron } from '@epm2mod/ui'
 import { Link } from '../Link'
-import { asset, href } from '../router'
+import { href } from '../router'
 
 export function Features() {
   return (
@@ -44,7 +44,7 @@ export function Features() {
               {feature.screens.map((screen) => (
                 <img
                   key={screen.src}
-                  src={asset(screen.src)}
+                  src={screen.src}
                   alt={screen.alt}
                   width={720}
                   height={480}

@@ -429,7 +429,7 @@ class TetherTests(unittest.TestCase):
 
     def test_only_on_macos(self) -> None:
         with mock.patch.object(serve, "TETHER_AVAILABLE", False):
-            self.assertFalse(self.state()["available"])
+            self.assertFalse(self.state()["supported"])
             status, data = self.server.request("POST", "/api/tether/start", {"folder": "/tmp/x"})
         self.assertEqual((status, json.loads(data)["error"]), (400, "tethering works on macOS only"))
 
