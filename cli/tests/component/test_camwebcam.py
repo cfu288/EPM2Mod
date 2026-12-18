@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import http.client
 import inspect
+import json
 import struct
 import threading
 import time
@@ -111,6 +112,35 @@ class Reader(unittest.TestCase):
         self.assertGreater(reader.cuts["wrap"], 5)
         self.assert_exact(ram, frames, first_lap=60)
         self.assertEqual(reader.missed, 0)
+
+    def test_soak045_wrap_cuts(self) -> None:
+        """Replay of soak 045's wrap cuts: 7 frames whose last byte equalled the old byte there were cut 1 byte short
+        (VideoToolbox refused each, -12909); each now ends whole, and a frame cut right keeps its end.
+
+        Each case puts the frame and the 128 bytes the wrap probe read after it in front of a copy of the ring that
+        matches the probe's record: the bytes after the frame as read, and the frame's last byte equal to the old one
+        (the right cut's frame differs from the copy throughout)."""
+        try:
+            import av  # noqa: F401
+        except ImportError:
+            self.skipTest("PyAV not installed (uv sync --extra webcam)")
+        golden = Path(__file__).parents[1] / "golden"
+        cases = json.loads((golden / "soak045-wrap-cuts.json").read_text())["cases"]
+        blob, at, ends = (golden / "soak045-wrap-cuts.h264").read_bytes(), 0, []
+        for case in cases:
+            frame, after = blob[at : at + case["bytes"]], bytes.fromhex(case["after"])
+            at += case["bytes"]
+            old = bytes(b ^ 0xFF for b in frame)
+            if case["cut"] < case["bytes"]:
+                old = old[:-1] + frame[-1:]  # the chance the probe recorded: the last byte equals the old one
+            reader = W.FrameReader(lambda a, n: b"", 0)
+            reader.sps = bytes.fromhex(case["sps"])
+            start, n = case["start"], case["number"]
+            reader._keep(start, old + after)
+            unit, _, _ = reader._cut(frame + after, start, {n: (start, 0), n + 1: (start - 0x200000, 0)}, n)
+            ends.append(len(unit) if unit == frame[: len(unit or b"")] else -1)
+        # the old cut gave each of the first 7 its 045 length, ``cut``
+        self.assertEqual(ends, [case["bytes"] for case in cases])
 
     def test_a_lagging_address(self) -> None:
         """A sample that shows the address of the frame 60 before (for up to 2 s on the camera) changes no cut: the

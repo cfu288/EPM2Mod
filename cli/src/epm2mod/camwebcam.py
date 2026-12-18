@@ -212,6 +212,36 @@ def keyframe(unit: bytes) -> bool:
     return False
 
 
+def parameter_set(unit: bytes) -> bytes:
+    """The sequence parameter set of a keyframe ``unit`` (the NAL unit after its delimiter, with its start code), or
+    b"" for a unit that starts with none."""
+    i = unit.find(b"\x00\x00\x00\x01", len(AUD))
+    if i < 0 or i + 4 >= len(unit) or unit[i + 4] & 0x1F != 7:
+        return b""
+    j = unit.find(b"\x00\x00\x00\x01", i + 4)
+    return unit[i:j] if j > 0 else b""
+
+
+def slices_whole(sps: bytes, unit: bytes) -> bool | None:
+    """True when libavcodec reads the slices of ``unit`` (after ``sps``) to their last macroblock with no error: a
+    unit cut short fails at its last macroblock (soak 045, 7 of 7). None when PyAV is not installed.
+
+    It decodes with no reference pictures, which libavcodec conceals without an error: about 6.5 ms a unit.
+    """
+    try:
+        import av
+    except ImportError:
+        return None
+    ctx: Any = av.CodecContext.create("h264", "r")
+    ctx.thread_count = 1
+    ctx.options = {"err_detect": "explode"}
+    try:
+        ctx.decode(av.Packet(sps + unit))
+    except av.error.InvalidDataError:
+        return False
+    return True
+
+
 @dataclass
 class Frame:
     """One H.264 access unit: the encoder's frame number, its bytes, and when a poll first read it."""
@@ -229,7 +259,8 @@ class FrameReader:
     as Mark One found), so the reader takes the frame boundaries from the bytes. Every frame starts with a delimiter,
     and the next frame starts one byte after the frame ends: a frame ends one byte before the first delimiter after
     its start. Where the encoder wrapped to the start of its ring, no delimiter follows the frame: it ends where the
-    bytes stop differing from what the reader read there before (``ram``), or at its final byte count. A frame that
+    bytes stop differing from what the reader read there before (``ram``) and its slices end whole, or at its final
+    byte count. A frame that
     no longer starts with a delimiter was overwritten before it was read: it counts in ``missed``. A new recording
     numbers its frames from 1 again, while the samples it has not reached yet still hold the old recording's frames
     (camera, runseg): call ``new_recording`` before the recording starts again, and the reader leaves those out.
@@ -241,6 +272,10 @@ class FrameReader:
     #: Bytes after a frame cut at the ring's wrap that the wrap probe keeps (``wraps``), and when it reads them again
     #: (s after the cut). At most ``WRAPS_KEPT`` records a session: 2,048 records of about 3 KB, more than 50 min.
     PROBE, PROBE_AGAIN, WRAPS_KEPT = 512, 0.1, 2048
+
+    #: The most bytes ``_whole`` adds to a wrap cut: a frame's last 2 bytes both equal to the old ones is 1 wrap in
+    #: 65,536 on random bytes.
+    WHOLE = 3
 
     #: The bytes of the ring the reader keeps a copy of, centred on the first frame it reads (the camera's ring is
     #: about 2.8 MB, camera task 036).
@@ -262,11 +297,14 @@ class FrameReader:
         self.base: int | None = None
         #: How each frame's end was found: next (the next frame's delimiter), wrap (the copy of the ring), count (the
         #: sample's final count), long (none of them: the frame keeps the bytes after it); stale (polls that
-        #: waited because a sample still held an address given out before); and dropped (a frame of the first
-        #: poll's backlog with no end to find: the stream starts after it).
+        #: waited because a sample still held an address given out before); dropped (a frame of the first
+        #: poll's backlog with no end to find: the stream starts after it); and whole (wrap cuts that ``_whole``
+        #: made longer).
         self.cuts = dict.fromkeys(
-            ("next", "wrap", "count", "long", "stale", "dropped"), 0
+            ("next", "wrap", "count", "long", "stale", "dropped", "whole"), 0
         )
+        #: The sequence parameter set of the last keyframe given out, which ``_whole`` reads a frame with.
+        self.sps = b""
         #: The frames read before the reader saw the ring's first wrap: they go out with the frames after it, or not
         #: at all when nothing shows where that wrap's frame ends (its bytes after it were never read).
         self.held: list[Frame] = []
@@ -361,6 +399,7 @@ class FrameReader:
             self.next, self.sure = after if after else (None, False)
             if unit and unit.startswith(AUD):
                 frames.append(Frame(n, unit, seen))
+                self.sps = parameter_set(unit) or self.sps
                 self.sizes.append(len(unit))
                 self.given[start] = (n, unit[:64])
                 if len(self.given) > 2 * VIDEO_SAMPLES:
@@ -452,6 +491,8 @@ class FrameReader:
                 self._probe(n, "long", start, data, len(unit))
                 return unit, None, len(unit)
         self.cuts[how] += 1
+        if how == "wrap":
+            end = self._whole(data, end)
         if data[end + 1 : end + 1 + len(AUD)] == AUD:
             return data[:end], (start + end + 1, True), end + 1
         self._learn_base(table, n, start)
@@ -462,6 +503,21 @@ class FrameReader:
             (self.base, False) if self.base is not None else None,
             len(data),
         )
+
+    def _whole(self, data: bytes, end: int) -> int:
+        """``end``, or, when the frame's slices end short there, the first of the next ``WHOLE`` ends where they end
+        whole (``slices_whole``).
+
+        The copy of the ring cannot tell a frame's last byte from an equal old byte there: soak 045 cut 7 of 1,011
+        frames at a wrap 1 byte short, and VideoToolbox refused each (-12909). The frame's own slices tell.
+        """
+        if not self.sps or slices_whole(self.sps, data[:end]) is not False:
+            return end
+        for more in range(1, self.WHOLE + 1):
+            if slices_whole(self.sps, data[: end + more]):
+                self.cuts["whole"] += 1
+                return end + more
+        return end
 
     def _probe(self, n: int, how: str, start: int, data: bytes, end: int) -> None:
         """Record frame ``n``, cut at ``end`` bytes from ``start`` before a wrap, for the wrap probe: no peek here."""
@@ -563,8 +619,7 @@ class FrameReader:
         for block in range(0, len(data) - 63, 64):
             if self._unchanged(at + block, data[block : block + 64]):
                 end = block
-                # shortcut: a frame whose last byte equals the old byte there ends 1 byte short (1 wrap in 256 on
-                # random bytes); a firmware frame list as in Mark One's revision 3 would remove the guess
+                # a frame whose last byte equals the old byte there ends 1 byte short here: ``_whole`` settles it
                 while end > 0 and self._unchanged(at + end - 1, data[end - 1 : end]):
                     end -= 1
                 return end
