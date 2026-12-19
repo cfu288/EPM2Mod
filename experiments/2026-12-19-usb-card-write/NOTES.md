@@ -64,3 +64,28 @@ Final build (webcam-9, label 2027.02.26), on the desktop runner:
   console names the reply queue IMDFRES1_PRIVT of S_SHELL, the lab's caller; on the camera the USB task calls), or
   the card runner's hold on `EPM2CMD.BIN`. Next probe: the same sequence in the lab with the calls from the USB task
   (TPC), and one with EPM2CMD.BIN left out.
+
+## 4. Root cause of the lab failures (2026-12-19, desktop runner)
+
+`lab/fsprobe.mjs` calls Olympus's file routines (open, write, close, remove, mkdir) straight from the boot lab, with
+no EPM2Mod code in the path. On stock firmware it fails the same way as cardlab (V lab):
+
+| Plan (stock firmware) | Lab card from the lab's builder | Card from mkfs.fat (FAT16, 2 KiB clusters) |
+|---|---|---|
+| one file, 8,192 B in 512 B writes | stops at 4,608 B (the 2nd sector of the 2nd cluster) | stops at 8,704 B |
+| one file, 300,000 B in 16 KiB writes | stops at 147,456 B | stops at 145,408 B (cardlab, webcam-9) |
+| three files, 100,000 + 70,001 + 2,000 B | the 2nd create fails (`FILE_CREATE_FILE 0x1418`) | all three pass |
+| four 1,000 B files | pass | not run |
+
+- The SD card model answers every command with status 0 (traced), and the driver's completion handlers 0x7E5CDBFF and
+  0x7E5CDCDA see no status other than 0. The repeated writes of one sector (4 times, then 0x1418 from 0x7E5CDCFF and
+  0x7E5CDC73, the driver's retry count) come from the layer above the driver.
+- Re-running the deferred-call runner 0x7E45F2A2 for completions posted while it runs changes nothing.
+- So the fault is in the boot lab's file-system timing or SD model, not in cardw.s and not in the camera: the same
+  stock pattern (512 B appends past many clusters) is what the Debug Log flush does on the camera, camera-tested
+  since `log-menu` (2026-11-18). The exact lab defect is not found (U).
+- The DCIM/100OLYMP failure is the same defect (the same stall in a growing file), so the LUT check's RAW is back on
+  the allow-list.
+
+The lab cannot prove a write sequence until the boot lab's card path is fixed. The decisive probe is on the camera:
+`scripts/cardprobe.py` writes the four files in one sequence over MTP, reads each back over MTP and compares them.

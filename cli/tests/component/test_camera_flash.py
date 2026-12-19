@@ -242,3 +242,57 @@ def test_the_card_route_runs_the_start_up_checks_too(tmp_path: Path) -> None:
     with pytest.raises(CheckError):
         camflash.flash(DATA, image(), bench.host)
     assert not (bench.card / cardio.FIRMWARE).exists() and bench.camera.usb == "mtp"
+
+
+class CardWrites:
+    """0x948B cardwrite of a webcam-9 camera, as cardw.s answers it, on the made-up camera's card."""
+
+    def __init__(self, camera: FakeCamera) -> None:
+        self.camera, self.path, self.data = camera, "", b""
+
+    def request(self, code, params, send=None, receive=False, limit=0):  # noqa: ANN001, ANN201 (a PtpLink)
+        assert code == 0x948B
+        if params == [1]:
+            self.path, self.data = send.decode("ascii"), b""
+            return 0x2001, [0], b""
+        if params == [2]:
+            self.data += send
+            return 0x2001, [len(self.data)], b""
+        self.camera.card[self.path] = self.data
+        return 0x2001, [len(self.data)], b""
+
+
+def test_the_card_route_over_mtp_when_the_running_build_writes_card_files(tmp_path: Path) -> None:
+    """A build with card writes over MTP (webcam-9) but, made up here, no update operations: the camera writes the
+    update file to its card over MTP, with no switch to USB mode Storage, and the owner starts the card update."""
+    import threading
+
+    bench = Bench(tmp_path, mtp_ops=False)
+    bench.camera.memory[0xBEBB300A] = b"2027.02.26".decode().encode("utf-16-le")
+    writes = CardWrites(bench.camera)
+    opened = bench.open_link
+
+    def open_link(mode: str) -> object:
+        link = opened(mode)
+        if link is not None:
+            link.wrap, link.lock = writes, threading.Lock()  # type: ignore[attr-defined]
+        return link
+
+    bench.host.open_link = open_link
+    waited = bench.wait
+
+    def wait(seconds: float) -> None:  # the owner's card update of the file the camera wrote
+        update = bench.camera.card.get("C:\\" + cardio.FIRMWARE.replace("/", "\\"))
+        if update is not None and bench.camera.usb == "mtp" and bench.camera.written is None:
+            bench.camera.usb = "none"  # step 1: the cable out
+        elif update is not None and bench.camera.written is None:
+            bench.camera.written = update  # the card update, then the plug-in in MTP
+            bench.camera.power_cycle()
+        waited(seconds)
+
+    bench.host.wait = wait
+    camflash.flash(DATA, image(), bench.host)
+    assert bench.camera.card["C:\\DCOLYMP\\E1019999.BIN"] == IMAGE
+    assert bench.ejected == [] and bench.camera.usb == "mtp"  # no Storage, no card on the computer
+    assert bench.ops() == [camlink.FIRMUP_MODE]
+    assert any("Press and hold OK" in line for line in bench.said)

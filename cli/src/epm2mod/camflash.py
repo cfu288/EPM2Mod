@@ -8,10 +8,12 @@ The steps, each of which stops the flash before anything is written:
 2. Over USB mode MTP, the camera runs a known build with the USB operations, and its battery holds (``check_camera``).
 3. The camera log gets a "before" row.
 
-Then one of two routes, both without admin rights. When the running build answers GetFirmwareUpdateMode in USB mode
+Then one of three routes, all without admin rights. When the running build answers GetFirmwareUpdateMode in USB mode
 MTP, the write goes over MTP (``camrecipes.flash``); the owner presses ON/OFF twice when it ends. Otherwise the card
-route: the command switches the camera to USB mode Storage over MTP, copies the update file to the card as the card
-update does, and the owner starts the update on the camera (``card_steps``), then plugs the camera in again in MTP.
+route: when the running build writes card files over MTP (``camcard``), the camera writes the update file to its own
+card; for an older build the command switches the camera to USB mode Storage over MTP and copies the update file to
+the card as the card update does. Then the owner starts the update on the camera (``card_steps``) and plugs the camera
+in again in MTP.
 Last the command reads the label over MTP: it must be the build's. The camera log gets an "after" row.
 """
 
@@ -27,7 +29,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import camconnect, camera_steps, camlink, cammovie, camrecipes, cardio
+from . import camcard, camconnect, camera_steps, camlink, cammovie, camrecipes, cardio
 from .builds import BuildDescription, all_descriptions
 from .camlink import PtpTransport
 from .camrecipes import Cam
@@ -303,6 +305,7 @@ def flash(data: RepoPaths, image: Image, host: Host, checked: bool = False) -> N
         before = check_camera(data, link, host.say)
         cam = Cam(link, host.say, host.wait, host.clock)
         over_mtp = camrecipes.firmup_registered(link)
+        card_over_mtp = not over_mtp and camcard.can_write(link.peek)
         log_row(
             host,
             image,
@@ -314,6 +317,12 @@ def flash(data: RepoPaths, image: Image, host: Host, checked: bool = False) -> N
                 "flash: the running build has the update operations in USB mode MTP"
             )
             camrecipes.flash(cam, link, image.data)
+        elif card_over_mtp:
+            host.say(
+                "flash: the card route over USB mode MTP: the camera writes the update file to its card"
+            )
+            with link.lock:
+                camcard.write_file(link.wrap, cardio.FIRMWARE, image.data)
         else:
             host.say(
                 "flash: the running build has no update operations in USB mode MTP: the card route"
@@ -330,6 +339,12 @@ def flash(data: RepoPaths, image: Image, host: Host, checked: bool = False) -> N
         camconnect.wait_usb("none", 30, host.products, host.wait, host.clock)
         host.say(f"flash: written; {PRESSES}")
         camconnect.wait_usb("any", BACK_WAIT, host.products, host.wait, host.clock)
+    elif card_over_mtp:
+        for number, step in enumerate(card_steps(image), 1):
+            host.say(f"flash: owner step {number}: {step}")
+        camconnect.wait_usb(
+            "none", BACK_WAIT, host.products, host.wait, host.clock
+        )  # the owner unplugs first
     else:
         _card_route(image, host)
     camconnect.wait_usb("mtp", BACK_WAIT, host.products, host.wait, host.clock)
