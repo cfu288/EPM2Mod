@@ -16,6 +16,8 @@
 #   tools/menu-check.sh release NAME  the build NAME against the build of the last final release, with the screens that
 #                                     docs/release-tests/NAME.json declares; on a pass, it records the pass there
 #                                     ("passed"), which epm2mod release check requires
+#   tools/menu-check.sh flash NAME    the candidate NAME against its base build, with the screens that its description
+#                                     declares (epm2mod camera flash runs it on a build that changes menus)
 #
 # Needs jq, zsh and a clone that is set up: uv run epm2mod repo init. Exit status: 0 pass, 1 fail, 2 wrong arguments.
 # The hash lists are build/emu/out/menu-check/BUILD/IofN.tsv: a name and a sha256 for each screen, no picture. To see
@@ -29,8 +31,8 @@ case "${1:-all} ${2:-}" in
   "all ") part=1; parts=1 ;;
   crawl\ [1-9]*/[1-9]*) shard=$2; part=${2%/*}; parts=${2#*/} ;;
   compare\ [1-9]*) parts=$2 ;;
-  release\ ?*) part=1; parts=1 ;;
-  *) sed -n '13,18p' "$0" >&2; exit 2 ;;
+  release\ ?*|flash\ ?*) part=1; parts=1 ;;
+  *) sed -n '13,20p' "$0" >&2; exit 2 ;;
 esac
 export UV_LOCKED=1
 
@@ -60,6 +62,25 @@ if [ "${1:-all}" = release ]; then
     '.passed = {since: $tag, base: $base, base_sha256: $bsha, sha256: $sha, screens_sha256: $screens}' \
     "$declared" > "$declared.new" && mv "$declared.new" "$declared"
   echo "tools/menu-check.sh: passed; recorded in $declared"
+  exit 0
+fi
+
+if [ "${1:-all}" = flash ]; then
+  name=$2
+  pinned=$(jq -r .build data/pinned-build.json | xargs basename -s .json)
+  base=$(jq -r --arg pinned "$pinned" '.menu_differs.base // $pinned' "data/builds/$name.json")
+  for b in "$base" "$name"; do
+    log=$(uv run epm2mod build make "$b" 2>&1) || { echo "$log"; exit 1; }
+    rm -f "${EMU_STATE:-build/emu/state}/$b-p.json"
+  done
+  emulator/boot/crawl-all.sh $config "data/builds/$base.json" "data/builds/$name.json"
+  for b in "$base" "$name"; do
+    mkdir -p "$lists/$b"; rm -f "$lists/$b"/*.tsv
+    uv run python emulator/menucheck.py hashes "$out/crawl/$config/$b" "$lists/$b/1of1.tsv"
+  done
+  echo; echo "== $name against $base"
+  uv run python emulator/menucheck.py compare "$lists/$base" "$lists/$name" --description "data/builds/$name.json" || exit 1
+  echo "tools/menu-check.sh: passed"
   exit 0
 fi
 

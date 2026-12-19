@@ -50,6 +50,25 @@ READ_MAX = 0x100000
 FOLDER = 0x3001
 #: The firmware the operations need.
 BUILD = "usb-tools-6"
+#: Olympus's firmware update operations, which ``camrecipes.flash`` sends in its order: GetFirmwareUpdateMode,
+#: SendFirmDataInfo, SendObjectSplit (data out), FirmwareCheck, CheckStatus and the write, UpdateInitiate.
+#: Stock firmware has them only in USB mode Storage (experiments/2026-11-08-feature-map, section 08).
+FIRMUP_MODE, FIRMUP_INFO, FIRMUP_SPLIT, FIRMUP_CHECK, FIRMUP_STATUS, FIRMUP_WRITE = (
+    0x911C,
+    0x9125,
+    0x9119,
+    0x9121,
+    0x9122,
+    0x9123,
+)
+FIRMUP_OPS = (
+    FIRMUP_MODE,
+    FIRMUP_INFO,
+    FIRMUP_SPLIT,
+    FIRMUP_CHECK,
+    FIRMUP_STATUS,
+    FIRMUP_WRITE,
+)
 
 
 class StartError(UnavailableError):
@@ -180,6 +199,21 @@ class PtpTransport:
         """The events the wrap heard (the macOS helper and the Linux MTP link hear them; the Storage link none)."""
         with self.lock:
             return self._events()
+
+    def firmup(
+        self, code: int, params: Sequence[int], send: bytes | None = None
+    ) -> tuple[int, list[int]]:
+        """Send one firmware update operation; return the answer code and its parameters.
+
+        Raises:
+            PermissionError: ``code`` is not one of ``FIRMUP_OPS``; nothing is sent.
+            UnavailableError: the link failed (after the write the camera leaves USB).
+        """
+        if code not in FIRMUP_OPS:
+            raise PermissionError(f"0x{code:04X} is not a firmware update operation")
+        with self.lock:
+            answer, rparams, _ = self.wrap.request(code, params, send=send, limit=64)
+        return answer, rparams
 
     def close(self) -> None:
         """End our session on the camera (live ``END_SESSION``, when live ran), then close the link."""

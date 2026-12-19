@@ -635,7 +635,7 @@ class DirectStorage:
         link = self.connect("storage")
         if link is None:
             raise CheckError(
-                "no shell in USB mode Storage on this computer: on macOS run the check with the cable helper"
+                "no shell in USB mode Storage on this computer: on macOS the check asks for plug-ins in MTP"
             )
         return link
 
@@ -658,87 +658,53 @@ class DirectStorage:
             link.close()
 
 
-class RequestStorage:
-    """The Storage steps through the owner's root request server on macOS (the cable helper, which runs a tracked
-    program of the checkout as root): each step is a request file in ``inbox``, answered in ``outbox`` with a log
-    ending in "exit N"."""
+class ReplugStorage:
+    """The Storage steps on macOS, where the Storage shell needs root: the owner plugs the camera in again in USB mode
+    MTP (``camflash.MTP_REPLUG``), and the command reads and writes USB Mode and Load Looks over MTP. The check then
+    needs two plug-ins by hand and ends with the camera in MTP."""
 
     def __init__(
         self,
-        inbox: Path,
-        outbox: Path,
-        program: str,
-        folder: str,
-        wait: Callable[[float], None],
-        timeout: float = 120.0,
+        connect: Connect,
+        cam_of: Callable[[camlink.Transport], camrecipes.Cam] = camrecipes.Cam,
+        say: Callable[[str], None] = print,
+        wait: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+        timeout: float = 1800.0,
     ) -> None:
-        """Use the request server's folders, the program (a path in the checkout), and the checkout's folder name."""
-        self.inbox, self.outbox, self.program, self.folder = (
-            inbox,
-            outbox,
-            program,
-            folder,
-        )
-        self.wait, self.timeout = wait, timeout
+        """Use ``connect`` to open MTP links; wait up to ``timeout`` s for each plug-in."""
+        self.connect, self.cam_of, self.say = connect, cam_of, say
+        self.wait, self.clock, self.timeout = wait, clock, timeout
 
-    def _request(self, name: str, words: Sequence[str]) -> str:
-        """Drop one request and return its log.
+    def _mtp(self) -> camrecipes.Cam:
+        """Ask for the plug-in in MTP and return a recipe context on the MTP link, with our session open."""
+        from .camflash import MTP_REPLUG
 
-        Raises:
-            CheckError: when the request does not end with "exit 0" within ``timeout``.
-        """
-        log = self.outbox / f"{name}.log"
-        log.unlink(missing_ok=True)
-        (self.inbox / f"{name}.dir").write_text(self.folder + "\n")
-        (self.inbox / f"{name}.probe").write_text(
-            " ".join([self.program, *words]) + "\n"
+        self.say(f"lut camera-check: unplug the cable; then {MTP_REPLUG}")
+        cam = self.cam_of(
+            connect_waiting(self.connect, "mtp", self.wait, self.clock, self.timeout)
         )
-        waited = 0.0
-        while waited < self.timeout:
-            text = log.read_text(errors="replace") if log.exists() else ""
-            if "\nexit " in "\n" + text:
-                if not text.rstrip().endswith("exit 0"):
-                    raise CheckError(
-                        f"the request {name} failed: {text.strip().splitlines()[-2:]}"
-                    )
-                return text
-            self.wait(1.0)
-            waited += 1.0
-        raise CheckError(
-            f"the request server did not answer {name} in {self.timeout:.0f} s: is the cable helper running?"
-        )
+        camrecipes.open_session(cam)
+        return cam
 
     def to_mtp(self) -> UsbMode:
-        """Request the program's to-mtp step; return USB Mode as its "usb" line gives it.
-
-        Raises:
-            CheckError: when the step fails or prints no "usb" line.
-        """
-        text = self._request("lut-check-to-mtp", ["to-mtp"])
-        line = next((ln for ln in text.splitlines() if ln.startswith("usb ")), "")
-        if not line:
-            raise CheckError(
-                f"the request lut-check-to-mtp printed no usb line: {text.strip()[-200:]}"
+        """Return USB Mode, read over MTP after the owner's plug-in."""
+        cam = self._mtp()
+        try:
+            return (
+                camprim.get_setting(cam.link, USB_MODE, stored=True),
+                camprim.get_setting(cam.link, USB_MODE, stored=False),
             )
-        return usb_of(line.split()[1])
+        finally:
+            cam.link.close()
 
     def finish(self, usb: UsbMode, reload: bool) -> None:
-        """Request the program's finish step."""
-        self._request(
-            "lut-check-finish",
-            ["finish", *(["--reload"] if reload else []), usb_word(usb)],
-        )
-
-
-def usb_word(usb: UsbMode) -> str:
-    """Return USB Mode as one word STORED:CURRENT (the request server passes only such words)."""
-    return f"{usb[0]}:{usb[1]}"
-
-
-def usb_of(word: str) -> UsbMode:
-    """Return USB Mode of ``usb_word``."""
-    stored, current = word.split(":")
-    return int(stored), int(current)
+        """Run ``storage_finish`` over MTP after the owner's plug-in."""
+        cam = self._mtp()
+        try:
+            storage_finish(cam, usb, reload)
+        finally:
+            cam.link.close()
 
 
 def mount_waiting(
