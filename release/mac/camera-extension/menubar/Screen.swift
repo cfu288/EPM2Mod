@@ -1,27 +1,35 @@
 // The camera's screen while the camera is plugged in over USB in MTP and no EPM2Mod server holds it. With the usb-lcd
 // firmware the stock Backlit LCD timer dims the screen after the Backlit LCD time: its level word 0x605A5C74 reads 0
-// (lit) or 1 (dimmed), and a key press sets it back to 0 (the stock wake). The dim alone only lowers the brightness,
-// so this app switches the backlight off at the dim (`sdk api A11 0`) and on again at the wake (`sdk api A11 1`).
+// (lit) or 1 (dimmed). The dim only lowers the brightness, so on the USB screen (GUI 0x6003-0x6005) this app
+// switches the backlight off at the dim (`sdk api A11 0`).
+//
+// It never switches it on again for a key there. A shell line over MTP needs our session (live 3), and the session's
+// start makes usb-lcd stop the timer (action 4: mode 0, level 0; the camera's Debug Log, 2026-12-19). The stock wake
+// works only while the timer runs, so a key after the off neither lights the screen nor changes the level, and a
+// key at the USB screen shows nothing anyway: lit, the USB screen is black (owner, 2026-12-19). A key there arms
+// the timer again, and it dims and goes dark once more after the Backlit LCD time.
+// In live view (a session leaves the camera in 0x5100, with its icons) this app leaves the screen to the camera: the
+// stock timer dims it and a key wakes it.
 // It reaches the camera through the camera agent's socket (cli/src/epm2mod/ptp_helper.swift, `ptp_helper serve`),
 // one short connection per poll, so another client of the agent waits at most one poll.
 //
 // State × event (ScreenWatch; checks/menubar tests each cell):
-//   event                         not watching            watching, lit              watching, dark (this app's off)
-//   reading 0                     watch, nothing sent      nothing                    nothing (still dimmed: 1 → 0
-//                                                                                     only after a 1)
-//   reading 1                     watch, off               off                        nothing (the level stayed 1)
-//   reading 1 → 0 (a key press)   -                        nothing                    on
-//   reading 0 → 1 (the timer)     -                        off                        off again
-//   plug in                       first reading as above   -                          -
-//   unplug                        -                        stop                       stop, nothing sent (a replug
-//                                                                                     switches the camera on anew)
-//   a server starts (a session)   -                        stop                       on, then stop
-//   the server ends               first reading as above   -                          -
-//   the app quits                 -                        stop                       on, then stop
-//   a command fails               -                        -                          forget: the next reading starts
-//                                                                                     over
-// After each command the level is read again and taken as the new start: the camera's own code may reset it while
-// the command's session is open (in live view it does, usb-lcd action 4), which is no key press.
+//   event                           not watching            watching, lit           watching, dark (this app's off)
+//   USB screen, reading 0           watch, nothing sent     nothing                 nothing
+//   USB screen, reading 1           watch, off              off                     nothing (the level stayed 1)
+//   USB screen, reading 0 → 1       -                       off                     off again (the timer ran again)
+//   USB screen, a key (level stays  -                       nothing                 nothing: the screen stays dark
+//     0 or goes 1 → 0)
+//   another screen (live view)      watch, nothing sent     nothing                 on
+//   plug in                         first reading as above  -                       -
+//   unplug                          -                       stop                    stop, nothing sent (a replug
+//                                                                                   switches the camera on anew)
+//   a server starts (a session)     -                       stop                    on, then stop
+//   the server ends                 first reading as above  -                       -
+//   the app quits                   -                       stop                    on, then stop
+//   a command fails                 -                       -                       forget: the next reading starts
+//                                                                                   over
+// After each command the level is read again and taken as the new start: the command's own session resets it.
 import Foundation
 
 /// What to send to the camera: the backlight off or on.
@@ -36,17 +44,18 @@ struct ScreenWatch: Equatable {
     /// This app switched the backlight off and has not switched it on since.
     private(set) var dark = false
 
-    /// A poll read `now`; the command to send, if any. The first reading of a watch counts as coming from lit.
-    mutating func read(_ now: Int) -> ScreenCommand? {
+    /// A poll read the level `now` while the camera shows the USB screen (`usbScreen`) or another screen; the
+    /// command to send, if any. The first reading of a watch counts as coming from lit.
+    mutating func read(_ now: Int, usbScreen: Bool) -> ScreenCommand? {
         let was = level ?? 0
         level = now
+        if !usbScreen {
+            defer { dark = false }
+            return dark ? .light : nil
+        }
         if now == 1 && was == 0 {
             dark = true
             return .dark
-        }
-        if now == 0 && was == 1 && dark {
-            dark = false
-            return .light
         }
         return nil
     }
@@ -151,6 +160,9 @@ final class AgentLink {
 final class Screen {
     /// The level word of the stock Backlit LCD timer (0x605A5C74) in the uncached view that peek reads.
     static let levelWord: UInt32 = 0xA05A_5C74
+    /// The GUI state (camprim.GUI_STATE, 16 bits), and its values on the USB screen after the USB mode is chosen.
+    static let guiWord: UInt32 = 0xBE4F_D096
+    static let usbScreen: ClosedRange<UInt32> = 0x6003...0x6005
     /// live (0x9487): open our session without shooting (a shell line over MTP needs it), and end it.
     static let openOnly: UInt32 = 3, endSession: UInt32 = 0x200
 
@@ -207,8 +219,10 @@ final class Screen {
     }
 
     private func poll() {
-        guard let link = AgentLink(socket: socket), let now = link.word(Self.levelWord) else { return }
-        guard let command = watch.read(Int(now)) else { return }
+        guard let link = AgentLink(socket: socket), let now = link.word(Self.levelWord),
+            let gui = link.word(Self.guiWord)
+        else { return }
+        guard let command = watch.read(Int(now), usbScreen: Self.usbScreen.contains(gui & 0xFFFF)) else { return }
         if send(command, on: link), let after = link.word(Self.levelWord) {
             watch.settled(Int(after))
             log("level \(now): backlight \(command == .dark ? "off" : "on"), level \(after) after")
