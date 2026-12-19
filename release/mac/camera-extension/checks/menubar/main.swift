@@ -269,39 +269,45 @@ check(broken.launches == 2, "F10: a fresh Start retries the launch")
 // S1: the screen watch's rule, each cell of the table in Screen.swift
 do {
     var w = ScreenWatch()
-    check(w.read(0) == nil && w.level == 0 && !w.dark, "S1: not watching, reading 0: watch, nothing sent")
+    check(w.read(0, usbScreen: true) == nil && w.level == 0 && !w.dark, "S1: not watching, USB screen, reading 0: nothing sent")
     w = ScreenWatch()
-    check(w.read(1) == .dark && w.dark, "S1: not watching, reading 1 (dimmed at the plug-in or a session's end): off")
+    check(w.read(1, usbScreen: true) == .dark && w.dark, "S1: not watching, USB screen, reading 1: off")
     w = ScreenWatch()
-    _ = w.read(0)
-    check(w.read(0) == nil, "S1: lit, reading 0: nothing")
-    check(w.read(1) == .dark && w.dark, "S1: lit, 0 → 1 (the timer): off")
-    check(w.read(1) == nil && w.dark, "S1: dark, reading 1: nothing")
-    check(w.read(0) == .light && !w.dark, "S1: dark, 1 → 0 (a key press): on")
-    _ = w.read(1)
+    _ = w.read(0, usbScreen: true)
+    check(w.read(0, usbScreen: true) == nil, "S1: lit, USB screen, reading 0: nothing")
+    check(w.read(1, usbScreen: true) == .dark && w.dark, "S1: lit, USB screen, 0 → 1 (the timer): off")
+    check(w.read(1, usbScreen: true) == nil && w.dark, "S1: dark, USB screen, reading 1: nothing")
+    check(w.read(0, usbScreen: true) == nil && w.dark, "S1: dark, USB screen, a key (1 → 0): nothing, the screen stays dark")
     w.settled(0)
-    check(w.read(0) == nil && w.dark, "S1: dark, a level the command's session reset to 0 is no key press")
-    check(w.read(1) == .dark, "S1: dark, 0 → 1 again: off again")
+    check(w.read(0, usbScreen: true) == nil && w.dark, "S1: dark, USB screen, a key that only arms the timer: nothing")
+    check(w.read(1, usbScreen: true) == .dark, "S1: dark, USB screen, 0 → 1 again: off again")
+    var v = w
+    check(v.read(0, usbScreen: false) == .light && !v.dark, "S1: dark, then live view: on")
+    check(v.read(1, usbScreen: false) == nil && !v.dark, "S1: live view, the stock dim: nothing (the camera wakes it)")
+    var f = ScreenWatch()
+    check(f.read(1, usbScreen: false) == nil && !f.dark, "S1: not watching, live view, reading 1: nothing")
     var u = w
     check(u.stop(handOver: false) == nil && u == ScreenWatch(), "S1: dark, unplug: stop, nothing sent")
     var s = w
     check(s.stop(handOver: true) == .light && s == ScreenWatch(), "S1: dark, a server starts or the app quits: on")
     var l = ScreenWatch()
-    _ = l.read(0)
+    _ = l.read(0, usbScreen: true)
     check(l.stop(handOver: true) == nil, "S1: lit, a server starts or the app quits: nothing sent")
     var idle = ScreenWatch()
     check(idle.stop(handOver: true) == nil, "S1: not watching, any stop: nothing sent")
 }
 
-/// A camera agent on a Unix socket that answers as ptp_helper serve does, for a camera in MTP whose level word is
-/// `level`: peek, live 3 and 0x200, the shell line and its read-back.
+/// A camera agent on a Unix socket that answers as ptp_helper serve does, for a camera in MTP with the usb-lcd firmware:
+/// peek (the level word and the GUI state), live 3 and 0x200, the shell line and its read-back. Its camera does what
+/// the Debug Log showed on 2026-12-19: live 3 stops the timer and sets the level to 0 (usb-lcd action 4); a key
+/// while the timer is stopped only arms it again; a key while it runs and the screen is dimmed sets the level to 0.
 final class FakeAgent {
     let path = "/tmp/epm2-screen-check-\(getpid()).sock"
     private let lock = NSLock()
-    private var _level = 0, _backlight = 1, _live = false
+    private var _level = 0, _mode = 1, _backlight = 1, _live = false
     private var _lines: [String] = []
-    /// live 3 sets the level to 0, as usb-lcd's action 4 does in live view (0x5100).
-    var liveView = false
+    /// The GUI state: 0x6005 the USB screen, 0x5100 live view.
+    var gui: UInt32 = 0x6005
     var failShell = false
     private func locked<T>(_ body: () -> T) -> T {
         lock.lock()
@@ -309,6 +315,13 @@ final class FakeAgent {
         return body()
     }
     var level: Int { get { locked { _level } } set { locked { _level = newValue } } }
+    var mode: Int { locked { _mode } }
+    /// The owner presses a key on the camera.
+    func key() {
+        locked {
+            if _mode == 1 { _level = 0 } else { _mode = 1 }
+        }
+    }
     var backlight: Int { locked { _backlight } }
     var live: Bool { locked { _live } }
     var lines: [String] { locked { _lines } }
@@ -340,10 +353,15 @@ final class FakeAgent {
             lock.lock()
             var answer: (UInt16, [UInt32], Data) = (0x2001, [], Data())
             switch code {
-            case 0x9484: answer.2 = withUnsafeBytes(of: UInt32(_level).littleEndian) { Data($0) }
+            case 0x9484:
+                let word = params.first == Screen.guiWord ? gui : UInt32(_level)
+                answer.2 = withUnsafeBytes(of: word.littleEndian) { Data($0) }
             case 0x9487:
                 _live = params.first == 3
-                if _live && liveView { _level = 0 }
+                if _live {
+                    _mode = 0
+                    _level = 0
+                }
             case 0x902B:
                 let line = String(decoding: data, as: UTF8.self)
                 _lines.append(line)
@@ -401,43 +419,60 @@ do {
         screen.drain()
     }
     poll()
-    check(agent.lines.isEmpty && agent.backlight == 1, "S2: plug-in, level 0: nothing sent")
+    check(agent.lines.isEmpty && agent.backlight == 1, "S2: plug-in at the USB screen, level 0: nothing sent")
     agent.level = 1
     poll()
     check(agent.lines == ["sdk api A11 0"] && agent.backlight == 0 && !agent.live,
         "S2: the timer dims (0 → 1): backlight off, inside live 3 ... live 0x200 (\(agent.lines))")
+    check(agent.mode == 0 && agent.level == 0, "S2: the off's own session stopped the timer, as on the camera")
     poll()
-    check(agent.lines.count == 1, "S2: still dimmed: nothing more sent")
-    agent.level = 0
+    check(agent.lines.count == 1, "S2: after the off: nothing more sent")
+    agent.key()
     poll()
-    check(agent.backlight == 1 && agent.lines.last == "sdk api A11 1", "S2: a key press (1 → 0): backlight on")
+    check(agent.backlight == 0 && agent.lines.count == 1 && agent.mode == 1,
+        "S2: a key at the USB screen (0x6005): it arms the timer, the screen stays dark, nothing sent")
     agent.level = 1
     poll()
+    check(agent.backlight == 0 && agent.lines.count == 2, "S2: the timer dims again: backlight off again")
+    agent.key()
+    agent.key()
+    poll()
+    check(agent.backlight == 0 && agent.lines.count == 2, "S2: keys at the USB screen never light it")
+    agent.level = 1
+    poll()
+    check(agent.backlight == 0 && agent.lines.count == 3, "S2: dimmed once more: off")
     poll(camera: false)
-    check(agent.backlight == 0 && agent.lines.count == 3, "S2: unplug while dark: nothing sent")
+    check(agent.lines.count == 3, "S2: unplug while dark: nothing sent")
+    agent.level = 1
     poll()
     check(agent.backlight == 0 && agent.lines.count == 4, "S2: plug in again, dimmed: backlight off")
     poll(free: false)
     check(agent.backlight == 1 && agent.lines.count == 5, "S2: a server starts while dark: backlight on first")
     poll(free: false)
     check(agent.lines.count == 5, "S2: while the server runs: nothing sent")
-    poll()
-    check(agent.backlight == 0 && agent.lines.count == 6, "S2: the server ended, dimmed: backlight off")
-    screen.quit()
-    check(agent.backlight == 1 && agent.lines.count == 7, "S2: the app quits while dark: backlight on")
-    check(said.contains { $0.contains("backlight off, level 1 after") }, "S2: a log line per command (\(said.first ?? ""))")
-
-    // live view (0x5100): the command's own session resets the level, which is no key press
-    screen = Screen(socket: agent.path, every: 0) { said.append($0) }
-    agent.liveView = true
     agent.level = 1
     poll()
-    check(agent.backlight == 0 && agent.level == 0, "S2: live view: backlight off, the session reset the level to 0")
-    poll()
-    check(agent.backlight == 0 && agent.lines.count == 8, "S2: live view: that reset does not switch it on")
-    agent.liveView = false
+    check(agent.backlight == 0 && agent.lines.count == 6, "S2: the server ended at the USB screen, dimmed: backlight off")
     screen.quit()
-    check(agent.backlight == 1, "S2: live view: the quit switches it on")
+    check(agent.backlight == 1 && agent.lines.count == 7, "S2: the app quits while dark: backlight on")
+    check(said.contains { $0.contains("backlight off, level 0 after") }, "S2: a log line per command (\(said.first ?? ""))")
+
+    // live view (0x5100, after a session): the camera's own timer and wake, nothing sent
+    screen = Screen(socket: agent.path, every: 0) { said.append($0) }
+    agent.gui = 0x5100
+    agent.level = 1
+    poll()
+    check(agent.lines.count == 7 && agent.backlight == 1, "S2: live view, dimmed: nothing sent, the camera's key wakes it")
+    agent.gui = 0x6005
+    agent.level = 0
+    poll()
+    agent.level = 1
+    poll()
+    check(agent.backlight == 0 && agent.lines.count == 8, "S2: at the USB screen, dimmed: off")
+    agent.gui = 0x5100
+    poll()
+    check(agent.backlight == 1 && agent.lines.count == 9, "S2: dark, then live view: on")
+    agent.gui = 0x6005
 
     // a command the camera refuses: forgotten, the next reading tries again
     screen = Screen(socket: agent.path, every: 0) { said.append($0) }
@@ -447,6 +482,7 @@ do {
     check(agent.backlight == 1 && said.last?.hasSuffix("not sent") == true,
         "S2: a refused line is logged (\(said.last ?? ""))")
     agent.failShell = false
+    agent.level = 1
     poll()
     check(agent.backlight == 0, "S2: the next reading sends it again")
 
