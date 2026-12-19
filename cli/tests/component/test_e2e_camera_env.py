@@ -641,3 +641,21 @@ def test_evidence_collision_preserves_both_copies(tmp_path: Path) -> None:
     copy = envs.evidence_path(tmp_path, old.name)
     assert envs.keep_and_delete(link, handle, 3, copy) == 0x2001
     assert old.read_bytes() == b"old" and copy.read_bytes() == b"new"
+
+
+def test_the_look_pack_goes_on_the_card_over_mtp() -> None:
+    """release-2's LOOK needs the release look pack on the card: the suite writes it over MTP (webcam-9's card write)
+    instead of a Storage step; a file that must be off the card is never written, and a firmware without the write
+    says so."""
+    written: dict[str, bytes] = {}
+    card = ["P1010001.JPG"]
+    pack = {"EPM2LOOK.BIN": b"EPLK pack"}
+    lines = envs.prepare_card("release-2", card, True, written.__setitem__, pack)
+    assert written == pack and "EPM2LOOK.BIN" in card
+    assert lines == ["EPM2LOOK.BIN: written over MTP (9 bytes)"]
+    assert envs.prepare_card("release-2", card, True, written.__setitem__, pack) == []  # already there
+    written.clear()
+    assert envs.prepare_card("stress-2", ["P1010001.JPG"], True, written.__setitem__, pack) == []
+    assert written == {}
+    lines = envs.prepare_card("regression-shipped", [], False, written.__setitem__, pack)
+    assert written == {} and "writes no card file" in lines[0]

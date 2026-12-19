@@ -22,7 +22,7 @@ from typing import Any
 
 import pytest
 
-from epm2mod import camprim, camrecipes
+from epm2mod import camcard, camprim, camrecipes
 from epm2mod.errors import UnavailableError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -538,6 +538,21 @@ class CameraEnv(Env):
             self.cam = camrecipes.Cam(link, say=self.said.append) if link else None
         self.mark(f"usb in {mode}")
 
+    def look_pack(self) -> Path:
+        """The release look pack (release test NOTES section 1), made once in the reports folder."""
+        pack = REPORTS / "EPM2LOOK.BIN"
+        if not pack.exists():
+            films = [f"--film={slot}={film}" for slot, film in RELEASE_FILMS.items()]
+            REPORTS.mkdir(parents=True, exist_ok=True)
+            made = subprocess.run(
+                ["uv", "run", "epm2mod", "films", "set", "-o", str(pack), *films],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            assert made.returncode == 0, made.stdout + made.stderr
+        return pack
+
     @contextlib.contextmanager
     def released(self) -> Iterator[None]:
         """Close our link while a check runs the shipped CLI or app, which opens its own; open it again after.
@@ -663,10 +678,16 @@ class CameraEnv(Env):
             menu_home = self.said[first:]
             before = {"table": settings_table(self.settings()), **self.snapshot()}
             handles = camprim.object_handles(self.link)
-            before["card"] = sorted(
-                [camprim.object_info(self.link, h).name for h in handles]
-                + root_files(self.link)
+            card = [camprim.object_info(self.link, h).name for h in handles]
+            card += root_files(self.link)
+            menu_home += prepare_card(
+                name,
+                card,
+                camcard.can_write(lambda a, n: camprim.peek(self.link, a, n)),
+                lambda file, data: camcard.write_file(self.link.wrap, file, data),
+                {"EPM2LOOK.BIN": self.look_pack().read_bytes()},
             )
+            before["card"] = sorted(card)
             try:
                 with camrecipes.settings_for(self.cam, {camrecipes.DEBUG_LOG: 1}):  # type: ignore[arg-type]
                     steps = {i: o.step for i, o in enumerate(test.ops)}
@@ -759,8 +780,8 @@ class CameraEnv(Env):
                     and (file in saved_record["before"]["card"]) != present
                 ):
                     per[cid] = (
-                        f"SKIP: the run needs {file} {'on' if present else 'off'} the card, which no cable line "
-                        "changes: the card runner's run prepares the card"
+                        f"SKIP: the run needs {file} {'on' if present else 'off'} the card: MTP writes the card's "
+                        "files but removes none of its root, and the card runner's run prepares the card"
                     )
             for cid, stop in SCREEN_CHECKS.get(name, {}).items():
                 why = grabs_saved(saved_record, stop)
@@ -1353,7 +1374,40 @@ def same_screen(camera: Path, lab: Path, stop: int) -> str:
 
 #: The card files a criterion needs on the card (True) or off it (False), by (script, criterion): stress-2's MISSING
 #: loads looks with no EPM2LOOK.BIN; in e2e run 1 the card held the release look pack, and Load Looks applied it.
-CARD_NEEDS = {("stress-2", "MISSING"): ("EPM2LOOK.BIN", False)}
+CARD_NEEDS = {
+    ("stress-2", "MISSING"): ("EPM2LOOK.BIN", False),
+    ("release-2", "LOOK"): ("EPM2LOOK.BIN", True),
+    ("regression-shipped", "LOOK"): ("EPM2LOOK.BIN", True),
+}
+
+
+def prepare_card(
+    script: str,
+    card: list[str],
+    can_write: bool,
+    write: Any,
+    files: dict[str, bytes],
+) -> list[str]:
+    """Put on the card each file of ``CARD_NEEDS`` that ``script`` needs there and the card lacks: over MTP with the
+    camera's own file write (``camcard.write_file``, webcam-9 and later) when ``can_write``. ``card`` gains the files
+    written. A file that must be off the card stays: MTP removes no file of the card's root (its list never holds
+    them), so that criterion is skipped with its reason. Returns one line per file.
+    """
+    lines = []
+    for (name, _), (file, present) in CARD_NEEDS.items():
+        if name != script or not present or file in card:
+            continue
+        if not can_write:
+            lines.append(
+                f"{file}: not on the card, and this firmware writes no card file over USB"
+            )
+            continue
+        write(file, files[file])
+        card.append(file)
+        lines.append(f"{file}: written over MTP ({len(files[file])} bytes)")
+    return lines
+
+
 #: The checks of a run's photos, by (script, criterion): each gives '' or what differs.
 PHOTO_CHECKS: dict[tuple[str, str], Any] = {
     ("release-2", "LOOK"): _look,
