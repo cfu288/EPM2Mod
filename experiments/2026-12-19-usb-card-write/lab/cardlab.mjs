@@ -1,11 +1,11 @@
 // cardlab.mjs: the boot-lab check of usb-card-write (gen/usb-card-write/cardw.s). Run from the repository root with a
-// card folder that holds DCIM/100OLYMP:
+// card folder (DCIM/100OLYMP in it is fine):
 //   E101_CARD=DIR emulator/emu-run IMAGE.BIN $PWD/experiments/2026-12-19-usb-card-write/lab/cardlab.mjs
 // 1. Runs builder B 0x7F08993C (MTP) through a pad, as TPC_ON calls it, and finds 0x948B in its op list.
 // 2. Calls the handler as the dispatcher does (`calls (a2)`, a0 = request, a1 = response), with stand-ins for the USB
 //    data helpers 0x7F08EBB8 (the data phase's length) and 0x7F08EC2E (the next bytes of it), so the camera's own file
-//    system writes to the lab's card. It writes three files of the allow-list (one in C:\DCOLYMP, which the card does
-//    not have) and reads each back from the card image; then it checks every refusal. log_put is stood in for.
+//    system writes to the lab's card. It writes the three files of the allow-list (one in C:\DCOLYMP, which the card
+//    does not have) and reads each back from the card image; then it checks every refusal. log_put is stood in for.
 // Exit 0 when all checks pass.
 import { randomBytes } from 'node:crypto';
 import { createBoot, listFat } from '../../../emulator/e101/boot.mjs';
@@ -85,9 +85,10 @@ const onCard = (p) => listFat(e.card.img).find((f) => f.path.toUpperCase() === p
 const files = [
   ['C:\\EPM2LOOK.BIN', '/EPM2LOOK.BIN', 1, randomBytes(100000)],
   ['C:\\DCOLYMP\\E1019999.BIN', '/DCOLYMP/E1019999.BIN', 0, randomBytes(70001)],
-  ['C:\\DCIM\\100OLYMP\\LUTC9999.ORF', '/DCIM/100OLYMP/LUTC9999.ORF', 3, randomBytes(40000)],
+  ['C:\\EPM2CMD.BIN', '/EPM2CMD.BIN', 2, randomBytes(2000)],
 ];
 if (process.env.ORDER === "rev") files.reverse();
+if (process.env.EXCEPT) files.splice(0, files.length, ...files.filter((x) => !x[1].includes(process.env.EXCEPT)));
 if (process.env.ONLY) files.splice(0, files.length, ...files.filter((x) => x[1].includes(process.env.ONLY)));
 for (const [p, cardPath, want, bytes] of files) {
   const ro = op(1, path(p));
@@ -99,6 +100,7 @@ for (const [p, cardPath, want, bytes] of files) {
     && w1.drained && w2.drained && w1.pieces >= Math.ceil(Math.min(cut, bytes.length) / 16384),
     `write ${bytes.length} B in two parts: answers ${hex(w1.code)} [${w1.param}] ${hex(w2.code)} [${w2.param}], ${w1.pieces} pieces in the first`);
   const rc = op(3);
+  run(Number(process.env.SETTLE_MS || 2000));  // the file system's own time after a close, before the card is read
   ok(rc.code === 0x2001 && rc.param === bytes.length && has(rc.records, EV.close, bytes.length),
     `close: answer ${hex(rc.code)} [${rc.param}], records ${JSON.stringify(rc.records)}`);
   const f = onCard(cardPath);
@@ -114,8 +116,8 @@ ok(lf && lf.size === 1000 && Buffer.from(lf.data()).equals(short), `a new open o
 const before = listFat(e.card.img).map((f) => `${f.path} ${f.size}`).sort().join('|');
 for (const [what, m, payload, reason] of [
   ['a path off the list', 1, path('C:\\EVIL.BIN'), 1],
-  ['a path with a folder other than a picture folder', 1, path('C:\\DCIM\\..\\LUTC9999.ORF'), 1],
-  ['a picture folder of 2 digits', 1, path('C:\\DCIM\\10OLYMPX\\LUTC9999.ORF'), 1],
+  ['a picture folder (no DCIM path is on the list)', 1, path('C:\\DCIM\\100OLYMP\\LUTC9999.ORF'), 1],
+  ['a folder that climbs', 1, path('C:\\DCOLYMP\\..\\EPM2LOOK.BIN'), 1],
   ['a longer name than the list', 1, path('C:\\EPM2LOOK.BINX'), 1],
   ['write with no open file', 2, randomBytes(5000), 2],
   ['close with no open file', 3, Buffer.alloc(0), 2],

@@ -1367,8 +1367,6 @@ def _install(args: argparse.Namespace, ctx: Context) -> int:
             raise BuildCheckError(
                 f"{args.image}: its sha256 is {sha256_bytes(image)}, not {args.sha256}; nothing was written"
             )
-    if (args.card is None) == (not args.camera):
-        raise UsageError("give --card DIR or --camera")
     outcome = install(
         ctx.locator,
         _card(args.card),
@@ -3130,10 +3128,11 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
     if command == "cards":
         _add_json(parser)
     elif command == "install":
-        parser.add_argument(
+        where = parser.add_mutually_exclusive_group(required=True)
+        where.add_argument(
             "--card", metavar="DIR", help="the top folder of the SD card"
         )
-        parser.add_argument(
+        where.add_argument(
             "--camera",
             action="store_true",
             help="write the files through the camera, connected in USB mode MTP (EPM2Mod 2027.02.26 or later), "

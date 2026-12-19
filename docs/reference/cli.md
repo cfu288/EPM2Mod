@@ -81,7 +81,7 @@ epm2mod cards
 Write EPM2Mod to the SD card, and the look pack if --film or --olympus-filters is given.
 
 ```
-epm2mod install [-h] [--card DIR] [--camera] [--film ARTn=FILM | --olympus-filters] [--build BUILD] [--allow-untested] [--image FILE] [--sha256 HEX] [--disable-ibis] [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
+epm2mod install [-h] (--card DIR | --camera) [--film ARTn=FILM | --olympus-filters] [--build BUILD] [--allow-untested] [--image FILE] [--sha256 HEX] [--disable-ibis] [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
 ```
 
 - Output: the firmware on the card, the look pack if one is asked for, and what each of the 12 ART slots will hold; then the camera steps.

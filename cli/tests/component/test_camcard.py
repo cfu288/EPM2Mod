@@ -11,7 +11,7 @@ from epm2mod import camcard as C
 from support import ROOT
 
 #: cardw.s's allow-list, as the camera matches it: '#' a digit, '?' a character other than '\' and 0.
-ALLOW = [r"C:\\DCOLYMP\\E1019999\.BIN", r"C:\\EPM2LOOK\.BIN", r"C:\\EPM2CMD\.BIN", r"C:\\DCIM\\\d{3}[^\\]{5}\\LUTC9999\.ORF"]
+ALLOW = [r"C:\\DCOLYMP\\E1019999\.BIN", r"C:\\EPM2LOOK\.BIN", r"C:\\EPM2CMD\.BIN"]
 
 
 class CardCamera:
@@ -57,13 +57,13 @@ class WriteFile(unittest.TestCase):
         self.assertEqual([m for m, _ in cam.sent], [1] + [2] * 8 + [3])
 
     def test_each_path_of_the_list(self) -> None:
-        for name in ("EPM2LOOK.BIN", "EPM2CMD.BIN", "DCIM/100OLYMP/LUTC9999.ORF", "DCOLYMP/E1019999.BIN"):
+        for name in ("EPM2LOOK.BIN", "EPM2CMD.BIN", "DCOLYMP/E1019999.BIN"):
             cam = CardCamera()
             C.write_file(cam, name, b"x" * 10)
             self.assertEqual(list(cam.card.values()), [b"x" * 10], name)
 
     def test_a_path_off_the_list_is_not_sent(self) -> None:
-        for name in ("EVIL.BIN", "DCIM/100OLYMP/P1010001.JPG", "DCIM/../EPM2LOOK.BIN", "EPM2LOOK.BIN/X"):
+        for name in ("EVIL.BIN", "DCIM/100OLYMP/P1010001.JPG", "DCIM/100OLYMP/LUTC9999.ORF", "DCIM/../EPM2LOOK.BIN", "EPM2LOOK.BIN/X"):
             cam = CardCamera()
             with self.assertRaises(C.CardWriteError):
                 C.write_file(cam, name, b"x")
@@ -79,8 +79,7 @@ class WriteFile(unittest.TestCase):
         block = source[source.index("allow:"):source.index("dcolymp:")]
         camera = [p.replace("\\\\", "\\") for p in re.findall(r'\.asciz\s+"([^"]+)"', block)]
         host = [C.camera_path(n) for n in ("DCOLYMP/E1019999.BIN", "EPM2LOOK.BIN", "EPM2CMD.BIN")]
-        self.assertEqual(camera[:3], host)
-        self.assertEqual(camera[3], r"C:\DCIM\###?????\LUTC9999.ORF")
+        self.assertEqual(camera, host)
 
     def test_labels_match_the_builds(self) -> None:
         """Every build with usb-card-write is in LABELS under its own label, and no other build is."""

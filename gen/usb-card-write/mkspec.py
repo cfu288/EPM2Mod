@@ -46,7 +46,7 @@ FEATURE = "usb-card-write"
 EVENTS = [
     {"id": 3872, "name": "usb_card_open", "level": "info",
      "doc": "0x948B cardwrite opened a card file over MTP. what.entry: its allow-list entry (0 C:\\DCOLYMP\\E1019999.BIN, "
-     "1 C:\\EPM2LOOK.BIN, 2 C:\\EPM2CMD.BIN, 3 C:\\DCIM\\###?????\\LUTC9999.ORF); what.answer: 0x2001; handle: the file",
+     "1 C:\\EPM2LOOK.BIN, 2 C:\\EPM2CMD.BIN); what.answer: 0x2001; handle: the file",
      "args": [{"name": "what", "format": "hex", "fields": [
          {"name": "entry", "shift": 0, "bits": 16, "format": "dec"},
          {"name": "answer", "shift": 16, "bits": 16, "format": "hex"}]},
@@ -171,8 +171,8 @@ def main():
                       "(data/logdict/events-%s.json)" % (half + k, a[k], b[k], bid.hex()))
 
     spec(NAME, "Card file writes over USB mode MTP (%s): builder B (MTP) registers 0x948B cardwrite (host to camera). "
-         "Mode 1 opens a path of the allow-list (C:\\DCOLYMP\\E1019999.BIN, C:\\EPM2LOOK.BIN, C:\\EPM2CMD.BIN, "
-         "C:\\DCIM\\###?????\\LUTC9999.ORF) with \"w\", mode 2 writes the data, mode 3 closes it, all through the "
+         "Mode 1 opens a path of the allow-list (C:\\DCOLYMP\\E1019999.BIN, C:\\EPM2LOOK.BIN, C:\\EPM2CMD.BIN) "
+         "with \"w\", mode 2 writes the data, mode 3 closes it, all through the "
          "camera's own file system; any other path or mode answers 0x201D, a failed open or short write 0x2002. One "
          "hook at 0x%08X; %d B in segment 2 from 0x%08X; the Debug Log writes usb_card_open, usb_card_close, "
          "usb_card_refused and usb_card_error (%d-%d); the build id %s of data/logdict/events-%s.json in the log's "
@@ -183,8 +183,8 @@ def main():
     for build, label in BUILDS:
         d = copy.deepcopy(desc)
         d["what"] = d["what"].replace(d["label"], label) + (
-            "; in USB mode MTP a computer can write the firmware update file, the look pack, a card runner script "
-            "and the LUT check's test RAW to the card through the camera, so nothing needs USB mode Storage, and with "
+            "; in USB mode MTP a computer can write the firmware update file, the look pack and a card runner script "
+            "to the card through the camera, so installing them needs no USB mode Storage, and with "
             "Debug Log On the log records each file written, each refusal and each error (data/specs/%s.json)" % NAME)
         d["specs"] = d["specs"] + ["data/specs/%s.json" % NAME]
         d["label"] = label
