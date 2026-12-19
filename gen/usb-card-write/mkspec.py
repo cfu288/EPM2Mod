@@ -63,7 +63,7 @@ EVENTS = [
          {"name": "bytes", "format": "dec"}]},
     {"id": 3876, "name": "usb_card_remove", "level": "info",
      "doc": "0x948B cardwrite mode 4 removed, or tried to remove, a card file of the allow-list over MTP. what.entry: "
-     "its allow-list entry; what.answer: 0x2001 removed, 0x2002 the file system refused (no such file, a locked card); "
+     "its allow-list entry; what.answer: 0x2001 removed (or no such file), 0x2002 the file system refused (a locked card); "
      "result: the file system's result (0 removed)",
      "args": [{"name": "what", "format": "hex", "fields": [
          {"name": "entry", "shift": 0, "bits": 16, "format": "dec"},

@@ -92,3 +92,13 @@ The lab cannot prove a write sequence until the boot lab's card path is fixed (T
 the card to the computer over MTP and stops unless the count and sizes match the list. Then it writes the four files
 one at a time, reads each back over MTP and compares it byte-exact before the next, and stops at the first mismatch
 or error with no retry that writes.
+
+## 5. Remove (mode 4), 2026-12-19
+
+0x948B mode 4 removes a path of the same allow-list (for the e2e case stress-2 MISSING, which needs no look pack on
+the card), and writes `usb_card_remove` (3876). Lab, one file on a fresh card (desktop runner): remove answers 0x2001
+and the file is gone; a second remove answers 0x2001 too (fileif_remove answers 0 for a missing file); a photo path is
+refused (0x201D) and stays. The write of the pack after the remove fails in the lab: the boot-lab defect of section 4.
+Builds: webcam-9 Disable IBIS `b7a5a55326711e459d983f6d97908773ef8db4b8703e007e546ff81c0c1d4b30`, standard
+`500db0137ee446e80de6ade5c8f9d3a8318ee748e13055ad80acdd639c3d5639` (commit be6614cb); hookcheck, boot-test,
+update-path-test, free space (both variants), `gen/run.sh --check` and the test suite (1164 passed) pass.

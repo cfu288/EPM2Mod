@@ -12,8 +12,8 @@
 #            closes a file left open, removes the path's file and opens the path with "w" (a new file). Answers 0x2001 [entry].
 #   2 write: data = the next bytes of the open file, written in pieces of BUFSZ. Answers 0x2001 [bytes so far].
 #   3 close: no data needed. Closes the file. Answers 0x2001 [bytes written].
-#   4 remove: data = a path of `allow`; removes that file. Answers 0x2001 [entry], or 0x2002 when the file system
-#            refuses (no such file, a locked card).
+#   4 remove: data = a path of `allow`; removes that file. Answers 0x2001 [entry] (also when there was no such file:
+#            fileif_remove answers 0 then, lab), or 0x2002 when the file system refuses (a locked card).
 # Refusals answer 0x201D and change nothing: no allow-list match, no open file, another mode. Errors answer 0x2002:
 # no buffer, the open failed (no card, card locked or full), a short write (the file is closed then). The data phase
 # is always read to its end. Debug Log: usb_card_open, usb_card_close, usb_card_refused, usb_card_error.
@@ -174,7 +174,7 @@ write:
         bra     answer
 
 # remove: the path matched entry (4,sp). A file open on that path is closed first. fileif_remove's result 0 answers
-# 0x2001 [entry]; any other (no such file, a locked card) answers 0x2002. Writes usb_card_remove either way.
+# 0x2001 [entry] (a missing file too); any other (a locked card) answers 0x2002. Writes usb_card_remove either way.
 remove:
         mov     (handle_u),d0
         cmp     0,d0

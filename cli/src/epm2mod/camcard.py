@@ -103,7 +103,8 @@ def remove(link: camshell.PtpLink, name: str) -> bool:
     The caller checks ``can_write`` first.
 
     Returns:
-        True when the camera removed it, False when the card had no such file (or the camera refused it).
+        True when the card has no such file now (removed, or there was none), False when the camera's file system
+        refused (a locked card).
 
     Raises:
         CardWriteError: the path is not one the camera takes.

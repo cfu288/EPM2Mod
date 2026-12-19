@@ -45,7 +45,8 @@ class CardCamera:
             path = send.decode("ascii")
             if not any(re.fullmatch(rx, path) for rx in ALLOW):
                 return C.BAD_PARAMETER, [], b""
-            return (C.OK, [0], b"") if self.card.pop(path, None) is not None else (C.GENERAL_ERROR, [], b"")
+            self.card.pop(path, None)  # fileif_remove answers 0 for a missing file too (lab)
+            return C.OK, [0], b""
         if self.open is None or mode not in (C.DATA, C.CLOSE):
             return C.BAD_PARAMETER, [], b""
         if mode == C.DATA:
@@ -89,7 +90,7 @@ class WriteFile(unittest.TestCase):
         C.write_file(cam, "EPM2LOOK.BIN", b"pack")
         self.assertTrue(C.remove(cam, "EPM2LOOK.BIN"))
         self.assertEqual(cam.card, {})
-        self.assertFalse(C.remove(cam, "EPM2LOOK.BIN"))  # no such file
+        self.assertTrue(C.remove(cam, "EPM2LOOK.BIN"))  # no such file: still none
         with self.assertRaises(C.CardWriteError):
             C.remove(cam, "DCIM/100OLYMP/P1010001.JPG")
         self.assertNotIn((C.REMOVE, len(b"C:\\DCIM\\100OLYMP\\P1010001.JPG")), cam.sent)
