@@ -75,7 +75,7 @@ class ScreenLit:
     """The proof that the owner sees the camera's lit screen, which the write ``FIRMUP_WRITE`` needs.
 
     Only ``camflash.screen_lit`` makes one: it holds the screen lock, switched the backlight on and has the owner's
-    yes. cli/tests/unit/test_firmup_gate.py fails when other code makes one or sends the write without it.
+    yes. A unit test fails when other code makes one or sends the write without it.
     """
 
 

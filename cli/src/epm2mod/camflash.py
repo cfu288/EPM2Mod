@@ -145,7 +145,7 @@ def screen_lit(link: PtpTransport, host: Host) -> Iterator[camlink.ScreenLit]:
     """Hold the screen lock, switch the backlight on and get the owner's yes; yield the proof the write needs.
 
     The lock stays held until the block ends, so no backlight off goes while the camera updates
-    (``flashlock``). This is the only place that makes a ``camlink.ScreenLit`` (cli/tests/unit/test_firmup_gate.py).
+    (``flashlock``). This is the only place that makes a ``camlink.ScreenLit``, and a unit test fails otherwise.
 
     Raises:
         CheckError: another program held the lock, the camera did not switch the backlight on, or the owner did
