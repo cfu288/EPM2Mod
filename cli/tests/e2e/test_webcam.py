@@ -12,6 +12,7 @@ import json
 import os
 import re
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -31,8 +32,18 @@ from epm2mod import camlink, cammovie, camprim, camrecipes, camwebcam, errors, t
 WEBCAM = pytest.mark.skipif(
     sys.platform != "darwin", reason="the webcam runs on macOS only"
 )
-#: The webcam's stream port in these checks, and the app's port.
-PORT, APP_PORT = 8484, 8899
+
+
+def _free_port() -> int:
+    """A port no program listens on now: the menu bar app holds the webcam's own 8484 (camera task 050)."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port: int = probe.getsockname()[1]
+        return port
+
+
+#: The webcam's stream port in these checks (a free one, so the menu bar app may keep 8484), and the app's port.
+PORT, APP_PORT = _free_port(), 8899
 #: How long the normal movie records (s).
 MOVIE_S = 20.0
 #: The longest wait for a webcam session to start (s): the first start of the app also installs PyAV.
@@ -172,6 +183,7 @@ def test_soak(env: Env, measure: Measure) -> None:
                 )
                 stop.set()
 
+    ram_before = _list_ram(env.link)  # type: ignore[attr-defined]
     wall0 = time.time()
     with env.released():  # type: ignore[attr-defined]
         server = camwebcam.serve(latest, report, PORT)
@@ -214,6 +226,12 @@ def test_soak(env: Env, measure: Measure) -> None:
     _as_marks(env, saved["report"]["samples"], wall0)
     got = plan_lines("soak", soak_checks(saved["report"], saved["stop"]))
     measure("W2-W9, W14 and RULE", got, {cid: True for cid in got})
+    if saved["report"]["cuts"].get(
+        "listed"
+    ):  # a firmware with the frame list (usb-lcd-frames, webcam-8)
+        fl = camwebcam.frame_checks(saved["report"]) + [list_ram_check(ram_before, _list_ram(env.link))]  # type: ignore[attr-defined]
+        got = plan_lines("frames", fl)
+        measure("FL1-FL6", got, {cid: True for cid in got})
     measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
     worn = envs.budget(
         envs.BUDGETS["soak"],
@@ -221,6 +239,34 @@ def test_soak(env: Env, measure: Measure) -> None:
         env.snapshot(),
     )
     measure("wear over budget", worn, [])
+
+
+#: The frame list's RAM and the bytes around it that no other code may write (the list is 0xBE4F7200-0xBE4F7408).
+LIST_RAM, LIST, LIST_END = (0xBE4F7198, 0xBE4F9000), 0xBE4F7200, 0xBE4F7408
+
+
+def _list_ram(link: Any) -> bytes:
+    """The frame list's RAM and its neighbours, by peek."""
+    lo, hi = LIST_RAM
+    return b"".join(
+        camprim.peek(link, a, min(0x800, hi - a)) for a in range(lo, hi, 0x800)
+    )
+
+
+def list_ram_check(before: bytes, after: bytes) -> tuple[str, bool, str]:
+    """FL6: no word outside the list changed between the two reads, and the list's magic word is set."""
+    lo = LIST_RAM[0]
+    outside = [
+        hex(lo + i)
+        for i in range(0, len(after), 4)
+        if after[i : i + 4] != before[i : i + 4] and not LIST <= lo + i < LIST_END
+    ]
+    magic = int.from_bytes(after[LIST - lo : LIST - lo + 4], "little")
+    return (
+        "FL6",
+        not outside and magic == cammovie.FRAME_LIST_MAGIC,
+        f"words changed outside the list: {len(outside)} {outside[:4]}; magic 0x{magic:08X}",
+    )
 
 
 TETHER_CHECKS = {
@@ -545,3 +591,153 @@ def test_crash_restore(env: Env, measure: Measure, start: str) -> None:
     measure("restore file after the next start", saved["journal_after"], False)
     measure("settings after", saved["after"], saved["before"])
     measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
+
+
+#: The Backlit LCD time the screen check sets (s; setting 161), and how long it reads the timer after each event.
+SCREEN_BACKLIT, SCREEN_WATCH, SCREEN_SESSION = 8, 13.0, 60
+
+
+@WEBCAM
+def test_screen(env: Env, measure: Measure) -> None:
+    """Plugged in over MTP, my screen dims after my Backlit LCD time; a webcam session keeps the timer off, and
+    after it the screen dims again (LCD1-LCD3)."""
+    from epm2mod import camrun, camscreen, macptp, paths, scriptlab
+    from epm2mod.eventlog import load_dictionary
+
+    env.need("cam")
+    repo = paths.RepoPaths(ROOT)
+    words = load_dictionary(scriptlab.build_events(repo, repo.build(env.build)))
+    lines: list[str] = []
+    values = {camscreen.BACKLIT_LCD: SCREEN_BACKLIT, camrecipes.DEBUG_LOG: 1}
+    with camrecipes.settings_for(env.cam, values):  # type: ignore[arg-type]
+        with env.released():  # type: ignore[attr-defined]
+            # LCD1: a cable-in restart puts the camera in MTP; then our session ends, as no app holds it
+            cam = camrecipes.Cam(macptp.open_mtp(env.allow), say=lines.append)  # type: ignore[attr-defined]
+            camrecipes.open_session(cam)
+            link = camrecipes.restart_camera(cam, "mtp", env.opener)  # type: ignore[attr-defined]
+            assert link is not None
+            camprim.live(link, camlink.END_SESSION)
+            rings = camrun.Rings(link, words)
+            rings.seen = [0, 0]  # every record the rings still hold
+            idle = camscreen.watch(link, SCREEN_WATCH, time.sleep, time.monotonic)
+            idle_records = rings.poll()
+            link.close()
+            # LCD2 and LCD3: a webcam session, then the timer from its end (live 0x200)
+            report, latest, stop = (
+                camwebcam.Report(),
+                camwebcam.Latest(),
+                threading.Event(),
+            )
+            camwebcam.run(
+                lambda: cammovie.open_recorder(
+                    lambda: macptp.open_mtp(env.allow), _say(lines), {}, journal=macptp.JOURNAL  # type: ignore[attr-defined]
+                ),
+                camwebcam.Decoder(1920),
+                latest,
+                report,
+                stop,
+                seconds=SCREEN_SESSION,
+                say=_say(lines),
+            )
+            link = macptp.open_mtp(env.allow)  # type: ignore[attr-defined]
+            after = camscreen.watch(link, SCREEN_WATCH, time.sleep, time.monotonic)
+            rings = camrun.Rings(link, words)
+            rings.seen = [0, 0]
+            records = rings.poll()
+            link.close()
+    saved = _save(
+        "screen",
+        {
+            "idle": idle,
+            "idle_records": idle_records,
+            "after": after,
+            "records": records,
+            "lines": lines,
+        },
+    )
+    checks = camscreen.screen_checks(
+        SCREEN_BACKLIT,
+        saved["idle"],
+        saved["idle_records"],
+        saved["records"],
+        saved["after"],
+        saved["records"],
+    )
+    got = plan_lines("screen", checks)
+    measure("LCD1-LCD3", got, {cid: True for cid in got})
+
+
+#: The release run's image is the Disable IBIS one (the release test plan; every test body has a broken IBIS).
+FLASH_ARGS = ["--disable-ibis"]
+
+
+@WEBCAM
+def test_usb_update(env: Env, measure: Measure) -> None:
+    """I update the camera's firmware over the cable in MTP with `epm2mod camera flash`, and it then runs the same
+    build (MTP1-MTP3). It writes the image the camera runs again, so the build stays the same.
+    """
+    from epm2mod import camrun, macptp, paths, scriptlab
+    from epm2mod.eventlog import load_dictionary
+
+    env.need("cam")
+    has = subprocess.run(
+        ["uv", "run", "epm2mod", "camera", "flash", "--help"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if has.returncode != 0:
+        pytest.skip("this checkout has no `epm2mod camera flash` (PR #173)")
+    repo = paths.RepoPaths(ROOT)
+    build = repo.build(env.build)
+    words = load_dictionary(scriptlab.build_events(repo, build))
+    # On a computer without the MN103 toolchain (the owner's Mac) the image comes made and checked from the desktop
+    # runner (`build make` and the start-up checks run there): EPM2_E2E_IMAGE names its file.
+    image = os.environ.get("EPM2_E2E_IMAGE", "")
+    cli = ["uv", "run", "epm2mod", "camera", "flash", *FLASH_ARGS]
+    cli += ["--image-on-stdin", str(build.label)] if image else [env.build]
+    with camrecipes.settings_for(env.cam, {camrecipes.DEBUG_LOG: 1}):  # type: ignore[arg-type]
+        with env.released():  # type: ignore[attr-defined]
+            with open(image or os.devnull, "rb") as stdin:
+                done = subprocess.run(
+                    cli, cwd=ROOT, stdin=stdin, capture_output=True, timeout=1800
+                )
+            link = macptp.open_mtp(env.allow)  # type: ignore[attr-defined]
+            label = cammovie.firmware_label(lambda a, n: camprim.peek(link, a, n))
+            rings = camrun.Rings(link, words)
+            rings.seen = [0, 0]
+            events = [r.get("event") for r in rings.poll()]
+            link.close()
+    saved = _save(
+        "usb-update",
+        {
+            "status": done.returncode,
+            "stdout": done.stdout.decode(errors="replace"),
+            "stderr": done.stderr.decode(errors="replace")[-20000:],
+            "image": image,
+            "label": label,
+            "events": events,
+        },
+    )
+    said = saved["stdout"] + saved["stderr"]
+    checks = [
+        (
+            "MTP1",
+            "update operations in USB mode MTP" in said,
+            "the command found the update operations over MTP",
+        ),
+        (
+            "MTP2",
+            saved["status"] == 0 and saved["label"] == build.label,
+            f"exit {saved['status']}, label {saved['label']} (build {build.label})",
+        ),
+        (
+            "MTP3",
+            "usb_fw_reg" in saved["events"]
+            and "usb_fw_op" in saved["events"]
+            and "usb_fw_refused" not in saved["events"],
+            f"usb_fw records: {sorted({e for e in saved['events'] if str(e).startswith('usb_fw')})}",
+        ),
+    ]
+    got = plan_lines("usb-update", checks)
+    measure("MTP1-MTP3", got, {cid: True for cid in got})

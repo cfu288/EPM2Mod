@@ -533,6 +533,7 @@ def install(
     step: Callable[[int], None] = no_step,
     is_card: Callable[[Path], bool] = cardio.is_card,
     no_stabilizer: bool = False,
+    image: bytes | None = None,
 ) -> Outcome:
     """Make the firmware and write it, and the film file of the choices, to a card (``epm2mod install``).
 
@@ -550,6 +551,8 @@ def install(
         is_card: says whether a folder is an SD card (``cardio.is_card``).
         no_stabilizer: True for the build's variant for a body whose image stabilizer is broken
             (``no_stabilizer_image``).
+        image: the firmware file, already made (``build make`` on another computer, its sha256 checked by the
+            caller): written as it is, so this computer needs no toolchain. None: make it here.
 
     Raises:
         Epm2ModError: with a message for the user, if a step fails. The card then holds the files it had before,
@@ -571,7 +574,13 @@ def install(
         cardio.plan(card, planned_files, is_card)
     if not dry_run:
         # When the variant is written, check it as the build: by its recorded sha256, or as a candidate.
-        image, _ = firmware(paths, written, log, step)
+        if image is None:
+            image, _ = firmware(paths, written, log, step)
+        elif written.sha256 is not None and sha256_bytes(image) != written.sha256:
+            raise BuildCheckError(
+                f"{written.name}: the image is not the recorded build (sha256 "
+                f"{sha256_bytes(image)}, recorded {written.sha256})"
+            )
         cardio.check_model(image)
         planned_files[FIRMWARE] = Content.of(image)
     files, removed, ejected, eject_error = _deliver(

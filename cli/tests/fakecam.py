@@ -18,6 +18,11 @@ Each behaviour cites its record; behaviour no record shows is not modelled.
 - ``prm psave 8`` saves the stored values to flash; ``file reboot`` restarts without the power-off save: the link
   drops, the stored values come back from flash and the USB class follows setting 82 (camera runs 1 and 2 of
   2026-12-14, experiments/2026-12-14-usb-reboot).
+- The firmware update operations answer in USB mode Storage, and in MTP only on a build that registers them
+  (``firmup_mtp``); elsewhere 0x2005 (experiments/2026-11-08-feature-map, section 08). The upload sets the complete
+  flag when its chunks add up to the size, the check sets the passed flag for an image ``check_passes`` accepts,
+  and the write takes the upload and leaves USB (exp/usb-flash-check NOTES.md, sections 1 and 4). ``power_cycle``
+  is the owner's two ON/OFF presses after it: the camera starts on the written firmware.
 
 ``log`` is the transcript: one tuple per call, for the tests' order rules.
 """
@@ -27,10 +32,11 @@ from __future__ import annotations
 import json
 import re
 import struct
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from epm2mod import camlink, camprim, camrecipes, camshell
+from epm2mod.cammovie import LABEL
 from epm2mod.errors import UnavailableError
 
 STORAGE = 0x10001
@@ -112,6 +118,20 @@ class FakeCamera:
         #: Sel. Image, the RAW menu and RAW Data Edit's list (V lab, webcam-5, 2026-12-14); the full menu's
         #: remembered tab and row (camrecipes.MENU_TAB and MENU_ROW; row 255 the tab column)
         self.menu_depth, self.menu_entry, self.tab, self.row = 0, 0, 0, 3
+        #: the firmware update: whether MTP has the operations, whether the camera's check passes an image, the
+        #: upload (size and bytes), the flags, and the image the write put in the flash (None before)
+        self.firmup_mtp = False
+        self.check_passes: Callable[[bytes], bool] = lambda image: True
+        self.upload_size, self.upload = 0, bytearray()
+        self.complete = self.passed = 0
+        self.check_state = 0
+        self.written: bytes | None = None
+        #: the label the written firmware shows after ``power_cycle``
+        self.next_label = b""
+        #: the backlight (1 on; ``sdk api A11``), its answer, and what it was when the write came (None before)
+        self.backlight = 1
+        self.backlight_answer = "CameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS"
+        self.lit_at_write: int | None = None
 
     def reset_myset(self) -> None:
         """The Reset/Myset path of envs.myset_keys, just ended, in P, A, S or M with Mysets for iAUTO Off: a Set
@@ -185,6 +205,13 @@ class FakeCamera:
             raise UnavailableError(f"no camera in USB mode {mode}")
         return self.link()
 
+    def power_cycle(self) -> None:
+        """The owner's two ON/OFF presses after a write: the camera starts on the written firmware, in the USB class
+        of the stored USB Mode."""
+        self.memory[LABEL] = self.next_label
+        self.usb = "mtp" if self.flash.get(82) == 4 else "storage"
+        self.complete = self.passed = 0
+
     def unplug(self) -> None:
         """Pull the cable: the open link fails from now on."""
         if self.connected is not None:
@@ -248,6 +275,12 @@ class FakeLink:
             value = int(self.camera.writing_left > 0)
             self.log.append(("flag", value))
             return struct.pack("<I", value)
+        if address == camrecipes.FIRMUP_VARS:  # complete at +0x18, passed at +0x1A, state at +0x2C
+            camera = self.camera
+            raw = bytearray(0x30)
+            struct.pack_into("<HH", raw, 0x18, camera.complete, camera.passed)
+            struct.pack_into("<I", raw, 0x2C, camera.check_state)
+            return bytes(raw[:length])
         if address in (camrecipes.MENU_TAB, camrecipes.MENU_ROW):
             return bytes([self.camera.tab if address == camrecipes.MENU_TAB else self.camera.row])
         if address == camprim.GUI_STATE:
@@ -310,6 +343,10 @@ class FakeLink:
         }
         if line in temperatures:
             return temperatures[line]
+        if line in ("sdk api A11 0", "sdk api A11 1"):
+            if "API_SUCCESS" in self.camera.backlight_answer:
+                self.camera.backlight = int(line[-1])
+            return self.camera.backlight_answer
         if line == "prm psave 8":
             self.camera.flash = {k: v[0] for k, v in self.camera.settings.items()}
             return self.camera.psave_answer
@@ -386,6 +423,50 @@ class FakeLink:
         if name in self.camera.short_reads and offset:
             return camlink.OK, b""
         return camlink.OK, data[offset : offset + min(most, 1024)]
+
+    def firmup(
+        self,
+        code: int,
+        params: Sequence[int],
+        send: bytes | None = None,
+        lit: camlink.ScreenLit | None = None,
+    ) -> tuple[int, list[int]]:
+        """The firmware update operations, in USB mode Storage or with ``firmup_mtp``; the write only with ``lit``,
+        as ``camlink.PtpTransport.firmup``."""
+        self._alive()
+        camera = self.camera
+        if code not in camlink.FIRMUP_OPS:
+            raise PermissionError(hex(code))
+        if code == camlink.FIRMUP_WRITE and not isinstance(lit, camlink.ScreenLit):
+            raise PermissionError("the write without the lit screen")
+        self.log.append(("firmup", code))
+        if camera.usb != "storage" and not camera.firmup_mtp:
+            return 0x2005, []
+        if code == camlink.FIRMUP_MODE:
+            return camlink.OK, [1]
+        if code == camlink.FIRMUP_INFO:
+            assert send is not None
+            camera.upload_size = struct.unpack_from("<I", send, 8)[0]
+            camera.upload, camera.complete, camera.passed = bytearray(), 0, 0
+            return camlink.OK, []
+        if code == camlink.FIRMUP_SPLIT:
+            assert send is not None and params[0] == len(camera.upload)
+            camera.upload += send
+            camera.complete = int(len(camera.upload) == camera.upload_size)
+            return camlink.OK, []
+        if code == camlink.FIRMUP_CHECK:
+            if not camera.complete:
+                return 0x2019, []
+            ok = camera.check_passes(bytes(camera.upload))
+            camera.passed, camera.check_state = int(ok), 0 if ok else 2
+            return camlink.OK, []
+        if code == camlink.FIRMUP_WRITE:
+            camera.lit_at_write = camera.backlight
+            camera.written = bytes(camera.upload)
+            camera.usb = "none"
+            camera.unplug()
+            return camlink.OK, []
+        return camlink.OK, [1]
 
     def events(self) -> bytes:
         """The queued ObjectAdded events."""

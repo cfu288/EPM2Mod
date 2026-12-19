@@ -41,14 +41,12 @@ recipes are in [camera-shell.md](camera-shell.md#recipes) and are not repeated h
 
 ## Before a cable recipe
 
-1. Run `uv sync --extra usb` once in the checkout.
-2. Connect the camera and choose **Storage** on its USB screen.
-3. Eject the card's disk on the computer. Otherwise OpenSession answers 0xA000 and the run stops.
-4. Write the lines into a file and run `uv run epm2mod camera run /path/to/script.txt`. The transcript goes to
+1. Set up the cable once, as [Set up](camera-shell.md#set-up) shows.
+2. Connect the camera in USB mode MTP.
+3. Write the lines into a file and run `uv run epm2mod camera run /path/to/script.txt`. The transcript goes to
    `/path/to/script.log`. To see the lines without sending them, add `--dry-run`.
 
-On macOS the command needs root, as [Set up](camera-shell.md#set-up) shows. Exit status 0 means every step passed. The
-other exit statuses are in [Script format](camera-shell.md#script-format).
+Exit status 0 means every step passed. The other exit statuses are in [Script format](camera-shell.md#script-format).
 
 ## Cable recipes
 
@@ -418,7 +416,7 @@ Run a camera script on the camera with no hands on its keys. Then read its verdi
 6. Pull the cable. The camera switches off. Press **ON/OFF**. The run starts about 3 s after live view shows.
 7. Wait for the end of the run. On `runner-end` and later builds, the camera opens the Firmware screen (in P, A, S or
    M). On earlier builds, it focuses three times in a row. The log's `cmd_end` record is the end of the run.
-8. Connect the camera in **Storage** and run `uv run epm2mod camera run data/cam/script-after.txt`. Then copy
+8. Connect the camera in USB mode MTP and run `uv run epm2mod camera run data/cam/script-after.txt`. Then copy
    `EPM2LOG.BIN` from the card.
 9. Read the verdicts.
 

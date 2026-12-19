@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fakecam import ALLOW, FakeCamera  # noqa: E402
 
-from epm2mod import camlink, camrecipes, camshell, cli  # noqa: E402
+from epm2mod import camconnect, camlink, camrecipes, camshell, cli  # noqa: E402
 from epm2mod.errors import UnavailableError  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -310,8 +310,13 @@ class Command(unittest.TestCase):
         def connect_any(_allow: object) -> tuple[str, object]:
             return camera.usb, camera.open(camera.usb)
 
+        def products() -> list[int]:
+            return {"mtp": [camshell.MTP_PID], "storage": [camshell.PID]}.get(camera.usb, [])
+
         with mock.patch.object(camlink, "connect_any", connect_any), mock.patch.object(
             camlink, "connect", lambda _allow, mode: camera.open(mode)
+        ), mock.patch.object(camconnect, "usb_products", products), mock.patch.object(
+            camconnect, "USB_POLL", 0.0
         ), mock.patch.object(camrecipes, "SWITCH_POLL", 0.0), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             status = cli.main(["--project", str(ROOT), *argv])
         return status, out.getvalue() + err.getvalue()
@@ -324,15 +329,32 @@ class Command(unittest.TestCase):
         self.assertIn("usb-switch: back as mtp", text)
         self.assertEqual(camera.usb, "mtp")
 
-    def test_storage_without_a_shell_there_refuses_and_stays_in_mtp(self) -> None:
+    def test_macos_switches_to_storage_without_root(self) -> None:
         camera = FakeCamera()
         camera.usb, camera.settings[82], camera.flash[82] = "mtp", [4, 4], 4
-        with mock.patch.object(sys, "platform", "darwin"), mock.patch("os.geteuid", lambda: 501, create=True):
+        with mock.patch.object(sys, "platform", "darwin"), mock.patch("os.geteuid", lambda: 501, create=True), \
+                mock.patch.object(camlink, "connect", lambda _allow, mode: None if camera.usb == mode == "storage" else camera.open(mode)):
             status, text = self.run_cli(camera, "camera", "usb-switch", "storage")
-        self.assertEqual(status, 6, text)
-        self.assertIn("not switched: this computer has no shell in USB mode Storage", text)
-        self.assertEqual(camera.usb, "mtp")
-        self.assertEqual(camera.settings[82], [4, 4])
+        self.assertEqual(status, 0, text)
+        self.assertEqual(camera.usb, "storage")
+
+    def test_macos_storage_to_mtp_is_the_owners_plug_in(self) -> None:
+        camera = FakeCamera()
+        camera.usb, camera.settings[82], camera.flash[82] = "storage", [0, 0], 0
+        waits = []
+
+        def replug(want: str, timeout: float) -> str:  # the owner chooses MTP on the camera's USB screen
+            waits.append(want)
+            camera.settings[82], camera.usb = [4, 4], "mtp"
+            return "mtp"
+
+        with mock.patch.object(sys, "platform", "darwin"), mock.patch("os.geteuid", lambda: 501, create=True), \
+                mock.patch.object(camconnect, "wait_usb", replug):
+            status, text = self.run_cli(camera, "camera", "usb-switch", "mtp")
+        self.assertEqual(status, 0, text)
+        self.assertEqual(waits, ["mtp"])
+        self.assertIn("choose MTP on its USB screen", text)
+        self.assertIn("USB mode mtp: USB Mode reads 4", text)
 
     def test_a_failure_exits_6(self) -> None:
         camera = FakeCamera()

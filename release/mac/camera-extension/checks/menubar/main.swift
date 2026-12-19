@@ -295,6 +295,25 @@ do {
     check(l.stop(handOver: true) == nil, "S1: lit, a server starts or the app quits: nothing sent")
     var idle = ScreenWatch()
     check(idle.stop(handOver: true) == nil, "S1: not watching, any stop: nothing sent")
+
+    // the column "a flash holds the lock": every event sends nothing, and the flash's end starts the watch over
+    var fl = w
+    fl.flash(true)
+    check(fl.flashing && !fl.dark && fl.level == nil, "S1: dark, a flash takes the lock: the watch forgets, nothing sent")
+    check(fl.read(1, usbScreen: true) == nil, "S1: flash, USB screen, reading 1: nothing")
+    check(fl.read(0, usbScreen: true) == nil, "S1: flash, USB screen, a key (1 → 0): nothing")
+    check(fl.read(1, usbScreen: true) == nil, "S1: flash, USB screen, the timer (0 → 1): nothing")
+    check(fl.read(0, usbScreen: false) == nil && fl.read(1, usbScreen: false) == nil, "S1: flash, live view: nothing")
+    var fs = fl
+    check(fs.stop(handOver: true) == nil, "S1: flash, a server starts or the app quits: nothing")
+    var fu = fl
+    check(fu.stop(handOver: false) == nil, "S1: flash, unplug: nothing")
+    fl.flash(false)
+    check(!fl.flashing && fl == ScreenWatch(), "S1: the flash lets the lock go: not watching")
+    check(fl.read(1, usbScreen: true) == .dark, "S1: after the flash, the next dim at the USB screen: off")
+    var fn = ScreenWatch()
+    fn.flash(true)
+    check(fn.flashing && fn.read(1, usbScreen: true) == nil, "S1: not watching, a flash takes the lock: nothing")
 }
 
 /// A camera agent on a Unix socket that answers as ptp_helper serve does, for a camera in MTP with the usb-lcd firmware:
@@ -323,6 +342,8 @@ final class FakeAgent {
         }
     }
     var backlight: Int { locked { _backlight } }
+    /// `epm2mod camera flash` switches the backlight on (its own `sdk api A11 1`).
+    func flashLights() { locked { _backlight = 1 } }
     var live: Bool { locked { _live } }
     var lines: [String] { locked { _lines } }
 
@@ -485,6 +506,46 @@ do {
     agent.level = 1
     poll()
     check(agent.backlight == 0, "S2: the next reading sends it again")
+
+    // a firmware write holds the screen lock (epm2mod camera flash, cli/src/epm2mod/flashlock.py): every event of
+    // the table leaves the backlight as the flash set it, and nothing is sent
+    let lockPath = "/tmp/epm2-flash-check-\(getpid()).lock"
+    screen = Screen(socket: agent.path, lock: lockPath, every: 0) { said.append($0) }
+    agent.gui = 0x6005
+    agent.level = 0
+    poll()
+    agent.level = 1
+    poll()
+    check(agent.backlight == 0, "S2 flash: dark before the flash")
+    let flashLock = open(lockPath, O_RDWR | O_CREAT, 0o644)
+    check(flock(flashLock, LOCK_EX | LOCK_NB) == 0, "S2 flash: the flash takes the lock")
+    agent.flashLights()
+    let sentBefore = agent.lines.count
+    agent.level = 1
+    poll()  // the timer dims
+    agent.key()
+    poll()  // a key
+    agent.level = 1
+    poll()  // the timer dims again (0 → 1)
+    agent.gui = 0x5100
+    poll()  // live view
+    agent.gui = 0x6005
+    poll(camera: false)  // unplug
+    poll()  // plug in
+    poll(free: false)  // a server starts its session
+    poll()  // the server ends
+    screen.quit()  // the app quits
+    check(agent.lines.count == sentBefore && agent.backlight == 1,
+        "S2 flash: dim, key, timer, live view, unplug, plug, server start and end, quit: nothing sent, the backlight stays on (\(agent.lines.suffix(2)))")
+    check(said.contains { $0.contains("holds the screen lock") }, "S2 flash: the log says why nothing is sent")
+    close(flashLock)  // the flash ends
+    agent.level = 0
+    poll()
+    agent.level = 1
+    poll()
+    check(agent.backlight == 0 && agent.lines.count == sentBefore + 1,
+        "S2 flash: after the flash the watch starts over: the next dim switches it off")
+    unlink(lockPath)
 
     // no agent: nothing happens
     let none = Screen(socket: "/tmp/epm2-no-agent-\(getpid()).sock", every: 0) { said.append($0) }
