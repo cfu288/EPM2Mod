@@ -105,6 +105,9 @@ uv run python gen/frame-list/mkspec.py "$work/frame-list"
 # then usb-flash-mtp on usb-lcd-frames: builder B (MTP) registers the stock firmware-update ops to a wrapper in
 # segment 2; it writes its log dictionary and the release build webcam-8
 uv run python gen/usb-flash-mtp/mkspec.py "$work/usb-flash-mtp"
+# then usb-card-write on webcam-8: builder B (MTP) registers 0x948B cardwrite, which writes the files of an allow-list
+# to the card through the camera; it writes its log dictionary and the build webcam-9
+uv run python gen/usb-card-write/mkspec.py "$work/usb-card-write"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may

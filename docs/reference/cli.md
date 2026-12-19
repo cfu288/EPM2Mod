@@ -81,7 +81,7 @@ epm2mod cards
 Write EPM2Mod to the SD card, and the look pack if --film or --olympus-filters is given.
 
 ```
-epm2mod install [-h] --card DIR [--film ARTn=FILM | --olympus-filters] [--build BUILD] [--allow-untested] [--image FILE] [--sha256 HEX] [--disable-ibis] [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
+epm2mod install [-h] [--card DIR] [--camera] [--film ARTn=FILM | --olympus-filters] [--build BUILD] [--allow-untested] [--image FILE] [--sha256 HEX] [--disable-ibis] [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
 ```
 
 - Output: the firmware on the card, the look pack if one is asked for, and what each of the 12 ART slots will hold; then the camera steps.
@@ -90,6 +90,7 @@ epm2mod install [-h] --card DIR [--film ARTn=FILM | --olympus-filters] [--build 
 | Argument | What | Default |
 |---|---|---|
 | `--card DIR` | the top folder of the SD card |  |
+| `--camera` | write the files through the camera, connected in USB mode MTP (EPM2Mod 2027.02.26 or later), in place of --card |  |
 | `--film ARTn=FILM` | a film simulation for an ART slot: ART1 (Pop Art) to ART12 (Watercolor), names from 'epm2mod films'. Give it once per slot. ARTn=olympus keeps the slot's Olympus art filter, and so does a slot that is not named |  |
 | `--olympus-filters` | put the Olympus art filter back in each of the 12 ART slots |  |
 | `--build BUILD` | the name of another build; default: the pinned build |  |

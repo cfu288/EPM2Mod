@@ -1367,6 +1367,8 @@ def _install(args: argparse.Namespace, ctx: Context) -> int:
             raise BuildCheckError(
                 f"{args.image}: its sha256 is {sha256_bytes(image)}, not {args.sha256}; nothing was written"
             )
+    if (args.card is None) == (not args.camera):
+        raise UsageError("give --card DIR or --camera")
     outcome = install(
         ctx.locator,
         _card(args.card),
@@ -1379,7 +1381,32 @@ def _install(args: argparse.Namespace, ctx: Context) -> int:
         no_stabilizer=args.no_stabilizer,
         image=image,
     )
+    if args.camera and not args.dry_run:
+        _write_over_usb(ctx, outcome)
     return _report_outcome(args, outcome)
+
+
+def _write_over_usb(ctx: Context, outcome: Outcome) -> None:
+    """Write the files of ``outcome`` to the card through the camera in USB mode MTP (``camcard``).
+
+    Raises:
+        UnavailableError: no camera in MTP, a build without card writes over USB, or a write failed.
+    """
+    from . import camcard, camconnect
+
+    with camconnect.connected(ctx.locator) as link:
+        if not camcard.can_write(link.peek):
+            raise UnavailableError(
+                f"the camera's firmware cannot write card files over USB: it needs EPM2Mod {camcard.NEEDED} or "
+                "later; use --card with the card in a card reader"
+            )
+        for planned in outcome.files:
+            data = planned.content.data
+            assert data is not None  # install made the files in memory
+            name = planned.path.as_posix()
+            _progress(f"over USB: {name} ({len(data)} bytes)")
+            with link.lock:
+                camcard.write_file(link.wrap, name, data)
 
 
 def _films(args: argparse.Namespace, ctx: Context) -> int:
@@ -3104,7 +3131,13 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         _add_json(parser)
     elif command == "install":
         parser.add_argument(
-            "--card", metavar="DIR", required=True, help="the top folder of the SD card"
+            "--card", metavar="DIR", help="the top folder of the SD card"
+        )
+        parser.add_argument(
+            "--camera",
+            action="store_true",
+            help="write the files through the camera, connected in USB mode MTP (EPM2Mod 2027.02.26 or later), "
+            "in place of --card",
         )
         _add_films(parser, name, required=False)
         parser.add_argument(
