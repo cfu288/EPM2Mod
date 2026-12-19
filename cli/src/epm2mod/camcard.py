@@ -1,7 +1,7 @@
 """Write a file to the camera's card over the USB cable in MTP mode (usb-card-write, webcam-9 and later).
 
 The camera writes the file itself, through its own file system, with the vendor operation 0x948B cardwrite: mode 1
-opens a path, mode 2 sends the next bytes, mode 3 closes the file (gen/usb-card-write/cardw.s). The camera takes only
+opens a path, mode 2 sends the next bytes, mode 3 closes the file. The camera takes only
 the paths of its allow-list (``PATHS``), so the card never needs USB mode Storage and the computer never writes the
 card's file system.
 """
@@ -19,7 +19,7 @@ CARD_WRITE, OPEN, DATA, CLOSE = 0x948B, 1, 2, 3
 #: The answers.
 OK, GENERAL_ERROR, BAD_PARAMETER = 0x2001, 0x2002, 0x201D
 #: The card paths the camera's allow-list takes (cardw.s ``allow``), relative to the card's top folder. No picture
-#: folder: a write into DCIM broke the later writes in the lab (experiments/2026-12-19-usb-card-write/NOTES.md).
+#: folder: a write into DCIM broke the later writes in the lab.
 PATHS = re.compile(r"DCOLYMP/E1019999\.BIN|EPM2LOOK\.BIN|EPM2CMD\.BIN")
 #: The bytes sent per operation: the piece size the stock update upload uses (0x9119).
 PIECE = 0xF800
