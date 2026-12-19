@@ -31,6 +31,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import tempfile
 import traceback
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
@@ -1380,12 +1381,16 @@ def _install(args: argparse.Namespace, ctx: Context) -> int:
         image=image,
     )
     if args.camera and not args.dry_run:
-        _write_over_usb(ctx, outcome)
+        files = []
+        for planned in outcome.files:
+            assert planned.content.data is not None  # install made the files in memory
+            files.append((planned.path.as_posix(), planned.content.data))
+        _write_over_usb(ctx, files)
     return _report_outcome(args, outcome)
 
 
-def _write_over_usb(ctx: Context, outcome: Outcome) -> None:
-    """Write the files of ``outcome`` to the card through the camera in USB mode MTP (``camcard``).
+def _write_over_usb(ctx: Context, files: Sequence[tuple[str, bytes]]) -> None:
+    """Write each (card path, data) to the card through the camera in USB mode MTP (``camcard``).
 
     Raises:
         UnavailableError: no camera in MTP, a build without card writes over USB, or a write failed.
@@ -1396,12 +1401,9 @@ def _write_over_usb(ctx: Context, outcome: Outcome) -> None:
         if not camcard.can_write(link.peek):
             raise UnavailableError(
                 f"the camera's firmware cannot write card files over USB: it needs EPM2Mod {camcard.NEEDED} or "
-                "later; use --card with the card in a card reader"
+                "later; write to the card in a card reader instead"
             )
-        for planned in outcome.files:
-            data = planned.content.data
-            assert data is not None  # install made the files in memory
-            name = planned.path.as_posix()
+        for name, data in files:
             _progress(f"over USB: {name} ({len(data)} bytes)")
             with link.lock:
                 camcard.write_file(link.wrap, name, data)
@@ -2270,7 +2272,17 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
             print("not staged")
         return DIFFERS
     print("PASS")
-    if args.action == "stage":
+    if args.action == "stage" and args.camera:
+        with (
+            tempfile.TemporaryDirectory() as folder
+        ):  # scriptlab.stage checks the script as for a card
+            scriptlab.stage(checked, Path(folder))
+            data = (Path(folder) / scriptlab.SCRIPT_FILE).read_bytes()
+        _write_over_usb(ctx, [(scriptlab.SCRIPT_FILE, data)])
+        print(
+            f"staged over USB {scriptlab.SCRIPT_FILE} {len(data)} B sha256 {sha256_bytes(data)}"
+        )
+    elif args.action == "stage":
         print("\n".join(scriptlab.stage(checked, Path(args.card))))
     return 0
 
@@ -3594,7 +3606,16 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             parser.add_argument("log", metavar="LOG", help="the camera's log file")
         parser.add_argument("source", metavar="SOURCE", help="the source of the test")
         if action == "stage":
-            parser.add_argument("card", metavar="CARD", help="the card folder to write")
+            where = parser.add_mutually_exclusive_group(required=True)
+            where.add_argument(
+                "card", metavar="CARD", nargs="?", help="the card folder to write"
+            )
+            where.add_argument(
+                "--camera",
+                action="store_true",
+                help="write the script through the camera, connected in USB mode MTP (EPM2Mod 2027.02.26 or "
+                "later), in place of CARD",
+            )
         if action in ("check", "stage"):
             parser.add_argument(
                 "--looks",

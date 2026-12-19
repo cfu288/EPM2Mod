@@ -96,27 +96,23 @@ if __name__ == "__main__":
 
 
 class InstallOverUsb(unittest.TestCase):
-    """``install --camera`` writes the files that install made in memory through the camera, on webcam-9 only."""
+    """``install --camera`` and ``script stage --camera`` write their files through the camera, on webcam-9 only."""
 
     def run_with(self, label: str) -> CardCamera:
         import contextlib
         import threading
-        from pathlib import Path
         from types import SimpleNamespace
         from unittest import mock
 
         from epm2mod import cammovie, camconnect, cli
-        from epm2mod.cardio import Planned
 
         cam = CardCamera()
         text = label.encode("utf-16-le")
         link = SimpleNamespace(
             wrap=cam, lock=threading.Lock(), peek=lambda a, n: text if a == cammovie.LABEL else bytes(n)
         )
-        content = SimpleNamespace(data=b"F" * 70000)
-        outcome = SimpleNamespace(files=(Planned(Path("DCOLYMP/E1019999.BIN"), "firmware", content, False),))
         with mock.patch.object(camconnect, "connected", lambda data: contextlib.nullcontext(link)):
-            cli._write_over_usb(SimpleNamespace(locator=None), outcome)
+            cli._write_over_usb(SimpleNamespace(locator=None), [("DCOLYMP/E1019999.BIN", b"F" * 70000)])
         return cam
 
     def test_webcam_9_takes_the_firmware_file(self) -> None:

@@ -1429,7 +1429,7 @@ epm2mod script check SOURCE --disable-ibis
 Check a script source and write it with its build checksum into a card folder.
 
 ```
-epm2mod script stage [-h] [--looks FILE] [--build NAME] [--disable-ibis] SOURCE CARD
+epm2mod script stage [-h] [--camera] [--looks FILE] [--build NAME] [--disable-ibis] SOURCE [CARD]
 ```
 
 - Output: as check, then a line with the sha256 of each staged file.
@@ -1439,6 +1439,7 @@ epm2mod script stage [-h] [--looks FILE] [--build NAME] [--disable-ibis] SOURCE 
 |---|---|---|
 | `SOURCE` | the source of the test |  |
 | `CARD` | the card folder to write |  |
+| `--camera` | write the script through the camera, connected in USB mode MTP (EPM2Mod 2027.02.26 or later), in place of CARD |  |
 | `--looks FILE` | a look pack (EPM2LOOK.BIN) on the emulator's card for a script that uses its film simulations |  |
 | `--build NAME` | the build the script is for; default: the pinned build |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |

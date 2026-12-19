@@ -23,7 +23,7 @@ let mode = 'shell', saved = null, stage = '', fails = 0, pad = PAD, entry = 0, r
 let shown = 0;
 const ok = (cond, what) => {
   console.log(`${cond ? 'PASS' : 'FAIL'} ${what}`);
-  if (!cond) { fails++; if (process.env.DEBUG) { console.log('  console: ' + JSON.stringify(e.console.slice(shown))); console.log('  errors: ' + JSON.stringify(e.errLog?.slice(-5))); } }
+  if (!cond) { fails++; if (process.env.DEBUG) { console.log('  console: ' + JSON.stringify(e.console.slice(shown))); console.log('  errors: ' + JSON.stringify(e.errLog?.slice(-5))); console.log('  card: ' + JSON.stringify({ unknown: [...(e.card.unknown || [])], writes: e.card.writes, reads: e.card.reads })); } }
   shown = e.console.length;
 };
 e.hook(0x7E44B0DA, 'S-RXSTAT', () => {
