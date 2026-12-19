@@ -680,13 +680,20 @@ class CameraEnv(Env):
             handles = camprim.object_handles(self.link)
             card = [camprim.object_info(self.link, h).name for h in handles]
             card += root_files(self.link)
-            menu_home += prepare_card(
+            write = lambda file, data: camcard.write_file(
+                self.link.wrap, file, data
+            )  # noqa: E731
+            read = lambda file: card_file(self.link, file)  # noqa: E731
+            lines, restore = prepare_card(
                 name,
                 card,
                 camcard.can_write(lambda a, n: camprim.peek(self.link, a, n)),
-                lambda file, data: camcard.write_file(self.link.wrap, file, data),
+                write,
                 {"EPM2LOOK.BIN": self.look_pack().read_bytes()},
+                read,
+                lambda file: camcard.remove(self.link.wrap, file),
             )
+            menu_home += lines
             before["card"] = sorted(card)
             try:
                 with camrecipes.settings_for(self.cam, {camrecipes.DEBUG_LOG: 1}):  # type: ignore[arg-type]
@@ -709,6 +716,10 @@ class CameraEnv(Env):
                 after_table = settings_table(self.settings())
                 # every other setting the run changed (by keys and menus) goes back too: SETS still sees after_table
                 restored = restore_table(self.link, before["table"])
+                back, exact = restore_card(
+                    restore, write, read
+                )  # the card's files removed for the run
+                menu_home += back
             camrecipes.sync_objects(self.cam)  # type: ignore[arg-type]  # the run's photos join the list
             after = {"table": after_table, **self.snapshot()}
             photos, kept = self.photos(
@@ -742,6 +753,7 @@ class CameraEnv(Env):
                 "photos": photos,
                 "kept": kept,
                 "restored": restored,
+                "card_restored": {"files": sorted(restore), "exact": exact},
                 "cable": {
                     "menu_home": menu_home,
                     "lines": notes.lines,
@@ -780,9 +792,13 @@ class CameraEnv(Env):
                     and (file in saved_record["before"]["card"]) != present
                 ):
                     per[cid] = (
-                        f"SKIP: the run needs {file} {'on' if present else 'off'} the card: MTP writes the card's "
-                        "files but removes none of its root, and the card runner's run prepares the card"
+                        f"SKIP: the run needs {file} {'on' if present else 'off'} the card, and this firmware writes "
+                        "and removes no card file over MTP: the card runner's run prepares the card"
                     )
+            if not saved_record.get("card_restored", {}).get("exact", True):
+                per["CARD"] = (
+                    "FAIL: a card file removed for the run did not read back byte-exact after it went back"
+                )
             for cid, stop in SCREEN_CHECKS.get(name, {}).items():
                 why = grabs_saved(saved_record, stop)
                 per[cid] = f"FAIL: {why}" if why else per.get(cid, "PASS")
@@ -1387,25 +1403,68 @@ def prepare_card(
     can_write: bool,
     write: Any,
     files: dict[str, bytes],
-) -> list[str]:
-    """Put on the card each file of ``CARD_NEEDS`` that ``script`` needs there and the card lacks: over MTP with the
-    camera's own file write (``camcard.write_file``, webcam-9 and later) when ``can_write``. ``card`` gains the files
-    written. A file that must be off the card stays: MTP removes no file of the card's root (its list never holds
-    them), so that criterion is skipped with its reason. Returns one line per file.
+    read: Any = None,
+    remove: Any = None,
+) -> tuple[list[str], dict[str, bytes]]:
+    """Make the card hold each file of ``CARD_NEEDS`` that ``script`` needs there, and lack each it needs off it, over
+    MTP with the camera's own file write and remove (``camcard``, webcam-9 and later) when ``can_write``.
+
+    A file to put on is written from ``files``. A file to take off is read first (``read``: its bytes) and removed
+    (``remove``); ``restore_card`` writes it back after the run. ``card`` follows each change.
+
+    Returns:
+        One line per file, and {file: bytes} of the files to write back after the run.
     """
-    lines = []
+    lines: list[str] = []
+    restore: dict[str, bytes] = {}
     for (name, _), (file, present) in CARD_NEEDS.items():
-        if name != script or not present or file in card:
+        if name != script or (file in card) == present:
             continue
         if not can_write:
             lines.append(
-                f"{file}: not on the card, and this firmware writes no card file over USB"
+                f"{file}: {'not on' if present else 'on'} the card, and this firmware writes no card file"
             )
-            continue
-        write(file, files[file])
-        card.append(file)
-        lines.append(f"{file}: written over MTP ({len(files[file])} bytes)")
-    return lines
+        elif present:
+            write(file, files[file])
+            card.append(file)
+            lines.append(f"{file}: written over MTP ({len(files[file])} bytes)")
+        else:
+            data = read(file)
+            if not remove(file):
+                lines.append(f"{file}: the camera did not remove it (a locked card?)")
+                continue
+            restore[file] = data
+            card.remove(file)
+            lines.append(
+                f"{file}: read ({len(data)} bytes) and removed over MTP for the run"
+            )
+    return lines, restore
+
+
+def restore_card(
+    restore: dict[str, bytes], write: Any, read: Any
+) -> tuple[list[str], bool]:
+    """Write back the files ``prepare_card`` removed, and read each back; True when every one is byte-exact."""
+    lines, exact = [], True
+    for file, data in restore.items():
+        write(file, data)
+        back = read(file)
+        same = back == data
+        exact = exact and same
+        lines.append(
+            f"{file}: written back over MTP, read back {'byte-exact' if same else 'DIFFERENT'}"
+        )
+    return lines, exact
+
+
+def card_file(link: Any, file: str) -> bytes:
+    """The bytes of a card file of the top folder, read over MTP (after objsync, the camera lists it)."""
+    camprim.objsync(link)
+    for handle in camprim.object_handles(link):
+        info = camprim.object_info(link, handle)
+        if info.name.upper() == file.upper() and not info.folder:
+            return camprim.read_object(link, handle, info.size)
+    raise AssertionError(f"{file} is not on the card")
 
 
 #: The checks of a run's photos, by (script, criterion): each gives '' or what differs.
