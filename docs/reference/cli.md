@@ -1233,7 +1233,7 @@ epm2mod camera usb-switch storage
 
 ### epm2mod camera flash
 
-Write a build's firmware into the camera after its start-up checks, then read its label to prove it: over USB mode MTP when the running build has the update operations there, else by its card in USB mode Storage and a card update that the owner starts on the camera. No admin rights.
+Write a build's firmware into the camera after its start-up checks, then read its label to prove it: over USB mode MTP when the running build has the update operations there, else by its card in USB mode Storage and a card update that the owner starts on the camera. No admin rights. Over MTP it holds the screen lock, so no other program switches the camera's backlight off, switches the backlight on, and writes only after you answer y on the terminal that you can see the camera's screen lit.
 
 ```
 epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--mac USER@HOST:DIR] [--image-on-stdin LABEL] [BUILD]
@@ -1251,7 +1251,7 @@ epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--mac USER@HOST
 | `--image-on-stdin LABEL` | the camera's side of --mac: read the image on stdin, which the sending command checked, and prove the write by LABEL (none for Olympus's firmware) |  |
 
 - Exit 3: no such build, or its image is not made yet.
-- Exit 5: a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu comparison), the camera runs an unknown build or one without the USB operations, or the battery is under 80 % (nothing was sent).
+- Exit 5: a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu comparison), the camera runs an unknown build or one without the USB operations, the battery is under 80 %, another program held the screen lock, the backlight did not switch on, or the answer to the screen question was not y (nothing was sent).
 - Exit 6: no camera in USB mode MTP, the camera refused a step before the write, the card did not mount, the camera did not come back, or it came back with another label.
 
 Examples:

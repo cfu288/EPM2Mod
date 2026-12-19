@@ -887,7 +887,9 @@ COMMANDS: dict[str, Command] = {
             DEVELOPERS,
             "Write a build's firmware into the camera after its start-up checks, then read its label to prove it: "
             "over USB mode MTP when the running build has the update operations there, else by its card in USB mode "
-            "Storage and a card update that the owner starts on the camera. No admin rights.",
+            "Storage and a card update that the owner starts on the camera. No admin rights. Over MTP it holds the "
+            "screen lock, so no other program switches the camera's backlight off, switches the backlight on, and "
+            "writes only after you answer y on the terminal that you can see the camera's screen lit.",
             "a line per step on stderr; the camera log gets a row before and after",
             True,
             "",
@@ -899,8 +901,9 @@ COMMANDS: dict[str, Command] = {
             {
                 3: "no such build, or its image is not made yet",
                 5: "a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu "
-                "comparison), the camera runs an unknown build or one without the USB operations, or the battery "
-                "is under 80 % (nothing was sent)",
+                "comparison), the camera runs an unknown build or one without the USB operations, the battery "
+                "is under 80 %, another program held the screen lock, the backlight did not switch on, or the "
+                "answer to the screen question was not y (nothing was sent)",
                 6: "no camera in USB mode MTP, the camera refused a step before the write, the card did not mount, "
                 "the camera did not come back, or it came back with another label",
             },

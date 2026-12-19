@@ -29,6 +29,7 @@ from .camlink import (
     parse_events,
     peek_allowed,
 )
+from . import flashlock
 from .errors import UnavailableError
 
 F = TypeVar("F", bound=Callable[..., Any])
@@ -2632,7 +2633,8 @@ def backlight(link: Transport, on: Literal[0, 1]) -> str:
         The console text: the method's name and its result code
 
     Raises:
-        PermissionError: the allow-list or the never-send list refused the line; nothing was sent.
+        PermissionError: the allow-list or the never-send list refused the line, or (for 0) a firmware write holds
+            the screen lock (``flashlock``); nothing was sent.
         UnavailableError: the link failed or the camera did not answer.
 
     Example:
@@ -2644,7 +2646,14 @@ def backlight(link: Transport, on: Literal[0, 1]) -> str:
         V lab 2026-12-13 (answers API_SUCCESS; the lab has no backlight). That the light goes off: unknown, camera
         probe in the usb-live-view experiment notes.
     """
-    return shell(link, f"sdk api A11 {on}")
+    if on:
+        return shell(link, "sdk api A11 1")
+    with flashlock.free() as free:
+        if not free:
+            raise PermissionError(
+                "a firmware write holds the screen lock: the backlight stays on"
+            )
+        return shell(link, "sdk api A11 0")
 
 
 @primitive_of("sdk api A09 8", ())

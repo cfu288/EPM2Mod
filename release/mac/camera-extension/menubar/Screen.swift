@@ -13,22 +13,31 @@
 // It reaches the camera through the camera agent's socket (cli/src/epm2mod/ptp_helper.swift, `ptp_helper serve`),
 // one short connection per poll, so another client of the agent waits at most one poll.
 //
+// While `epm2mod camera flash` writes firmware, it holds the screen lock flash.lock in this app's folder
+// (cli/src/epm2mod/flashlock.py): it switched the backlight on, and the owner must see the update and its end screen
+// (webcam-9 was written with the screen dark, 2026-12-19). Each poll and each hand-over holds the lock shared while it
+// runs, so the flash waits for one on its way; when the lock is held, this app sends nothing at all.
+//
 // State × event (ScreenWatch; checks/menubar tests each cell):
-//   event                           not watching            watching, lit           watching, dark (this app's off)
-//   USB screen, reading 0           watch, nothing sent     nothing                 nothing
-//   USB screen, reading 1           watch, off              off                     nothing (the level stayed 1)
-//   USB screen, reading 0 → 1       -                       off                     off again (the timer ran again)
-//   USB screen, a key (level stays  -                       nothing                 nothing: the screen stays dark
+//   event                           not watching            watching, lit           watching, dark (this app's off)    a flash holds the lock
+//   USB screen, reading 0           watch, nothing sent     nothing                 nothing                            nothing
+//   USB screen, reading 1           watch, off              off                     nothing (the level stayed 1)       nothing
+//   USB screen, reading 0 → 1       -                       off                     off again (the timer ran again)    nothing
+//   USB screen, a key (level stays  -                       nothing                 nothing: the screen stays dark     nothing
 //     0 or goes 1 → 0)
-//   another screen (live view)      watch, nothing sent     nothing                 on
-//   plug in                         first reading as above  -                       -
-//   unplug                          -                       stop                    stop, nothing sent (a replug
+//   another screen (live view)      watch, nothing sent     nothing                 on                                 nothing
+//   plug in                         first reading as above  -                       -                                  nothing
+//   unplug                          -                       stop                    stop, nothing sent (a replug       nothing
 //                                                                                   switches the camera on anew)
-//   a server starts (a session)     -                       stop                    on, then stop
-//   the server ends                 first reading as above  -                       -
-//   the app quits                   -                       stop                    on, then stop
-//   a command fails                 -                       -                       forget: the next reading starts
+//   a server starts (a session)     -                       stop                    on, then stop                      nothing
+//   the server ends                 first reading as above  -                       -                                  nothing
+//   the app quits                   -                       stop                    on, then stop                      nothing
+//   a command fails                 -                       -                       forget: the next reading starts    -
 //                                                                                   over
+//   a flash takes the lock          flash                   flash                   flash, nothing sent (the flash     -
+//                                                                                   switched the backlight on)
+//   the flash lets the lock go      -                       -                       -                                  not watching: the next
+//                                                                                                                      reading starts over
 // After each command the level is read again and taken as the new start: the command's own session resets it.
 import Foundation
 
@@ -43,10 +52,20 @@ struct ScreenWatch: Equatable {
     private(set) var level: Int?
     /// This app switched the backlight off and has not switched it on since.
     private(set) var dark = false
+    /// A firmware write holds the screen lock: nothing is sent until it lets the lock go.
+    private(set) var flashing = false
+
+    /// A poll or a hand-over found the screen lock `held` by a flash, or free. A flash forgets the watch (it switched
+    /// the backlight on), and its end starts the watch over.
+    mutating func flash(_ held: Bool) {
+        if held || flashing { self = ScreenWatch() }
+        flashing = held
+    }
 
     /// A poll read the level `now` while the camera shows the USB screen (`usbScreen`) or another screen; the
     /// command to send, if any. The first reading of a watch counts as coming from lit.
     mutating func read(_ now: Int, usbScreen: Bool) -> ScreenCommand? {
+        guard !flashing else { return nil }
         let was = level ?? 0
         level = now
         if !usbScreen {
@@ -67,7 +86,20 @@ struct ScreenWatch: Equatable {
     /// left the backlight off. Unplugged, the camera needs nothing.
     mutating func stop(handOver: Bool) -> ScreenCommand? {
         defer { self = ScreenWatch() }
-        return handOver && dark ? .light : nil
+        return handOver && dark && !flashing ? .light : nil
+    }
+}
+
+/// The screen lock of `epm2mod camera flash` (cli/src/epm2mod/flashlock.py, the same `flock`).
+enum FlashLock {
+    /// Run `body` while holding the lock shared; nil, with nothing run, while a flash holds it. A folder that does not
+    /// exist holds no lock (the flash makes it first).
+    static func whileFree<T>(_ path: String, _ body: () -> T) -> T? {
+        let fd = open(path, O_RDONLY | O_CREAT, 0o644)
+        guard fd >= 0 else { return body() }
+        defer { close(fd) }
+        guard flock(fd, LOCK_SH | LOCK_NB) == 0 else { return nil }
+        return body()
     }
 }
 
@@ -167,6 +199,8 @@ final class Screen {
     static let openOnly: UInt32 = 3, endSession: UInt32 = 0x200
 
     let socket: String
+    /// The screen lock (`FlashLock`): flash.lock beside the socket, in this app's folder.
+    let lock: String
     let every: TimeInterval
     /// One line per change, for `log show --predicate 'process == "EPM2Mod Webcam"'`.
     let log: (String) -> Void
@@ -178,8 +212,12 @@ final class Screen {
     private var watching = false
     private var last = Date.distantPast
 
-    init(socket: String, every: TimeInterval = 2, log: @escaping (String) -> Void = { NSLog("EPM2Mod screen: %@", $0) }) {
+    init(
+        socket: String, lock: String? = nil, every: TimeInterval = 2,
+        log: @escaping (String) -> Void = { NSLog("EPM2Mod screen: %@", $0) }
+    ) {
         self.socket = socket
+        self.lock = lock ?? ((socket as NSString).deletingLastPathComponent as NSString).appendingPathComponent("flash.lock")
         self.every = every
         self.log = log
     }
@@ -219,6 +257,17 @@ final class Screen {
     }
 
     private func poll() {
+        if FlashLock.whileFree(lock, { pollFree() }) == nil {
+            if !watch.flashing { log("a firmware write holds the screen lock: nothing sent until it ends") }
+            watch.flash(true)
+        }
+    }
+
+    private func pollFree() {
+        if watch.flashing {
+            watch.flash(false)
+            log("the screen lock is free again")
+        }
         guard let link = AgentLink(socket: socket), let now = link.word(Self.levelWord),
             let gui = link.word(Self.guiWord)
         else { return }
@@ -233,9 +282,12 @@ final class Screen {
     }
 
     private func finish(handOver: Bool) {
-        guard let command = watch.stop(handOver: handOver) else { return }
-        let sent = AgentLink(socket: socket).map { send(command, on: $0) } ?? false
-        log("hand-over: backlight on \(sent ? "sent" : "not sent")")
+        let done: Void? = FlashLock.whileFree(lock) {
+            guard let command = watch.stop(handOver: handOver) else { return }
+            let sent = AgentLink(socket: socket).map { send(command, on: $0) } ?? false
+            log("hand-over: backlight on \(sent ? "sent" : "not sent")")
+        }
+        if done == nil { watch.flash(true) }  // nothing sent: the flash switched the backlight on
     }
 
     /// live 3, the backlight line, live 0x200; true when the camera answered API_SUCCESS.

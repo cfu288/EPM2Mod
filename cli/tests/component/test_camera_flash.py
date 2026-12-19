@@ -4,6 +4,7 @@ MTP, the card route with the owner's card update, and the label after."""
 from __future__ import annotations
 
 import datetime
+import fcntl
 import hashlib
 import sys
 from pathlib import Path
@@ -12,10 +13,10 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from fakecam import FakeCamera  # noqa: E402
+from fakecam import ALLOW, FakeCamera  # noqa: E402
 from support import make_container  # noqa: E402
 
-from epm2mod import camflash, camlink, camrecipes, cards, cardio, camshell  # noqa: E402
+from epm2mod import camflash, camlink, camprim, camrecipes, cards, cardio, camshell, flashlock  # noqa: E402
 from epm2mod.errors import CheckError, UnavailableError  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
 
@@ -60,9 +61,20 @@ class Bench:
             clock=lambda: self.now,
             today=lambda: datetime.date(2026, 12, 18),
             checks=self.checks,
+            screen_lock=tmp / "flash.lock",
+            confirm=self.confirm,
         )
+        #: the owner's answer to the screen question, and what was true each time it was asked
+        self.answer = True
+        self.asked: list[dict[str, object]] = []
         self.checked: list[str] = []
         self.check_fails = False
+
+    def confirm(self, question: str) -> bool:
+        """The owner looks at the camera and answers ``answer``."""
+        with flashlock.free(self.host.screen_lock) as free:
+            self.asked.append({"backlight": self.camera.backlight, "lock free": free, "ops": list(self.ops())})
+        return self.answer
 
     def checks(self, data: object, image: camflash.Image, say: object) -> None:
         """The start-up checks, made up: the emulator runs only inside the real command (pre-flash), never here."""
@@ -189,17 +201,20 @@ def test_flash_on_checks_here_and_sends_only_the_image(monkeypatch: pytest.Monke
 
     class Done:
         returncode = 0
+        stdout = b"/tmp/tmp.abc\n"
 
-    def run(argv: list[str], input: bytes) -> Done:
+    def run(argv: list[str], input: bytes = b"", capture_output: bool = False) -> Done:
         calls.append((argv, input))
         return Done()
 
     monkeypatch.setattr(camflash.subprocess, "run", run)
     assert camflash.flash_on(DATA, image(), "USER@HOST:/path/to/epm2-tools", lambda text: None) == 0
     assert checked == ["test-build"]
-    (argv, sent), = calls
-    assert argv[:2] == ["ssh", "USER@HOST"] and sent == IMAGE
-    assert "camera flash test-build --image-on-stdin 2027.02.99" in argv[2]
+    (copy, sent), (flash, _) = calls
+    assert copy[:2] == ["ssh", "USER@HOST"] and sent == IMAGE
+    # the camera's side runs on a terminal, so the owner can answer the screen question there
+    assert flash[:3] == ["ssh", "-t", "USER@HOST"]
+    assert "camera flash test-build --image-on-stdin 2027.02.99 < /tmp/tmp.abc" in flash[3]
 
 
 def test_start_up_checks_refuse_an_image_that_is_not_a_build(tmp_path: Path) -> None:
@@ -296,3 +311,91 @@ def test_the_card_route_over_mtp_when_the_running_build_writes_card_files(tmp_pa
     assert bench.ejected == [] and bench.camera.usb == "mtp"  # no Storage, no card on the computer
     assert bench.ops() == [camlink.FIRMUP_MODE]
     assert any("Press and hold OK" in line for line in bench.said)
+
+# ---- the screen gate: the write over MTP goes only with the lock held, the backlight on and the owner's yes
+
+
+def test_the_write_goes_with_the_backlight_on_and_the_owners_yes(tmp_path: Path) -> None:
+    """A camera whose backlight a screen watch switched off: the flash switches it on before anything is uploaded."""
+    bench = Bench(tmp_path, mtp_ops=True)
+    bench.camera.backlight = 0
+    camflash.flash(DATA, image(), bench.host)
+    assert bench.camera.lit_at_write == 1 and bench.camera.written == IMAGE
+    (asked,) = bench.asked
+    # asked once, with the backlight already on, the lock held, and nothing but the probe sent yet
+    assert asked == {"backlight": 1, "lock free": False, "ops": asked["ops"]} and set(asked["ops"]) == {camlink.FIRMUP_MODE}
+    with flashlock.free(bench.host.screen_lock) as free:
+        assert free  # the lock is let go once the camera is back
+
+
+@pytest.mark.parametrize("answer", ["no", "backlight refused", "lock held"])
+def test_no_write_without_the_lock_the_backlight_and_a_yes(tmp_path: Path, answer: str) -> None:
+    """Each failed part of the gate stops the flash before the upload: nothing goes to the camera's flash."""
+    bench = Bench(tmp_path, mtp_ops=True)
+    other = None
+    if answer == "no":
+        bench.answer = False
+    elif answer == "backlight refused":
+        bench.camera.backlight_answer = "CameraCommon::ctrlLcdBacklight, 1\nAPI_ERROR_FAILED"
+    else:
+        other = open(bench.host.screen_lock, "w")  # another program holds the lock and never lets go
+        fcntl.flock(other, fcntl.LOCK_EX)
+    with pytest.raises(CheckError, match="nothing was written"):
+        camflash.flash(DATA, image(), bench.host)
+    assert set(bench.ops()) == {camlink.FIRMUP_MODE} and bench.camera.written is None
+    if other is not None:
+        assert bench.asked == [] and bench.now >= camflash.LOCK_WAIT
+        other.close()
+
+
+def test_no_backlight_off_while_the_flash_holds_the_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The webcam server's off (camprim.backlight 0) is refused during a flash, and sent again after it."""
+    monkeypatch.setenv("EPM2MOD_SUPPORT", str(tmp_path))
+    bench = Bench(tmp_path, mtp_ops=True)
+    offs: list[str] = []
+
+    def owner(question: str) -> bool:
+        with pytest.raises(PermissionError, match="screen lock"):
+            camprim.backlight(bench.camera.connected, 0)
+        offs.append("refused")
+        return True
+
+    bench.host.confirm = owner
+    camflash.flash(DATA, image(), bench.host)
+    assert offs == ["refused"] and bench.camera.lit_at_write == 1
+    link = bench.open_link("mtp")
+    assert "API_SUCCESS" in camprim.backlight(link, 0) and bench.camera.backlight == 0
+
+
+def test_the_write_operation_needs_the_proof(tmp_path: Path) -> None:
+    """The transport refuses UpdateInitiate without camlink.ScreenLit and sends nothing."""
+    sent: list[int] = []
+
+    class Wrap:
+        def request(self, code, params, send=None, receive=False, limit=0):  # noqa: ANN001, ANN201 (a PtpLink)
+            sent.append(code)
+            return camlink.OK, [], b""
+
+    link = camlink.PtpTransport(Wrap(), camshell.Guard(ALLOW), lambda: None)  # type: ignore[arg-type]
+    with pytest.raises(PermissionError, match="lit screen"):
+        link.firmup(camlink.FIRMUP_WRITE, [])
+    assert sent == []
+    link.firmup(camlink.FIRMUP_WRITE, [], lit=camlink.ScreenLit())
+    assert sent == [camlink.FIRMUP_WRITE]
+
+
+def test_the_flash_waits_for_a_backlight_send_on_its_way(tmp_path: Path) -> None:
+    """A sender holds the lock shared while it sends: the flash takes the lock only after that send ends."""
+    path = tmp_path / "flash.lock"
+    sender = open(path, "w")
+    fcntl.flock(sender, fcntl.LOCK_SH)
+    waits: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        waits.append(seconds)
+        sender.close()  # the send ends
+
+    with flashlock.hold(path, 30.0, sleep, lambda: 0.0):
+        with flashlock.free(path) as free:
+            assert not free
+    assert waits == [0.2]

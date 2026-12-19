@@ -7,9 +7,10 @@ Update the camera's firmware over its USB cable from the command line, in the sa
 The camera must already run EPM2Mod firmware with this feature (Firmware screen 2027.02.25 or later). The first install goes through the card, as described in the [README](../../README.md#install).
 
 1. Turn the camera off, connect its USB cable to the computer, and turn the camera on. On the camera's USB screen, select **MTP** and press **OK**.
-2. Run `uv run epm2mod camera flash BUILD`, with `--disable-ibis` for a camera whose image stabilizer is broken.
-3. When the camera shows the update's result screen, press **ON/OFF**. The command then reads the camera's firmware version and checks it.
-4. To see the version on the camera, go to **MENU → SETUP → Setup Menu (wrench tab) → Firmware**.
+2. Run `uv run epm2mod camera flash BUILD`. Add `--disable-ibis` if the camera's image stabilizer is broken.
+3. When the command asks whether you can see the camera's screen lit, check the camera. Type **y** only if the screen is lit. Any other answer stops the command before it writes anything.
+4. When the camera displays the update result screen, press **ON/OFF**. The command then reads and checks the camera's firmware version.
+5. To check the version on the camera, go to **MENU → SETUP → Setup Menu (wrench tab) → Firmware**.
 
 <img src="../images/ui/firmware-label.png" width="320" alt="The Firmware screen: Body EPM2Mod 2027.02.25">
 

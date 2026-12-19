@@ -284,9 +284,14 @@ The command sends nothing and refuses in these cases:
 Then it adds a "before" row to the camera log and takes one of two routes. Neither needs admin rights:
 
 - **MTP.** When the running build has the update operations in USB mode MTP, the command writes the image with
-  Olympus's update operations. The camera checks the uploaded image itself. The write goes once, only after that check
-  passed. When the camera's screen shows that the update ended, press ON/OFF (the camera switches off), then
-  press ON/OFF again.
+  Olympus's update operations. Before the upload, the command takes the screen lock (`flashlock`, the `flash.lock`
+  file in the menu bar app's folder). While the command holds the lock, the menu bar app's screen watch and
+  `camprim.backlight` do not send a backlight-off command. The command then sends `sdk api A11 1` and asks in the
+  terminal whether you can see the camera's screen lit. It writes nothing unless it has the lock, the API_SUCCESS
+  answer, and your **y**. The camera checks the uploaded image itself. The write runs once, only after that check
+  passes. Builds from webcam-10 onward also switch the camera's backlight on right before the update starts
+  (`usb_fw_screen` in the Debug Log). When the camera's screen shows that the update has ended, press ON/OFF (the
+  camera switches off), then press ON/OFF again.
 - **Card.** Otherwise the command switches the camera to USB mode Storage and copies the update file to the camera's
   card, as `epm2mod install` does. Then it prints your steps: unplug the cable, start the card update on the camera,
   and plug the camera in again in USB mode MTP.

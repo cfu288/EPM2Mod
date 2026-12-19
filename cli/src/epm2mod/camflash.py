@@ -9,7 +9,9 @@ The steps, each of which stops the flash before anything is written:
 3. The camera log gets a "before" row.
 
 Then one of three routes, all without admin rights. When the running build answers GetFirmwareUpdateMode in USB mode
-MTP, the write goes over MTP (``camrecipes.flash``); the owner presses ON/OFF twice when it ends. Otherwise the card
+MTP, the write goes over MTP (``camrecipes.flash``) behind the screen gate (``screen_lit``): the command holds the
+screen lock (``flashlock``), so the menu bar app and the webcam server send no backlight off; it switches the backlight
+on, and the owner confirms that the screen is lit. The owner presses ON/OFF twice when the update screen shows its end. Otherwise the card
 route: when the running build writes card files over MTP (``camcard``), the camera writes the update file to its own
 card; for an older build the command switches the camera to USB mode Storage over MTP and copies the update file to
 the card as the card update does. Then the owner starts the update on the camera (``card_steps``) and plugs the camera
@@ -25,11 +27,21 @@ import shlex
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import camcard, camconnect, camera_steps, camlink, cammovie, camrecipes, cardio
+from . import (
+    camcard,
+    camconnect,
+    camera_steps,
+    camlink,
+    cammovie,
+    camprim,
+    camrecipes,
+    cardio,
+    flashlock,
+)
 from .builds import BuildDescription, all_descriptions
 from .camlink import PtpTransport
 from .camrecipes import Cam
@@ -53,6 +65,10 @@ ON_BATTERY = 0x200
 BACK_WAIT = 1800.0
 #: The longest wait for a USB mode after a switch (s).
 SWITCH_WAIT = 60.0
+#: The longest wait for the screen lock: a poll of the menu bar app's screen watch ends within its 10 s socket timeout.
+LOCK_WAIT = 30.0
+#: The owner's question before the write over MTP.
+SCREEN_QUESTION = "Look at the camera: is its screen lit, so you can see the update and its end screen? Type y if it is"
 #: The spec whose operations a build needs for this command: peek, live and shell over MTP (usb-tools).
 USB_TOOLS = "usb-tools"
 #: The plug-in in USB mode MTP (the camera's USB screen; with USB Mode at Storage there is none).
@@ -106,6 +122,48 @@ class Host:
     today: Callable[[], datetime.date] = field(
         default=lambda: datetime.datetime.now(datetime.timezone.utc).date()
     )
+    #: The screen lock that the flash over MTP holds (``flashlock``).
+    screen_lock: Path = field(default_factory=flashlock.lock_path)
+    #: Asks the owner a yes or no question and waits for the answer: True only for yes (``ask_owner``).
+    confirm: Callable[[str], bool] = field(default=lambda question: ask_owner(question))
+
+
+def ask_owner(question: str) -> bool:
+    """Ask ``question`` on the terminal (/dev/tty, so a redirected stdin does not answer) and wait with no time
+    limit; return True only for y or yes. With no terminal, return False."""
+    try:
+        with open("/dev/tty", "r+") as tty:
+            tty.write(f"{question} [y/N] ")
+            tty.flush()
+            return tty.readline().strip().lower() in ("y", "yes")
+    except OSError:
+        return False
+
+
+@contextlib.contextmanager
+def screen_lit(link: PtpTransport, host: Host) -> Iterator[camlink.ScreenLit]:
+    """Hold the screen lock, switch the backlight on and get the owner's yes; yield the proof the write needs.
+
+    The lock stays held until the block ends, so no backlight off goes while the camera updates
+    (``flashlock``). This is the only place that makes a ``camlink.ScreenLit`` (cli/tests/unit/test_firmup_gate.py).
+
+    Raises:
+        CheckError: another program held the lock, the camera did not switch the backlight on, or the owner did
+            not answer yes; nothing was written.
+        UnavailableError: the link failed.
+    """
+    with flashlock.hold(host.screen_lock, LOCK_WAIT, host.wait, host.clock):
+        answer = camprim.backlight(link, 1)
+        if "API_SUCCESS" not in answer:
+            raise CheckError(
+                f"the camera did not switch its backlight on ({answer.strip()!r}): nothing was written"
+            )
+        host.say("flash: the screen lock is held and the backlight is on")
+        if not host.confirm(SCREEN_QUESTION):
+            raise CheckError(
+                "the owner did not confirm that the camera's screen is lit: nothing was written"
+            )
+        yield camlink.ScreenLit()
 
 
 def resolve(data: RepoPaths, build: str | None, no_stabilizer: bool) -> Image:
@@ -277,11 +335,21 @@ def flash_on(
     say(
         f"flash: {image.name} sha256 {image.sha}: {why or 'start-up checks passed'}; sending it to {host}"
     )
+    # the image goes to a file there first: the camera's side asks the owner on its terminal (``ask_owner``), so
+    # that ssh needs a terminal (-t) and its stdin
+    sent = subprocess.run(
+        ["ssh", host, 'f=$(mktemp) && cat > "$f" && echo "$f"'],
+        input=image.data,
+        capture_output=True,
+    )
+    if sent.returncode:
+        return sent.returncode
+    file = shlex.quote(sent.stdout.decode().strip())
     remote = (
         f"cd {shlex.quote(folder)} && uv run --no-sync epm2mod camera flash {shlex.quote(image.name)} "
-        f"--image-on-stdin {shlex.quote(image.label or 'none')}"
+        f"--image-on-stdin {shlex.quote(image.label or 'none')} < {file}; s=$?; rm -f {file}; exit $s"
     )
-    return subprocess.run(["ssh", host, remote], input=image.data).returncode
+    return subprocess.run(["ssh", "-t", host, remote]).returncode
 
 
 def flash(data: RepoPaths, image: Image, host: Host, checked: bool = False) -> None:
@@ -301,6 +369,19 @@ def flash(data: RepoPaths, image: Image, host: Host, checked: bool = False) -> N
     )
     link = host.open_link("mtp")
     assert link is not None  # MTP opens without root everywhere
+    # the screen lock, once taken, is held until the camera is back after its update
+    with contextlib.ExitStack() as gate:
+        _flash_link(data, image, host, link, gate)
+
+
+def _flash_link(
+    data: RepoPaths,
+    image: Image,
+    host: Host,
+    link: PtpTransport,
+    gate: contextlib.ExitStack,
+) -> None:
+    """The steps of ``flash`` from the open MTP link on; ``gate`` holds the screen lock until it closes."""
     try:
         before = check_camera(data, link, host.say)
         cam = Cam(link, host.say, host.wait, host.clock)
@@ -316,7 +397,8 @@ def flash(data: RepoPaths, image: Image, host: Host, checked: bool = False) -> N
             host.say(
                 "flash: the running build has the update operations in USB mode MTP"
             )
-            camrecipes.flash(cam, link, image.data)
+            lit = gate.enter_context(screen_lit(link, host))
+            camrecipes.flash(cam, link, image.data, lit)
         elif card_over_mtp:
             host.say(
                 "flash: the card route over USB mode MTP: the camera writes the update file to its card"

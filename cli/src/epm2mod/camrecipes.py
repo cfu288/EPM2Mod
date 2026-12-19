@@ -995,7 +995,11 @@ class FirmupLink(Protocol):
         """Return camera RAM."""
 
     def firmup(
-        self, code: int, params: Sequence[int], send: bytes | None = None
+        self,
+        code: int,
+        params: Sequence[int],
+        send: bytes | None = None,
+        lit: camlink.ScreenLit | None = None,
     ) -> tuple[int, list[int]]:
         """Send one firmware update operation; return the answer code and its parameters."""
 
@@ -1040,11 +1044,12 @@ def firmup_vars(link: FirmupLink) -> dict[str, int]:
     }
 
 
-def flash(cam: Cam, link: FirmupLink, image: bytes) -> None:
+def flash(cam: Cam, link: FirmupLink, image: bytes, lit: camlink.ScreenLit) -> None:
     """Write ``image`` into the camera's flash over USB: upload it, let the camera check it, then send the write once.
 
-    The write operation goes only after the camera's own check of this upload passed in this session. It is the same
-    recipe in USB mode MTP (a build that registers the operations there) and Storage; only the link differs.
+    The write operation goes only after the camera's own check of this upload passed in this session, and only with
+    ``lit``, the proof that the owner sees the lit screen (``camflash.screen_lit``). It is the same recipe in USB mode
+    MTP (a build that registers the operations there) and Storage; only the link differs.
 
     Raises:
         FlashFailed: the camera refused a step, the upload was not complete, or the check did not pass within
@@ -1091,7 +1096,7 @@ def flash(cam: Cam, link: FirmupLink, image: bytes) -> None:
         cam.wait(1.0)
     cam.say("flash: the camera's check passed; writing")
     try:
-        code, _ = link.firmup(camlink.FIRMUP_WRITE, [])
+        code, _ = link.firmup(camlink.FIRMUP_WRITE, [], lit=lit)
     except UnavailableError:
         # the camera leaves USB about 1 s after it takes the write (camera run 2, 2026-12-14)
         cam.say("flash: the camera left USB to write its flash")

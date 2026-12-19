@@ -71,6 +71,14 @@ FIRMUP_OPS = (
 )
 
 
+class ScreenLit:
+    """The proof that the owner sees the camera's lit screen, which the write ``FIRMUP_WRITE`` needs.
+
+    Only ``camflash.screen_lit`` makes one: it holds the screen lock, switched the backlight on and has the owner's
+    yes. cli/tests/unit/test_firmup_gate.py fails when other code makes one or sends the write without it.
+    """
+
+
 class StartError(UnavailableError):
     """A link or a feature that cannot start: one sentence that names the cause and the fix (exit status 6)."""
 
@@ -201,16 +209,26 @@ class PtpTransport:
             return self._events()
 
     def firmup(
-        self, code: int, params: Sequence[int], send: bytes | None = None
+        self,
+        code: int,
+        params: Sequence[int],
+        send: bytes | None = None,
+        lit: ScreenLit | None = None,
     ) -> tuple[int, list[int]]:
-        """Send one firmware update operation; return the answer code and its parameters.
+        """Send one firmware update operation; return the answer code and its parameters. The write
+        ``FIRMUP_WRITE`` needs ``lit``.
 
         Raises:
-            PermissionError: ``code`` is not one of ``FIRMUP_OPS``; nothing is sent.
+            PermissionError: ``code`` is not one of ``FIRMUP_OPS``, or it is the write without ``lit``; nothing is
+                sent.
             UnavailableError: the link failed (after the write the camera leaves USB).
         """
         if code not in FIRMUP_OPS:
             raise PermissionError(f"0x{code:04X} is not a firmware update operation")
+        if code == FIRMUP_WRITE and not isinstance(lit, ScreenLit):
+            raise PermissionError(
+                "the firmware write needs the lit screen (camflash.screen_lit)"
+            )
         with self.lock:
             answer, rparams, _ = self.wrap.request(code, params, send=send, limit=64)
         return answer, rparams

@@ -128,6 +128,10 @@ class FakeCamera:
         self.written: bytes | None = None
         #: the label the written firmware shows after ``power_cycle``
         self.next_label = b""
+        #: the backlight (1 on; ``sdk api A11``), its answer, and what it was when the write came (None before)
+        self.backlight = 1
+        self.backlight_answer = "CameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS"
+        self.lit_at_write: int | None = None
 
     def reset_myset(self) -> None:
         """The Reset/Myset path of envs.myset_keys, just ended, in P, A, S or M with Mysets for iAUTO Off: a Set
@@ -339,6 +343,10 @@ class FakeLink:
         }
         if line in temperatures:
             return temperatures[line]
+        if line in ("sdk api A11 0", "sdk api A11 1"):
+            if "API_SUCCESS" in self.camera.backlight_answer:
+                self.camera.backlight = int(line[-1])
+            return self.camera.backlight_answer
         if line == "prm psave 8":
             self.camera.flash = {k: v[0] for k, v in self.camera.settings.items()}
             return self.camera.psave_answer
@@ -417,14 +425,21 @@ class FakeLink:
         return camlink.OK, data[offset : offset + min(most, 1024)]
 
     def firmup(
-        self, code: int, params: Sequence[int], send: bytes | None = None
+        self,
+        code: int,
+        params: Sequence[int],
+        send: bytes | None = None,
+        lit: camlink.ScreenLit | None = None,
     ) -> tuple[int, list[int]]:
-        """The firmware update operations, in USB mode Storage or with ``firmup_mtp``."""
+        """The firmware update operations, in USB mode Storage or with ``firmup_mtp``; the write only with ``lit``,
+        as ``camlink.PtpTransport.firmup``."""
         self._alive()
         camera = self.camera
-        self.log.append(("firmup", code))
         if code not in camlink.FIRMUP_OPS:
             raise PermissionError(hex(code))
+        if code == camlink.FIRMUP_WRITE and not isinstance(lit, camlink.ScreenLit):
+            raise PermissionError("the write without the lit screen")
+        self.log.append(("firmup", code))
         if camera.usb != "storage" and not camera.firmup_mtp:
             return 0x2005, []
         if code == camlink.FIRMUP_MODE:
@@ -446,6 +461,7 @@ class FakeLink:
             camera.passed, camera.check_state = int(ok), 0 if ok else 2
             return camlink.OK, []
         if code == camlink.FIRMUP_WRITE:
+            camera.lit_at_write = camera.backlight
             camera.written = bytes(camera.upload)
             camera.usb = "none"
             camera.unplug()
