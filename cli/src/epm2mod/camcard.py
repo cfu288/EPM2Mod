@@ -18,9 +18,11 @@ from .errors import UnavailableError
 CARD_WRITE, OPEN, DATA, CLOSE = 0x948B, 1, 2, 3
 #: The answers.
 OK, GENERAL_ERROR, BAD_PARAMETER = 0x2001, 0x2002, 0x201D
-#: The card paths the camera's allow-list takes (cardw.s ``allow``), relative to the card's top folder. No picture
-#: folder: a write into DCIM broke the later writes in the lab.
-PATHS = re.compile(r"DCOLYMP/E1019999\.BIN|EPM2LOOK\.BIN|EPM2CMD\.BIN")
+#: The card paths the camera's allow-list takes, relative to the card's top folder: the update file, the look pack, a
+#: card runner script and the LUT check's test RAW in a picture folder.
+PATHS = re.compile(
+    r"DCOLYMP/E1019999\.BIN|EPM2LOOK\.BIN|EPM2CMD\.BIN|DCIM/\d{3}[^/\\]{5}/LUTC9999\.ORF"
+)
 #: The bytes sent per operation: the piece size the stock update upload uses (0x9119).
 PIECE = 0xF800
 #: The labels of the builds with 0x948B, by label. A test checks it against every build description.

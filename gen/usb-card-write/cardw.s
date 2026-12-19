@@ -8,7 +8,7 @@
 # stays the only writer of the card.
 #
 # 0x948B, parameter 1 = mode, data = the mode's bytes:
-#   1 open:  data = a path (at most 63 B, ASCII); it must match an entry of `allow` ('#' a digit, '?' a character). Makes C:\DCOLYMP for entry 0,
+#   1 open:  data = a path (at most 63 B, ASCII); it must match an entry of `allow`. Makes C:\DCOLYMP for entry 0,
 #            closes a file left open, removes the path's file and opens the path with "w" (a new file). Answers 0x2001 [entry].
 #   2 write: data = the next bytes of the open file, written in pieces of BUFSZ. Answers 0x2001 [bytes so far].
 #   3 close: no data needed. Closes the file. Answers 0x2001 [bytes written].
@@ -285,7 +285,8 @@ allow:                                          # entry 0 must stay C:\DCOLYMP\.
         .asciz  "C:\\DCOLYMP\\E1019999.BIN"     # 0: the firmware update file
         .asciz  "C:\\EPM2LOOK.BIN"              # 1: the look pack (Load Looks)
         .asciz  "C:\\EPM2CMD.BIN"               # 2: a card runner script (Run Custom Script)
-        .byte   0                               # no DCIM path: a write into a picture folder breaks later writes (lab)
+        .asciz  "C:\\DCIM\\###?????\\LUTC9999.ORF"  # 3: the LUT check's test RAW in a picture folder
+        .byte   0
 dcolymp:
         .asciz  "C:\\DCOLYMP"
 wmode:
