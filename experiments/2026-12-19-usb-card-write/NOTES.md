@@ -87,5 +87,8 @@ no EPM2Mod code in the path. On stock firmware it fails the same way as cardlab 
 - The DCIM/100OLYMP failure is the same defect (the same stall in a growing file), so the LUT check's RAW is back on
   the allow-list.
 
-The lab cannot prove a write sequence until the boot lab's card path is fixed. The decisive probe is on the camera:
-`scripts/cardprobe.py` writes the four files in one sequence over MTP, reads each back over MTP and compares them.
+The lab cannot prove a write sequence until the boot lab's card path is fixed (TODO.md). Decision (coordinator,
+2026-12-19): settle it on the camera, task 050 step 1c, with `scripts/cardprobe.py`. It first copies every file of
+the card to the computer over MTP and stops unless the count and sizes match the list. Then it writes the four files
+one at a time, reads each back over MTP and compares it byte-exact before the next, and stops at the first mismatch
+or error with no retry that writes.
