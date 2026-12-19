@@ -130,6 +130,7 @@
   "usb_card_open-61470659",
   "usb_card_close-2406fb02",
   "usb_card_refused-10efaf54",
+  "usb_card_remove-28c35b7f",
   "usb_card_error-c19257a8"
  ]
 }

@@ -61,6 +61,14 @@ EVENTS = [
          {"name": "mode", "shift": 0, "bits": 16, "format": "dec"},
          {"name": "reason", "shift": 16, "bits": 16, "format": "dec"}]},
          {"name": "bytes", "format": "dec"}]},
+    {"id": 3876, "name": "usb_card_remove", "level": "info",
+     "doc": "0x948B cardwrite mode 4 removed, or tried to remove, a card file of the allow-list over MTP. what.entry: "
+     "its allow-list entry; what.answer: 0x2001 removed, 0x2002 the file system refused (no such file, a locked card); "
+     "result: the file system's result (0 removed)",
+     "args": [{"name": "what", "format": "hex", "fields": [
+         {"name": "entry", "shift": 0, "bits": 16, "format": "dec"},
+         {"name": "answer", "shift": 16, "bits": 16, "format": "hex"}]},
+         {"name": "result", "format": "hex"}]},
     {"id": 3875, "name": "usb_card_error", "level": "warn",
      "doc": "0x948B cardwrite answered 0x2002. what.reason: 3 = the open failed (no card, a locked card, a full card), "
      "4 = a short write (the card is full; the file is closed), 6 = no buffer; what.mode: the mode sent; bytes: the "
@@ -123,7 +131,7 @@ def main():
     at = [lo_put + i for i in range(0x40) if o.get(lo_put + i, 4) == bytes.fromhex("cff0f2e6")]
     assert len(at) == 3 and at[0] == lo_put, at
 
-    asm = "".join(".equ %s, %d\n" % (n, e["id"]) for n, e in zip(("EV_OPEN", "EV_CLOSE", "EV_REFUSED", "EV_ERROR"), EVENTS))
+    asm = "".join(".equ %s, %d\n" % (n, e["id"]) for n, e in zip(("EV_OPEN", "EV_CLOSE", "EV_REFUSED", "EV_REMOVE", "EV_ERROR"), EVENTS))
     asm += open(os.path.join(HERE, "cardw.s")).read()
     targets = sorted(set(re.findall(r"call\s+0x([0-9a-f]{8})", asm)))
     asm = re.sub(r"(call\s+)0x([0-9a-f]{8})", r"\1s_\2", asm)
@@ -172,20 +180,20 @@ def main():
 
     spec(NAME, "Card file writes over USB mode MTP (%s): builder B (MTP) registers 0x948B cardwrite (host to camera). "
          "Mode 1 opens a path of the allow-list (C:\\DCOLYMP\\E1019999.BIN, C:\\EPM2LOOK.BIN, C:\\EPM2CMD.BIN, "
-         "C:\\DCIM\\###?????\\LUTC9999.ORF) with \"w\", mode 2 writes the data, mode 3 closes it, all through the "
+         "C:\\DCIM\\###?????\\LUTC9999.ORF) with \"w\", mode 2 writes the data, mode 3 closes it, mode 4 removes a path of the list, all through the "
          "camera's own file system; any other path or mode answers 0x201D, a failed open or short write 0x2002. One "
          "hook at 0x%08X; %d B in segment 2 from 0x%08X; the Debug Log writes usb_card_open, usb_card_close, "
-         "usb_card_refused and usb_card_error (%d-%d); the build id %s of data/logdict/events-%s.json in the log's "
+         "usb_card_refused, usb_card_remove and usb_card_error (%d-%d); the build id %s of data/logdict/events-%s.json in the log's "
          "block header. Needs the specs of data/builds/%s.json before it."
-         % (NOTES, SITE, len(code), LO, EVENTS[0]["id"], EVENTS[-1]["id"], bid.hex(), bid.hex(), BASE_BUILD),
+         % (NOTES, SITE, len(code), LO, min(e["id"] for e in EVENTS), max(e["id"] for e in EVENTS), bid.hex(), bid.hex(), BASE_BUILD),
          o.ops, _build_id=bid.hex())
 
     for build, label in BUILDS:
         d = copy.deepcopy(desc)
         d["what"] = d["what"].replace(d["label"], label) + (
-            "; in USB mode MTP a computer can write the firmware update file, the look pack, a card runner script "
+            "; in USB mode MTP a computer can write or remove the firmware update file, the look pack, a card runner script "
             "and the LUT check's test RAW to the card through the camera, so nothing needs USB mode Storage, and with "
-            "Debug Log On the log records each file written, each refusal and each error (data/specs/%s.json)" % NAME)
+            "Debug Log On the log records each file written or removed, each refusal and each error (data/specs/%s.json)" % NAME)
         d["specs"] = d["specs"] + ["data/specs/%s.json" % NAME]
         d["label"] = label
         for key in ("sha256", "camera_tested"):

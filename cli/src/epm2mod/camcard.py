@@ -1,7 +1,7 @@
 """Write a file to the camera's card over the USB cable in MTP mode (usb-card-write, webcam-9 and later).
 
 The camera writes the file itself, through its own file system, with the vendor operation 0x948B cardwrite: mode 1
-opens a path, mode 2 sends the next bytes, mode 3 closes the file. The camera takes only
+opens a path, mode 2 sends the next bytes, mode 3 closes the file, mode 4 removes a file. The camera takes only
 the paths of its allow-list (``PATHS``), so the card never needs USB mode Storage and the computer never writes the
 card's file system.
 """
@@ -15,7 +15,7 @@ from . import cammovie, camshell
 from .errors import UnavailableError
 
 #: The operation and its modes.
-CARD_WRITE, OPEN, DATA, CLOSE = 0x948B, 1, 2, 3
+CARD_WRITE, OPEN, DATA, CLOSE, REMOVE = 0x948B, 1, 2, 3, 4
 #: The answers.
 OK, GENERAL_ERROR, BAD_PARAMETER = 0x2001, 0x2002, 0x201D
 #: The card paths the camera's allow-list takes, relative to the card's top folder: the update file, the look pack, a
@@ -95,3 +95,23 @@ def write_file(
     done = send(CLOSE, b"", "close")
     if done and done[0] != len(data):
         raise CardWriteError(f"{name}: the camera wrote {done[0]} of {len(data)} bytes")
+
+
+def remove(link: camshell.PtpLink, name: str) -> bool:
+    """Remove the card file ``name`` (a path of ``PATHS``) through the camera.
+
+    The caller checks ``can_write`` first.
+
+    Returns:
+        True when the camera removed it, False when the card had no such file (or the camera refused it).
+
+    Raises:
+        CardWriteError: the path is not one the camera takes.
+        UnavailableError: the link failed.
+    """
+    code, _, _ = link.request(
+        CARD_WRITE, [REMOVE], send=camera_path(name).encode("ascii")
+    )
+    if code == BAD_PARAMETER:
+        raise CardWriteError(f"{name}: remove: the camera refused it")
+    return code == OK

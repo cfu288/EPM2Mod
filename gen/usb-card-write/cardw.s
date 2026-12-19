@@ -12,6 +12,8 @@
 #            closes a file left open, removes the path's file and opens the path with "w" (a new file). Answers 0x2001 [entry].
 #   2 write: data = the next bytes of the open file, written in pieces of BUFSZ. Answers 0x2001 [bytes so far].
 #   3 close: no data needed. Closes the file. Answers 0x2001 [bytes written].
+#   4 remove: data = a path of `allow`; removes that file. Answers 0x2001 [entry], or 0x2002 when the file system
+#            refuses (no such file, a locked card).
 # Refusals answer 0x201D and change nothing: no allow-list match, no open file, another mode. Errors answer 0x2002:
 # no buffer, the open failed (no card, card locked or full), a short write (the file is closed then). The data phase
 # is always read to its end. Debug Log: usb_card_open, usb_card_close, usb_card_refused, usb_card_error.
@@ -58,6 +60,8 @@ cardw:
         bra     error_nobuf
 1:      cmp     1,d2
         beq     open
+        cmp     4,d2                            # remove reads and matches its path as open does
+        beq     open
         cmp     2,d2
         beq     write
         cmp     3,d2
@@ -96,6 +100,8 @@ open:
         bra     refuse
 4:      mov     (8,sp),d0
         mov     d0,(4,sp)
+        cmp     4,d2
+        beq     remove
         mov     (handle_u),d0                   # close a file left open
         cmp     0,d0
         beq     5f
@@ -166,6 +172,35 @@ write:
 3:      mov     (total_u),d0
         mov     d0,(4,sp)
         bra     answer
+
+# remove: the path matched entry (4,sp). A file open on that path is closed first. fileif_remove's result 0 answers
+# 0x2001 [entry]; any other (no such file, a locked card) answers 0x2002. Writes usb_card_remove either way.
+remove:
+        mov     (handle_u),d0
+        cmp     0,d0
+        beq     1f
+        mov     d0,a0
+        call    0x7e5c5308,[],12                # fileif_fclose
+        clr     d0
+        mov     d0,(handle_u)
+1:      mov     a3,a0
+        call    0x7e5c53d8,[],12                # fileif_remove(path) -> 0 when removed
+        mov     d0,a0                           # usb_card_remove: entry | answer << 16, the file system's result
+        mov     d0,(8,sp)
+        mov     (4,sp),d1
+        cmp     0,d0
+        bne     2f
+        mov     OK << 16,d0
+        bra     3f
+2:      mov     GENERAL_ERROR << 16,d0
+3:      or      d0,d1
+        mov     EV_REMOVE,d0
+        call    log_put,[],0
+        mov     (8,sp),d0
+        cmp     0,d0
+        beq     answer
+        mov     GENERAL_ERROR,d0
+        bra     reply
 
 close:
         call    drain,[],4

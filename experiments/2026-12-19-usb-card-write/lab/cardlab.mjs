@@ -151,6 +151,19 @@ op(1, path('C:\\EPM2LOOK.BIN')); op(2, short); op(3);
 const lf = onCard('/EPM2LOOK.BIN');
 ok(lf && lf.size === 1000 && Buffer.from(lf.data()).equals(short), `a new open of EPM2LOOK.BIN replaces it (${lf?.size} B)`);
 
+// remove (mode 4): a listed file goes, a second remove answers 0x2002, an unlisted path is refused; then the pack back
+const EV_REMOVE = 3876;
+let rr = op(4, path('C:\\EPM2LOOK.BIN'));
+ok(rr.code === 0x2001 && rr.param === 1 && has(rr.records, EV_REMOVE, 0x2001 << 16 | 1) && !onCard('/EPM2LOOK.BIN'),
+  `remove C:\\EPM2LOOK.BIN: answer ${hex(rr.code)} [${rr.param}], gone from the card, records ${JSON.stringify(rr.records)}`);
+rr = op(4, path('C:\\EPM2LOOK.BIN'));
+ok(rr.code === 0x2002 && has(rr.records, EV_REMOVE), `remove it again: answer ${hex(rr.code)}, records ${JSON.stringify(rr.records)}`);
+rr = op(4, path('C:\\DCIM\\100OLYMP\\P1010001.JPG'));
+ok(rr.code === 0x201D && has(rr.records, EV.refused, 1 << 16 | 4) && (prepped.length === 0 || onCard('/DCIM/100OLYMP/P1010001.JPG')),
+  `remove an unlisted path: answer ${hex(rr.code)}, the photo stays, records ${JSON.stringify(rr.records)}`);
+op(1, path('C:\\EPM2LOOK.BIN')); op(2, short); op(3);
+ok(Buffer.from(onCard('/EPM2LOOK.BIN')?.data() ?? []).equals(short), 'the look pack written back after the remove');
+
 // refusals: nothing on the card changes
 const before = listFat(e.card.img).map((f) => `${f.path} ${f.size}`).sort().join('|');
 for (const [what, m, payload, reason] of [
