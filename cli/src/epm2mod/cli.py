@@ -338,6 +338,7 @@ COMMANDS: dict[str, Command] = {
                 "epm2mod install --card /path/to/card",
                 "epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=velvia",
                 "epm2mod install --card /path/to/card --olympus-filters",
+                "epm2mod install --card /path/to/card --build NAME --image NAME.BIN --sha256 HEX",
             ),
             {
                 **_CARD_WRITE,
@@ -1357,6 +1358,15 @@ def _cards(args: argparse.Namespace, ctx: Context) -> int:
 
 def _install(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod install``."""
+    image = None
+    if args.image is not None or args.sha256 is not None:
+        if args.image is None or args.sha256 is None:
+            raise UsageError("--image and --sha256 go together")
+        image = read_bytes(Path(args.image), NotFoundError)
+        if sha256_bytes(image) != args.sha256.lower():
+            raise BuildCheckError(
+                f"{args.image}: its sha256 is {sha256_bytes(image)}, not {args.sha256}; nothing was written"
+            )
     outcome = install(
         ctx.locator,
         _card(args.card),
@@ -1367,6 +1377,7 @@ def _install(args: argparse.Namespace, ctx: Context) -> int:
         eject=args.eject,
         log=_progress,
         no_stabilizer=args.no_stabilizer,
+        image=image,
     )
     return _report_outcome(args, outcome)
 
@@ -3105,6 +3116,17 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--allow-untested",
             action="store_true",
             help="allow a build that has no passed camera test",
+        )
+        parser.add_argument(
+            "--image",
+            metavar="FILE",
+            help="write this firmware file of the build, made with 'epm2mod build make' on another computer, "
+            "instead of making it here; needs --sha256",
+        )
+        parser.add_argument(
+            "--sha256",
+            metavar="HEX",
+            help="the sha256 that the --image file must have, as 'epm2mod build make' printed it",
         )
         _add_no_stabilizer(parser)
         _add_stock(parser)

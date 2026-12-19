@@ -1413,4 +1413,15 @@ BUDGETS = {
         shutter=0,
         live_view_min=5,
     ),
+    "screen": Budget(
+        "proves the screen dims over USB in MTP and after a webcam session (LCD1-LCD3)",
+        replugs=1,  # the cable-in restart to MTP
+        live_view_min=3,
+    ),
+    "usb_update": Budget(
+        "proves the firmware update over USB in MTP with the same image (MTP1-MTP3)",
+        flashes=1,
+        replugs=1,  # the update's restart
+        live_view_min=1,
+    ),
 }

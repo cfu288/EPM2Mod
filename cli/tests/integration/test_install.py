@@ -11,6 +11,7 @@ show that they need no checkout. ``JsonTests`` compares the keys of real ``--jso
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import dataclasses
 import io
 import json
@@ -539,6 +540,34 @@ class CommandTests(CardCase):
         self.assertIn("On the camera:", err)  # the steps go to stderr
         self.assertNotIn("On the camera", out)
         self.assertNotIn("1/5", out)  # progress too
+
+    def test_a_build_that_cannot_be_made_writes_nothing_and_fails(self) -> None:
+        """No toolchain on this computer (camera task 050 on a Mac): the command says so and exits non-zero."""
+        failure = BuildError("no MN103 binutils: run uv run epm2mod repo init\nthe free-space check failed: nothing was built")
+        with mock.patch.object(pipeline, "firmware", side_effect=failure):
+            status, _, err = self.run_cli("install", "--card", str(self.card))
+        self.assertNotEqual(status, 0)
+        self.assertIn("nothing was built", err)
+        self.assertEqual(self.card_files(), [])
+
+    def test_install_writes_an_image_made_on_another_computer(self) -> None:
+        """With --image and --sha256 the card gets that file as it is, and nothing is built here."""
+        status, _, err = self.run_cli("install", "--card", str(self.card))
+        self.assertEqual(status, 0, err)
+        image = self.folder / "E1019999.BIN"
+        image.write_bytes((self.card / FIRMWARE).read_bytes())
+        (self.card / FIRMWARE).unlink()
+        digest = hashlib.sha256(image.read_bytes()).hexdigest()
+        with mock.patch.object(pipeline, "firmware", side_effect=AssertionError("built")):
+            status, _, err = self.run_cli("install", "--card", str(self.card), "--image", str(image), "--sha256", digest)
+            self.assertEqual(status, 0, err)
+            self.assertEqual((self.card / FIRMWARE).read_bytes(), image.read_bytes())
+            (self.card / FIRMWARE).unlink()
+            status, _, err = self.run_cli("install", "--card", str(self.card), "--image", str(image), "--sha256", "0" * 64)
+            self.assertEqual(status, 5, err)
+            self.assertEqual(self.card_files(), [])
+            status, _, err = self.run_cli("install", "--card", str(self.card), "--image", str(image))
+            self.assertNotEqual(status, 0)
 
     def test_install_with_no_film_writes_no_film_file(self) -> None:
         document = self.json_of("install", "--card", str(self.card))

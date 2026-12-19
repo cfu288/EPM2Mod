@@ -81,7 +81,7 @@ epm2mod cards
 Write EPM2Mod to the SD card, and the look pack if --film or --olympus-filters is given.
 
 ```
-epm2mod install [-h] --card DIR [--film ARTn=FILM | --olympus-filters] [--build BUILD] [--allow-untested] [--disable-ibis] [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
+epm2mod install [-h] --card DIR [--film ARTn=FILM | --olympus-filters] [--build BUILD] [--allow-untested] [--image FILE] [--sha256 HEX] [--disable-ibis] [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
 ```
 
 - Output: the firmware on the card, the look pack if one is asked for, and what each of the 12 ART slots will hold; then the camera steps.
@@ -94,6 +94,8 @@ epm2mod install [-h] --card DIR [--film ARTn=FILM | --olympus-filters] [--build 
 | `--olympus-filters` | put the Olympus art filter back in each of the 12 ART slots |  |
 | `--build BUILD` | the name of another build; default: the pinned build |  |
 | `--allow-untested` | allow a build that has no passed camera test |  |
+| `--image FILE` | write this firmware file of the build, made with 'epm2mod build make' on another computer, instead of making it here; needs --sha256 |  |
+| `--sha256 HEX` | the sha256 that the --image file must have, as 'epm2mod build make' printed it |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
 | `--cache DIR` | the folder that caches stock Olympus firmware; default: the project's cache folder |  |
 | `--stock FILE` | use this copy of stock Olympus firmware (verified by sha256); download nothing |  |
@@ -144,6 +146,7 @@ Examples:
 epm2mod install --card /path/to/card
 epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=velvia
 epm2mod install --card /path/to/card --olympus-filters
+epm2mod install --card /path/to/card --build NAME --image NAME.BIN --sha256 HEX
 ```
 
 ### epm2mod films
