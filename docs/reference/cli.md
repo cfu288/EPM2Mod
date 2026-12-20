@@ -1236,7 +1236,7 @@ epm2mod camera usb-switch storage
 Write a build's firmware into the camera after its start-up checks, then read its label to prove it: over USB mode MTP when the running build has the update operations there, else by its card in USB mode Storage and a card update that the owner starts on the camera. No admin rights. Over MTP it holds the screen lock, so no other program switches the camera's backlight off, switches the backlight on, and writes only after you answer y on the terminal that you can see the camera's screen lit.
 
 ```
-epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--mac USER@HOST:DIR] [--image-on-stdin LABEL] [BUILD]
+epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--mac USER@HOST:DIR] [--image-on-stdin LABEL] [--confirm-only] [BUILD]
 ```
 
 - Output: a line per step on stderr; the camera log gets a row before and after.
@@ -1249,6 +1249,7 @@ epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--mac USER@HOST
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
 | `--mac USER@HOST:DIR` | run the start-up checks here, then send only the image over ssh to the computer the camera is on, where DIR is a checkout, and write it there |  |
 | `--image-on-stdin LABEL` | the camera's side of --mac: read the image on stdin, which the sending command checked, and prove the write by LABEL (none for Olympus's firmware) |  |
+| `--confirm-only` | a test of the screen question: ask it on the camera's side and exit, 0 for y and 5 otherwise; opens no camera link and writes nothing |  |
 
 - Exit 3: no such build, or its image is not made yet.
 - Exit 5: a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu comparison), the camera runs an unknown build or one without the USB operations, the battery is under 80 %, another program held the screen lock, the backlight did not switch on, or the answer to the screen question was not y (nothing was sent).

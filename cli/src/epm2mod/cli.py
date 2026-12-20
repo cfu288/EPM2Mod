@@ -54,6 +54,7 @@ from .errors import (
     INTERRUPTED,
     BuildCheckError,
     BuildError,
+    CheckError,
     Epm2ModError,
     FileError,
     NotFoundError,
@@ -2400,12 +2401,22 @@ def _cam_flash(args: argparse.Namespace, ctx: Context) -> int:
     else:
         image = camflash.resolve(checkout, args.build, args.no_stabilizer)
     if args.mac:
-        status = camflash.flash_on(checkout, image, args.mac, _hint)
-        if status == 0:
+        status = camflash.flash_on(
+            checkout, image, args.mac, _hint, confirm_only=args.confirm_only
+        )
+        if status == 0 and args.confirm_only:
+            print("confirm-only: the owner answered y; nothing was written")
+        elif status == 0:
             print(
                 f"flashed {image.name}: the camera reads label {image.label or 'none'}"
             )
         return status
+    if args.confirm_only:
+        # the test of the screen question over the real terminals: no camera link opens
+        if not camflash.ask_owner(camflash.SCREEN_QUESTION):
+            raise CheckError("confirm-only: the owner did not answer y")
+        print("confirm-only: the owner answered y; nothing was written")
+        return 0
     allow = camconnect.allow_list(checkout)
     host = camflash.Host(
         open_link=lambda mode: camlink.connect(allow, mode),
@@ -3554,6 +3565,12 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             metavar="LABEL",
             help="the camera's side of --mac: read the image on stdin, which the sending command checked, and "
             "prove the write by LABEL (none for Olympus's firmware)",
+        )
+        parser.add_argument(
+            "--confirm-only",
+            action="store_true",
+            help="a test of the screen question: ask it on the camera's side and exit, 0 for y and 5 otherwise; "
+            "opens no camera link and writes nothing",
         )
     elif command == "camera state":
         parser.add_argument(

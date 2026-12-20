@@ -325,10 +325,15 @@ def log_row(host: Host, image: Image, build: str, result: str) -> None:
 
 
 def flash_on(
-    data: RepoPaths, image: Image, target: str, say: Callable[[str], None]
+    data: RepoPaths,
+    image: Image,
+    target: str,
+    say: Callable[[str], None],
+    confirm_only: bool = False,
 ) -> int:
     """Check ``image`` here (``startup_checks``, unless it is known), then send only the image over ssh to ``target``
     (``USER@HOST:DIR``, a checkout on the computer the camera is on) and run the camera's side of the flash there.
+    ``confirm_only``: the camera's side only asks the screen question (``--confirm-only``), a test of the terminals.
 
     Returns:
         The exit status of the camera's side.
@@ -358,7 +363,8 @@ def flash_on(
     file = shlex.quote(sent.stdout.decode().strip())
     remote = (
         f"cd {shlex.quote(folder)} && uv run --no-sync epm2mod camera flash {shlex.quote(image.name)} "
-        f"--image-on-stdin {shlex.quote(image.label or 'none')} < {file}; s=$?; rm -f {file}; exit $s"
+        f"--image-on-stdin {shlex.quote(image.label or 'none')}{' --confirm-only' if confirm_only else ''} < {file}; "
+        f"s=$?; rm -f {file}; exit $s"
     )
     return subprocess.run(["ssh", "-t", host, remote]).returncode
 

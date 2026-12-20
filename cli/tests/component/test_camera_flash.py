@@ -466,3 +466,42 @@ def test_the_camera_side_of_mac_reads_the_y_from_its_terminal_not_its_stdin(tmp_
     os.close(master)
     assert camflash.SCREEN_QUESTION.encode() in shown
     assert os.waitstatus_to_exitcode(status) == 0
+
+
+@pytest.mark.parametrize("typed, status", [(b"y\n", 0), (b"n\n", 5)])
+def test_confirm_only_asks_on_the_terminal_and_opens_no_camera(tmp_path: Path, typed: bytes, status: int) -> None:
+    """``--confirm-only`` on the camera's side of --mac: the question shows on the terminal, y exits 0 and n 5, and
+    no camera link opens (there is no camera here)."""
+    image_file = tmp_path / "image.bin"
+    image_file.write_bytes(b"y\n" * 100)
+    pid, master = pty.fork()
+    if pid == 0:
+        try:
+            os.dup2(os.open(image_file, os.O_RDONLY), 0)
+            os.chdir(ROOT)
+            argv = ["camera", "flash", "test-build", "--image-on-stdin", "none", "--confirm-only"]
+            os.execv(sys.executable, [sys.executable, "-m", "epm2mod", *argv])
+        finally:
+            os._exit(2)
+    assert b"[y/N] " in _read_until(master, b"[y/N] ")
+    os.write(master, typed)
+    _, code = os.waitpid(pid, 0)
+    os.close(master)
+    assert os.waitstatus_to_exitcode(code) == status
+
+
+def test_flash_on_passes_confirm_only_to_the_camera_side(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[list[str]] = []
+
+    class Done:
+        returncode = 0
+        stdout = b"/tmp/tmp.abc\n"
+
+    def run(argv: list[str], input: bytes = b"", capture_output: bool = False) -> Done:
+        calls.append(argv)
+        return Done()
+
+    monkeypatch.setattr(camflash, "startup_checks", lambda data, img, say: None)
+    monkeypatch.setattr(camflash.subprocess, "run", run)
+    assert camflash.flash_on(DATA, image(), "USER@HOST:/path/to/dir", lambda text: None, confirm_only=True) == 0
+    assert "--image-on-stdin 2027.02.99 --confirm-only < /tmp/tmp.abc" in calls[1][3]
