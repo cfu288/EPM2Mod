@@ -238,9 +238,19 @@ def main():
             FROZEN), o.ops,
          _build_id=bid.hex())
 
+    frozen_what = ("; plugged in over USB in MTP, the camera switches its screen off after the Backlit LCD time and on at "
+                   "a button press, keeps it off during a webcam session and lights it when the session ends "
+                   "(data/specs/%s.json)" % FROZEN)
+    new_what = ("; plugged in over USB in MTP, the camera switches its screen off after the Backlit LCD time and on at a "
+                "button press or at the computer's wake request (0x948C), keeps it off during a webcam session and lights "
+                "it when the session ends, and keeps it lit from the first operation of a firmware update over USB; the "
+                "task that does it starts again at the next GUI event when the camera refused its start "
+                "(data/specs/%s.json)" % NAME)
+    base_what = desc["what"].split(frozen_what)[0].split(new_what)[0]  # a second run alone adds neither again
+
     def write(build, spec_name, what, label):
         d = copy.deepcopy(desc)
-        d["what"] = d["what"].split(what)[0] + what  # a second run alone does not add it again
+        d["what"] = base_what + what
         d["specs"] = d["specs"] + ["data/specs/%s.json" % spec_name]
         d["label"] = label
         for key in ("sha256", "camera_tested"):
@@ -251,14 +261,8 @@ def main():
             fh.write("\n")
         print("wrote data/builds/%s.json, label %s" % (build, label))
 
-    write(BASE_BUILD, FROZEN, "; plugged in over USB in MTP, the camera switches its screen off after the Backlit LCD time "
-          "and on at a button press, keeps it off during a webcam session and lights it when the session ends "
-          "(data/specs/%s.json)" % FROZEN, full["label"])
-    write(BUILD, NAME, "; plugged in over USB in MTP, the camera switches its screen off after the Backlit LCD time and "
-          "on at a button press or at the computer's wake request (0x948C), keeps it off during a webcam session and "
-          "lights it when the session ends, and keeps it lit from the first operation of a firmware update over USB; "
-          "the task that does it starts again at the next GUI event when the camera refused its start "
-          "(data/specs/%s.json)" % NAME, LABEL)
+    write(BASE_BUILD, FROZEN, frozen_what, full["label"])
+    write(BUILD, NAME, new_what, LABEL)
     print(", ".join("%s %d B" % (k, len(v)) for k, v in codes.items()),
           " ".join("%s %#x" % (n, syms[n]) for n in ("S_GUI", "SCRN", "STEP", "F_MODE", "W_OP", "light")))
 
