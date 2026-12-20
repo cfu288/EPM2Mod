@@ -32,7 +32,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-from . import camprim
 from .camlink import PEEK_MAX, StartError, Transport
 from .cammovie import (
     BATTERY_MIN,
@@ -166,6 +165,9 @@ class Recorder(Protocol):
 
     def nolimit(self) -> int:
         """Send nolimit mode 0 and return the camera's answer: 0x2005 on a firmware without it (``check_firmware``)."""
+
+    def screen_wake(self) -> int:
+        """Send the firmware's wake request (the screen on, its timer started again); return the camera's answer."""
 
     def temperature(self) -> Temperature:
         """The camera's temperatures (layer 2 reads them)."""
@@ -2128,16 +2130,15 @@ class Controller:
             self.decoder.mirror = on
 
     def screen_on(self) -> None:
-        """Turn the camera's screen on during the session: one wake request (``camprim.screen_wake``) on the session's
-        link.
+        """Turn the camera's screen on during the session: one wake request through the session's recorder.
 
         Raises:
             ValueError: no session holds the camera (the menu bar app then asks the camera agent).
         """
-        link = self.session.link()
-        if link is None:
+        recorder = self.session.recorder
+        if recorder is None:
             raise ValueError("no session holds the camera")
-        code = camprim.screen_wake(link)
+        code = recorder.screen_wake()
         self.log(f"screen: wake request sent, answer 0x{code:04X}")
 
     def check(self) -> None:

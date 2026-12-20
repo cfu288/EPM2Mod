@@ -257,6 +257,11 @@ class FakeRecorder:
         self.limit = 7158278
         return True
 
+    def screen_wake(self) -> int:
+        """The wake request: taken."""
+        self.calls.append("wake")
+        return 0x2001
+
     def nolimit(self) -> int:
         """nolimit with no session: 0x2019, or 0x2005 for a firmware without it (``refuse_lift``)."""
         return 0x2005 if self.refuse_lift else 0x2019
