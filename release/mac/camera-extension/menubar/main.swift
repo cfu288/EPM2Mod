@@ -67,11 +67,6 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    // a quit leaves the camera's backlight on (Screen.swift)
-    func applicationWillTerminate(_ notification: Notification) {
-        if shot == nil { webcam.screen.quit() }
-    }
-
     func menuNeedsUpdate(_ menu: NSMenu) { build() }
 
     // opening the menu never starts the camera: the preview reads only a picture that already goes out

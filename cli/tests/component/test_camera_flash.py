@@ -321,7 +321,7 @@ def test_the_card_route_over_mtp_when_the_running_build_writes_card_files(tmp_pa
 
 
 def test_the_write_goes_with_the_backlight_on_and_the_owners_yes(tmp_path: Path) -> None:
-    """A camera whose backlight a screen watch switched off: the flash switches it on before anything is uploaded."""
+    """A camera whose backlight was switched off: the flash switches it on before anything is uploaded."""
     bench = Bench(tmp_path, mtp_ops=True)
     bench.camera.backlight = 0
     camflash.flash(DATA, image(), bench.host)

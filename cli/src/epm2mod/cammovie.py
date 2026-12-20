@@ -400,8 +400,6 @@ class MovieRecorder:
         self.journal: Path | None = None
         #: True once this session compared the heap peek with ``sc heapshow`` (``heap``).
         self.heap_checked = False
-        #: How many times this session sent the backlight off (``keep_dark``).
-        self.darks = 0
 
     # the Recorder protocol
 
@@ -447,26 +445,6 @@ class MovieRecorder:
         self._wait_state(RECORD_STATES, LIVE_WAIT)
         self._press_start("start")
         self._mode("recording")
-        # after the first frames: an off sent before live view came up did not hold (owner, 2026-12-18)
-        self.keep_dark()
-
-    def keep_dark(self) -> None:
-        """Switch the monitor's backlight off (``sdk api A11 0``); layer 3 calls this again every ``DARK_EVERY`` s.
-
-        The screen never went dark in a session that sent the off once, right after live 0x101 (owner, 2026-12-18),
-        though an off sent in live view after a session made it dark (owner, 22:28 UTC). Inferred cause: A11 sends the display
-        brightness codes 15 (off) and 16 (on) through api_disp_Disp_Set_Brightness_Ext (0x7E67B6D2), and the
-        camera's own brightness writes (0x7E6785B8, from the display device 0x7EB8D304 and the Backlit LCD level
-        0x7E68D92D) set a level 0-14 on the same display, so a write when live view or a recording starts replaces
-        the off. The firmware is not changed here, so the session sends the off again.
-
-        Raises:
-            UnavailableError: the link failed.
-        """
-        answer = camprim.backlight(self.link, 0).strip().replace("\n", " / ")
-        self.darks += 1
-        if self.darks == 1 or "API_SUCCESS" not in answer:
-            self._say(f"screen: backlight off ({self.darks}): {answer}")
 
     def nolimit(self) -> int:
         """Send nolimit mode 0 (0x948A); return the camera's answer: 0x2005 on a firmware without the operation.
@@ -926,8 +904,8 @@ class MovieRecorder:
         self._save_journal()
 
     def _screen_dim(self) -> None:
-        """Dim the monitor (setting 31 to -7, the user's value kept) until the backlight goes off (``keep_dark``): the
-        camera does not charge over USB, so the screen is battery the webcam does not need.
+        """Dim the monitor (setting 31 to -7, the user's value kept): the camera does not charge over USB, so the screen
+        is battery the webcam does not need. The firmware switches the backlight itself (usb-screen, webcam-10).
 
         Raises:
             camrecipes.SettingNotSet: the camera read back another brightness.
@@ -942,22 +920,17 @@ class MovieRecorder:
         )
 
     def _screen_back(self) -> None:
-        """Switch the backlight on and write the user's brightness back; say so if the camera did not confirm the light.
+        """Write the user's brightness back. The firmware lights the screen when the session ends (usb-screen).
 
         Raises:
             camrecipes.SettingNotSet: the camera read back another brightness.
             UnavailableError: the link failed.
         """
-        answer = camprim.backlight(self.link, 1)
-        lit = "API_SUCCESS" in answer
         if "brightness" in self.kept:
             camrecipes.write_setting(
                 self.cam, camrecipes.MONITOR_BRIGHTNESS, self.kept["brightness"]
             )
-        self._say(
-            f"screen: backlight on ({'confirmed' if lit else 'NOT confirmed: switch the camera off and on'}), "
-            f"brightness back to {self.kept.get('brightness')}, {self.darks} backlight offs sent"
-        )
+        self._say(f"screen: brightness back to {self.kept.get('brightness')}")
 
     def _say(self, text: str) -> None:
         """One line with the clock's time, so a run log shows how long each step took."""

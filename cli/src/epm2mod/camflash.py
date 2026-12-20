@@ -65,7 +65,7 @@ ON_BATTERY = 0x200
 BACK_WAIT = 1800.0
 #: The longest wait for a USB mode after a switch (s).
 SWITCH_WAIT = 60.0
-#: The longest wait for the screen lock: a poll of the menu bar app's screen watch ends within its 10 s socket timeout.
+#: The longest wait for the screen lock: a backlight send that holds it ends within its 10 s socket timeout.
 LOCK_WAIT = 30.0
 #: The owner's question before the write over MTP.
 SCREEN_QUESTION = "Look at the camera: is its screen lit, so you can see the update and its end screen? Type y if it is"

@@ -2,8 +2,8 @@
 
 When the backlight is off, the camera's update screen and end screen stay dark, and the owner must press ON/OFF
 without seeing them (webcam-9, 2026-12-19). So the flash holds an exclusive ``flock`` on the lock file from before its
-backlight on to the end of the update. Each sender of the backlight off (the menu bar app's screen watch and
-``camprim.backlight``) takes a shared lock without waiting for the time of its send, and sends nothing when it cannot
+backlight on to the end of the update. The sender of the backlight off (``camprim.backlight``, `sdk api A11 0`)
+takes a shared lock without waiting for the time of its send, and sends nothing when it cannot
 get it. The flash therefore waits for a send that is on its way, and no off goes while it holds the lock.
 
 Windows has no ``flock``: there the flash refuses to take the lock, so no firmware is written over MTP, and a send

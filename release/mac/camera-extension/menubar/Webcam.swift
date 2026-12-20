@@ -307,8 +307,6 @@ final class Webcam {
     private var timer: Timer?
     private let usb: () -> Bool
     private var thermometer = Thermometer()
-    /// The camera's screen while no server holds the camera (Screen.swift).
-    let screen: Screen
 
     private let isLaunch: (Int32) -> Bool
 
@@ -324,7 +322,6 @@ final class Webcam {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 5
         session = URLSession(configuration: configuration)
-        screen = Screen(socket: folder.appendingPathComponent("ptp-agent.sock").path)
         doorbell = Doorbell(port: port) { [weak self] gap in self?.ring(gap) }
     }
 
@@ -346,7 +343,6 @@ final class Webcam {
     }
 
     func tick() {
-        defer { screen.tick(camera: usb(), free: cameraFree) }
         let found = Server.find(in: folder, isLaunch: isLaunch)
         if found != server {
             if case .running = server, found == .none {
@@ -419,19 +415,6 @@ final class Webcam {
         if next != menu {
             menu = next
             changed()
-        }
-    }
-
-    /// No server holds the camera or is about to: none runs or starts, or the running one reports no session, no
-    /// tether run and no check on the camera (`user` "", serve.webcam_state).
-    var cameraFree: Bool {
-        guard launchedAt == nil, !pendingStart else { return false }
-        switch server {
-        case .none: return true
-        case .starting: return false
-        case .running:
-            let status = state?["status"] as? String ?? ""
-            return state?["user"] as? String == "" && !["starting", "streaming", "waiting", "stopping"].contains(status)
         }
     }
 

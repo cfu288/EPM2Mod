@@ -12,11 +12,11 @@ Go to **MENU → SETUP → Custom Menu → D → Backlit LCD** and choose 8sec, 
 
 - **Connected in MTP:** the screen dims after your Backlit LCD time. Press a button to wake it.
 - **After a webcam session:** the camera stays in live view, and its screen dims after the same time.
-- **During a webcam session:** the webcam app controls the screen, and the timer stays off.
+- **During a webcam session:** the timer stays off.
 - **Connected in Storage:** nothing changes from the stock camera.
 - **Backlit LCD set to Hold:** the screen never dims, plugged in or not.
 
-With the menu bar app on a Mac, the screen goes dark during a webcam session. When no session holds the camera, it goes dark instead of dim. A button press lights it again. This part is not yet tested on the camera.
+From Firmware screen 2027.02.27 on, the camera switches the screen fully off by itself. It needs no app on the computer. In MTP the screen goes dark after your Backlit LCD time, and a button press lights it again. During a webcam session it stays dark and lights up when the session ends. A firmware update over USB always lights it first. This part is not yet tested on the camera.
 
 ## Limits
 

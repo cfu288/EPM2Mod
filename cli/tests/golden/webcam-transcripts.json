@@ -146,10 +146,6 @@
   ],
   [
    "shell",
-   "sdk api A11 0"
-  ],
-  [
-   "shell",
    "ui key skey 4617 0"
   ],
   [
@@ -199,10 +195,6 @@
   [
    "shell",
    "app Get_CameraInfo 19"
-  ],
-  [
-   "shell",
-   "sdk api A11 1"
   ],
   [
    "shell",

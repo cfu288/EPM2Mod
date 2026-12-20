@@ -261,10 +261,6 @@ class FakeRecorder:
         """nolimit with no session: 0x2019, or 0x2005 for a firmware without it (``refuse_lift``)."""
         return 0x2005 if self.refuse_lift else 0x2019
 
-    def keep_dark(self) -> None:
-        """The backlight off."""
-        self.calls.append("dark")
-
     def ready(self) -> bool:
         """Ready for a start press 0.77 s after the end press, as the camera was (R1d 2026-12-13)."""
         return (
