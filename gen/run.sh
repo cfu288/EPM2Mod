@@ -111,6 +111,9 @@ uv run python gen/usb-card-write/mkspec.py "$work/usb-card-write"
 # then usb-flash-screen on webcam-9: an update over MTP switches the backlight on before it starts; it writes its log
 # dictionary and the build webcam-10
 uv run python gen/usb-flash-screen/mkspec.py "$work/usb-flash-screen"
+# then usb-screen on webcam-10: the camera switches its backlight over USB in MTP by itself (task USRTEST_C); it writes
+# its log dictionary and the build webcam-10 again, with this spec last
+uv run python gen/usb-screen/mkspec.py "$work/usb-screen"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may

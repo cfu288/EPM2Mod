@@ -1,0 +1,135 @@
+{
+ "name": "usb-screen",
+ "description": "The camera switches its backlight over USB in MTP by itself: off when the Backlit LCD time runs out (the stock timer's level word), on at a key, off while our webcam session streams, on when it ends, in other screens and when the camera leaves MTP; usb_screen (3861) for each. Task USRTEST_C (SCRN, started by S_GUI at the end of usb-lcd's L_GUI) in 417 B of segment 2 from 0x7E9B939C; the build id 564180eeb5029d93 of data/logdict/events-564180eeb5029d93.json in the log's block header. Needs the specs of data/builds/webcam-10.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "564180eeb5029d93",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8824",
+   "expect": "9a939b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9844",
+   "_note": "`sdk api` table 0x7EBF8180, n11 (CustomPrint, printing), handler word: 0x7E9B939A -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8830",
+   "expect": "40949b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9850",
+   "_note": "`sdk api` table 0x7EBF8180, n12 (CustomPrint, printing), handler word: 0x7E9B9440 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x59837C",
+   "expect": "f8fef0cd03780004f0083df82a2851f0f282fccc0a030500dd3c52fbff800488dda23cfeffb01c88ddc776feff8008f8bc04fcdc7aafc07e18dd893cfeffb01c5808fcdc8aafc07edd7a3cfeffb01c5808a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edd213cfeff3014580cfcdc9aafc07edd4a3cfeffb01c580ca001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7eddf13bfeff301400dfa018cfa0fafee8fea004c2693e2218fccc9b33c07e4204fcccc177bf7e420898dd8569b4ff000c98ddc03bfeff3014fcdc151fc07eddb33bfeff3014fcdcb733c07edda63bfeff3014fcdcd033c07edd993bfeff3014fcdce933c07edd8c3bfeff3014fcdc0234c07edd7f3bfeff3014ccae003df8200c210cfccc39b4bf7e42044708dd3d69b4ff000ccdda760004580c3ef1d9f0082914f82a7c3d2110f0f282fccc0b030500dd0b51fbff800488dd713bfeffb01c88dd9675feff80085810fcdc1b34c07edd5a3bfeffb01c5810a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edd013bfeff30145814fcdc2434c07edd2a3bfeffb01c5814",
+   "new": "cfc8f2e6fca480fe5e60a002c954fca8b8d04fbea000c94a8001fc82b8d04fbefca4fc8a7560fcc81d1e507ec81efcc807949b7ec822f1e0fccd000007002c150fdd5401b1ff0000ca18fccc07949b7efc81fc8a75602c9200dd4c01a9ffc00cf2fbcbcbcec8dcf29de5ffcff0f8fef0fcdfb8d04fbe00f85301f85303f853042cf401dde601a9ff8008fca480fe5e60a002c805ccb400fcaf96d04fbefca4f4b70ebfa001c9438001f853038cf8c40ca005c9cef8430440f85304f84701a500c806a00ac4bc00f85304f847018001f85301a500c90c8a0300cd8a00c018caa200cdad00a018ca9af84303a000c80a00f853038a04ca3b8cfac0fd9fa002c70cfacb0051c8068a05ca28fca8745c5aa0f84701a001c919a500c805cc65ff8001f853018a0100cd3d00c018cc55ff8a02f84701a500c905cc49ff00f853018001cd2300c018cc3bfff84701a500c80f00f853018a068001cd0c00c01800f85300dff020cd2b00a01889f8c110fcae96d04fbef219fcaaf4b70ebff8c218f219f1e02c150fdd1100b1ff0000dfc01882ddb23dfeff0004f004f8295488f0f2dfa018",
+   "_addr": "0x7E9B939C",
+   "_note": "S_GUI and SCRN: the backlight over USB in MTP, run by the camera (417 B in segment 2, in the bytes of the `sdk api` handlers n11-n12 0x7E9B939A-0x7E9B9564)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1BD73",
+   "expect": "62",
+   "new": "0a",
+   "_addr": "0x7EE3CD93",
+   "_note": "usb-lcd's L_GUI, last instruction: `jmp R_GUI` 0x7E8131F4 -> `jmp S_GUI` 0x7E9B939C, which ends with that jump (byte 1 of the jmp)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1BD74",
+   "expect": "64",
+   "new": "c6",
+   "_addr": "0x7EE3CD94",
+   "_note": "usb-lcd's L_GUI, last instruction: `jmp R_GUI` 0x7E8131F4 -> `jmp S_GUI` 0x7E9B939C, which ends with that jump (byte 2 of the jmp)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1BD75",
+   "expect": "9d",
+   "new": "b7",
+   "_addr": "0x7EE3CD95",
+   "_note": "usb-lcd's L_GUI, last instruction: `jmp R_GUI` 0x7E8131F4 -> `jmp S_GUI` 0x7E9B939C, which ends with that jump (byte 3 of the jmp)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "8e",
+   "new": "56",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 8e -> 56 (data/logdict/events-564180eeb5029d93.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "aa",
+   "new": "41",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 aa -> 41 (data/logdict/events-564180eeb5029d93.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "6e",
+   "new": "80",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 6e -> 80 (data/logdict/events-564180eeb5029d93.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "53",
+   "new": "ee",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 53 -> ee (data/logdict/events-564180eeb5029d93.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "08",
+   "new": "b5",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 08 -> b5 (data/logdict/events-564180eeb5029d93.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "20",
+   "new": "02",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 20 -> 02 (data/logdict/events-564180eeb5029d93.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "f2",
+   "new": "9d",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 f2 -> 9d (data/logdict/events-564180eeb5029d93.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "ea",
+   "new": "93",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 ea -> 93 (data/logdict/events-564180eeb5029d93.json)"
+  }
+ ]
+}

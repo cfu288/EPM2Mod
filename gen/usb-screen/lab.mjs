@@ -1,0 +1,153 @@
+// lab.mjs IMAGE STATE OUTDIR: the emulator lab test of usb-screen (gen/usb-screen/mkspec.py). It boots the image to
+// live view, sets Backlit LCD (setting 161) and the USB mode (setting 82), plugs the cable, and checks each call of
+// CameraCommon::ctrlLcdBacklight (0x7E99DBA9: 0 off, 1 on) and each usb_screen record against the table of
+// gen/usb-screen/scrn.s. A webcam session needs a USB host, which the lab has not: the flows set usb-tools' live_on
+// and the GUI state copy in RAM, which is what SCRN reads. Exit status 0 when every check passes.
+// The boot and plug code is experiments/2026-12-18-usb-backlight/scripts/backlight.mjs. The lab has no USB host
+// (the link's connect is stubbed), so a plug stops at GUI 0x6003 with PC state 2 (MTP) or 1 (Storage).
+//   OM_EMU_DIR=$PWD/emulator/om-emu OM_EMU_MODEL=E101 tools/node.sh node gen/usb-screen/lab.mjs \
+//     build/webcam-10-no-stabilizer.BIN build/emu/state/webcam-7-pin-hole-wb-no-stabilizer-p.json build/emu/out/usb-screen
+import fs from 'node:fs';
+import path from 'node:path';
+
+const OM = process.env.OM_EMU_DIR;
+const imp = (p) => import(path.join(OM, 'emu', p));
+const host = await imp('host/boot.mjs');
+const { createE101 } = await imp('src/boot/e101.mjs');
+const { compose } = await imp('src/boot/e101screen.mjs');
+const { press, release } = await imp('src/boot/e101keys.mjs');
+const { R, PC, D0, D1, A0, MDR } = await imp('src/boot/bootlab.mjs');
+const { buildFat16 } = await imp('src/boot/e101card.mjs');
+
+const [bin, stateFile, outDir] = process.argv.slice(2);
+const fw = host.readBin(bin, 'E101');
+fs.mkdirSync(outDir, { recursive: true });
+const empty = fs.mkdtempSync(path.join(outDir, 'card-'));
+const EV_SCREEN = 3861, MODE = 0x605A5C70, LEVEL = 0x605A5C74, PC_STATE = 0x605EFE80;
+const LIVE_ON = 0xBF0EB7F4, GUI_COPY = 0xBE4FD096, BACKLIGHT = 0x7E99DBA9, TCB_ENTRY = 0x60758AFC;
+
+function boot() {
+  const e = createE101({
+    rom: fw.rom, blocks: fw.blocks, flashState: host.readState(stateFile), card: buildFat16(host.folderTree(empty)).img,
+    rtc: host.rtcSeconds('2026-12-18T12:00:00'), fast: false, cam: false, img: false, flashWrites: true, tilt: null,
+  });
+  e.hook(0x7ECD1D9F, 'setd0', () => { R[D0] = 1; });   // the stand-in for start check 15 (armed.mjs)
+  const rx = [];
+  e.hook(0x7E44B0DA, 'S-RXSTAT', () => e.ret(rx.length ? 1 : 0));
+  e.hook(0x7E44B0BA, 'S-RXDATA', () => e.ret(rx.length ? rx.shift() : 0));
+  e.hook(0x7E44E8D5, 'S-RXFAST', () => { if (rx.length) R[PC] = 0x7E44E8DE; });
+  e.hook(0x7ECD3975, 'info4018', () => { if ((R[D0] & 0xffff) === 4018) e.ret(1); });
+  e.hook(0x7E9C1F9F, 'link', () => { R[D0] = 0; R[PC] = R[MDR]; });   // the USB link's connect: the lab has no USB
+  const lab = { e, stop: null, lcd: [], modes: [] };
+  const t = () => Math.round(e.labMs());
+  e.hook(0x7E4C9531, 'log_put', () => {
+    if ((R[D0] & 0xffff) !== EV_SCREEN) return;
+    const a = R[D1] >>> 0;
+    lab.lcd.push({ ms: t(), gui: a & 0xffff, action: (a >>> 16) & 0xff, live_on: a >>> 24, result: R[A0] >>> 0 });
+  });
+  e.hook(BACKLIGHT, 'backlight', () => { const from = R[MDR] >>> 0; lab.modes.push({ ms: t(), on: R[D0] | 0, ours: from >= 0x7E9B939A && from < 0x7E9B9564 }); });
+  lab.run = (ms) => { if (lab.stop) return; const r = e.run({ maxLabMs: ms, maxMs: 1200000 }); if (r.why !== 'labtime') lab.stop = { why: r.why, pc: (r.pc ?? 0).toString(16) }; };
+  lab.key = (k) => { press(e, k); lab.run(120); release(e, k); };
+  lab.sh = (line) => {
+    const c0 = e.console.length, t0 = e.labMs();
+    for (const ch of line + '\r') rx.push(ch.charCodeAt(0));
+    while (!lab.stop && e.labMs() - t0 < 4000) {
+      lab.run(100);
+      const text = e.console.slice(c0), echo = text.indexOf(line);
+      if (echo >= 0 && text.indexOf('USR> ', echo) >= 0) { lab.run(300); return text.slice(echo + line.length, text.indexOf('USR> ', echo)).trim(); }
+    }
+    return null;
+  };
+  lab.level = () => e.r32(LEVEL);
+  lab.mode = () => e.r32(MODE);
+  // run until the level reads `want` or `limit` ms pass; return the lab time it took, or null
+  lab.until = (want, limit) => { const t0 = e.labMs(); while (!lab.stop && e.labMs() - t0 < limit) { if (lab.level() === want) return Math.round(e.labMs() - t0); lab.run(100); } return lab.level() === want ? Math.round(e.labMs() - t0) : null; };
+  return lab;
+}
+
+// One flow: boot, Backlit LCD `lcd` s (255 = Hold), USB mode `usb` (4 MTP, 1 Storage), plug; `then(s)` runs the rest.
+function flow(name, lcd, usb, then, before = () => {}) {
+  const s = boot();
+  s.run(4000); s.sh(':');
+  before(s);
+  for (const [id, v] of [[161, lcd], [82, usb]]) { s.sh(`app Set_CameraUserInfo ${id} ${v}`); s.sh(`app Set_CameraInfo ${id} ${v}`); }
+  s.key('UP'); s.run(500);
+  s.lcd.length = 0; s.modes.length = 0;
+  s.sh('ui key skey 1024 0');                 // the cable's plug
+  s.run(3000);
+  const r = { name, lcd, usb, pc_state: s.e.r32(PC_STATE) };
+  then(s, r);
+  r.events = s.lcd; r.calls = s.modes; r.stop = s.stop;
+  return r;
+}
+const ms = (s) => Math.round(s.e.labMs());
+// the first backlight call with `on` after `from` ms, and its record's action
+const call = (r, on, from) => r.calls.find((c) => c.ours && c.on === on && c.ms >= from);
+const ours = (r) => r.calls.filter((c) => c.ours).length;
+const act = (r, action, from) => r.events.find((x) => x.action === action && x.ms >= from);
+
+const checks = [];
+const ok = (id, pass, detail) => checks.push({ id, pass: !!pass, detail });
+
+const mtp = flow('mtp-8s', 8, 4, (s, r) => {
+  r.t0 = ms(s);
+  r.dim_ms = s.until(1, 20000);               // the stock timer runs out: the level reads 1
+  s.run(1500);
+  r.after_dim = ms(s);
+  s.key('UP');                                // the stock wake: the level reads 0
+  r.key_ms = ms(s);
+  s.run(1500);
+  r.level_after_key = s.level();
+});
+const off1 = call(mtp, 0, mtp.t0), act1 = act(mtp, 1, mtp.t0);
+ok('O1', mtp.pc_state === 2 && mtp.dim_ms !== null && off1 && act1, `timer ran out after ${mtp.dim_ms} ms: backlight off at ${off1?.ms} ms, usb_screen action 1`);
+const on2 = call(mtp, 1, mtp.key_ms - 200), act2 = act(mtp, 2, mtp.key_ms - 200);
+ok('O2', on2 && act2 && on2.ms - mtp.key_ms < 1200, `a key: backlight on ${on2 ? on2.ms - mtp.key_ms : null} ms after it, usb_screen action 2`);
+
+const live = flow('session', 8, 4, (s, r) => {
+  s.run(1000);
+  r.t0 = ms(s);
+  s.e.w32(LIVE_ON, 1); s.e.w16(GUI_COPY, 0x5302);   // our session streams (live_on 1, a shooting state)
+  s.run(6500);
+  r.t1 = ms(s);
+  s.e.w32(LIVE_ON, 0); s.e.w16(GUI_COPY, 0x5100);   // it ends: live 0x200, live view
+  s.run(1500);
+});
+const offs = live.calls.filter((c) => c.ours && c.on === 0 && c.ms >= live.t0 && c.ms < live.t1);
+ok('S1', offs.length >= 2 && act(live, 3, live.t0), `session: ${offs.length} backlight offs in 6.5 s (again every 5 s), one usb_screen action 3`);
+ok('S2', call(live, 1, live.t1) && act(live, 4, live.t1), 'session end: backlight on, usb_screen action 4');
+
+const leave = flow('leave-mtp', 8, 4, (s, r) => {
+  s.until(1, 20000); s.run(1500);
+  r.t0 = ms(s);
+  s.e.w32(PC_STATE, 0);                       // the camera leaves MTP
+  s.run(1500);
+  r.run_after = s.e.r8(0xBE4FD040 + 120);
+});
+ok('L1', call(leave, 1, leave.t0) && act(leave, 6, leave.t0) && leave.run_after === 0, `left MTP while off: backlight on, action 6, the task ended (RUN ${leave.run_after})`);
+
+const other = flow('update-screen', 8, 4, (s, r) => {
+  s.until(1, 20000); s.run(1500);
+  r.t0 = ms(s);
+  s.e.w16(GUI_COPY, 0x9123);                  // the update's screen (0x9123) while the screen is off
+  s.run(1500);
+});
+ok('U1', call(other, 1, other.t0) && act(other, 5, other.t0), 'another screen (0x9123, the update) while off: backlight on, usb_screen action 5');
+
+const refused = flow('refused', 8, 4, (s, r) => {
+  s.run(3000);
+}, (s) => s.e.w32(TCB_ENTRY, 0x7E501E63));    // the control block holds another entry before the plug
+const a7 = refused.events.find((x) => x.action === 7);
+ok('R1', a7 && a7.result === 0x7E501E63 && ours(refused) === 0, `the task's entry word was not stock: usb_screen action 7 (result ${a7 ? a7.result.toString(16) : null}), no backlight call`);
+
+const sto = flow('storage-8s', 8, 1, (s) => { s.run(20000); });
+ok('N1', sto.pc_state === 1 && ours(sto) === 0 && sto.events.length === 0, `Storage: ${ours(sto)} backlight calls from our code (${sto.calls.length} in all), ${sto.events.length} usb_screen records`);
+const hold = flow('mtp-hold', 255, 4, (s) => { s.run(20000); });
+ok('N2', ours(hold) === 0 && hold.events.length === 0, `Hold: ${ours(hold)} backlight calls from our code in 20 s (${hold.calls.length} in all)`);
+
+const flows = [mtp, live, leave, other, refused, sto, hold];
+ok('F1', flows.every((f) => f.stop === null), 'no lab stop (fault, freeze or limit) in any flow');
+
+fs.writeFileSync(path.join(outDir, 'lab.json'), JSON.stringify({ checks, flows }, null, 1));
+for (const c of checks) console.log(`${c.pass ? 'PASS' : 'FAIL'} ${c.id}  ${c.detail}`);
+process.exit(checks.every((c) => c.pass) ? 0 : 1);
