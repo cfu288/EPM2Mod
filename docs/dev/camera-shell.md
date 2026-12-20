@@ -268,7 +268,7 @@ To write a build into the camera over the cable, make its image and run
 
 When the camera is on another computer, run the command where you made the image and add
 `--mac USER@HOST:/path/to/epm2-tools`. The start-up checks run on your computer. Only the image goes over ssh to the
-checkout on the camera's computer, and the write runs there.
+checkout on the camera's computer, and the write runs there. The command runs ssh with `-t`, so the on-screen question appears on your terminal. Type y there after the question appears. An agent running the command must execute it in a pseudo-terminal and type y into that terminal. Input typed before the question appears does not count.
 
 Before it opens the camera, the command runs the start-up checks on the exact image: hookcheck, boot-test with the
 build's declared differences, update-path-test, and the menu comparison for a build that changes menus. They take

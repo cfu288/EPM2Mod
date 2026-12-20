@@ -6,7 +6,12 @@ from __future__ import annotations
 import datetime
 import fcntl
 import hashlib
+import os
+import pty
+import select
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -399,3 +404,65 @@ def test_the_flash_waits_for_a_backlight_send_on_its_way(tmp_path: Path) -> None
         with flashlock.free(path) as free:
             assert not free
     assert waits == [0.2]
+
+
+# ---- the owner's answer on a real terminal (a pseudo-terminal): a terminal is not seekable
+
+
+def _read_until(fd: int, marker: bytes) -> bytes:
+    """Read the terminal's other side until ``marker`` shows (the question), at most 10 s."""
+    seen, end = b"", time.monotonic() + 10
+    while marker not in seen and time.monotonic() < end:
+        if select.select([fd], [], [], 0.1)[0]:
+            seen += os.read(fd, 1024)
+    return seen
+
+
+@pytest.mark.parametrize("typed, answer", [(b"y\n", True), (b"yes\n", True), (b"n\n", False), (b"\n", False)])
+def test_the_owner_answers_on_a_terminal(typed: bytes, answer: bool) -> None:
+    """The question shows on the terminal, and the answer typed after it decides."""
+    master, slave = os.openpty()
+    result: list[bool] = []
+    asking = threading.Thread(target=lambda: result.append(camflash.ask_owner("Lit?", os.ttyname(slave))))
+    asking.start()
+    assert b"Lit? [y/N] " in _read_until(master, b"[y/N] ")
+    os.write(master, typed)
+    asking.join(10)
+    os.close(master), os.close(slave)
+    assert result == [answer]
+
+
+def test_a_y_typed_before_the_question_does_not_count() -> None:
+    """Only an answer to this question counts: input waiting before it is dropped."""
+    master, slave = os.openpty()
+    os.write(master, b"y\n")
+    time.sleep(0.2)
+    result: list[bool] = []
+    asking = threading.Thread(target=lambda: result.append(camflash.ask_owner("Lit?", os.ttyname(slave))))
+    asking.start()
+    _read_until(master, b"[y/N] ")
+    os.write(master, b"n\n")
+    asking.join(10)
+    os.close(master), os.close(slave)
+    assert result == [False]
+
+
+def test_the_camera_side_of_mac_reads_the_y_from_its_terminal_not_its_stdin(tmp_path: Path) -> None:
+    """As ssh -t runs the camera's side: a pseudo-terminal as its controlling terminal and stdin from the image file
+    (`< FILE`). The operator types y on the terminal after the question shows; the image's bytes never answer."""
+    image_file = tmp_path / "image.bin"
+    image_file.write_bytes(b"y\n" * 100)  # stdin that would say yes if it were read
+    pid, master = pty.fork()
+    if pid == 0:  # the camera's side
+        try:
+            fd = os.open(image_file, os.O_RDONLY)
+            os.dup2(fd, 0)
+            os._exit(0 if camflash.ask_owner(camflash.SCREEN_QUESTION) else 1)
+        finally:
+            os._exit(2)
+    shown = _read_until(master, b"[y/N] ")
+    os.write(master, b"y\n")
+    _, status = os.waitpid(pid, 0)
+    os.close(master)
+    assert camflash.SCREEN_QUESTION.encode() in shown
+    assert os.waitstatus_to_exitcode(status) == 0

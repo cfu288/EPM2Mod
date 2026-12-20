@@ -128,14 +128,25 @@ class Host:
     confirm: Callable[[str], bool] = field(default=lambda question: ask_owner(question))
 
 
-def ask_owner(question: str) -> bool:
-    """Ask ``question`` on the terminal (/dev/tty, so a redirected stdin does not answer) and wait with no time
-    limit; return True only for y or yes. With no terminal, return False."""
+def ask_owner(question: str, tty: str = "/dev/tty") -> bool:
+    """Ask ``question`` on the terminal ``tty`` and wait with no time limit; return True only for y or yes. With no
+    terminal, return False.
+
+    The terminal, not stdin, answers: over ``--mac`` stdin is the image file. ssh -t gives the camera's side a
+    terminal and carries each key typed on the sending side's terminal to it, so an operator who drives the command
+    in a pseudo-terminal types y there after the question shows. Input typed before the question is dropped
+    (``termios.tcflush``), so only an answer to this question counts. A terminal is not seekable, so it is opened
+    once to read and once to write (``r+`` raises io.UnsupportedOperation).
+    """
     try:
-        with open("/dev/tty", "r+") as tty:
-            tty.write(f"{question} [y/N] ")
-            tty.flush()
-            return tty.readline().strip().lower() in ("y", "yes")
+        with open(tty) as answer, open(tty, "w") as out:
+            with contextlib.suppress(ImportError, OSError):
+                import termios
+
+                termios.tcflush(answer.fileno(), termios.TCIFLUSH)
+            out.write(f"{question} [y/N] ")
+            out.flush()
+            return answer.readline().strip().lower() in ("y", "yes")
     except OSError:
         return False
 
@@ -336,7 +347,7 @@ def flash_on(
         f"flash: {image.name} sha256 {image.sha}: {why or 'start-up checks passed'}; sending it to {host}"
     )
     # the image goes to a file there first: the camera's side asks the owner on its terminal (``ask_owner``), so
-    # that ssh needs a terminal (-t) and its stdin
+    # that ssh needs a terminal (-t), and the y typed on this side's terminal reaches it
     sent = subprocess.run(
         ["ssh", host, 'f=$(mktemp) && cat > "$f" && echo "$f"'],
         input=image.data,
