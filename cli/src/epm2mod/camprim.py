@@ -29,6 +29,7 @@ from .camlink import (
     parse_events,
     peek_allowed,
 )
+from . import flashlock
 from .errors import UnavailableError
 
 F = TypeVar("F", bound=Callable[..., Any])
@@ -88,6 +89,9 @@ DELETE_OBJECT = 0x100B
 #: usb-tools-9's nolimit, only while the card writes are off and our session is open: mode 0 lifts the recorder's frame
 #: limit. Its modes 1 and 2 are never sent (see ``nolimit``).
 NOLIMIT = 0x948A
+#: usb-screen's wake request (webcam-10): no parameters, no data. The firmware lights the screen and starts the
+#: Backlit LCD timer again (gen/usb-screen/scrn.s, W_OP).
+SCREEN_WAKE = 0x948C
 
 
 def allowed_op(code: int, params: Sequence[int]) -> bool:
@@ -102,6 +106,8 @@ def allowed_op(code: int, params: Sequence[int]) -> bool:
         return len(params) == 1
     if code == NOLIMIT:
         return list(params) == [0, 0, 0]
+    if code == SCREEN_WAKE:
+        return not params
     return code in READ_OPS and len(params) == READ_OPS[code]
 
 
@@ -506,6 +512,29 @@ def read_object(link: Transport, handle: int, size: int) -> bytes:
             break
         out += data
     return bytes(out)
+
+
+def screen_wake(link: Transport) -> int:
+    """Turn the camera's screen on as a button press does (0x948C, usb-screen); return the camera's answer.
+
+    Args:
+        link: The open camera link in USB mode MTP.
+
+    Returns:
+        0x2001: the firmware lights the screen at its next tick (500 ms) and starts the Backlit LCD timer again;
+        0x2005: a firmware without the operation.
+
+    Raises:
+        UnavailableError: the link failed.
+
+    Example:
+        >>> hex(screen_wake(link))
+        '0x2001'
+
+    Camera:
+        V lab only (gen/usb-flash-screen/lab.mjs with USB_SCREEN=1); camera test pending (task 051).
+    """
+    return _read(link, SCREEN_WAKE, [])[0]
 
 
 def nolimit(link: Transport) -> int:
@@ -2632,7 +2661,8 @@ def backlight(link: Transport, on: Literal[0, 1]) -> str:
         The console text: the method's name and its result code
 
     Raises:
-        PermissionError: the allow-list or the never-send list refused the line; nothing was sent.
+        PermissionError: the allow-list or the never-send list refused the line, or (for 0) a firmware write holds
+            the screen lock (``flashlock``); nothing was sent.
         UnavailableError: the link failed or the camera did not answer.
 
     Example:
@@ -2644,7 +2674,14 @@ def backlight(link: Transport, on: Literal[0, 1]) -> str:
         V lab 2026-12-13 (answers API_SUCCESS; the lab has no backlight). That the light goes off: unknown, camera
         probe in the usb-live-view experiment notes.
     """
-    return shell(link, f"sdk api A11 {on}")
+    if on:
+        return shell(link, "sdk api A11 1")
+    with flashlock.free() as free:
+        if not free:
+            raise PermissionError(
+                "a firmware write holds the screen lock: the backlight stays on"
+            )
+        return shell(link, "sdk api A11 0")
 
 
 @primitive_of("sdk api A09 8", ())

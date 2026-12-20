@@ -109,8 +109,6 @@ SNAPSHOTS = Snapshots()
 #: outside the restarts).
 GAP_MAX = 0.5
 FRAMES_CHECK = 5.0
-#: Seconds between two backlight offs while streaming: the camera turns the light back on (``Recorder.keep_dark``).
-DARK_EVERY = 5.0
 SEGMENT = 0.0
 #: A planned restart: with no new recording this long after the end press, the run starts it as after any end.
 RESTART_GIVE_UP = 8.0
@@ -168,8 +166,8 @@ class Recorder(Protocol):
     def nolimit(self) -> int:
         """Send nolimit mode 0 and return the camera's answer: 0x2005 on a firmware without it (``check_firmware``)."""
 
-    def keep_dark(self) -> None:
-        """Switch the monitor's backlight off again: the camera turns it back on (sent every ``DARK_EVERY`` s)."""
+    def screen_wake(self) -> int:
+        """Send the firmware's wake request (the screen on, its timer started again); return the camera's answer."""
 
     def temperature(self) -> Temperature:
         """The camera's temperatures (layer 2 reads them)."""
@@ -252,6 +250,8 @@ class FrameReader:
     #: Bytes after a frame cut at the ring's wrap that the wrap probe keeps (``wraps``), and when it reads them again
     #: (s after the cut). At most ``WRAPS_KEPT`` records a session: 2,048 records of about 3 KB, more than 50 min.
     PROBE, PROBE_AGAIN, WRAPS_KEPT = 512, 0.1, 2048
+    #: The wrap frames ``wrap_numbers`` keeps: about 9 h of a recording (a wrap every 36 frames).
+    WRAPS_LISTED = 32768
 
     #: The bytes of the ring the reader keeps a copy of, centred on the first frame it reads (the camera's ring is
     #: about 2.8 MB, camera task 036).
@@ -305,6 +305,12 @@ class FrameReader:
         #: recording's.
         self.listed: dict[int, tuple[int, int]] = {}
         self.has_list, self.list_polls, self.list_since = False, 0, 0
+        #: For the frame list's checks (``frame_checks``): the last listed frame given out (number, start, size);
+        #: [entries that end one byte before the next listed frame starts, entries that do not]; the listed frames
+        #: after which the encoder wrapped (at most ``WRAPS_LISTED``).
+        self.last_listed: tuple[int, int, int] | None = None
+        self.chain = [0, 0]
+        self.wrap_numbers: list[int] = []
         self.list_first: int | None = (
             None  # the count at the first read, until it moves
         )
@@ -512,10 +518,21 @@ class FrameReader:
     ) -> tuple[bytes, tuple[int, bool] | None, int]:
         """Listed frame ``n`` from ``data`` (the bytes from its start), as ``_cut`` returns it: the next frame's start
         where the list holds it."""
-        size = listed[n][1]
+        start, size = listed[n]
         if not data.startswith(AUD):
             return b"", None, 0  # overwritten before it was read
         self.cuts["listed"] += 1
+        before = self.last_listed
+        if before and before[0] == n - 1:
+            if (
+                start > before[1]
+            ):  # the list's own check: the frame starts one byte after the one before ends
+                self.chain[before[1] + before[2] + 1 != start] += 1
+            elif len(self.wrap_numbers) < self.WRAPS_LISTED:
+                self.wrap_numbers.append(
+                    n - 1
+                )  # the frame before the encoder wrapped to its ring's start
+        self.last_listed = (n, start, size)
         after = listed.get(n + 1)
         return data[:size], (after[0], True) if after else None, size
 
@@ -756,6 +773,7 @@ class Decoder:
         self.ctx = av.CodecContext.create("h264", "r")
         self.ctx.thread_count = 1
         self.width, self.started, self.count = width, False, 0
+        self.errors = 0  # units the decoder refused
         self.encoder: Any = None
         #: Flip each frame left to right (the menu bar app's Mirror), for every app that shows the stream.
         self.mirror = False
@@ -770,6 +788,7 @@ class Decoder:
         try:
             frames = list(self.ctx.decode(self.av.Packet(unit)))
         except self.av.error.InvalidDataError:
+            self.errors += 1
             return []
         return [(self._jpeg(f), f.width, f.height) for f in frames]
 
@@ -914,6 +933,11 @@ class Report:
     warning: bool = False
     #: The wrap probe's records (``FrameReader.wraps``).
     wraps: list[dict[str, Any]] = field(default_factory=list)
+    #: The frame list's checks (``FrameReader.chain``, ``wrap_numbers``) and the units the decoder could not
+    #: decode (``Decoder.errors``), for ``frame_checks``.
+    chain: list[int] = field(default_factory=lambda: [0, 0])
+    wrap_numbers: list[int] = field(default_factory=list)
+    decode_errors: int = 0
     #: One row per photo during the stream: asked, frames back (None: the stream did not come back), taken.
     photos: list[tuple[float, float | None, bool]] = field(default_factory=list)
     requested_photos: int = 0
@@ -937,6 +961,79 @@ class Report:
     def save(self, path: Path) -> None:
         """Write the report as JSON."""
         path.write_text(json.dumps(self.snapshot(), indent=1) + "\n")
+
+
+#: The frame list's soak criteria (the release test plan, FL1-FL5): at least this many entries checked against the
+#: next frame's start, this many wrap frames, and the most the median gap before a wrap frame may exceed the others'.
+FL_CHAINED, FL_WRAPS, FL_WRAP_GAP = 1000, 100, 0.010
+
+
+def frame_checks(report: dict[str, Any]) -> list[tuple[str, bool, str]]:
+    """Judge a saved report of a firmware with the frame list: FL1-FL5 of the release test plan.
+
+    FL1: no frame number given out twice and none skipped, after the first frame (a restart starts the numbers
+    again). FL2: no poll waited for a stale sample, and every frame after the first poll came from the list. FL3: the
+    decoder refused no unit. FL4: every list entry checked ends one byte before the next listed frame starts (at
+    least ``FL_CHAINED``). FL5: the median gap before a frame given out after a wrap is within ``FL_WRAP_GAP`` of the
+    median gap before the others (at least ``FL_WRAPS`` wraps): a wrap frame is the last one before the encoder
+    went back to its ring's start.
+
+    Args:
+        report: The JSON of ``Report.save`` or ``Report.snapshot``.
+
+    Returns:
+        (criterion, passed, what was measured) for FL1 to FL5.
+
+    Example:
+        >>> [v[0] for v in frame_checks(json.load(open(path))) if not v[1]]
+        []
+
+    Camera:
+        None: reads a file. Soak 047c on usb-lcd-frames 2027.02.22 measured what these lines judge.
+    """
+    rows = report["frames"]
+    numbers = [r[0] for r in rows]
+    restarts = len(report["restarts"])
+    back = [(a, b) for a, b in zip(numbers, numbers[1:]) if b <= a]
+    holes = [(a, b) for a, b in zip(numbers, numbers[1:]) if b > a + 1]
+    first_poll = sum(1 for r in rows if rows and r[1] == rows[0][1])
+    cuts = report["cuts"]
+    listed = cuts.get("listed", 0)
+    chained, unchained = report.get("chain", [0, 0])
+    wraps = set(report.get("wrap_numbers", []))
+    before_wrap: list[float] = []
+    other: list[float] = []
+    for (n0, _, t0), (n1, _, t1) in zip(rows, rows[1:]):
+        if (
+            n1 == n0 + 1 and t1 > t0
+        ):  # the gap before frame n1, which ends where the encoder wrapped
+            (before_wrap if n1 in wraps else other).append(t1 - t0)
+    gap_w = statistics.median(before_wrap) if before_wrap else 0.0
+    gap_o = statistics.median(other) if other else 0.0
+    errors = report.get("decode_errors", 0)
+    return [
+        (
+            "FL1",
+            len(back) <= restarts and not holes,
+            f"{len(numbers)} frames, {len(back)} steps back ({restarts} restarts), holes {holes[:4]}",
+        ),
+        (
+            "FL2",
+            cuts.get("stale", 0) == 0 and listed + first_poll >= len(rows),
+            f"listed {listed} + first poll {first_poll} of {len(rows)} given out, stale {cuts.get('stale', 0)}",
+        ),
+        ("FL3", errors == 0, f"{errors} units the decoder refused"),
+        (
+            "FL4",
+            chained >= FL_CHAINED and unchained == 0,
+            f"{chained} entries end one byte before the next frame, {unchained} do not",
+        ),
+        (
+            "FL5",
+            len(wraps) >= FL_WRAPS and gap_w - gap_o <= FL_WRAP_GAP,
+            f"{len(wraps)} wraps; median gap before a wrap frame {1000 * gap_w:.1f} ms, others {1000 * gap_o:.1f} ms",
+        ),
+    ]
 
 
 def verdicts(
@@ -1304,6 +1401,7 @@ def run(
             for jpeg, width, height in decoder.jpegs(frame.data):
                 latest.put(jpeg)
                 report.width, report.height = width, height
+            report.decode_errors = getattr(decoder, "errors", 0)
 
     thread = threading.Thread(target=worker, daemon=True)
     thread.start()
@@ -1469,14 +1567,15 @@ def _stream(
         else FrameReader(recorder.peek, first, clock)
     )
     reader.wraps = report.wraps  # the wrap probe's records go into the report
+    reader.chain, reader.wrap_numbers = (
+        report.chain,
+        report.wrap_numbers,
+    )  # so do the list's checks
     segment = last = clock()
     state = "streaming"  # of ``RESTART``
     ended = 0.0  # when the restart's end press (or photo) went out
     seen = ""  # the last camera state logged during a restart
     checked = clock()  # when the frame count was last read
-    darkened = (
-        clock()
-    )  # when the backlight off was last sent (the recorder's start sent one)
     lift = True  # False once the camera refused nolimit
     powered = (
         clock() - snapshots.every
@@ -1585,9 +1684,6 @@ def _stream(
                         "limit: not lifted by this firmware; the recording restarts before it"
                     )
             due = left <= MARGIN_FRAMES
-        if state == "streaming" and clock() - darkened >= DARK_EVERY:
-            darkened = clock()
-            recorder.keep_dark()
         phase = "photo" if photo is not None else "stream"
         interval = (
             snapshots.heavy_every if phase in snapshots.heavy else snapshots.every
@@ -1922,6 +2018,8 @@ class Controller:
         #: Flip the picture left to right (``set_mirror``), and the running session's decoder.
         self.mirror = False
         self.decoder: OnDemand | None = None
+        #: The running recorder, so a request can use its link (``screen_on``).
+        self.session = Session()
 
     def listen(self, tries: int = 1) -> bool:
         """Serve the stream from now on, so a video app that opens EPM2Mod E-PM2 starts a session (``_call``);
@@ -2030,6 +2128,18 @@ class Controller:
         self.mirror = self.latest.mirror = on
         if self.decoder is not None:
             self.decoder.mirror = on
+
+    def screen_on(self) -> None:
+        """Turn the camera's screen on during the session: one wake request through the session's recorder.
+
+        Raises:
+            ValueError: no session holds the camera (the menu bar app then asks the camera agent).
+        """
+        recorder = self.session.recorder
+        if recorder is None:
+            raise ValueError("no session holds the camera")
+        code = recorder.screen_wake()
+        self.log(f"screen: wake request sent, answer 0x{code:04X}")
 
     def check(self) -> None:
         """Check the camera for the setup in a thread: open it, read its firmware (peeks only) and close it. A running
@@ -2225,6 +2335,7 @@ class Controller:
                 say=self._said,
                 clock=self.clock,
                 wait=self.wait,
+                session=self.session,
             )
             self.status = "stopped"
         except (UnavailableError, PermissionError) as error:
@@ -2254,7 +2365,7 @@ class Controller:
                         "report": {
                             k: v
                             for k, v in self.report.snapshot().items()
-                            if k not in ("frames", "wraps")
+                            if k not in ("frames", "wraps", "wrap_numbers")
                         },
                     }
                 )

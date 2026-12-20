@@ -31,6 +31,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import tempfile
 import traceback
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
@@ -53,6 +54,7 @@ from .errors import (
     INTERRUPTED,
     BuildCheckError,
     BuildError,
+    CheckError,
     Epm2ModError,
     FileError,
     NotFoundError,
@@ -338,6 +340,7 @@ COMMANDS: dict[str, Command] = {
                 "epm2mod install --card /path/to/card",
                 "epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=velvia",
                 "epm2mod install --card /path/to/card --olympus-filters",
+                "epm2mod install --card /path/to/card --build NAME --image NAME.BIN --sha256 HEX",
             ),
             {
                 **_CARD_WRITE,
@@ -723,7 +726,7 @@ COMMANDS: dict[str, Command] = {
             },
             {
                 1: "a color group of a slot is over its limit",
-                6: "no camera in Storage mode, no cable helper on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come",
+                6: "no camera in Storage mode, no plug-in in MTP on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come",
             },
         ),
         Command(
@@ -802,20 +805,20 @@ COMMANDS: dict[str, Command] = {
         Command(
             "camera run",
             DEVELOPERS,
-            "Run a script of allowlisted shell lines on the camera over USB (camera in USB mode Storage).",
+            "Run a script of allowlisted shell lines on the camera over USB (MTP, or Storage where this computer has "
+            "the shell there).",
             "each line and its answer, also in the transcript file; with --dry-run, the lines it would send",
             True,
             "",
             (
                 "epm2mod camera run SCRIPT --dry-run",
-                "uv sync --extra usb",
-                "sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera run SCRIPT",
+                "epm2mod camera run SCRIPT",
             ),
             {},
             {
                 1: "an expect, save or until step failed",
-                6: "no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a "
-                "line that the shell answered with an error (its text is in the transcript)",
+                6: "no camera in USB mode MTP (or Storage), no agent on macOS, a USB error, or a line that the "
+                "shell answered with an error (its text is in the transcript)",
                 7: "the script has a bad step, or the guard refuses one of its lines: nothing is sent; a line "
                 "with a {NAME} value can still be refused during the run, after the lines before it were sent",
             },
@@ -829,13 +832,12 @@ COMMANDS: dict[str, Command] = {
             "",
             (
                 "epm2mod camera snapshot BEFORE --dry-run",
-                "uv sync --extra usb",
-                "sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot BEFORE",
+                "epm2mod camera snapshot BEFORE",
             ),
             {},
             {
-                6: "no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a "
-                "settings table that ends before @E",
+                6: "no camera in USB mode MTP (or Storage), no agent on macOS, a USB error, or a settings table "
+                "that ends before @E",
                 7: "the guard refuses one of the lines (with --dry-run too)",
             },
         ),
@@ -877,8 +879,34 @@ COMMANDS: dict[str, Command] = {
             ("epm2mod camera usb-switch mtp", "epm2mod camera usb-switch storage"),
             {},
             {
-                6: "no camera in either mode, a firmware without usb-tools, the save failed, the camera did not "
-                "come back in the new mode within 20 s, or (storage) this computer has no shell in USB mode Storage"
+                6: "no camera in either mode, a firmware without usb-tools, the save failed, or the camera did not "
+                "come back in the new mode within 20 s (on macOS, from Storage to MTP: 30 minutes for the plug-in)"
+            },
+        ),
+        Command(
+            "camera flash",
+            DEVELOPERS,
+            "Write a build's firmware into the camera after its start-up checks, then read its label to prove it: "
+            "over USB mode MTP when the running build has the update operations there, else by its card in USB mode "
+            "Storage and a card update that the owner starts on the camera. No admin rights. Over MTP it holds the "
+            "screen lock, so no other program switches the camera's backlight off, switches the backlight on, and "
+            "writes only after you answer y on the terminal that you can see the camera's screen lit.",
+            "a line per step on stderr; the camera log gets a row before and after",
+            True,
+            "",
+            (
+                "epm2mod camera flash webcam-7-pin-hole-wb --disable-ibis",
+                "epm2mod camera flash --olympus-firmware",
+            ),
+            {},
+            {
+                3: "no such build, or its image is not made yet",
+                5: "a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu "
+                "comparison), the camera runs an unknown build or one without the USB operations, the battery "
+                "is under 80 %, another program held the screen lock, the backlight did not switch on, or the "
+                "answer to the screen question was not y (nothing was sent)",
+                6: "no camera in USB mode MTP, the camera refused a step before the write, the card did not mount, "
+                "the camera did not come back, or it came back with another label",
             },
         ),
         Command(
@@ -1357,6 +1385,15 @@ def _cards(args: argparse.Namespace, ctx: Context) -> int:
 
 def _install(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod install``."""
+    image = None
+    if args.image is not None or args.sha256 is not None:
+        if args.image is None or args.sha256 is None:
+            raise UsageError("--image and --sha256 go together")
+        image = read_bytes(Path(args.image), NotFoundError)
+        if sha256_bytes(image) != args.sha256.lower():
+            raise BuildCheckError(
+                f"{args.image}: its sha256 is {sha256_bytes(image)}, not {args.sha256}; nothing was written"
+            )
     outcome = install(
         ctx.locator,
         _card(args.card),
@@ -1367,8 +1404,35 @@ def _install(args: argparse.Namespace, ctx: Context) -> int:
         eject=args.eject,
         log=_progress,
         no_stabilizer=args.no_stabilizer,
+        image=image,
     )
+    if args.camera and not args.dry_run:
+        files = []
+        for planned in outcome.files:
+            assert planned.content.data is not None  # install made the files in memory
+            files.append((planned.path.as_posix(), planned.content.data))
+        _write_over_usb(ctx, files)
     return _report_outcome(args, outcome)
+
+
+def _write_over_usb(ctx: Context, files: Sequence[tuple[str, bytes]]) -> None:
+    """Write each (card path, data) to the card through the camera in USB mode MTP (``camcard``).
+
+    Raises:
+        UnavailableError: no camera in MTP, a build without card writes over USB, or a write failed.
+    """
+    from . import camcard, camconnect
+
+    with camconnect.connected(ctx.locator) as link:
+        if not camcard.can_write(link.peek):
+            raise UnavailableError(
+                f"the camera's firmware cannot write card files over USB: it needs EPM2Mod {camcard.NEEDED} or "
+                "later; write to the card in a card reader instead"
+            )
+        for name, data in files:
+            _progress(f"over USB: {name} ({len(data)} bytes)")
+            with link.lock:
+                camcard.write_file(link.wrap, name, data)
 
 
 def _films(args: argparse.Namespace, ctx: Context) -> int:
@@ -1510,15 +1574,10 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
     card: lutcheck.Card
     storage: lutcheck.Storage
     if sys.platform == "darwin":
-        # macOS: the Storage shell needs root, so the owner's cable helper runs those steps (a program of this checkout)
-        requests = Path(args.requests).expanduser()
+        # macOS: the Storage shell needs root, so the owner plugs the camera in again in MTP for those steps
         card = lutcheck.DiskutilCard()
-        storage = lutcheck.RequestStorage(
-            requests / "in",
-            requests / "out",
-            checkout.relative(checkout.location("lut_check_shell")),
-            checkout.root.name,
-            time.sleep,
+        storage = lutcheck.ReplugStorage(
+            connect, lambda link: camrecipes.Cam(link, say=say), say
         )
     else:
         card = lutcheck.UdisksCard(args.device)
@@ -2234,7 +2293,17 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
             print("not staged")
         return DIFFERS
     print("PASS")
-    if args.action == "stage":
+    if args.action == "stage" and args.camera:
+        with (
+            tempfile.TemporaryDirectory() as folder
+        ):  # scriptlab.stage checks the script as for a card
+            scriptlab.stage(checked, Path(folder))
+            data = (Path(folder) / scriptlab.SCRIPT_FILE).read_bytes()
+        _write_over_usb(ctx, [(scriptlab.SCRIPT_FILE, data)])
+        print(
+            f"staged over USB {scriptlab.SCRIPT_FILE} {len(data)} B sha256 {sha256_bytes(data)}"
+        )
+    elif args.action == "stage":
         print("\n".join(scriptlab.stage(checked, Path(args.card))))
     return 0
 
@@ -2267,18 +2336,33 @@ def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod camera usb-switch``: write USB Mode, save it, restart the camera and reconnect."""
-    from . import camconnect, camlink, camrecipes
+    """Run ``epm2mod camera usb-switch``: write USB Mode, save it, restart the camera and reconnect.
 
-    allow = camconnect.allow_list(ctx.checkout())
+    On macOS USB mode Storage has no shell without root, so the switch from Storage to MTP is the owner's plug-in
+    with MTP chosen on the camera's USB screen: the command says so, waits for it and reads USB Mode back.
+    """
+    from . import camconnect, camflash, camlink, camprim, camrecipes
+
+    checkout = ctx.checkout()
+    allow = camconnect.allow_list(checkout)
+    if not camlink.storage_shell():
+        if camconnect.usb_mode() == "storage":
+            if args.mode == "storage":
+                print("USB mode storage: the camera is on USB as storage")
+                return 0
+            _hint(f"usb-switch: {camflash.MTP_REPLUG}")
+            camconnect.wait_usb("mtp", camflash.BACK_WAIT)
+            link = camconnect.open_when_ready(
+                lambda mode: camlink.connect(allow, mode), "mtp", camflash.SWITCH_WAIT
+            )
+            try:
+                camrecipes.open_session(camrecipes.Cam(link, say=_hint))
+                got = camprim.get_setting(link, camrecipes.USB_MODE, stored=True)
+            finally:
+                link.close()
+            print(f"USB mode mtp: USB Mode reads {got}")
+            return 0
     now, link = camlink.connect_any(allow)
-    if args.mode == "storage" and now != "storage" and not camlink.storage_shell():
-        link.close()
-        # Without a shell in Storage, usb-switch mtp cannot switch back: the camera would wait for a replug.
-        raise camrecipes.SwitchFailed(
-            "not switched: this computer has no shell in USB mode Storage, so it could not switch the camera "
-            "back to MTP; on macOS run the command as root"
-        )
     cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
     try:
         if now == "mtp":
@@ -2296,6 +2380,54 @@ def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
         return 0
     new.close()
     print(f"USB mode {args.mode}: USB Mode reads {value}")
+    return 0
+
+
+def _cam_flash(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera flash``: the checks, the write, the owner's presses, and the label after."""
+    from . import camconnect, camflash, camlink, cardio
+
+    checkout = ctx.checkout()
+    if args.image_on_stdin is not None:
+        # the camera's side of a flash that another computer checked (--mac there)
+        if args.build is None or args.olympus_firmware:
+            raise UsageError("--image-on-stdin needs the image's name")
+        label = None if args.image_on_stdin == "none" else args.image_on_stdin
+        image = camflash.Image(args.build, sys.stdin.buffer.read(), label)
+    elif args.olympus_firmware == (args.build is not None):
+        raise UsageError(
+            "name a build, or give --olympus-firmware for Olympus's firmware"
+        )
+    else:
+        image = camflash.resolve(checkout, args.build, args.no_stabilizer)
+    if args.mac:
+        status = camflash.flash_on(
+            checkout, image, args.mac, _hint, confirm_only=args.confirm_only
+        )
+        if status == 0 and args.confirm_only:
+            print("confirm-only: the owner answered y; nothing was written")
+        elif status == 0:
+            print(
+                f"flashed {image.name}: the camera reads label {image.label or 'none'}"
+            )
+        return status
+    if args.confirm_only:
+        # the test of the screen question over the real terminals: no camera link opens
+        if not camflash.ask_owner(camflash.SCREEN_QUESTION):
+            raise CheckError("confirm-only: the owner did not answer y")
+        print("confirm-only: the owner answered y; nothing was written")
+        return 0
+    allow = camconnect.allow_list(checkout)
+    host = camflash.Host(
+        open_link=lambda mode: camlink.connect(allow, mode),
+        products=camconnect.usb_products,
+        card=camflash.mount_card,
+        eject=cardio.eject,
+        log=checkout.camera_log,
+        say=_hint,
+    )
+    camflash.flash(checkout, image, host, checked=args.image_on_stdin is not None)
+    print(f"flashed {image.name}: the camera reads label {image.label or 'none'}")
     return 0
 
 
@@ -2554,7 +2686,8 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera run``, ``camera snapshot`` or ``camera diff`` (developers)."""
     from . import camconnect, camshell
 
-    allow = camconnect.allow_list(ctx.checkout())
+    checkout = ctx.checkout()
+    allow = camconnect.allow_list(checkout)
     if args.action == "diff":
         snapshots = [read_json(Path(args.a)), read_json(Path(args.b))]
         for path, doc in zip((args.a, args.b), snapshots):
@@ -2573,11 +2706,8 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
                 print(f"would send {line!r}")
             print(f"would write {args.out}")
             return 0
-        session, close = camshell.open_camera()
-        try:
-            document = camshell.take_snapshot(session.run, allow)
-        finally:
-            close()
+        with camconnect.connected(checkout, "auto") as link:
+            document = camshell.take_snapshot(link.shell, allow)
         write_json(Path(args.out), document)
         print(f"wrote {args.out}: {len(document['settings'])} settings")
         return 0
@@ -2602,11 +2732,11 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
     if transcript.resolve() == script.resolve():
         raise UsageError(f"{transcript}: the transcript would overwrite the script")
     # When no camera is found, keep the last run's transcript: open it only after the camera is.
-    session, close = camshell.open_camera()
+    _, link = camconnect.open_link(checkout, "auto")
     try:
         log = transcript.open("w", encoding="utf-8")
     except OSError as error:
-        close()
+        link.close()
         raise FileError(f"{transcript}: {error.strerror}") from None
     with log:
 
@@ -2620,7 +2750,7 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
         try:
             try:
                 status = camshell.run_script(
-                    steps, camshell.Guard(allow), session.run, say, store=store
+                    steps, camshell.Guard(allow), link.shell, say, store=store
                 )
             except UnavailableError as error:
                 if str(error) == camshell.HUNG:
@@ -2629,7 +2759,8 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
                     ) from None
                 raise
             finally:
-                close()
+                with contextlib.suppress(UnavailableError, OSError):
+                    link.close()  # ends our live session over MTP
                 state.parent.mkdir(parents=True, exist_ok=True)
                 if any(earlier.get(k, v) != v for k, v in store.items()):
                     # A rerun after a failed restore would otherwise overwrite the values saved first.
@@ -2887,6 +3018,7 @@ HANDLERS: dict[str, Handler] = {
     "camera agent": _cam_agent,
     "camera usb-mode": _cam_usb_mode,
     "camera usb-switch": _cam_usb_switch,
+    "camera flash": _cam_flash,
     "camera battery": _cam_battery,
     "camera state": _cam_state,
     "camera wait": _cam_wait,
@@ -3092,8 +3224,15 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
     if command == "cards":
         _add_json(parser)
     elif command == "install":
-        parser.add_argument(
-            "--card", metavar="DIR", required=True, help="the top folder of the SD card"
+        where = parser.add_mutually_exclusive_group(required=True)
+        where.add_argument(
+            "--card", metavar="DIR", help="the top folder of the SD card"
+        )
+        where.add_argument(
+            "--camera",
+            action="store_true",
+            help="write the files through the camera, connected in USB mode MTP (EPM2Mod 2027.02.26 or later), "
+            "in place of --card",
         )
         _add_films(parser, name, required=False)
         parser.add_argument(
@@ -3105,6 +3244,17 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--allow-untested",
             action="store_true",
             help="allow a build that has no passed camera test",
+        )
+        parser.add_argument(
+            "--image",
+            metavar="FILE",
+            help="write this firmware file of the build, made with 'epm2mod build make' on another computer, "
+            "instead of making it here; needs --sha256",
+        )
+        parser.add_argument(
+            "--sha256",
+            metavar="HEX",
+            help="the sha256 that the --image file must have, as 'epm2mod build make' printed it",
         )
         _add_no_stabilizer(parser)
         _add_stock(parser)
@@ -3187,12 +3337,6 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         )
         _add_json(parser)
     elif command == "lut camera-check":
-        parser.add_argument(
-            "--requests",
-            metavar="DIR",
-            default="~/usb-live",
-            help="on macOS: the cable helper's folder, with in and out; default: %(default)s",
-        )
         parser.add_argument(
             "--device",
             metavar="DEV",
@@ -3397,6 +3541,37 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             help="mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: "
             "the camera asks; none: read the setting only",
         )
+    elif command == "camera flash":
+        parser.add_argument(
+            "build",
+            metavar="BUILD",
+            nargs="?",
+            help="the build whose image 'epm2mod build make' wrote",
+        )
+        parser.add_argument(
+            "--olympus-firmware",
+            action="store_true",
+            help="write Olympus's firmware instead of a build",
+        )
+        _add_no_stabilizer(parser)
+        parser.add_argument(
+            "--mac",
+            metavar="USER@HOST:DIR",
+            help="run the start-up checks here, then send only the image over ssh to the computer the camera is on, "
+            "where DIR is a checkout, and write it there",
+        )
+        parser.add_argument(
+            "--image-on-stdin",
+            metavar="LABEL",
+            help="the camera's side of --mac: read the image on stdin, which the sending command checked, and "
+            "prove the write by LABEL (none for Olympus's firmware)",
+        )
+        parser.add_argument(
+            "--confirm-only",
+            action="store_true",
+            help="a test of the screen question: ask it on the camera's side and exit, 0 for y and 5 otherwise; "
+            "opens no camera link and writes nothing",
+        )
     elif command == "camera state":
         parser.add_argument(
             "--expect-build",
@@ -3540,7 +3715,16 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             parser.add_argument("log", metavar="LOG", help="the camera's log file")
         parser.add_argument("source", metavar="SOURCE", help="the source of the test")
         if action == "stage":
-            parser.add_argument("card", metavar="CARD", help="the card folder to write")
+            where = parser.add_mutually_exclusive_group(required=True)
+            where.add_argument(
+                "card", metavar="CARD", nargs="?", help="the card folder to write"
+            )
+            where.add_argument(
+                "--camera",
+                action="store_true",
+                help="write the script through the camera, connected in USB mode MTP (EPM2Mod 2027.02.26 or "
+                "later), in place of CARD",
+            )
         if action in ("check", "stage"):
             parser.add_argument(
                 "--looks",

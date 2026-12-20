@@ -65,6 +65,8 @@ func menuItems(_ state: MenuState, width: Int, mirror: Bool, login: Bool) -> [It
     items.append(Item(title: "Mirror", id: "mirror", checked: mirror))
     items.append(Item(title: "Start at Login", id: "login", checked: login))
     items.append(Item(title: "Copy Stream Address", id: "copy"))
+    // the firmware lights the screen and starts its timer again (Agent.swift); it needs the camera on the cable
+    items.append(Item(title: "Turn Camera Screen On", id: "screen", enabled: state.canStart))
     items.append(Item(title: "-", id: "-"))
     items.append(Item(title: "Open EPM2Mod…", id: "open"))
     items.append(Item(title: "Quit", id: "quit"))
@@ -307,8 +309,6 @@ final class Webcam {
     private var timer: Timer?
     private let usb: () -> Bool
     private var thermometer = Thermometer()
-    /// The camera's screen while no server holds the camera (Screen.swift).
-    let screen: Screen
 
     private let isLaunch: (Int32) -> Bool
 
@@ -324,7 +324,6 @@ final class Webcam {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 5
         session = URLSession(configuration: configuration)
-        screen = Screen(socket: folder.appendingPathComponent("ptp-agent.sock").path)
         doorbell = Doorbell(port: port) { [weak self] gap in self?.ring(gap) }
     }
 
@@ -346,7 +345,6 @@ final class Webcam {
     }
 
     func tick() {
-        defer { screen.tick(camera: usb(), free: cameraFree) }
         let found = Server.find(in: folder, isLaunch: isLaunch)
         if found != server {
             if case .running = server, found == .none {
@@ -422,17 +420,15 @@ final class Webcam {
         }
     }
 
-    /// No server holds the camera or is about to: none runs or starts, or the running one reports no session, no
-    /// tether run and no check on the camera (`user` "", serve.webcam_state).
-    var cameraFree: Bool {
-        guard launchedAt == nil, !pendingStart else { return false }
-        switch server {
-        case .none: return true
-        case .starting: return false
-        case .running:
-            let status = state?["status"] as? String ?? ""
-            return state?["user"] as? String == "" && !["starting", "streaming", "waiting", "stopping"].contains(status)
+    /// Turn the camera's screen on: through the running server, which holds the camera, or else through the camera
+    /// agent. The firmware takes MTP operation 0x948C as a wake request (Agent.swift).
+    func screenOn() {
+        if case .running = server {
+            post(["action": "screen"])
+            return
         }
+        let socket = folder.appendingPathComponent("ptp-agent.sock").path
+        DispatchQueue.global().async { _ = AgentLink(socket: socket)?.request(AgentLink.wake, []) }
     }
 
     /// Start the webcam: at once on a running server, else start one that then starts the session.

@@ -166,14 +166,20 @@ func portFree(_ port: UInt16) -> Bool {
 
 /// `menubar off`'s end: stop the server a menu bar app started (launch.sh --background), which outlives the app,
 /// through its own quit call, then confirm the stream port is free. A server this command runs under (the installer
-/// page's switch) and a page's server stay, with the port.
+/// page's switch) stays, with the port. A page's server stays and is named, and the port must still be free.
 func stopMenubarServer() -> Int32 {
     if let pid = serverPid() {
         var parent = getppid()
         while parent > 1 && parent != pid { parent = pid_t(ps(parent, "ppid")) ?? 1 }
-        if parent == pid || !ps(pid, "command").contains("launch.sh --background") {
+        if parent == pid {
             print("done")
             return 0
+        }
+        if !ps(pid, "command").contains("launch.sh --background") {
+            // the installer page's server stays with its page, but its port is checked as any other (flash 2026-12-20:
+            // a "done" here hid a page's server that a flash had to stop)
+            print("the installer page's server (pid \(pid)) still runs: select Close the installer on its page")
+            return waitPortFree()
         }
         let log = (try? String(contentsOf: support.appendingPathComponent("start.log"), encoding: .utf8)) ?? ""
         let prefix = "EPM2Mod is open in your browser: "
@@ -200,6 +206,11 @@ func stopMenubarServer() -> Int32 {
             return 1
         }
     }
+    return waitPortFree()
+}
+
+/// "done" once the stream port is free, within 10 s; else "failed" and 1.
+func waitPortFree() -> Int32 {
     for _ in 0..<100 {
         if portFree(streamPort) {
             print("done")

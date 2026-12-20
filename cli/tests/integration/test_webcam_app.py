@@ -458,6 +458,17 @@ class Server(unittest.TestCase):
         self.server.request("POST", "/api/webcam", {"action": "mirror", "on": False})
         self.assertFalse(self.webcam.mirror)
 
+    def test_screen_on(self) -> None:
+        """POST screen sends one wake request through the session's recorder; with no session it is refused (400),
+        so the menu bar app asks the camera agent instead."""
+        self.assertEqual(self.server.request("POST", "/api/webcam", {"action": "screen"})[0], 400)
+        calls: list[str] = []
+        ram = FakeRam()
+        self.webcam.session.recorder = FakeRecorder(ram, Clock(ram), calls)
+        self.assertEqual(self.server.request("POST", "/api/webcam", {"action": "screen"})[0], 202)
+        self.webcam.session.recorder = None
+        self.assertEqual(calls, ["wake"])
+
     def test_menubar_calls_do_not_keep_it_alive(self) -> None:
         """B1: the menu bar app's calls (its header) leave the page's last call and page_seen as they were."""
         app = self.server.app

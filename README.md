@@ -21,6 +21,8 @@ EPM2Mod is custom firmware for the Olympus PEN **E-PM2**. It replaces the art fi
 | [Snap focus](docs/guide/snap-focus.md)<br>Focus at a preset distance with one press of Fn so you can shoot without waiting for AF. Works with the five Olympus M.Zuiko lenses tested so far, but not with Panasonic Lumix lenses. | <img src="docs/images/ui/preset-mf-live-view.png" width="240" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left"> |
 | [Webcam](docs/guide/webcam.md)<br>Use the camera as a webcam on a Mac over its USB cable, so your video calls and recordings use your own lenses. It runs from the menu bar. | <img src="docs/images/ui/webcam-menu.png" width="240" alt="The webcam's menu in the menu bar: a small live picture, Live, Camera about 31 °C, Stop, Picture Size, Mirror, Start at Login, Copy Stream Address, Open EPM2Mod…, Quit"> |
 | [Tethered shooting](docs/guide/tethered-shooting.md)<br>Send each photo over the USB cable to a folder on a Mac as you shoot so your editor displays it on a large screen. | <img src="docs/images/ui/tethered-shooting.png" width="240" alt="The Tethered shooting screen: Shooting, Connected, the folder, Copying: RAW only, 2 photos received, Take a photo, Stop tethering"> |
+| [Screen over USB](docs/guide/usb-screen.md)<br>The screen dims after your Backlit LCD time while the camera is plugged in, so the battery lasts longer. | |
+| [Firmware update over USB](docs/guide/usb-update.md)<br>Update the firmware over the USB cable in MTP mode, with no switch to Storage and no administrator rights on a Mac. | |
 
 [![Nine photos, each developed in the camera with Natural and the film simulations](docs/images/film-sim-comparison.jpg)](https://cfu288.github.io/EPM2Mod/films)
 

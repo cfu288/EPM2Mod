@@ -506,6 +506,28 @@ class Reader(unittest.TestCase):
         self.assertEqual([f.number for f in frames if f.number >= first and f.data != written[f.number]], [])
         self.assertEqual([n for n in late if n >= first], [])
 
+    def test_frame_checks(self) -> None:
+        """FL1-FL5 pass on a reader that follows a list, and FL1 and FL4 fail on a frame given twice and a list
+        entry that does not end where the next frame starts."""
+        ram = FakeRam()
+        ram.frame_list = True
+        reader, frames = self.follow(ram, 20.0, pace=1001 / 30000)
+        report: dict[str, Any] = {
+            "frames": [(f.number, f.seen, f.seen + 0.01) for f in frames],
+            "cuts": reader.cuts,
+            "restarts": [],
+            "chain": reader.chain,
+            "wrap_numbers": reader.wrap_numbers,
+            "decode_errors": 0,
+        }
+        with mock.patch.multiple(W, FL_CHAINED=100, FL_WRAPS=5):
+            checks = {cid: (ok, why) for cid, ok, why in W.frame_checks(report)}
+            self.assertEqual({cid for cid, (ok, _) in checks.items() if not ok}, set(), checks)
+            self.assertGreater(reader.chain[0], 100)
+            bad = dict(report, frames=report["frames"] + [report["frames"][-1]], chain=[reader.chain[0], 1])
+            failed = {cid for cid, ok, _ in W.frame_checks(bad) if not ok}
+        self.assertEqual(failed, {"FL1", "FL4"})
+
     def test_read_frame_list(self) -> None:
         """The newest 31 entries of the list (the oldest may be half written), from ``since`` on, cached addresses
         as uncached; None without the magic word."""
@@ -699,15 +721,6 @@ class Stream(unittest.TestCase):
         self.assertTrue(
             any(text.startswith("limit: lifted") for _, text in report.lines)
         )
-
-    def test_backlight_off_again_while_streaming(self) -> None:
-        """The camera turns the backlight back on (2026-12-18): the run sends the off every ``DARK_EVERY`` s while it
-        streams, and none during a restart."""
-        with mock.patch.object(W, "MARGIN_FRAMES", 47850 - 300), mock.patch.object(FakeRecorder, "refuse_lift", True):
-            _, calls = session(31.0)
-        self.assertTrue(5 <= calls.count("dark") <= 6, calls.count("dark"))
-        end = calls.index("end")
-        self.assertNotIn("dark", calls[end : calls.index("start again", end)])
 
     def test_restart_by_frames(self) -> None:
         """A firmware without nolimit: the restart comes MARGIN_FRAMES before the camera's frame limit."""

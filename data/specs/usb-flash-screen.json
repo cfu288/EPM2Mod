@@ -1,0 +1,108 @@
+{
+ "name": "usb-flash-screen",
+ "description": "The backlight on before a firmware update over USB mode MTP starts: fwop's table words for 0x9123 and 0x9117 go from the stock UpdateInitiate 0x7F092453 to SCR_UP, which calls CameraCommon::ctrlLcdBacklight(1) as `sdk api A11 1` does, writes usb_fw_screen (3860) and then calls UpdateInitiate. fwop reaches them only after the camera's check passed. 55 B in segment 2 from 0x7E9B92A0; no hook site; the build id 8eaa6e530820f2ea of data/logdict/events-8eaa6e530820f2ea.json in the log's block header. Needs the specs of data/builds/webcam-9.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "8eaa6e530820f2ea",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598280",
+   "expect": "0244d9ccbd00a001c805cca7008a033cf1d3fac31401800cf1ecdd2183feffc010800d9010f16cdd1483feffc010800e9020f16cdd0783",
+   "new": "cff0f8fef09297dd3640feff0004f004f825548001f0f1f066f8c010f21190012c140fdd6e02b1ff0000989dfcde5324097ff0f2dff020",
+   "_addr": "0x7E9B92A0",
+   "_note": "SCR_UP: the backlight on (ctrlLcdBacklight 1, as `sdk api A11 1`), usb_fw_screen, then the stock UpdateInitiate 0x7F092453: 55 B in segment 2, in the free stock bytes after cardw in the `sdk api` handlers n06-n10 (CustomPrint) 0x7E9B92A0-0x7E9B939A"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598E04",
+   "expect": "5324097f",
+   "new": "a0929b7e",
+   "_addr": "0x7E9B9E24",
+   "_note": "fwop's op table (usb-flash-mtp), 0x9117's handler: UpdateInitiate 0x7F092453 -> SCR_UP 0x7E9B92A0, which lights the screen first"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598DFC",
+   "expect": "5324097f",
+   "new": "a0929b7e",
+   "_addr": "0x7E9B9E1C",
+   "_note": "fwop's op table (usb-flash-mtp), 0x9123's handler: UpdateInitiate 0x7F092453 -> SCR_UP 0x7E9B92A0, which lights the screen first"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "fe",
+   "new": "8e",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 fe -> 8e (data/logdict/events-8eaa6e530820f2ea.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "3a",
+   "new": "aa",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 3a -> aa (data/logdict/events-8eaa6e530820f2ea.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "34",
+   "new": "6e",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 34 -> 6e (data/logdict/events-8eaa6e530820f2ea.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "bd",
+   "new": "53",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 bd -> 53 (data/logdict/events-8eaa6e530820f2ea.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "01",
+   "new": "08",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 01 -> 08 (data/logdict/events-8eaa6e530820f2ea.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "75",
+   "new": "20",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 75 -> 20 (data/logdict/events-8eaa6e530820f2ea.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "89",
+   "new": "f2",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 89 -> f2 (data/logdict/events-8eaa6e530820f2ea.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "2f",
+   "new": "ea",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 2f -> ea (data/logdict/events-8eaa6e530820f2ea.json)"
+  }
+ ]
+}

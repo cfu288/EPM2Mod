@@ -12,10 +12,11 @@ import math
 import re
 import struct
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
-from . import camprim
+from . import camlink, camprim
 from .camlink import BUILD, OK, OPEN_ONLY, StartError, Transport
 from .camprim import Key
 from .camshell import deferred_signals
@@ -982,3 +983,124 @@ def to_menu_home(cam: Cam) -> None:
 
 #: The menu paths a camera script may take by name (camscript's ``walk`` line).
 WALKS: dict[str, Callable[[Cam], None]] = {"raw-data-edit": to_raw_data_edit}
+
+
+# ---- the firmware write over USB
+
+
+class FirmupLink(Protocol):
+    """What ``flash`` needs of a link (``camlink.PtpTransport``): peek and the firmware update operations."""
+
+    def peek(self, address: int, length: int) -> bytes:
+        """Return camera RAM."""
+
+    def firmup(
+        self,
+        code: int,
+        params: Sequence[int],
+        send: bytes | None = None,
+        lit: camlink.ScreenLit | None = None,
+    ) -> tuple[int, list[int]]:
+        """Send one firmware update operation; return the answer code and its parameters."""
+
+
+class FlashFailed(StartError):
+    """The firmware write stopped before the write operation was sent; the camera still runs its firmware."""
+
+
+#: The answer of an operation the camera's USB mode does not register.
+NOT_SUPPORTED = 0x2005
+#: SendFirmDataInfo's magic word and the image type of a body firmware (E, M, L and F sections).
+FIRMUP_MAGIC, FIRMUP_BODY = 0x80000001, 0xB001
+#: The bytes of one SendObjectSplit.
+FIRMUP_CHUNK = 0xF800
+#: The update variables (0xA06E02D4 to 0xA06E0304): upload complete at +0x18, check passed at +0x1A, state at +0x2C.
+FIRMUP_VARS = 0xA06E02D4
+#: The longest wait for the camera's check of the image (s).
+CHECK_WAIT = 180.0
+
+
+def firmup_registered(link: FirmupLink) -> bool:
+    """Return whether the camera's USB mode has the firmware update operations: GetFirmwareUpdateMode answers OK.
+
+    Stock firmware registers them in USB mode Storage only; a build that adds them to MTP answers OK there too.
+
+    Raises:
+        FlashFailed: any other answer.
+    """
+    code, _ = link.firmup(camlink.FIRMUP_MODE, [])
+    if code not in (OK, NOT_SUPPORTED):
+        raise FlashFailed(f"GetFirmwareUpdateMode answered 0x{code:04X}")
+    return code == OK
+
+
+def firmup_vars(link: FirmupLink) -> dict[str, int]:
+    """Return the update variables: ``complete`` (upload complete), ``passed`` (check passed) and ``state``."""
+    raw = link.peek(FIRMUP_VARS, 0x30)
+    return {
+        "complete": struct.unpack_from("<H", raw, 0x18)[0],
+        "passed": struct.unpack_from("<H", raw, 0x1A)[0],
+        "state": struct.unpack_from("<I", raw, 0x2C)[0],
+    }
+
+
+def flash(cam: Cam, link: FirmupLink, image: bytes, lit: camlink.ScreenLit) -> None:
+    """Write ``image`` into the camera's flash over USB: upload it, let the camera check it, then send the write once.
+
+    The write operation goes only after the camera's own check of this upload passed in this session, and only with
+    ``lit``, the proof that the owner sees the lit screen (``camflash.screen_lit``). It is the same recipe in USB mode
+    MTP (a build that registers the operations there) and Storage; only the link differs.
+
+    Raises:
+        FlashFailed: the camera refused a step, the upload was not complete, or the check did not pass within
+            ``CHECK_WAIT`` s. Nothing was written to the flash.
+        UnavailableError: the link failed before the write operation.
+
+    Camera:
+        Branch exp/usb-flash-check, the notes of the usb-flash-check experiment of 2026-12-14, section 4: camera run 2 on
+        2026-12-14 answered 0x2001 to the write and left USB 1.0 s later, on its update screen, with no card and no
+        button held. The check passed flag (0xA06E02EE) is read by peek, because 0x9122 stayed busy in the lab.
+    """
+    if not firmup_registered(link):
+        raise FlashFailed(
+            "this USB mode has no firmware update operations: switch the camera to USB mode Storage"
+        )
+    info = struct.pack("<IHHI", FIRMUP_MAGIC, FIRMUP_BODY, 0, len(image))
+    code, _ = link.firmup(camlink.FIRMUP_INFO, [FIRMUP_MAGIC], info)
+    if code != OK:
+        raise FlashFailed(f"SendFirmDataInfo answered 0x{code:04X}")
+    for offset in range(0, len(image), FIRMUP_CHUNK):
+        part = image[offset : offset + FIRMUP_CHUNK]
+        code, _ = link.firmup(camlink.FIRMUP_SPLIT, [offset, len(part)], part)
+        if code != OK:
+            raise FlashFailed(
+                f"SendObjectSplit at {offset} answered 0x{code:04X}: nothing was written"
+            )
+    if firmup_vars(link)["complete"] != 1:
+        raise FlashFailed(
+            "the camera did not take the whole image: nothing was written"
+        )
+    cam.say(f"flash: {len(image)} bytes uploaded")
+    code, _ = link.firmup(camlink.FIRMUP_CHECK, [])
+    if code != OK:
+        raise FlashFailed(f"FirmwareCheck answered 0x{code:04X}: nothing was written")
+    start = cam.clock()
+    while True:
+        state = firmup_vars(link)
+        if state["passed"] == 1:
+            break
+        if state["state"] not in (0, 1) or cam.clock() - start >= CHECK_WAIT:
+            raise FlashFailed(
+                f"the camera's check of the image did not pass (state {state['state']}): nothing was written"
+            )
+        cam.wait(1.0)
+    cam.say("flash: the camera's check passed; writing")
+    try:
+        code, _ = link.firmup(camlink.FIRMUP_WRITE, [], lit=lit)
+    except UnavailableError:
+        # the camera leaves USB about 1 s after it takes the write (camera run 2, 2026-12-14)
+        cam.say("flash: the camera left USB to write its flash")
+        return
+    if code != OK:
+        raise FlashFailed(f"UpdateInitiate answered 0x{code:04X}: nothing was written")
+    cam.say("flash: the camera took the write and shows its update screen")

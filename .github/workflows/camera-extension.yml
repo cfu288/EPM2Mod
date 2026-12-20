@@ -84,6 +84,10 @@ jobs:
           grep -qx "POST quit token=true" "$d/calls"
           # SO_REUSEADDR: the H.264 step's closed connections may still wait on the port; a listener still fails
           /usr/bin/python3 -c 'import socket as s; k = s.socket(); k.setsockopt(s.SOL_SOCKET, s.SO_REUSEADDR, 1); k.bind(("127.0.0.1", 8484)); k.listen(); print("8484 is free")'
+      # The installer page's server (launch.sh with no --background) stays with its page: `menubar off` names it, sends
+      # it no quit, and fails while it holds port 8484 (flash 2026-12-20: a "done" hid such a server).
+      - name: Check that menubar off names the installer page's server
+        run: sh release/mac/camera-extension/checks/menubar/off-page.sh "$RUNNER_TEMP/out/EPM2Mod" "$RUNNER_TEMP/off-page"
       # Screen captures of the menu in its states, for the design review (not a check: a runner may refuse them). The
       # live states read a stream in the webcam's format for the preview.
       - name: Capture the menu bar app's menu

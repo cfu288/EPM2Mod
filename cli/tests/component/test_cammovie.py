@@ -256,20 +256,16 @@ class Card(unittest.TestCase):
         self.assertEqual(link.settings[19], 5)
         self.assertTrue(any("Rec View written back to 5" in line for line in said))
 
-    def test_screen_dark_after_live_view_came_up(self) -> None:
-        """Live view and a recording's start turn the light on (the fake, as the camera did on 2026-12-18): the start
-        sends the off after them, and ``keep_dark`` sends it again after a restart; one line for the first."""
+    def test_the_session_sends_no_backlight_command(self) -> None:
+        """The firmware switches the backlight over USB itself (usb-screen, webcam-10): a session sends no
+        `sdk api A11`; it only dims the brightness and writes it back."""
         link, rec, said = camera()
         rec.start()
-        self.assertEqual(link.backlight, 0)
         rec.end_recording()
         rec.start_recording()
-        self.assertEqual(link.backlight, 1)
-        rec.keep_dark()
-        self.assertEqual((link.backlight, rec.darks), (0, 2))
-        self.assertEqual(sum("backlight off" in line for line in said), 1)
         rec.finish()
-        self.assertTrue(any("2 backlight offs sent" in line for line in said))
+        self.assertEqual([line for kind, line in link.log if kind == "shell" and "A11" in line], [])
+        self.assertTrue(any("brightness back to 0" in line for line in said))
 
     def test_user_values_journaled_before_any_write(self) -> None:
         """A session killed at its first write still leaves the user's values for the next start (the brightness
@@ -289,14 +285,13 @@ class Card(unittest.TestCase):
                 rec.start()
             self.assertEqual(json.loads(rec.journal.read_text()), {"debug log": 0, "brightness": 0, "rec view": 5})
 
-    def test_screen_dark_then_back(self) -> None:
-        """The backlight is off and the brightness -7 during the session; both back after it."""
-        link, rec, said = camera()
+    def test_brightness_dim_then_back(self) -> None:
+        """The brightness is -7 during the session and the user's value after it."""
+        link, rec, _ = camera()
         rec.start()
-        self.assertEqual((link.backlight, link.settings[31]), (0, -7))
+        self.assertEqual(link.settings[31], -7)
         rec.finish()
-        self.assertEqual((link.backlight, link.settings[31]), (1, 0))
-        self.assertTrue(any("backlight on (confirmed)" in line for line in said))
+        self.assertEqual(link.settings[31], 0)
 
     def test_debug_log_kept_across_reconnect(self) -> None:
         """A session after a reconnect writes back the first session's value, not its own."""

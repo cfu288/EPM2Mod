@@ -9,7 +9,6 @@ each slot as the model predicts it (made-up tone tables).
 """
 
 import contextlib
-import importlib.util
 import io
 import json
 import shutil
@@ -29,10 +28,6 @@ import fakecam
 from epm2mod import camlink, camprim, camrecipes, lutcheck, lutfit, testraw
 
 ROOT = support.ROOT
-_spec = importlib.util.spec_from_file_location("lut_camera_shell", ROOT / "tools" / "lut_camera_shell.py")
-assert _spec and _spec.loader
-SHELL_TOOL = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(SHELL_TOOL)  # the macOS root program of the check, run in the tests as the helper runs it
 LAYOUT = testraw.load_layout(ROOT / "data" / "films" / "pb130001-layout.json")
 MODEL = json.loads((ROOT / "data" / "films" / "lut-model.json").read_text())
 TABLES = {"base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)], "identity": [4 * i for i in range(256)]}
@@ -494,43 +489,32 @@ class CameraCheck(unittest.TestCase):
             self.assertEqual(card.files(), before)
         self.assertIn("USB mode Storage", str(caught.exception))
 
-    def test_on_macos_the_storage_steps_go_through_the_cable_helper(self) -> None:
+    def test_on_macos_the_owner_plugs_the_camera_in_again_in_mtp(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             card, camera = self.setup(tmp)
             before = card.files()
-            requests = Path(tmp) / "usb-live"
-            (requests / "in").mkdir(parents=True)
-            (requests / "out").mkdir()
-            seen: list[str] = []
+            settings = {k: list(v) for k, v in camera.settings.items()}
+            asked: list[str] = []
             clock = Clock()
 
-            def helper(_: float) -> None:  # serve.sh: run each request with the program's own functions
-                for probe in sorted((requests / "in").glob("*.probe")):
-                    words = probe.read_text().split()
-                    seen.append(" ".join(words))
-                    probe.unlink()
-                    out = io.StringIO()
-                    with contextlib.redirect_stdout(out):
-                        status = SHELL_TOOL.main(
-                            words[1:], camera.open, lambda link: camrecipes.Cam(link, lambda _: None, clock.wait, clock)
-                        )
-                    (requests / "out" / f"{probe.stem}.log").write_text(out.getvalue() + f"exit {status}\n")
+            def connect(mode: str) -> camlink.Transport | None:
+                if mode == "storage":
+                    return None  # macOS without root: no shell in Storage
+                if asked and camera.usb == "storage":
+                    camera.restart()  # the owner's plug-in: a new start, MTP chosen on the USB screen
+                    camera.usb, camera.down = "mtp", 0
+                return camera.open(mode)
 
-            storage = lutcheck.RequestStorage(requests / "in", requests / "out", "tools/lut_camera_shell.py", "buildtest", helper)
+            storage = lutcheck.ReplugStorage(
+                connect, lambda link: camrecipes.Cam(link, lambda _: None, clock.wait, clock), asked.append, clock.wait, clock
+            )
             got, _ = self.check(card, camera, Path(tmp) / "backup", storage)
             self.assertEqual(card.files(), before)
         self.assertEqual(len(got), lutcheck.JPEGS)
-        self.assertEqual(seen, ["tools/lut_camera_shell.py to-mtp", "tools/lut_camera_shell.py finish --reload 0:0"])
-        self.assertEqual(camera.usb, "storage")
-
-    def test_the_root_tool_runs_its_own_set_up_and_says_why_it_stops(self) -> None:
-        # the default path loads the allow-list and opens Storage; with no camera it stops with exit 1 and a reason
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err), mock.patch.object(
-            lutcheck.camlink, "connect", side_effect=lutcheck.UnavailableError("no camera 07b4:012e on USB")
-        ):
-            self.assertEqual(SHELL_TOOL.main(["finish", "0:0"]), 1)
-        self.assertIn("no camera 07b4:012e", err.getvalue())
+        self.assertEqual(len(asked), 2)  # two plug-ins in MTP
+        self.assertEqual(camera.usb, "mtp")  # on macOS the check ends in MTP
+        self.assertEqual(camera.settings[82], settings[82])  # USB Mode written back over MTP
+        self.assertEqual(camera.settings[449], [0, 0])
 
     def test_the_command_wires_the_run_on_each_platform_and_scores_its_jpegs(self) -> None:
         from epm2mod import cli
@@ -543,13 +527,13 @@ class CameraCheck(unittest.TestCase):
             return list(self.jpegs)
 
         inputs = (None, None, MODEL, TABLES)
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory():
             for platform in ("linux", "darwin"):
                 out, err = io.StringIO(), io.StringIO()
                 with mock.patch.object(lutcheck, "run", run), mock.patch.object(cli, "_lut_inputs", return_value=inputs), \
                         mock.patch.object(cli.sys, "platform", platform), mock.patch.object(lutcheck, "test_slots", return_value=self.slots), \
                         contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):  # fmt: skip
-                    status = cli.main(["--project", str(ROOT), "lut", "camera-check", "--json", "--requests", tmp])
+                    status = cli.main(["--project", str(ROOT), "lut", "camera-check", "--json"])
                 self.assertEqual(status, 0, err.getvalue())
                 self.assertTrue(json.loads(out.getvalue())["passed"])
                 kept = err.getvalue().split("the JPEGs are in ")[1].split(":")[0]
@@ -558,7 +542,7 @@ class CameraCheck(unittest.TestCase):
                     contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):  # fmt: skip
                 self.assertEqual(cli.main(["--project", str(ROOT), "lut", "camera-check", "--score", kept]), 0, err.getvalue())
             shutil.rmtree(kept)
-        self.assertEqual(seen, [("UdisksCard", "DirectStorage"), ("DiskutilCard", "RequestStorage")])
+        self.assertEqual(seen, [("UdisksCard", "DirectStorage"), ("DiskutilCard", "ReplugStorage")])
 
     def test_a_run_that_stops_still_writes_its_log_lines(self) -> None:
         # lut-check over the cable runs 1 and 2 (2026-12-14) stopped with exit 6 and wrote no --log line

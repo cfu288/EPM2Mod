@@ -81,7 +81,7 @@ epm2mod cards
 Write EPM2Mod to the SD card, and the look pack if --film or --olympus-filters is given.
 
 ```
-epm2mod install [-h] --card DIR [--film ARTn=FILM | --olympus-filters] [--build BUILD] [--allow-untested] [--disable-ibis] [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
+epm2mod install [-h] (--card DIR | --camera) [--film ARTn=FILM | --olympus-filters] [--build BUILD] [--allow-untested] [--image FILE] [--sha256 HEX] [--disable-ibis] [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
 ```
 
 - Output: the firmware on the card, the look pack if one is asked for, and what each of the 12 ART slots will hold; then the camera steps.
@@ -90,10 +90,13 @@ epm2mod install [-h] --card DIR [--film ARTn=FILM | --olympus-filters] [--build 
 | Argument | What | Default |
 |---|---|---|
 | `--card DIR` | the top folder of the SD card |  |
+| `--camera` | write the files through the camera, connected in USB mode MTP (EPM2Mod 2027.02.26 or later), in place of --card |  |
 | `--film ARTn=FILM` | a film simulation for an ART slot: ART1 (Pop Art) to ART12 (Watercolor), names from 'epm2mod films'. Give it once per slot. ARTn=olympus keeps the slot's Olympus art filter, and so does a slot that is not named |  |
 | `--olympus-filters` | put the Olympus art filter back in each of the 12 ART slots |  |
 | `--build BUILD` | the name of another build; default: the pinned build |  |
 | `--allow-untested` | allow a build that has no passed camera test |  |
+| `--image FILE` | write this firmware file of the build, made with 'epm2mod build make' on another computer, instead of making it here; needs --sha256 |  |
+| `--sha256 HEX` | the sha256 that the --image file must have, as 'epm2mod build make' printed it |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
 | `--cache DIR` | the folder that caches stock Olympus firmware; default: the project's cache folder |  |
 | `--stock FILE` | use this copy of stock Olympus firmware (verified by sha256); download nothing |  |
@@ -144,6 +147,7 @@ Examples:
 epm2mod install --card /path/to/card
 epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=velvia
 epm2mod install --card /path/to/card --olympus-filters
+epm2mod install --card /path/to/card --build NAME --image NAME.BIN --sha256 HEX
 ```
 
 ### epm2mod films
@@ -881,7 +885,7 @@ epm2mod lut tune --luts /path/to/luts --jobs 24
 Develop the test RAW on the camera with the fitted test LUTs over the USB cable, with no hands, and score the JPEGs.
 
 ```
-epm2mod lut camera-check [-h] [--requests DIR] [--device DEV] [--log FILE] [--walk] [--score DIR] [--json]
+epm2mod lut camera-check [-h] [--device DEV] [--log FILE] [--walk] [--score DIR] [--json]
 ```
 
 - Output: each ART slot's color groups: camera against model and against the LUT; the camera-log lines.
@@ -889,7 +893,6 @@ epm2mod lut camera-check [-h] [--requests DIR] [--device DEV] [--log FILE] [--wa
 
 | Argument | What | Default |
 |---|---|---|
-| `--requests DIR` | on macOS: the cable helper's folder, with in and out; default: ~/usb-live | ~/usb-live |
 | `--device DEV` | on Linux: the camera card's partition, for example /dev/sdb1; default: the FAT partition of the OLYMPUS disk |  |
 | `--log FILE` | add the camera-log lines (Tested: PATH SHA256 PASS\|FAIL commit) to FILE |  |
 | `--walk` | the dry walk: every screen of the development, with no development and no setting changed, the GUI state and cursors logged after each key |  |
@@ -914,7 +917,7 @@ epm2mod lut camera-check [-h] [--requests DIR] [--device DEV] [--log FILE] [--wa
 - `passed`: true if no group of any slot is over its limit
 
 - Exit 1: a color group of a slot is over its limit.
-- Exit 6: no camera in Storage mode, no cable helper on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come.
+- Exit 6: no camera in Storage mode, no plug-in in MTP on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come.
 
 Examples:
 
@@ -1043,7 +1046,7 @@ epm2mod camera run --help
 
 ### epm2mod camera run
 
-Run a script of allowlisted shell lines on the camera over USB (camera in USB mode Storage).
+Run a script of allowlisted shell lines on the camera over USB (MTP, or Storage where this computer has the shell there).
 
 ```
 epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] SCRIPT
@@ -1060,15 +1063,14 @@ epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] SCRIPT
 | `--dry-run` | check the script and print the lines it would send; send nothing |  |
 
 - Exit 1: an expect, save or until step failed.
-- Exit 6: no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a line that the shell answered with an error (its text is in the transcript).
+- Exit 6: no camera in USB mode MTP (or Storage), no agent on macOS, a USB error, or a line that the shell answered with an error (its text is in the transcript).
 - Exit 7: the script has a bad step, or the guard refuses one of its lines: nothing is sent; a line with a {NAME} value can still be refused during the run, after the lines before it were sent.
 
 Examples:
 
 ```sh
 epm2mod camera run SCRIPT --dry-run
-uv sync --extra usb
-sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera run SCRIPT
+epm2mod camera run SCRIPT
 ```
 
 ### epm2mod camera snapshot
@@ -1087,15 +1089,14 @@ epm2mod camera snapshot [-h] [--dry-run] OUT
 | `OUT` | the JSON file to write |  |
 | `--dry-run` | print the lines it would send; send and write nothing |  |
 
-- Exit 6: no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a settings table that ends before @E.
+- Exit 6: no camera in USB mode MTP (or Storage), no agent on macOS, a USB error, or a settings table that ends before @E.
 - Exit 7: the guard refuses one of the lines (with --dry-run too).
 
 Examples:
 
 ```sh
 epm2mod camera snapshot BEFORE --dry-run
-uv sync --extra usb
-sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot BEFORE
+epm2mod camera snapshot BEFORE
 ```
 
 ### epm2mod camera diff
@@ -1221,13 +1222,44 @@ epm2mod camera usb-switch [-h] {storage,mtp}
 |---|---|---|
 | `mode` | storage: the card as a disk; mtp: MTP, which macOS reaches without admin rights |  |
 
-- Exit 6: no camera in either mode, a firmware without usb-tools, the save failed, the camera did not come back in the new mode within 20 s, or (storage) this computer has no shell in USB mode Storage.
+- Exit 6: no camera in either mode, a firmware without usb-tools, the save failed, or the camera did not come back in the new mode within 20 s (on macOS, from Storage to MTP: 30 minutes for the plug-in).
 
 Examples:
 
 ```sh
 epm2mod camera usb-switch mtp
 epm2mod camera usb-switch storage
+```
+
+### epm2mod camera flash
+
+Write a build's firmware into the camera after its start-up checks, then read its label to prove it: over USB mode MTP when the running build has the update operations there, else by its card in USB mode Storage and a card update that the owner starts on the camera. No admin rights. Over MTP it holds the screen lock, so no other program switches the camera's backlight off, switches the backlight on, and writes only after you answer y on the terminal that you can see the camera's screen lit.
+
+```
+epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--mac USER@HOST:DIR] [--image-on-stdin LABEL] [--confirm-only] [BUILD]
+```
+
+- Output: a line per step on stderr; the camera log gets a row before and after.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `BUILD` | the build whose image 'epm2mod build make' wrote |  |
+| `--olympus-firmware` | write Olympus's firmware instead of a build |  |
+| `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
+| `--mac USER@HOST:DIR` | run the start-up checks here, then send only the image over ssh to the computer the camera is on, where DIR is a checkout, and write it there |  |
+| `--image-on-stdin LABEL` | the camera's side of --mac: read the image on stdin, which the sending command checked, and prove the write by LABEL (none for Olympus's firmware) |  |
+| `--confirm-only` | a test of the screen question: ask it on the camera's side and exit, 0 for y and 5 otherwise; opens no camera link and writes nothing |  |
+
+- Exit 3: no such build, or its image is not made yet.
+- Exit 5: a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu comparison), the camera runs an unknown build or one without the USB operations, the battery is under 80 %, another program held the screen lock, the backlight did not switch on, or the answer to the screen question was not y (nothing was sent).
+- Exit 6: no camera in USB mode MTP, the camera refused a step before the write, the card did not mount, the camera did not come back, or it came back with another label.
+
+Examples:
+
+```sh
+epm2mod camera flash webcam-7-pin-hole-wb --disable-ibis
+epm2mod camera flash --olympus-firmware
 ```
 
 ### epm2mod camera battery
@@ -1425,7 +1457,7 @@ epm2mod script check SOURCE --disable-ibis
 Check a script source and write it with its build checksum into a card folder.
 
 ```
-epm2mod script stage [-h] [--looks FILE] [--build NAME] [--disable-ibis] SOURCE CARD
+epm2mod script stage [-h] [--camera] [--looks FILE] [--build NAME] [--disable-ibis] SOURCE [CARD]
 ```
 
 - Output: as check, then a line with the sha256 of each staged file.
@@ -1435,6 +1467,7 @@ epm2mod script stage [-h] [--looks FILE] [--build NAME] [--disable-ibis] SOURCE 
 |---|---|---|
 | `SOURCE` | the source of the test |  |
 | `CARD` | the card folder to write |  |
+| `--camera` | write the script through the camera, connected in USB mode MTP (EPM2Mod 2027.02.26 or later), in place of CARD |  |
 | `--looks FILE` | a look pack (EPM2LOOK.BIN) on the emulator's card for a script that uses its film simulations |  |
 | `--build NAME` | the build the script is for; default: the pinned build |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |

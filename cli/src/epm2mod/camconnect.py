@@ -123,3 +123,30 @@ def wait_usb(
                 f"the camera was not on USB as {want} within {timeout:.0f} s: it is {now}"
             )
         wait(USB_POLL)
+
+
+def open_when_ready(
+    opener: Callable[[str], PtpTransport | None],
+    mode: str,
+    timeout: float,
+    wait: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> PtpTransport:
+    """Open the camera in ``mode`` with ``opener``, again every ``USB_POLL`` s for ``timeout`` s: after a restart the
+    camera shows on the bus before it opens a session.
+
+    Raises:
+        UnavailableError: it did not open in time (the last reason), or ``opener`` has no shell in that mode.
+    """
+    start = clock()
+    while True:
+        try:
+            link = opener(mode)
+        except UnavailableError:
+            if clock() - start >= timeout:
+                raise
+            wait(USB_POLL)
+            continue
+        if link is None:
+            raise UnavailableError(f"no shell in USB mode {mode} on this computer")
+        return link

@@ -1,6 +1,6 @@
 // menubar-check: the menu bar app's webcam (menubar/Webcam.swift) with no camera, against fake-launch.sh and
-// fake-server.py (experiments/2026-12-16-menubar/DESIGN.md, checks M1 to M5), and its screen watch
-// (menubar/Screen.swift, checks S1 and S2) against a fake camera agent.
+// fake-server.py (experiments/2026-12-16-menubar/DESIGN.md, checks M1 to M5). The camera switches its own screen over
+// USB (usb-screen, webcam-10), so the app has no screen watch.
 //   menubar-check FAKE_LAUNCH [STREAM_PORT]   with STREAM_PORT, also the preview against fake-stream.py on that port;
 //   exit 0: every check passed; 1: one failed (each failure is printed)
 // It listens on 127.0.0.1:8484 (MENUBAR_CHECK_PORT: another port), so nothing else may use it while it runs.
@@ -62,8 +62,11 @@ let stopped = menuItems(MenuState(status: "Stopped", hint: "Select EPM2Mod E-PM2
 check(
     titles(stopped) == [
         "Stopped", "Select EPM2Mod E-PM2 in a video app to start", "-", "Start", "-", "Picture Size", "Mirror",
-        "Start at Login", "Copy Stream Address", "-", "Open EPM2Mod…", "Quit",
+        "Start at Login", "Copy Stream Address", "Turn Camera Screen On", "-", "Open EPM2Mod…", "Quit",
     ], "menu: the rows in order (\(titles(stopped)))")
+check(stopped.first { $0.id == "screen" }?.enabled == true
+    && menuItems(MenuState(status: noCamera), width: 1280, mirror: false, login: true).first { $0.id == "screen" }?.enabled == false,
+    "menu: Turn Camera Screen On works with the camera on the cable, and is grayed out without it")
 check(stopped.first { $0.id == "mirror" }?.checked == false && stopped.first { $0.id == "login" }?.checked == true,
     "menu: Mirror off and Start at Login on show as such")
 check(stopped.first { $0.id == "size" }?.children.filter(\.checked).map(\.id) == ["size:1280"]
@@ -118,6 +121,51 @@ check(!Doorbell.fromExtension(ext.replacingOccurrences(of: "Host: 127.0.0.1", wi
 check(!Doorbell.fromExtension(ext.replacingOccurrences(of: "GET", with: "OPTIONS")), "M2: a preflight does not")
 
 // the server's address from start.log
+/// A camera agent on a Unix socket that answers as `ptp_helper serve` does: its hello, then 0x2001 to each request;
+/// it records each request's operation code.
+final class WakeAgent {
+    private(set) var ops: [UInt16] = []
+    private let lock = NSLock()
+
+    init(path: String) {
+        unlink(path)
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        withUnsafeMutableBytes(of: &address.sun_path) { raw in
+            path.utf8CString.withUnsafeBytes { raw.copyBytes(from: $0.prefix(raw.count - 1)) }
+        }
+        _ = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        listen(fd, 4)
+        Thread {
+            while true {
+                let c = accept(fd, nil, nil)
+                guard c >= 0 else { return }
+                Self.answer(c)
+                var head = [UInt8](repeating: 0, count: 4)
+                while recv(c, &head, 4, MSG_WAITALL) == 4 {
+                    let length = Int(head[0]) | Int(head[1]) << 8 | Int(head[2]) << 16 | Int(head[3]) << 24
+                    var body = [UInt8](repeating: 0, count: length)
+                    guard length >= 4, recv(c, &body, length, MSG_WAITALL) == length else { break }
+                    self.lock.lock()
+                    self.ops.append(UInt16(body[0]) | UInt16(body[1]) << 8)
+                    self.lock.unlock()
+                    Self.answer(c)
+                }
+                close(c)
+            }
+        }.start()
+    }
+
+    /// One frame: length 4, code 0x2001, no parameters, no data.
+    private static func answer(_ c: Int32) {
+        let frame: [UInt8] = [4, 0, 0, 0, 0x01, 0x20, 0, 0]
+        _ = send(c, frame, frame.count, 0)
+    }
+}
+
 let folder = FileManager.default.temporaryDirectory.appendingPathComponent("menubar-check-\(getpid())")
 try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 let pidFile = folder.appendingPathComponent("server.pid")
@@ -176,14 +224,12 @@ check(webcam.launches == 1, "M2: two requests at once start one server (\(webcam
 check(record("launches") == "--background --width 1280\n", "M2: launch.sh --background --width 1280 (\(record("launches").trimmingCharacters(in: .newlines)))")
 check(!webcam.listening && record("calls").contains("stream port: bound"), "M5: it freed the stream port for the server")
 check(spin(5) { record("calls").contains("POST size 1280 token=true menubar=true") }, "M3: a server at another size gets the menu's size")
-check(spin(3) { webcam.cameraFree }, "S3: a running server with no session and no camera user: the screen watch may run")
 // the menu is open when the picture starts going out: the preview starts then (MenuBar's webcam.changed)
 let opened = CommandLine.arguments.count > 2 ? Preview(port: UInt16(CommandLine.arguments[2])!) { _ in } : nil
 webcam.changed = { opened?.follow(live: webcam.menu.live, menuOpen: true) }
 webcam.start()
 check(spin(5) { record("calls").contains("POST start 1280 token=true menubar=true") }, "M3: Start sends start at the menu's size")
 check(spin(5) { webcam.menu.status == "Live" && webcam.menu.live }, "M1: the menu shows Live")
-check(!webcam.cameraFree, "S3: a session runs: the screen watch hands the camera over")
 if let opened {
     check(spin(3) { opened.frames > 0 }, "preview: it starts when the picture goes out while the menu is open (\(opened.frames) frames)")
 }
@@ -191,16 +237,23 @@ webcam.width = 640
 webcam.mirror = true
 check(spin(3) { record("calls").contains("POST mirror on=true token=true menubar=true") }, "mirror: turned on during a session, it reaches the server at once")
 check(!record("calls").contains("POST size 640"), "M3: no size change while a session runs")
+webcam.screenOn()
+check(spin(3) { record("calls").contains("POST screen token=true menubar=true") },
+    "screen: during a session, Turn Camera Screen On goes to the server, which holds the camera")
 webcam.stop()
 check(spin(5) { record("calls").contains("POST stop  token=true menubar=true") || record("calls").contains("POST stop token=true menubar=true") }, "M3: Stop sends stop")
 check(spin(10) { !running() && webcam.listening }, "M5: when the server ends, it listens again")
-check(webcam.cameraFree, "S3: no server: the screen watch may run")
 if let opened { check(!opened.reading, "preview: it stops when the picture stops") }
 for _ in 0..<4 {
     knock("EPM2Mod camera extension")
     spin(1)
 }
 check(webcam.launches == 1, "M4: after a Stop, a video app that stays open does not start it again")
+
+// screen: with no server, Turn Camera Screen On sends MTP operation 0x948C through the camera agent's socket
+let agentOps = WakeAgent(path: folder.appendingPathComponent("ptp-agent.sock").path)
+webcam.screenOn()
+check(spin(3) { agentOps.ops == [0x948C] }, "screen: with no server, the app sends 0x948C to the camera agent (\(agentOps.ops))")
 spin(Webcam.holdGap + 1.5)
 knock("EPM2Mod camera extension")
 check(spin(5) { webcam.launches == 2 }, "M4: after a pause in its requests, a video app starts it again")
@@ -266,235 +319,6 @@ check(broken.held, "F10: retries from the same video call stay on hold")
 broken.start()
 check(broken.launches == 2, "F10: a fresh Start retries the launch")
 
-// S1: the screen watch's rule, each cell of the table in Screen.swift
-do {
-    var w = ScreenWatch()
-    check(w.read(0, usbScreen: true) == nil && w.level == 0 && !w.dark, "S1: not watching, USB screen, reading 0: nothing sent")
-    w = ScreenWatch()
-    check(w.read(1, usbScreen: true) == .dark && w.dark, "S1: not watching, USB screen, reading 1: off")
-    w = ScreenWatch()
-    _ = w.read(0, usbScreen: true)
-    check(w.read(0, usbScreen: true) == nil, "S1: lit, USB screen, reading 0: nothing")
-    check(w.read(1, usbScreen: true) == .dark && w.dark, "S1: lit, USB screen, 0 → 1 (the timer): off")
-    check(w.read(1, usbScreen: true) == nil && w.dark, "S1: dark, USB screen, reading 1: nothing")
-    check(w.read(0, usbScreen: true) == nil && w.dark, "S1: dark, USB screen, a key (1 → 0): nothing, the screen stays dark")
-    w.settled(0)
-    check(w.read(0, usbScreen: true) == nil && w.dark, "S1: dark, USB screen, a key that only arms the timer: nothing")
-    check(w.read(1, usbScreen: true) == .dark, "S1: dark, USB screen, 0 → 1 again: off again")
-    var v = w
-    check(v.read(0, usbScreen: false) == .light && !v.dark, "S1: dark, then live view: on")
-    check(v.read(1, usbScreen: false) == nil && !v.dark, "S1: live view, the stock dim: nothing (the camera wakes it)")
-    var f = ScreenWatch()
-    check(f.read(1, usbScreen: false) == nil && !f.dark, "S1: not watching, live view, reading 1: nothing")
-    var u = w
-    check(u.stop(handOver: false) == nil && u == ScreenWatch(), "S1: dark, unplug: stop, nothing sent")
-    var s = w
-    check(s.stop(handOver: true) == .light && s == ScreenWatch(), "S1: dark, a server starts or the app quits: on")
-    var l = ScreenWatch()
-    _ = l.read(0, usbScreen: true)
-    check(l.stop(handOver: true) == nil, "S1: lit, a server starts or the app quits: nothing sent")
-    var idle = ScreenWatch()
-    check(idle.stop(handOver: true) == nil, "S1: not watching, any stop: nothing sent")
-}
-
-/// A camera agent on a Unix socket that answers as ptp_helper serve does, for a camera in MTP with the usb-lcd firmware:
-/// peek (the level word and the GUI state), live 3 and 0x200, the shell line and its read-back. Its camera does what
-/// the Debug Log showed on 2026-12-19: live 3 stops the timer and sets the level to 0 (usb-lcd action 4); a key
-/// while the timer is stopped only arms it again; a key while it runs and the screen is dimmed sets the level to 0.
-final class FakeAgent {
-    let path = "/tmp/epm2-screen-check-\(getpid()).sock"
-    private let lock = NSLock()
-    private var _level = 0, _mode = 1, _backlight = 1, _live = false
-    private var _lines: [String] = []
-    /// The GUI state: 0x6005 the USB screen, 0x5100 live view.
-    var gui: UInt32 = 0x6005
-    var failShell = false
-    private func locked<T>(_ body: () -> T) -> T {
-        lock.lock()
-        defer { lock.unlock() }
-        return body()
-    }
-    var level: Int { get { locked { _level } } set { locked { _level = newValue } } }
-    var mode: Int { locked { _mode } }
-    /// The owner presses a key on the camera.
-    func key() {
-        locked {
-            if _mode == 1 { _level = 0 } else { _mode = 1 }
-        }
-    }
-    var backlight: Int { locked { _backlight } }
-    var live: Bool { locked { _live } }
-    var lines: [String] { locked { _lines } }
-
-    init() {
-        unlink(path)
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        var address = sockaddr_un()
-        address.sun_family = sa_family_t(AF_UNIX)
-        withUnsafeMutableBytes(of: &address.sun_path) { raw in
-            path.utf8CString.withUnsafeBytes { raw.copyBytes(from: $0.prefix(raw.count - 1)) }
-        }
-        _ = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
-        }
-        Darwin.listen(fd, 1)
-        Thread { [self] in
-            while true {
-                let client = accept(fd, nil, nil)
-                if client >= 0 { serve(client) }
-            }
-        }.start()
-    }
-
-    private func serve(_ fd: Int32) {
-        defer { close(fd) }
-        write(fd, 0x2001, [], Data("{}".utf8))
-        while let (code, params, data) = read(fd) {
-            lock.lock()
-            var answer: (UInt16, [UInt32], Data) = (0x2001, [], Data())
-            switch code {
-            case 0x9484:
-                let word = params.first == Screen.guiWord ? gui : UInt32(_level)
-                answer.2 = withUnsafeBytes(of: word.littleEndian) { Data($0) }
-            case 0x9487:
-                _live = params.first == 3
-                if _live {
-                    _mode = 0
-                    _level = 0
-                }
-            case 0x902B:
-                let line = String(decoding: data, as: UTF8.self)
-                _lines.append(line)
-                if !_live || failShell {
-                    answer.1 = [1]
-                } else {
-                    answer.1 = [0]
-                    if line.hasPrefix("sdk api A11 ") { _backlight = Int(line.suffix(1)) ?? -1 }
-                }
-            case 0x902A: answer.2 = Data("CameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS\n\0".utf8)
-            default: answer.0 = 0x2005
-            }
-            lock.unlock()
-            write(fd, answer.0, answer.1, answer.2)
-        }
-    }
-
-    private func read(_ fd: Int32) -> (UInt16, [UInt32], Data)? {
-        func exactly(_ n: Int) -> Data? {
-            var out = Data(count: n), have = 0
-            while have < n {
-                let got = out.withUnsafeMutableBytes { recv(fd, $0.baseAddress! + have, n - have, 0) }
-                if got <= 0 { return nil }
-                have += got
-            }
-            return out
-        }
-        guard let head = exactly(4) else { return nil }
-        let length = Int(head.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) })
-        guard let body = exactly(length) else { return nil }
-        let code = body.withUnsafeBytes { $0.loadUnaligned(as: UInt16.self) }
-        let count = Int(body.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 2, as: UInt16.self) })
-        let params = (0..<count).map { i in body.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4 + 4 * i, as: UInt32.self) } }
-        return (code, params, body.subdata(in: (4 + 4 * count)..<length))
-    }
-
-    private func write(_ fd: Int32, _ code: UInt16, _ params: [UInt32], _ data: Data) {
-        var out = Data()
-        out.append(contentsOf: withUnsafeBytes(of: UInt32(4 + 4 * params.count + data.count)) { Array($0) })
-        out.append(contentsOf: withUnsafeBytes(of: code) { Array($0) })
-        out.append(contentsOf: withUnsafeBytes(of: UInt16(params.count)) { Array($0) })
-        for p in params { out.append(contentsOf: withUnsafeBytes(of: p) { Array($0) }) }
-        out.append(data)
-        _ = out.withUnsafeBytes { send(fd, $0.baseAddress, $0.count, 0) }
-    }
-}
-
-// S2: the screen watch against a fake camera agent, each event of the table through Screen's own connection code
-do {
-    let agent = FakeAgent()
-    var said: [String] = []
-    var screen = Screen(socket: agent.path, every: 0) { said.append($0) }
-    func poll(camera: Bool = true, free: Bool = true) {
-        screen.tick(camera: camera, free: free)
-        screen.drain()
-    }
-    poll()
-    check(agent.lines.isEmpty && agent.backlight == 1, "S2: plug-in at the USB screen, level 0: nothing sent")
-    agent.level = 1
-    poll()
-    check(agent.lines == ["sdk api A11 0"] && agent.backlight == 0 && !agent.live,
-        "S2: the timer dims (0 → 1): backlight off, inside live 3 ... live 0x200 (\(agent.lines))")
-    check(agent.mode == 0 && agent.level == 0, "S2: the off's own session stopped the timer, as on the camera")
-    poll()
-    check(agent.lines.count == 1, "S2: after the off: nothing more sent")
-    agent.key()
-    poll()
-    check(agent.backlight == 0 && agent.lines.count == 1 && agent.mode == 1,
-        "S2: a key at the USB screen (0x6005): it arms the timer, the screen stays dark, nothing sent")
-    agent.level = 1
-    poll()
-    check(agent.backlight == 0 && agent.lines.count == 2, "S2: the timer dims again: backlight off again")
-    agent.key()
-    agent.key()
-    poll()
-    check(agent.backlight == 0 && agent.lines.count == 2, "S2: keys at the USB screen never light it")
-    agent.level = 1
-    poll()
-    check(agent.backlight == 0 && agent.lines.count == 3, "S2: dimmed once more: off")
-    poll(camera: false)
-    check(agent.lines.count == 3, "S2: unplug while dark: nothing sent")
-    agent.level = 1
-    poll()
-    check(agent.backlight == 0 && agent.lines.count == 4, "S2: plug in again, dimmed: backlight off")
-    poll(free: false)
-    check(agent.backlight == 1 && agent.lines.count == 5, "S2: a server starts while dark: backlight on first")
-    poll(free: false)
-    check(agent.lines.count == 5, "S2: while the server runs: nothing sent")
-    agent.level = 1
-    poll()
-    check(agent.backlight == 0 && agent.lines.count == 6, "S2: the server ended at the USB screen, dimmed: backlight off")
-    screen.quit()
-    check(agent.backlight == 1 && agent.lines.count == 7, "S2: the app quits while dark: backlight on")
-    check(said.contains { $0.contains("backlight off, level 0 after") }, "S2: a log line per command (\(said.first ?? ""))")
-
-    // live view (0x5100, after a session): the camera's own timer and wake, nothing sent
-    screen = Screen(socket: agent.path, every: 0) { said.append($0) }
-    agent.gui = 0x5100
-    agent.level = 1
-    poll()
-    check(agent.lines.count == 7 && agent.backlight == 1, "S2: live view, dimmed: nothing sent, the camera's key wakes it")
-    agent.gui = 0x6005
-    agent.level = 0
-    poll()
-    agent.level = 1
-    poll()
-    check(agent.backlight == 0 && agent.lines.count == 8, "S2: at the USB screen, dimmed: off")
-    agent.gui = 0x5100
-    poll()
-    check(agent.backlight == 1 && agent.lines.count == 9, "S2: dark, then live view: on")
-    agent.gui = 0x6005
-
-    // a command the camera refuses: forgotten, the next reading tries again
-    screen = Screen(socket: agent.path, every: 0) { said.append($0) }
-    agent.level = 1
-    agent.failShell = true
-    poll()
-    check(agent.backlight == 1 && said.last?.hasSuffix("not sent") == true,
-        "S2: a refused line is logged (\(said.last ?? ""))")
-    agent.failShell = false
-    agent.level = 1
-    poll()
-    check(agent.backlight == 0, "S2: the next reading sends it again")
-
-    // no agent: nothing happens
-    let none = Screen(socket: "/tmp/epm2-no-agent-\(getpid()).sock", every: 0) { said.append($0) }
-    let before = said.count
-    none.tick(camera: true, free: true)
-    none.drain()
-    none.quit()
-    check(said.count == before, "S2: no agent: no line, no wait")
-    unlink(agent.path)
-}
 
 try? FileManager.default.removeItem(at: folder)
 print(failures == 0 ? "every check passed" : "\(failures) check(s) failed")

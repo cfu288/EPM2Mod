@@ -641,3 +641,32 @@ def test_evidence_collision_preserves_both_copies(tmp_path: Path) -> None:
     copy = envs.evidence_path(tmp_path, old.name)
     assert envs.keep_and_delete(link, handle, 3, copy) == 0x2001
     assert old.read_bytes() == b"old" and copy.read_bytes() == b"new"
+
+
+def test_the_look_pack_goes_on_the_card_over_mtp() -> None:
+    """release-2's LOOK needs the release look pack on the card, and stress-2's MISSING needs it off: over MTP the
+    suite writes it, or reads it, removes it and after the run writes it back byte-exact (webcam-9's card write and
+    remove), with no Storage step. A firmware without them says so and changes nothing."""
+    card_files: dict[str, bytes] = {}
+    card = ["P1010001.JPG"]
+    pack = {"EPM2LOOK.BIN": b"EPLK pack"}
+
+    def remove(file: str) -> bool:
+        card_files.pop(file, None)
+        return True
+
+    io = (card_files.__setitem__, pack, card_files.__getitem__, remove)
+    lines, restore = envs.prepare_card("release-2", card, True, io[0], io[1], io[2], io[3])
+    assert card_files == pack and "EPM2LOOK.BIN" in card and restore == {}
+    assert lines == ["EPM2LOOK.BIN: written over MTP (9 bytes)"]
+    assert envs.prepare_card("release-2", card, True, *io) == ([], {})  # already there
+    card_files["EPM2LOOK.BIN"] = b"EPLK the owner's own pack"
+    lines, restore = envs.prepare_card("stress-2", card, True, *io)
+    assert "EPM2LOOK.BIN" not in card and card_files == {} and "removed" in lines[0]
+    back, exact = envs.restore_card(restore, card_files.__setitem__, card_files.__getitem__)
+    assert exact and card_files == {"EPM2LOOK.BIN": b"EPLK the owner's own pack"} and "byte-exact" in back[0]
+    _, exact = envs.restore_card(restore, lambda f, d: card_files.__setitem__(f, d[:-1]), card_files.__getitem__)
+    assert not exact
+    untouched = dict(card_files)
+    lines, restore = envs.prepare_card("stress-2", ["EPM2LOOK.BIN"], False, *io)
+    assert card_files == untouched and restore == {} and "writes no card file" in lines[0]
