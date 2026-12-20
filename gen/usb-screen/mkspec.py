@@ -1,16 +1,16 @@
-"""Write data/specs/usb-screen-2.json, its log dictionary and the build webcam-11 with it, and webcam-10 again with its
-data/specs/usb-screen.json as it was flashed: the camera switches its backlight off and on by itself over USB in MTP
+"""Write data/specs/usb-screen-3.json, its log dictionary and the build webcam-12 with it, and webcam-10 and webcam-11
+again with the specs they were flashed with (usb-screen, usb-screen-2): the camera switches its backlight off and on by itself over USB in MTP
 (scrn.s), so no computer has to send `sdk api A11`.
 
     uv run python gen/usb-screen/mkspec.py WORKDIR
     WORKDIR  scratch folder for the assembler files (outside the repository)
 
 The base is webcam-10 without data/specs/usb-screen.json (gen/usb-flash-screen/mkspec.py writes it first). The changes:
-- usb-lcd's L_GUI ends with `jmp R_GUI`; it becomes `jmp S_GUI`, which in MTP starts task USRTEST_C once and then
+- usb-lcd's L_GUI ends with `jmp R_GUI`; it becomes `jmp S_GUI`, which in MTP starts task USRTEST_D once and then
   jumps to R_GUI. L_GUI runs at every GUI state change and key event (task CA_MAIN, segment 3).
-- task USRTEST_C (id 0x92, priority 11, stack 0x800; dormant in stock: its entry is the stock test task "Hello World"
-  0x7E501E1D) gets SCRN as its entry: the kernel copies the CPU0 task table into its control blocks at start-up, and
-  S_GUI writes the copy 0x60758AFC at run time, before it starts the task, only while it holds the stock entry. So no
+- task USRTEST_D (id 0x93, priority 11, stack 0x800; its stock entry 0x7E501E63 prints a line every 3 s; the camera
+  never starts it) gets SCRN as its entry: the kernel copies the CPU0 task table into its control blocks at start-up, and
+  S_GUI writes the copy 0x60758B74 at run time, before it starts the task, only while it holds the stock entry. So no
   early-loaded byte points into segment 2 (emulator/hookcheck.py).
 - the code goes into segment 2, in the bytes of the `sdk api` handlers of CustomPrint (printing, an approved group):
   S_GUI and SCRN in n11-n12, SCRN's flash and wake step and the two op handlers below in n01-n03. Their table words
@@ -45,11 +45,14 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BUILD, LABEL = "usb-screen-2", "webcam-11", "2027.02.28"
-# webcam-10 (flashed 2026-12-20) keeps data/specs/usb-screen.json as it was written at #181 d0cfa1db: its SCRN never
-# started on the camera (the stock test task still ran in USRTEST_C at the one start, camera 2026-12-20). This
-# generator writes it into webcam-10 again unchanged and makes usb-screen-2 for webcam-11.
-BASE_BUILD, FROZEN = "webcam-10", "usb-screen"
+NAME, BUILD, LABEL = "usb-screen-3", "webcam-12", "2027.03.01"
+# webcam-10 and webcam-11 (both flashed 2026-12-20) keep the specs they were flashed with (usb-screen at #181
+# d0cfa1db, usb-screen-2 at 5b5aca2f). In both, SCRN never ran on the camera: there USRTEST_C runs its stock test loop
+# from the USB connection on (its stack holds 0x7E501E1D's frames, waiting on a semaphore with no timeout), so the
+# start only queues. usb-screen-3 uses USRTEST_D, which the camera never started (its control block's word +0x34 is
+# 0 and its stack is untouched, read on webcam-11, 2026-12-20). This generator writes the two old builds again
+# unchanged and makes usb-screen-3 for webcam-12.
+BASE_BUILD, FROZEN, FROZEN_2 = "webcam-10", "usb-screen", "usb-screen-2"
 _cr = importlib.util.spec_from_file_location("card_runner_mkspec", os.path.join(ROOT, "gen", "card-runner", "mkspec.py"))
 CR = importlib.util.module_from_spec(_cr)
 _cr.loader.exec_module(CR)  # its ALIASES and transfers
@@ -61,8 +64,8 @@ FWOP = (0x7E9B9C88, 0x7E9B9E78)              # usb-flash-mtp's fwop and its op t
 FW_MODE = 0x7F09205A                         # the stock GetFirmwareUpdateMode (0x911C), fwop's first row
 SITE, OLD = 0x7F0899AA, "2c0710" "8501" "9500"   # builder B's 0x1007 registration: mov 0x1007,d0; mov 1,d1; mov 0,a1
 TABLE, STUB = 0x7EBF8180, 0x7E611AE7         # the `sdk api` table (636 x 12 B, handler at +8); stock `clr d0; retf`
-TASK, TASK_ROW, TASK_OLD = 0x92, 0x7E439CB8, 0x7E501E1D  # USRTEST_C: its entry word in the CPU0 task table
-TCB_ENTRY = 0x60758AFC                       # the kernel's copy of that word, made at start-up (lab: 0x78 B per row)
+TASK, TASK_ROW, TASK_OLD = 0x93, 0x7E439CD4, 0x7E501E63  # USRTEST_D: its entry word in the CPU0 task table
+TCB_ENTRY = 0x60758B74                       # the kernel's copy of that word, made at start-up (0x78 B per row)
 L_GUI = 0x7EE3CC98                           # usb-lcd's routine; its last instruction is `jmp R_GUI`
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
 FEATURE = "usb-lcd"
@@ -98,8 +101,8 @@ def dictionary(specs):
     assert not {e["id"] for e in EVENTS} & {e["id"] for e in d["events"]}
     events = d["events"] + [dict(copy.deepcopy(e), spec=NAME, feature=FEATURE) for e in EVENTS]
     bid = L.build_id(events)
-    d["note"] = ("The dictionary of data/builds/webcam-10.json and webcam-11.json (one build id: the screen event has the "
-                 "same fields in both): the events of data/logdict/events-%s.json (%s) and the "
+    d["note"] = ("The dictionary of data/builds/webcam-10.json, webcam-11.json and webcam-12.json (one build id: the "
+                 "screen event has the same fields in all three): the events of data/logdict/events-%s.json (%s) and the "
                  "screen event of data/specs/%s.json. Written by gen/usb-screen/mkspec.py." % (old, prev, NAME))
     d["events"] = events
     out = os.path.join(ROOT, "data", "logdict", "events-%s.json" % bid.hex())
@@ -117,7 +120,8 @@ def main():
     os.makedirs(work, exist_ok=True)
     full = json.load(open(os.path.join(ROOT, "data", "builds", BASE_BUILD + ".json")))
     desc = copy.deepcopy(full)
-    desc["specs"] = [s_ for s_ in desc["specs"] if s_ not in ("data/specs/%s.json" % n for n in (NAME, FROZEN))]
+    desc["specs"] = [s_ for s_ in desc["specs"]
+                     if s_ not in ["data/specs/%s.json" % n for n in (NAME, FROZEN, FROZEN_2)]]
     blk, _ = image(desc["specs"])
     stock, _ = image([])
     o = Ops(blk, b"")
@@ -149,7 +153,7 @@ def main():
         # no call, jump or branch from outside the run lands inside (the handlers' own branches stay inside it)
         inward = [(hex(site), hex(t)) for site, _, t in transfers if lo <= t < hi and not lo <= site < hi]
         assert not inward, inward
-    assert struct.unpack("<I", o.get(TASK_ROW, 4))[0] == TASK_OLD, "USRTEST_C's entry is not stock"
+    assert struct.unpack("<I", o.get(TASK_ROW, 4))[0] == TASK_OLD, "USRTEST_D's entry is not stock"
     lgui = json.load(open(os.path.join(ROOT, "data", "specs", "usb-lcd.json")))["ops"]
     lcode = [op for op in lgui if BASE + int(op["offset"], 16) == L_GUI][0]["new"]
     site = L_GUI + len(lcode) // 2 - 5
@@ -230,7 +234,7 @@ def main():
 
     spec(NAME, "The camera switches its backlight over USB in MTP by itself: off when the Backlit LCD time runs out (the "
          "stock timer's level word), on at a key, off while our webcam session streams, on when it ends, in other "
-         "screens and when the camera leaves MTP; usb_screen (%d) for each. Task USRTEST_C (SCRN, started by S_GUI at "
+         "screens and when the camera leaves MTP; usb_screen (%d) for each. Task USRTEST_D (SCRN, started by S_GUI at "
          "the end of usb-lcd's L_GUI) in %d B of segment 2 from 0x%08X; the build id %s of "
          "data/logdict/events-%s.json in the log's block header. Needs the specs of data/builds/%s.json (without "
          "data/specs/%s.json) before it."
@@ -241,12 +245,18 @@ def main():
     frozen_what = ("; plugged in over USB in MTP, the camera switches its screen off after the Backlit LCD time and on at "
                    "a button press, keeps it off during a webcam session and lights it when the session ends "
                    "(data/specs/%s.json)" % FROZEN)
+    frozen_2_what = ("; plugged in over USB in MTP, the camera switches its screen off after the Backlit LCD time and on "
+                     "at a button press or at the computer's wake request (0x948C), keeps it off during a webcam session "
+                     "and lights it when the session ends, and keeps it lit from the first operation of a firmware update "
+                     "over USB; the task that does it starts again at the next GUI event when the camera refused its "
+                     "start (data/specs/%s.json)" % FROZEN_2)
     new_what = ("; plugged in over USB in MTP, the camera switches its screen off after the Backlit LCD time and on at a "
                 "button press or at the computer's wake request (0x948C), keeps it off during a webcam session and lights "
-                "it when the session ends, and keeps it lit from the first operation of a firmware update over USB; the "
-                "task that does it starts again at the next GUI event when the camera refused its start "
-                "(data/specs/%s.json)" % NAME)
-    base_what = desc["what"].split(frozen_what)[0].split(new_what)[0]  # a second run alone adds neither again
+                "it when the session ends, and keeps it lit from the first operation of a firmware update over USB, in "
+                "the test task USRTEST_D, which stock firmware leaves unused (data/specs/%s.json)" % NAME)
+    base_what = desc["what"]
+    for w in (frozen_what, frozen_2_what, new_what):
+        base_what = base_what.split(w)[0]  # a second run alone adds none of them again
 
     def write(build, spec_name, what, label):
         d = copy.deepcopy(desc)
@@ -262,6 +272,7 @@ def main():
         print("wrote data/builds/%s.json, label %s" % (build, label))
 
     write(BASE_BUILD, FROZEN, frozen_what, full["label"])
+    write("webcam-11", FROZEN_2, frozen_2_what, "2027.02.28")
     write(BUILD, NAME, new_what, LABEL)
     print(", ".join("%s %d B" % (k, len(v)) for k, v in codes.items()),
           " ".join("%s %#x" % (n, syms[n]) for n in ("S_GUI", "SCRN", "STEP", "F_MODE", "W_OP", "light")))

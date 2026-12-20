@@ -2,7 +2,7 @@
 # (our code). mkspec.py defines the addresses (.equ) and the stock calls s_XXXXXXXX.
 #
 # S_GUI runs at the end of usb-lcd's L_GUI (log-menu's T_GUI, task CA_MAIN: every GUI state change and key event).
-# In MTP it writes SCRN into task USRTEST_C's entry (the kernel's control block) and starts that task once. SCRN looks twice a second at the PC state, our session (live_on), the
+# In MTP it writes SCRN into task USRTEST_D's entry (the kernel's control block) and starts that task once. SCRN looks twice a second at the PC state, our session (live_on), the
 # GUI state and the stock Backlit LCD level word:
 #   - MTP, no session, in the PC screens (0x6003-0x6005) or live view (0x5100): the level goes to 1 (the stock timer
 #     ran out) -> backlight off (action 1); it goes back to 0 (a key: the stock wake) -> backlight on (action 2);
@@ -12,7 +12,7 @@
 #   - another GUI state (a menu, the update screens) while we hold it off: backlight on (action 5);
 #   - not MTP any more (Storage, unplugged): backlight on if we held it off (action 6), and SCRN ends;
 #   - the control block's entry word is neither the stock one nor SCRN: no task (action 7, result = the word);
-#   - OlyTaSt refuses (the stock test task still runs in USRTEST_C after the start): S_GUI tries again at each GUI
+#   - OlyTaSt refuses (the task still runs): S_GUI tries again at each GUI
 #     event and records the first refusal (action 10, result = OlyTaSt's answer);
 #   - a firmware update's first operation (F_MODE, 0x911C): backlight on (action 8), and nothing switches it off
 #     until the camera leaves MTP;
@@ -46,11 +46,11 @@ S_GUI:                                          # from L_GUI's end: every regist
 1:      mov     SCRN,d0
         mov     d0,(TCB_ENTRY)
 2:      mov     TASK,d0
-        call    s_7e449541,[d2,d3],12           # OlyTaSt(USRTEST_C)
+        call    s_7e449541,[d2,d3],12           # OlyTaSt(USRTEST_D)
         cmp     0,d0
         bge     9f
-        clr     d1                              # refused: the stock test task of USRTEST_C still runs after the
-        movbu   d1,(RUN)                        # start (camera 2026-12-20); try again at the next GUI event
+        clr     d1                              # refused: the task still runs; try again at the next GUI event
+        movbu   d1,(RUN)
         movbu   (HOLD),d1                       # record the first refusal only (HOLD is SCRN's, free until it runs)
         cmp     0,d1
         bne     9f
@@ -66,7 +66,7 @@ S_GUI:                                          # from L_GUI's end: every regist
         movm    (sp),[d2,d3,other]
         jmp     R_GUI
 
-SCRN:                                           # task USRTEST_C's entry: runs while the camera is in MTP
+SCRN:                                           # task USRTEST_D's entry: runs while the camera is in MTP
         movm    [d2,d3,a2,a3],(sp)
         add     -16,sp
         mov     RUN,a3                          # the flags: RUN +0, OFF +1, LIVE +3, TICKS +4, FLASH +5, WAKE +6,

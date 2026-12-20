@@ -24,7 +24,7 @@ const fw = host.readBin(bin, 'E101');
 fs.mkdirSync(outDir, { recursive: true });
 const empty = fs.mkdtempSync(path.join(outDir, 'card-'));
 const EV_SCREEN = 3861, MODE = 0x605A5C70, LEVEL = 0x605A5C74, PC_STATE = 0x605EFE80;
-const LIVE_ON = 0xBF0EB7F4, GUI_COPY = 0xBE4FD096, BACKLIGHT = 0x7E99DBA9, TCB_ENTRY = 0x60758AFC;
+const LIVE_ON = 0xBF0EB7F4, GUI_COPY = 0xBE4FD096, BACKLIGHT = 0x7E99DBA9, TCB_ENTRY = 0x60758B74;
 const FLASH = 0xBE4FD040 + 125, WAKE = 0xBE4FD040 + 126, HOLD = 0xBE4FD040 + 127;
 
 function boot() {
@@ -46,10 +46,17 @@ function boot() {
     const a = R[D1] >>> 0;
     lab.lcd.push({ ms: t(), gui: a & 0xffff, action: (a >>> 16) & 0xff, live_on: a >>> 24, result: R[A0] >>> 0 });
   });
-  // busy: the first OlyTaSt(USRTEST_C) is refused, as on the camera (2026-12-20), where the stock test task still ran
-  // in it after the start: the id becomes one the kernel refuses (its own error path)
+  // busy: the first OlyTaSt of our task is refused: the id becomes one the kernel refuses (its own error path)
   lab.busy = 0;
-  e.hook(0x7E449541, 'OlyTaSt', () => { if ((R[D0] >>> 0) === 0x92 && lab.busy > 0) { lab.busy--; lab.refused = (lab.refused || 0) + 1; R[D0] = 0x7FF; } });
+  // camera: as on the camera (webcam-10 and -11, 2026-12-20), USRTEST_C (0x92) runs its stock test loop, so a start
+  // of it answers OK and runs nothing of ours; the lab, with no USB host, never starts that loop. The start goes to
+  // USRTEST_D's stock loop instead: OK, and no SCRN. USRTEST_D is never started on the camera.
+  lab.camera = true;
+  e.hook(0x7E449541, 'OlyTaSt', () => {
+    const id = R[D0] >>> 0;
+    if (lab.camera && id === 0x92) { lab.queued = (lab.queued || 0) + 1; R[D0] = 0x93; return; }
+    if (id === 0x93 && lab.busy > 0) { lab.busy--; lab.refused = (lab.refused || 0) + 1; R[D0] = 0x7FF; }
+  });
   e.hook(BACKLIGHT, 'backlight', () => { const from = R[MDR] >>> 0; lab.modes.push({ ms: t(), on: R[D0] | 0, ours: (from >= 0x7E9B939A && from < 0x7E9B9564) || (from >= 0x7E9B8C98 && from < 0x7E9B8E20) }); });
   lab.run = (ms) => { if (lab.stop) return; const r = e.run({ maxLabMs: ms, maxMs: 1200000 }); if (r.why !== 'labtime') lab.stop = { why: r.why, pc: (r.pc ?? 0).toString(16) }; };
   lab.key = (k) => { press(e, k); lab.run(120); release(e, k); };
@@ -141,9 +148,9 @@ ok('U1', call(other, 1, other.t0) && act(other, 5, other.t0), 'another screen (0
 
 const refused = flow('refused', 8, 4, (s, r) => {
   s.run(3000);
-}, (s) => s.e.w32(TCB_ENTRY, 0x7E501E63));    // the control block holds another entry before the plug
+}, (s) => s.e.w32(TCB_ENTRY, 0x7E501E1D));    // the control block holds another entry before the plug
 const a7 = refused.events.find((x) => x.action === 7);
-ok('R1', a7 && a7.result === 0x7E501E63 && ours(refused) === 0, `the task's entry word was not stock: usb_screen action 7 (result ${a7 ? a7.result.toString(16) : null}), no backlight call`);
+ok('R1', a7 && a7.result === 0x7E501E1D && ours(refused) === 0, `the task's entry word was not stock: usb_screen action 7 (result ${a7 ? a7.result.toString(16) : null}), no backlight call`);
 
 const fl = flow('flash-waits', 8, 4, (s, r) => {
   s.until(1, 20000); s.run(1500);              // dark after the timer

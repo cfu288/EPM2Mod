@@ -8,7 +8,7 @@
   "warn",
   "error"
  ],
- "note": "The dictionary of data/builds/webcam-10.json and webcam-11.json (one build id: the screen event has the same fields in both): the events of data/logdict/events-8eaa6e530820f2ea.json (data/specs/usb-flash-screen.json) and the screen event of data/specs/usb-screen-2.json. Written by gen/usb-screen/mkspec.py.",
+ "note": "The dictionary of data/builds/webcam-10.json, webcam-11.json and webcam-12.json (one build id: the screen event has the same fields in all three): the events of data/logdict/events-8eaa6e530820f2ea.json (data/specs/usb-flash-screen.json) and the screen event of data/specs/usb-screen-3.json. Written by gen/usb-screen/mkspec.py.",
  "tables": {
   "bank_status": "bank_status-0adbad04",
   "card_status": "card_status-e0d07863",
@@ -133,6 +133,6 @@
   "usb_card_remove-797f49b3",
   "usb_card_error-c19257a8",
   "usb_fw_screen-0faa2144",
-  "usb_screen-87573d20"
+  "usb_screen-d7d3eba3"
  ]
 }
