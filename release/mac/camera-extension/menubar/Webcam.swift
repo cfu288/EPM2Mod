@@ -421,7 +421,7 @@ final class Webcam {
     }
 
     /// Turn the camera's screen on: through the running server, which holds the camera, or else through the camera
-    /// agent. The firmware takes MTP operation 0x9124 as a wake request (Agent.swift).
+    /// agent. The firmware takes MTP operation 0x948C as a wake request (Agent.swift).
     func screenOn() {
         if case .running = server {
             post(["action": "screen"])

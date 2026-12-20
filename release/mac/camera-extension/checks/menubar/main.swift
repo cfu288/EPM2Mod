@@ -250,10 +250,10 @@ for _ in 0..<4 {
 }
 check(webcam.launches == 1, "M4: after a Stop, a video app that stays open does not start it again")
 
-// screen: with no server, Turn Camera Screen On sends MTP operation 0x9124 through the camera agent's socket
+// screen: with no server, Turn Camera Screen On sends MTP operation 0x948C through the camera agent's socket
 let agentOps = WakeAgent(path: folder.appendingPathComponent("ptp-agent.sock").path)
 webcam.screenOn()
-check(spin(3) { agentOps.ops == [0x9124] }, "screen: with no server, the app sends 0x9124 to the camera agent (\(agentOps.ops))")
+check(spin(3) { agentOps.ops == [0x948C] }, "screen: with no server, the app sends 0x948C to the camera agent (\(agentOps.ops))")
 spin(Webcam.holdGap + 1.5)
 knock("EPM2Mod camera extension")
 check(spin(5) { webcam.launches == 2 }, "M4: after a pause in its requests, a video app starts it again")

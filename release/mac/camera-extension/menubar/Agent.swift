@@ -1,5 +1,5 @@
 // Agent.swift: one request to the camera agent (cli/src/epm2mod/ptp_helper.swift, `ptp_helper serve`) while no server
-// holds the camera. The menu's Turn Camera Screen On sends MTP operation 0x9124; webcam-10's firmware takes it as a
+// holds the camera. The menu's Turn Camera Screen On sends MTP operation 0x948C; webcam-10's firmware takes it as a
 // wake request: the screen lights and the Backlit LCD timer starts again (gen/usb-screen/scrn.s). The app keeps no
 // screen state of its own.
 import Foundation
@@ -7,8 +7,8 @@ import Foundation
 /// One connection to the camera agent's socket: its hello, then PTP transactions in the helper's frames
 /// (ptp_helper.swift: u32 length of the rest, u16 code, u16 parameter count, u32 parameters, data).
 final class AgentLink {
-    /// MTP operation 0x9124 (GetLanguageCode in stock firmware): the firmware's wake request (usb-screen).
-    static let wake: UInt16 = 0x9124
+    /// MTP operation 0x948C, ours (usb-screen): the firmware's wake request.
+    static let wake: UInt16 = 0x948C
 
     private let fd: Int32
 

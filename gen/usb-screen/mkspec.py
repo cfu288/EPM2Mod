@@ -16,8 +16,9 @@ The base is webcam-10 without this spec (gen/usb-flash-screen/mkspec.py writes i
   go to a stock `clr d0; retf`.
 - fwop's row for 0x911C (usb-flash-mtp), the first operation of `epm2mod camera flash`, goes to F_MODE: it marks a
   firmware update, then runs the stock GetFirmwareUpdateMode. From then on SCRN keeps the screen on until the camera
-  leaves MTP. fwop's row for 0x9124 (GetLanguageCode, which camera flash does not send) goes to W_OP: the computer's
-  wake request (the menu bar app's Turn Camera Screen On), then the stock handler.
+  leaves MTP.
+- builder B's 7 bytes that register 0x1007 (0x7F0899AA) call REG_W, which also registers our MTP operation 0x948C,
+  W_OP: the computer's wake request (the menu bar app's Turn Camera Screen On).
 SCRN uses the stock Backlit LCD timer and its wake: usb-lcd starts the timer in MTP, the stock code sets the level word
 to 1 when it runs out and back to 0 at a key; SCRN turns the backlight off and on at those changes, keeps it off while
 our webcam session streams, and lights it when the session ends, in other screens and when the camera leaves MTP. Its
@@ -53,7 +54,7 @@ RUNS = {".text": (0x7E9B939A, 0x7E9B9564), ".scrx": (0x7E9B8C98, 0x7E9B8E20)}
 HANDLERS = {"n11": 0x7E9B939A, "n12": 0x7E9B9440, "n01": 0x7E9B8C98, "n02": 0x7E9B8CD1, "n03": 0x7E9B8D58}
 FWOP = (0x7E9B9C88, 0x7E9B9E78)              # usb-flash-mtp's fwop and its op table
 FW_MODE = 0x7F09205A                         # the stock GetFirmwareUpdateMode (0x911C), fwop's first row
-FW_LANG = 0x7F092180                         # the stock GetLanguageCode (0x9124, phase 1), which camera flash does not send
+SITE, OLD = 0x7F0899AA, "2c0710" "8501" "9500"   # builder B's 0x1007 registration: mov 0x1007,d0; mov 1,d1; mov 0,a1
 TABLE, STUB = 0x7EBF8180, 0x7E611AE7         # the `sdk api` table (636 x 12 B, handler at +8); stock `clr d0; retf`
 TASK, TASK_ROW, TASK_OLD = 0x92, 0x7E439CB8, 0x7E501E1D  # USRTEST_C: its entry word in the CPU0 task table
 TCB_ENTRY = 0x60758AFC                       # the kernel's copy of that word, made at start-up (lab: 0x78 B per row)
@@ -71,8 +72,8 @@ EVENTS = [
      "2 = on, a key woke the screen; 3 = off, our webcam session streams; 4 = on, the session ended; 5 = on, another "
      "screen (a menu, an update); 6 = on, the camera left MTP; 7 = refused: the task's entry word was not the stock one, nothing runs (result: "
      "that word); 8 = on, a firmware update started (its first operation, 0x911C): nothing switches the screen off "
-     "until the camera leaves MTP; 9 = on, the computer's wake request (MTP operation 0x9124), the Backlit LCD "
-     "timer starts again. result: ctrlLcdBacklight's result (0 = API_SUCCESS)",
+     "until the camera leaves MTP; 9 = on, the computer's wake request (our MTP operation 0x948C), the Backlit "
+     "LCD timer starts again. result: ctrlLcdBacklight's result (0 = API_SUCCESS)",
      "args": [{"name": "what", "format": "hex", "fields": [
          {"name": "gui", "shift": 0, "bits": 16, "format": "hex"},
          {"name": "action", "shift": 16, "bits": 8, "format": "dec"},
@@ -150,7 +151,7 @@ def main():
     r_gui = (site + struct.unpack("<i", jmp[1:5])[0]) & 0xFFFFFFFF
     code_mtp = o.get(FWOP[0], FWOP[1] - FWOP[0])
     fw_rows = {}
-    for op, phase, handler in ((0x911C, 0, FW_MODE), (0x9124, 1, FW_LANG)):
+    for op, phase, handler in ((0x911C, 0, FW_MODE),):
         row = struct.pack("<HHI", op, phase, handler)  # fwop's row {u16 op, u16 phase, u32 handler}, found once
         i = code_mtp.find(row)
         assert i >= 0 and code_mtp.find(row, i + 1) < 0 and i % 4 == 0, hex(op)
@@ -166,7 +167,7 @@ def main():
     targets = sorted(set(re.findall(r"call\s+s_([0-9a-f]{8})", asm)))
     args = ["--defsym=s_%s=0x%s" % (t, t) for t in targets]
     args += ["--defsym=log_put=%#x" % at[2], "--defsym=R_GUI=%#x" % r_gui, "--defsym=FW_MODE=%#x" % FW_MODE,
-             "--defsym=FW_LANG=%#x" % FW_LANG]
+             "--defsym=REGISTER=0x7F08E975", "--section-start=.hookw=%#x" % SITE]
     args += ["--section-start=%s=%#x" % (sec, (lo + 3) & ~3) for sec, (lo, hi) in RUNS.items()]
     s, ob, e, sb = (os.path.join(work, "scrn." + k) for k in ("s", "o", "elf", "bin"))
     with open(s, "w") as fh:
@@ -191,11 +192,16 @@ def main():
               "-> 0x%08X, a stock `clr d0; retf`: the shell command cannot enter the code below" % (TABLE, name, w, STUB))
     o.add(fw_rows[0x911C], struct.pack("<I", syms["F_MODE"]), "fwop's op table (usb-flash-mtp), 0x911C's handler: "
           "GetFirmwareUpdateMode 0x%08X -> F_MODE 0x%08X, which marks a firmware update first" % (FW_MODE, syms["F_MODE"]))
-    o.add(fw_rows[0x9124], struct.pack("<I", syms["W_OP"]), "fwop's op table (usb-flash-mtp), 0x9124's handler: "
-          "GetLanguageCode 0x%08X -> W_OP 0x%08X, the computer's wake request, then the stock handler"
-          % (FW_LANG, syms["W_OP"]))
+    assert o.get(SITE, len(OLD) // 2).hex() == OLD, "builder B's 0x1007 registration is not stock"
+    L.run(L.BIN + "/mn10300-elf-objcopy", "-O", "binary", "-j", ".hookw", e, sb)
+    hook = open(sb, "rb").read()
+    assert len(hook) == len(OLD) // 2 and hook[0] == 0xDD, hook.hex()
+    assert struct.unpack("<i", hook[1:5])[0] + SITE == syms["REG_W"]
+    assert not L.branch_targets_inside([(SITE, len(OLD) // 2)], blk, work)
+    o.add(SITE, hook, "builder B (MTP): `mov 0x1007,d0; mov 1,d1; mov 0,a1` -> `call REG_W,[d2,d3,a2,a3],20`, which "
+          "registers 0x948C, the computer's wake request, and sets d0, d1, a1 as before")
     for sec, what in ((".text", "S_GUI and SCRN: the backlight over USB in MTP, run by the camera"),
-                      (".scrx", "F_MODE, W_OP and SCRN's flash and wake step")):
+                      (".scrx", "F_MODE, REG_W, W_OP (0x948C) and SCRN's flash and wake step")):
         lo, hi = RUNS[sec]
         o.add((lo + 3) & ~3, codes[sec], "%s (%d B in segment 2, in the bytes of the `sdk api` handlers 0x%08X-0x%08X)"
               % (what, len(codes[sec]), lo, hi))

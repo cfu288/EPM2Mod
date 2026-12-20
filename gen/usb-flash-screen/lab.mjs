@@ -8,7 +8,8 @@
 //   2. 0x9123 after a passed check of IMAGE.BIN: ctrlLcdBacklight(1), then the TFT control (16, 1) (the backlight on),
 //      then UpdateInitiate; the answer is 0x2001 and usb_fw_screen is written with the op and result 0.
 //   3. No flash write or erase in the lab.
-//   With USB_SCREEN=1 (a build with usb-screen): 0x911C sets the flash mark and 0x9124 the wake mark, each answering OK.
+//   With USB_SCREEN=1 (a build with usb-screen): 0x911C sets the flash mark, and builder B registers 0x948C, which sets
+//   the wake mark; each answers OK.
 // Exit 0 when all checks pass.
 import fs from 'node:fs';
 import { createBoot } from '../../emulator/e101/boot.mjs';
@@ -64,15 +65,15 @@ if (!fwop) { console.log(`FAIL: ${fails} checks`); process.exit(1); }
 
 e.hook(CALLPAD + 2, 'DONE-CALL', () => { stage = 'done'; e.stopReason = 'done'; });
 // a call through the pad right after a plain run() may not reach the handler (the response stays 0xEEEE): sent again
-const op = (code, params = [], payload = null) => {
-  for (let k = 0; k < 3; k++) { const r = call(code, params, payload); if (r.code !== 0xEEEE) return r; }
+const op = (code, params = [], payload = null, handler = fwop) => {
+  for (let k = 0; k < 3; k++) { const r = call(code, params, payload, handler); if (r.code !== 0xEEEE) return r; }
   return { done: false, code: 0xEEEE, records: [] };
 };
-const call = (code, params, payload) => {
+const call = (code, params, payload, handler = fwop) => {
   for (let a = RESP; a < RESP + 64; a += 4) e.w32(a, 0xEEEEEEEE);
   for (let a = REQ; a < REQ + 64; a += 4) e.w32(a, 0);
   e.w16(REQ, code); params.forEach((p, i) => e.w32(REQ + 16 + 4 * i, p));
-  data = payload; records = []; stage = 'call'; pad = CALLPAD; entry = fwop; mode = 'pad';
+  data = payload; records = []; stage = 'call'; pad = CALLPAD; entry = handler; mode = 'pad';
   for (let i = 0; i < 200 && stage !== 'done'; i++) run(20);
   const out = { done: stage === 'done', code: e.r16(RESP), records };
   if (stage === 'done') for (let k = 0; k < saved.regs.length; k++) R[k] = saved.regs[k];
@@ -82,13 +83,14 @@ const call = (code, params, payload) => {
 const flashBefore = e.flashLog.length;
 
 // usb-screen (when the build has it): fwop's 0x911C row runs F_MODE, which marks the flash (FLASH, PST+125) before the
-// stock handler, and the 0x9124 row runs W_OP, which marks the wake request (WAKE, PST+126)
+// stock handler, and builder B registers 0x948C to W_OP, which marks the wake request (WAKE, PST+126)
 const FLASH = 0xBE4FD040 + 125, WAKE = 0xBE4FD040 + 126;
 if (process.env.USB_SCREEN) {
   e.w8(FLASH, 0); e.w8(WAKE, 0);
-  const m = op(0x911C), w = op(0x9124);
+  const wake = nodes.get(0x948C)?.handler ?? 0;
+  const m = op(0x911C), w = wake ? op(0x948C, [], null, wake) : { code: 0 };
   ok(m.code === 0x2001 && e.r8(FLASH) === 1, `0x911C: answer ${hex(m.code)}, the flash mark ${e.r8(FLASH)} (F_MODE, then the stock handler)`);
-  ok(w.code === 0x2001 && e.r8(WAKE) === 1, `0x9124: answer ${hex(w.code)}, the wake mark ${e.r8(WAKE)} (W_OP, then the stock handler)`);
+  ok(wake && w.code === 0x2001 && e.r8(WAKE) === 1, `0x948C registered to ${hex(wake)}: answer ${hex(w.code)}, the wake mark ${e.r8(WAKE)} (W_OP)`);
 }
 
 // 1. a refused start lights nothing and starts nothing

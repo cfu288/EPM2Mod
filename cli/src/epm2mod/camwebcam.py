@@ -30,10 +30,10 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol, cast
+from typing import Any, Protocol
 
-from . import camrecipes
-from .camlink import FIRMUP_LANG, PEEK_MAX, StartError, Transport
+from . import camprim
+from .camlink import PEEK_MAX, StartError, Transport
 from .cammovie import (
     BATTERY_MIN,
     VIDEO_CAPACITY,
@@ -2128,7 +2128,8 @@ class Controller:
             self.decoder.mirror = on
 
     def screen_on(self) -> None:
-        """Turn the camera's screen on during the session: one wake request (``FIRMUP_LANG``) on the session's link.
+        """Turn the camera's screen on during the session: one wake request (``camprim.screen_wake``) on the session's
+        link.
 
         Raises:
             ValueError: no session holds the camera (the menu bar app then asks the camera agent).
@@ -2136,7 +2137,7 @@ class Controller:
         link = self.session.link()
         if link is None:
             raise ValueError("no session holds the camera")
-        code, _ = cast(camrecipes.FirmupLink, link).firmup(FIRMUP_LANG, [])
+        code = camprim.screen_wake(link)
         self.log(f"screen: wake request sent, answer 0x{code:04X}")
 
     def check(self) -> None:

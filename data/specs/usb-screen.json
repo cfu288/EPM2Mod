@@ -1,6 +1,6 @@
 {
  "name": "usb-screen",
- "description": "The camera switches its backlight over USB in MTP by itself: off when the Backlit LCD time runs out (the stock timer's level word), on at a key, off while our webcam session streams, on when it ends, in other screens and when the camera leaves MTP; usb_screen (3861) for each. Task USRTEST_C (SCRN, started by S_GUI at the end of usb-lcd's L_GUI) in 611 B of segment 2 from 0x7E9B939A; the build id 564180eeb5029d93 of data/logdict/events-564180eeb5029d93.json in the log's block header. Needs the specs of data/builds/webcam-10.json before it.",
+ "description": "The camera switches its backlight over USB in MTP by itself: off when the Backlit LCD time runs out (the stock timer's level word), on at a key, off while our webcam session streams, on when it ends, in other screens and when the camera leaves MTP; usb_screen (3861) for each. Task USRTEST_C (SCRN, started by S_GUI at the end of usb-lcd's L_GUI) in 655 B of segment 2 from 0x7E9B939A; the build id 564180eeb5029d93 of data/logdict/events-564180eeb5029d93.json in the log's block header. Needs the specs of data/builds/webcam-10.json before it.",
  "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
  "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
  "_build_id": "564180eeb5029d93",
@@ -62,11 +62,11 @@
   {
    "type": "bytes",
    "block": 0,
-   "offset": "0x598E1C",
-   "expect": "8021097f",
-   "new": "5e8d9b7e",
-   "_addr": "0x7E9B9E3C",
-   "_note": "fwop's op table (usb-flash-mtp), 0x9124's handler: GetLanguageCode 0x7F092180 -> W_OP 0x7E9B8D5E, the computer's wake request, then the stock handler"
+   "offset": "0xC6898A",
+   "expect": "2c071085019500",
+   "new": "ddb4f392fff014",
+   "_addr": "0x7F0899AA",
+   "_note": "builder B (MTP): `mov 0x1007,d0; mov 1,d1; mov 0,a1` -> `call REG_W,[d2,d3,a2,a3],20`, which registers 0x948C, the computer's wake request, and sets d0, d1, a1 as before"
   },
   {
    "type": "bytes",
@@ -81,10 +81,10 @@
    "type": "bytes",
    "block": 0,
    "offset": "0x597C78",
-   "expect": "cfa0f8fefccd057f0004f008fcddc30f9a7ef00a00f0f282fccc01030500dd3a59fbff800488dda043feffb01c88ddc57dfeff800800dfa00ccf80f8fefccdcc7e0004f004f82504f0f182fccc19030500dd0759fbff8004881e1cdd6b43feffb01cf8ee01c80ffcdc81aec07edd2143feff3014f8ee02c80ffcdc96aec07edd0f43feff3014f8ee04c80ffcdca6aec07eddfd42feff3014f8ee08c80ffcdcb8aec07eddeb42feff3014f8ee10c80ffcdcc4aec07eddd942feff301400df8008cfa0fafef0fea004c2753e2210fccce513c07e",
-   "new": "f84305a000c80fa002c85f8002f853058a08ca4bf84306a000c85400f85306fca4f4b70ebfa001c81ffca8705c5aa0a001c92a00dd164bcdff80088001dd0d4bcdff8008ca172ca100dd416bccff000414a07fc704807fe0f853078a0900f853018001cd0e00c0188001dfc01800dfc018cd2b00a01889f8c110fcae96d04fbef219fcaaf4b70ebff8c218f219f1e02c150fdd0708b1ff0000dfc01882dda845feff0004f004f8295488f0f2dfa018fca8bdd04fbea000c90a8001fc82bdd04fbedc01936d008001fc82bed04fbedc1a946d00",
+   "expect": "cfa0f8fefccd057f0004f008fcddc30f9a7ef00a00f0f282fccc01030500dd3a59fbff800488dda043feffb01c88ddc57dfeff800800dfa00ccf80f8fefccdcc7e0004f004f82504f0f182fccc19030500dd0759fbff8004881e1cdd6b43feffb01cf8ee01c80ffcdc81aec07edd2143feff3014f8ee02c80ffcdc96aec07edd0f43feff3014f8ee04c80ffcdca6aec07eddfd42feff3014f8ee08c80ffcdcb8aec07eddeb42feff3014f8ee10c80ffcdcc4aec07eddd942feff301400df8008cfa0fafef0fea004c2753e2210fccce513c07e4204fccc3077bf7e420898dd6d70b4ff000c98dda842feff3014fcdcb6b2bf7edd9b42feff3014fcdccfaec0",
+   "new": "f84305a000c80fa002c85f8002f853058a08ca4bf84306a000c85400f85306fca4f4b70ebfa001c81ffca8705c5aa0a001c92a00dd164bcdff80088001dd0d4bcdff8008ca172ca100dd416bccff000414a07fc704807fe0f853078a0900f853018001cd0e00c0188001dfc01800dfc018cd2b00a01889f8c110fcae96d04fbef219fcaaf4b70ebff8c218f219f1e02c150fdd0708b1ff0000dfc01882dda845feff0004f004f8295488f0f2dfa018fca8bdd04fbea000c90a8001fc82bdd04fbedc01936d00fccc8c940000049500fcdc7e8d9b7edd085c6d00f0142c071085019500dff014cff0f8fef88001fc82bed04fbe2c0120f07100f8110cdff018",
    "_addr": "0x7E9B8C98",
-   "_note": "F_MODE, W_OP and SCRN's flash and wake step (211 B in segment 2, in the bytes of the `sdk api` handlers 0x7E9B8C98-0x7E9B8E20)"
+   "_note": "F_MODE, REG_W, W_OP (0x948C) and SCRN's flash and wake step (255 B in segment 2, in the bytes of the `sdk api` handlers 0x7E9B8C98-0x7E9B8E20)"
   },
   {
    "type": "bytes",

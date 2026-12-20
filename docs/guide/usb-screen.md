@@ -16,7 +16,7 @@ Go to **MENU → SETUP → Custom Menu → D → Backlit LCD** and choose 8sec, 
 - **Connected in Storage:** nothing changes from the stock camera.
 - **Backlit LCD set to Hold:** the screen never dims, plugged in or not.
 
-From Firmware screen 2027.02.27 on, the camera switches the screen fully off by itself. It needs no app on the computer. In MTP the screen goes dark after your Backlit LCD time, and a button press lights it again. During a webcam session it stays dark and lights up when the session ends. To light it from the Mac, choose **Turn Camera Screen On** in the menu bar app. When you update the firmware over USB, the screen stays lit from the start of the update to its end. This part is not yet tested on the camera.
+From Firmware screen 2027.02.27 on, the camera switches the screen fully off by itself. It needs no app on the computer. In MTP the screen goes dark after your Backlit LCD time, and a button press lights it again. During a webcam session it stays dark, even when you press a button, and lights up when the session ends. To light it from the Mac, choose **Turn Camera Screen On** in the menu bar app. When you update the firmware over USB, the screen stays lit from the start of the update to its end. This part is not yet tested on the camera.
 
 ## Limits
 

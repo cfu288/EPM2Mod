@@ -14,7 +14,7 @@
 #   - the control block's entry word is neither the stock one nor SCRN: no task (action 7, result = the word);
 #   - a firmware update's first operation (F_MODE, 0x911C): backlight on (action 8), and nothing switches it off
 #     until the camera leaves MTP;
-#   - the computer's wake request (W_OP, MTP operation 0x9124): backlight on (action 9); the stock timer starts again, or,
+#   - the computer's wake request (W_OP, our MTP operation 0x948C): backlight on (action 9); the stock timer starts again, or,
 #     during our session, the off waits for the Backlit LCD time.
 # The backlight call is CameraCommon::ctrlLcdBacklight, as `sdk api A11` and SCR_UP use it. Every transition writes
 # usb_screen.
@@ -234,8 +234,29 @@ F_MODE: movbu   (FLASH),d0
         movbu   d0,(FLASH)
 1:      jmp     FW_MODE
 
-# W_OP: fwop's handler for 0x9124 (GetLanguageCode, which `epm2mod camera flash` does not send): the computer's wake
-# request (the menu bar app's Turn Camera Screen On). It marks the wake for SCRN's next tick and runs the stock handler.
-W_OP:   mov     1,d0
+# REG_W: builder B (MTP) runs it in the place of its 7 bytes `mov 0x1007,d0; mov 1,d1; mov 0,a1` (0x7F0899AA); it
+# registers 0x948C, our wake request (no data, needs a session), and sets d0, d1 and a1 as before.
+REG_W:  mov     0x948C,d0
+        clr     d1
+        mov     0,a1
+        mov     W_OP,a0
+        call    REGISTER,[d2,d3,a2,a3],20
+        mov     0x1007,d0                       # the 7 bytes of the hook site
+        mov     1,d1
+        mov     0,a1
+        ret     [d2,d3,a2,a3],20
+
+# W_OP: 0x948C, the computer's wake request (the menu bar app's Turn Camera Screen On), entered by the PTP dispatcher
+# with `calls (a2)`: a0 = request, a1 = response. It marks the wake for SCRN's next tick and answers 0x2001.
+W_OP:   movm    [d2,d3,a2,a3],(sp)
+        add     -8,sp
+        mov     1,d0
         movbu   d0,(WAKE)
-        jmp     FW_LANG
+        mov     0x2001,d0
+        movhu   d0,(a1)
+        clr     d0
+        mov     d0,(12,a1)                      # no response parameters
+        ret     [d2,d3,a2,a3],24
+
+        .section .hookw,"ax"                    # builder B, 0x7F0899AA: 7 bytes
+        call    REG_W,[d2,d3,a2,a3],20
