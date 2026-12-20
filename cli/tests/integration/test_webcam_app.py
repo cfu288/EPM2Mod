@@ -18,6 +18,7 @@ from fake_encoder import Clock, FakeRam, FakeRecorder, StubDecoder
 from support import ROOT
 from test_serve import Running
 
+from epm2mod import camlink
 from epm2mod import camwebcam as W
 from epm2mod import macptp, serve
 from epm2mod.errors import UnavailableError
@@ -457,6 +458,25 @@ class Server(unittest.TestCase):
         self.assertEqual((status, json.loads(body)["mirror"]), (202, True))
         self.server.request("POST", "/api/webcam", {"action": "mirror", "on": False})
         self.assertFalse(self.webcam.mirror)
+
+    def test_screen_on(self) -> None:
+        """POST screen sends one wake request (0x9124) on the session's link; with no session it is refused (400),
+        so the menu bar app asks the camera agent instead."""
+        self.assertEqual(self.server.request("POST", "/api/webcam", {"action": "screen"})[0], 400)
+        sent: list[int] = []
+
+        class Link:
+            def firmup(self, code: int, params: list[int]) -> tuple[int, list[int]]:
+                sent.append(code)
+                return 0x2001, []
+
+        class Recording:
+            link = Link()
+
+        self.webcam.session.recorder = Recording()  # type: ignore[assignment]
+        self.assertEqual(self.server.request("POST", "/api/webcam", {"action": "screen"})[0], 202)
+        self.webcam.session.recorder = None
+        self.assertEqual(sent, [camlink.FIRMUP_LANG])
 
     def test_menubar_calls_do_not_keep_it_alive(self) -> None:
         """B1: the menu bar app's calls (its header) leave the page's last call and page_seen as they were."""

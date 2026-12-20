@@ -30,9 +30,10 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
-from .camlink import PEEK_MAX, StartError, Transport
+from . import camrecipes
+from .camlink import FIRMUP_LANG, PEEK_MAX, StartError, Transport
 from .cammovie import (
     BATTERY_MIN,
     VIDEO_CAPACITY,
@@ -2015,6 +2016,8 @@ class Controller:
         #: Flip the picture left to right (``set_mirror``), and the running session's decoder.
         self.mirror = False
         self.decoder: OnDemand | None = None
+        #: The running recorder, so a request can use its link (``screen_on``).
+        self.session = Session()
 
     def listen(self, tries: int = 1) -> bool:
         """Serve the stream from now on, so a video app that opens EPM2Mod E-PM2 starts a session (``_call``);
@@ -2123,6 +2126,18 @@ class Controller:
         self.mirror = self.latest.mirror = on
         if self.decoder is not None:
             self.decoder.mirror = on
+
+    def screen_on(self) -> None:
+        """Turn the camera's screen on during the session: one wake request (``FIRMUP_LANG``) on the session's link.
+
+        Raises:
+            ValueError: no session holds the camera (the menu bar app then asks the camera agent).
+        """
+        link = self.session.link()
+        if link is None:
+            raise ValueError("no session holds the camera")
+        code, _ = cast(camrecipes.FirmupLink, link).firmup(FIRMUP_LANG, [])
+        self.log(f"screen: wake request sent, answer 0x{code:04X}")
 
     def check(self) -> None:
         """Check the camera for the setup in a thread: open it, read its firmware (peeks only) and close it. A running
@@ -2318,6 +2333,7 @@ class Controller:
                 say=self._said,
                 clock=self.clock,
                 wait=self.wait,
+                session=self.session,
             )
             self.status = "stopped"
         except (UnavailableError, PermissionError) as error:

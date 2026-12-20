@@ -1,10 +1,37 @@
 {
  "name": "usb-screen",
- "description": "The camera switches its backlight over USB in MTP by itself: off when the Backlit LCD time runs out (the stock timer's level word), on at a key, off while our webcam session streams, on when it ends, in other screens and when the camera leaves MTP; usb_screen (3861) for each. Task USRTEST_C (SCRN, started by S_GUI at the end of usb-lcd's L_GUI) in 417 B of segment 2 from 0x7E9B939C; the build id 564180eeb5029d93 of data/logdict/events-564180eeb5029d93.json in the log's block header. Needs the specs of data/builds/webcam-10.json before it.",
+ "description": "The camera switches its backlight over USB in MTP by itself: off when the Backlit LCD time runs out (the stock timer's level word), on at a key, off while our webcam session streams, on when it ends, in other screens and when the camera leaves MTP; usb_screen (3861) for each. Task USRTEST_C (SCRN, started by S_GUI at the end of usb-lcd's L_GUI) in 611 B of segment 2 from 0x7E9B939A; the build id 564180eeb5029d93 of data/logdict/events-564180eeb5029d93.json in the log's block header. Needs the specs of data/builds/webcam-10.json before it.",
  "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
  "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
  "_build_id": "564180eeb5029d93",
  "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D87AC",
+   "expect": "988c9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF97CC",
+   "_note": "`sdk api` table 0x7EBF8180, n01 (CustomPrint, printing), handler word: 0x7E9B8C98 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D87B8",
+   "expect": "d18c9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF97D8",
+   "_note": "`sdk api` table 0x7EBF8180, n02 (CustomPrint, printing), handler word: 0x7E9B8CD1 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D87C4",
+   "expect": "588d9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF97E4",
+   "_note": "`sdk api` table 0x7EBF8180, n03 (CustomPrint, printing), handler word: 0x7E9B8D58 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
   {
    "type": "bytes",
    "block": 0,
@@ -26,11 +53,38 @@
   {
    "type": "bytes",
    "block": 0,
+   "offset": "0x598DE4",
+   "expect": "5a20097f",
+   "new": "478d9b7e",
+   "_addr": "0x7E9B9E04",
+   "_note": "fwop's op table (usb-flash-mtp), 0x911C's handler: GetFirmwareUpdateMode 0x7F09205A -> F_MODE 0x7E9B8D47, which marks a firmware update first"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598E1C",
+   "expect": "8021097f",
+   "new": "5e8d9b7e",
+   "_addr": "0x7E9B9E3C",
+   "_note": "fwop's op table (usb-flash-mtp), 0x9124's handler: GetLanguageCode 0x7F092180 -> W_OP 0x7E9B8D5E, the computer's wake request, then the stock handler"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
    "offset": "0x59837C",
-   "expect": "f8fef0cd03780004f0083df82a2851f0f282fccc0a030500dd3c52fbff800488dda23cfeffb01c88ddc776feff8008f8bc04fcdc7aafc07e18dd893cfeffb01c5808fcdc8aafc07edd7a3cfeffb01c5808a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edd213cfeff3014580cfcdc9aafc07edd4a3cfeffb01c580ca001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7eddf13bfeff301400dfa018cfa0fafee8fea004c2693e2218fccc9b33c07e4204fcccc177bf7e420898dd8569b4ff000c98ddc03bfeff3014fcdc151fc07eddb33bfeff3014fcdcb733c07edda63bfeff3014fcdcd033c07edd993bfeff3014fcdce933c07edd8c3bfeff3014fcdc0234c07edd7f3bfeff3014ccae003df8200c210cfccc39b4bf7e42044708dd3d69b4ff000ccdda760004580c3ef1d9f0082914f82a7c3d2110f0f282fccc0b030500dd0b51fbff800488dd713bfeffb01c88dd9675feff80085810fcdc1b34c07edd5a3bfeffb01c5810a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edd013bfeff30145814fcdc2434c07edd2a3bfeffb01c5814",
-   "new": "cfc8f2e6fca480fe5e60a002c954fca8b8d04fbea000c94a8001fc82b8d04fbefca4fc8a7560fcc81d1e507ec81efcc807949b7ec822f1e0fccd000007002c150fdd5401b1ff0000ca18fccc07949b7efc81fc8a75602c9200dd4c01a9ffc00cf2fbcbcbcec8dcf29de5ffcff0f8fef0fcdfb8d04fbe00f85301f85303f853042cf401dde601a9ff8008fca480fe5e60a002c805ccb400fcaf96d04fbefca4f4b70ebfa001c9438001f853038cf8c40ca005c9cef8430440f85304f84701a500c806a00ac4bc00f85304f847018001f85301a500c90c8a0300cd8a00c018caa200cdad00a018ca9af84303a000c80a00f853038a04ca3b8cfac0fd9fa002c70cfacb0051c8068a05ca28fca8745c5aa0f84701a001c919a500c805cc65ff8001f853018a0100cd3d00c018cc55ff8a02f84701a500c905cc49ff00f853018001cd2300c018cc3bfff84701a500c80f00f853018a068001cd0c00c01800f85300dff020cd2b00a01889f8c110fcae96d04fbef219fcaaf4b70ebff8c218f219f1e02c150fdd1100b1ff0000dfc01882ddb23dfeff0004f004f8295488f0f2dfa018",
+   "expect": "f8fef0cd03780004f0083df82a2851f0f282fccc0a030500dd3c52fbff800488dda23cfeffb01c88ddc776feff8008f8bc04fcdc7aafc07e18dd893cfeffb01c5808fcdc8aafc07edd7a3cfeffb01c5808a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edd213cfeff3014580cfcdc9aafc07edd4a3cfeffb01c580ca001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7eddf13bfeff301400dfa018cfa0fafee8fea004c2693e2218fccc9b33c07e4204fcccc177bf7e420898dd8569b4ff000c98ddc03bfeff3014fcdc151fc07eddb33bfeff3014fcdcb733c07edda63bfeff3014fcdcd033c07edd993bfeff3014fcdce933c07edd8c3bfeff3014fcdc0234c07edd7f3bfeff3014ccae003df8200c210cfccc39b4bf7e42044708dd3d69b4ff000ccdda760004580c3ef1d9f0082914f82a7c3d2110f0f282fccc0b030500dd0b51fbff800488dd713bfeffb01c88dd9675feff80085810fcdc1b34c07edd5a3bfeffb01c5810a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edd013bfeff3014",
+   "new": "cfc8f2e6fca480fe5e60a002c954fca8b8d04fbea000c94a8001fc82b8d04fbefca4fc8a7560fcc81d1e507ec81efcc807949b7ec822f1e0fccd000007002c150fdd5401b1ff0000ca18fccc07949b7efc81fc8a75602c9200dd4c01a9ffc00cf2fbcbcbcec8dcf29de5ffcff0f8fef0fcdfb8d04fbe00f85301f85303f85304f853072cf401dde301a9ff8008fca480fe5e60a002c805ccd600fcaf96d04fbedd5cf8ffffc018a000c9dafca4f4b70ebfa001c9568001f853038cf8c40ca005c9c3f84307a000c80928fff85307cab5f8430440f85304f84701a500c806a00ac4a300f85304f847018001f85301a500c90e8a0300dd78f8ffffc018ca8700dd99f8ffffa018cc7dfff84303a000c80a00f853038a04ca3d8cfac0fd9fa002c70cfacb0051c8068a05ca2afca8745c5aa0f84701a001c91ba500c805cc47ff8001f853018a0100dd26f8ffffc018cc35ff8a02f84701a500c905cc29ff00f853018001dd0af8ffffc018cc19fff84701a500c81100f853018a068001ddf1f7ffffc01800f85305f85306f85300dff020",
    "_addr": "0x7E9B939C",
-   "_note": "S_GUI and SCRN: the backlight over USB in MTP, run by the camera (417 B in segment 2, in the bytes of the `sdk api` handlers n11-n12 0x7E9B939A-0x7E9B9564)"
+   "_note": "S_GUI and SCRN: the backlight over USB in MTP, run by the camera (400 B in segment 2, in the bytes of the `sdk api` handlers 0x7E9B939A-0x7E9B9564)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x597C78",
+   "expect": "cfa0f8fefccd057f0004f008fcddc30f9a7ef00a00f0f282fccc01030500dd3a59fbff800488dda043feffb01c88ddc57dfeff800800dfa00ccf80f8fefccdcc7e0004f004f82504f0f182fccc19030500dd0759fbff8004881e1cdd6b43feffb01cf8ee01c80ffcdc81aec07edd2143feff3014f8ee02c80ffcdc96aec07edd0f43feff3014f8ee04c80ffcdca6aec07eddfd42feff3014f8ee08c80ffcdcb8aec07eddeb42feff3014f8ee10c80ffcdcc4aec07eddd942feff301400df8008cfa0fafef0fea004c2753e2210fccce513c07e",
+   "new": "f84305a000c80fa002c85f8002f853058a08ca4bf84306a000c85400f85306fca4f4b70ebfa001c81ffca8705c5aa0a001c92a00dd164bcdff80088001dd0d4bcdff8008ca172ca100dd416bccff000414a07fc704807fe0f853078a0900f853018001cd0e00c0188001dfc01800dfc018cd2b00a01889f8c110fcae96d04fbef219fcaaf4b70ebff8c218f219f1e02c150fdd0708b1ff0000dfc01882dda845feff0004f004f8295488f0f2dfa018fca8bdd04fbea000c90a8001fc82bdd04fbedc01936d008001fc82bed04fbedc1a946d00",
+   "_addr": "0x7E9B8C98",
+   "_note": "F_MODE, W_OP and SCRN's flash and wake step (211 B in segment 2, in the bytes of the `sdk api` handlers 0x7E9B8C98-0x7E9B8E20)"
   },
   {
    "type": "bytes",

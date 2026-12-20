@@ -25,6 +25,7 @@ fs.mkdirSync(outDir, { recursive: true });
 const empty = fs.mkdtempSync(path.join(outDir, 'card-'));
 const EV_SCREEN = 3861, MODE = 0x605A5C70, LEVEL = 0x605A5C74, PC_STATE = 0x605EFE80;
 const LIVE_ON = 0xBF0EB7F4, GUI_COPY = 0xBE4FD096, BACKLIGHT = 0x7E99DBA9, TCB_ENTRY = 0x60758AFC;
+const FLASH = 0xBE4FD040 + 125, WAKE = 0xBE4FD040 + 126, HOLD = 0xBE4FD040 + 127;
 
 function boot() {
   const e = createE101({
@@ -45,7 +46,7 @@ function boot() {
     const a = R[D1] >>> 0;
     lab.lcd.push({ ms: t(), gui: a & 0xffff, action: (a >>> 16) & 0xff, live_on: a >>> 24, result: R[A0] >>> 0 });
   });
-  e.hook(BACKLIGHT, 'backlight', () => { const from = R[MDR] >>> 0; lab.modes.push({ ms: t(), on: R[D0] | 0, ours: from >= 0x7E9B939A && from < 0x7E9B9564 }); });
+  e.hook(BACKLIGHT, 'backlight', () => { const from = R[MDR] >>> 0; lab.modes.push({ ms: t(), on: R[D0] | 0, ours: (from >= 0x7E9B939A && from < 0x7E9B9564) || (from >= 0x7E9B8C98 && from < 0x7E9B8E20) }); });
   lab.run = (ms) => { if (lab.stop) return; const r = e.run({ maxLabMs: ms, maxMs: 1200000 }); if (r.why !== 'labtime') lab.stop = { why: r.why, pc: (r.pc ?? 0).toString(16) }; };
   lab.key = (k) => { press(e, k); lab.run(120); release(e, k); };
   lab.sh = (line) => {
@@ -140,12 +141,55 @@ const refused = flow('refused', 8, 4, (s, r) => {
 const a7 = refused.events.find((x) => x.action === 7);
 ok('R1', a7 && a7.result === 0x7E501E63 && ours(refused) === 0, `the task's entry word was not stock: usb_screen action 7 (result ${a7 ? a7.result.toString(16) : null}), no backlight call`);
 
+const fl = flow('flash-waits', 8, 4, (s, r) => {
+  s.until(1, 20000); s.run(1500);              // dark after the timer
+  r.t0 = ms(s);
+  s.e.w8(FLASH, 1);                            // what F_MODE does at 0x911C (F_MODE and W_OP: gen/usb-flash-screen/lab.mjs)
+  s.run(30000);                                // the owner's question: the timer would have run out three times
+  r.t1 = ms(s);
+  s.e.w16(GUI_COPY, 0x9123);                   // the update starts
+  s.run(1500);
+  s.e.w32(PC_STATE, 0);                        // and the camera leaves USB to write its flash
+  s.run(1500);
+});
+const flOffs = fl.calls.filter((c) => c.ours && c.on === 0 && c.ms >= fl.t0);
+ok('FL1', call(fl, 1, fl.t0) && act(fl, 8, fl.t0) && flOffs.length === 0,
+  `a flash from its first op to the end of the update (30 s of waiting, the update, leaving USB): backlight on, action 8, ${flOffs.length} backlight offs`);
+
+const wk = flow('wake-request', 8, 4, (s, r) => {
+  s.until(1, 20000); s.run(1500);
+  r.t0 = ms(s);
+  s.e.w8(WAKE, 1);                             // what W_OP does at 0x9124, the menu bar app's Turn Camera Screen On
+  s.run(1500);
+  r.level = s.level();
+  r.t1 = ms(s);
+  s.run(15000);                                // the stock timer runs again
+});
+const on9 = call(wk, 1, wk.t0), again = act(wk, 1, wk.t1);
+ok('W1', on9 && act(wk, 9, wk.t0) && wk.level === 0 && again,
+  `the wake request when dark: backlight on, action 9, level ${wk.level}, off again (action 1) ${again ? again.ms - wk.t1 : null} ms later`);
+
+const wks = flow('wake-in-session', 8, 4, (s, r) => {
+  s.run(1000);
+  s.e.w32(LIVE_ON, 1); s.e.w16(GUI_COPY, 0x5302);
+  s.run(2000);
+  r.t0 = ms(s);
+  s.e.w8(WAKE, 1);
+  s.run(6000);
+  r.hold = s.e.r8(HOLD);
+  r.t1 = ms(s);
+  s.run(6000);
+});
+const heldOffs = wks.calls.filter((c) => c.ours && c.on === 0 && c.ms >= wks.t0 && c.ms < wks.t1);
+ok('W2', call(wks, 1, wks.t0) && act(wks, 9, wks.t0) && heldOffs.length === 0 && call(wks, 0, wks.t1),
+  `the wake request in our session: on (action 9), no off for 6 s (hold ${wks.hold} ticks left), off again after the Backlit LCD time`);
+
 const sto = flow('storage-8s', 8, 1, (s) => { s.run(20000); });
 ok('N1', sto.pc_state === 1 && ours(sto) === 0 && sto.events.length === 0, `Storage: ${ours(sto)} backlight calls from our code (${sto.calls.length} in all), ${sto.events.length} usb_screen records`);
 const hold = flow('mtp-hold', 255, 4, (s) => { s.run(20000); });
 ok('N2', ours(hold) === 0 && hold.events.length === 0, `Hold: ${ours(hold)} backlight calls from our code in 20 s (${hold.calls.length} in all)`);
 
-const flows = [mtp, live, leave, other, refused, sto, hold];
+const flows = [mtp, live, leave, other, refused, fl, wk, wks, sto, hold];
 ok('F1', flows.every((f) => f.stop === null), 'no lab stop (fault, freeze or limit) in any flow');
 
 fs.writeFileSync(path.join(outDir, 'lab.json'), JSON.stringify({ checks, flows }, null, 1));

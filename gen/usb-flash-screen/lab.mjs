@@ -8,6 +8,7 @@
 //   2. 0x9123 after a passed check of IMAGE.BIN: ctrlLcdBacklight(1), then the TFT control (16, 1) (the backlight on),
 //      then UpdateInitiate; the answer is 0x2001 and usb_fw_screen is written with the op and result 0.
 //   3. No flash write or erase in the lab.
+//   With USB_SCREEN=1 (a build with usb-screen): 0x911C sets the flash mark and 0x9124 the wake mark, each answering OK.
 // Exit 0 when all checks pass.
 import fs from 'node:fs';
 import { createBoot } from '../../emulator/e101/boot.mjs';
@@ -79,6 +80,16 @@ const call = (code, params, payload) => {
   return out;
 };
 const flashBefore = e.flashLog.length;
+
+// usb-screen (when the build has it): fwop's 0x911C row runs F_MODE, which marks the flash (FLASH, PST+125) before the
+// stock handler, and the 0x9124 row runs W_OP, which marks the wake request (WAKE, PST+126)
+const FLASH = 0xBE4FD040 + 125, WAKE = 0xBE4FD040 + 126;
+if (process.env.USB_SCREEN) {
+  e.w8(FLASH, 0); e.w8(WAKE, 0);
+  const m = op(0x911C), w = op(0x9124);
+  ok(m.code === 0x2001 && e.r8(FLASH) === 1, `0x911C: answer ${hex(m.code)}, the flash mark ${e.r8(FLASH)} (F_MODE, then the stock handler)`);
+  ok(w.code === 0x2001 && e.r8(WAKE) === 1, `0x9124: answer ${hex(w.code)}, the wake mark ${e.r8(WAKE)} (W_OP, then the stock handler)`);
+}
 
 // 1. a refused start lights nothing and starts nothing
 order = [];

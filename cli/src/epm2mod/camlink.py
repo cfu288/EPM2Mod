@@ -61,6 +61,9 @@ FIRMUP_MODE, FIRMUP_INFO, FIRMUP_SPLIT, FIRMUP_CHECK, FIRMUP_STATUS, FIRMUP_WRIT
     0x9122,
     0x9123,
 )
+#: GetLanguageCode, a firmware update read that ``camrecipes.flash`` does not send. webcam-10's firmware takes it as
+#: the computer's wake request: the screen lights and the Backlit LCD timer starts again (gen/usb-screen/scrn.s).
+FIRMUP_LANG = 0x9124
 FIRMUP_OPS = (
     FIRMUP_MODE,
     FIRMUP_INFO,
@@ -68,6 +71,7 @@ FIRMUP_OPS = (
     FIRMUP_CHECK,
     FIRMUP_STATUS,
     FIRMUP_WRITE,
+    FIRMUP_LANG,
 )
 
 

@@ -11,7 +11,11 @@
 #   - our session ends (live_on 1 -> 0): backlight on (action 4); usb-lcd then starts the timer again (its action 6);
 #   - another GUI state (a menu, the update screens) while we hold it off: backlight on (action 5);
 #   - not MTP any more (Storage, unplugged): backlight on if we held it off (action 6), and SCRN ends;
-#   - the control block's entry word is neither the stock one nor SCRN: no task (action 7, result = the word).
+#   - the control block's entry word is neither the stock one nor SCRN: no task (action 7, result = the word);
+#   - a firmware update's first operation (F_MODE, 0x911C): backlight on (action 8), and nothing switches it off
+#     until the camera leaves MTP;
+#   - the computer's wake request (W_OP, MTP operation 0x9124): backlight on (action 9); the stock timer starts again, or,
+#     during our session, the off waits for the Backlit LCD time.
 # The backlight call is CameraCommon::ctrlLcdBacklight, as `sdk api A11` and SCR_UP use it. Every transition writes
 # usb_screen.
 
@@ -50,35 +54,45 @@ S_GUI:                                          # from L_GUI's end: every regist
 SCRN:                                           # task USRTEST_C's entry: runs while the camera is in MTP
         movm    [d2,d3,a2,a3],(sp)
         add     -16,sp
-        mov     RUN,a3                          # the flags: RUN +0, OFF +1, LIVE +3, TICKS +4 (the stock calls keep a3)
-        clr     d0
+        mov     RUN,a3                          # the flags: RUN +0, OFF +1, LIVE +3, TICKS +4, FLASH +5, WAKE +6,
+        clr     d0                              # HOLD +7 (the stock calls keep a3)
         movbu   d0,(1,a3)
         movbu   d0,(3,a3)
         movbu   d0,(4,a3)
+        movbu   d0,(7,a3)
 loop:   mov     500,d0
         call    s_7e449605,[d2],8               # OlyTaDl(500 ms)
         mov     (PC_STATE),d0
         cmp     2,d0
         bne     leave
         movhu   (GUI_U),d3                      # the GUI state (the card runner's copy, set at each change)
+        call    STEP,[d2,d3],24                 # the flash and wake step: d0 = 1 when it handled this tick
+        cmp     0,d0
+        bne     loop
         mov     (LIVE_ON_U),d0
         cmp     1,d0
-        bne     2f
+        bne     nolv
         mov     1,d0                            # our session
         movbu   d0,(3,a3)
         mov     d3,d0
         lsr     12,d0
         cmp     5,d0                            # a shooting state: streaming
         bne     loop
-        movbu   (4,a3),d0
+        movbu   (7,a3),d0                       # HOLD: a wake request's time left
+        cmp     0,d0
+        beq     1f
+        add     -1,d0
+        movbu   d0,(7,a3)
+        bra     loop
+1:        movbu   (4,a3),d0
         inc     d0
         movbu   d0,(4,a3)
         movbu   (1,a3),d1
         cmp     0,d1
-        beq     1f                              # not off yet: now
+        beq     2f                              # not off yet: now
         cmp     10,d0                           # off: again every 10 ticks (5 s)
         bcs     loop
-1:      clr     d0
+2:      clr     d0
         movbu   d0,(4,a3)
         movbu   (1,a3),d1
         mov     1,d0
@@ -92,7 +106,7 @@ loop:   mov     500,d0
 3:      clr     d0
         call    quiet,[d2,a2],24
         bra     loop
-2:      movbu   (3,a3),d0                       # no session of ours
+nolv:   movbu   (3,a3),d0                       # no session of ours
         cmp     0,d0
         beq     4f
         clr     d0                              # it just ended
@@ -137,8 +151,57 @@ leave:  movbu   (1,a3),d1
         mov     1,d0
         call    light,[d2,d3],24
 8:      clr     d0
+        movbu   d0,(5,a3)                       # a flash or a wake request ends with the stay in MTP
+        movbu   d0,(6,a3)
         movbu   d0,(0,a3)
         ret     [d2,d3,a2,a3],32
+
+        .section .scrx,"ax"
+# STEP: in MTP, before SCRN's other rules (a3 = the flags). A firmware update (FLASH) lights the screen once and then
+# holds it; a wake request (WAKE) lights it and starts the stock timer again (or, in our session, holds the off).
+STEP:
+        movbu   (5,a3),d0                       # FLASH: 1 once F_MODE ran (a firmware update's first op), 2 seen
+        cmp     0,d0
+        beq     nofl
+        cmp     2,d0
+        beq     done                            # a flash holds the screen on: nothing else runs
+        mov     2,d0
+        movbu   d0,(5,a3)
+        mov     8,d2
+        bra     lit
+nofl:   movbu   (6,a3),d0                       # WAKE: the computer's request (W_OP)
+        cmp     0,d0
+        beq     nowk
+        clr     d0
+        movbu   d0,(6,a3)
+        mov     (LIVE_ON_U),d0
+        cmp     1,d0
+        beq     wks
+        movbu   (MODE_U),d0                     # the stock timer armed (usb-lcd): start it again, as a key does
+        cmp     1,d0
+        bne     wkl
+        clr     d0
+        call    s_7e68d7e2,[d2],8               # Set_Save_Brightness_Mode(0): the level bright, the timer stopped
+        mov     1,d0
+        call    s_7e68d7e2,[d2],8               # Set_Save_Brightness_Mode(1): the timer runs for setting 161
+        bra     wkl
+wks:    mov     161,d0                          # our session: hold the off for the Backlit LCD time (Hold: 127 s)
+        call    s_7e67f822,[],4
+        extbu   d0
+        cmp     127,d0
+        bls     1f
+        mov     127,d0
+1:      add     d0,d0                           # in 500 ms ticks
+        movbu   d0,(7,a3)
+wkl:    mov     9,d2
+lit:    clr     d0
+        movbu   d0,(1,a3)
+        mov     1,d0
+        call    light,[d2,d3],24
+done:   mov     1,d0
+        ret     [d2,d3],24
+nowk:   clr     d0
+        ret     [d2,d3],24
 
 # light: ctrlLcdBacklight(d0) and the record usb_screen (d2 = action). quiet: the call only. Both are entered by
 # `call ...,[regs],24`, so (sp) holds room for the stock calls' return address.
@@ -161,3 +224,18 @@ quiet:  mov     d0,d2
         mov     d2,d0
         calls   (a2)
         ret     [d2,a2],24
+
+# F_MODE: fwop's handler for 0x911C (GetFirmwareUpdateMode), the first operation of a firmware update over MTP. It
+# marks the update for SCRN and runs the stock handler (entered with `calls (a3)`: a0 request, a1 response).
+F_MODE: movbu   (FLASH),d0
+        cmp     0,d0
+        bne     1f
+        mov     1,d0
+        movbu   d0,(FLASH)
+1:      jmp     FW_MODE
+
+# W_OP: fwop's handler for 0x9124 (GetLanguageCode, which `epm2mod camera flash` does not send): the computer's wake
+# request (the menu bar app's Turn Camera Screen On). It marks the wake for SCRN's next tick and runs the stock handler.
+W_OP:   mov     1,d0
+        movbu   d0,(WAKE)
+        jmp     FW_LANG

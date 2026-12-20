@@ -11,12 +11,17 @@ The base is webcam-10 without this spec (gen/usb-flash-screen/mkspec.py writes i
   0x7E501E1D) gets SCRN as its entry: the kernel copies the CPU0 task table into its control blocks at start-up, and
   S_GUI writes the copy 0x60758AFC at run time, before it starts the task, only while it holds the stock entry. So no
   early-loaded byte points into segment 2 (emulator/hookcheck.py).
-- SCRN and S_GUI go into segment 2, in the bytes of the `sdk api` handlers n11 and n12 of CustomPrint (printing, an
-  approved group), whose table words go to a stock `clr d0; retf`, as usb-flash-mtp took n28-n34.
+- the code goes into segment 2, in the bytes of the `sdk api` handlers of CustomPrint (printing, an approved group):
+  S_GUI and SCRN in n11-n12, SCRN's flash and wake step and the two op handlers below in n01-n03. Their table words
+  go to a stock `clr d0; retf`.
+- fwop's row for 0x911C (usb-flash-mtp), the first operation of `epm2mod camera flash`, goes to F_MODE: it marks a
+  firmware update, then runs the stock GetFirmwareUpdateMode. From then on SCRN keeps the screen on until the camera
+  leaves MTP. fwop's row for 0x9124 (GetLanguageCode, which camera flash does not send) goes to W_OP: the computer's
+  wake request (the menu bar app's Turn Camera Screen On), then the stock handler.
 SCRN uses the stock Backlit LCD timer and its wake: usb-lcd starts the timer in MTP, the stock code sets the level word
 to 1 when it runs out and back to 0 at a key; SCRN turns the backlight off and on at those changes, keeps it off while
 our webcam session streams, and lights it when the session ends, in other screens and when the camera leaves MTP. Its
-flags are in the log's state block (PST+120, +121, +123, +124), which log-menu clears at every start. Nothing here
+flags are in the log's state block (PST+120, +121, +123 to +127), which log-menu clears at every start. Nothing here
 runs on the update path (segment 2 is not loaded there, and S_GUI starts SCRN only in MTP). Check: lab.mjs, exit 0.
 """
 
@@ -42,8 +47,13 @@ NAME, BUILD = "usb-screen", "webcam-10"
 _cr = importlib.util.spec_from_file_location("card_runner_mkspec", os.path.join(ROOT, "gen", "card-runner", "mkspec.py"))
 CR = importlib.util.module_from_spec(_cr)
 _cr.loader.exec_module(CR)  # its ALIASES and transfers
-RUN = (0x7E9B939A, 0x7E9B9564)               # the `sdk api` handlers n11 and n12 (CustomPrint), whole, in address order
-HANDLERS = {"n11": 0x7E9B939A, "n12": 0x7E9B9440}
+# two runs of `sdk api` handlers of CustomPrint (printing), whole, in address order: n11-n12 (.text: S_GUI, SCRN) and
+# n01-n03 (.scrx: the flash and wake routines); in both, the table words are the only words that point in
+RUNS = {".text": (0x7E9B939A, 0x7E9B9564), ".scrx": (0x7E9B8C98, 0x7E9B8E20)}
+HANDLERS = {"n11": 0x7E9B939A, "n12": 0x7E9B9440, "n01": 0x7E9B8C98, "n02": 0x7E9B8CD1, "n03": 0x7E9B8D58}
+FWOP = (0x7E9B9C88, 0x7E9B9E78)              # usb-flash-mtp's fwop and its op table
+FW_MODE = 0x7F09205A                         # the stock GetFirmwareUpdateMode (0x911C), fwop's first row
+FW_LANG = 0x7F092180                         # the stock GetLanguageCode (0x9124, phase 1), which camera flash does not send
 TABLE, STUB = 0x7EBF8180, 0x7E611AE7         # the `sdk api` table (636 x 12 B, handler at +8); stock `clr d0; retf`
 TASK, TASK_ROW, TASK_OLD = 0x92, 0x7E439CB8, 0x7E501E1D  # USRTEST_C: its entry word in the CPU0 task table
 TCB_ENTRY = 0x60758AFC                       # the kernel's copy of that word, made at start-up (lab: 0x78 B per row)
@@ -52,13 +62,17 @@ FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
 FEATURE = "usb-lcd"
 EQU = {"PC_STATE": 0x605EFE80, "LIVE_ON_U": 0xBF0EB7F4, "LEVEL_U": 0xA05A5C74, "GUI_U": 0xBE4FD096,
        "RUN": 0xBE4FD040 + 120, "OFF": 0xBE4FD040 + 121, "LIVE": 0xBE4FD040 + 123, "TICKS": 0xBE4FD040 + 124,
+       "FLASH": 0xBE4FD040 + 125, "WAKE": 0xBE4FD040 + 126, "HOLD": 0xBE4FD040 + 127, "MODE_U": 0xA05A5C70,
+
        "TASK": TASK, "TCB_ENTRY": TCB_ENTRY, "TASK_OLD": TASK_OLD}
 EVENTS = [
     {"id": 3861, "name": "usb_screen", "level": "info",
      "doc": "The camera switched its backlight over USB in MTP. what.action: 1 = off, the Backlit LCD time ran out; "
      "2 = on, a key woke the screen; 3 = off, our webcam session streams; 4 = on, the session ended; 5 = on, another "
      "screen (a menu, an update); 6 = on, the camera left MTP; 7 = refused: the task's entry word was not the stock one, nothing runs (result: "
-     "that word). result: ctrlLcdBacklight's result (0 = API_SUCCESS)",
+     "that word); 8 = on, a firmware update started (its first operation, 0x911C): nothing switches the screen off "
+     "until the camera leaves MTP; 9 = on, the computer's wake request (MTP operation 0x9124), the Backlit LCD "
+     "timer starts again. result: ctrlLcdBacklight's result (0 = API_SUCCESS)",
      "args": [{"name": "what", "format": "hex", "fields": [
          {"name": "gui", "shift": 0, "bits": 16, "format": "hex"},
          {"name": "action", "shift": 16, "bits": 8, "format": "dec"},
@@ -99,32 +113,34 @@ def main():
     blk, _ = image(desc["specs"])
     stock, _ = image([])
     o = Ops(blk, b"")
-    LO, HI = (RUN[0] + 3) & ~3, RUN[1]
-    assert o.get(RUN[0], HI - RUN[0]) == stock[RUN[0] - BASE:HI - BASE], "the handlers n11-n12 are in use"
     assert o.get(STUB, 3) == bytes.fromhex("00de00"), "the stub is not stock"
     words = {}
     for k in range(636):
         at = TABLE + 12 * k + 8
         w = struct.unpack("<I", o.get(at, 4))[0]
-        if RUN[0] <= w < HI:
+        if any(lo <= w < hi for lo, hi in RUNS.values()):
             words[at] = w
     assert sorted(words.values()) == sorted(HANDLERS.values()), {hex(a): hex(w) for a, w in words.items()}
-    wins = []
-    for al in CR.ALIASES:
-        a0, a1 = (RUN[0] + al) & 0xFFFFFFFF, (HI - 1 + al) & 0xFFFFFFFF
-        for top in sorted({a0 >> 16, a1 >> 16}):
-            pat, i = struct.pack("<H", top), -1
-            while (i := blk.find(pat, i + 1)) >= 0:
-                if i >= 2 and RUN[0] <= (struct.unpack_from("<I", blk, i - 2)[0] - al) & 0xFFFFFFFF < HI:
-                    wins.append(hex(BASE + i - 2))
-    # the table words, and byte runs inside instructions that read like a word into the run (scWcsprintf
-    # 0x7E9BC739, 0x7E9BC7E5, 0x7E9BC892 and 0x7F09D592 through the flash copy's alias): tools/freespace.py's
-    # pointer check, which decodes the code, judges them (gen/run.sh's free-space step)
+    # byte runs inside instructions that read like a word into n11 (scWcsprintf 0x7E9BC739, 0x7E9BC7E5, 0x7E9BC892
+    # and 0x7F09D592 through the flash copy's alias): tools/freespace.py's pointer check, which decodes the code,
+    # judges them (gen/run.sh's free-space step)
     noise = {0x7E9BC739, 0x7E9BC7E5, 0x7E9BC892, 0x7F09D592}
-    assert sorted(int(w, 16) for w in wins if int(w, 16) not in noise) == sorted(words), wins
-    # no call, jump or branch from outside the run lands inside (the handlers' own branches stay inside it)
-    inward = [(hex(site), hex(t)) for site, _, t in CR.transfers() if RUN[0] <= t < HI and not RUN[0] <= site < HI]
-    assert not inward, inward
+    transfers = CR.transfers()
+    for lo, hi in RUNS.values():
+        assert o.get(lo, hi - lo) == stock[lo - BASE:hi - BASE], "the handlers 0x%08X-0x%08X are in use" % (lo, hi)
+        wins = []
+        for al in CR.ALIASES:
+            a0, a1 = (lo + al) & 0xFFFFFFFF, (hi - 1 + al) & 0xFFFFFFFF
+            for top in sorted({a0 >> 16, a1 >> 16}):
+                pat, i = struct.pack("<H", top), -1
+                while (i := blk.find(pat, i + 1)) >= 0:
+                    if i >= 2 and lo <= (struct.unpack_from("<I", blk, i - 2)[0] - al) & 0xFFFFFFFF < hi:
+                        wins.append(BASE + i - 2)
+        mine = sorted(a for a, w in words.items() if lo <= w < hi)
+        assert sorted(w for w in wins if w not in noise) == mine, [hex(w) for w in wins]
+        # no call, jump or branch from outside the run lands inside (the handlers' own branches stay inside it)
+        inward = [(hex(site), hex(t)) for site, _, t in transfers if lo <= t < hi and not lo <= site < hi]
+        assert not inward, inward
     assert struct.unpack("<I", o.get(TASK_ROW, 4))[0] == TASK_OLD, "USRTEST_C's entry is not stock"
     lgui = json.load(open(os.path.join(ROOT, "data", "specs", "usb-lcd.json")))["ops"]
     lcode = [op for op in lgui if BASE + int(op["offset"], 16) == L_GUI][0]["new"]
@@ -132,6 +148,13 @@ def main():
     jmp = o.get(site, 5)
     assert jmp[0] == 0xDC, jmp.hex()
     r_gui = (site + struct.unpack("<i", jmp[1:5])[0]) & 0xFFFFFFFF
+    code_mtp = o.get(FWOP[0], FWOP[1] - FWOP[0])
+    fw_rows = {}
+    for op, phase, handler in ((0x911C, 0, FW_MODE), (0x9124, 1, FW_LANG)):
+        row = struct.pack("<HHI", op, phase, handler)  # fwop's row {u16 op, u16 phase, u32 handler}, found once
+        i = code_mtp.find(row)
+        assert i >= 0 and code_mtp.find(row, i + 1) < 0 and i % 4 == 0, hex(op)
+        fw_rows[op] = FWOP[0] + i + 4
     old_id, bid = dictionary(desc["specs"])
 
     lo_put = 0x7E4C9514                          # log_put: the third `movm [d2,d3,a2,a3],(sp); mov psw,d2` of log-menu
@@ -142,26 +165,40 @@ def main():
     asm += open(os.path.join(HERE, "scrn.s")).read()
     targets = sorted(set(re.findall(r"call\s+s_([0-9a-f]{8})", asm)))
     args = ["--defsym=s_%s=0x%s" % (t, t) for t in targets]
-    args += ["--defsym=log_put=%#x" % at[2], "--defsym=R_GUI=%#x" % r_gui, "--section-start=.text=%#x" % LO]
+    args += ["--defsym=log_put=%#x" % at[2], "--defsym=R_GUI=%#x" % r_gui, "--defsym=FW_MODE=%#x" % FW_MODE,
+             "--defsym=FW_LANG=%#x" % FW_LANG]
+    args += ["--section-start=%s=%#x" % (sec, (lo + 3) & ~3) for sec, (lo, hi) in RUNS.items()]
     s, ob, e, sb = (os.path.join(work, "scrn." + k) for k in ("s", "o", "elf", "bin"))
     with open(s, "w") as fh:
         fh.write(asm)
     L.run(L.BIN + "/mn10300-elf-as", "-o", ob, s)
-    L.run(L.BIN + "/mn10300-elf-ld", *args, "-e", "%#x" % LO, "-o", e, ob)
+    L.run(L.BIN + "/mn10300-elf-ld", *args, "-e", "%#x" % ((RUNS[".text"][0] + 3) & ~3), "-o", e, ob)
     syms = {}
     for line in L.run(L.BIN + "/mn10300-elf-nm", e).splitlines():
+        if len(line.split()) != 3:
+            continue  # an undefined symbol
         a, _, n = line.split()
         syms[n] = int(a, 16)
-    L.run(L.BIN + "/mn10300-elf-objcopy", "-O", "binary", "-j", ".text", e, sb)
-    code = open(sb, "rb").read()
-    assert LO + len(code) <= HI, "scrn.s does not fit: %d B, %d free" % (len(code), HI - LO)
+    codes = {}
+    for sec, (lo, hi) in RUNS.items():
+        L.run(L.BIN + "/mn10300-elf-objcopy", "-O", "binary", "-j", sec, e, sb)
+        codes[sec] = open(sb, "rb").read()
+        assert ((lo + 3) & ~3) + len(codes[sec]) <= hi, "%s does not fit: %d B, %d free" % (sec, len(codes[sec]), hi - lo)
 
     for at_, w in sorted(words.items()):
         name = [n for n, a in HANDLERS.items() if a == w][0]
         o.add(at_, struct.pack("<I", STUB), "`sdk api` table 0x%08X, %s (CustomPrint, printing), handler word: 0x%08X "
               "-> 0x%08X, a stock `clr d0; retf`: the shell command cannot enter the code below" % (TABLE, name, w, STUB))
-    o.add(LO, code, "S_GUI and SCRN: the backlight over USB in MTP, run by the camera (%d B in segment 2, in the bytes of "
-          "the `sdk api` handlers n11-n12 0x%08X-0x%08X)" % (len(code), RUN[0], HI))
+    o.add(fw_rows[0x911C], struct.pack("<I", syms["F_MODE"]), "fwop's op table (usb-flash-mtp), 0x911C's handler: "
+          "GetFirmwareUpdateMode 0x%08X -> F_MODE 0x%08X, which marks a firmware update first" % (FW_MODE, syms["F_MODE"]))
+    o.add(fw_rows[0x9124], struct.pack("<I", syms["W_OP"]), "fwop's op table (usb-flash-mtp), 0x9124's handler: "
+          "GetLanguageCode 0x%08X -> W_OP 0x%08X, the computer's wake request, then the stock handler"
+          % (FW_LANG, syms["W_OP"]))
+    for sec, what in ((".text", "S_GUI and SCRN: the backlight over USB in MTP, run by the camera"),
+                      (".scrx", "F_MODE, W_OP and SCRN's flash and wake step")):
+        lo, hi = RUNS[sec]
+        o.add((lo + 3) & ~3, codes[sec], "%s (%d B in segment 2, in the bytes of the `sdk api` handlers 0x%08X-0x%08X)"
+              % (what, len(codes[sec]), lo, hi))
     new = bytes([0xDC]) + struct.pack("<i", syms["S_GUI"] - site)
     for k in range(5):
         if jmp[k] != new[k]:
@@ -183,7 +220,8 @@ def main():
          "screens and when the camera leaves MTP; usb_screen (%d) for each. Task USRTEST_C (SCRN, started by S_GUI at "
          "the end of usb-lcd's L_GUI) in %d B of segment 2 from 0x%08X; the build id %s of "
          "data/logdict/events-%s.json in the log's block header. Needs the specs of data/builds/%s.json before it."
-         % (EVENTS[0]["id"], len(code), LO, bid.hex(), bid.hex(), BUILD), o.ops, _build_id=bid.hex())
+         % (EVENTS[0]["id"], sum(map(len, codes.values())), RUNS[".text"][0], bid.hex(), bid.hex(), BUILD), o.ops,
+         _build_id=bid.hex())
 
     d = copy.deepcopy(desc)
     what = ("; plugged in over USB in MTP, the camera switches its screen off after the Backlit LCD time and on at a "
@@ -198,7 +236,8 @@ def main():
         json.dump(d, fh, indent=1)
         fh.write("\n")
     print("wrote data/builds/%s.json, label %s" % (BUILD, d["label"]))
-    print("code %d B at %#x, S_GUI %#x, SCRN %#x" % (len(code), LO, syms["S_GUI"], syms["SCRN"]))
+    print(", ".join("%s %d B" % (k, len(v)) for k, v in codes.items()),
+          " ".join("%s %#x" % (n, syms[n]) for n in ("S_GUI", "SCRN", "STEP", "F_MODE", "W_OP", "light")))
 
 
 if __name__ == "__main__":

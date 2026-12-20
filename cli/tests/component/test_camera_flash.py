@@ -327,7 +327,8 @@ def test_the_write_goes_with_the_backlight_on_and_the_owners_yes(tmp_path: Path)
     camflash.flash(DATA, image(), bench.host)
     assert bench.camera.lit_at_write == 1 and bench.camera.written == IMAGE
     (asked,) = bench.asked
-    # asked once, with the backlight already on, the lock held, and nothing but the probe sent yet
+    # asked once, with the backlight already on, the lock held, and nothing but the probe sent yet: the probe
+    # (0x911C) goes first, so webcam-10's firmware holds the screen on from before the question (usb-screen, action 8)
     assert asked == {"backlight": 1, "lock free": False, "ops": asked["ops"]} and set(asked["ops"]) == {camlink.FIRMUP_MODE}
     with flashlock.free(bench.host.screen_lock) as free:
         assert free  # the lock is let go once the camera is back

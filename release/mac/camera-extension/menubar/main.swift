@@ -141,6 +141,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "login":
             program(["menubar", "login", login ? "off" : "on"])
             refreshLogin()
+        case "screen": webcam.screenOn()
         case "copy":
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(streamAddress, forType: .string)
