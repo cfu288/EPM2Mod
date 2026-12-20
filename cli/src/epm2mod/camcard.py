@@ -26,7 +26,11 @@ PATHS = re.compile(
 #: The bytes sent per operation: the piece size the stock update upload uses (0x9119).
 PIECE = 0xF800
 #: The labels of the builds with 0x948B, by label. A test checks it against every build description.
-LABELS = {"2027.02.26": "webcam-9", "2027.02.27": "webcam-10"}
+LABELS = {
+    "2027.02.26": "webcam-9",
+    "2027.02.27": "webcam-10",
+    "2027.02.28": "webcam-11",
+}
 #: The oldest of them: the label a camera needs at least, when it has none.
 NEEDED = min(LABELS)
 
