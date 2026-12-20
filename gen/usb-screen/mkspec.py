@@ -1,10 +1,11 @@
-"""Write data/specs/usb-screen.json, its log dictionary and the build webcam-10 again with it: the camera switches its
-backlight off and on by itself over USB in MTP (scrn.s), so no computer has to send `sdk api A11`.
+"""Write data/specs/usb-screen-2.json, its log dictionary and the build webcam-11 with it, and webcam-10 again with its
+data/specs/usb-screen.json as it was flashed: the camera switches its backlight off and on by itself over USB in MTP
+(scrn.s), so no computer has to send `sdk api A11`.
 
     uv run python gen/usb-screen/mkspec.py WORKDIR
     WORKDIR  scratch folder for the assembler files (outside the repository)
 
-The base is webcam-10 without this spec (gen/usb-flash-screen/mkspec.py writes it first). The changes:
+The base is webcam-10 without data/specs/usb-screen.json (gen/usb-flash-screen/mkspec.py writes it first). The changes:
 - usb-lcd's L_GUI ends with `jmp R_GUI`; it becomes `jmp S_GUI`, which in MTP starts task USRTEST_C once and then
   jumps to R_GUI. L_GUI runs at every GUI state change and key event (task CA_MAIN, segment 3).
 - task USRTEST_C (id 0x92, priority 11, stack 0x800; dormant in stock: its entry is the stock test task "Hello World"
@@ -44,7 +45,11 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BUILD = "usb-screen", "webcam-10"
+NAME, BUILD, LABEL = "usb-screen-2", "webcam-11", "2027.02.28"
+# webcam-10 (flashed 2026-12-20) keeps data/specs/usb-screen.json as it was written at #181 d0cfa1db: its SCRN never
+# started on the camera (the stock test task still ran in USRTEST_C at the one start, camera 2026-12-20). This
+# generator writes it into webcam-10 again unchanged and makes usb-screen-2 for webcam-11.
+BASE_BUILD, FROZEN = "webcam-10", "usb-screen"
 _cr = importlib.util.spec_from_file_location("card_runner_mkspec", os.path.join(ROOT, "gen", "card-runner", "mkspec.py"))
 CR = importlib.util.module_from_spec(_cr)
 _cr.loader.exec_module(CR)  # its ALIASES and transfers
@@ -73,7 +78,8 @@ EVENTS = [
      "screen (a menu, an update); 6 = on, the camera left MTP; 7 = refused: the task's entry word was not the stock one, nothing runs (result: "
      "that word); 8 = on, a firmware update started (its first operation, 0x911C): nothing switches the screen off "
      "until the camera leaves MTP; 9 = on, the computer's wake request (our MTP operation 0x948C), the Backlit "
-     "LCD timer starts again. result: ctrlLcdBacklight's result (0 = API_SUCCESS)",
+     "LCD timer starts again; 10 = the task did not start (OlyTaSt's answer as result: the stock "
+     "test task still ran), tried again at the next GUI event. result: ctrlLcdBacklight's result (0 = API_SUCCESS)",
      "args": [{"name": "what", "format": "hex", "fields": [
          {"name": "gui", "shift": 0, "bits": 16, "format": "hex"},
          {"name": "action", "shift": 16, "bits": 8, "format": "dec"},
@@ -92,7 +98,8 @@ def dictionary(specs):
     assert not {e["id"] for e in EVENTS} & {e["id"] for e in d["events"]}
     events = d["events"] + [dict(copy.deepcopy(e), spec=NAME, feature=FEATURE) for e in EVENTS]
     bid = L.build_id(events)
-    d["note"] = ("The dictionary of data/builds/webcam-10.json: the events of data/logdict/events-%s.json (%s) and the "
+    d["note"] = ("The dictionary of data/builds/webcam-10.json and webcam-11.json (one build id: the screen event has the "
+                 "same fields in both): the events of data/logdict/events-%s.json (%s) and the "
                  "screen event of data/specs/%s.json. Written by gen/usb-screen/mkspec.py." % (old, prev, NAME))
     d["events"] = events
     out = os.path.join(ROOT, "data", "logdict", "events-%s.json" % bid.hex())
@@ -108,9 +115,9 @@ def dictionary(specs):
 def main():
     work = sys.argv[1]
     os.makedirs(work, exist_ok=True)
-    full = json.load(open(os.path.join(ROOT, "data", "builds", BUILD + ".json")))
+    full = json.load(open(os.path.join(ROOT, "data", "builds", BASE_BUILD + ".json")))
     desc = copy.deepcopy(full)
-    desc["specs"] = [s_ for s_ in desc["specs"] if s_ != "data/specs/%s.json" % NAME]
+    desc["specs"] = [s_ for s_ in desc["specs"] if s_ not in ("data/specs/%s.json" % n for n in (NAME, FROZEN))]
     blk, _ = image(desc["specs"])
     stock, _ = image([])
     o = Ops(blk, b"")
@@ -225,23 +232,33 @@ def main():
          "stock timer's level word), on at a key, off while our webcam session streams, on when it ends, in other "
          "screens and when the camera leaves MTP; usb_screen (%d) for each. Task USRTEST_C (SCRN, started by S_GUI at "
          "the end of usb-lcd's L_GUI) in %d B of segment 2 from 0x%08X; the build id %s of "
-         "data/logdict/events-%s.json in the log's block header. Needs the specs of data/builds/%s.json before it."
-         % (EVENTS[0]["id"], sum(map(len, codes.values())), RUNS[".text"][0], bid.hex(), bid.hex(), BUILD), o.ops,
+         "data/logdict/events-%s.json in the log's block header. Needs the specs of data/builds/%s.json (without "
+         "data/specs/%s.json) before it."
+         % (EVENTS[0]["id"], sum(map(len, codes.values())), RUNS[".text"][0], bid.hex(), bid.hex(), BASE_BUILD,
+            FROZEN), o.ops,
          _build_id=bid.hex())
 
-    d = copy.deepcopy(desc)
-    what = ("; plugged in over USB in MTP, the camera switches its screen off after the Backlit LCD time and on at a "
-            "button press, keeps it off during a webcam session and lights it when the session ends (data/specs/%s.json)"
-            % NAME)
-    d["what"] = d["what"].split(what)[0] + what  # a second run alone does not add it again
-    d["specs"] = d["specs"] + ["data/specs/%s.json" % NAME]
-    for key in ("sha256", "camera_tested"):
-        d.pop(key, None)
-    d["no_stabilizer"].pop("sha256", None)
-    with open(os.path.join(ROOT, "data", "builds", BUILD + ".json"), "w") as fh:
-        json.dump(d, fh, indent=1)
-        fh.write("\n")
-    print("wrote data/builds/%s.json, label %s" % (BUILD, d["label"]))
+    def write(build, spec_name, what, label):
+        d = copy.deepcopy(desc)
+        d["what"] = d["what"].split(what)[0] + what  # a second run alone does not add it again
+        d["specs"] = d["specs"] + ["data/specs/%s.json" % spec_name]
+        d["label"] = label
+        for key in ("sha256", "camera_tested"):
+            d.pop(key, None)
+        d["no_stabilizer"].pop("sha256", None)
+        with open(os.path.join(ROOT, "data", "builds", build + ".json"), "w") as fh:
+            json.dump(d, fh, indent=1)
+            fh.write("\n")
+        print("wrote data/builds/%s.json, label %s" % (build, label))
+
+    write(BASE_BUILD, FROZEN, "; plugged in over USB in MTP, the camera switches its screen off after the Backlit LCD time "
+          "and on at a button press, keeps it off during a webcam session and lights it when the session ends "
+          "(data/specs/%s.json)" % FROZEN, full["label"])
+    write(BUILD, NAME, "; plugged in over USB in MTP, the camera switches its screen off after the Backlit LCD time and "
+          "on at a button press or at the computer's wake request (0x948C), keeps it off during a webcam session and "
+          "lights it when the session ends, and keeps it lit from the first operation of a firmware update over USB; "
+          "the task that does it starts again at the next GUI event when the camera refused its start "
+          "(data/specs/%s.json)" % NAME, LABEL)
     print(", ".join("%s %d B" % (k, len(v)) for k, v in codes.items()),
           " ".join("%s %#x" % (n, syms[n]) for n in ("S_GUI", "SCRN", "STEP", "F_MODE", "W_OP", "light")))
 

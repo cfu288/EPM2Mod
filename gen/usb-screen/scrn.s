@@ -12,6 +12,8 @@
 #   - another GUI state (a menu, the update screens) while we hold it off: backlight on (action 5);
 #   - not MTP any more (Storage, unplugged): backlight on if we held it off (action 6), and SCRN ends;
 #   - the control block's entry word is neither the stock one nor SCRN: no task (action 7, result = the word);
+#   - OlyTaSt refuses (the stock test task still runs in USRTEST_C after the start): S_GUI tries again at each GUI
+#     event and records the first refusal (action 10, result = OlyTaSt's answer);
 #   - a firmware update's first operation (F_MODE, 0x911C): backlight on (action 8), and nothing switches it off
 #     until the camera leaves MTP;
 #   - the computer's wake request (W_OP, our MTP operation 0x948C): backlight on (action 9); the stock timer starts again, or,
@@ -45,6 +47,19 @@ S_GUI:                                          # from L_GUI's end: every regist
         mov     d0,(TCB_ENTRY)
 2:      mov     TASK,d0
         call    s_7e449541,[d2,d3],12           # OlyTaSt(USRTEST_C)
+        cmp     0,d0
+        bge     9f
+        clr     d1                              # refused: the stock test task of USRTEST_C still runs after the
+        movbu   d1,(RUN)                        # start (camera 2026-12-20); try again at the next GUI event
+        movbu   (HOLD),d1                       # record the first refusal only (HOLD is SCRN's, free until it runs)
+        cmp     0,d1
+        bne     9f
+        mov     1,d1
+        movbu   d1,(HOLD)
+        mov     d0,a0                           # action 10, result = OlyTaSt's answer
+        mov     0xA0000,d1
+        mov     EV_SCREEN,d0
+        call    log_put,[],0
 9:      mov     d2,psw
         nop
         nop

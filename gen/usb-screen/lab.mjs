@@ -46,6 +46,10 @@ function boot() {
     const a = R[D1] >>> 0;
     lab.lcd.push({ ms: t(), gui: a & 0xffff, action: (a >>> 16) & 0xff, live_on: a >>> 24, result: R[A0] >>> 0 });
   });
+  // busy: the first OlyTaSt(USRTEST_C) is refused, as on the camera (2026-12-20), where the stock test task still ran
+  // in it after the start: the id becomes one the kernel refuses (its own error path)
+  lab.busy = 0;
+  e.hook(0x7E449541, 'OlyTaSt', () => { if ((R[D0] >>> 0) === 0x92 && lab.busy > 0) { lab.busy--; lab.refused = (lab.refused || 0) + 1; R[D0] = 0x7FF; } });
   e.hook(BACKLIGHT, 'backlight', () => { const from = R[MDR] >>> 0; lab.modes.push({ ms: t(), on: R[D0] | 0, ours: (from >= 0x7E9B939A && from < 0x7E9B9564) || (from >= 0x7E9B8C98 && from < 0x7E9B8E20) }); });
   lab.run = (ms) => { if (lab.stop) return; const r = e.run({ maxLabMs: ms, maxMs: 1200000 }); if (r.why !== 'labtime') lab.stop = { why: r.why, pc: (r.pc ?? 0).toString(16) }; };
   lab.key = (k) => { press(e, k); lab.run(120); release(e, k); };
@@ -184,12 +188,23 @@ const heldOffs = wks.calls.filter((c) => c.ours && c.on === 0 && c.ms >= wks.t0 
 ok('W2', call(wks, 1, wks.t0) && act(wks, 9, wks.t0) && heldOffs.length === 0 && call(wks, 0, wks.t1),
   `the wake request in our session: on (action 9), no off for 6 s (hold ${wks.hold} ticks left), off again after the Backlit LCD time`);
 
+const busy = flow('task-busy-at-plug', 8, 4, (s, r) => {
+  s.key('UP'); s.run(1000);                   // a GUI event after the refusal: S_GUI tries again
+  r.t0 = ms(s);
+  r.dim_ms = s.until(1, 20000);
+  s.run(1500);
+  r.refused = s.refused || 0;
+}, (s) => { s.busy = 1; });
+const a10 = busy.events.find((x) => x.action === 10);
+ok('T1', busy.refused === 1 && a10 && call(busy, 0, busy.t0) && act(busy, 1, busy.t0),
+  `the first task start refused (${busy.refused}, action 10 ${a10 ? 'logged' : 'missing'}): started at the next GUI event, then off after the timer`);
+
 const sto = flow('storage-8s', 8, 1, (s) => { s.run(20000); });
 ok('N1', sto.pc_state === 1 && ours(sto) === 0 && sto.events.length === 0, `Storage: ${ours(sto)} backlight calls from our code (${sto.calls.length} in all), ${sto.events.length} usb_screen records`);
 const hold = flow('mtp-hold', 255, 4, (s) => { s.run(20000); });
 ok('N2', ours(hold) === 0 && hold.events.length === 0, `Hold: ${ours(hold)} backlight calls from our code in 20 s (${hold.calls.length} in all)`);
 
-const flows = [mtp, live, leave, other, refused, fl, wk, wks, sto, hold];
+const flows = [mtp, live, leave, other, refused, fl, wk, wks, busy, sto, hold];
 ok('F1', flows.every((f) => f.stop === null), 'no lab stop (fault, freeze or limit) in any flow');
 
 fs.writeFileSync(path.join(outDir, 'lab.json'), JSON.stringify({ checks, flows }, null, 1));
