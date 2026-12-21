@@ -314,7 +314,7 @@ class Command(unittest.TestCase):
             return {"mtp": [camshell.MTP_PID], "storage": [camshell.PID]}.get(camera.usb, [])
 
         with mock.patch.object(camlink, "connect_any", connect_any), mock.patch.object(
-            camlink, "connect", lambda _allow, mode: camera.open(mode)
+            camlink, "connect", lambda _allow, mode, restart=True: camera.open(mode)
         ), mock.patch.object(camconnect, "usb_products", products), mock.patch.object(
             camconnect, "USB_POLL", 0.0
         ), mock.patch.object(camrecipes, "SWITCH_POLL", 0.0), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -333,7 +333,7 @@ class Command(unittest.TestCase):
         camera = FakeCamera()
         camera.usb, camera.settings[82], camera.flash[82] = "mtp", [4, 4], 4
         with mock.patch.object(sys, "platform", "darwin"), mock.patch("os.geteuid", lambda: 501, create=True), \
-                mock.patch.object(camlink, "connect", lambda _allow, mode: None if camera.usb == mode == "storage" else camera.open(mode)):
+                mock.patch.object(camlink, "connect", lambda _allow, mode, restart=True: None if camera.usb == mode == "storage" else camera.open(mode)):
             status, text = self.run_cli(camera, "camera", "usb-switch", "storage")
         self.assertEqual(status, 0, text)
         self.assertEqual(camera.usb, "storage")

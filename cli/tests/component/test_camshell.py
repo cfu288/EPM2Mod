@@ -39,7 +39,7 @@ def opened(camera: Any, close: Any) -> Any:
         def close(self) -> None:
             close()
 
-    return lambda data, mode="mtp": ("mtp", Link())
+    return lambda data, mode="mtp", restart=True: ("mtp", Link())
 
 DATA: dict[str, Any] = json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8"))
 ALLOW = camshell.AllowList.load(DATA)
