@@ -634,8 +634,6 @@ SITE_IDS: dict[str, str | None] = {
     "disable-ibis": "disable-ibis",
     "webcam": "webcam",
     "tethered-shooting": "tethered-shooting",
-    "usb-screen": "usb-screen",
-    "usb-update": "usb-update",
     "command-line": None,
 }
 
@@ -645,6 +643,8 @@ def feature_problems(paths: RepoPaths) -> list[str]:
 
     Every guide in the guide folder must be linked from the README and be named
     in ``SITE_IDS``; every site id there must be in the site's feature list.
+    Every README feature row and every site feature must link a guide in the
+    guide folder, so a developer document cannot appear as a feature.
     """
     guides = sorted(paths.guides.glob("*.md"))
     readme_text = read_text(paths.readme)
@@ -657,6 +657,17 @@ def feature_problems(paths: RepoPaths) -> list[str]:
         else set()
     )
     problems = []
+    guide_names = {path.stem for path in guides}
+    guide_folder = link(paths.guides, paths.readme.parent)
+    for target in re.findall(r"^\| \[[^\]]+\]\(([^)]+)\)", readme_text, re.M):
+        folder, _, file = target.rpartition("/")
+        if folder != guide_folder or file.removesuffix(".md") not in guide_names:
+            problems.append(f"{readme_name} lists {target} as a feature, not a guide")
+    if site_path.exists():
+        for target in re.findall(r"\bguide: '([^']+)'", read_text(site_path)):
+            folder, _, file = target.rpartition("/")
+            if folder != paths.guides.name or file not in guide_names:
+                problems.append(f"{site_name} lists {target} as a feature, not a guide")
     for path in guides:
         guide, name = path.stem, paths.relative(path)
         if f"({link(path, paths.readme.parent)})" not in readme_text:

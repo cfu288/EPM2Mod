@@ -221,29 +221,4 @@ export const features: Feature[] = [
     ],
     screens: [{ src: ui('tethered-shooting.png'), alt: 'Tethered shooting with two photos received' }],
   },
-  {
-    id: 'usb-screen',
-    guide: 'guide/usb-screen',
-    name: 'Screen over USB',
-    summary: 'The screen dims after your Backlit LCD time while the camera is plugged in, so the battery lasts longer.',
-    steps: [
-      'Go to MENU → SETUP → Custom Menu → D → Backlit LCD and choose 8sec, 30sec or 1min.',
-      'Connect the camera to your computer and select MTP on the USB screen.',
-      'Press a button to wake the screen.',
-    ],
-    screens: [{ src: ui('backlit-lcd-list.png'), alt: 'Custom Menu D with the Backlit LCD list' }],
-  },
-  {
-    id: 'usb-update',
-    guide: 'guide/usb-update',
-    name: 'Firmware update over USB',
-    summary:
-      'Update the firmware over the USB cable in MTP mode, with no switch to Storage and no administrator rights on a Mac.',
-    steps: [
-      'Connect the camera to your computer and select MTP on the USB screen.',
-      'Run uv run epm2mod camera flash BUILD.',
-      'Press ON/OFF on the update result screen. The command checks the new version.',
-    ],
-    screens: [{ src: ui('firmware-label.png'), alt: 'The Firmware screen with the EPM2Mod version' }],
-  },
 ]

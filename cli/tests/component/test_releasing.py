@@ -444,6 +444,26 @@ class FeatureListTests(unittest.TestCase):
         self.assertIn("docs/guide/new-thing.md is not in readme.SITE_IDS: add its site id, or None", problems)
         self.assertIn("web/apps/site/src/features.ts has no feature 'level-gauge'", problems)
 
+    def test_a_feature_that_links_no_guide_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = write_manifest(Path(folder))
+            (root / "docs" / "guide").mkdir(parents=True)
+            (root / "docs" / "guide" / "level-gauge.md").write_text("# Level gauge\n")
+            (root / "README.md").write_text(
+                "| [Level gauge](docs/guide/level-gauge.md) |\n| [Update](docs/dev/usb-update.md) |\n"
+            )
+            site = RepoPaths(root).site_features
+            site.parent.mkdir(parents=True)
+            site.write_text("export const features = [{ id: 'level-gauge', guide: 'dev/usb-update' }]\n")
+            problems = readme.feature_problems(RepoPaths(root))
+        self.assertEqual(
+            problems,
+            [
+                "README.md lists docs/dev/usb-update.md as a feature, not a guide",
+                "web/apps/site/src/features.ts lists dev/usb-update as a feature, not a guide",
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
