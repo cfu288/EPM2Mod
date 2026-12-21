@@ -35,7 +35,7 @@ class Connected(unittest.TestCase):
         self.camera.usb = "mtp"
         self.allows: list[object] = []
 
-        def connect(allow: object, mode: str) -> object:
+        def connect(allow: object, mode: str, restart: bool = True) -> object:
             self.allows.append(allow)
             return self.camera.open(mode)
 
@@ -69,7 +69,7 @@ class Connected(unittest.TestCase):
                 raise RuntimeError("stop")
 
     def test_storage_without_a_shell_there_is_an_error(self) -> None:
-        with mock.patch.object(camlink, "connect", lambda allow, mode: None):
+        with mock.patch.object(camlink, "connect", lambda allow, mode, restart=True: None):
             with self.assertRaisesRegex(UnavailableError, "USB mode Storage"):
                 camconnect.open_link(Data(ALLOW), "storage")  # type: ignore[arg-type]
 
@@ -106,7 +106,7 @@ class EndsTheSession(unittest.TestCase):
         camera.settings[82] = [255, 255]
         events: list[object] = []
 
-        def connect(allow: camshell.AllowList, mode: str) -> camlink.PtpTransport:
+        def connect(allow: camshell.AllowList, mode: str, restart: bool = True) -> camlink.PtpTransport:
             wrap = CameraWrap(camera.open(mode))
             link = camlink.PtpTransport(wrap, camshell.Guard(allow, may_grab=True), lambda: events.append("closed"))
             link.product = camshell.MTP_PID
@@ -143,7 +143,7 @@ class UsbModeRead(unittest.TestCase):
         camera.usb = "mtp"
         camera.settings[82] = [255, 255]
         out = io.StringIO()
-        with mock.patch.object(camlink, "connect", lambda allow, mode: camera.open(mode)), contextlib.redirect_stdout(
+        with mock.patch.object(camlink, "connect", lambda allow, mode, restart=True: camera.open(mode)), contextlib.redirect_stdout(
             out
         ), contextlib.redirect_stderr(io.StringIO()):
             status = cli.main(["--project", str(ROOT), "camera", "usb-mode"])

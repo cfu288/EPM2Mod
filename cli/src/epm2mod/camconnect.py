@@ -24,10 +24,13 @@ def allow_list(data: Locator) -> camshell.AllowList:
     return camshell.AllowList.load(read_json(data.cam_allow))
 
 
-def open_link(data: Locator, mode: str = "mtp") -> tuple[str, PtpTransport]:
+def open_link(
+    data: Locator, mode: str = "mtp", restart: bool = True
+) -> tuple[str, PtpTransport]:
     """Open the camera in USB mode ``mode`` with the allow-list of ``data``; return the mode and the link.
 
-    The caller closes the link; ``connected`` does that for it.
+    The caller closes the link; ``connected`` does that for it. A read-only caller gives ``restart`` False, so it
+    never restarts the agent that another client's session holds (``macptp.open_mtp``).
 
     Raises:
         UnavailableError: no camera in that mode, or (macOS, Storage, no root) no shell there.
@@ -35,21 +38,23 @@ def open_link(data: Locator, mode: str = "mtp") -> tuple[str, PtpTransport]:
     allow = allow_list(data)
     if mode == "auto":
         return camlink.connect_any(allow)
-    link = camlink.connect(allow, mode)
+    link = camlink.connect(allow, mode, restart)
     if link is None:
         raise UnavailableError(f"the camera is in USB mode Storage: {camshell.SETUP}")
     return mode, link
 
 
 @contextlib.contextmanager
-def connected(data: Locator, mode: str = "mtp") -> Iterator[PtpTransport]:
+def connected(
+    data: Locator, mode: str = "mtp", restart: bool = True
+) -> Iterator[PtpTransport]:
     """Open the camera (``open_link``) for a ``with`` block and close the link when the block ends, on an error too.
 
     Example:
         >>> with connected(ctx.checkout()) as link:
         ...     label = cammovie.firmware_label(link.peek)
     """
-    _, link = open_link(data, mode)
+    _, link = open_link(data, mode, restart)
     try:
         yield link
     finally:

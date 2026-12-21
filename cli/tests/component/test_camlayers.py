@@ -448,6 +448,20 @@ class StaleHelpers(unittest.TestCase):
             self.assertEqual(macptp.open_mtp(ALLOW, Path("/nonexistent")), "link")
         self.assertEqual(run.call_args_list[0].args[0][:3], ["launchctl", "kickstart", "-k"])
 
+    def test_a_read_only_open_leaves_a_held_agent_alone(self) -> None:
+        """Camera run 054: a Debug Log read during a webcam session restarted the agent and broke the stream. With
+        restart off the open fails and names the other session; nothing is restarted."""
+        from unittest import mock
+
+        def busy(allow: object, path: Path) -> object:
+            raise camlink.StartError(f"{macptp.AGENT_BUSY}: {camlink.REPLUG}")
+
+        with mock.patch.object(macptp, "_open_mtp", busy), mock.patch.object(macptp.subprocess, "run") as run:
+            with self.assertRaises(camlink.StartError) as raised:
+                macptp.open_mtp(ALLOW, Path("/nonexistent"), restart=False)
+        run.assert_not_called()
+        self.assertIn("another client's session holds it", str(raised.exception))
+
 
 class Sentences(unittest.TestCase):
     """The user's sentences of the camera link (the end-to-end criteria, DESIGN.md section 13)."""

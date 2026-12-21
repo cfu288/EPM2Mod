@@ -36,7 +36,7 @@ class CameraState(unittest.TestCase):
         out = io.StringIO()
         products = [{"mtp": camshell.MTP_PID, "storage": camshell.PID}[camera.usb]]
         with mock.patch.object(
-            camlink, "connect", lambda allow, mode: camera.open(mode)
+            camlink, "connect", lambda allow, mode, restart=True: camera.open(mode)
         ), mock.patch.object(
             camconnect, "usb_products", lambda: products
         ), contextlib.redirect_stdout(

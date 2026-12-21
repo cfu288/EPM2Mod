@@ -355,7 +355,7 @@ class WebcamFromTheZipTests(unittest.TestCase):
             "from epm2mod.camlink import StartError\n"
             "sys.platform = 'darwin'\n"
             "seen = []\n"
-            "def open_mtp(allow):\n"
+            "def open_mtp(allow, restart=True):\n"
             "    seen.append(len(allow.names))\n"
             "    raise StartError('no Olympus camera in USB mode MTP')\n"
             "macptp.open_mtp = open_mtp\n"

@@ -338,7 +338,9 @@ def _olympus_devices() -> list[dict[str, Any]]:
     return found
 
 
-def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:
+def open_mtp(
+    allow: camshell.AllowList, sock: Path = SOCKET, restart: bool = True
+) -> PtpTransport:
     """Open the camera over MTP: through the launch agent's socket when it answers, else a helper of this process.
 
     An agent that finds no camera while macOS lists the E-PM2 has stopped seeing cameras (camera run A1,
@@ -347,7 +349,8 @@ def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:
 
     An agent that sends no hello within ``HELLO_WAIT`` seconds is busy with an earlier client's session (owner's
     Mac, 2026-12-16: an app force-quit 14 h before still held it): it is restarted the same way, which ends that
-    session.
+    session. With ``restart`` False (a read-only reader) a busy agent is left alone and the open fails: camera run
+    054 restarted the agent for a Debug Log read and broke a webcam stream.
 
     Raises:
         StartError: not macOS, no helper, no camera in MTP mode, or no session.
@@ -362,6 +365,11 @@ def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:
             raise StartError(
                 f"{NO_CAMERA}: the camera agent is not running; start it with `epm2mod camera agent install`, "
                 "then try again"
+            ) from None
+        if busy and not restart:
+            raise StartError(
+                f"{AGENT_BUSY}: another client's session holds it (a webcam or tether session); this read leaves "
+                "that session alone: try again when it ends"
             ) from None
         if not (busy or (unseen and sock.exists())):
             raise

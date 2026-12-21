@@ -949,6 +949,33 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
+            "camera log",
+            DEVELOPERS,
+            "Read the Debug Log records that the camera's RAM rings hold over USB mode MTP, from a cursor on; with "
+            "--expect, judge them. Reads memory only and never restarts the camera agent: during another client's "
+            "session (a webcam stream) it fails and leaves that session alone.",
+            "a line per record, then a cursor line (cursor: A:B) for the next --since; with --expect, only that "
+            "event's records and the error records, then a CHECK PASS or CHECK FAIL line",
+            True,
+            "",
+            (
+                "epm2mod camera log",
+                "epm2mod camera log --since 17269:4100 --expect usb_screen:1",
+            ),
+            {
+                "records": "the records shown, each as `log decode --json` gives it",
+                "cursor": "each ring's record count at this read (A:B), for --since",
+                "lost": "the records the rings overwrote after --since",
+                "check": "with --expect: pass or fail; null without it",
+            },
+            {
+                1: "with --expect: no record of that event (and action) since the cursor, or an error record",
+                3: "--build names no build, or no build has the camera's label",
+                6: "no camera in USB mode MTP, another client's session holds the camera agent, or a firmware "
+                "without usb-tools",
+            },
+        ),
+        Command(
             "camera wait",
             DEVELOPERS,
             "Wait until the camera is on USB in a mode, or has left USB; looks at the bus twice a second and "
@@ -2460,7 +2487,7 @@ def _cam_state(args: argparse.Namespace, ctx: Context) -> int:
     usb = camconnect.usb_mode()
     label = gui = level = source = None
     if usb == "mtp":
-        with camconnect.connected(checkout) as link:
+        with camconnect.connected(checkout, restart=False) as link:
             label = cammovie.firmware_label(link.peek)
             gui = camprim.gui_state(link)
             power = camrecipes.read_power(camrecipes.Cam(link))
@@ -2495,6 +2522,82 @@ def _cam_state(args: argparse.Namespace, ctx: Context) -> int:
         )
         return DIFFERS
     return 0
+
+
+def _log_cursor(text: str) -> tuple[int, int]:
+    """The ``--since`` cursor of ``camera log`` (``camrun.parse_cursor``), as argparse wants it."""
+    from . import camrun
+
+    try:
+        return camrun.parse_cursor(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"not a cursor: {text} (give the A:B of a cursor line)"
+        ) from None
+
+
+def _log_expect(text: str) -> tuple[str, int | None]:
+    """The ``--expect`` of ``camera log``: the event name and the action number, or None for any action."""
+    event, colon, action = text.partition(":")
+    if not event or (colon and not action.isdigit()):
+        raise argparse.ArgumentTypeError(
+            f"not EVENT or EVENT:ACTION: {text} (the action is a number)"
+        )
+    return event, int(action) if colon else None
+
+
+def _cam_log(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera log``: the rings' records from a cursor on, read by peek; with ``--expect``, a verdict.
+
+    The link never restarts a busy agent (``restart=False``): camera run 054's read did, and broke a webcam stream.
+    """
+    from . import camconnect, cammovie, camrun, scriptlab
+    from .builds import with_label
+
+    checkout = ctx.checkout()
+    event, action = args.expect or ("", None)
+    with camconnect.connected(checkout, restart=False) as link:
+        name = args.build
+        if name is None:
+            label = cammovie.firmware_label(link.peek)
+            found = with_label(checkout, label) if label else []
+            if not found:
+                raise NotFoundError(
+                    f"no build has the camera's label {label or '(none)'}: give --build"
+                )
+            name = found[0]
+        words = load_dictionary(scriptlab.build_events(checkout, checkout.build(name)))
+        records, cursor, lost = camrun.read_log(link, words, args.since or (0, 0))
+    check, shown = None, records
+    hits: list[dict[str, Any]] = []
+    errors: list[dict[str, Any]] = []
+    if args.expect:
+        hits, errors = camrun.expect_log(records, event, action)
+        check = "pass" if hits and not errors else "fail"
+        shown = [r for r in records if r["event"] == event or r in errors]
+    if args.json:
+        _document(
+            args.command_name,
+            check != "fail",
+            records=shown,
+            cursor=f"{cursor[0]}:{cursor[1]}",
+            lost=lost,
+            check=check,
+        )
+        return DIFFERS if check == "fail" else 0
+    for r in shown:
+        print(
+            f"cpu {r['cpu']} {r['seq']} t={r['time_us'] / 1e6:.1f}s {r['event']} {r.get('level')} "
+            f"{json.dumps(r.get('args'))}"
+        )
+    print(f"{len(records)} records, {lost} lost (overwritten after the cursor)")
+    print(f"cursor: {cursor[0]}:{cursor[1]}")
+    if check is not None:
+        print(
+            f"CHECK {check.upper()}: {event}{'' if action is None else f':{action}'} x{len(hits)}, "
+            f"{len(errors)} error records"
+        )
+    return DIFFERS if check == "fail" else 0
 
 
 def _cam_wait(args: argparse.Namespace, ctx: Context) -> int:
@@ -3022,6 +3125,7 @@ HANDLERS: dict[str, Handler] = {
     "camera battery": _cam_battery,
     "camera state": _cam_state,
     "camera wait": _cam_wait,
+    "camera log": _cam_log,
     "camera webcam": _cam_webcam,
     "camera commands": _cam_commands,
     "script check": _script,
@@ -3577,6 +3681,26 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--expect-build",
             metavar="NAME",
             help="exit 1 unless the camera runs the build NAME (its label is the description's)",
+        )
+        _add_json(parser)
+    elif command == "camera log":
+        parser.add_argument(
+            "--build",
+            metavar="NAME",
+            help="the build on the camera, for its event dictionary; default: the build with the camera's label",
+        )
+        parser.add_argument(
+            "--since",
+            metavar="CURSOR",
+            type=_log_cursor,
+            help="the cursor (A:B) of an earlier read's cursor line; default: every record the rings still hold",
+        )
+        parser.add_argument(
+            "--expect",
+            metavar="EVENT[:ACTION]",
+            type=_log_expect,
+            help="exit 0 only when a record of EVENT (with that action field) is there since the cursor and no "
+            "error record is",
         )
         _add_json(parser)
     elif command == "camera wait":
