@@ -52,9 +52,22 @@ function boot() {
   // of it answers OK and runs nothing of ours; the lab, with no USB host, never starts that loop. The start goes to
   // USRTEST_D's stock loop instead: OK, and no SCRN. USRTEST_D is never started on the camera.
   lab.camera = true;
+  // On the camera both USRTEST_C (0x92) and USRTEST_D (0x93) are created and running their stock loops once the USB
+  // connection is up (webcam-10, -11 and -12, 2026-12-20: their control blocks are linked and their stacks hold
+  // 0x7E501E1D's and 0x7E501E63's frames); the lab, with no USB host, never creates them. So at the first start of
+  // either, the lab starts it with its stock entry (the entry copy at +0x4C goes back to stock for the call, and then
+  // to what the caller wrote), as the camera's task already ran: the start runs nothing of ours.
+  const STOCK = { 0x92: [0x60758AFC, 0x7E501E1D], 0x93: [0x60758B74, 0x7E501E63] };
+  lab.started = {};
   e.hook(0x7E449541, 'OlyTaSt', () => {
     const id = R[D0] >>> 0;
-    if (lab.camera && id === 0x92) { lab.queued = (lab.queued || 0) + 1; R[D0] = 0x93; return; }
+    if (lab.camera && STOCK[id] && !lab.started[id]) {
+      const [at, stock] = STOCK[id], ours = e.r32(at) >>> 0, back = R[MDR] >>> 0;
+      lab.started[id] = true;
+      e.w32(at, stock);
+      e.hook(back, 'restore-' + id, () => { if (e.r32(at) >>> 0 === stock) e.w32(at, ours); });
+      return;
+    }
     if (id === 0x93 && lab.busy > 0) { lab.busy--; lab.refused = (lab.refused || 0) + 1; R[D0] = 0x7FF; }
   });
   e.hook(BACKLIGHT, 'backlight', () => { const from = R[MDR] >>> 0; lab.modes.push({ ms: t(), on: R[D0] | 0, ours: (from >= 0x7E9B939A && from < 0x7E9B9564) || (from >= 0x7E9B8C98 && from < 0x7E9B8E20) }); });
