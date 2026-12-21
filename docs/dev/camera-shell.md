@@ -227,7 +227,18 @@ battery: 100 %, power source 0x200
 
 The USB mode comes from the bus. In USB mode MTP the command also reads the build label of the firmware from the
 camera's memory, with the builds whose description has it, the screen's GUI state and the battery. In USB mode
-Storage it opens nothing, so the label is not read there.
+Storage opens nothing, so the label is not read there.
+
+### camera log
+
+To check what the firmware logged during a camera task, read the Debug Log's RAM rings over USB mode MTP. First take a cursor before the step, then check the step from that cursor:
+
+```text
+uv run epm2mod camera log                     # ends with a cursor line, like: cursor: 17270:4100
+uv run epm2mod camera log --since 17270:4100 --expect usb_screen:1
+```
+
+`--expect EVENT:ACTION` exits 0 if the records since the cursor include that event with that `action` field and no error record; it prints CHECK PASS or CHECK FAIL. A read saves nothing, so each check reads from its own cursor and gets the same result every time. Each ring holds the last 512 records, and the summary line counts the records lost after the cursor. The command reads memory only. If another client's session holds the camera agent (a webcam stream), it exits 6 and leaves that session untouched. Without `--build`, it decodes using the dictionary for the build with the camera's label.
 
 ### camera wait
 

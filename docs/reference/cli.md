@@ -1343,6 +1343,42 @@ epm2mod camera wait usb --mode mtp
 epm2mod camera wait usb --mode none --timeout 30
 ```
 
+### epm2mod camera log
+
+Read the Debug Log records that the camera's RAM rings hold over USB mode MTP, from a cursor on; with --expect, judge them. Reads memory only and never restarts the camera agent: during another client's session (a webcam stream) it fails and leaves that session alone.
+
+```
+epm2mod camera log [-h] [--build NAME] [--since CURSOR] [--expect EVENT[:ACTION]] [--json]
+```
+
+- Output: a line per record, then a cursor line (cursor: A:B) for the next --since; with --expect, only that event's records and the error records, then a CHECK PASS or CHECK FAIL line.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `--build NAME` | the build on the camera, for its event dictionary; default: the build with the camera's label |  |
+| `--since CURSOR` | the cursor (A:B) of an earlier read's cursor line; default: every record the rings still hold |  |
+| `--expect EVENT[:ACTION]` | exit 0 only when a record of EVENT (with that action field) is there since the cursor and no error record is |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `records`: the records shown, each as `log decode --json` gives it
+- `cursor`: each ring's record count at this read (A:B), for --since
+- `lost`: the records the rings overwrote after --since
+- `check`: with --expect: pass or fail; null without it
+
+- Exit 1: with --expect: no record of that event (and action) since the cursor, or an error record.
+- Exit 3: --build names no build, or no build has the camera's label.
+- Exit 6: no camera in USB mode MTP, another client's session holds the camera agent, or a firmware without usb-tools.
+
+Examples:
+
+```sh
+epm2mod camera log
+epm2mod camera log --since 17269:4100 --expect usb_screen:1
+```
+
 ### epm2mod camera webcam
 
 Use the camera as a 1080p webcam over USB mode MTP on macOS (no admin rights): H.264 for the EPM2Mod camera extension and a motion JPEG stream for OBS (a build with the webcam's firmware side, usb-tools-9 or later).

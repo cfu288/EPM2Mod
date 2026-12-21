@@ -115,6 +115,59 @@ class Rings:
         return [r for r in decode(blocks, self.words) if "event" in r] if blocks else []
 
 
+def read_log(
+    link: Transport, words: Dictionary, since: tuple[int, int] = (0, 0)
+) -> tuple[list[dict[str, Any]], tuple[int, int], int]:
+    """Read the Debug Log records that both rings still hold from the cursor ``since`` on. Reads only, keeps nothing.
+
+    A cursor is each ring's record count at an earlier read. Camera run 054 read "new since the last read" and lost
+    check 1: the baseline read had already taken the record the check looked for. Each check reads from one cursor.
+    A ring whose count is below the cursor started again (RAM was clear): it is read whole.
+
+    Returns:
+        The decoded records, the cursor at this read, and the records the rings overwrote after ``since``.
+    """
+    rings = Rings(link, words)
+    rings.seen = [s if s <= n else 0 for s, n in zip(since, rings.seen)]
+    records = rings.poll()
+    return records, (rings.seen[0], rings.seen[1]), rings.lost
+
+
+def parse_cursor(text: str) -> tuple[int, int]:
+    """The cursor ``A:B`` that ``camera log`` prints (each ring's record count).
+
+    Raises:
+        ValueError: not two numbers joined by a colon.
+    """
+    first, _, second = text.partition(":")
+    return int(first), int(second)
+
+
+def action_of(record: dict[str, Any]) -> int | None:
+    """The record's ``action`` field (``args.action``, or ``action`` in a split argument), or None."""
+    for value in record.get("args", {}).values():
+        if isinstance(value, dict) and "action" in value:
+            return int(value["action"])
+    action = record.get("args", {}).get("action")
+    return None if action is None else int(action)
+
+
+def expect_log(
+    records: list[dict[str, Any]], event: str, action: int | None = None
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Judge ``records`` for ``camera log --expect``: it passes when the first list is not empty and the second is.
+
+    Returns:
+        The records of ``event`` (with that ``action`` when given), and the error records.
+    """
+    hits = [
+        r
+        for r in records
+        if r["event"] == event and (action is None or action_of(r) == action)
+    ]
+    return hits, [r for r in records if r.get("level") == "error"]
+
+
 @dataclass
 class Transcript:
     """What the cable runner did: one line per operation, and the reason it stopped early."""

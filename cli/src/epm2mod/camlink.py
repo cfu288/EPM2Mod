@@ -254,11 +254,14 @@ def storage_shell() -> bool:
     return sys.platform != "darwin" or os.geteuid() == 0
 
 
-def connect(allow: camshell.AllowList, mode: str) -> PtpTransport | None:
+def connect(
+    allow: camshell.AllowList, mode: str, restart: bool = True
+) -> PtpTransport | None:
     """Open the camera in USB mode ``mode`` (``storage`` or ``mtp``) on this computer.
 
     MTP on macOS goes through the ImageCaptureCore helper (``macptp.open_mtp``, no root); every other link takes the
-    USB interface with pyusb (Storage on macOS needs root).
+    USB interface with pyusb (Storage on macOS needs root). ``restart`` False: a busy agent is not restarted
+    (``macptp.open_mtp``).
 
     Returns:
         The link; or None on macOS without root when the camera is on USB as Storage: there it has no shell.
@@ -270,7 +273,7 @@ def connect(allow: camshell.AllowList, mode: str) -> PtpTransport | None:
         from . import macptp
 
         if mode == "mtp":
-            return macptp.open_mtp(allow)
+            return macptp.open_mtp(allow, restart=restart)
         if not storage_shell():
             if macptp.camera_on_usb(camshell.PID):
                 return None
