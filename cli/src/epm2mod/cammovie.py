@@ -1073,6 +1073,7 @@ WEBCAM_LABELS = {
     "2027.02.27": "webcam-10",
     "2027.02.28": "webcam-11",
     "2027.03.01": "webcam-12",
+    "2027.03.02": "webcam-13",
 }
 #: The firmware a camera needs for the webcam when the installer's own build has none: the pinned webcam build, so the
 #: page never names a candidate that is not camera-tested (a candidate's label is still accepted above).

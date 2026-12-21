@@ -48,24 +48,30 @@ function boot() {
   });
   // busy: the first OlyTaSt of our task is refused: the id becomes one the kernel refuses (its own error path)
   lab.busy = 0;
-  // camera: as on the camera (webcam-10 and -11, 2026-12-20), USRTEST_C (0x92) runs its stock test loop, so a start
-  // of it answers OK and runs nothing of ours; the lab, with no USB host, never starts that loop. The start goes to
-  // USRTEST_D's stock loop instead: OK, and no SCRN. USRTEST_D is never started on the camera.
   lab.camera = true;
-  // On the camera both USRTEST_C (0x92) and USRTEST_D (0x93) are created and running their stock loops once the USB
-  // connection is up (webcam-10, -11 and -12, 2026-12-20: their control blocks are linked and their stacks hold
-  // 0x7E501E1D's and 0x7E501E63's frames); the lab, with no USB host, never creates them. So at the first start of
-  // either, the lab starts it with its stock entry (the entry copy at +0x4C goes back to stock for the call, and then
-  // to what the caller wrote), as the camera's task already ran: the start runs nothing of ours.
+  // The kernel reads its task control blocks through the uncached view (their list nodes are 0xA0758xxx), and the
+  // data cache is write-back: a store to the entry copy through the cached view (0x60758xxx) stays in the cache, so
+  // the start reads the stock entry from memory, and the store reaches memory only later (webcam-10, -11 and -12 on
+  // the camera, 2026-12-20/21: the stock loop ran, and a later peek read our entry). The emulator has no cache, so
+  // the lab models it: when our code stores the entry word through the cached view, the start runs the stock entry.
   const STOCK = { 0x92: [0x60758AFC, 0x7E501E1D], 0x93: [0x60758B74, 0x7E501E63] };
+  const cachedStore = (at) => {
+    const pat = Buffer.alloc(4); pat.writeUInt32LE(at >>> 0);
+    for (const [lo, hi] of [[0x7E9B939A, 0x7E9B9564], [0x7E9B8C98, 0x7E9B8E20]]) {
+      const code = Buffer.from(e.rd(lo, hi - lo));
+      for (let i = code.indexOf(pat); i >= 2; i = code.indexOf(pat, i + 1)) if (code[i - 2] === 0xFC && code[i - 1] === 0x81) return true;
+    }
+    return false;
+  };
   lab.started = {};
   e.hook(0x7E449541, 'OlyTaSt', () => {
     const id = R[D0] >>> 0;
-    if (lab.camera && STOCK[id] && !lab.started[id]) {
+    if (lab.camera && STOCK[id] && !lab.started[id] && cachedStore(STOCK[id][0])) {
       const [at, stock] = STOCK[id], ours = e.r32(at) >>> 0, back = R[MDR] >>> 0;
       lab.started[id] = true;
+      lab.stale = (lab.stale || 0) + 1;
       e.w32(at, stock);
-      e.hook(back, 'restore-' + id, () => { if (e.r32(at) >>> 0 === stock) e.w32(at, ours); });
+      e.hook(back, 'evict-' + id, () => { if (e.r32(at) >>> 0 === stock) e.w32(at, ours); });
       return;
     }
     if (id === 0x93 && lab.busy > 0) { lab.busy--; lab.refused = (lab.refused || 0) + 1; R[D0] = 0x7FF; }
