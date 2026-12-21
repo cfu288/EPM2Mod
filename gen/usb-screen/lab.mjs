@@ -148,6 +148,15 @@ const offs = live.calls.filter((c) => c.ours && c.on === 0 && c.ms >= live.t0 &&
 ok('S1', offs.length >= 2 && act(live, 3, live.t0), `session: ${offs.length} backlight offs in 6.5 s (again every 5 s), one usb_screen action 3`);
 ok('S2', call(live, 1, live.t1) && act(live, 4, live.t1), 'session end: backlight on, usb_screen action 4');
 
+const late = flow('session-after-timeout', 8, 4, (s, r) => {
+  s.until(1, 20000); s.run(1500);              // the timer had the screen off (action 1) before the session
+  r.t0 = ms(s);
+  s.e.w32(LIVE_ON, 1); s.e.w16(GUI_COPY, 0x5302);
+  s.run(6500);
+});
+ok('S3', act(late, 1, 0) && act(late, 3, late.t0) && call(late, 0, late.t0),
+  `a session that starts with the screen already off: its off is recorded (action 3) and sent (camera, webcam-13, 2026-12-21: no record)`);
+
 const leave = flow('leave-mtp', 8, 4, (s, r) => {
   s.until(1, 20000); s.run(1500);
   r.t0 = ms(s);
@@ -230,7 +239,7 @@ ok('N1', sto.pc_state === 1 && ours(sto) === 0 && sto.events.length === 0, `Stor
 const hold = flow('mtp-hold', 255, 4, (s) => { s.run(20000); });
 ok('N2', ours(hold) === 0 && hold.events.length === 0, `Hold: ${ours(hold)} backlight calls from our code in 20 s (${hold.calls.length} in all)`);
 
-const flows = [mtp, live, leave, other, refused, fl, wk, wks, busy, sto, hold];
+const flows = [mtp, live, late, leave, other, refused, fl, wk, wks, busy, sto, hold];
 ok('F1', flows.every((f) => f.stop === null), 'no lab stop (fault, freeze or limit) in any flow');
 
 fs.writeFileSync(path.join(outDir, 'lab.json'), JSON.stringify({ checks, flows }, null, 1));

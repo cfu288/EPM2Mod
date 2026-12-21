@@ -87,7 +87,11 @@ loop:   mov     500,d0
         mov     (LIVE_ON_U),d0
         cmp     1,d0
         bne     nolv
-        mov     1,d0                            # our session
+        movbu   (3,a3),d0                       # our session: its first tick sends the off with a record
+        cmp     0,d0                            # (action 3) also when the timer had the screen off already
+        bne     3f
+        movbu   d0,(1,a3)                       # OFF = 0
+3:      mov     1,d0
         movbu   d0,(3,a3)
         mov     d3,d0
         lsr     12,d0
@@ -157,7 +161,12 @@ on:     movbu   (1,a3),d1
         mov     1,d0
         call    light,[d2,d3],24
         bra     loop
-leave:  movbu   (1,a3),d1
+leave:  call    LEAVE,[d2,d3],24
+        ret     [d2,d3,a2,a3],32
+
+        .section .scrx,"ax"
+# LEAVE: the camera left MTP (a3 = the flags): the screen back on if SCRN held it off (action 6), and the flags clear.
+LEAVE:  movbu   (1,a3),d1
         cmp     0,d1
         beq     8f
         clr     d0
@@ -169,9 +178,8 @@ leave:  movbu   (1,a3),d1
         movbu   d0,(5,a3)                       # a flash or a wake request ends with the stay in MTP
         movbu   d0,(6,a3)
         movbu   d0,(0,a3)
-        ret     [d2,d3,a2,a3],32
+        ret     [d2,d3],24
 
-        .section .scrx,"ax"
 # STEP: in MTP, before SCRN's other rules (a3 = the flags). A firmware update (FLASH) lights the screen once and then
 # holds it; a wake request (WAKE) lights it and starts the stock timer again (or, in our session, holds the off).
 STEP:

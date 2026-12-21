@@ -45,7 +45,7 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BUILD, LABEL = "usb-screen-4", "webcam-13", "2027.03.02"
+NAME, BUILD, LABEL = "usb-screen-5", "webcam-14", "2027.03.03"
 # webcam-10 and webcam-11 (both flashed 2026-12-20) keep the specs they were flashed with (usb-screen at #181
 # d0cfa1db, usb-screen-2 at 5b5aca2f). In both, SCRN never ran on the camera: there USRTEST_C runs its stock test loop
 # from the USB connection on (its stack holds 0x7E501E1D's frames, waiting on a semaphore with no timeout), so the
@@ -56,7 +56,9 @@ NAME, BUILD, LABEL = "usb-screen-4", "webcam-13", "2027.03.02"
 # blocks through the uncached view (their list nodes are 0xA0758xxx), and S_GUI wrote the entry copy through the cached
 # view 0x6075xxxx. The data cache is write-back, so the start read the stock entry from memory, and a later peek read
 # ours once the line was written back. usb-screen-4 (webcam-13) writes and reads that word through the uncached view.
-BASE_BUILD, FROZEN, FROZEN_2, FROZEN_3 = "webcam-10", "usb-screen", "usb-screen-2", "usb-screen-3"
+# webcam-13 (flashed 2026-12-21) ran SCRN (CHCTR read 0x000F: D-cache on, write-back), but a session that started
+# with the screen already off wrote no record: usb-screen-5 (webcam-14) records the session's first off (action 3).
+BASE_BUILD, FROZEN, FROZEN_2, FROZEN_3, FROZEN_4 = "webcam-10", "usb-screen", "usb-screen-2", "usb-screen-3", "usb-screen-4"
 _cr = importlib.util.spec_from_file_location("card_runner_mkspec", os.path.join(ROOT, "gen", "card-runner", "mkspec.py"))
 CR = importlib.util.module_from_spec(_cr)
 _cr.loader.exec_module(CR)  # its ALIASES and transfers
@@ -107,7 +109,7 @@ def dictionary(specs):
     events = d["events"] + [dict(copy.deepcopy(e), spec=NAME, feature=FEATURE) for e in EVENTS]
     bid = L.build_id(events)
     d["note"] = ("The dictionary of data/builds/webcam-10.json, webcam-11.json and webcam-12.json (one build id: "
-                 "the screen event has the same fields in all four, with webcam-13.json): the events of data/logdict/events-%s.json (%s) and the "
+                 "the screen event has the same fields in all of them, to webcam-14.json): the events of data/logdict/events-%s.json (%s) and the "
                  "screen event of data/specs/%s.json. Written by gen/usb-screen/mkspec.py." % (old, prev, NAME))
     d["events"] = events
     out = os.path.join(ROOT, "data", "logdict", "events-%s.json" % bid.hex())
@@ -126,7 +128,7 @@ def main():
     full = json.load(open(os.path.join(ROOT, "data", "builds", BASE_BUILD + ".json")))
     desc = copy.deepcopy(full)
     desc["specs"] = [s_ for s_ in desc["specs"]
-                     if s_ not in ["data/specs/%s.json" % n for n in (NAME, FROZEN, FROZEN_2, FROZEN_3)]]
+                     if s_ not in ["data/specs/%s.json" % n for n in (NAME, FROZEN, FROZEN_2, FROZEN_3, FROZEN_4)]]
     blk, _ = image(desc["specs"])
     stock, _ = image([])
     o = Ops(blk, b"")
@@ -260,13 +262,18 @@ def main():
                      "and lights it when the session ends, and keeps it lit from the first operation of a firmware update "
                      "over USB, in the test task USRTEST_D, which stock firmware leaves unused (data/specs/%s.json)"
                      % FROZEN_3)
+    frozen_4_what = ("; plugged in over USB in MTP, the camera switches its screen off after the Backlit LCD time and on "
+                     "at a button press or at the computer's wake request (0x948C), keeps it off during a webcam session "
+                     "and lights it when the session ends, and keeps it lit from the first operation of a firmware update "
+                     "over USB, in the test task USRTEST_D, whose entry it sets through the uncached view the kernel reads "
+                     "(data/specs/%s.json)" % FROZEN_4)
     new_what = ("; plugged in over USB in MTP, the camera switches its screen off after the Backlit LCD time and on at a "
-                "button press or at the computer's wake request (0x948C), keeps it off during a webcam session and lights "
-                "it when the session ends, and keeps it lit from the first operation of a firmware update over USB, in "
-                "the test task USRTEST_D, whose entry it sets through the uncached view the kernel reads "
-                "(data/specs/%s.json)" % NAME)
+                "button press or at the computer's wake request (0x948C, which also answers the cache control register), "
+                "keeps it off during a webcam session and lights it when the session ends, and keeps it lit from the "
+                "first operation of a firmware update over USB; with Debug Log On the log records each change, also a "
+                "session that starts with the screen off (data/specs/%s.json)" % NAME)
     base_what = desc["what"]
-    for w in (frozen_what, frozen_2_what, frozen_3_what, new_what):
+    for w in (frozen_what, frozen_2_what, frozen_3_what, frozen_4_what, new_what):
         base_what = base_what.split(w)[0]  # a second run alone adds none of them again
 
     def write(build, spec_name, what, label):
@@ -285,6 +292,7 @@ def main():
     write(BASE_BUILD, FROZEN, frozen_what, full["label"])
     write("webcam-11", FROZEN_2, frozen_2_what, "2027.02.28")
     write("webcam-12", FROZEN_3, frozen_3_what, "2027.03.01")
+    write("webcam-13", FROZEN_4, frozen_4_what, "2027.03.02")
     write(BUILD, NAME, new_what, LABEL)
     print(", ".join("%s %d B" % (k, len(v)) for k, v in codes.items()),
           " ".join("%s %#x" % (n, syms[n]) for n in ("S_GUI", "SCRN", "STEP", "F_MODE", "W_OP", "light")))
