@@ -51,6 +51,7 @@ class Bench:
         self.camera.memory[0xBEBB300A] = RUNNING.encode("utf-16-le")
         self.camera.next_label = NEW.encode("utf-16-le")
         self.camera.firmup_mtp = mtp_ops
+        self.camera.gui = 0x6005  # the USB screen, where every good MTP flash started
         self.card = tmp / "card"
         (self.card / "DCIM").mkdir(parents=True)
         self.now, self.said, self.ejected = 0.0, [], []
@@ -147,6 +148,34 @@ def test_a_failed_check_sends_no_write(tmp_path: Path) -> None:
         camflash.flash(DATA, image(), bench.host)
     assert camlink.FIRMUP_WRITE not in bench.ops()
     assert bench.camera.written is None
+
+
+def test_live_view_left_by_a_webcam_session_is_refused_before_any_firmware_operation(tmp_path: Path) -> None:
+    bench = Bench(tmp_path, mtp_ops=True)
+    bench.camera.gui = 0x5100
+    with pytest.raises(camrecipes.FlashFailed, match="GUI state 0x5100, not its USB screen.*End any webcam session"):
+        camflash.flash(DATA, image(), bench.host)
+    assert bench.ops() == [] and bench.camera.written is None
+
+
+def test_the_usb_screen_is_allowed_and_said_before_each_step(tmp_path: Path) -> None:
+    bench = Bench(tmp_path, mtp_ops=True)
+    camflash.flash(DATA, image(), bench.host)
+    assert bench.said.count("flash: GUI state 0x6005") == 2 and bench.camera.written == IMAGE
+
+
+def test_live_view_after_the_owners_answer_stops_the_upload(tmp_path: Path) -> None:
+    bench = Bench(tmp_path, mtp_ops=True)
+    answer = bench.confirm
+
+    def confirm(question: str) -> bool:
+        bench.camera.gui = 0x5100  # a webcam session started while the owner looked
+        return answer(question)
+
+    bench.host.confirm = confirm
+    with pytest.raises(camrecipes.FlashFailed, match="0x5100"):
+        camflash.flash(DATA, image(), bench.host)
+    assert camlink.FIRMUP_INFO not in bench.ops() and camlink.FIRMUP_SPLIT not in bench.ops()
 
 
 def test_olympus_firmware_and_camera_tested_builds_are_known() -> None:

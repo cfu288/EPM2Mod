@@ -1018,6 +1018,28 @@ FIRMUP_CHUNK = 0xF800
 FIRMUP_VARS = 0xA06E02D4
 #: The longest wait for the camera's check of the image (s).
 CHECK_WAIT = 180.0
+#: The GUI states of the PC sub-app's screens, the only ones an upload starts from. Every good MTP flash (tasks 051 to
+#: 054) started at 0x6005, the USB screen; the one that went wrong (056, 2026-12-21) started at 0x5100, live view left
+#: by a webcam session, and the upload buffer 0xA08F3200-0xA3243240 overlaps the GPU areas live view uses.
+PC_SCREENS = range(0x6003, 0x6006)
+
+
+def require_pc_screen(link: FirmupLink, say: Callable[[str], None]) -> int:
+    """Read the GUI state and return it when it is a PC screen (``PC_SCREENS``); say it either way.
+
+    Raises:
+        FlashFailed: another screen, live view after a webcam session for one. Nothing was uploaded.
+        UnavailableError: the link failed.
+    """
+    state: int = struct.unpack("<H", link.peek(camprim.GUI_STATE, 2))[0]
+    say(f"flash: GUI state 0x{state:04X}")
+    if state not in PC_SCREENS:
+        raise FlashFailed(
+            f"the camera shows GUI state 0x{state:04X}, not its USB screen (0x6003 to 0x6005): nothing was uploaded. "
+            "End any webcam session. If the camera still shows live view, "
+            + camlink.REPLUG
+        )
+    return state
 
 
 def firmup_registered(link: FirmupLink) -> bool:
@@ -1052,8 +1074,8 @@ def flash(cam: Cam, link: FirmupLink, image: bytes, lit: camlink.ScreenLit) -> N
     MTP (a build that registers the operations there) and Storage; only the link differs.
 
     Raises:
-        FlashFailed: the camera refused a step, the upload was not complete, or the check did not pass within
-            ``CHECK_WAIT`` s. Nothing was written to the flash.
+        FlashFailed: the camera refused a step, showed no PC screen (``require_pc_screen``), the upload was not
+            complete, or the check did not pass within ``CHECK_WAIT`` s. Nothing was written to the flash.
         UnavailableError: the link failed before the write operation.
 
     Camera:
@@ -1065,6 +1087,9 @@ def flash(cam: Cam, link: FirmupLink, image: bytes, lit: camlink.ScreenLit) -> N
         raise FlashFailed(
             "this USB mode has no firmware update operations: switch the camera to USB mode Storage"
         )
+    require_pc_screen(
+        link, cam.say
+    )  # again: the screen can change while the owner answers
     info = struct.pack("<IHHI", FIRMUP_MAGIC, FIRMUP_BODY, 0, len(image))
     code, _ = link.firmup(camlink.FIRMUP_INFO, [FIRMUP_MAGIC], info)
     if code != OK:

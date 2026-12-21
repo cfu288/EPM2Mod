@@ -905,7 +905,7 @@ COMMANDS: dict[str, Command] = {
                 "comparison), the camera runs an unknown build or one without the USB operations, the battery "
                 "is under 80 %, another program held the screen lock, the backlight did not switch on, or the "
                 "answer to the screen question was not y (nothing was sent)",
-                6: "no camera in USB mode MTP, the camera refused a step before the write, the card did not mount, "
+                6: "no camera in USB mode MTP, the camera did not show its USB screen (GUI state 0x6003 to 0x6005) before the upload, the camera refused a step before the write, the card did not mount, "
                 "the camera did not come back, or it came back with another label",
             },
         ),

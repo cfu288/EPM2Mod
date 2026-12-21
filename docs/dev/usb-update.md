@@ -16,5 +16,6 @@ The camera must already run EPM2Mod firmware with this feature (Firmware screen 
 
 ## Limits
 
-- Charge the battery fully first. The camera does not charge over USB.
+- Fully charge the battery first. The camera does not charge over USB.
+- Start from the camera's USB screen. The command will not upload while the camera shows another screen, such as live view after a webcam session. End the webcam session to return to the USB screen. If it still shows live view, turn the camera off, unplug the cable and plug it back in, turn the camera on, and select **MTP** on the USB screen.
 - Do not unplug the cable or turn off the camera while it writes.

@@ -1253,7 +1253,7 @@ epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--mac USER@HOST
 
 - Exit 3: no such build, or its image is not made yet.
 - Exit 5: a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu comparison), the camera runs an unknown build or one without the USB operations, the battery is under 80 %, another program held the screen lock, the backlight did not switch on, or the answer to the screen question was not y (nothing was sent).
-- Exit 6: no camera in USB mode MTP, the camera refused a step before the write, the card did not mount, the camera did not come back, or it came back with another label.
+- Exit 6: no camera in USB mode MTP, the camera did not show its USB screen (GUI state 0x6003 to 0x6005) before the upload, the camera refused a step before the write, the card did not mount, the camera did not come back, or it came back with another label.
 
 Examples:
 

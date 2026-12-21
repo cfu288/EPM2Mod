@@ -6,6 +6,8 @@ The steps, each of which stops the flash before anything is written:
    this exact image (``startup_checks``): hookcheck, boot-test, update-path-test, and for a build that changes menus
    the menu comparison.
 2. Over USB mode MTP, the camera runs a known build with the USB operations, and its battery holds (``check_camera``).
+   It shows its USB screen (GUI state 0x6003 to 0x6005, ``camrecipes.require_pc_screen``), checked again just before
+   the upload: an upload from live view after a webcam session went wrong on 2026-12-21.
 3. The camera log gets a "before" row.
 
 Then one of three routes, all without admin rights. When the running build answers GetFirmwareUpdateMode in USB mode
@@ -375,7 +377,7 @@ def flash(data: RepoPaths, image: Image, host: Host, checked: bool = False) -> N
 
     Raises:
         CheckError: a start-up check failed, or a check of the camera refused (exit status 5).
-        FlashFailed: the camera refused a step before the write (exit status 6).
+        FlashFailed: the camera refused a step before the write, or does not show its USB screen (exit status 6).
         UnavailableError: the camera did not come back, or runs another label after the write (exit status 6).
     """
     why = known(data).get(image.sha)
@@ -402,6 +404,7 @@ def _flash_link(
     try:
         before = check_camera(data, link, host.say)
         cam = Cam(link, host.say, host.wait, host.clock)
+        camrecipes.require_pc_screen(link, host.say)
         over_mtp = camrecipes.firmup_registered(link)
         card_over_mtp = not over_mtp and camcard.can_write(link.peek)
         log_row(
