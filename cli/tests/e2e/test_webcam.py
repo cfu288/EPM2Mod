@@ -150,6 +150,38 @@ def _restart_camera(env: Env, lines: list[str]) -> str:
     return f"{before} -> {after}"
 
 
+def to_usb_screen(env: Env, say: Any) -> int:
+    """Restart the camera with the cable in (``camrecipes.restart_camera``): with USB Mode MTP it comes back at its
+    USB screen, the only screens the flash uploads from (``camrecipes.PC_SCREENS``). Live 0x200 alone leaves live
+    view up after a webcam session (camera tasks 054-056). Our session is not opened again after the restart: live 1
+    leaves the USB screen (``camrun``), and the flash reads the screen without it.
+
+    Returns:
+        The GUI state after the restart.
+
+    Raises:
+        pytest.fail: the camera is not at a PC screen.
+    """
+    cam = camrecipes.Cam(env.opener("mtp"), say=say)  # type: ignore[attr-defined]
+    camrecipes.open_session(cam)
+    back: list[Any] = []
+
+    def reopen(mode: str) -> None:
+        """The new link, kept here: a None answer stops ``restart_camera`` from opening our session on it."""
+        back.append(env.opener(mode))  # type: ignore[attr-defined]
+
+    camrecipes.restart_camera(cam, "mtp", reopen)
+    link = back[-1]
+    state = camprim.gui_state(link)
+    link.close()
+    if state not in camrecipes.PC_SCREENS:
+        pytest.fail(
+            f"after the restart the camera shows GUI state 0x{state:04X}, not its USB screen (0x6003 to 0x6005): "
+            "the flash would refuse it, so nothing was flashed"
+        )
+    return state
+
+
 @WEBCAM
 @pytest.mark.slow
 def test_soak(env: Env, measure: Measure) -> None:
@@ -698,6 +730,7 @@ def test_usb_update(env: Env, measure: Measure) -> None:
     cli += ["--image-on-stdin", str(build.label)] if image else [env.build]
     with camrecipes.settings_for(env.cam, {camrecipes.DEBUG_LOG: 1}):  # type: ignore[arg-type]
         with env.released():  # type: ignore[attr-defined]
+            screen = to_usb_screen(env, print)
             with open(image or os.devnull, "rb") as stdin:
                 done = subprocess.run(
                     cli, cwd=ROOT, stdin=stdin, capture_output=True, timeout=1800
@@ -715,6 +748,7 @@ def test_usb_update(env: Env, measure: Measure) -> None:
             "stdout": done.stdout.decode(errors="replace"),
             "stderr": done.stderr.decode(errors="replace")[-20000:],
             "image": image,
+            "screen": screen,
             "label": label,
             "events": events,
         },

@@ -8,14 +8,18 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
+import pytest
+
 from conftest import write_record
+from fakecam import FakeCamera
 from e2e import test_webcam as T
 from support import camera_check
 
-from epm2mod import camruns, camwebcam, testplan
+from epm2mod import camrecipes, camruns, camwebcam, testplan
 
 SHA = "ab" * 32
 #: The soak and tether ids of the release test plan for webcam-7-pin-hole-wb.
@@ -176,3 +180,36 @@ class ClearNewFiles(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ToUsbScreen(unittest.TestCase):
+    """Before the USB update the camera restarts with the cable in and must come back at its USB screen."""
+
+    def run_step(self, after: int) -> tuple[FakeCamera, int]:
+        """From live view left by a webcam session (0x5100), a restart that lands on GUI state ``after``."""
+        camera = FakeCamera()
+        camera.usb, camera.settings[82], camera.flash[82], camera.gui = "mtp", [4, 4], 4, 0x5100
+        restart = camera.restart
+
+        def restart_to(gui: int = after) -> None:
+            restart()
+            camera.gui = gui
+
+        camera.restart = restart_to  # type: ignore[method-assign]
+        with mock.patch.object(camrecipes, "SWITCH_POLL", 0):
+            state = T.to_usb_screen(SimpleNamespace(opener=camera.open), [].append)  # type: ignore[arg-type]
+        return camera, state
+
+    def test_the_usb_screen_after_the_restart(self) -> None:
+        camera, state = self.run_step(0x6005)
+        self.assertEqual(state, 0x6005)
+        link = camera.connected
+        assert link is not None
+        self.assertEqual(camera.usb, "mtp")
+        self.assertTrue(link.closed)
+        self.assertEqual(link.lived, [])  # no live 3 or live 1, which leave the USB screen
+
+    def test_live_view_fails_the_check(self) -> None:
+        with self.assertRaises(pytest.fail.Exception) as raised:
+            self.run_step(0x5100)
+        self.assertIn("0x5100", str(raised.exception))
