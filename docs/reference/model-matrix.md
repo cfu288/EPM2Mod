@@ -1,6 +1,6 @@
 # Olympus generations and mod capabilities
 
-Updated 2026-12-05. Evidence labels: **V** read in firmware or measured or in a maker manual; **X** stated by another project or source; **I** inferred; **?** unknown.
+Updated 2026-12-21. Evidence labels: **V** read in firmware or measured or in a maker manual; **X** stated by another project or source; **I** inferred; **?** unknown.
 
 Sources:
 
@@ -8,6 +8,7 @@ Sources:
 - `emulator/om-emu/docs/a53-spec.md` (second processors)
 - `experiments/2026-11-15-feature-survey/mods-and-web.md` (external mods)
 - `experiments/2026-11-11-caduceus-review/05-imaging-pipeline-and-limits.md` (E-PM2 pipeline limits)
+- [OM SYSTEM TG-7 specifications](https://explore.omsystem.com/gb/en/tg-7) (image processor: TruePic VIII)
 
 Hardware rows (video and shutter and Wi-Fi) come from manuals and reviews rather than firmware disassembly.
 
@@ -19,8 +20,8 @@ All 32 surveyed firmware files (2012 to 2025) share one container format and one
 |---|---|---|---|---|---|---|
 | **TruePic VI** (2011–13) | E-PL5 (E100), **E-PM2 (E101)**, E-PL6 (E112), E-P5 (E108), STYLUS 1 (E111), TG-2 (E106). E-P3, E-PL3, E-PM1 and E-M5 are not in the survey | 13.5–15 MiB main block. Load address differs per body (E-PM2 0x7E421020). Not compressed. No OSD graphics engine (V) | Two MN103 cores (V on E-PM2: the log has CPU 0 and CPU 1). Clock 162 or 324 MHz (I). No network processor | Tone curves, saturation, 6-axis colour. A 12-region colour stage that only stills use, not live view (V). No 3D LUT (V). Effects only through the art-filter chain. E-P5 has Color Creator in its menus (X) | 1080 30p, H.264 at 20 Mb/s, no file splitting (V). Mechanical shutter only. No Wi-Fi, except the E-P5 (X) | This project (E-PM2). fenykl: card loader, peaking, on-screen data (E-PL3). An AF patch on the E-P5 |
 | **TruePic VII** (2013–16) | E-M1 (E109), E-M10 (E113), E-PL7 (E115), E-PL8 (E126), TG-4 (E121), A01 (E117). **E-M5 II (E118), E-M10 II (E120), PEN-F (E122)** | 17–20.4 MiB. The three in bold share the OM-1's load address, 0x60021020: the first bodies whose code resembles today's (V). OSD engine present | MN103. The PEN-F runs everything on the MN, networking included (X) | PEN-F: Color and Mono Profiles with a 12-colour editor (X) | 1080 60p (the E-M5 II adds 77 Mb/s intra-frame) (X). Electronic shutter on the later bodies (X). Wi-Fi (X) | PEN-F 12-colour HSL (fishcu). E-M10 plugin loader (em10-fw). E-M10 looks with HSL (om10mi-mods). Movie-limit patches (ABel) |
-| **TruePic VIII** (2016–21) | E-M1 II (E125), E-M1X (E134), E-M10 III (E130), E-M10 IV (E140), E-PL9 (E133), E-M5 III (E137), E-P7 (E142), TG-5 (E129) | 22–26 MiB. Load address 0x60021020, 0x60020020 or 0x60400020 (V) | MN103 plus a Cortex-A9 for networking (ITRON on the E-M1 II and E-M10 III, Linux on the rest) (X) | E-P7: colour profile engine, with a hidden log curve that a mod exposed (X). Pro Capture and focus stacking on the E-M1 II and E-M1X (X) | 4K 30p (X). Fast electronic readout (X) | Caduceus E-P7, the most complete look mod. Live ND port and focus stacking on the E-M5 III. db firmware. Movie limit |
-| **TruePic IX** (2020–25) | E-M1 III (E139), OM-5 (E144), OM-5 II (E148), TG-7 (E145) | 19.5–26 MiB. The E-M1 III and OM-5 store compressed code sections (V), which makes patching harder (I) | MN103 plus a Cortex-A9 running Linux (X) | Live ND, handheld high-res, OM-Log (X) | 4K, OM-Log (X) | caduceus-om5: emulator only, and its builds put the camera in a restart loop three times. db firmware |
+| **TruePic VIII** (2016–23) | E-M1 II (E125), E-M1X (E134), E-M10 III (E130), E-M10 IV (E140), E-PL9 (E133), E-M5 III (E137), E-P7 (E142), TG-5 (E129), TG-7 (E145) | 19.5–26 MiB. Load address 0x60021020, 0x60020020 or 0x60400020 (V) | MN103 plus a Cortex-A9 for networking (ITRON on the E-M1 II and E-M10 III, Linux on the rest) (X) | E-P7: colour profile engine, with a hidden log curve that a mod exposed (X). Pro Capture and focus stacking on the E-M1 II and E-M1X (X) | 4K 30p (X). Fast electronic readout (X) | Caduceus E-P7, the most complete look mod. Live ND port and focus stacking on the E-M5 III. db firmware. Movie limit |
+| **TruePic IX** (2020–25) | E-M1 III (E139), OM-5 (E144), OM-5 II (E148) | 23.7–26 MiB. The E-M1 III and OM-5 store compressed code sections (V), which makes patching harder (I) | MN103 plus a Cortex-A9 running Linux (X) | Live ND, handheld high-res, OM-Log (X) | 4K, OM-Log (X) | caduceus-om5: emulator only, and its builds put the camera in a restart loop three times. db firmware |
 | **TruePic X** (2022–25) | OM-1 (E143), OM-1 II (E146), OM-3 (E147) | 32 MiB. Resources compressed. New hardware register map (V) | MN103 plus a Cortex-A53 running Linux 4.14: Wi-Fi and the handheld high-res maths, with NEON (X) | Color and Mono Profiles with Color Creator. Hardware grain that a mod can reuse (X) | Stacked sensor, 4K 60p 10-bit, OM-Log400 (X) | Caduceus OM-3 (loads a code block from the card). USB tethering. Games. db firmware |
 
 ## 2. Features by generation
