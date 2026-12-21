@@ -2,7 +2,7 @@
 # (our code). mkspec.py defines the addresses (.equ) and the stock calls s_XXXXXXXX.
 #
 # S_GUI runs at the end of usb-lcd's L_GUI (log-menu's T_GUI, task CA_MAIN: every GUI state change and key event).
-# In MTP it writes SCRN into task USRTEST_C's entry (the kernel's control block) and starts that task once. SCRN looks twice a second at the PC state, our session (live_on), the
+# In MTP it writes SCRN into task USRTEST_D's entry (the kernel's control block) and starts that task once. SCRN looks twice a second at the PC state, our session (live_on), the
 # GUI state and the stock Backlit LCD level word:
 #   - MTP, no session, in the PC screens (0x6003-0x6005) or live view (0x5100): the level goes to 1 (the stock timer
 #     ran out) -> backlight off (action 1); it goes back to 0 (a key: the stock wake) -> backlight on (action 2);
@@ -12,7 +12,7 @@
 #   - another GUI state (a menu, the update screens) while we hold it off: backlight on (action 5);
 #   - not MTP any more (Storage, unplugged): backlight on if we held it off (action 6), and SCRN ends;
 #   - the control block's entry word is neither the stock one nor SCRN: no task (action 7, result = the word);
-#   - OlyTaSt refuses (the stock test task still runs in USRTEST_C after the start): S_GUI tries again at each GUI
+#   - OlyTaSt refuses (the task still runs): S_GUI tries again at each GUI
 #     event and records the first refusal (action 10, result = OlyTaSt's answer);
 #   - a firmware update's first operation (F_MODE, 0x911C): backlight on (action 8), and nothing switches it off
 #     until the camera leaves MTP;
@@ -46,11 +46,11 @@ S_GUI:                                          # from L_GUI's end: every regist
 1:      mov     SCRN,d0
         mov     d0,(TCB_ENTRY)
 2:      mov     TASK,d0
-        call    s_7e449541,[d2,d3],12           # OlyTaSt(USRTEST_C)
+        call    s_7e449541,[d2,d3],12           # OlyTaSt(USRTEST_D)
         cmp     0,d0
         bge     9f
-        clr     d1                              # refused: the stock test task of USRTEST_C still runs after the
-        movbu   d1,(RUN)                        # start (camera 2026-12-20); try again at the next GUI event
+        clr     d1                              # refused: the task still runs; try again at the next GUI event
+        movbu   d1,(RUN)
         movbu   (HOLD),d1                       # record the first refusal only (HOLD is SCRN's, free until it runs)
         cmp     0,d1
         bne     9f
@@ -66,7 +66,7 @@ S_GUI:                                          # from L_GUI's end: every regist
         movm    (sp),[d2,d3,other]
         jmp     R_GUI
 
-SCRN:                                           # task USRTEST_C's entry: runs while the camera is in MTP
+SCRN:                                           # task USRTEST_D's entry: runs while the camera is in MTP
         movm    [d2,d3,a2,a3],(sp)
         add     -16,sp
         mov     RUN,a3                          # the flags: RUN +0, OFF +1, LIVE +3, TICKS +4, FLASH +5, WAKE +6,
@@ -87,7 +87,11 @@ loop:   mov     500,d0
         mov     (LIVE_ON_U),d0
         cmp     1,d0
         bne     nolv
-        mov     1,d0                            # our session
+        movbu   (3,a3),d0                       # our session: its first tick sends the off with a record
+        cmp     0,d0                            # (action 3) also when the timer had the screen off already
+        bne     3f
+        movbu   d0,(1,a3)                       # OFF = 0
+3:      mov     1,d0
         movbu   d0,(3,a3)
         mov     d3,d0
         lsr     12,d0
@@ -157,7 +161,12 @@ on:     movbu   (1,a3),d1
         mov     1,d0
         call    light,[d2,d3],24
         bra     loop
-leave:  movbu   (1,a3),d1
+leave:  call    LEAVE,[d2,d3],24
+        ret     [d2,d3,a2,a3],32
+
+        .section .scrx,"ax"
+# LEAVE: the camera left MTP (a3 = the flags): the screen back on if SCRN held it off (action 6), and the flags clear.
+LEAVE:  movbu   (1,a3),d1
         cmp     0,d1
         beq     8f
         clr     d0
@@ -169,9 +178,8 @@ leave:  movbu   (1,a3),d1
         movbu   d0,(5,a3)                       # a flash or a wake request ends with the stay in MTP
         movbu   d0,(6,a3)
         movbu   d0,(0,a3)
-        ret     [d2,d3,a2,a3],32
+        ret     [d2,d3],24
 
-        .section .scrx,"ax"
 # STEP: in MTP, before SCRN's other rules (a3 = the flags). A firmware update (FLASH) lights the screen once and then
 # holds it; a wake request (WAKE) lights it and starts the stock timer again (or, in our session, holds the off).
 STEP:
@@ -262,15 +270,19 @@ REG_W:  mov     0x948C,d0
         ret     [d2,d3,a2,a3],20
 
 # W_OP: 0x948C, the computer's wake request (the menu bar app's Turn Camera Screen On), entered by the PTP dispatcher
-# with `calls (a2)`: a0 = request, a1 = response. It marks the wake for SCRN's next tick and answers 0x2001.
+# with `calls (a2)`: a0 = request, a1 = response. It marks the wake for SCRN's next tick and answers 0x2001 with one
+# parameter: CHCTR (0x8070, 16 bits) of the core that runs it, read as the stock cache routines read it.
 W_OP:   movm    [d2,d3,a2,a3],(sp)
         add     -8,sp
         mov     1,d0
         movbu   d0,(WAKE)
         mov     0x2001,d0
         movhu   d0,(a1)
+        movhu   (0x8070),d0                     # CHCTR, this core's cache control (stock code reads it in loops)
+        mov     d0,(16,a1)                      # as the one response parameter
+        mov     1,d0
+        mov     d0,(12,a1)
         clr     d0
-        mov     d0,(12,a1)                      # no response parameters
         ret     [d2,d3,a2,a3],24
 
         .section .hookw,"ax"                    # builder B, 0x7F0899AA: 7 bytes

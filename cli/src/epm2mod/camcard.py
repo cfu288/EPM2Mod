@@ -30,6 +30,9 @@ LABELS = {
     "2027.02.26": "webcam-9",
     "2027.02.27": "webcam-10",
     "2027.02.28": "webcam-11",
+    "2027.03.01": "webcam-12",
+    "2027.03.02": "webcam-13",
+    "2027.03.03": "webcam-14",
 }
 #: The oldest of them: the label a camera needs at least, when it has none.
 NEEDED = min(LABELS)
