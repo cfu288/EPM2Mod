@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+process.env.OM_EMU_DCACHE ??= '1';                  // the camera's write-back data cache (om-emu mem.mjs)
 const OM = process.env.OM_EMU_DIR;
 const imp = (p) => import(path.join(OM, 'emu', p));
 const host = await imp('host/boot.mjs');
@@ -48,32 +49,10 @@ function boot() {
   });
   // busy: the first OlyTaSt of our task is refused: the id becomes one the kernel refuses (its own error path)
   lab.busy = 0;
-  lab.camera = true;
-  // The kernel reads its task control blocks through the uncached view (their list nodes are 0xA0758xxx), and the
-  // data cache is write-back: a store to the entry copy through the cached view (0x60758xxx) stays in the cache, so
-  // the start reads the stock entry from memory, and the store reaches memory only later (webcam-10, -11 and -12 on
-  // the camera, 2026-12-20/21: the stock loop ran, and a later peek read our entry). The emulator has no cache, so
-  // the lab models it: when our code stores the entry word through the cached view, the start runs the stock entry.
-  const STOCK = { 0x92: [0x60758AFC, 0x7E501E1D], 0x93: [0x60758B74, 0x7E501E63] };
-  const cachedStore = (at) => {
-    const pat = Buffer.alloc(4); pat.writeUInt32LE(at >>> 0);
-    for (const [lo, hi] of [[0x7E9B939A, 0x7E9B9564], [0x7E9B8C98, 0x7E9B8E20]]) {
-      const code = Buffer.from(e.rd(lo, hi - lo));
-      for (let i = code.indexOf(pat); i >= 2; i = code.indexOf(pat, i + 1)) if (code[i - 2] === 0xFC && code[i - 1] === 0x81) return true;
-    }
-    return false;
-  };
-  lab.started = {};
+  // The camera's write-back data cache is the emulator's own model (om-emu mem.mjs, A-DCACHE; on at the top of this
+  // file): no part of this lab knows how our code writes.
   e.hook(0x7E449541, 'OlyTaSt', () => {
     const id = R[D0] >>> 0;
-    if (lab.camera && STOCK[id] && !lab.started[id] && cachedStore(STOCK[id][0])) {
-      const [at, stock] = STOCK[id], ours = e.r32(at) >>> 0, back = R[MDR] >>> 0;
-      lab.started[id] = true;
-      lab.stale = (lab.stale || 0) + 1;
-      e.w32(at, stock);
-      e.hook(back, 'evict-' + id, () => { if (e.r32(at) >>> 0 === stock) e.w32(at, ours); });
-      return;
-    }
     if (id === 0x93 && lab.busy > 0) { lab.busy--; lab.refused = (lab.refused || 0) + 1; R[D0] = 0x7FF; }
   });
   e.hook(BACKLIGHT, 'backlight', () => { const from = R[MDR] >>> 0; lab.modes.push({ ms: t(), on: R[D0] | 0, ours: (from >= 0x7E9B939A && from < 0x7E9B9564) || (from >= 0x7E9B8C98 && from < 0x7E9B8E20) }); });
