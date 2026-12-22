@@ -759,3 +759,18 @@ def test_the_taps_run_right_after_run_1() -> None:
     alone = [Item("test_taps"), Item("test_usb_update")]
     after_run_1(alone)  # type: ignore[arg-type]
     assert [i.name for i in alone] == ["test_taps", "test_usb_update"]
+
+
+def test_photo_on_the_camera_moves_its_two_files_off_the_card(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """PHOTO on the camera environment: one JPEG and one ORF, moved into the report folder, the card as it started, and
+    the shot counted for FLOW."""
+    import checks
+
+    camera = FakeCamera()
+    env = _env(camera, tmp_path, monkeypatch)
+    before = env.files()
+    assert _verdict(checks.photo, env) == ""
+    assert env.files() == before
+    assert env.shots == 1

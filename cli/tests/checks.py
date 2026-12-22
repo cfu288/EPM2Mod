@@ -24,6 +24,7 @@ def photo(env: Env, measure: Measure) -> None:
     cam = env.need("cam", "photos")
     before = env.files()  # type: ignore[attr-defined]
     camrecipes.take_photo(cam)
+    env.shots += 1
     new = env.new_files(before)  # type: ignore[attr-defined]
     measure("new files", [n.rsplit(".", 1)[1] for n in new], ["JPG", "ORF"])
 
@@ -112,8 +113,7 @@ def label(env: Env, measure: Measure) -> None:
 
 def flow(env: Env, measure: Measure) -> None:
     """After every camera script of the session, the shutter count has risen from the session's start by the runs'
-    pictures, and no setting differs from the start unless expected.json "flow" declares it. Other checks of the
-    session that take pictures count against it: run it with the camera scripts alone.
+    pictures and PHOTO's, and no setting differs from the start unless expected.json "flow" declares it.
     """
     if env.name != "camera":
         pytest.skip(
@@ -122,7 +122,7 @@ def flow(env: Env, measure: Measure) -> None:
     runs = list(env.results)  # type: ignore[attr-defined]
     if not runs:
         pytest.skip("no camera script ran in this session")
-    shots = 0
+    shots = env.shots  # PHOTO's picture, taken after the session's start
     for name in runs:
         want = envs.EXPECTED.get(envs.RUN_KEYS.get(name, ""), {}).get("shutter")
         if not isinstance(

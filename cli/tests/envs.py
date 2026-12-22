@@ -121,6 +121,8 @@ class Env:
         self.cam: camrecipes.Cam | None = None
         #: the event snapshots since the session started (``mark``); the side-effect fixture takes each check's
         self.marks: list[dict[str, Any]] = []
+        #: pictures taken by checks outside the camera scripts (PHOTO), which FLOW adds to the scripts' own
+        self.shots = 0
 
     def need(self, *capabilities: str) -> camrecipes.Cam:
         """Skip the running check unless this environment has every capability; return its ``cam`` (if any)."""
@@ -699,6 +701,37 @@ class CameraEnv(Env):
             "usb_switches": self.switches,
             "setup": self.setup_read,
         }
+
+    def files(self) -> set[str]:
+        """The card's file names now, folders left out."""
+        with self.lock:
+            infos = [
+                camprim.object_info(self.link, h)
+                for h in camprim.object_handles(self.link)
+            ]
+        return {i.name for i in infos if not i.folder}
+
+    def new_files(self, before: set[str]) -> list[str]:
+        """The card's files that were not in ``before``, once the camera has finished writing, moved into the report
+        folder ``photo`` so the card ends as it started."""
+        with self.lock:
+            for _ in range(50):  # the save takes a few seconds on the card
+                if not camprim.media_writing(self.link):
+                    break
+                time.sleep(0.2)
+            camrecipes.sync_objects(self.cam)  # type: ignore[arg-type]  # the photo joins the MTP list
+            folder = REPORTS / "photo"
+            folder.mkdir(parents=True, exist_ok=True)
+            new = []
+            for handle in camprim.object_handles(self.link):
+                info = camprim.object_info(self.link, handle)
+                if info.folder or info.name in before:
+                    continue
+                keep_and_delete(
+                    self.link, handle, info.size, evidence_path(folder, info.name)
+                )
+                new.append(info.name)
+        return sorted(new)
 
     def settings(self) -> str:
         """The whole settings table (``app tool getmodeinfo``)."""
