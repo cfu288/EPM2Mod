@@ -622,7 +622,10 @@ class CameraEnv(Env):
         finally:
             with self.lock:
                 self.link = self.opener("mtp")
-                self.cam = camrecipes.Cam(self.link, say=self.said.append)
+                if self.cam is None:
+                    self.cam = camrecipes.Cam(self.link, say=self.said.append)
+                else:  # the same Cam: a settings_for block around this one writes back over the new link
+                    self.cam.link = self.link
                 camrecipes.start_shooting(self.cam)
             self.mark("link back")
 

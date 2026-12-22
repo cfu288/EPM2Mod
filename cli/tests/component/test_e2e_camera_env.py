@@ -168,6 +168,25 @@ def test_a_latched_battery_level_is_cleared_by_a_restart(tmp_path: Path, monkeyp
     assert any(e.startswith("battery after the restart: Power(level=100") for e in events)
 
 
+def test_a_setting_set_around_a_released_link_goes_back_over_the_new_link(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """test_screen and test_usb_update set Debug Log around ``released``, which closes the link and opens a new one:
+    the write-back at the block's end must go over the new link, not the closed one."""
+    from epm2mod import camrecipes
+
+    camera = FakeCamera()
+    camera.usb = "mtp"
+    monkeypatch.setattr(envs.CameraEnv, "opener", lambda self, mode: camera.open(mode))
+    env = _env(camera, tmp_path, monkeypatch)
+    with camrecipes.settings_for(env.cam, {camrecipes.DEBUG_LOG: 1}) as restored:  # type: ignore[arg-type]
+        assert camera.settings[camrecipes.DEBUG_LOG] == [1, 1]
+        with env.released():
+            pass
+    assert camera.settings[camrecipes.DEBUG_LOG] == [0, 0]
+    assert [r.ok for r in restored] == [True]
+
+
 def test_the_session_sends_no_unlocked_battery_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The session's start and its snapshots read the battery and the body by peek: no pwr vbat or pwr tmp, whose
     A/D reads skip the battery task's semaphore 5 (Mac run 020)."""

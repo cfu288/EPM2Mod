@@ -12,6 +12,7 @@ Each behaviour cites its record; behaviour no record shows is not modelled.
 - A photo: after the full press is released, the save takes ``writing_reads`` link calls, while the media-writing
   flag reads 1; then the JPEG and the ORF are on the card and the free bytes drop (camera mflag1 2026-12-12; the
   call count is made up).
+- A closed link answers nothing (the Mac's MTP helper stops with it).
 - objsync while the flag reads 1 freezes the camera: every later call raises (camera log 2026-12-12-usb-tools-6).
   objsync adds each new file under the next handle and queues an ObjectAdded event (MTP-OBJECTS.md, V lab).
 - The GUI state is 0x5300 while shooting for the computer (camera MTP runs 2026-12-12); webcam-6 read 0x5100 there
@@ -36,6 +37,7 @@ import json
 import re
 import struct
 from collections.abc import Callable, Sequence
+from typing import Any
 from pathlib import Path
 
 from epm2mod import camcard, camlink, camprim, camrecipes, camshell
@@ -261,6 +263,7 @@ class FakeLink:
         self.queued = b""
         self.log: list[tuple[object, ...]] = []
         self.lived: list[int] = []
+        self.wrap: Any = self  # the PTP layer under the link: the fake answers its requests itself
         self.writing: str | None = None  # the card file a cardwrite open began, and its bytes so far
         self.written = b""
         for name in sorted(camera.card):
@@ -269,7 +272,7 @@ class FakeLink:
 
     def _alive(self) -> None:
         """Raise when the cable is out or the camera froze; else let the save go on."""
-        if self.gone or self.camera.frozen:
+        if self.gone or self.closed or self.camera.frozen:
             raise UnavailableError(
                 "the MTP helper stopped: is the camera still connected?"
             )
@@ -408,11 +411,6 @@ class FakeLink:
                 values[column] = int(words[3])
             return f"value:{values[column]}"
         return ""
-
-    @property
-    def wrap(self) -> FakeLink:
-        """The PTP layer under the link: the fake answers its requests itself."""
-        return self
 
     def request(
         self, code: int, params: Sequence[int], send: bytes | None = None
