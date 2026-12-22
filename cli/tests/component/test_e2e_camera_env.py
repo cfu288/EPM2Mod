@@ -713,6 +713,7 @@ def test_the_taps_wait_for_the_pull_the_go_and_the_usb_screen(tmp_path: Path, mo
     assert [x.split(":")[0] for x in said[:4]] == [f"OWNER (taps) step {n}" for n in range(1, 5)]
     assert said[4:] == ["taps: the cable is out", envs.TAPS_QUESTION]
     assert env.snapshot()["usb_connects"] == connects + 1 and env.link is not None
+    assert env.halted == ""
     events = [m["event"] for m in env.marks]
     assert events[-4:] == ["taps: link released", "taps: cable out", "taps: cable in, GUI state 0x6005", "link back"]
 
@@ -736,9 +737,28 @@ def test_the_taps_stop_when_the_cable_stays_in(tmp_path: Path, monkeypatch: pyte
     env = _taps_env(camera, tmp_path, monkeypatch)
     clock = iter(range(0, 10**6, 600))
     asked: list[str] = []
-    with pytest.raises(UnavailableError, match="not on USB as none"):
+    with pytest.raises(UnavailableError, match="the cable was never pulled out in 30 min, so the taps were not done"):
         env.taps(asked.append, lambda _: None, Bus([0x012F]), wait=lambda _: None, clock=lambda: next(clock))  # type: ignore[arg-type,func-returns-value]
     assert not asked
+
+
+def test_the_taps_timeout_with_the_cable_in_reopens_and_halts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Release run 056 attempt 4: the owner was away, the taps timed out with the cable in, and the closed link failed
+    74 later checks and skipped the session-end restore. The link is open again, ``halted`` gives the later checks
+    their skip reason, and close() writes back the start table."""
+    from epm2mod.errors import UnavailableError
+
+    camera = camera_with(s78=(1, 1))
+    env = _taps_env(camera, tmp_path, monkeypatch)
+    camera.settings[78] = [0, 0]  # run 1 left a setting changed
+    clock = iter(range(0, 10**6, 600))
+    with pytest.raises(UnavailableError):
+        env.taps(lambda _: True, lambda _: None, Bus([0x012F]), wait=lambda _: None, clock=lambda: next(clock))
+    assert env.link is not None and env.snapshot() != {}
+    assert env.halted.startswith("the session stopped at the taps: the cable was never pulled out")
+    env.close()
+    assert camera.settings[78] == [1, 1]
+    assert "78: restored" in (tmp_path / "restore.txt").read_text()
 
 
 def test_the_taps_run_right_after_run_1() -> None:

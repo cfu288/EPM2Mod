@@ -154,6 +154,9 @@ def env(request: pytest.FixtureRequest, _envs: dict[str, Env]) -> Iterator[Env]:
             name
         ].build  # the camera's own when --build is not given
     made = _envs[name]
+    # a failure stopped the session (envs.CameraEnv.taps): every later check skips with its reason
+    if getattr(made, "halted", ""):
+        pytest.skip(made.halted)  # type: ignore[attr-defined]
     record: dict[str, Any] = {"env": name, "before": made.snapshot(), "samples": []}
     table = made.table()  # every setting the check changed is written back after it
     first_mark = len(made.marks)

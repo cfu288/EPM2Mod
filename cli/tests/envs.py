@@ -280,6 +280,12 @@ class EmulatorEnv(Env):
         shutil.rmtree(self.scratch, ignore_errors=True)
 
 
+def _modeinfo(table: dict[int, str]) -> str:
+    """``table`` as the camera's answer to ``app tool getmodeinfo``, for the guard to learn its values."""
+    rows = "".join(f"@D{i},{v}\n" for i, v in sorted(table.items()))
+    return f"@S\n{rows}@E\n"
+
+
 class Recorded:
     """A camera link that keeps the last command sent on it (``last``: op, args, sent and ended times) for the flight
     recorder. Peeks are not commands here: the runner peeks the GUI state between every two of them. The recorder
@@ -426,6 +432,8 @@ TAPS_QUESTION = (
 )
 #: The longest wait for the cable to be pulled, and then for the camera to come back on it in MTP (s).
 TAPS_WAIT = 1800.0
+#: The longest wait to reopen the link when the taps fail with the camera still on the cable (s).
+TAPS_REOPEN = 60.0
 
 
 def tell(text: str, tty: str = "/dev/tty") -> None:
@@ -504,6 +512,8 @@ class CameraEnv(Env):
         self.setup_read = local_setup()
         self.started = time.monotonic()
         self.connects = 1
+        #: why the session stopped early (the taps failed), or "": the later checks skip with it
+        self.halted = ""
         self.found = self.mode  # the USB mode the session gives back at its end
         self.switch("mtp")
         self.recover_battery()
@@ -636,7 +646,8 @@ class CameraEnv(Env):
             (seconds from the steps to the pull and to the return).
 
         Raises:
-            UnavailableError: the cable was not pulled, or the camera did not come back in MTP, in time.
+            UnavailableError: the cable was not pulled, or the camera did not come back in MTP, in time. On any
+                failure ``halted`` says why, and the link is open again when the camera is still on the cable in MTP.
         """
         from epm2mod import camconnect, camrun
 
@@ -652,20 +663,53 @@ class CameraEnv(Env):
         for number, step in enumerate(TAPS_STEPS, 1):
             say(f"OWNER (taps) step {number}: {step}")
         start = clock()
-        camconnect.wait_usb("none", TAPS_WAIT, products, wait, clock)
-        out_s = round(clock() - start, 1)
-        self.mark("taps: cable out")
-        say("taps: the cable is out")
-        go = ask(TAPS_QUESTION)
-        camconnect.wait_usb("mtp", TAPS_WAIT, products, wait, clock)
-        link = camconnect.open_when_ready(self.opener, "mtp", TAPS_WAIT, wait, clock)
-        gui = camprim.gui_state(link)
-        # the taps' Debug Log before anything else: live view's records would overwrite the 512-record rings (056)
-        log, _, lost = camrun.read_log(link, self.words, (cursor[0], cursor[1]))
-        REPORTS.mkdir(parents=True, exist_ok=True)
-        (REPORTS / "taps-log.json").write_text(
-            json.dumps({"cursor": cursor, "lost": lost, "records": log}, default=str)
-        )
+        try:
+            try:
+                camconnect.wait_usb("none", TAPS_WAIT, products, wait, clock)
+            except UnavailableError as error:
+                raise UnavailableError(
+                    f"the cable was never pulled out in {TAPS_WAIT / 60:.0f} min, so the taps were not done "
+                    f"({error})"
+                ) from error
+            out_s = round(clock() - start, 1)
+            self.mark("taps: cable out")
+            say("taps: the cable is out")
+            go = ask(TAPS_QUESTION)
+            camconnect.wait_usb("mtp", TAPS_WAIT, products, wait, clock)
+            link = camconnect.open_when_ready(
+                self.opener, "mtp", TAPS_WAIT, wait, clock
+            )
+            gui = camprim.gui_state(link)
+            # the taps' Debug Log before anything else: live view's records would overwrite the 512-record rings (056)
+            log, _, lost = camrun.read_log(link, self.words, (cursor[0], cursor[1]))
+            REPORTS.mkdir(parents=True, exist_ok=True)
+            (REPORTS / "taps-log.json").write_text(
+                json.dumps(
+                    {"cursor": cursor, "lost": lost, "records": log}, default=str
+                )
+            )
+        except Exception as error:
+            # the later checks would each fail on the closed link (056 attempt 4: 74 failures); close() still restores
+            self.halted = f"the session stopped at the taps: {error}"
+            if self.link is None and camconnect.usb_mode(products) == "mtp":
+                with contextlib.suppress(Exception):
+                    link = camconnect.open_when_ready(
+                        self.opener, "mtp", TAPS_REOPEN, wait, clock
+                    )
+                    self._take_back(link, camprim.gui_state(link))
+            raise
+        self._take_back(link, gui)
+        return {
+            "go": go,
+            "gui": gui,
+            "out_s": out_s,
+            "back_s": round(clock() - start, 1),
+            "log": log,
+            "log_lost": lost,
+        }
+
+    def _take_back(self, link: Any, gui: int) -> None:
+        """Make ``link`` the session's link after the taps, and start live view on it at the USB screen."""
         with self.lock:
             self.link = link
             self.cam = camrecipes.Cam(link, say=self.said.append)
@@ -675,14 +719,6 @@ class CameraEnv(Env):
             with self.lock:
                 camrecipes.start_shooting(self.cam)
             self.mark("link back")
-        return {
-            "go": go,
-            "gui": gui,
-            "out_s": out_s,
-            "back_s": round(clock() - start, 1),
-            "log": log,
-            "log_lost": lost,
-        }
 
     def snapshot(self) -> dict[str, Any]:
         """Temperature (raw, sensor level, state), battery, heap, shutter count, card free space, GUI state, live-view
@@ -775,6 +811,8 @@ class CameraEnv(Env):
         if not before or self.link is None:
             return []
         with self.lock:
+            # a reopened link's guard has not seen ``before`` (the taps, a switch): teach it, as restore_from does
+            self.link.guard.learn("app tool getmodeinfo", _modeinfo(before))
             return restore_table(self.link, before)
 
     def restore_from(self, record: Path) -> None:
@@ -784,8 +822,7 @@ class CameraEnv(Env):
             int(k): v
             for k, v in json.loads(record.read_text())["before"]["table"].items()
         }
-        rows = "".join(f"@D{i},{v}\n" for i, v in sorted(table.items()))
-        self.link.guard.learn("app tool getmodeinfo", f"@S\n{rows}@E\n")
+        self.link.guard.learn("app tool getmodeinfo", _modeinfo(table))
         self.start_table = table
 
     def run_script(self, name: str) -> ScriptResult:
