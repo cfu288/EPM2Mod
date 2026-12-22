@@ -408,6 +408,32 @@ class FlightRecorder:
         self.file.close()
 
 
+#: The owner's taps after run 1 (experiments/2026-12-09-release-test/NOTES.md section 9), one step per line.
+TAPS_STEPS = (
+    "Unplug the USB cable from the camera.",
+    "Switch the camera off, then on.",
+    "Do the five taps of the release test notes, section 9.",
+    "Switch the camera off. Plug the cable back in. Switch the camera on. On its USB screen, press up or down to "
+    "MTP, then press OK.",
+)
+#: The owner's go after the taps (camflash.ask_owner: y or yes only).
+TAPS_QUESTION = (
+    "Are the five taps done, and is the camera back on the cable in MTP? Type y if so"
+)
+#: The longest wait for the cable to be pulled, and then for the camera to come back on it in MTP (s).
+TAPS_WAIT = 1800.0
+
+
+def tell(text: str, tty: str = "/dev/tty") -> None:
+    """Write ``text`` on the terminal, past pytest's capture (the question of ``camflash.ask_owner`` goes there too);
+    to stderr with no terminal."""
+    try:
+        with open(tty, "w") as out:
+            out.write(text + "\n")
+    except OSError:
+        print(text, file=sys.__stderr__)
+
+
 class CameraEnv(Env):
     """The E-PM2 over the cable, on the machine it is plugged into: the cable runner, with our session in USB mode MTP
     shooting from the computer (live 1) so the camera shows still live view, keys and the shell answer. The camera is
@@ -576,6 +602,64 @@ class CameraEnv(Env):
                 self.cam = camrecipes.Cam(self.link, say=self.said.append)
                 camrecipes.start_shooting(self.cam)
             self.mark("link back")
+
+    def taps(
+        self,
+        ask: Callable[[str], bool],
+        say: Callable[[str], None] = tell,
+        products: Callable[[], list[int]] | None = None,
+        wait: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> dict[str, Any]:
+        """Give the camera to the owner for the taps with the cable out, and take it back at its USB screen.
+
+        Our link is closed first (the pull would drop it). Then: the owner's steps (``TAPS_STEPS``) on the
+        terminal; a wait until the bus shows no camera; the owner's go (``ask``, no time limit); a wait for the camera
+        in MTP; the GUI state, read before our session opens again (live 1 leaves the USB screen); then live view, as
+        after ``released``. Each wait is ``TAPS_WAIT`` s at most.
+
+        Returns:
+            What happened: ``go`` (the owner's answer), ``gui`` (the state on its return), ``out_s`` and ``back_s``
+            (seconds from the steps to the pull and to the return).
+
+        Raises:
+            UnavailableError: the cable was not pulled, or the camera did not come back in MTP, in time.
+        """
+        from epm2mod import camconnect
+
+        self.mark("taps: link released")
+        with self.lock:
+            with contextlib.suppress(Exception):  # the link may be gone already
+                camprim.live(self.link, 0x200)
+            with contextlib.suppress(Exception):
+                self.link.close()
+            self.link, self.cam = None, None
+        for number, step in enumerate(TAPS_STEPS, 1):
+            say(f"OWNER (taps) step {number}: {step}")
+        start = clock()
+        camconnect.wait_usb("none", TAPS_WAIT, products, wait, clock)
+        out_s = round(clock() - start, 1)
+        self.mark("taps: cable out")
+        say("taps: the cable is out")
+        go = ask(TAPS_QUESTION)
+        camconnect.wait_usb("mtp", TAPS_WAIT, products, wait, clock)
+        link = camconnect.open_when_ready(self.opener, "mtp", TAPS_WAIT, wait, clock)
+        gui = camprim.gui_state(link)
+        with self.lock:
+            self.link = link
+            self.cam = camrecipes.Cam(link, say=self.said.append)
+            self.connects += 1
+        self.mark(f"taps: cable in, GUI state 0x{gui:04X}")
+        if gui in camrecipes.PC_SCREENS:
+            with self.lock:
+                camrecipes.start_shooting(self.cam)
+            self.mark("link back")
+        return {
+            "go": go,
+            "gui": gui,
+            "out_s": out_s,
+            "back_s": round(clock() - start, 1),
+        }
 
     def snapshot(self) -> dict[str, Any]:
         """Temperature (raw, sensor level, state), battery, heap, shutter count, card free space, GUI state, live-view
@@ -1530,6 +1614,11 @@ BUDGETS = {
         "proves the screen dims over USB in MTP and after a webcam session (LCD1-LCD3)",
         replugs=1,  # the cable-in restart to MTP
         live_view_min=3,
+    ),
+    "taps": Budget(
+        "proves the touches on the mode screen load and leave the Mysets (TCH, LIST)",
+        replugs=1,  # the owner's cable pull and plug-in
+        live_view_min=30,  # the owner's time: the session's clock runs on while the cable is out
     ),
     "usb_update": Budget(
         "proves the firmware update over USB in MTP with the same image (MTP1-MTP3)",

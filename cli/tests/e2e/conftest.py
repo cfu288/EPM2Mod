@@ -336,6 +336,26 @@ def pytest_configure(config: pytest.Config) -> None:
     stop_on_signals()
 
 
+def after_run_1(items: list[pytest.Item]) -> None:
+    """Move ``test_taps`` right after run 1's last criterion: the owner's taps follow run 1 (the release test plans)."""
+    taps = [i for i in items if i.name == "test_taps"]
+    if not taps:
+        return
+    was = items.index(taps[0])
+    items.remove(taps[0])
+    run1 = [
+        n for n, i in enumerate(items) if i.name.startswith("test_criterion[release-1:")
+    ]
+    items.insert(max(run1) + 1 if run1 else was, taps[0])
+
+
+def pytest_collection_modifyitems(
+    config: pytest.Config, items: list[pytest.Item]
+) -> None:
+    """The taps after run 1 (``after_run_1``)."""
+    after_run_1(items)
+
+
 def pytest_sessionstart(session: pytest.Session) -> None:
     """Run the self-check; stop a camera session (or --selfcheck-only) before it starts when it fails."""
     config = session.config

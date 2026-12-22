@@ -38,3 +38,17 @@ def test_label(env: Env, measure: Measure) -> None:
 def test_flow(env: Env, measure: Measure) -> None:
     """After the session's camera scripts, only declared settings differ and the shutter rose by their pictures (FLOW)."""
     checks.flow(env, measure)
+
+
+@pytest.mark.xdist_group("emulator")
+def test_taps(env: Env, measure: Measure) -> None:
+    """After run 1, the owner taps the mode screen with the cable out, and the camera comes back at its USB screen."""
+    from epm2mod import camflash, camrecipes
+
+    if env.name != "camera":
+        pytest.skip(f"{env.name}: the taps are the owner's, on the camera")
+    if "release-1" not in env.results:  # type: ignore[attr-defined]
+        pytest.skip("run 1 did not run in this session")
+    got = env.taps(camflash.ask_owner)  # type: ignore[attr-defined]
+    measure("the owner's go", got["go"], True)
+    measure("back at its USB screen", got["gui"] in camrecipes.PC_SCREENS, True)

@@ -670,3 +670,92 @@ def test_the_look_pack_goes_on_the_card_over_mtp() -> None:
     untouched = dict(card_files)
     lines, restore = envs.prepare_card("stress-2", ["EPM2LOOK.BIN"], False, *io)
     assert card_files == untouched and restore == {} and "writes no card file" in lines[0]
+
+
+class Bus:
+    """The product ids on the bus as the owner pulls and plugs the cable: one list per poll, the last one kept."""
+
+    def __init__(self, *polls: list[int]) -> None:
+        """The polls in order."""
+        self.polls = list(polls)
+
+    def __call__(self) -> list[int]:
+        """The next poll's product ids."""
+        return self.polls.pop(0) if len(self.polls) > 1 else self.polls[0]
+
+
+def _taps_env(camera: FakeCamera, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> envs.CameraEnv:
+    """The camera environment for the taps: the camera in MTP, reopened through ``camera.open``."""
+    camera.usb = "mtp"
+    monkeypatch.setattr(envs.CameraEnv, "opener", lambda self, mode: camera.open(mode))
+    return _env(camera, tmp_path, monkeypatch)
+
+
+def test_the_taps_wait_for_the_pull_the_go_and_the_usb_screen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Release run 056: after run 1 the owner pulls the cable for the taps. The session closes its link, shows the
+    steps, waits for the bus to be empty, asks for the go only then, waits for MTP, and opens live view again only
+    after it read the USB screen."""
+    camera = FakeCamera()
+    env = _taps_env(camera, tmp_path, monkeypatch)
+    connects = env.snapshot()["usb_connects"]
+    said: list[str] = []
+    bus = Bus([0x012F], [0x012F], [], [], [0x012F])
+
+    def ask(question: str) -> bool:
+        """The owner's y, given while the cable is out; the camera then shows its USB screen."""
+        assert bus() == [] and env.link is None and env.snapshot() == {}
+        said.append(question)
+        camera.gui = 0x6005
+        return True
+
+    got = env.taps(ask, said.append, bus, wait=lambda _: None)
+    assert got["go"] is True and got["gui"] == 0x6005
+    assert [x.split(":")[0] for x in said[:4]] == [f"OWNER (taps) step {n}" for n in range(1, 5)]
+    assert said[4:] == ["taps: the cable is out", envs.TAPS_QUESTION]
+    assert env.snapshot()["usb_connects"] == connects + 1 and env.link is not None
+    events = [m["event"] for m in env.marks]
+    assert events[-4:] == ["taps: link released", "taps: cable out", "taps: cable in, GUI state 0x6005", "link back"]
+
+
+def test_the_taps_leave_live_view_closed_off_the_usb_screen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A camera back in live view (0x5100), not at its USB screen: the GUI state is returned for the check to fail,
+    and live view is not started on it."""
+    camera = FakeCamera()
+    env = _taps_env(camera, tmp_path, monkeypatch)
+    camera.gui = 0x5100
+    got = env.taps(lambda _: False, lambda _: None, Bus([], [0x012F]), wait=lambda _: None)
+    assert got == {**got, "go": False, "gui": 0x5100}
+    assert env.marks[-1]["event"] == "taps: cable in, GUI state 0x5100"
+
+
+def test_the_taps_stop_when_the_cable_stays_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No pull within TAPS_WAIT: the check stops with the bus's last mode, and the owner is not asked."""
+    from epm2mod.errors import UnavailableError
+
+    camera = FakeCamera()
+    env = _taps_env(camera, tmp_path, monkeypatch)
+    clock = iter(range(0, 10**6, 600))
+    asked: list[str] = []
+    with pytest.raises(UnavailableError, match="not on USB as none"):
+        env.taps(asked.append, lambda _: None, Bus([0x012F]), wait=lambda _: None, clock=lambda: next(clock))  # type: ignore[arg-type,func-returns-value]
+    assert not asked
+
+
+def test_the_taps_run_right_after_run_1() -> None:
+    """The e2e order: test_taps after run 1's last criterion and before run 2's first."""
+    from e2e.conftest import after_run_1
+
+    class Item:
+        """A collected test with its name."""
+
+        def __init__(self, name: str) -> None:
+            """The name."""
+            self.name = name
+
+    items = [Item(n) for n in ("test_criterion[release-1:PRE]", "test_criterion[release-1:WEAR]",
+                               "test_criterion[release-2:PRE]", "test_taps", "test_usb_update")]
+    after_run_1(items)  # type: ignore[arg-type]
+    assert [i.name for i in items][1:3] == ["test_criterion[release-1:WEAR]", "test_taps"]
+    alone = [Item("test_taps"), Item("test_usb_update")]
+    after_run_1(alone)  # type: ignore[arg-type]
+    assert [i.name for i in alone] == ["test_taps", "test_usb_update"]
