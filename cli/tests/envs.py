@@ -487,16 +487,19 @@ class CameraEnv(Env):
         self.build = found
         #: the flight recorder (``FlightRecorder``), on the camera only: the self-check's fake camera has none
         self.flight: FlightRecorder | None = None
+        #: the Debug Log's dictionary for this build (the flight recorder, the taps' log); the fake camera sets its own
+        self.words: Any = None
         if not link:
             from epm2mod import paths, scriptlab
             from epm2mod.eventlog import load_dictionary
 
             repo = paths.RepoPaths(ROOT)
             stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+            self.words = load_dictionary(
+                scriptlab.build_events(repo, repo.build(found))
+            )
             self.flight = FlightRecorder(
-                self,
-                REPORTS / f"flight-{stamp}.jsonl",
-                load_dictionary(scriptlab.build_events(repo, repo.build(found))),
+                self, REPORTS / f"flight-{stamp}.jsonl", self.words
             )
         self.setup_read = local_setup()
         self.started = time.monotonic()
@@ -505,6 +508,12 @@ class CameraEnv(Env):
         self.switch("mtp")
         self.recover_battery()
         camrecipes.start_shooting(self.cam)
+        if not link and (why := clock_unset(camprim.sdk_api(self.link, "E01"))):
+            self.flight.stop()  # type: ignore[union-attr]
+            with contextlib.suppress(Exception):
+                camprim.live(self.link, 0x200)
+            self.link.close()
+            pytest.exit(f"camera: {why}", returncode=2)
         #: the full menu's remembered place at the session's start: close() puts it back (the walks and the
         #: menu-home step before each script move it)
         self.menu_place = camrecipes.menu_cursor(self.cam)
@@ -629,10 +638,12 @@ class CameraEnv(Env):
         Raises:
             UnavailableError: the cable was not pulled, or the camera did not come back in MTP, in time.
         """
-        from epm2mod import camconnect
+        from epm2mod import camconnect, camrun
 
         self.mark("taps: link released")
         with self.lock:
+            # each ring's count now: the taps' records are the ones after it (the rings outlive the restarts, 056 R3)
+            cursor = camrun.Rings(self.link, self.words).seen
             with contextlib.suppress(Exception):  # the link may be gone already
                 camprim.live(self.link, 0x200)
             with contextlib.suppress(Exception):
@@ -649,6 +660,12 @@ class CameraEnv(Env):
         camconnect.wait_usb("mtp", TAPS_WAIT, products, wait, clock)
         link = camconnect.open_when_ready(self.opener, "mtp", TAPS_WAIT, wait, clock)
         gui = camprim.gui_state(link)
+        # the taps' Debug Log before anything else: live view's records would overwrite the 512-record rings (056)
+        log, _, lost = camrun.read_log(link, self.words, (cursor[0], cursor[1]))
+        REPORTS.mkdir(parents=True, exist_ok=True)
+        (REPORTS / "taps-log.json").write_text(
+            json.dumps({"cursor": cursor, "lost": lost, "records": log}, default=str)
+        )
         with self.lock:
             self.link = link
             self.cam = camrecipes.Cam(link, say=self.said.append)
@@ -663,6 +680,8 @@ class CameraEnv(Env):
             "gui": gui,
             "out_s": out_s,
             "back_s": round(clock() - start, 1),
+            "log": log,
+            "log_lost": lost,
         }
 
     def snapshot(self) -> dict[str, Any]:
@@ -1045,6 +1064,141 @@ DEFAULT = {"component": "fake", "integration": "emulator", "e2e": "camera"}
 #: 0x7E5DD25B, arg 0x0C) logs it when the flash module's state u16 0x6054AC64 is 0 (stopped), which the shot's
 #: RESTART makes it read (firmware; e2e runs 004b and 2, 2026-12-14, nothing on the hot shoe).
 STOCK_ERRORS = {0x19000C02, 0x19000C03, 0x2300023E}
+
+
+def taps_tch(events: list[dict[str, Any]]) -> str:
+    """TCH from the taps' Debug Log records (experiments/2026-12-09-release-test/NOTES.md section 9): '' or why not.
+    In any order of taps: each ``picked`` myset_touch has mode 16 + cell, and the next myset_screen record is the
+    choice of that mode; an ``other_place`` or ``elsewhere`` touch changes nothing itself (no myset_mode record before
+    the next myset_screen record); picks of two or more rows, and one ``other_place`` on P, A, S or M (code 45-48)
+    whose next myset_screen record is the stock choice of that mode (9-12)."""
+    seq = [
+        e
+        for e in events
+        if e.get("event") in ("myset_touch", "myset_screen", "myset_mode")
+    ]
+    why: list[str] = []
+    cells: set[int] = set()
+    stock = False
+    for i, e in enumerate(seq):
+        if e["event"] != "myset_touch":
+            continue
+        what, mode = e["args"]["what"], e["args"]["touch"]["mode"]
+        after = seq[i + 1 :]
+        screen = next((x for x in after if x["event"] == "myset_screen"), None)
+        before = after[: after.index(screen)] if screen else after
+        choice = (
+            screen["args"]["what"]
+            if screen and screen["args"]["what"].get("kind") == "choice"
+            else None
+        )
+        at = f"myset_touch seq {e.get('seq')}"
+        if what["result"] == "picked":
+            cells.add(what["cell"])
+            if mode != 16 + what["cell"]:
+                why.append(
+                    f"{at}: row {what['cell']} gave mode {mode}, expected {16 + what['cell']}"
+                )
+            if choice is None or choice["mode"] != mode:
+                why.append(
+                    f"{at}: the next mode screen record is not the choice of mode {mode}"
+                )
+        elif what["result"] in ("other_place", "elsewhere"):
+            if any(x["event"] == "myset_mode" for x in before):
+                why.append(f"{at}: a mode change before the mode screen's own record")
+            if (
+                what["result"] == "other_place"
+                and 45 <= what["code"] <= 48
+                and choice
+                and choice["mode"] == what["code"] - 36
+            ):
+                stock = True
+    if len(cells) < 2:
+        why.append(f"picks of {len(cells)} different rows, expected 2 or more")
+    if not stock:
+        why.append("no tap on P, A, S or M that ends in the stock choice of that mode")
+    return "; ".join(why)
+
+
+def taps_list(events: list[dict[str, Any]]) -> str:
+    """LIST from the taps' Debug Log records (release-test NOTES section 9): '' or why not. The state comes from the
+    myset_mode records (dial 53-56 = Myset1-4, 1-4 = P, A, S, M) and the mode screen's choices (16-19 = Myset1-4,
+    9-12 = P, A, S, M). Each myset_list record after a known state marks it (list.mode). The list is drawn with the
+    cursor on another place (list.entry not 3) while a Myset is on, after one was left, and with none on; and one
+    ``picked`` touch while the last list had the cursor elsewhere is followed by the choice of that Myset.
+    """
+    state: int | None = None
+    left = False
+    why: list[str] = []
+    seen = {"on": 0, "left": 0, "none": 0}
+    entry: int | None = None
+    picked = 0
+    for i, e in enumerate(events):
+        kind = e.get("event")
+        if kind == "myset_mode":
+            mode = e["args"]["mode"]
+            left = mode["last"] in range(53, 57) and mode["dial"] not in range(53, 57)
+            dial = mode["dial"]
+            state = (
+                dial - 37
+                if dial in range(53, 57)
+                else dial + 8 if dial in range(1, 5) else None
+            )
+        elif kind == "myset_screen" and e["args"]["what"].get("kind") == "choice":
+            chosen = e["args"]["what"]["mode"]
+            if state in range(16, 20) and chosen not in range(16, 20):
+                left = True
+            state = chosen
+        elif kind == "myset_list":
+            got = e["args"]["list"]
+            entry = got["entry"]
+            if state is not None and got["mode"] != state:
+                why.append(
+                    f"myset_list seq {e.get('seq')}: the mode is {state}, the list marks mode {got['mode']}"
+                )
+            if state is not None and entry != 3:
+                seen[
+                    "on" if state in range(16, 20) else "left" if left else "none"
+                ] += 1
+        elif (
+            kind == "myset_touch"
+            and e["args"]["what"]["result"] == "picked"
+            and entry not in (None, 3)
+        ):
+            mode = e["args"]["touch"]["mode"]
+            screen = next(
+                (x for x in events[i + 1 :] if x.get("event") == "myset_screen"), None
+            )
+            if (
+                screen
+                and screen["args"]["what"].get("kind") == "choice"
+                and screen["args"]["what"]["mode"] == mode
+            ):
+                picked += 1
+    for k, text in (
+        ("on", "while a Myset is on"),
+        ("left", "after a Myset was left"),
+        ("none", "with no Myset on"),
+    ):
+        if not seen[k]:
+            why.append(f"no list drawn with the cursor elsewhere {text}")
+    if not picked:
+        why.append("no row picked and loaded with the cursor on another place")
+    return "; ".join(why)
+
+
+def clock_unset(answer: str) -> str:
+    """'' when ``sdk api E01`` answered a set clock, else why the session cannot start. Without a clock the firmware
+    turns Time Lapse Settings off and grays its row, so regression-shipped's IV keys land on Flash RC Mode (release
+    run 056: the battery pull reset the clock, E01 answered 0000/00/00 00:00:00 API_ERROR_FAIL).
+    """
+    if "API_SUCCESS" in answer and "0000/00/00" not in answer:
+        return ""
+    return (
+        "the camera's clock is not set (sdk api E01: "
+        + " / ".join(answer.strip().splitlines())
+        + "): set the date and time on the camera, then start the suite again"
+    )
 
 
 def local_setup() -> dict[str, Any]:
@@ -1641,6 +1795,10 @@ BUDGETS = {
         "proves a photo from the computer during the stream lands, and measures the pause (W13)",
         shutter=2,
         live_view_min=4,
+    ),
+    "photo": Budget(
+        "proves a shutter press over the cable saves a JPEG and an ORF (PHOTO)",
+        shutter=1,
     ),
     "photo_steps": Budget(
         "times each step of 3 photos from the computer during the stream (W13)",

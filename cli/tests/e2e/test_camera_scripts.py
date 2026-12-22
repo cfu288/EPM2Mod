@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 import checks
+import envs
 from checks import Measure
 from envs import Env
 
@@ -42,7 +43,8 @@ def test_flow(env: Env, measure: Measure) -> None:
 
 @pytest.mark.xdist_group("emulator")
 def test_taps(env: Env, measure: Measure) -> None:
-    """After run 1, the owner taps the mode screen with the cable out, and the camera comes back at its USB screen."""
+    """After run 1, the owner taps the mode screen with the cable out, the camera comes back at its USB screen, and
+    the taps' Debug Log shows the touches load and leave the Mysets (TCH, LIST)."""
     from epm2mod import camflash, camrecipes
 
     if env.name != "camera":
@@ -52,3 +54,13 @@ def test_taps(env: Env, measure: Measure) -> None:
     got = env.taps(camflash.ask_owner)  # type: ignore[attr-defined]
     measure("the owner's go", got["go"], True)
     measure("back at its USB screen", got["gui"] in camrecipes.PC_SCREENS, True)
+    # both verdicts in one measure, so the record keeps each (section 9 of the release-test notes)
+    measure(
+        "the taps' Debug Log",
+        {
+            "overwritten": got["log_lost"],
+            "TCH": envs.taps_tch(got["log"]),
+            "LIST": envs.taps_list(got["log"]),
+        },
+        {"overwritten": 0, "TCH": "", "LIST": ""},
+    )

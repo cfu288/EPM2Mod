@@ -774,3 +774,89 @@ def test_photo_on_the_camera_moves_its_two_files_off_the_card(
     assert _verdict(checks.photo, env) == ""
     assert env.files() == before
     assert env.shots == 1
+
+
+def test_the_taps_keep_their_debug_log_read_before_live_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Release run 056: the suite first read the log at seq 27339, after release-2 had overwritten the taps' records.
+    The taps read the rings from the cursor at the release, right after the camera is back, before live view."""
+    from component.test_camrun import WORDS, ring
+
+    from epm2mod import camrun
+
+    camera = FakeCamera()
+    press = next(i for i, e in WORDS.events.items() if e.name == "myset_press")
+    camera.memory[camrun.RINGS[0]] = ring([(press, 0, 0)])  # run 1's record: before the cursor
+    env = _taps_env(camera, tmp_path, monkeypatch)
+    env.words = WORDS
+
+    def ask(_: str) -> bool:
+        """The owner's taps write one record while the cable is out."""
+        camera.memory[camrun.RINGS[0]] = ring([(press, 0, 0), (press, 1, 0)])
+        camera.gui = 0x6005
+        return True
+
+    got = env.taps(ask, lambda _: None, Bus([0x012F], [], [0x012F]), wait=lambda _: None)
+    assert [(r["event"], r["seq"]) for r in got["log"]] == [("myset_press", 1)] and got["log_lost"] == 0
+    saved = json.loads((tmp_path / "taps-log.json").read_text())
+    assert saved["cursor"] == [1, 0] and [r["seq"] for r in saved["records"]] == [1]
+
+
+def _ev(name: str, **f: int | str) -> dict[str, object]:
+    """A decoded record as the taps' log gives it (release_check.py's self-test form)."""
+    if name == "myset_touch":
+        mode = f.pop("mode")
+        return {"event": name, "seq": 0, "args": {"what": f, "touch": {"mode": mode}}}
+    if name == "myset_mode":
+        return {"event": name, "args": {"mode": {"dial": f["dial"], "last": f["last"]}}}
+    if name == "myset_list":
+        return {"event": name, "seq": 0, "args": {"list": {"mode": f["mode"], "entry": f["entry"]}}}
+    return {"event": name, "args": {"what": f}}
+
+
+def test_tch_passes_the_five_taps_and_names_each_fault() -> None:
+    """TCH of section 9: two rows picked, each loads its own Myset; a tap on P ends in P's stock choice."""
+    good = [_ev("myset_screen", kind="open", mode=16),
+            _ev("myset_touch", result="picked", code=42, cell=1, rows=4, mode=17), _ev("myset_screen", kind="choice", mode=17),
+            _ev("myset_mode", dial=54, last=1),
+            _ev("myset_touch", result="elsewhere", code=42, cell=0, rows=0, mode=17), _ev("myset_screen", kind="choice", mode=17),
+            _ev("myset_touch", result="picked", code=42, cell=3, rows=4, mode=19), _ev("myset_screen", kind="choice", mode=19),
+            _ev("myset_mode", dial=56, last=54),
+            _ev("myset_touch", result="other_place", code=45, cell=0, rows=0, mode=19), _ev("myset_screen", kind="open", mode=19),
+            _ev("myset_touch", result="other_place", code=45, cell=0, rows=0, mode=19), _ev("myset_screen", kind="choice", mode=9),
+            _ev("myset_mode", dial=1, last=56)]
+    assert envs.taps_tch(good) == ""
+    assert "2 or more" in envs.taps_tch(good[:4] + good[9:])
+    assert "stock choice" in envs.taps_tch(good[:9])
+    wrong = list(good)
+    wrong[2] = _ev("myset_screen", kind="choice", mode=16)
+    assert "not the choice of mode 17" in envs.taps_tch(wrong)
+    assert "a mode change before" in envs.taps_tch(good[:5] + [_ev("myset_mode", dial=54, last=54)] + good[5:])
+    assert "2 or more" in envs.taps_tch([]) and "stock choice" in envs.taps_tch([])
+
+
+def test_list_passes_the_marks_of_the_taps_and_names_each_fault() -> None:
+    """LIST of section 9: the list marks the state with the cursor elsewhere, on, left and with none on, and a row
+    picked with the cursor elsewhere loads its Myset."""
+    pick = _ev("myset_touch", result="picked", code=42, cell=2, rows=4, mode=18)
+    ok = [_ev("myset_mode", dial=1, last=0), _ev("myset_list", mode=9, entry=6), pick,
+          _ev("myset_screen", kind="choice", mode=18), _ev("myset_list", mode=18, entry=3), _ev("myset_mode", dial=55, last=1),
+          _ev("myset_list", mode=18, entry=6), _ev("myset_screen", kind="choice", mode=9),
+          _ev("myset_mode", dial=1, last=55), _ev("myset_list", mode=9, entry=6)]
+    assert envs.taps_list(ok) == ""
+    assert "the list marks mode 16" in envs.taps_list(ok + [_ev("myset_list", mode=16, entry=6)])
+    assert "while a Myset is on" in envs.taps_list(ok[:5] + ok[7:])
+    assert "no row picked" in envs.taps_list([ok[0], _ev("myset_list", mode=9, entry=3), pick] + ok[3:])
+    assert "with no Myset on" in envs.taps_list([])
+
+
+def test_an_unset_clock_stops_the_session_before_any_script() -> None:
+    """Release run 056: after a battery pull E01 answered no date, Time Lapse Settings was gray and IV's keys turned
+    Flash RC Mode On. A set clock passes."""
+    unset = "DateCtrl::getCurrentDateTime, -268435455\n0000/00/00 00:00:00\nAPI_ERROR_FAIL\n"
+    assert "clock is not set" in envs.clock_unset(unset) and "0000/00/00 00:00:00 / API_ERROR_FAIL" in envs.clock_unset(unset)
+    assert envs.clock_unset("DateCtrl::getCurrentDateTime, 0\n2026/12/06 22:23:43\nAPI_SUCCESS\n") == ""
+
+
+def test_photo_has_a_shutter_budget() -> None:
+    """Release run 056: PHOTO's shot was outside the session's budget (used 7, budget 6)."""
+    assert envs.BUDGETS["photo"].shutter == 1
