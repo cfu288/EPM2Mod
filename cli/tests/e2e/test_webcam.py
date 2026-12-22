@@ -699,8 +699,56 @@ def test_screen(env: Env, measure: Measure) -> None:
     measure("LCD1-LCD3", got, {cid: True for cid in got})
 
 
+def run_shown(
+    cli: list[str], stdin: Any, timeout: float
+) -> subprocess.CompletedProcess[str]:
+    """Run ``cli`` with its stdout and stderr as one text, each line also on the terminal as it comes: the owner
+    reads the flash's steps there (the presses after the write), which a captured run hid.
+
+    Raises:
+        subprocess.TimeoutExpired: it ran longer than ``timeout`` s (it is killed).
+    """
+    proc = subprocess.Popen(
+        cli,
+        cwd=ROOT,
+        stdin=stdin,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    lines: list[str] = []
+
+    def copy() -> None:
+        for line in proc.stdout:  # type: ignore[union-attr]
+            lines.append(line)
+            print(line, end="", file=sys.__stderr__, flush=True)
+
+    reader = threading.Thread(target=copy, daemon=True)
+    reader.start()
+    try:
+        status = proc.wait(timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        raise
+    reader.join(10)
+    return subprocess.CompletedProcess(cli, status, "".join(lines), "")
+
+
 #: The release run's image is the Disable IBIS one (the release test plan; every test body has a broken IBIS).
 FLASH_ARGS = ["--disable-ibis"]
+
+
+def flash_args(name: str, label: str, image: str) -> list[str]:
+    """``camera flash``'s arguments: the build ``name``, and with ``image`` (a file made elsewhere) its ``label`` for
+    ``--image-on-stdin``, which needs the name too (as ``camflash.flash_on`` sends it).
+    """
+    return [
+        "camera",
+        "flash",
+        *FLASH_ARGS,
+        name,
+        *(["--image-on-stdin", label] if image else []),
+    ]
 
 
 @WEBCAM
@@ -726,15 +774,12 @@ def test_usb_update(env: Env, measure: Measure) -> None:
     # On a computer without the MN103 toolchain (the owner's Mac) the image comes made and checked from the desktop
     # runner (`build make` and the start-up checks run there): EPM2_E2E_IMAGE names its file.
     image = os.environ.get("EPM2_E2E_IMAGE", "")
-    cli = ["uv", "run", "epm2mod", "camera", "flash", *FLASH_ARGS]
-    cli += ["--image-on-stdin", str(build.label)] if image else [env.build]
+    cli = ["uv", "run", "epm2mod", *flash_args(env.build, str(build.label), image)]
     with camrecipes.settings_for(env.cam, {camrecipes.DEBUG_LOG: 1}):  # type: ignore[arg-type]
         with env.released():  # type: ignore[attr-defined]
             screen = to_usb_screen(env, print)
             with open(image or os.devnull, "rb") as stdin:
-                done = subprocess.run(
-                    cli, cwd=ROOT, stdin=stdin, capture_output=True, timeout=1800
-                )
+                done = run_shown(cli, stdin, 1800)
             link = macptp.open_mtp(env.allow)  # type: ignore[attr-defined]
             label = cammovie.firmware_label(lambda a, n: camprim.peek(link, a, n))
             rings = camrun.Rings(link, words)
@@ -745,8 +790,8 @@ def test_usb_update(env: Env, measure: Measure) -> None:
         "usb-update",
         {
             "status": done.returncode,
-            "stdout": done.stdout.decode(errors="replace"),
-            "stderr": done.stderr.decode(errors="replace")[-20000:],
+            "stdout": done.stdout,
+            "stderr": "",
             "image": image,
             "screen": screen,
             "label": label,

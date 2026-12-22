@@ -213,3 +213,23 @@ class ToUsbScreen(unittest.TestCase):
         with self.assertRaises(pytest.fail.Exception) as raised:
             self.run_step(0x5100)
         self.assertIn("0x5100", str(raised.exception))
+
+
+def test_the_flash_output_is_kept_and_shown() -> None:
+    """test_usb_update captured `camera flash`'s output, so the owner never saw the presses after the write (stderr).
+    Both streams are kept as one text, in order."""
+    import sys
+
+    code = "import sys; print('to stdout', flush=True); print('press ON/OFF', file=sys.stderr)"
+    done = T.run_shown([sys.executable, "-c", code], None, 30)
+    assert done.returncode == 0 and done.stdout == "to stdout\npress ON/OFF\n"
+
+
+def test_the_flash_command_names_the_build_with_an_image_made_elsewhere() -> None:
+    """test_usb_update left out the build's name with EPM2_E2E_IMAGE, and `camera flash` stops with "--image-on-stdin
+    needs the image's name" before it writes anything."""
+    from epm2mod import cli
+
+    for image in ("", "/path/to/image.bin"):
+        args = cli.build_parser("epm2mod", True).parse_args(T.flash_args("webcam-14", "2027.03.03", image))
+        assert args.build == "webcam-14" and args.image_on_stdin == ("2027.03.03" if image else None)
