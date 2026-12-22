@@ -123,6 +123,8 @@ class Env:
         self.marks: list[dict[str, Any]] = []
         #: pictures taken by checks outside the camera scripts (PHOTO), which FLOW adds to the scripts' own
         self.shots = 0
+        #: the card's free bytes when ``files`` was read, on the camera
+        self.free_before = 0
 
     def need(self, *capabilities: str) -> camrecipes.Cam:
         """Skip the running check unless this environment has every capability; return its ``cam`` (if any)."""
@@ -703,34 +705,41 @@ class CameraEnv(Env):
         }
 
     def files(self) -> set[str]:
-        """The card's file names now, folders left out."""
+        """The card's file names now, folders left out; the free bytes are kept for ``new_files``."""
         with self.lock:
+            self.free_before = camprim.free_bytes(self.link)
             infos = [
                 camprim.object_info(self.link, h)
                 for h in camprim.object_handles(self.link)
             ]
         return {i.name for i in infos if not i.folder}
 
-    def new_files(self, before: set[str]) -> list[str]:
-        """The card's files that were not in ``before``, once the camera has finished writing, moved into the report
-        folder ``photo`` so the card ends as it started."""
+    def new_files(self, before: set[str], timeout: float = 30.0) -> list[str]:
+        """The card's files that were not in ``before``, moved into the report folder ``photo`` so the card ends as it
+        started. As in tethering (``camtether``), objsync is sent only once the free bytes have changed and the card
+        is idle: a sync sent before the save listed nothing (release run 056, try 2)."""
+        folder = REPORTS / "photo"
+        folder.mkdir(parents=True, exist_ok=True)
+        new: list[str] = []
+        end = time.monotonic() + timeout
         with self.lock:
-            for _ in range(50):  # the save takes a few seconds on the card
-                if not camprim.media_writing(self.link):
-                    break
-                time.sleep(0.2)
-            camrecipes.sync_objects(self.cam)  # type: ignore[arg-type]  # the photo joins the MTP list
-            folder = REPORTS / "photo"
-            folder.mkdir(parents=True, exist_ok=True)
-            new = []
-            for handle in camprim.object_handles(self.link):
-                info = camprim.object_info(self.link, handle)
-                if info.folder or info.name in before:
+            while not new and time.monotonic() < end:
+                time.sleep(0.5)
+                if camprim.free_bytes(self.link) == self.free_before:
+                    continue  # the save has not started
+                try:
+                    if camrecipes.sync_objects(self.cam) != 0x2001:  # type: ignore[arg-type]
+                        continue
+                except camrecipes.CardBusy:
                     continue
-                keep_and_delete(
-                    self.link, handle, info.size, evidence_path(folder, info.name)
-                )
-                new.append(info.name)
+                for handle in camprim.object_handles(self.link):
+                    info = camprim.object_info(self.link, handle)
+                    if info.folder or info.name in before:
+                        continue
+                    keep_and_delete(
+                        self.link, handle, info.size, evidence_path(folder, info.name)
+                    )
+                    new.append(info.name)
         return sorted(new)
 
     def settings(self) -> str:
