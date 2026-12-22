@@ -672,6 +672,38 @@ def test_the_look_pack_goes_on_the_card_over_mtp() -> None:
     assert card_files == untouched and restore == {} and "writes no card file" in lines[0]
 
 
+def test_a_run_takes_a_root_file_off_and_puts_it_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Release run 056 attempt 5: stress-2 failed with "EPM2LOOK.BIN is not on the card", as the read looked for the
+    root file in the MTP list. The camera's shell reads it, the run goes without it, and it goes back byte-exact."""
+    pack = bytes(range(256)) * 46 + b"tail"  # 11780 bytes: 24 sectors, the last one short
+    camera = FakeCamera({"EPM2LOOK.BIN": pack, "P1010001.JPG": b"x"})
+    camera.gui = 0x5100
+    camera.memory[cammovie.LABEL] = "2027.03.03".encode("utf-16-le")
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "stress-2.src").write_text('test stress-2\ncriteria A\nstep "s"\n  wait 0.1\n  expect state == 0x5100 [A]\n')
+    monkeypatch.setattr(envs, "SCRIPTS", scripts)
+    (tmp_path / "EPM2LOOK.BIN").write_bytes(b"EPLK release pack")  # look_pack() is not made again
+    env = _env(camera, tmp_path, monkeypatch)
+    assert envs.card_file(env.link, "EPM2LOOK.BIN") == pack
+    seen: list[bool] = []
+    from epm2mod import camrun
+
+    real = camrun.run
+
+    def during(*args: object, **kwargs: object) -> object:
+        seen.append("EPM2LOOK.BIN" in camera.card)
+        return real(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(camrun, "run", during)
+    env.run_script("stress-2")
+    record = json.loads((tmp_path / "stress-2.json").read_text())
+    assert seen == [False] and camera.card["EPM2LOOK.BIN"] == pack
+    assert record["card_restored"] == {"files": ["EPM2LOOK.BIN"], "exact": True}
+    with pytest.raises(AssertionError, match="not on the card"):
+        envs.card_file(env.link, "EPM2CMD.BIN")
+
+
 class Bus:
     """The product ids on the bus as the owner pulls and plugs the cable: one list per poll, the last one kept."""
 

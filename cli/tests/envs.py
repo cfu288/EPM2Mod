@@ -1775,13 +1775,35 @@ def restore_card(
 
 
 def card_file(link: Any, file: str) -> bytes:
-    """The bytes of a card file of the top folder, read over MTP (after objsync, the camera lists it)."""
-    camprim.objsync(link)
-    for handle in camprim.object_handles(link):
-        info = camprim.object_info(link, handle)
-        if info.name.upper() == file.upper() and not info.folder:
-            return camprim.read_object(link, handle, info.size)
-    raise AssertionError(f"{file} is not on the card")
+    """The bytes of a file of the card's root, read by the camera's shell, as camera run 060 (2026-12-22) read
+    EPM2LOG.BIN: the MTP list never holds a root file (``root_files``). ``file ls -l`` gives the file's first cluster
+    and size, and a folder's row the cluster size; ``file rawread -c CLUSTER 0`` the cluster's first sector (its
+    ``LBA:``); ``file rawread`` each sector."""
+    camprim.shell(link, "file cd /")
+    rows = re.findall(
+        r"^0x[0-9A-Fa-f]{2}\s+(\d+)\s+(\d+)\s.*\s(\S+)\s*$",
+        camprim.file_ls_l(link),
+        re.M,
+    )
+    files = {name.upper(): (int(first), int(size)) for first, size, name in rows}
+    if file.upper() not in files:
+        raise AssertionError(f"{file} is not on the card")
+    first, size = files[file.upper()]
+    cluster = next(int(size) for _, size, name in rows if name.endswith("/"))
+    # shortcut: one cluster only (no FAT chain read); EPM2LOOK.BIN is 11988 bytes, a cluster 131072 on the camera
+    assert size <= cluster, f"{file}: {size} bytes span clusters, and only one is read"
+    found = re.search(r"LBA:\s*(\d+)", camprim.file_rawread_c(link, first, 0))
+    assert found, f"{file}: the camera gave no LBA for cluster {first}"
+    data = bytearray()
+    for sector in range(int(found[1]), int(found[1]) + (size + 511) // 512):
+        answer = camprim.file_rawread(link, sector)
+        assert "status = 0x0000" in answer, f"{file}: sector {sector}: {answer[:80]}"
+        for row in re.findall(
+            r"^[0-9a-fA-F]{4} \| ((?:[0-9a-fA-F]{2} +){15}[0-9a-fA-F]{2})", answer, re.M
+        ):
+            data += bytes.fromhex(row)
+    assert len(data) >= size, f"{file}: {len(data)} of {size} bytes read"
+    return bytes(data[:size])
 
 
 #: The checks of a run's photos, by (script, criterion): each gives '' or what differs.

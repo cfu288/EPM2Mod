@@ -5,7 +5,10 @@ Each behaviour cites its record; behaviour no record shows is not modelled.
 - The MTP object list holds the files of the session's start; a file written later shows only after objsync or a
   reconnect (camera log 2026-12-12-usb-tools-5, D1). It never holds a file of the card's root (``ROOT_FILE``): e2e
   camera run 2 (2026-12-14) wrote the screen grabs there, objsync listed none of them, and EPM2LOOK.BIN was never
-  listed; ``file ls -l`` lists them.
+  listed; ``file ls -l`` lists them. Each root file lies in whole clusters of 256 sectors (128 KiB, the camera's
+  card in run 056), which ``file rawread -c`` and ``file rawread`` read (camera run 060, 2026-12-22).
+- 0x948B cardwrite (webcam-9 and later) opens, fills, closes and removes a card file (camcard; the answers as
+  test_camcard's CardCamera).
 - A photo: after the full press is released, the save takes ``writing_reads`` link calls, while the media-writing
   flag reads 1; then the JPEG and the ORF are on the card and the free bytes drop (camera mflag1 2026-12-12; the
   call count is made up).
@@ -35,7 +38,7 @@ import struct
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from epm2mod import camlink, camprim, camrecipes, camshell
+from epm2mod import camcard, camlink, camprim, camrecipes, camshell
 from epm2mod.cammovie import LABEL
 from epm2mod.errors import UnavailableError
 
@@ -51,6 +54,8 @@ ALLOW = camshell.AllowList.load(
 
 #: The card's root files of the fake: the ones the MTP list leaves out.
 ROOT_FILE = re.compile(r"EPM2\w*\.BIN")
+#: The card's cluster in sectors, and the first sector of cluster 2 (the camera's card in runs 056 and 060).
+CLUSTER, HEAP = 256, 65536
 
 
 def ptp_string(text: str) -> bytes:
@@ -132,6 +137,11 @@ class FakeCamera:
         self.backlight = 1
         self.backlight_answer = "CameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS"
         self.lit_at_write: int | None = None
+
+    def root_layout(self) -> dict[str, int]:
+        """{root file: first cluster}: each file 100 clusters after the one before (contiguous, no FAT chain)."""
+        names = sorted(k for k in self.card if ROOT_FILE.fullmatch(k))
+        return {name: 10 + 100 * n for n, name in enumerate(names)}
 
     def reset_myset(self) -> None:
         """The Reset/Myset path of envs.myset_keys, just ended, in P, A, S or M with Mysets for iAUTO Off: a Set
@@ -251,6 +261,8 @@ class FakeLink:
         self.queued = b""
         self.log: list[tuple[object, ...]] = []
         self.lived: list[int] = []
+        self.writing: str | None = None  # the card file a cardwrite open began, and its bytes so far
+        self.written = b""
         for name in sorted(camera.card):
             if not ROOT_FILE.fullmatch(name):
                 self.handles[len(self.handles) + 1] = name
@@ -357,13 +369,31 @@ class FakeLink:
         if dump:  # the file goes to the card (camera-shell.md: status 0x0000 and the length asked for)
             self.camera.card[dump[1]] = bytes(int(dump[2]))
             return "status = 0x0000"
-        if line == "file ls -l":  # the root's files (allow.json's example form)
+        layout = self.camera.root_layout()
+        if line == "file ls -l":  # the root's files (allow.json's example form; a folder's size is the cluster's)
             rows = "".join(
-                f"0x20        6 {len(v):8d} 2026/12/ 7  7:40:46  {k}\n"
-                for k, v in sorted(self.camera.card.items())
-                if ROOT_FILE.fullmatch(k)
+                f"0x20 {layout[k]:8d} {len(self.camera.card[k]):8d} 2026/12/ 7  7:40:46  {k}\n"
+                for k in sorted(layout)
             )
-            return f"attr cluster  size     YYYY/MM/DD HH:MM:SS  name\n0x10        9   262144 2026/11/12  5:59:48  DCIM/\n{rows}status = 0x0000"
+            return (
+                "attr cluster  size     YYYY/MM/DD HH:MM:SS  name\n"
+                f"0x10        9 {CLUSTER * 512:8d} 2026/11/12  5:59:48  DCIM/\n{rows}status = 0x0000"
+            )
+        sector = re.fullmatch(r"file rawread -c (\d+) (\d+)", line)
+        if sector:  # the LBA of the cluster's sector (allow.json's example form; the bytes are not read here)
+            return f"LBA: {HEAP + (int(sector[1]) - 2) * CLUSTER + int(sector[2])}\nstatus = 0x0000\n"
+        sector = re.fullmatch(r"file rawread (\d+)", line)
+        if sector:  # 32 rows of 16 bytes (allow.json's example form), of the root file that holds the sector
+            lba, data = int(sector[1]), bytes(512)
+            for name, first in layout.items():
+                start = HEAP + (first - 2) * CLUSTER
+                if start <= lba < start + 100 * CLUSTER:
+                    data = self.camera.card[name][(lba - start) * 512 :][:512].ljust(512, b"\x00")
+            rows = "".join(
+                f"{n:04x} | {data[n:n + 8].hex(' ')}  {data[n + 8:n + 16].hex(' ')}  ........\n"
+                for n in range(0, 512, 16)
+            )
+            return f"status = 0x0000\n{rows}"
         if line == "app tool getmodeinfo":  # @D<id>,<current>,<stored>,<bank copies>,0 (docs/dev/camera-shell.md)
             rows = "".join(
                 f"@D{i},{v[1]},{v[0]},{','.join(map(str, self.camera.banks.get(i, (v[0], v[0]))))},0\n"
@@ -378,6 +408,36 @@ class FakeLink:
                 values[column] = int(words[3])
             return f"value:{values[column]}"
         return ""
+
+    @property
+    def wrap(self) -> FakeLink:
+        """The PTP layer under the link: the fake answers its requests itself."""
+        return self
+
+    def request(
+        self, code: int, params: Sequence[int], send: bytes | None = None
+    ) -> tuple[int, list[int], bytes]:
+        """0x948B cardwrite, as camcard sends it: open a path, data, close, remove (``C:\\NAME``)."""
+        self._alive()
+        if code != camcard.CARD_WRITE or len(params) != 1 or send is None:
+            raise PermissionError(hex(code))
+        mode = params[0]
+        self.log.append(("cardwrite", mode))
+        if mode in (camcard.OPEN, camcard.REMOVE):
+            name = send.decode("ascii").removeprefix("C:\\").replace("\\", "/")
+            if not camcard.PATHS.fullmatch(name):
+                return camcard.BAD_PARAMETER, [], b""
+            self.camera.card.pop(name, None)  # an open replaces the file; a remove of no file answers OK (lab)
+            if mode == camcard.OPEN:
+                self.writing, self.written = name, b""
+            return camcard.OK, [0], b""
+        if self.writing is None or mode not in (camcard.DATA, camcard.CLOSE):
+            return camcard.BAD_PARAMETER, [], b""
+        if mode == camcard.DATA:
+            self.written += send
+            return camcard.OK, [len(self.written)], b""
+        self.camera.card[self.writing], self.writing = self.written, None
+        return camcard.OK, [len(self.written)], b""
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
         """The read ops of ``camlink.READ_OPS``."""
