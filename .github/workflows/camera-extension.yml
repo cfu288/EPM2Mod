@@ -68,6 +68,9 @@ jobs:
           ( /usr/bin/python3 release/mac/camera-extension/checks/fake-stream.py "$RUNNER_TEMP/frame.jpg" 120 18485 ) &
           sleep 2
           "$out/menubar-check" release/mac/camera-extension/checks/menubar/fake-launch.sh 18485
+      # Two starts at once (`EPM2Mod menubar on`: the login item and `open`): one app, one menu bar icon.
+      - name: Check that the menu bar app runs once
+        run: sh release/mac/camera-extension/checks/menubar/one-instance.sh "$RUNNER_TEMP/out/EPM2Mod Webcam.app"
       # `EPM2Mod menubar off` with no menu bar app running: it stops the server an earlier menu bar app started
       # (launch.sh --background) through the server's quit call, and port 8484 is free after (camera run 040c).
       - name: Check that menubar off stops the menu bar app's server

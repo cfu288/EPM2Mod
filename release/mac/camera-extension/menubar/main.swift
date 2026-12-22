@@ -180,14 +180,6 @@ extension NSFont {
     var bold: NSFont { NSFontManager.shared.convert(self, toHaveTrait: .boldFontMask) }
 }
 
-// One menu bar app: a second start (the login item and `open` at once) quits.
-let me = Bundle.main.bundleIdentifier ?? ""
-if NSRunningApplication.runningApplications(withBundleIdentifier: me).contains(where: {
-    $0.processIdentifier != ProcessInfo.processInfo.processIdentifier
-}), !me.isEmpty, !CommandLine.arguments.contains("--menu-shot") {
-    exit(0)
-}
-
 // Contents/Library/LoginItems/EPM2Mod Webcam.app → EPM2Mod.app
 let here = Bundle.main.bundleURL
 let mainApp = here.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -195,6 +187,13 @@ let mainApp = here.deletingLastPathComponent().deletingLastPathComponent().delet
 let environment = ProcessInfo.processInfo.environment
 let folder = environment["EPM2MOD_SUPPORT"].map { URL(fileURLWithPath: $0) }
     ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/EPM2Mod")
+// One menu bar app: a second start quits. A lock, not the list of running apps: `menubar on` starts the login item
+// and `open` in the same second, and both saw no other app in that list (two icons, 2026-12-22).
+try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+let lock = open(folder.appendingPathComponent("menubar.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
+if !CommandLine.arguments.contains("--menu-shot"), lock < 0 || flock(lock, LOCK_EX | LOCK_NB) != 0 {
+    exit(0)
+}
 let script = environment["EPM2MOD_LAUNCH"].map { URL(fileURLWithPath: $0) }
     ?? mainApp.appendingPathComponent("Contents/Resources/launch.sh")
 let saved = UserDefaults.standard.integer(forKey: "width")
