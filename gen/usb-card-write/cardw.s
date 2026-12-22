@@ -8,21 +8,28 @@
 # stays the only writer of the card.
 #
 # 0x948B, parameter 1 = mode, data = the mode's bytes:
-#   1 open:  data = a path (at most 63 B, ASCII); it must match an entry of `allow`. Makes C:\DCOLYMP for entry 0,
+#   1 open:  data = a path (at most 64 B, ASCII); it must match an entry of `allow`. Makes C:\DCOLYMP for entry 0,
 #            closes a file left open, removes the path's file and opens the path with "w" (a new file). Answers 0x2001 [entry].
 #   2 write: data = the next bytes of the open file, written in pieces of BUFSZ. Answers 0x2001 [bytes so far].
 #   3 close: no data needed. Closes the file. Answers 0x2001 [bytes written].
 #   4 remove: data = a path of `allow`; removes that file. Answers 0x2001 [entry] (also when there was no such file:
 #            fileif_remove answers 0 then, lab), or 0x2002 when the file system refuses (a locked card).
 # Refusals answer 0x201D and change nothing: no allow-list match, no open file, another mode. Errors answer 0x2002:
-# no buffer, the open failed (no card, card locked or full), a short write (the file is closed then). The data phase
-# is always read to its end. Debug Log: usb_card_open, usb_card_close, usb_card_refused, usb_card_error.
+# no buffer, the open failed (no card, card locked or full), a short write or a failed receive (the file is closed
+# then). The data phase is always read to its end. Debug Log: usb_card_open, usb_card_close, usb_card_refused,
+# usb_card_remove, usb_card_error.
+#
+# The data phase is received into a buffer of the stock PTP data pool (0x7F08EAA5: two 256 KiB buffers from 0xBDEC0000,
+# released with 0x7F08EACE), as the stock data-phase handlers 0x7F08B56E, 0x7F08CFB0, 0x7F0924FB and 0x7F0943E2 do. The
+# stock receive helper 0x7F08EC2E (through 0x7F08F226) takes only a buffer at an even address with bit 30 clear
+# (0x7F08F4AB); for any other it moves nothing and answers 0. A `scheap` block (0x7E507325, 0x600B26C0 on the camera)
+# has bit 30 set: webcam-9 to webcam-14 received nothing and refused every path (usb_card_refused reason 1, bytes 0).
 # mkspec.py defines EV_OPEN, EV_CLOSE, EV_REFUSED, EV_ERROR, REGISTER, log_put and the stock calls s_XXXXXXXX.
         .equ    OK, 0x2001
         .equ    GENERAL_ERROR, 0x2002
         .equ    BAD_PARAMETER, 0x201D
-        .equ    BUFSZ, 16384                    # one `scheap` block (0x7E507325)
-        .equ    PATHMAX, 63
+        .equ    BUFSZ, 16384                    # the bytes received and written per piece (the buffer has 256 KiB)
+        .equ    PATHMAX, 64                     # even: 0x7F08EC2E takes an odd length only for the last bytes
 
         .text
 REG_C:                                          # entered with `call REG_C,[d2,d3,a2,a3],20`
@@ -31,14 +38,8 @@ REG_C:                                          # entered with `call REG_C,[d2,d
         mov     0,a1
         mov     cardw,a0
         call    REGISTER,[d2,d3,a2,a3],20
-        mov     (handle_u),d0                   # a file left open by a link that ended: close it
-        cmp     0,d0
-        beq     1f
-        mov     d0,a0
-        call    0x7e5c5308,[],12                # fileif_fclose
-        clr     d0
-        mov     d0,(handle_u)
-1:      mov     0x1005,d0                       # the 7 bytes of the hook site
+        call    closef,[],4                     # a file left open by a link that ended
+        mov     0x1005,d0                       # the 7 bytes of the hook site
         mov     1,d1
         mov     0,a1
         ret     [d2,d3,a2,a3],20
@@ -52,7 +53,7 @@ cardw:
         mov     (16,a0),d2                      # mode
         call    0x7f08ebb8,[d2,a2],16           # the data phase's length
         mov     d0,d3
-        call    0x7e507325,[],4                 # scheap block
+        call    0x7f08eaa5,[],0                 # a buffer of the PTP data pool, or 0
         mov     a0,a3
         cmp     0,a3
         bne     1f
@@ -77,6 +78,8 @@ open:
         mov     PATHMAX,d0
 1:      mov     d0,(4,sp)
         call    rx,[],4                         # d0 bytes to a3
+        cmp     0,d0
+        beq     rxfail
         mov     (4,sp),d0
         mov     a3,a0
         add     d0,a0
@@ -102,14 +105,8 @@ open:
         mov     d0,(4,sp)
         cmp     4,d2
         beq     remove
-        mov     (handle_u),d0                   # close a file left open
-        cmp     0,d0
-        beq     5f
-        mov     d0,a0
-        call    0x7e5c5308,[],12                # fileif_fclose
-        clr     d0
-        mov     d0,(handle_u)
-5:      mov     (4,sp),d0
+        call    closef,[],4                     # a file left open
+        mov     (4,sp),d0
         cmp     0,d0
         bne     6f
         mov     dcolymp,a0                      # entry 0 is in C:\DCOLYMP, which a card may not have yet
@@ -151,6 +148,8 @@ write:
         mov     BUFSZ,d0
 2:      mov     d0,(8,sp)
         call    rx,[],4
+        cmp     0,d0
+        beq     6f
         mov     a3,a0
         mov     1,d0
         mov     (8,sp),d1
@@ -162,12 +161,13 @@ write:
         mov     (8,sp),d1
         cmp     d1,d0
         beq     1b
-        call    drain,[],4                      # a short write: the card is full; close the file
-        mov     (handle_u),a0
-        call    0x7e5c5308,[],12
-        clr     d0
-        mov     d0,(handle_u)
-        mov     4,d0                            # error 4: a short write
+        mov     4,d0                            # error 4: a short write (the card is full)
+        bra     7f
+6:      mov     7,d0                            # error 7: the receive failed (nothing is written)
+7:      mov     d0,(4,sp)
+        call    drain,[],4
+        call    closef,[],4
+        mov     (4,sp),d0
         bra     error
 3:      mov     (total_u),d0
         mov     d0,(4,sp)
@@ -176,14 +176,8 @@ write:
 # remove: the path matched entry (4,sp). A file open on that path is closed first. fileif_remove's result 0 answers
 # 0x2001 [entry] (a missing file too); any other (a locked card) answers 0x2002. Writes usb_card_remove either way.
 remove:
-        mov     (handle_u),d0
-        cmp     0,d0
-        beq     1f
-        mov     d0,a0
-        call    0x7e5c5308,[],12                # fileif_fclose
-        clr     d0
-        mov     d0,(handle_u)
-1:      mov     a3,a0
+        call    closef,[],4
+        mov     a3,a0
         call    0x7e5c53d8,[],12                # fileif_remove(path) -> 0 when removed
         mov     d0,a0                           # usb_card_remove: entry | answer << 16, the file system's result
         mov     d0,(8,sp)
@@ -220,6 +214,9 @@ close:
         call    log_put,[],0
         bra     answer
 
+rxfail:                                         # error 7: the receive of the path failed; nothing changes
+        mov     7,d0
+        bra     error
 refuse:                                         # d0 = reason
         mov     d0,d1                           # usb_card_refused: mode | reason << 16, bytes of the data phase
         asl     16,d1
@@ -258,11 +255,23 @@ free:
         cmp     0,a3
         beq     1f
         mov     a3,a0
-        call    0x7e507333,[],4                 # free the block
+        call    0x7f08eace,[a2],4               # release the pool buffer
 1:      clr     d0
         ret     [d2,d3,a2,a3],32
 
-# rx: read d0 bytes of the data phase to a3; d3 -= d0. drain: read the rest in pieces, keep nothing.
+# closef: close the open file, if any (fileif_fclose), and clear the handle. Changes d0, d1, a0, a1.
+closef:
+        mov     (handle_u),d0
+        cmp     0,d0
+        beq     1f
+        mov     d0,a0
+        call    0x7e5c5308,[],12                # fileif_fclose
+        clr     d0
+        mov     d0,(handle_u)
+1:      ret     [],4
+
+# rx: read d0 bytes of the data phase to a3; d3 -= d0; d0 = 1 when received, 0 when not (0x7F08EC2E's answer).
+# drain: read the rest in pieces, keep nothing.
 rx:
         sub     d0,d3
         mov     a3,a0

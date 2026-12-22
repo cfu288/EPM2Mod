@@ -108,7 +108,9 @@ class WriteFile(unittest.TestCase):
         builds = {}
         for path in sorted((ROOT / "data" / "builds").glob("*.json")):
             doc = json.loads(path.read_text())
-            if any(s.endswith("/usb-card-write.json") for s in doc.get("specs", [])):
+            if any(
+                re.search(r"/usb-card-write(-\d+)?\.json$", s) for s in doc.get("specs", [])
+            ):
                 builds[doc["label"]] = path.stem
         self.assertEqual(builds, C.LABELS)
 

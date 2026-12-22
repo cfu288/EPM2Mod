@@ -1,8 +1,16 @@
-"""Write data/specs/usb-card-write.json, its log dictionary and the build webcam-9: card file writes over USB mode MTP
-(cardw.s, experiments/2026-12-19-usb-card-write/NOTES.md).
+"""Write data/specs/usb-card-write-2.json and its log dictionary, or the build webcam-15: card file writes over USB
+mode MTP (cardw.s, experiments/2026-12-19-usb-card-write/NOTES.md).
 
     uv run python gen/usb-card-write/mkspec.py WORKDIR
+    uv run python gen/usb-card-write/mkspec.py --build
     WORKDIR  scratch folder for the assembler files (outside the repository)
+    --build  write data/builds/webcam-15.json: webcam-14 with usb-card-write-2 in place of usb-card-write (gen/run.sh
+             runs it after gen/usb-screen/mkspec.py writes webcam-14)
+
+webcam-9 to webcam-14 keep data/specs/usb-card-write.json, the spec they were flashed with: its handler received the
+data phase into a `scheap` block, whose address has bit 30 set, so the stock receive helper moved nothing and every
+path was refused (camera, webcam-14, 2026-12-22: usb_card_refused mode 4 reason 1 bytes 0). usb-card-write-2
+receives into a buffer of the stock PTP data pool and answers error 7 when a receive fails. Check: lab.mjs, exit 0.
 
 The base is webcam-8. One hook in builder B (MTP) at 0x7F089987 calls REG_C, which registers 0x948B cardwrite. The
 code is in segment 2, in the bytes of the `sdk api` handlers n06-n10 of CustomPrint (printing, an approved group),
@@ -30,8 +38,8 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BASE_BUILD = "usb-card-write", "webcam-8"
-BUILDS = (("webcam-9", "2027.02.26"),)
+NAME, BASE_BUILD, FROZEN = "usb-card-write-2", "webcam-8", "usb-card-write"
+BUILD, LABEL, BUILD_BASE = "webcam-15", "2027.03.04", "webcam-14"
 NOTES = "experiments/2026-12-19-usb-card-write/NOTES.md"
 _cr = importlib.util.spec_from_file_location("card_runner_mkspec", os.path.join(ROOT, "gen", "card-runner", "mkspec.py"))
 CR = importlib.util.module_from_spec(_cr)
@@ -71,7 +79,8 @@ EVENTS = [
          {"name": "result", "format": "hex"}]},
     {"id": 3875, "name": "usb_card_error", "level": "warn",
      "doc": "0x948B cardwrite answered 0x2002. what.reason: 3 = the open failed (no card, a locked card, a full card), "
-     "4 = a short write (the card is full; the file is closed), 6 = no buffer; what.mode: the mode sent; bytes: the "
+     "4 = a short write (the card is full; the file is closed), 6 = no buffer, 7 = the data phase was not received (an "
+     "open file is closed); what.mode: the mode sent; bytes: the "
      "bytes written to the file before",
      "args": [{"name": "what", "format": "hex", "fields": [
          {"name": "mode", "shift": 0, "bits": 16, "format": "dec"},
@@ -88,11 +97,11 @@ def dictionary(specs):
     d = expand(raw, json.load(open(os.path.join(ROOT, "data", "logdict", "definitions.json"))))
     assert L.build_id(d["events"]).hex() == old, prev
     assert not {e["id"] for e in EVENTS} & {e["id"] for e in d["events"]}
-    events = d["events"] + [dict(copy.deepcopy(e), spec=NAME, feature=FEATURE) for e in EVENTS]
+    events = d["events"] + [dict(copy.deepcopy(e), spec=FROZEN, feature=FEATURE) for e in EVENTS]  # webcam-9's
     bid = L.build_id(events)
     d["note"] = ("The dictionary of data/builds/webcam-9.json: the events of data/logdict/events-%s.json (%s) and the "
                  "card write events of data/specs/%s.json (%s). Written by gen/usb-card-write/mkspec.py."
-                 % (old, prev, NAME, NOTES))
+                 % (old, prev, FROZEN, NOTES))
     d["events"] = events
     out = os.path.join(ROOT, "data", "logdict", "events-%s.json" % bid.hex())
     with open(out, "w") as fh:
@@ -181,39 +190,42 @@ def main():
     spec(NAME, "Card file writes over USB mode MTP (%s): builder B (MTP) registers 0x948B cardwrite (host to camera). "
          "Mode 1 opens a path of the allow-list (C:\\DCOLYMP\\E1019999.BIN, C:\\EPM2LOOK.BIN, C:\\EPM2CMD.BIN, "
          "C:\\DCIM\\###?????\\LUTC9999.ORF) with \"w\", mode 2 writes the data, mode 3 closes it, mode 4 removes a path of the list, all through the "
-         "camera's own file system; any other path or mode answers 0x201D, a failed open or short write 0x2002. One "
+         "camera's own file system; any other path or mode answers 0x201D, a failed open, short write or receive 0x2002. The data phase is received into a buffer of the stock PTP data pool (0x7F08EAA5). One "
          "hook at 0x%08X; %d B in segment 2 from 0x%08X; the Debug Log writes usb_card_open, usb_card_close, "
          "usb_card_refused, usb_card_remove and usb_card_error (%d-%d); the build id %s of data/logdict/events-%s.json in the log's "
          "block header. Needs the specs of data/builds/%s.json before it."
          % (NOTES, SITE, len(code), LO, min(e["id"] for e in EVENTS), max(e["id"] for e in EVENTS), bid.hex(), bid.hex(), BASE_BUILD),
          o.ops, _build_id=bid.hex())
 
-    for build, label in BUILDS:
-        d = copy.deepcopy(desc)
-        d["what"] = d["what"].replace(d["label"], label) + (
-            "; in USB mode MTP a computer can write or remove the firmware update file, the look pack, a card runner script "
-            "and the LUT check's test RAW to the card through the camera, so nothing needs USB mode Storage, and with "
-            "Debug Log On the log records each file written or removed, each refusal and each error (data/specs/%s.json)" % NAME)
-        d["specs"] = d["specs"] + ["data/specs/%s.json" % NAME]
-        d["label"] = label
-        for key in ("sha256", "camera_tested"):
-            d.pop(key, None)
-        d["no_stabilizer"].pop("sha256", None)  # menu_differs and boot_differs stay: no menu or boot change
-        out = os.path.join(ROOT, "data", "builds", build + ".json")
-        if os.path.exists(out):  # keep a recorded camera test
-            with open(out) as fh:
-                old = json.load(fh)
-            for key in ("sha256", "camera_tested"):
-                if key in old:
-                    d[key] = old[key]
-            if "sha256" in old.get("no_stabilizer", {}):
-                d["no_stabilizer"]["sha256"] = old["no_stabilizer"]["sha256"]
-        with open(out, "w") as fh:
-            json.dump(d, fh, indent=1)
-            fh.write("\n")
-        print("wrote data/builds/%s.json, label %s" % (build, label))
     print("code %d B at %#x" % (len(code), LO))
 
 
+def build():
+    """Write data/builds/webcam-15.json: webcam-14 with this spec in place of the frozen one, under its own label."""
+    desc = json.load(open(os.path.join(ROOT, "data", "builds", BUILD_BASE + ".json")))
+    old, new = "data/specs/%s.json" % FROZEN, "data/specs/%s.json" % NAME
+    assert desc["specs"].count(old) == 1 and "(%s)" % old in desc["what"], BUILD_BASE
+    d = copy.deepcopy(desc)
+    d["specs"] = [new if s_ == old else s_ for s_ in d["specs"]]
+    d["what"] = d["what"].replace(d["label"], LABEL).replace("(%s)" % old, "(%s)" % new)
+    d["label"] = LABEL
+    for key in ("sha256", "camera_tested"):
+        d.pop(key, None)
+    d["no_stabilizer"].pop("sha256", None)  # menu_differs and boot_differs stay: no menu or boot change
+    out = os.path.join(ROOT, "data", "builds", BUILD + ".json")
+    if os.path.exists(out):  # keep a recorded camera test
+        with open(out) as fh:
+            prev = json.load(fh)
+        for key in ("sha256", "camera_tested"):
+            if key in prev:
+                d[key] = prev[key]
+        if "sha256" in prev.get("no_stabilizer", {}):
+            d["no_stabilizer"]["sha256"] = prev["no_stabilizer"]["sha256"]
+    with open(out, "w") as fh:
+        json.dump(d, fh, indent=1)
+        fh.write("\n")
+    print("wrote data/builds/%s.json, label %s" % (BUILD, LABEL))
+
+
 if __name__ == "__main__":
-    main()
+    build() if sys.argv[1:] == ["--build"] else main()

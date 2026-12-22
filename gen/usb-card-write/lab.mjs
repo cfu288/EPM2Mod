@@ -1,19 +1,22 @@
-// cardlab.mjs: the boot-lab check of usb-card-write (gen/usb-card-write/cardw.s). Run from the repository root with a
-// card image (E101_CARD_IMG, a FAT16 image from mkfs.fat) and PREP (folders and a photo, below):
-//   E101_CARD_IMG=CARD.img PREP='m C:\DCIM; m C:\DCIM\100OLYMP; w C:\DCIM\100OLYMP\P1010001.JPG 3000' \
-//     emulator/emu-run IMAGE.BIN $PWD/experiments/2026-12-19-usb-card-write/lab/cardlab.mjs
+// lab.mjs: the boot-lab check of usb-card-write (gen/usb-card-write/cardw.s). Run from the repository root with a
+// card image (E101_CARD_IMG: a FAT16 image from mkfs.fat with the photo folder and a photo, from mkcard.py):
+//   uv run python gen/usb-card-write/mkcard.py CARD.img
+//   E101_CARD_IMG=CARD.img emulator/emu-run IMAGE.BIN $PWD/gen/usb-card-write/lab.mjs
+// PREP (below) makes folders and files with the camera's own routines instead; in the boot lab a second mkdir fails.
 // The lab's own card builder (E101_CARD=DIR) is not used: on its images the stock firmware's file routines, with no
-// EPM2Mod code, stop writing a file at the second sector of a newly added cluster (fsprobe.mjs, NOTES.md section 3).
+// EPM2Mod code, stop writing a file at the second sector of a newly added cluster (experiments/2026-12-19-usb-card-write/: lab/fsprobe.mjs, NOTES.md section 4).
 // 1. Runs builder B 0x7F08993C (MTP) through a pad, as TPC_ON calls it, and finds 0x948B in its op list.
-// 2. Calls the handler as the dispatcher does (`calls (a2)`, a0 = request, a1 = response), with stand-ins for the USB
-//    data helpers 0x7F08EBB8 (the data phase's length) and 0x7F08EC2E (the next bytes of it), so the camera's own file
-//    system writes to the lab's card. It writes the four files of the allow-list in one sequence (one in C:\DCOLYMP,
+// 2. Calls the handler as the dispatcher 0x7F08ECFD does (its phase words set as at 0x7F08ED2E-0x7F08ED4C, then
+//    `calls (a2)`, a0 = request, a1 = response). The host's data phase goes through the stock receive helpers
+//    0x7F08EBB8 and 0x7F08EC2E and their buffer check (the boot lab's S-USBRX answers only the USB task's part), so a
+//    buffer the camera refuses is refused here too, and the camera's own file system writes to the lab's card. It writes the four files of the allow-list in one sequence (one in C:\DCOLYMP,
 //    which the card does not have, one in the photo folder) and reads each back; then it checks every refusal, and
-//    at the end reads every file and the photo back byte-exact. log_put is stood in for.
+//    at the end reads every file and the photo back byte-exact. log_put is stood in for. The file sizes stay under the
+//    boot lab's own card-write stall (about 145 KB in one file, TODO.md).
 // Exit 0 when all checks pass.
 import { randomBytes } from 'node:crypto';
-import { createBoot, listFat } from '../../../emulator/e101/boot.mjs';
-import { R, PC, SP, PSW, A0, A1, A2, D0, D1, MDR } from '../../../emulator/e101/machine.mjs';
+import { createBoot, listFat } from '../../emulator/e101/boot.mjs';
+import { R, PC, SP, PSW, A0, A1, A2, D0, D1, MDR } from '../../emulator/e101/machine.mjs';
 
 const PAD = 0x14000, RESP = 0x15000, REQ = 0x15100;
 const LOG_PUT = 0x7E4C9531;
@@ -39,12 +42,8 @@ e.hook(0x7E44B0DA, 'S-RXSTAT', () => {
   e.ret(0);
 });
 e.hook(LOG_PUT, 'LOG', () => { records.push([R[D0] >>> 0, R[D1] >>> 0, R[A0] >>> 0]); e.ret(0); });
-let data = Buffer.alloc(0), dataOff = 0, pieces = 0;
-e.hook(0x7F08EBB8, 'RX-HEAD', () => { dataOff = 0; pieces = 0; e.ret(data.length); });
-e.hook(0x7F08EC2E, 'RX-DATA', () => {
-  const dst = R[A0] >>> 0, n = Math.min(R[D0] >>> 0, data.length - dataOff);
-  e.wr(dst, data.subarray(dataOff, dataOff + n)); dataOff += n; pieces++; e.ret(1);
-});
+let data = Buffer.alloc(0), pieces = 0, bufs = new Set();
+e.hook(0x7F08EC2E, 'RX-DATA', () => { pieces++; bufs.add(R[A0] >>> 0); });   // observer: the stock helper runs
 
 R[PC] = 0x7E421020 | 0; R[SP] = 0x47001FFC | 0; R[PSW] = 0;
 const run = (ms) => e.run({ maxLabMs: ms, maxMs: 600000 });
@@ -74,12 +73,17 @@ const call = (m, payload) => {
   for (let a = RESP; a < RESP + 64; a += 4) e.w32(a, 0xEEEEEEEE);
   for (let a = REQ; a < REQ + 64; a += 4) e.w32(a, 0);
   e.w16(REQ, 0x948B); e.w32(REQ + 16, m);
-  data = payload; records = []; stage = 'call'; pad = CALLPAD; entry = handler; mode = 'pad';
+  // the dispatcher's phase words: 0xA06DECC4 = 2 (data phase next), 0xA06DECCA = the op's phase, 0xA06DECCC = -2
+  e.w32(0xA06DECC4, 2); e.w16(0xA06DECCA, node.phase); e.w32(0xA06DECCC, -2);
+  const head = Buffer.alloc(12);   // the host's data container: length, type 2 (data), the op, a transaction id
+  head.writeUInt32LE(12 + payload.length, 0); head.writeUInt16LE(2, 4); head.writeUInt16LE(0x948B, 6); head.writeUInt32LE(1, 8);
+  e.usbRx = { data: Buffer.concat([head, payload]), off: 0 };
+  data = payload; pieces = 0; bufs = new Set(); records = []; stage = 'call'; pad = CALLPAD; entry = handler; mode = 'pad';
   for (let i = 0; i < 3000 && stage !== 'done'; i++) run(20);
   const out = { done: stage === 'done', code: e.r16(RESP), count: e.r32(RESP + 12) >>> 0, param: e.r32(RESP + 16) >>> 0,
-    records, drained: dataOff === data.length, pieces };
+    records, drained: e.usbRx.off === e.usbRx.data.length, pieces, bufs: [...bufs].map(hex).join(',') };
   if (stage === 'done') for (let k = 0; k < saved.regs.length; k++) R[k] = saved.regs[k];
-  mode = 'shell';
+  mode = 'shell'; e.usbRx = null;
   return out;
 };
 const op = (m, payload = Buffer.alloc(0)) => {
@@ -109,9 +113,11 @@ const fscall = (name, r) => {
 const STR = PAD + 0x600, FBUF = 0x608F3200;
 const cstr = (text, at) => { e.wr(at, Buffer.from(text + '\0', 'latin1')); return at; };
 const prepped = [];
+const photo = onCard('/DCIM/100OLYMP/P1010001.JPG');   // a photo already on the card (gen/usb-card-write/mkcard.py)
+if (photo) prepped.push(['C:\\DCIM\\100OLYMP\\P1010001.JPG', Buffer.from(photo.data())]);
 for (const step of (process.env.PREP || '').split(';').map((x) => x.trim()).filter(Boolean)) {
   const [op, p, n] = step.split(/\s+/);
-  if (op === 'm') { fscall('mkdir', { [A0]: cstr(p, STR), [D0]: 0 }); continue; }
+  if (op === 'm') { const r = fscall('mkdir', { [A0]: cstr(p, STR), [D0]: 0 }); console.log(`prep mkdir ${p}: ${hex(r.d0)}`); continue; }
   const bytes = randomBytes(Number(n));
   const h = fscall('open', { [A0]: cstr(p, STR), [A1]: cstr('w', STR + 0x100) }).a0;
   e.wr(FBUF, bytes);
@@ -121,10 +127,10 @@ for (const step of (process.env.PREP || '').split(';').map((x) => x.trim()).filt
   console.log(`prep ${p}: ${w} of ${bytes.length} B`);
 }
 const files = [
-  ['C:\\EPM2LOOK.BIN', '/EPM2LOOK.BIN', 1, randomBytes(100000)],
-  ['C:\\DCOLYMP\\E1019999.BIN', '/DCOLYMP/E1019999.BIN', 0, randomBytes(300001)],
+  ['C:\\EPM2LOOK.BIN', '/EPM2LOOK.BIN', 1, randomBytes(70001)],
+  ['C:\\DCOLYMP\\E1019999.BIN', '/DCOLYMP/E1019999.BIN', 0, randomBytes(66000)],
   ['C:\\EPM2CMD.BIN', '/EPM2CMD.BIN', 2, randomBytes(2000)],
-  ['C:\\DCIM\\100OLYMP\\LUTC9999.ORF', '/DCIM/100OLYMP/LUTC9999.ORF', 3, randomBytes(150000)],
+  ['C:\\DCIM\\100OLYMP\\LUTC9999.ORF', '/DCIM/100OLYMP/LUTC9999.ORF', 3, randomBytes(64001)],
 ];
 if (process.env.ORDER === "rev") files.reverse();
 if (process.env.EXCEPT) files.splice(0, files.length, ...files.filter((x) => !x[1].includes(process.env.EXCEPT)));
@@ -132,7 +138,7 @@ if (process.env.ONLY) files.splice(0, files.length, ...files.filter((x) => x[1].
 for (const [p, cardPath, want, bytes] of files) {
   const ro = op(1, path(p));
   ok(ro.code === 0x2001 && ro.param === want && has(ro.records, EV.open, 0x2001 << 16 | want),
-    `open ${p}: answer ${hex(ro.code)} [${ro.param}], records ${JSON.stringify(ro.records)}`);
+    `open ${p}: answer ${hex(ro.code)} [${ro.param}], receive buffer ${ro.bufs}, records ${JSON.stringify(ro.records)}`);
   // two writes: a first part, then the rest (the host sends the file in parts)
   const cut = 0xF800, w1 = op(2, bytes.subarray(0, cut)), w2 = op(2, bytes.subarray(cut));
   ok(w1.code === 0x2001 && w1.param === Math.min(cut, bytes.length) && w2.code === 0x2001 && w2.param === bytes.length
@@ -172,6 +178,7 @@ for (const [what, m, payload, reason] of [
   ['another file in a picture folder', 1, path('C:\\DCIM\\100OLYMP\\P1010002.JPG'), 1],
   ['a folder that climbs', 1, path('C:\\DCOLYMP\\..\\EPM2LOOK.BIN'), 1],
   ['a longer name than the list', 1, path('C:\\EPM2LOOK.BINX'), 1],
+  ['a path of 101 B, over the 64 B the handler reads', 1, path('C:\\' + 'A'.repeat(98)), 1],
   ['write with no open file', 2, randomBytes(5000), 2],
   ['close with no open file', 3, Buffer.alloc(0), 2],
   ['mode 7', 7, randomBytes(100), 5],
@@ -185,6 +192,12 @@ ok(before === after, 'the refusals left the card as it was');
 for (const [p, bytes] of [...prepped, ...files.filter((f) => f[1] !== '/EPM2LOOK.BIN').map((f) => [f[0], f[3]]), ['C:\\EPM2LOOK.BIN', short]]) {
   const f = onCard('/' + p.slice(3).replaceAll('\\', '/'));
   ok(f && Buffer.from(f.data()).equals(bytes), `at the end ${p} reads back byte-exact (${f?.size} of ${bytes.length} B)`);
+}
+// remove (mode 4) of every path of the allow-list: each answers 0x2001 [entry] and its file is gone
+for (const [p, cardPath, want] of files) {
+  const r = op(4, path(p));
+  ok(r.code === 0x2001 && r.param === want && has(r.records, EV_REMOVE, 0x2001 << 16 | want) && !onCard(cardPath),
+    `remove ${p}: answer ${hex(r.code)} [${r.param}], gone from the card, records ${JSON.stringify(r.records)}`);
 }
 console.log(fails ? `FAIL: ${fails} checks` : 'all checks passed');
 process.exit(fails ? 1 : 0);

@@ -1,0 +1,144 @@
+{
+ "name": "usb-card-write-2",
+ "description": "Card file writes over USB mode MTP (experiments/2026-12-19-usb-card-write/NOTES.md): builder B (MTP) registers 0x948B cardwrite (host to camera). Mode 1 opens a path of the allow-list (C:\\DCOLYMP\\E1019999.BIN, C:\\EPM2LOOK.BIN, C:\\EPM2CMD.BIN, C:\\DCIM\\###?????\\LUTC9999.ORF) with \"w\", mode 2 writes the data, mode 3 closes it, mode 4 removes a path of the list, all through the camera's own file system; any other path or mode answers 0x201D, a failed open, short write or receive 0x2002. The data phase is received into a buffer of the stock PTP data pool (0x7F08EAA5). One hook at 0x7F089987; 857 B in segment 2 from 0x7E9B8F2F; the Debug Log writes usb_card_open, usb_card_close, usb_card_refused, usb_card_remove and usb_card_error (3872-3876); the build id fe3a34bd0175892f of data/logdict/events-fe3a34bd0175892f.json in the log's block header. Needs the specs of data/builds/webcam-8.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "fe3a34bd0175892f",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D87E8",
+   "expect": "2f8f9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9808",
+   "_note": "`sdk api` table 0x7EBF8180, n06 (CustomPrint, printing), handler word: 0x7E9B8F2F -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D87F4",
+   "expect": "fa8f9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9814",
+   "_note": "`sdk api` table 0x7EBF8180, n07 (CustomPrint, printing), handler word: 0x7E9B8FFA -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8800",
+   "expect": "c5909b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9820",
+   "_note": "`sdk api` table 0x7EBF8180, n08 (CustomPrint, printing), handler word: 0x7E9B90C5 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D880C",
+   "expect": "f8909b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF982C",
+   "_note": "`sdk api` table 0x7EBF8180, n09 (CustomPrint, printing), handler word: 0x7E9B90F8 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8818",
+   "expect": "d6919b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9838",
+   "_note": "`sdk api` table 0x7EBF8180, n10 (CustomPrint, printing), handler word: 0x7E9B91D6 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x597F0F",
+   "expect": "cf20fafe84fea004c24e3e2210fcccb636c07e4204fccc6977bf7e420898dd966eb4ff000c98ddd140feff3014fcdcd236c07eddc440feff3014fcdcdc36c07eddb740feff3014fcdcee36c07eddaa40feff3014ca6f3df8200c210cfccc39b4bf7e42044708dd696eb4ff000ccd067c0004580c3dfad158014704f004f82514f0f15c043dfad1100185f7db7050615144d93dfad110013cfad0340185f7db7151605044d9fccc05030500dd1656fbff8004dd4540feff30143cfad03401cd93f9300c00fafe7c01df2004cf20fafe84fea004c24e3e2210fcccb636c07e4204fccc8177bf7e420898ddcb6db4ff000c98dd0640feff3014fcdcd236c07eddf93ffeff3014fcdcdc36c07eddec3ffeff3014fcdcee36c07edddf3ffeff3014ca6f3df8200c210cfccc39b4bf7e42044708dd9e6db4ff000ccd3b7b0004580c3dfad158014704f004f82518f0f15c043dfad1100185f7db7050615144d93dfad110013cfad0340185f7db7151605044d9fccc06030500dd4b55fbff8004dd7a3ffeff30143cfad03401cdc8f8300c00fafe7c01df2004cf80f8fefccdd87a0004f004f8251cf0f182fccc07030500dd1355fbff800488dd793ffeffb01c88dd9e79feff800800df8008cfa0fafee0fea004c2543e2210fccce0cbbf7e4204fcccaa77bf7e420898ddcd6cb4ff000c98dd083ffeff3014fcdc50c1bf7eddfb3efeff3014fcdcd750c07eddee3efeff3014fcdcec50c07edde13efeff3014fcdc65afc07eca483df8200c210cfccc39b4bf7e42044708dd9a6cb4ff000c580ca000c90a3efad2100100ca0da001c9133efad21001800c98dd5684feffc010ca179a00a009c811fcdc5d0fc07edd8c3efeff3014ca2dcdff79000499f008f82a20f0f282fccc08030500dd3954fbff800488dd9f3efeffb01c88ddc478feff800800fafe2001dfa008cfe0fafeccfda004c2483e2214fccce0cbbf7e4204fcccae77bf7e420898ddef6bb4ff000c98dd2a3efeff3014fcdc50c1bf7edd1d3efeff3014fcdcd750c07edd103efeff3014fcdcec50c07ecc34013df8200c210cfccc39b4bf7e42044708ddc86bb4ff000c580ca000c9658a023cf1d3fac314018001f1ecdd8b83feffc010889010f16cdd7f83feffc01080039020f16cdd7283feffc01080049030f16cdd6583feffc0103efad2a40198f1ed2c9000",
+   "new": "00fccc8b94000085029500fcdc568f9b7edd355a6d00f014cd590200042c051085019500dff014cff0f8fef096f80810dd595c6d00a01083dd3e5b6d00000093bf00c9078006cce901aa01c81eaa04c81aaa02c905ccc900aa03c905cc7501cd3c0200048005cca9018ca040c70480404204cd1c020004a000c905cc900158049cf16004f054cd15020004fcdc1c929b7e004208f040a000c812cd1902a00ca000c90e5808404208caec8001cc630158084204aa04c905ccda00cdb70100045804a000c910fcdc72929b7e00dd0cc4c0ff00109cddd5c3c0ff000c9cfcdd7d929b7eddcbc2c0ff0014f1d0fc8180929bbea000c9078003cc2f0100fc8184929bbe5904fccc00000120f211fca080929bbe2c200fddee04b1ff0000cc2f01fca480929bbea000c90ccd730100048002cce000af00c8528cfac80040c7052c00404208cd4c010004a000c82a9c80015908fca180929bbeddb4c2c0ff0018fca584929bbee1fc8584929bbe5908a4c8c58004ca0480074204cd24010004cdf50000045804cca300fca484929bbe4204ccbc00cde00000049cdd12c3c0ff000cf1e042085904a000c90afccc00000120ca08fccc00000220f2112c240fdd4704b1ff00005808a000c905cc82002c0220cc8d00cdca000004fca480929bbea000c9068002ca2df1e0ddf3c1c0ff000c00fc8180929bbefca584929bbe46042401202c210fdd0004b1ff0000ca418007ca1981f8c110f219f1ec2c220fdde803b1ff00002c1d20ca374208cd73000004580881f8c110f219fca084929bbe2c230fddc403b1ff00002c0220ca135804f812108001f8120c2c0120f072ca08f07200f8120cbf00c80a9cdd39596d00200400dff020fca480929bbea000c812f1e0dd5cc1c0ff000c00fc8180929bbedf0004f1039cdd6e5a6d00e014df0004af00c8138cfac80040c7052c0040cde5ff0004caeddf00049e8a01f04041a000c827f04649a023c90ca530c419a539c515caeaa03fc90ca500c80ba55cc807cadca1c8d908cad6f046a500c8030888dfa00c433a5c44434f4c594d505c45313031393939392e42494e00433a5c45504d324c4f4f4b2e42494e00433a5c45504d32434d442e42494e00433a5c4443494d5c2323233f3f3f3f3f5c4c555443393939392e4f52460000433a5c44434f4c594d50007700000000000000000000",
+   "_addr": "0x7E9B8F2F",
+   "_note": "REG_C, cardw (0x948B), its allow-list and its two words (handle, total): 857 B in segment 2, in the bytes of the `sdk api` handlers n06-n10 (CustomPrint) 0x7E9B8F2F-0x7E9B939A"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xC68967",
+   "expect": "2c051085019500",
+   "new": "dda9f592fff014",
+   "_addr": "0x7F089987",
+   "_note": "builder B (MTP): `mov 0x1005,d0; mov 1,d1; mov 0,a1` -> `call REG_C,[d2,d3,a2,a3],20`, which registers 0x948B cardwrite and sets d0, d1, a1 as before"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "f6",
+   "new": "fe",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 f6 -> fe (data/logdict/events-fe3a34bd0175892f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "00",
+   "new": "3a",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 00 -> 3a (data/logdict/events-fe3a34bd0175892f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "18",
+   "new": "34",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 18 -> 34 (data/logdict/events-fe3a34bd0175892f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "8a",
+   "new": "bd",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 8a -> bd (data/logdict/events-fe3a34bd0175892f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "ad",
+   "new": "01",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 ad -> 01 (data/logdict/events-fe3a34bd0175892f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "c6",
+   "new": "75",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 c6 -> 75 (data/logdict/events-fe3a34bd0175892f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "3c",
+   "new": "89",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 3c -> 89 (data/logdict/events-fe3a34bd0175892f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "a9",
+   "new": "2f",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 a9 -> 2f (data/logdict/events-fe3a34bd0175892f.json)"
+  }
+ ]
+}
