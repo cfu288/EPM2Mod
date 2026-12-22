@@ -12,8 +12,8 @@ The steps, each of which stops the flash before anything is written:
 
 Then one of three routes, all without admin rights. When the running build answers GetFirmwareUpdateMode in USB mode
 MTP, the write goes over MTP (``camrecipes.flash``) behind the screen gate (``screen_lit``): the command holds the
-screen lock (``flashlock``), so the menu bar app and the webcam server send no backlight off; it switches the backlight
-on, and the owner confirms that the screen is lit. The owner presses ON/OFF twice when the update screen shows its end. Otherwise the card
+screen lock (``flashlock``), so the menu bar app and the webcam server send no backlight off; it sets Backlit LCD to
+Hold (``hold_backlit``), switches the backlight on, and the owner confirms that the screen is lit. The owner presses ON/OFF twice when the update screen shows its end. Otherwise the card
 route: when the running build writes card files over MTP (``camcard``), the camera writes the update file to its own
 card; for an older build the command switches the camera to USB mode Storage over MTP and copies the update file to
 the card as the card update does. Then the owner starts the update on the camera (``card_steps``) and plugs the camera
@@ -69,6 +69,9 @@ BACK_WAIT = 1800.0
 SWITCH_WAIT = 60.0
 #: The longest wait for the screen lock: a backlight send that holds it ends within its 10 s socket timeout.
 LOCK_WAIT = 30.0
+#: Backlit LCD (setting 161, seconds; 255 Hold). The stock timer switched the screen off 8 s after the flash lit it,
+#: as the screen lock stops only a host's off (camera task 061, 2026-12-22); with Hold it stayed lit 15 min.
+BACKLIT_LCD, HOLD = 161, 255
 #: The owner's question before the write over MTP.
 SCREEN_QUESTION = "Look at the camera: is its screen lit, so you can see the update and its end screen? Type y if it is"
 #: The spec whose operations a build needs for this command: peek, live and shell over MTP (usb-tools).
@@ -177,6 +180,46 @@ def screen_lit(link: PtpTransport, host: Host) -> Iterator[camlink.ScreenLit]:
                 "the owner did not confirm that the camera's screen is lit: nothing was written"
             )
         yield camlink.ScreenLit()
+
+
+def hold_backlit(cam: Cam) -> tuple[int, int]:
+    """Set Backlit LCD to Hold, stored and current, and return its (stored, current) values from before.
+
+    Raises:
+        SettingNotSet: a value read back differs; the values from before are written back.
+        UnavailableError: the link failed.
+    """
+    saved = (
+        camprim.get_setting(cam.link, BACKLIT_LCD, stored=True),
+        camprim.get_setting(cam.link, BACKLIT_LCD, stored=False),
+    )
+    try:
+        camrecipes.write_setting(cam, BACKLIT_LCD, HOLD)
+    except BaseException:
+        restore_backlit(cam, saved)  # the write may have gone half
+        raise
+    cam.say(
+        f"flash: Backlit LCD (setting {BACKLIT_LCD}) set to Hold; it was {saved[0]} (stored), {saved[1]} (current)"
+    )
+    return saved
+
+
+def restore_backlit(cam: Cam, saved: tuple[int, int]) -> None:
+    """Write Backlit LCD back to ``saved``; on a failure, say the command that does it."""
+    if not camrecipes.write_back(cam, BACKLIT_LCD, saved).ok:
+        cam.say(restore_hint(saved))
+
+
+def restore_hint(saved: tuple[int, int]) -> str:
+    """The step that puts Backlit LCD back to ``saved`` by hand, once the camera is in USB mode MTP again."""
+    stored, current = saved
+    menu = "Hold" if stored == HOLD else f"{stored} s"
+    return (
+        f"flash: Backlit LCD may still be Hold, not {menu}. To put it back, with the camera in USB mode MTP: "
+        f"printf 'send app Set_CameraUserInfo {BACKLIT_LCD} {stored}\\nsend app Set_CameraInfo {BACKLIT_LCD} "
+        f"{current}\\n' > backlit.txt && epm2mod camera run backlit.txt (or on the camera: Custom Menu D, Backlit LCD, "
+        f"{menu})"
+    )
 
 
 def resolve(data: RepoPaths, build: str | None, no_stabilizer: bool) -> Image:
@@ -417,8 +460,14 @@ def _flash_link(
             host.say(
                 "flash: the running build has the update operations in USB mode MTP"
             )
-            lit = gate.enter_context(screen_lit(link, host))
-            camrecipes.flash(cam, link, image.data, lit)
+            # Hold first: the stock timer would switch the screen off while the owner looks
+            saved = hold_backlit(cam)
+            try:
+                lit = gate.enter_context(screen_lit(link, host))
+                camrecipes.flash(cam, link, image.data, lit)
+            except BaseException:
+                restore_backlit(cam, saved)  # nothing written: the link still answers
+                raise
         elif card_over_mtp:
             host.say(
                 "flash: the card route over USB mode MTP: the camera writes the update file to its card"
@@ -438,9 +487,20 @@ def _flash_link(
         with contextlib.suppress(UnavailableError, OSError):
             link.close()
     if over_mtp:
-        camconnect.wait_usb("none", 30, host.products, host.wait, host.clock)
-        host.say(f"flash: written; {PRESSES}")
-        camconnect.wait_usb("any", BACK_WAIT, host.products, host.wait, host.clock)
+        try:
+            camconnect.wait_usb("none", 30, host.products, host.wait, host.clock)
+            host.say(f"flash: written; {PRESSES}")
+            camconnect.wait_usb("any", BACK_WAIT, host.products, host.wait, host.clock)
+            back = camconnect.open_when_ready(
+                host.open_link, "mtp", BACK_WAIT, host.wait, host.clock
+            )
+        except BaseException:
+            host.say(restore_hint(saved))
+            raise
+        try:
+            restore_backlit(Cam(back, host.say, host.wait, host.clock), saved)
+        finally:
+            back.close()
     elif card_over_mtp:
         for number, step in enumerate(card_steps(image), 1):
             host.say(f"flash: owner step {number}: {step}")

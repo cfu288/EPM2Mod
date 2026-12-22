@@ -261,31 +261,38 @@ def settings_for(cam: Cam, values: Mapping[int, int]) -> Iterator[list[Restore]]
         yield restored
     finally:
         for info in reversed(done):
-            entry = Restore(info, old[info])
-            stored, current = old[info]
-            # The block may have reconnected: the guard of a new link never saw these values, though this run read
-            # them from this camera at the start (``old``), which is what the allow-list's rule asks.
-            cam.link.guard.learn(f"app Get_CameraUserInfo {info}", f"value:{stored}")
-            cam.link.guard.learn(f"app Get_CameraInfo {info}", f"value:{current}")
-            try:
-                camprim.set_setting(cam.link, info, stored, stored=True)
-                camprim.set_setting(cam.link, info, current, stored=False)
-                entry.read_back = (
-                    camprim.get_setting(cam.link, info, stored=True),
-                    camprim.get_setting(cam.link, info, stored=False),
-                )
-            except (UnavailableError, PermissionError) as error:
-                entry.error = str(error)
-            restored.append(entry)
-            if entry.ok:
-                cam.say(
-                    f"setting {info} written back to {stored} (stored) and {current} (current)"
-                )
-            else:
-                cam.say(
-                    f"setting {info} not written back to {stored} ({entry.error or entry.read_back}): set it on "
-                    "the camera's menu"
-                )
+            restored.append(write_back(cam, info, old[info]))
+
+
+def write_back(cam: Cam, info: int, saved: tuple[int, int]) -> Restore:
+    """Write the (stored, current) values ``saved``, read from this camera before, back into setting ``info``, read
+    them back and say the result; a failure is said and recorded in the result, not raised.
+    """
+    entry = Restore(info, saved)
+    stored, current = saved
+    # The link may be a new one: its guard never saw these values, though this run read them from this camera
+    # (``saved``), which is what the allow-list's rule asks.
+    cam.link.guard.learn(f"app Get_CameraUserInfo {info}", f"value:{stored}")
+    cam.link.guard.learn(f"app Get_CameraInfo {info}", f"value:{current}")
+    try:
+        camprim.set_setting(cam.link, info, stored, stored=True)
+        camprim.set_setting(cam.link, info, current, stored=False)
+        entry.read_back = (
+            camprim.get_setting(cam.link, info, stored=True),
+            camprim.get_setting(cam.link, info, stored=False),
+        )
+    except (UnavailableError, PermissionError) as error:
+        entry.error = str(error)
+    if entry.ok:
+        cam.say(
+            f"setting {info} written back to {stored} (stored) and {current} (current)"
+        )
+    else:
+        cam.say(
+            f"setting {info} not written back to {stored} ({entry.error or entry.read_back}): set it on "
+            "the camera's menu"
+        )
+    return entry
 
 
 def open_session(cam: Cam) -> None:

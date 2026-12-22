@@ -47,6 +47,7 @@ class Bench:
         self.camera = FakeCamera()
         self.camera.usb = "mtp"
         self.camera.settings[82] = [4, 4]
+        self.camera.settings[camflash.BACKLIT_LCD] = [8, 8]  # the stock 8 s
         self.camera.flash[82] = 4
         self.camera.memory[0xBEBB300A] = RUNNING.encode("utf-16-le")
         self.camera.next_label = NEW.encode("utf-16-le")
@@ -434,6 +435,93 @@ def test_the_flash_waits_for_a_backlight_send_on_its_way(tmp_path: Path) -> None
         with flashlock.free(path) as free:
             assert not free
     assert waits == [0.2]
+
+
+# ---- Backlit LCD: Hold while the owner looks and the camera updates, the camera's own value back on every path
+
+
+def _watch_backlit(bench: Bench) -> list[list[int]]:
+    """Record setting 161 (stored, current) each time the owner is asked."""
+    seen: list[list[int]] = []
+    answer = bench.confirm
+
+    def confirm(question: str) -> bool:
+        seen.append(list(bench.camera.settings[camflash.BACKLIT_LCD]))
+        return answer(question)
+
+    bench.host.confirm = confirm
+    return seen
+
+
+def test_backlit_lcd_is_hold_for_the_write_and_back_after_the_restart(tmp_path: Path) -> None:
+    bench = Bench(tmp_path, mtp_ops=True)
+    seen = _watch_backlit(bench)
+    camflash.flash(DATA, image(), bench.host)
+    assert seen == [[camflash.HOLD, camflash.HOLD]] and bench.camera.written == IMAGE
+    assert bench.camera.settings[camflash.BACKLIT_LCD] == [8, 8]
+    said = "\n".join(bench.said)
+    assert said.index("set to Hold; it was 8 (stored), 8 (current)") < said.index("flash: written;")
+    assert said.index("flash: written;") < said.index("setting 161 written back to 8 (stored) and 8 (current)")
+
+
+@pytest.mark.parametrize("path", ["answered n", "backlight refused", "lock held", "check failed", "Ctrl-C"])
+def test_backlit_lcd_is_back_when_nothing_is_written(tmp_path: Path, path: str) -> None:
+    bench = Bench(tmp_path, mtp_ops=True)
+    bench.camera.settings[camflash.BACKLIT_LCD] = [30, 30]
+    other = None
+    error: type[BaseException] = CheckError
+    if path == "answered n":
+        bench.answer = False
+    elif path == "backlight refused":
+        bench.camera.backlight_answer = "CameraCommon::ctrlLcdBacklight, 1\nAPI_ERROR_FAILED"
+    elif path == "lock held":
+        other = open(bench.host.screen_lock, "w")
+        fcntl.flock(other, fcntl.LOCK_EX)
+    elif path == "check failed":
+        bench.camera.check_passes = lambda data: False
+        error = camrecipes.FlashFailed
+    else:
+
+        def interrupt(question: str) -> bool:
+            raise KeyboardInterrupt
+
+        bench.host.confirm = interrupt
+        error = KeyboardInterrupt
+    with pytest.raises(error):
+        camflash.flash(DATA, image(), bench.host)
+    assert bench.camera.written is None
+    assert bench.camera.settings[camflash.BACKLIT_LCD] == [30, 30]
+    assert any("set to Hold; it was 30" in line for line in bench.said)
+    assert "setting 161 written back to 30 (stored) and 30 (current)" in bench.said
+    if other is not None:
+        other.close()
+
+
+def test_a_camera_that_never_comes_back_gets_the_restore_command(tmp_path: Path) -> None:
+    bench = Bench(tmp_path, mtp_ops=True)
+    bench.host.wait = lambda seconds: setattr(bench, "now", bench.now + seconds)  # no presses: no restart
+    with pytest.raises(UnavailableError):
+        camflash.flash(DATA, image(), bench.host)
+    assert bench.camera.written == IMAGE
+    assert bench.camera.settings[camflash.BACKLIT_LCD] == [camflash.HOLD, camflash.HOLD]
+    (hint,) = [line for line in bench.said if "may still be Hold" in line]
+    assert "send app Set_CameraUserInfo 161 8\\nsend app Set_CameraInfo 161 8\\n" in hint
+    assert "epm2mod camera run backlit.txt" in hint
+
+
+def test_a_failed_restore_after_the_restart_gets_the_restore_command(tmp_path: Path) -> None:
+    bench = Bench(tmp_path, mtp_ops=True)
+    waited = bench.wait
+
+    def wait(seconds: float) -> None:
+        waited(seconds)
+        if bench.camera.written is not None:
+            bench.camera.stuck.add(camflash.BACKLIT_LCD)  # the camera back on its update keeps Hold
+
+    bench.host.wait = wait
+    camflash.flash(DATA, image(), bench.host)
+    assert any("setting 161 not written back to 8" in line for line in bench.said)
+    assert any("may still be Hold, not 8 s" in line for line in bench.said)
 
 
 # ---- the owner's answer on a real terminal (a pseudo-terminal): a terminal is not seekable

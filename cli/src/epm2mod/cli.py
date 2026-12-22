@@ -889,8 +889,10 @@ COMMANDS: dict[str, Command] = {
             "Write a build's firmware into the camera after its start-up checks, then read its label to prove it: "
             "over USB mode MTP when the running build has the update operations there, else by its card in USB mode "
             "Storage and a card update that the owner starts on the camera. No admin rights. Over MTP it holds the "
-            "screen lock, so no other program switches the camera's backlight off, switches the backlight on, and "
-            "writes only after you answer y on the terminal that you can see the camera's screen lit.",
+            "screen lock, so no other program switches the camera's backlight off, sets Backlit LCD to Hold so the "
+            "screen stays lit, switches the backlight on, and writes only after you answer y on the terminal that you "
+            "can see the camera's screen lit. It puts the camera's Backlit LCD value back at the end (after an update, "
+            "once the camera is back in USB mode MTP), or prints the command that does it.",
             "a line per step on stderr; the camera log gets a row before and after",
             True,
             "",
