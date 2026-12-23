@@ -91,6 +91,7 @@ const op = (m, payload = Buffer.alloc(0)) => {
   return { done: false, code: 0xEEEE, records: [] };
 };
 const path = (s) => Buffer.from(s, 'latin1');
+const CLOSE = Buffer.from([0]);   // the host's close data (camcard.CLOSE_DATA): the Mac helper sends no data phase for none
 const has = (rs, ev, w1) => rs.some((r) => r[0] === ev && (w1 === undefined || r[1] === w1));
 const onCard = (p) => listFat(e.card.img).find((f) => f.path.toUpperCase() === p);
 
@@ -144,7 +145,7 @@ for (const [p, cardPath, want, bytes] of files) {
   ok(w1.code === 0x2001 && w1.param === Math.min(cut, bytes.length) && w2.code === 0x2001 && w2.param === bytes.length
     && w1.drained && w2.drained && w1.pieces >= Math.ceil(Math.min(cut, bytes.length) / 16384),
     `write ${bytes.length} B in two parts: answers ${hex(w1.code)} [${w1.param}] ${hex(w2.code)} [${w2.param}], ${w1.pieces} pieces in the first`);
-  const rc = op(3);
+  const rc = op(3, CLOSE);
   run(Number(process.env.SETTLE_MS || 2000));  // the file system's own time after a close, before the card is read
   ok(rc.code === 0x2001 && rc.param === bytes.length && has(rc.records, EV.close, bytes.length),
     `close: answer ${hex(rc.code)} [${rc.param}], records ${JSON.stringify(rc.records)}`);
@@ -153,7 +154,7 @@ for (const [p, cardPath, want, bytes] of files) {
 }
 // a second write of the same file replaces it ("w")
 const short = randomBytes(1000);
-op(1, path('C:\\EPM2LOOK.BIN')); op(2, short); op(3);
+op(1, path('C:\\EPM2LOOK.BIN')); op(2, short); op(3, CLOSE);
 const lf = onCard('/EPM2LOOK.BIN');
 ok(lf && lf.size === 1000 && Buffer.from(lf.data()).equals(short), `a new open of EPM2LOOK.BIN replaces it (${lf?.size} B)`);
 
@@ -167,7 +168,7 @@ ok(rr.code === 0x2001 && has(rr.records, EV_REMOVE), `remove it again (fileif_re
 rr = op(4, path('C:\\DCIM\\100OLYMP\\P1010001.JPG'));
 ok(rr.code === 0x201D && has(rr.records, EV.refused, 1 << 16 | 4) && (prepped.length === 0 || onCard('/DCIM/100OLYMP/P1010001.JPG')),
   `remove an unlisted path: answer ${hex(rr.code)}, the photo stays, records ${JSON.stringify(rr.records)}`);
-op(1, path('C:\\EPM2LOOK.BIN')); op(2, short); op(3);
+op(1, path('C:\\EPM2LOOK.BIN')); op(2, short); op(3, CLOSE);
 ok(Buffer.from(onCard('/EPM2LOOK.BIN')?.data() ?? []).equals(short), 'the look pack written back after the remove');
 
 // refusals: nothing on the card changes

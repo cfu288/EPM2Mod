@@ -429,6 +429,8 @@ class FakeLink:
             if mode == camcard.OPEN:
                 self.writing, self.written = name, b""
             return camcard.OK, [0], b""
+        if not send:  # the Mac helper sends no data phase for empty data: the camera waits for one (camera 2026-12-23)
+            raise UnavailableError("the camera did not answer within 15 s")
         if self.writing is None or mode not in (camcard.DATA, camcard.CLOSE):
             return camcard.BAD_PARAMETER, [], b""
         if mode == camcard.DATA:

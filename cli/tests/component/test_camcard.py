@@ -7,6 +7,7 @@ import re
 import unittest
 
 from epm2mod import camcard as C
+from epm2mod.errors import UnavailableError
 
 from support import ROOT
 
@@ -47,6 +48,8 @@ class CardCamera:
                 return C.BAD_PARAMETER, [], b""
             self.card.pop(path, None)  # fileif_remove answers 0 for a missing file too (lab)
             return C.OK, [0], b""
+        if not send:  # the Mac helper sends no data phase for empty data: the camera waits for one (camera 2026-12-23)
+            raise UnavailableError("the camera did not answer within 15 s")
         if self.open is None or mode not in (C.DATA, C.CLOSE):
             return C.BAD_PARAMETER, [], b""
         if mode == C.DATA:
@@ -144,7 +147,6 @@ class InstallOverUsb(unittest.TestCase):
         self.assertEqual(cam.card[r"C:\DCOLYMP\E1019999.BIN"], b"F" * 70000)
 
     def test_an_older_build_gets_nothing(self) -> None:
-        from epm2mod.errors import UnavailableError
 
         with self.assertRaisesRegex(UnavailableError, "2027.02.26 or later"):
             self.run_with("2027.02.25")

@@ -23,6 +23,9 @@ OK, GENERAL_ERROR, BAD_PARAMETER = 0x2001, 0x2002, 0x201D
 PATHS = re.compile(
     r"DCOLYMP/E1019999\.BIN|EPM2LOOK\.BIN|EPM2CMD\.BIN|DCIM/\d{3}[^/\\]{5}/LUTC9999\.ORF"
 )
+#: The close's data: one byte, which the camera reads and drops. 0x948B always has a data phase, and the Mac helper
+#: sends none for empty data, so the camera waited about 60 s for it before it closed (camera 2026-12-23, task 061).
+CLOSE_DATA = b"\0"
 #: The bytes sent per operation: the piece size the stock update upload uses (0x9119).
 PIECE = 0xF800
 #: The labels of the builds with 0x948B, by label. A test checks it against every build description.
@@ -96,11 +99,11 @@ def write_file(
                 )
     except CardWriteError:
         try:
-            send(CLOSE, b"", "close")
+            send(CLOSE, CLOSE_DATA, "close")
         except CardWriteError:
             pass
         raise
-    done = send(CLOSE, b"", "close")
+    done = send(CLOSE, CLOSE_DATA, "close")
     if done and done[0] != len(data):
         raise CardWriteError(f"{name}: the camera wrote {done[0]} of {len(data)} bytes")
 
