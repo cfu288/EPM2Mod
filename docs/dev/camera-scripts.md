@@ -355,7 +355,7 @@ The check walks to each screen in the emulator once per firmware image and keeps
 
 ### Test Mysets and pictures
 
-See [myset40.src](../../gen/card-runner/tests/myset40.src) for a full example that saves and loads all four Mysets and runs an ART BKT shot. Put a look pack on the card when testing **Load Looks** and mark photo-dependent expectations with `camera`. Always add a `wait` after shutter presses so camera writes complete before any `get` or `set`.
+See [myset40.src](../../gen/card-runner/tests/myset40.src) for a full example that saves and loads all four Mysets and runs an ART BKT shot. Put a look pack on the card when testing **Load Looks** and mark photo-dependent expectations with `camera`. Always add a `wait` after shutter presses so camera writes complete before any `get` or `set`: the card runner has no wait for the shot. The cable runner also waits after each shutter release until the shot is recorded, for at most 150 s.
 
 ### Read and compare values after the run
 

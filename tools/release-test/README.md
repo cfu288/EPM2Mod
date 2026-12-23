@@ -17,7 +17,13 @@ To check every script's criteria in the emulator, run from `cli/`:
 uv run pytest tests/integration/test_emulator_scripts.py -n auto --dist loadgroup
 ```
 
-To run the scripts on the camera over the cable, connect the camera and run from `cli/`:
+To run the scripts on the camera over the cable, first build the app page once in the checkout that runs the suite (`test_crash_restore[app]` needs it):
+
+```sh
+cd web && npm ci && npm run build:app
+```
+
+Then connect the camera and run from `cli/`:
 
 ```sh
 uv run pytest tests/e2e --build NAME --html ../build/test-reports/e2e.html

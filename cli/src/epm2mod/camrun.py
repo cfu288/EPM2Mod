@@ -30,6 +30,8 @@ gone: the run ends there with ``REFUSED``, so its next keys do not change settin
 allow-list refuses ends the run with ``REFUSED`` and the line. A ``walk`` line takes its menu path (``camrecipes.WALKS``): RAW Data Edit
 by the Playback Menu, as OK in playback opens the USB screen; a screen that is not the menu's ends the run too.
 ``expect ret`` comes from the status a ``file`` line prints, and has no value for other lines (NO RECORD).
+After each shutter release the runner waits until the shot is recorded (``recording``, at most ``SHOT_WAIT``): a
+fixed wait in the script went out of step on a long shot (run 061b, 2026-12-23).
 """
 
 from __future__ import annotations
@@ -69,6 +71,10 @@ STILL_LIVE_VIEW = 0x5100
 POLL = 0.5
 #: The longest wait for still live view after ``live 1`` leaves playback, seconds (028: within 6 s).
 LEAVE_WAIT = 10.0
+#: The longest wait for a shot to be recorded after the shutter's release, seconds: a 60" exposure (Lowest S/S Setting
+#: 60"), its Noise Reduction dark frame of the same length and the card write (run 061b, 2026-12-23: a RAW at LV -0.4
+#: took 5 s, at LV 3.6 0.3 s).
+SHOT_WAIT = 150.0
 #: A screen grab's line (the suite reads its files back), and the playback key's.
 GRAB = re.compile(r"file memdump (EPM2S[1-9][A-I]\.BIN) ([0-9a-f]{8}) (\d+)")
 PLAYBACK = re.compile(r"ui key skey 135 [01]")
@@ -245,6 +251,14 @@ def leave_playback(link: Transport, wait: Callable[[float], None]) -> float:
     return waited
 
 
+def recording(link: Transport) -> bool:
+    """Whether a shot is still under way: the GUI shows capture (0x51xx other than still live view, 0x5101 during the
+    60" shot of run 061b) or the camera writes to the card."""
+    state = camprim.gui_state(link)
+    capturing = state >> 8 == STILL_LIVE_VIEW >> 8 and state != STILL_LIVE_VIEW
+    return capturing or camprim.media_writing(link)
+
+
 def _press(link: Transport, key: camprim.Key, wait: Callable[[float], None]) -> None:
     """One press and release of ``key``."""
     camprim.ui_key(link, key, 0)
@@ -292,6 +306,9 @@ def run(
         out.status = NO_LIVE_VIEW
         return out, notes
     step, leaving = -1, False
+    # the shutter halves held down, and whether the full press went down while they were
+    held: set[int] = set()
+    shot = False
     for i, op in enumerate(test.ops):
         if op.step != step:
             step = op.step
@@ -311,6 +328,20 @@ def run(
                 camprim.ui_key(
                     link, camprim.Key(op.args[0]), 0 if op.kind == "down" else 1
                 )
+                if op.kind == "down":
+                    held.add(op.args[0])
+                    shot = shot or op.args[0] == camprim.Key.SHUTTER_FULL
+                else:
+                    held.discard(op.args[0])
+                if shot and not held:
+                    # a fixed wait went out of step on a long shot (run 061b: release-3's dark-room RAW, and
+                    # regression-lss's MENU presses during a 60" shot): wait until the shot is recorded
+                    shot, waited = False, 0.0
+                    while recording(link) and waited < SHOT_WAIT:
+                        wait(POLL)
+                        waited += POLL
+                        out.events[step] += rings.poll()
+                    notes.lines.append(f"{i} the shot recorded after {waited:g} s")
             elif op.kind in ("set", "setc"):
                 info, value = op.args
                 camprim.set_setting(link, info, value, stored=False)

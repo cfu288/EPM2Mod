@@ -11,7 +11,8 @@ Each behaviour cites its record; behaviour no record shows is not modelled.
   test_camcard's CardCamera).
 - A photo: after the full press is released, the save takes ``writing_reads`` link calls, while the media-writing
   flag reads 1; then the JPEG and the ORF are on the card and the free bytes drop (camera mflag1 2026-12-12; the
-  call count is made up).
+  call count is made up). Before the save, a long exposure shows GUI 0x5101 for ``capture_reads`` link calls (run 061b,
+  2026-12-23: 0x5101 during a 60" shot; the call count is made up, 0 by default).
 - A closed link answers nothing (the Mac's MTP helper stops with it).
 - objsync while the flag reads 1 freezes the camera: every later call raises (camera log 2026-12-12-usb-tools-6).
   objsync adds each new file under the next handle and queues an ObjectAdded event (MTP-OBJECTS.md, V lab).
@@ -90,6 +91,7 @@ class FakeCamera:
         """Start with ``files`` on the card; a photo's flag reads 1 ``writing_reads`` times."""
         self.card: dict[str, bytes] = dict(files or {})
         self.writing_reads = writing_reads
+        self.capture_reads = self.capturing = 0
         self.gui = 0x5300
         self.under_menu = 0  # the screen MENU (or a half press in playback) goes back to
         self.info = False  # INFO was pressed in playback
@@ -235,11 +237,15 @@ class FakeCamera:
         self.number += 1
         names = [f"P101{self.number:04d}.JPG", f"P101{self.number:04d}.ORF"]
         self.pending += names
+        self.capturing = self.capture_reads
         self.writing_left = self.writing_reads
         return names
 
     def step(self) -> None:
-        """One link call's time: the save goes on, and ends after its calls."""
+        """One link call's time: the exposure, then the save goes on, and ends after its calls."""
+        if self.capturing:
+            self.capturing -= 1
+            return
         if not self.writing_left:
             return
         self.writing_left -= 1
@@ -287,7 +293,7 @@ class FakeLink:
             power = struct.pack("<HHHHHHHH", 0x0101, self.camera.battery_level, 0x200, 1, 0, 0, 0x78, 0)
             return power[:length].ljust(length, b"\x00")
         if address == camprim.MEDIA_WRITING:
-            value = int(self.camera.writing_left > 0)
+            value = int(self.camera.writing_left > 0 and not self.camera.capturing)
             self.log.append(("flag", value))
             return struct.pack("<I", value)
         if address == camrecipes.FIRMUP_VARS:  # complete at +0x18, passed at +0x1A, state at +0x2C
@@ -299,7 +305,7 @@ class FakeLink:
         if address in (camrecipes.MENU_TAB, camrecipes.MENU_ROW):
             return bytes([self.camera.tab if address == camrecipes.MENU_TAB else self.camera.row])
         if address == camprim.GUI_STATE:
-            gui = 0x0002 if self.camera.starting else self.camera.gui
+            gui = 0x0002 if self.camera.starting else 0x5101 if self.camera.capturing else self.camera.gui
             self.camera.starting = max(0, self.camera.starting - 1)
             self.log.append(("gui", gui))
             return struct.pack("<H", gui)

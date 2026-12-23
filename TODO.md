@@ -4,6 +4,7 @@ Open work. When an item is done, move its result to the camera log or the README
 
 ## Release
 
+- **Firmware: myset_press reads 'before' after the leave.** The record is written in the wrong order. Camera run 061b on 2026-12-23 shows it: the leave was right, but its record said no_change before=1. The e2e suite declares it as the known `FN record` of release-2 (`cli/tests/envs.py`, `KNOWN_RECORDS`).
 - **Find why the taps after a release run left no Debug Log record** on myset-panel-13. On myset-panel-14 the taps after an off and on were logged.
 
 ## Experiments after the release

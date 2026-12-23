@@ -353,6 +353,28 @@ def test_a_cable_run_judges_the_iso_criteria_by_exif_and_a_card_run_by_the_log()
     assert envs.PHOTO_CHECKS[("release-3", "RAW")]([{"description": envs.RAW_NAME, "iso": 1600}]) != ""
 
 
+def test_release_2_fn_judges_the_known_leave_record_on_its_own() -> None:
+    """Run 061b: the leave was right but its myset_press record said no_change. FN is judged by its other checks, and
+    the leave's record alone gives "FN record", which the e2e check reports as an expected failure."""
+    from component.test_camrun import FORM, WORDS
+
+    from epm2mod import camrun, camscript
+
+    text = (
+        'test release-2\ncriteria FN\nstep "s"\n  set 111 2\n  expect get 111 == 2 [FN]\n'
+        "  expect event myset_press press.myset == 1 press.outcome == off [FN]\n"
+    )
+    camera = FakeCamera()
+    camera.gui = camrun.STILL_LIVE_VIEW
+    camera.settings[111] = [0, 0]
+    run, _ = camrun.run(camera.link(), camscript.parse(text, FORM), FORM, WORDS, wait=lambda _: None)
+    saved = json.loads(json.dumps({"results": {i: vars(r) for i, r in run.results.items()}, "end_state": run.end_state,
+                                   "status": run.status, "events": run.events, "notes": run.notes}, default=str))
+    assert envs.recompute(saved, text) == {"FN": camscript.PASS, "FN record": camscript.FAIL}
+    wrong = text.replace("get 111 == 2", "get 111 == 3")  # a wrong leave still fails FN
+    assert envs.recompute(saved, wrong)["FN"] == camscript.FAIL
+
+
 def test_the_session_end_puts_the_menu_place_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """e2e run 2 rerun: a walk left the full menu at the Playback Menu's Edit, where the camera's owner then finds it.
     close() puts back the place read at the session's start, and the menu-home step leaves it on Shooting Menu 1."""

@@ -92,6 +92,11 @@ def criterion(env: Env, measure: Measure, script: str, cid: str) -> None:
             pending = "pending: tests/integration/test_screen_copies.py, where the emulator is"
             measure("comparison with the emulator", pending, pending)
         measure(cid, result.verdicts[cid], "PASS")
+        if (script, cid) in envs.KNOWN_RECORDS:
+            try:
+                measure(f"{cid} record", result.verdicts[f"{cid} record"], "PASS")
+            except AssertionError:
+                pytest.xfail(envs.KNOWN_RECORDS[script, cid][1])
         return
     if cid in result.camera_only:
         pytest.skip(

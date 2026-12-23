@@ -95,6 +95,37 @@ def test_records_overwritten_between_reads_are_counted() -> None:
     assert rings.lost == 10
 
 
+SHOT = "  down HALF\n  wait 1\n  down FULL\n  wait 1\n  up FULL\n  up HALF\n  wait 1\n  key MENU\n  expect state == 0x5701 [A]\n"
+
+
+def test_the_key_after_a_long_shot_waits_until_the_shot_is_recorded() -> None:
+    """Run 061b: regression-lss's MENU presses ran while a 60" shot still showed 0x5101, and the walk chose A, not P.
+    The runner waits after the shutter's release until the GUI leaves capture and the save ends."""
+    camera = still()
+    camera.capture_reads, camera.writing_reads = 40, 10
+    link = camera.link()
+    original, seen = link.shell, []
+
+    def shell(line: str) -> str:
+        if line == "ui key skey 137 0":  # MENU down
+            seen.append((camera.capturing, camera.writing_left, len(camera.card)))
+        return original(line)
+
+    link.shell = shell  # type: ignore[method-assign]
+    run, notes = camrun.run(link, source(SHOT), FORM, WORDS, wait=lambda _: None)
+    assert run.status == 0, notes.stopped
+    assert seen[0] == (0, 0, 2)
+    assert any("the shot recorded after" in line for line in notes.lines)
+
+
+def test_a_shot_that_never_ends_stops_the_wait_at_its_bound() -> None:
+    """A camera that stays in capture holds the run for at most SHOT_WAIT s, then the script goes on."""
+    camera = still()
+    camera.capture_reads = 10**6
+    run, notes = camrun.run(camera.link(), source(SHOT), FORM, WORDS, wait=lambda _: None)
+    assert f"5 the shot recorded after {camrun.SHOT_WAIT:g} s" in notes.lines
+
+
 def test_a_run_left_in_a_menu_starts_from_still_live_view() -> None:
     """e2e run 1: release-1 stopped on the mode screen (0x5701) and release-2's PRE failed there. The runner presses
     MENU back to still live view first, as the card runner's end does, so PRE sees 0x5100."""

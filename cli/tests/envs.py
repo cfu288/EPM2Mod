@@ -1293,9 +1293,23 @@ USB_UNLOGGED = frozenset(
 )
 
 
+#: Known firmware defects in a script's Debug Log records, declared as W13 is: (script, criterion) -> (the
+#: expectation, why). The criterion is judged without that expectation, so its other checks stay strict; the
+#: expectation alone is the verdict ``"CID record"``, which ``checks.criterion`` reports as an expected failure.
+KNOWN_RECORDS = {
+    ("release-2", "FN"): (
+        "event myset_press press.myset == 1 press.outcome == off",
+        "known firmware defect, in code byte-identical to the shipped v2026.12.11 Mysets: myset_press reads 'before'"
+        " after the leave, so the leave's record can say no_change before=1 (camera run 061b, 2026-12-23) while the"
+        " leave itself is right (myset_mode 53 to 1, 43, 111, 458 and 451 restored: FN's gets)",
+    ),
+}
+
+
 def recompute(record: dict[str, Any], source: str) -> dict[str, str]:
     """The verdict per criterion of a cable run, from a saved run record (``Run`` as JSON) and its script source: the
-    verdicts of a camera run come only from what was saved. Expectations on ``USB_UNLOGGED`` events are left out.
+    verdicts of a camera run come only from what was saved. Expectations on ``USB_UNLOGGED`` events are left out, and
+    each ``KNOWN_RECORDS`` expectation is judged on its own, as ``"CID record"``.
     """
     from epm2mod import camscript
 
@@ -1303,6 +1317,15 @@ def recompute(record: dict[str, Any], source: str) -> dict[str, str]:
     test.expects = [
         e for e in test.expects if not (e.kind == "event" and e.args[0] in USB_UNLOGGED)
     ]
+    known = set()
+    for (script, cid), (text, _) in KNOWN_RECORDS.items():
+        for e in test.expects:
+            if script == test.name and e.text == text and cid in e.criteria:
+                e.criteria = tuple(c for c in e.criteria if c != cid) + (
+                    f"{cid} record",
+                )
+                known.add(f"{cid} record")
+    test.criteria += tuple(sorted(known))
     return dict(camscript.verdicts(test, run)[1])
 
 
