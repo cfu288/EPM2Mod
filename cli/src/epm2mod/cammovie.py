@@ -417,7 +417,7 @@ class MovieRecorder:
         Raises:
             LowBattery: below ``BATTERY_MIN`` %, and the voltage agrees (``check_battery``).
             BatteryLevelWrong: the level is below ``BATTERY_MIN`` % while the voltage reads charged.
-            camrecipes.NotInLiveView: no shooting live view within ``LIVE_WAIT`` s.
+            camrecipes.NotInLiveView: no shooting live view within ``LIVE_WAIT`` s, after leaving the shot screen.
             CardNotReady: no card, or a card the camera cannot record to.
             camrecipes.CardBusy: the camera still writes a photo.
             WrongFirmware: the camera's firmware has no webcam (``check_firmware``).
@@ -442,7 +442,8 @@ class MovieRecorder:
         self._screen_dim()
         self._rec_view_off()
         self.delete_empty_movies()
-        self._wait_state(RECORD_STATES, LIVE_WAIT)
+        # a session killed mid-recording, or a photo, leaves the shot screen 0x5302 until a movie press (camera 062)
+        self._back_to_live()
         self._press_start("start")
         self._mode("recording")
 

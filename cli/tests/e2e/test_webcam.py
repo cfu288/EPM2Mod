@@ -536,13 +536,14 @@ class _App:
         return answer
 
     def streaming(self) -> str:
-        """Start the webcam and wait until it streams; the last status."""
+        """Start the webcam and wait until it streams; the last status, with the app's error text after an error."""
         self.api("POST", {"action": "start", "width": 1920})
-        end, status = time.monotonic() + START_WAIT, ""
+        end, status, error = time.monotonic() + START_WAIT, "", ""
         while time.monotonic() < end and status not in ("streaming", "error"):
             time.sleep(1)
-            status = str(self.api("GET").get("status"))
-        return status
+            answer = self.api("GET")
+            status, error = str(answer.get("status")), str(answer.get("error", ""))
+        return f"error: {error}" if status == "error" else status
 
 
 def _kill(proc: subprocess.Popen[bytes]) -> None:
@@ -590,17 +591,17 @@ def test_crash_restore(env: Env, measure: Measure, start: str) -> None:
             app = _App(logs[0])
             status = app.streaming()
             _kill(app.proc)
-            assert status == "streaming", logs[0].read_text()[-2000:]
+            assert status == "streaming", (status, logs[0].read_text()[-2000:])
         left = json.loads(journal.read_text()) if journal.exists() else None
         if start == "cli":
-            subprocess.run(
+            done = subprocess.run(
                 [*cli, "--seconds", "30"],
                 cwd=ROOT,
                 stdout=logs[1].open("w"),
                 stderr=subprocess.STDOUT,
                 timeout=600,
             )
-            status = "ended"
+            status = "streaming" if done.returncode == 0 else f"exit {done.returncode}"
         else:
             app = _App(logs[1])
             status = app.streaming()
@@ -622,6 +623,7 @@ def test_crash_restore(env: Env, measure: Measure, start: str) -> None:
             },
         },
     )
+    measure("the next start streamed", saved["second_start"], "streaming")
     measure("restore file at the kill", saved["journal_at_kill"], saved["before"])
     restored = re.findall(r"restore: (.+?) back to (-?\d+)", saved["log"])
     measure(

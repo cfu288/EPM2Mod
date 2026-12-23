@@ -344,6 +344,8 @@ class FakeLink:
         self.ignore_presses = 0  # movie presses the camera ignores (just after a stop)
         #: Seconds from a start press to the encoder's first frame (I: the camera's is not measured alone).
         self.start_latency = 0.0
+        #: True: live 1 leaves the shot screen 0x5302 as it is (camera run 062, after a killed session; I: why).
+        self.live_keeps_shot_screen = False
         allow = json.loads((ROOT / "data" / "cam" / "allow.json").read_text())
         self.guard = camshell.Guard(camshell.AllowList.load(allow))
         # Debug Log Off, monitor brightness 0, Rec View 0.5 s, the mode in use and the P/A/S/M mode P
@@ -391,7 +393,9 @@ class FakeLink:
         (owner, 2026-12-18); so does a recording's start (I)."""
         self.log.append(("live", hex(parameter)))
         if parameter & 0xFF in (1, 2):
-            self.gui, self.switch = 0x5300, 1 if parameter & 0x100 else 0
+            if not (self.live_keeps_shot_screen and self.gui == 0x5302):
+                self.gui = 0x5300
+            self.switch = 1 if parameter & 0x100 else 0
             self.backlight = 1
         elif parameter == 0x200:
             self.switch = 0

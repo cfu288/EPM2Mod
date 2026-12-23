@@ -516,6 +516,17 @@ class Live(unittest.TestCase):
         self.assertEqual(len(presses), 3)
         self.assertTrue(rec.running())
 
+    def test_start_on_the_shot_screen(self) -> None:
+        """A start on the shot screen 0x5302 (left by a killed session, camera run 062) leaves it with one movie
+        press and records; it does not refuse with "no shooting live view"."""
+        link, rec, _ = camera()
+        link.live_keeps_shot_screen = True
+        link.gui = 0x5302
+        rec.start()
+        presses = [line for _, line in link.log if line == "ui key skey 4617 0"]
+        self.assertEqual(len(presses), 2)
+        self.assertTrue(rec.running())
+
     def test_photo(self) -> None:
         """A photo: the shutter during the recording and no end press; the card's save waited out, live view, and
         no recording until the run's start press; on T3's timeline the camera is ready 2.7 s after the call
