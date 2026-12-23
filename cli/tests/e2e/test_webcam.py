@@ -7,6 +7,7 @@ time); the crash checks stream about a minute each; the normal movie records 20 
 
 from __future__ import annotations
 
+import contextlib
 import http.client
 import json
 import os
@@ -18,7 +19,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import pytest
 
@@ -28,6 +29,7 @@ from checks import Measure
 from envs import REPORTS, ROOT, Env
 
 from epm2mod import (
+    camdevice,
     camflash,
     camlink,
     cammovie,
@@ -546,6 +548,25 @@ class _App:
         return f"error: {error}" if status == "error" else status
 
 
+@contextlib.contextmanager
+def menubar_off(device: camdevice.Device) -> Iterator[None]:
+    """The menu bar app switched off while the app from the checkout runs, and back on as it was, also after a
+    failure. The menu bar app frees the webcam's address only for a server that launch.sh started (EPM2Mod.app), and
+    the checkout's ``epm2mod serve`` is not one (camera task 063)."""
+    if device.menubar_status() != "on":
+        yield
+        return
+    program = str(device.program)
+    login = device.run([program, "menubar", "status"]).strip()
+    device.menubar(False)
+    try:
+        yield
+    finally:
+        device.menubar(True)
+        if login != "on":
+            device.run([program, "menubar", "login", "off"])
+
+
 def _kill(proc: subprocess.Popen[bytes]) -> None:
     """Kill the process and its children at once, as a crash or a power loss of the computer would."""
     os.killpg(proc.pid, signal.SIGKILL)
@@ -573,7 +594,9 @@ def test_crash_restore(env: Env, measure: Measure, start: str) -> None:
     logs = [REPORTS / f"crash-{start}-{n}.log" for n in (1, 2)]
     logs[0].parent.mkdir(parents=True, exist_ok=True)
     cli = ["uv", "run", "epm2mod", "camera", "webcam", "--port", str(PORT)]
-    with env.released():  # type: ignore[attr-defined]
+    apps = camdevice.Device(Path("/Applications/EPM2Mod.app"), camdevice.mac_major())
+    menubar = menubar_off(apps) if start == "app" else contextlib.nullcontext()
+    with menubar, env.released():  # type: ignore[attr-defined]
         if start == "cli":
             first = subprocess.Popen(
                 cli,

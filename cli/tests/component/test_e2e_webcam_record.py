@@ -233,3 +233,47 @@ def test_the_flash_command_names_the_build_with_an_image_made_elsewhere() -> Non
     for image in ("", "/path/to/image.bin"):
         args = cli.build_parser("epm2mod", True).parse_args(T.flash_args("webcam-14", "2027.03.03", image))
         assert args.build == "webcam-14" and args.image_on_stdin == ("2027.03.03" if image else None)
+
+
+class _Menubar:
+    """The menu bar app's switch as camdevice.Device gives it: whether it runs, its login item, the calls."""
+
+    program = Path("/path/to/EPM2Mod")
+
+    def __init__(self, running: bool, login: str) -> None:
+        self.running, self.login = running, login
+        self.calls: list[str] = []
+
+    def menubar_status(self) -> str:
+        return "on" if self.running else "off"
+
+    def menubar(self, on: bool) -> None:
+        self.calls.append("on" if on else "off")
+        self.running, self.login = on, "on" if on else "off"
+
+    def run(self, args: list[str]) -> str:
+        if args[1:] == ["menubar", "status"]:
+            return self.login + "\n"
+        self.calls.append(" ".join(args[1:]))
+        self.login = "off"
+        return "done\n"
+
+
+@pytest.mark.parametrize("login", ["on", "off"])
+def test_the_app_check_turns_the_menu_bar_app_off_and_back(login: str) -> None:
+    """Camera task 063: the menu bar app kept the webcam's address from the checkout's `epm2mod serve`. The app check
+    turns it off for the run and back on as it was (Start at Login too), also when the check fails."""
+    device = _Menubar(True, login)
+    with pytest.raises(AssertionError):
+        with T.menubar_off(device):  # type: ignore[arg-type]
+            assert not device.running
+            raise AssertionError("the check failed")
+    assert device.running and device.login == login
+    assert device.calls == ["off", "on"] + ([] if login == "on" else ["menubar login off"])
+
+
+def test_the_app_check_leaves_a_menu_bar_app_that_is_off() -> None:
+    device = _Menubar(False, "off")
+    with T.menubar_off(device):  # type: ignore[arg-type]
+        pass
+    assert device.calls == [] and not device.running
