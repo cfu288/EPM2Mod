@@ -27,7 +27,16 @@ import support
 from checks import Measure
 from envs import REPORTS, ROOT, Env
 
-from epm2mod import camlink, cammovie, camprim, camrecipes, camwebcam, errors, testplan
+from epm2mod import (
+    camflash,
+    camlink,
+    cammovie,
+    camprim,
+    camrecipes,
+    camwebcam,
+    errors,
+    testplan,
+)
 
 WEBCAM = pytest.mark.skipif(
     sys.platform != "darwin", reason="the webcam runs on macOS only"
@@ -779,7 +788,8 @@ def test_usb_update(env: Env, measure: Measure) -> None:
         with env.released():  # type: ignore[attr-defined]
             screen = to_usb_screen(env, print)
             with open(image or os.devnull, "rb") as stdin:
-                done = run_shown(cli, stdin, 1800)
+                # the lit-screen question and the owner's presses can each wait hours: a day bounds the whole flash
+                done = run_shown(cli, stdin, 2 * camflash.BACK_WAIT)
             link = macptp.open_mtp(env.allow)  # type: ignore[attr-defined]
             label = cammovie.firmware_label(lambda a, n: camprim.peek(link, a, n))
             rings = camrun.Rings(link, words)

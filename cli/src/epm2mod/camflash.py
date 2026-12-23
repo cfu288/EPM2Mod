@@ -63,8 +63,9 @@ from .stock import EPM2_V16, STOCK_FIRMWARE, read_stock
 MIN_LEVEL = 80
 #: The power source word on battery (camera 2026-12-07); a dummy battery on mains reads it too.
 ON_BATTERY = 0x200
-#: The longest wait for the camera after the write: the write, then the owner's two presses (s).
-BACK_WAIT = 1800.0
+#: The longest wait for the camera after the write: the write, then the owner's two presses (s). The presses can
+#: come hours later (camera 2026-12-23: the owner came back after more than 30 min), so the wait is a day.
+BACK_WAIT = 86400.0
 #: The longest wait for a USB mode after a switch (s).
 SWITCH_WAIT = 60.0
 #: The longest wait for the screen lock: a backlight send that holds it ends within its 10 s socket timeout.
