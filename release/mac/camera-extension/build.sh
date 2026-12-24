@@ -43,11 +43,11 @@ MENUBAR="$OUT/EPM2Mod Webcam.app"
 rm -rf "${MENUBAR:?}"
 mkdir -p "$MENUBAR/Contents/MacOS"
 compile "$MENUBAR/Contents/MacOS/EPM2Mod Webcam" 13 "$HERE/menubar/main.swift" "$HERE/menubar/Webcam.swift" \
-  "$HERE/menubar/Agent.swift" "$HERE/extension/MJPEG.swift"
+  "$HERE/extension/MJPEG.swift"
 sed "s/@VERSION@/$VERSION/g; s/@BUILD@/$BUILD/g" "$HERE/menubar/Info.plist" > "$MENUBAR/Contents/Info.plist"
 plutil -lint -s "$MENUBAR/Contents/Info.plist"
 compile "$OUT/menubar-check" 13 "$HERE/checks/menubar/main.swift" "$HERE/menubar/Webcam.swift" \
-  "$HERE/menubar/Agent.swift" "$HERE/extension/MJPEG.swift"
+  "$HERE/extension/MJPEG.swift"
 # the camera helper's request loop: ptp_helper.swift up to its program part, and the program of the check
 # (make-dmg.sh runs this from a release zip, which has no cli/src: no helper-check there)
 HELPER_SOURCE="$HERE/../../../cli/src/epm2mod/ptp_helper.swift"

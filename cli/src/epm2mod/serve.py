@@ -775,12 +775,8 @@ class Handler(BaseHTTPRequestHandler):
                 webcam.check()
             elif action == "mirror":
                 webcam.set_mirror(body.get("on") is True)
-            elif action == "screen":
-                webcam.screen_on()
             else:
-                raise ValueError(
-                    "send an action: start, stop, size, check, mirror or screen"
-                )
+                raise ValueError("send an action: start, stop, size, check or mirror")
         except (ValueError, TypeError) as error:
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return

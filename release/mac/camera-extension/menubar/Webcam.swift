@@ -65,8 +65,6 @@ func menuItems(_ state: MenuState, width: Int, mirror: Bool, login: Bool) -> [It
     items.append(Item(title: "Mirror", id: "mirror", checked: mirror))
     items.append(Item(title: "Start at Login", id: "login", checked: login))
     items.append(Item(title: "Copy Stream Address", id: "copy"))
-    // the firmware lights the screen and starts its timer again (Agent.swift); it needs the camera on the cable
-    items.append(Item(title: "Turn Camera Screen On", id: "screen", enabled: state.canStart))
     items.append(Item(title: "-", id: "-"))
     items.append(Item(title: "Open EPM2Mod…", id: "open"))
     items.append(Item(title: "Quit", id: "quit"))
@@ -418,17 +416,6 @@ final class Webcam {
             menu = next
             changed()
         }
-    }
-
-    /// Turn the camera's screen on: through the running server, which holds the camera, or else through the camera
-    /// agent. The firmware takes MTP operation 0x948C as a wake request (Agent.swift).
-    func screenOn() {
-        if case .running = server {
-            post(["action": "screen"])
-            return
-        }
-        let socket = folder.appendingPathComponent("ptp-agent.sock").path
-        DispatchQueue.global().async { _ = AgentLink(socket: socket)?.request(AgentLink.wake, []) }
     }
 
     /// Start the webcam: at once on a running server, else start one that then starts the session.

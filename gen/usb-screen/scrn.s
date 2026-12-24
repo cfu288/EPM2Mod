@@ -269,7 +269,7 @@ REG_W:  mov     0x948C,d0
         mov     0,a1
         ret     [d2,d3,a2,a3],20
 
-# W_OP: 0x948C, the computer's wake request (the menu bar app's Turn Camera Screen On), entered by the PTP dispatcher
+# W_OP: 0x948C, the computer's wake request, entered by the PTP dispatcher
 # with `calls (a2)`: a0 = request, a1 = response. It marks the wake for SCRN's next tick and answers 0x2001 with one
 # parameter: CHCTR (0x8070, 16 bits) of the core that runs it, read as the stock cache routines read it.
 W_OP:   movm    [d2,d3,a2,a3],(sp)

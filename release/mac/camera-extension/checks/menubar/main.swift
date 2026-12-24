@@ -62,11 +62,8 @@ let stopped = menuItems(MenuState(status: "Stopped", hint: "Select EPM2Mod E-PM2
 check(
     titles(stopped) == [
         "Stopped", "Select EPM2Mod E-PM2 in a video app to start", "-", "Start", "-", "Picture Size", "Mirror",
-        "Start at Login", "Copy Stream Address", "Turn Camera Screen On", "-", "Open EPM2Mod…", "Quit",
+        "Start at Login", "Copy Stream Address", "-", "Open EPM2Mod…", "Quit",
     ], "menu: the rows in order (\(titles(stopped)))")
-check(stopped.first { $0.id == "screen" }?.enabled == true
-    && menuItems(MenuState(status: noCamera), width: 1280, mirror: false, login: true).first { $0.id == "screen" }?.enabled == false,
-    "menu: Turn Camera Screen On works with the camera on the cable, and is grayed out without it")
 check(stopped.first { $0.id == "mirror" }?.checked == false && stopped.first { $0.id == "login" }?.checked == true,
     "menu: Mirror off and Start at Login on show as such")
 check(stopped.first { $0.id == "size" }?.children.filter(\.checked).map(\.id) == ["size:1280"]
@@ -121,51 +118,6 @@ check(!Doorbell.fromExtension(ext.replacingOccurrences(of: "Host: 127.0.0.1", wi
 check(!Doorbell.fromExtension(ext.replacingOccurrences(of: "GET", with: "OPTIONS")), "M2: a preflight does not")
 
 // the server's address from start.log
-/// A camera agent on a Unix socket that answers as `ptp_helper serve` does: its hello, then 0x2001 to each request;
-/// it records each request's operation code.
-final class WakeAgent {
-    private(set) var ops: [UInt16] = []
-    private let lock = NSLock()
-
-    init(path: String) {
-        unlink(path)
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        var address = sockaddr_un()
-        address.sun_family = sa_family_t(AF_UNIX)
-        withUnsafeMutableBytes(of: &address.sun_path) { raw in
-            path.utf8CString.withUnsafeBytes { raw.copyBytes(from: $0.prefix(raw.count - 1)) }
-        }
-        _ = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
-        }
-        listen(fd, 4)
-        Thread {
-            while true {
-                let c = accept(fd, nil, nil)
-                guard c >= 0 else { return }
-                Self.answer(c)
-                var head = [UInt8](repeating: 0, count: 4)
-                while recv(c, &head, 4, MSG_WAITALL) == 4 {
-                    let length = Int(head[0]) | Int(head[1]) << 8 | Int(head[2]) << 16 | Int(head[3]) << 24
-                    var body = [UInt8](repeating: 0, count: length)
-                    guard length >= 4, recv(c, &body, length, MSG_WAITALL) == length else { break }
-                    self.lock.lock()
-                    self.ops.append(UInt16(body[0]) | UInt16(body[1]) << 8)
-                    self.lock.unlock()
-                    Self.answer(c)
-                }
-                close(c)
-            }
-        }.start()
-    }
-
-    /// One frame: length 4, code 0x2001, no parameters, no data.
-    private static func answer(_ c: Int32) {
-        let frame: [UInt8] = [4, 0, 0, 0, 0x01, 0x20, 0, 0]
-        _ = send(c, frame, frame.count, 0)
-    }
-}
-
 let folder = FileManager.default.temporaryDirectory.appendingPathComponent("menubar-check-\(getpid())")
 try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 let pidFile = folder.appendingPathComponent("server.pid")
@@ -237,9 +189,6 @@ webcam.width = 640
 webcam.mirror = true
 check(spin(3) { record("calls").contains("POST mirror on=true token=true menubar=true") }, "mirror: turned on during a session, it reaches the server at once")
 check(!record("calls").contains("POST size 640"), "M3: no size change while a session runs")
-webcam.screenOn()
-check(spin(3) { record("calls").contains("POST screen token=true menubar=true") },
-    "screen: during a session, Turn Camera Screen On goes to the server, which holds the camera")
 webcam.stop()
 check(spin(5) { record("calls").contains("POST stop  token=true menubar=true") || record("calls").contains("POST stop token=true menubar=true") }, "M3: Stop sends stop")
 check(spin(10) { !running() && webcam.listening }, "M5: when the server ends, it listens again")
@@ -250,10 +199,6 @@ for _ in 0..<4 {
 }
 check(webcam.launches == 1, "M4: after a Stop, a video app that stays open does not start it again")
 
-// screen: with no server, Turn Camera Screen On sends MTP operation 0x948C through the camera agent's socket
-let agentOps = WakeAgent(path: folder.appendingPathComponent("ptp-agent.sock").path)
-webcam.screenOn()
-check(spin(3) { agentOps.ops == [0x948C] }, "screen: with no server, the app sends 0x948C to the camera agent (\(agentOps.ops))")
 spin(Webcam.holdGap + 1.5)
 knock("EPM2Mod camera extension")
 check(spin(5) { webcam.launches == 2 }, "M4: after a pause in its requests, a video app starts it again")

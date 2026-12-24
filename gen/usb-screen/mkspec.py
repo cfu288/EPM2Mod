@@ -19,7 +19,7 @@ The base is webcam-10 without data/specs/usb-screen.json (gen/usb-flash-screen/m
   firmware update, then runs the stock GetFirmwareUpdateMode. From then on SCRN keeps the screen on until the camera
   leaves MTP.
 - builder B's 7 bytes that register 0x1007 (0x7F0899AA) call REG_W, which also registers our MTP operation 0x948C,
-  W_OP: the computer's wake request (the menu bar app's Turn Camera Screen On).
+  W_OP: the computer's wake request.
 SCRN uses the stock Backlit LCD timer and its wake: usb-lcd starts the timer in MTP, the stock code sets the level word
 to 1 when it runs out and back to 0 at a key; SCRN turns the backlight off and on at those changes, keeps it off while
 our webcam session streams, and lights it when the session ends, in other screens and when the camera leaves MTP. Its

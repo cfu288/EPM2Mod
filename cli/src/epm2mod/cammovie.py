@@ -447,14 +447,6 @@ class MovieRecorder:
         self._press_start("start")
         self._mode("recording")
 
-    def screen_wake(self) -> int:
-        """Send the firmware's wake request (0x948C, usb-screen); return the camera's answer.
-
-        Raises:
-            UnavailableError: the link failed.
-        """
-        return camprim.screen_wake(self.link)
-
     def nolimit(self) -> int:
         """Send nolimit mode 0 (0x948A); return the camera's answer: 0x2005 on a firmware without the operation.
 

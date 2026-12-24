@@ -177,7 +177,7 @@ ok('FL1', call(fl, 1, fl.t0) && act(fl, 8, fl.t0) && flOffs.length === 0,
 const wk = flow('wake-request', 8, 4, (s, r) => {
   s.until(1, 20000); s.run(1500);
   r.t0 = ms(s);
-  s.e.w8(WAKE, 1);                             // what W_OP does at 0x948C, the menu bar app's Turn Camera Screen On
+  s.e.w8(WAKE, 1);                             // what W_OP does at 0x948C, the computer's wake request
   s.run(1500);
   r.level = s.level();
   r.t1 = ms(s);
