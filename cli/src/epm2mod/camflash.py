@@ -218,7 +218,7 @@ def restore_hint(saved: tuple[int, int]) -> str:
     return (
         f"flash: Backlit LCD may still be Hold, not {menu}. To put it back, with the camera in USB mode MTP: "
         f"printf 'send app Set_CameraUserInfo {BACKLIT_LCD} {stored}\\nsend app Set_CameraInfo {BACKLIT_LCD} "
-        f"{current}\\n' > backlit.txt && epm2mod camera run backlit.txt (or on the camera: Custom Menu D, Backlit LCD, "
+        f"{current}\\n' > backlit && epm2mod camera run backlit (or on the camera: Custom Menu D, Backlit LCD, "
         f"{menu})"
     )
 

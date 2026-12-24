@@ -126,7 +126,7 @@ def make(
 
 
 def test_of(nodeid: str) -> str:
-    """The test function of a pytest node id: ``tests/e2e/test_webcam.py::test_soak`` gives ``test_soak``."""
+    """The test function of a pytest node id: ``FILE::test_soak`` gives ``test_soak``."""
     return nodeid.rsplit("::", 1)[-1].split("[", 1)[0]
 
 

@@ -2041,7 +2041,7 @@ class Controller:
     def listen(self, tries: int = 1) -> bool:
         """Serve the stream from now on, so a video app that opens EPM2Mod E-PM2 starts a session (``_call``);
         False, with the error, when another program holds the address. ``tries``: attempts 0.5 s apart (the menu
-        bar app frees the address when launch.sh starts a server).
+        bar app frees the address when the app's launcher starts a server).
         """
         for attempt in range(tries):
             if self.server is not None:

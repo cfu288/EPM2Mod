@@ -506,7 +506,7 @@ def test_a_camera_that_never_comes_back_gets_the_restore_command(tmp_path: Path)
     assert bench.camera.settings[camflash.BACKLIT_LCD] == [camflash.HOLD, camflash.HOLD]
     (hint,) = [line for line in bench.said if "may still be Hold" in line]
     assert "send app Set_CameraUserInfo 161 8\\nsend app Set_CameraInfo 161 8\\n" in hint
-    assert "epm2mod camera run backlit.txt" in hint
+    assert "epm2mod camera run backlit " in hint
 
 
 def test_a_failed_restore_after_the_restart_gets_the_restore_command(tmp_path: Path) -> None:
