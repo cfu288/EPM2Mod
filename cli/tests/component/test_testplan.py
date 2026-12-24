@@ -44,6 +44,17 @@ class CoverageTests(unittest.TestCase):
         found = testplan.coverage_problems(PLAN, TAG, SPECS + ["artbkt-names"])
         self.assertEqual(found, ["the change artbkt-names has no row"])
 
+    def test_a_change_with_two_rows_is_refused(self) -> None:
+        """webcam-15's plan had two rows for usb-card-write-2: only the last one's criteria were required."""
+        row = "| `iso-low` | ISO LOW for stills | ISO |"
+        text = PLAN.replace(row, row.replace("ISO |", "FIRST |") + " x | yes | |\n" + row)
+        for check in (
+            lambda: testplan.coverage_problems(text, TAG, SPECS),
+            lambda: testplan.result_problems(testplan.with_result(text, SHA, [READ]), {SHA}),
+        ):
+            with self.assertRaisesRegex(BuildError, "iso-low has two rows"):
+                check()
+
     def test_a_criterion_without_a_deterministic_answer_is_refused(self) -> None:
         for answer in ("", "maybe", "no"):
             text = PLAN.replace("EXIF ISO 100 | yes |", f"EXIF ISO 100 | {answer} |")

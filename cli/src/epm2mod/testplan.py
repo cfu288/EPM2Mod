@@ -330,12 +330,20 @@ def skeleton(build: str, tag: str | None, specs: list[str]) -> str:
 
 
 def rows(text: str) -> dict[str, list[str]]:
-    """Return the table rows of a plan before its result: spec name to its five other cells."""
+    """Return the table rows of a plan before its result: spec name to its five other cells.
+
+    Raises:
+        BuildError: a spec has two rows, so the criteria of one of them would not be required.
+    """
     body = text.split(RESULT, 1)[0]
     found = {}
     for line in body.splitlines():
         match = _ROW.match(line)
         if match:
+            if match.group(1) in found:
+                raise BuildError(
+                    f"the change {match.group(1)} has two rows: put its criteria in one"
+                )
             found[match.group(1)] = [cell.strip() for cell in match.group(2).split("|")]
     return found
 
