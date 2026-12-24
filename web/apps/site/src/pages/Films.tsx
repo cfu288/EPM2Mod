@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { FilmCarousel } from '../FilmCarousel'
 import { useLikes } from '../likes'
+import { Loading } from '../Loading'
 
 // each tool loads on its first click: the editor with its drag and drop, the LUT fit with its model and worker
 const LookPack = lazy(() => import('../LookPack').then((module) => ({ default: module.LookPack })))
@@ -30,7 +31,7 @@ export function Films() {
           Create a look pack
         </h2>
         {packOpen ? (
-          <Suspense fallback={<p className="text-muted mt-6">Loading…</p>}>
+          <Suspense fallback={<Loading />}>
             {/* a like or unlike rebuilds the pack */}
             <LookPack
               key={liked.join()}
@@ -65,7 +66,7 @@ export function Films() {
           Create a film simulation from a LUT
         </h2>
         {lutOpen ? (
-          <Suspense fallback={<p className="text-muted mt-6">Loading…</p>}>
+          <Suspense fallback={<Loading />}>
             <LutSection onUse={usePack} />
           </Suspense>
         ) : (

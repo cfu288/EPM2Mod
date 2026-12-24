@@ -10,7 +10,8 @@
   transition: stroke-width 900ms ease;
 }
 
-.drawing:hover .drawing-lines {
+.drawing:hover .drawing-lines,
+.loading .drawing-lines {
   stroke-width: 0.9;
 }
 
@@ -21,7 +22,8 @@
   transition: opacity 900ms ease;
 }
 
-.drawing:hover .drawing-glow {
+.drawing:hover .drawing-glow,
+.loading .drawing-glow {
   opacity: 1;
 }
 
@@ -53,13 +55,15 @@
   animation: drawing-rainbow 4s linear infinite paused;
 }
 
-.drawing:hover stop {
+.drawing:hover stop,
+.loading .drawing stop {
   animation-play-state: running;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .drawing stop,
-  .drawing:hover stop {
+  .drawing:hover stop,
+  .loading .drawing stop {
     animation-play-state: paused;
   }
 }
@@ -89,12 +93,25 @@
   fill-opacity: var(--o);
 }
 
-.drawing:hover .bit-spark {
+.drawing:hover .bit-spark,
+.loading .bit-spark {
   animation: bit-twinkle var(--t) linear var(--d) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .drawing:hover .bit-spark {
+  .drawing:hover .bit-spark,
+  .loading .bit-spark {
     animation: none;
   }
+}
+
+/* Loading: the animation of the hover, without a pointer. It fades in late, so a short wait shows nothing. */
+@keyframes loading-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.loading {
+  animation: loading-in 300ms ease 200ms backwards;
 }

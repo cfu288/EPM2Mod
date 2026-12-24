@@ -11,9 +11,12 @@ export const href = (page: Page, hash = '') => BASE + PATHS[page] + hash
 /** A file under public/, at the site's base path. */
 export const asset = (path: string) => BASE + path
 
+/** A URL's path without the site's base: `docs/guide/webcam` on a Docs page. */
+export const sitePath = (pathname: string) =>
+  pathname.startsWith(BASE) ? pathname.slice(BASE.length) : pathname.replace(/^\//, '')
+
 export function pageOf(pathname: string): Page {
-  const rest = pathname.startsWith(BASE) ? pathname.slice(BASE.length) : pathname.replace(/^\//, '')
-  const first = rest.split('/')[0] ?? ''
+  const first = sitePath(pathname).split('/')[0] ?? ''
   return (Object.keys(PATHS) as Page[]).find((page) => PATHS[page] === first) ?? 'home'
 }
 
@@ -24,17 +27,12 @@ function subscribe(onChange: () => void) {
   }
 }
 
-/** The path of the current URL, without the site's base: `docs/guide/webcam` on a Docs page. */
+/** The `sitePath` of the current URL. */
 export function usePath(): string {
-  const pathname = useSyncExternalStore(subscribe, () => window.location.pathname)
-  return pathname.startsWith(BASE) ? pathname.slice(BASE.length) : pathname.replace(/^\//, '')
+  return sitePath(useSyncExternalStore(subscribe, () => window.location.pathname))
 }
 
-export function usePage(): Page {
-  return pageOf(BASE + usePath())
-}
-
-/** Go to a URL of this site without a reload; `usePage` and the scroll follow. */
+/** Go to a URL of this site without a reload; `usePath` and the scroll follow. */
 export function navigate(url: string) {
   window.history.pushState(null, '', url)
   window.dispatchEvent(new PopStateEvent('popstate'))

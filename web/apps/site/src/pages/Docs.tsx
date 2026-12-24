@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { use, useEffect, useRef } from 'react'
 import docs from 'virtual:docs'
 import { Link } from '../Link'
-import { href, navigate, usePath } from '../router'
+import { LoadFailed } from '../Loading'
+import { loadGuide, preload } from '../preload'
+import { href, navigate } from '../router'
 import '../docs.css'
 
 const SECTIONS = [
@@ -10,9 +12,9 @@ const SECTIONS = [
 ] as const
 
 /** The Docs section: the list of the repository's guides and references, or one of them at docs/<folder>/<name>. */
-export function Docs() {
-  const path = usePath().replace(/^docs\/?/, '')
-  return path ? <DocPage path={path} /> : <DocList />
+export function Docs({ path }: { path: string }) {
+  const guide = path.replace(/^docs\/?/, '')
+  return guide ? <DocPage path={guide} /> : <DocList />
 }
 
 function DocList() {
@@ -43,35 +45,8 @@ function DocList() {
 
 function DocPage({ path }: { path: string }) {
   const doc = docs.find((d) => d.path === path)
-  const [html, setHtml] = useState<{ path: string; html: string }>()
+  const html = doc ? use(loadGuide(path)) : null
   const article = useRef<HTMLElement>(null)
-
-  useEffect(() => {
-    if (!doc) return
-    let current = true
-    void doc.load().then((module) => {
-      if (current) setHtml({ path: doc.path, html: module.default })
-    })
-    return () => {
-      current = false
-    }
-  }, [doc])
-
-  // once the page is shown: its title, and the top of the page or its #anchor
-  useEffect(() => {
-    if (!doc || html?.path !== doc.path) return
-    document.title = `${doc.title} · EPM2Mod`
-    let anchor = window.location.hash.slice(1)
-    try {
-      anchor = decodeURIComponent(anchor)
-    } catch {
-      // A malformed escape has no matching anchor. Show the top of the guide.
-      anchor = ''
-    }
-    const target = anchor && document.getElementById(anchor)
-    if (target) target.scrollIntoView()
-    else window.scrollTo(0, 0)
-  }, [doc, html])
 
   // a link to another page of the site opens it without a reload, like the menu
   useEffect(() => {
@@ -85,11 +60,20 @@ function DocPage({ path }: { path: string }) {
       event.preventDefault()
       navigate(link.pathname + link.hash)
     }
+    // a guide's links are plain HTML, so they get the download that Link does here
+    const onPoint = (event: Event) => {
+      const link = (event.target as Element).closest('a')
+      if (link?.origin === window.location.origin) preload(link.href)
+    }
     element.addEventListener('click', onClick)
+    element.addEventListener('pointerover', onPoint)
     return () => {
       element.removeEventListener('click', onClick)
+      element.removeEventListener('pointerover', onPoint)
     }
-  }, [doc])
+  }, [html])
+
+  if (doc && html === null) return <LoadFailed />
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
@@ -97,11 +81,7 @@ function DocPage({ path }: { path: string }) {
         ← All docs
       </Link>
       {doc ? (
-        <article
-          ref={article}
-          className="doc mt-6"
-          dangerouslySetInnerHTML={{ __html: html?.path === doc.path ? html.html : '' }}
-        />
+        <article ref={article} className="doc mt-6" dangerouslySetInnerHTML={{ __html: html ?? '' }} />
       ) : (
         <>
           <h1 className="font-display mt-6 text-4xl font-extrabold tracking-tight">Page not found</h1>

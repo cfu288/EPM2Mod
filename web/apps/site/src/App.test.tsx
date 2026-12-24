@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import docs from 'virtual:docs'
 import App from './App'
@@ -34,7 +34,7 @@ describe('App', () => {
       ['Docs', 'docs'],
     ] as const) {
       await user.click(within(nav()).getByRole('link', { name }))
-      expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(name)
+      expect(await screen.findByRole('heading', { level: 1, name })).toBeVisible()
       expect(within(nav()).getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
       expect(window.location.pathname).toBe(`${import.meta.env.BASE_URL}${path}`)
     }
@@ -168,7 +168,8 @@ describe('Films', () => {
     const src = page.querySelector('img[alt]')?.getAttribute('src') ?? ''
     const alt = page.querySelector('img[alt]')?.getAttribute('alt') ?? ''
     const link = page.querySelector('a[href]:not([href^="#"])')
-    await user.click(within(guides).getByRole('link', { name: doc.title }))
+    // a guide suspends the page while it loads, which React's tests must await
+    await act(async () => user.click(within(guides).getByRole('link', { name: doc.title })))
     expect(await screen.findByRole('heading', { level: 1, name: doc.title })).toBeVisible()
     expect(window.location.pathname).toBe(`${import.meta.env.BASE_URL}docs/${doc.path}`)
     expect(screen.getAllByRole('img', { name: alt })[0]).toHaveAttribute('src', src)
@@ -182,7 +183,8 @@ describe('Films', () => {
 
   it('opens a guide even when its anchor has a malformed escape', async () => {
     window.history.replaceState(null, '', `${import.meta.env.BASE_URL}docs/guide/webcam#%`)
-    render(<App />)
+    // eslint-disable-next-line @typescript-eslint/require-await -- the async act waits for the guide
+    await act(async () => render(<App />))
     expect(await screen.findByRole('heading', { level: 1, name: 'Webcam' })).toBeVisible()
   })
 

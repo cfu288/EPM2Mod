@@ -1,14 +1,23 @@
-import { lazy, Suspense, useEffect } from 'react'
+import docs from 'virtual:docs'
+import { lazy, Suspense, useDeferredValue, useEffect, useState } from 'react'
 import { Layout } from './Layout'
+import { LoadFailed, Loading } from './Loading'
+import { Docs } from './pages/Docs'
 import { Features } from './pages/Features'
 import { Films } from './pages/Films'
 import { Home } from './pages/Home'
-// loaded when opened: the camera drawings of Install and the Docs index are most of the page's weight
-const Install = lazy(() => import('./pages/Install').then((module) => ({ default: module.Install })))
-const Docs = lazy(() => import('./pages/Docs').then((module) => ({ default: module.Docs })))
-import { usePage, type Page } from './router'
+import { loadInstall } from './preload'
+import { pageOf, usePath, type Page } from './router'
 
-const PAGES: Record<Page, { title: string; view: React.ComponentType }> = {
+// The camera drawings make Install the heaviest page, so it is a file of its own.
+const Install = lazy(() =>
+  loadInstall().then(
+    (module) => ({ default: module.Install }),
+    () => ({ default: LoadFailed }),
+  ),
+)
+
+const PAGES: Record<Page, { title: string; view: React.ComponentType<{ path: string }> }> = {
   home: { title: 'EPM2Mod: firmware for the Olympus PEN E-PM2', view: Home },
   features: { title: 'Features · EPM2Mod', view: Features },
   films: { title: 'Film Simulations · EPM2Mod', view: Films },
@@ -16,23 +25,68 @@ const PAGES: Record<Page, { title: string; view: React.ComponentType }> = {
   docs: { title: 'Docs · EPM2Mod', view: Docs },
 }
 
-export default function App() {
-  const page = usePage()
-  const { title, view: View } = PAGES[page]
+const LATE = 400 // ms: how long the old page stays while the next one loads, before the loading animation
+const IDLE = 1000 // ms after the first page, when the Install page downloads
 
-  // a new page starts at the top, or at its #anchor
+/** True once `pending` has lasted `LATE` ms. */
+function useLate(pending: boolean): boolean {
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    if (!pending) return
+    const timer = window.setTimeout(() => {
+      setLate(true)
+    }, LATE)
+    return () => {
+      window.clearTimeout(timer)
+      setLate(false)
+    }
+  }, [pending])
+  return late
+}
+
+/** Beside a page, so it runs when that page is shown: sets the title, then goes to the top or to the #anchor. */
+function Arrive({ path, title }: { path: string; title: string }) {
   useEffect(() => {
     document.title = title
-    const target = window.location.hash && document.getElementById(window.location.hash.slice(1))
+    let anchor = window.location.hash.slice(1)
+    try {
+      anchor = decodeURIComponent(anchor)
+    } catch {
+      // A malformed escape has no matching anchor. Show the top of the page.
+      anchor = ''
+    }
+    const target = anchor && document.getElementById(anchor)
     if (target) target.scrollIntoView()
     else window.scrollTo(0, 0)
-  }, [page, title])
+  }, [path, title])
+  return null
+}
+
+export default function App() {
+  const current = usePath()
+  const path = useDeferredValue(current) // the page shown: the old one until the next is ready
+  const late = useLate(path !== current)
+  const { title, view: View } = PAGES[pageOf(path)]
+  const doc = docs.find((d) => path === `docs/${d.path}`)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      loadInstall().catch(() => undefined)
+    }, IDLE)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [])
 
   return (
-    <Layout page={page}>
-      <Suspense fallback={<p className="text-muted px-4 py-10">Loading…</p>}>
-        <View />
-      </Suspense>
+    <Layout page={pageOf(current)}>
+      {late && <Loading />}
+      <div hidden={late}>
+        <Suspense fallback={<Loading />}>
+          <View path={path} />
+          <Arrive path={path} title={doc ? `${doc.title} · EPM2Mod` : title} />
+        </Suspense>
+      </div>
     </Layout>
   )
 }
