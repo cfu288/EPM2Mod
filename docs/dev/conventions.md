@@ -222,7 +222,8 @@ The Python tests are one pytest suite in `cli/tests`, with a folder and a marker
 
 `uv run pytest` in `cli/` runs the unit and component tests. Give a folder to run another level, for example
 `uv run pytest tests/integration`. CI adds `-n auto` to run the tests in parallel. Leave it out for
-`tests/e2e`, which has one camera. Long camera runs are marked `slow`: `-m "not slow"` leaves them out. The
+`tests/e2e`, which has one camera. Long camera runs are marked `slow`. `tests/e2e` leaves them out unless you add `-m slow` or name the test, and its
+other tests must fit a 45-minute budget ([camera runs](testing.md#camera-runs)). The
 environment of a check (the fake camera, the emulator or the camera) is the fixture `env`. Each level has a default
 one, and `--env` overrides it. `--build NAME` names the build under test (default: the pinned build). Coverage
 depends on available local artifacts:

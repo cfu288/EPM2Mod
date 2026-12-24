@@ -13,6 +13,7 @@ asserts and keeps both values; ``side_effects`` snapshots the environment before
     uv run pytest                                            # unit and component
     uv run pytest tests/e2e --build webcam-5 --html r.html   # the E-PM2 over the cable
     uv run pytest tests/e2e --collect-only -q                # list the checks; -k ID runs one
+    uv run pytest tests/e2e --build webcam-5 -m slow         # the long runs, which the e2e level leaves out
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ import pytest
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from envs import DEFAULT, ENVS, Env  # noqa: E402
+from envs import DEFAULT, ENVS, MINUTES, RUN_MINUTES, Env  # noqa: E402
 
 LEVELS = ("unit", "component", "integration", "e2e")
 #: Seconds between two side-effect snapshots while a check runs.
@@ -40,6 +41,8 @@ SAMPLE_S = 60.0
 HEAVY_S = 30.0
 RESULTS = pytest.StashKey[list[dict[str, Any]]]()
 MAIN = pytest.StashKey[pytest.TestReport]()
+#: The seconds of a test's setup, call and teardown so far.
+SECONDS = pytest.StashKey[float]()
 #: {node id: passed, failed, skipped or xfailed} of each test that ran; {node id or module: why} of each left out.
 RAN = pytest.StashKey[dict[str, str]]()
 LEFT_OUT = pytest.StashKey[dict[str, str]]()
@@ -184,6 +187,7 @@ def env(request: pytest.FixtureRequest, _envs: dict[str, Env]) -> Iterator[Env]:
     if getattr(made, "halted", ""):
         pytest.skip(made.halted)  # type: ignore[attr-defined]
     record: dict[str, Any] = {"env": name, "before": made.snapshot(), "samples": []}
+    waited = made.owner_s()
     table = made.table()  # every setting the check changed is written back after it
     first_mark = len(made.marks)
     stop = threading.Event()
@@ -213,6 +217,7 @@ def env(request: pytest.FixtureRequest, _envs: dict[str, Env]) -> Iterator[Env]:
     request.node.user_properties.append(
         ("side_effects", json.dumps(record, default=str))
     )
+    request.node.user_properties.append(("owner_s", made.owner_s() - waited))
 
 
 @pytest.fixture
@@ -246,6 +251,7 @@ def pytest_runtest_makereport(
     """At each check's teardown (after its side effects): keep its id, scenario, outcome and measured values."""
     outcome = yield
     report: pytest.TestReport = outcome.get_result()
+    item.stash[SECONDS] = item.stash.get(SECONDS, 0.0) + report.duration
     if report.when != "teardown":
         if report.when == "call" or report.outcome != "passed":
             item.stash[MAIN] = report
@@ -280,6 +286,13 @@ def pytest_runtest_makereport(
         "status": props.get(
             "status"
         ),  # a camera script's end status (tests/e2e/test_camera_scripts.py)
+        # the time an e2e test took without the owner's (time_report), and whether the run's budget leaves it out
+        "minutes": (
+            (item.stash[SECONDS] - float(props.get("owner_s", 0.0))) / 60  # type: ignore[arg-type]
+            if item.get_closest_marker("e2e")
+            else None
+        ),
+        "slow": item.get_closest_marker("slow") is not None,
         "side_effects": (
             json.loads(str(props["side_effects"])) if "side_effects" in props else None
         ),
@@ -299,6 +312,37 @@ def pytest_runtest_logreport(report: pytest.TestReport) -> None:
             _CONFIG.stash[RESULTS].append(json.loads(str(value)))
 
 
+def time_report(results: list[dict[str, Any]]) -> list[str]:
+    """The minutes of each e2e unit beside its declared time (envs.MINUTES), the total of the fast ones, and a
+    warning when that total is over envs.RUN_MINUTES; empty without an e2e test."""
+    spent: dict[str, float] = {}
+    slow = {r["unit"] for r in results if r.get("slow")}
+    for r in results:
+        if r.get("minutes") is not None:
+            spent[r["unit"]] = spent.get(r["unit"], 0.0) + r["minutes"]
+    if not spent:
+        return []
+    lines = [
+        f"{unit:<20} {minutes:6.1f} min  "
+        + (
+            "(slow, not in the budget)"
+            if unit in slow
+            else f"(declared {MINUTES.get(unit, 0.0):g})"
+        )
+        for unit, minutes in spent.items()
+    ]
+    fast = sum(m for unit, m in spent.items() if unit not in slow)
+    lines.append(
+        f"{'total, without slow':<20} {fast:6.1f} min  (budget {RUN_MINUTES:g}; the owner's time is not counted)"
+    )
+    if fast > RUN_MINUTES:
+        lines.append(
+            f"WARNING: the run took {fast - RUN_MINUTES:.1f} min more than its budget of {RUN_MINUTES:g} min. "
+            "The record is not affected."
+        )
+    return lines
+
+
 def pytest_terminal_summary(
     terminalreporter: Any, exitstatus: int, config: pytest.Config
 ) -> None:
@@ -312,6 +356,10 @@ def pytest_terminal_summary(
         terminalreporter.line(
             f"{r['id']:<16} {r['scenario']:<62} {r['outcome'].upper():<7} {what}"
         )
+    if times := time_report(results):
+        terminalreporter.section("time")
+        for line in times:
+            terminalreporter.line(line, yellow=line.startswith("WARNING"))
     if config.getoption("record"):
         try:
             path = write_record(

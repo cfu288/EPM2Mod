@@ -20,6 +20,9 @@ from typing import Any
 import pytest
 
 import envs
+from epm2mod import camruns
+
+HERE_E2E = Path(__file__).parent
 
 #: The fields every camera snapshot has (the owner's list, 2026-12-14).
 FIELDS = {
@@ -349,10 +352,28 @@ def after_run_1(items: list[pytest.Item]) -> None:
     items.insert(max(run1) + 1 if run1 else was, taps[0])
 
 
+def leave_out_slow(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Deselect the ``slow`` e2e tests, unless ``-m`` is given or the run names the test (``FILE::test_soak``)."""
+    if config.option.markexpr:
+        return
+    named = {camruns.test_of(a) for a in config.args if "::" in a}
+    out = [
+        i
+        for i in items
+        if i.path.parent == HERE_E2E
+        and i.get_closest_marker("slow")
+        and camruns.test_of(i.nodeid) not in named
+    ]
+    if out:
+        config.hook.pytest_deselected(items=out)
+        items[:] = [i for i in items if i not in out]
+
+
 def pytest_collection_modifyitems(
     config: pytest.Config, items: list[pytest.Item]
 ) -> None:
-    """The taps after run 1 (``after_run_1``)."""
+    """No ``slow`` test unless asked for (``leave_out_slow``), and the taps after run 1 (``after_run_1``)."""
+    leave_out_slow(config, items)
     after_run_1(items)
 
 

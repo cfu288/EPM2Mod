@@ -136,7 +136,7 @@ def session_problems(
     """Why the session ``name`` may not give a record; empty if it may.
 
     ``ran``: {node id: passed, failed, skipped or xfailed} of each test that ran. ``left_out``: {node id or test
-    module: why} of each test the session collected and did not run (deselected, ``-m "not slow"``) or did not collect.
+    module: why} of each test the session collected and did not run (deselected, as the slow ones) or did not collect.
     ``covered``: the plan's section Covered elsewhere ({test: record or evidence}). A session whose ``name`` is a
     record there is that separate record: its own tests must have run, the rest may be left out. Any other session
     may leave out only the tests that section names; a skipped test counts as left out.

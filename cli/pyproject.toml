@@ -85,8 +85,8 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 # `uv run pytest` from cli/: the unit and component tests (CI: every pull request, after the lint step, which runs
 # tests/lint with black and mypy). Integration (the emulator, the stock firmware): `uv run pytest tests/integration`
-# (CI: firmware pull requests). E2e (the camera, never in CI): `uv run pytest tests/e2e`; -m "not slow" leaves out
-# the long runs.
+# (CI: firmware pull requests). E2e (the camera, never in CI): `uv run pytest tests/e2e`, which leaves out the
+# slow tests; -m slow runs them.
 testpaths = ["tests/unit", "tests/component"]
 # with -n, the tests of one xdist_group (the boot lab's shared files) run on one worker: plain `-n auto` is safe
 addopts = "--dist loadgroup"

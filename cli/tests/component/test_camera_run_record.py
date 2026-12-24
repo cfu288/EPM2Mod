@@ -67,7 +67,7 @@ class Writer(unittest.TestCase):
         (folder / "x.md").write_text(f"# Plan\n\n## Covered elsewhere\n\n| Test | Record | Criteria |\n|---|---|---|\n{rows}")
 
     def test_a_left_out_test_needs_the_plan_to_cover_it(self) -> None:
-        """A test that -m "not slow" or --deselect left out refuses the record, unless the plan's section Covered
+        """A test that the default or --deselect left out refuses the record, unless the plan's section Covered
         elsewhere names it; the record then lists it with what covers it."""
         self.build(sha256=SHA)
         left = {"tests/e2e/test_webcam.py::test_soak": "deselected"}
@@ -80,6 +80,30 @@ class Writer(unittest.TestCase):
         doc = json.loads(write_record("pin", "x", "", [camera_check()], self.root, ran=ran, left_out=left).read_text())
         self.assertEqual(doc["left_out"], {"tests/e2e/test_webcam.py::test_soak": "x-soak"})
         self.assertEqual(camruns.problems(doc), [])
+
+    def test_the_soak_that_a_plain_run_leaves_out_is_covered_by_its_own_record(self) -> None:
+        """What the e2e level leaves out by default goes into the main record with the record that covers it."""
+        from types import SimpleNamespace
+
+        from e2e.conftest import HERE_E2E, leave_out_slow
+
+        def item(name: str, slow: bool) -> SimpleNamespace:
+            """A collected e2e test."""
+            path = HERE_E2E / "test_webcam.py"
+            mark = lambda m: slow and m == "slow"  # noqa: E731
+            return SimpleNamespace(nodeid=f"tests/e2e/test_webcam.py::{name}", path=path, get_closest_marker=mark)
+
+        left: dict[str, str] = {}
+        hook = SimpleNamespace(pytest_deselected=lambda items: left.update({i.nodeid: "deselected" for i in items}))
+        config = SimpleNamespace(option=SimpleNamespace(markexpr=""), args=["tests/e2e"], hook=hook)
+        items = [item("test_soak", True), item("test_tether", False)]
+        leave_out_slow(config, items)  # type: ignore[arg-type]
+        self.assertEqual([i.nodeid for i in items], ["tests/e2e/test_webcam.py::test_tether"])
+        self.build(sha256=SHA)
+        self.plan("| test_soak | x-soak | W2 RULE |\n")
+        ran = {items[0].nodeid: "passed"}
+        doc = json.loads(write_record("x", "x", "", [camera_check()], self.root, ran=ran, left_out=left).read_text())
+        self.assertEqual(doc["left_out"], {"tests/e2e/test_webcam.py::test_soak": "x-soak"})
 
     def test_the_separate_record_needs_its_own_tests(self) -> None:
         """The pin-time soak's own record (its name in Covered elsewhere) needs the soak to have passed; the rest of

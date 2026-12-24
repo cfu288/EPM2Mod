@@ -132,6 +132,7 @@ Before a run, its plan states:
 
   It also states whether a shorter run would prove the same thing. If one would, run that instead.
 - **Run length.** The plan states the run's stop rule. For the webcam soak, the stop rule (`camwebcam.stop_rule`) passes after at least 2 video table wraps (muxer table resets) and the body thermistor flat over the last 15 minutes; it fails at the 2-hour cap.
+- **Time.** The release regression run (`uv run pytest tests/e2e` without its `slow` tests) has a budget of 45 minutes, `RUN_MINUTES` in `cli/tests/envs.py`. Long tests such as the soak are marked `slow`. They run separately and get their own record.
 - **Budget.** The run's entry in `cli/tests/e2e/expected.json` ("live") declares what the run may change and cost:
   - the shutter count increase;
   - the settings and card files the run may change;
@@ -189,15 +190,21 @@ From `cli/`:
 
 - `uv run pytest` runs `unit` and `component` (CI runs both on every pull request).
 - `uv run pytest tests/integration` runs the emulator level (CI runs it on firmware pull requests).
-- `uv run pytest tests/e2e` runs the camera level on the build the camera reports (`--build NAME` names it when two build descriptions share its label; an unknown label stops the run). The `e2e` level never runs in CI.
+- `uv run pytest tests/e2e` runs the camera level on the build the camera reports (`--build NAME` names it when two build descriptions share its label; an unknown label stops the run). It leaves out the tests marked `slow`. The `e2e` level never runs in CI.
 - `--env fake|emulator|camera` overrides the environment fixture that the level picks. The defaults are `fake` for `component`, `emulator` for `integration` and `camera` for `e2e`.
-- `-m "not slow"` leaves out the long runs; `-m slow` selects them.
+- To run the `slow` tests of `tests/e2e`, add `-m slow` or name the test, as in `uv run pytest tests/e2e/test_webcam.py::test_soak`. Any `-m` you give replaces the default.
 - `--checks-json FILE` and `--junitxml` write each check's result and side effects.
 - `--restore-from build/test-reports/e2e/NAME.json` writes back the settings table from before that saved run, prints one line per setting, and stops.
 
 Each criterion of the camera scripts in `tools/release-test` (`cli/tests/scenarios.json`) is a pytest check, including the stress scripts `stress-1.src` and `stress-2.src`. In the emulator, run `uv run pytest tests/integration/test_emulator_scripts.py -n auto --dist loadgroup`. On the camera over the cable, `cli/tests/e2e/test_camera_scripts.py` runs them.
 
 The suite's helpers check the invariance and the wear budget of every run. A run file of a run over USB adds the assert helpers in `cli/src/epm2mod/runchecks.py`, which a test at any level imports. They check the seal, the heat, the snapshots and the stream or movie. Every helper recomputes its verdict from saved data and never reads the PASS lines that a run prints. For a run longer than 10 minutes, `tools/webcam-report/graph.py` draws the trend graph of temperature, battery and frame rate from the same samples. When a check fails, investigate the cause and never rerun automatically. A rerun adds wear and can hide an intermittent fault.
+
+At the end of a run, the suite prints the minutes that each camera script and each other test took. Beside them it prints the time declared in `MINUTES` (`cli/tests/envs.py`). The last line is the total of the fast tests. When that total is over the 45-minute budget, the suite prints a `WARNING` line and still writes the record.
+
+The minutes leave out two times: the owner's taps, and the time at the USB screen in `test_usb_update`. The second one holds the wait for the owner's answer and also the firmware write.
+
+When you add an e2e test, declare its measured time in `MINUTES`. `cli/tests/component/test_e2e_time.py` fails when a fast test has no declared time or when the declared times add up to more than the budget. In that case, shorten a test or mark the new one `slow`.
 
 Card script runs over the cable check `SHUT`, `SETS`, `CARD`, and `LOG` from snapshots taken before and after each script (`cli/tests/envs.py`, invariance). The camera snapshots hold temperature (raw, sensor level, state), battery, heap, shutter count, card free space, GUI state, and live view. A changed cable script needs a camera run to record its `Tested:` line.
 
@@ -209,7 +216,7 @@ The camera run checks that it read the screen copies back. The comparison with t
 
 Running the e2e suite on the camera with `--record NAME` (from `cli/`: `uv run pytest tests/e2e --build NAME --record NAME`) writes one sealed camera run record to `docs/camera-runs/YYYY-MM-DD-NAME.json`, which is committed. `--sha256 HEX` gives the sha256 of the flashed file, as the camera log names it. Without `--sha256`, the record takes the build's sha256 and its Disable IBIS sha256; a candidate build with no sha256 yet needs `--sha256`. A record is required for the runs before a release (the release test plan's e2e pass, stress, regression, and the soak) on the build to pin or release. Development runs write one only when `--record` is passed.
 
-The suite writes no record when the session was interrupted (Ctrl-C, exit status 2) or ended with a failure. It also writes none when the session left out an e2e test that the build's plan does not cover elsewhere. A test is left out when `-m`, `-k` or `--deselect` removes it, when it skips, or when the run names one file or one test. The plan (`docs/release-tests/BUILD.md`) covers such a test in its section `## Covered elsewhere`. Each row there names a test, the record or evidence that covers it, and its criteria. The record lists each test it left out with what covers it. A release run uses `-m "not slow"` to leave out the soak. The soak runs at pin time with `-m slow --record NAME-soak`, the name in its row. That record needs only its own tests to pass.
+The suite writes no record when the session was interrupted (Ctrl-C, exit status 2) or ended with a failure. It also writes none when the session left out an e2e test that the build's plan does not cover elsewhere. A `slow` test is left out unless you ask for it. Any test is left out when `-m`, `-k` or `--deselect` removes it, when it skips, or when the run names one file or one test. The plan (`docs/release-tests/BUILD.md`) covers such a test in its section `## Covered elsewhere`. Each row there names a test, the record or evidence that covers it, and its criteria. The record lists each test it left out with what covers it. A release run leaves out the soak, so the plan lists it there. The soak runs at pin time with `-m slow --record NAME-soak`, the name in its row. That record needs only its own tests to pass.
 
 The sealed record holds:
 

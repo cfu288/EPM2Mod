@@ -992,3 +992,4 @@ def test_time_at_the_usb_screen_is_not_live_view(tmp_path: Path, monkeypatch: py
     now[0] += 60
     snap = env.snapshot()
     assert (snap["live_view_min"], snap["usb_screen_min"]) == (2.0, 10.0)
+    assert env.owner_s() == 600  # the run's time budget leaves it out too

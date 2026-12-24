@@ -138,6 +138,10 @@ class Env:
         """The side effects this environment can read now: the camera's state, card and counters."""
         return {}
 
+    def owner_s(self) -> float:
+        """The seconds so far that waited for the owner, which no time budget counts; only a camera waits."""
+        return 0.0
+
     def mark(self, event: str) -> None:
         """A snapshot at an event (a photo, a step, a reconnect, a temperature state change), for the report."""
         self.marks.append({"t": time.time(), "event": event, **self.snapshot()})
@@ -513,6 +517,8 @@ class CameraEnv(Env):
         self.started = time.monotonic()
         #: the seconds the camera sat at its USB screen, out of live view (``at_usb_screen``): live view excludes them
         self.usb_screen_s = 0.0
+        #: the seconds the taps took, from the owner's steps to the camera's return
+        self.taps_s = 0.0
         self.connects = 1
         #: why the session stopped early (the taps failed), or "": the later checks skip with it
         self.halted = ""
@@ -603,6 +609,10 @@ class CameraEnv(Env):
             )
             assert made.returncode == 0, made.stdout + made.stderr
         return pack
+
+    def owner_s(self) -> float:
+        """The seconds of the taps and at the USB screen, where the lit-screen question waits."""
+        return self.taps_s + self.usb_screen_s
 
     @contextlib.contextmanager
     def at_usb_screen(self) -> Iterator[None]:
@@ -714,6 +724,8 @@ class CameraEnv(Env):
                     )
                     self._take_back(link, camprim.gui_state(link))
             raise
+        finally:
+            self.taps_s += clock() - start
         self._take_back(link, gui)
         return {
             "go": go,
@@ -1861,6 +1873,37 @@ PHOTO_CHECKS: dict[tuple[str, str], Any] = {
     ("regression-shipped", "ABK"): _abk,
     ("regression-shipped", "LSS"): _lss,
     ("regression-lss", "LSS"): _lss,
+}
+
+
+#: The time budget (min) of one e2e run without its ``slow`` tests; the time the owner takes is not counted.
+RUN_MINUTES = 45.0
+
+#: The time (min) each fast test of tests/e2e may take, by its unit (a camera script, else the test's name). Each is
+#: the most of camera runs 062 to 065 (2026-12-22 to 2026-12-24), rounded up. A new test declares its time here, and
+#: the sum stays within RUN_MINUTES (tests/component/test_e2e_time.py); a test that does not fit is marked ``slow``.
+MINUTES = {
+    "photo": 0.5,  # with the opening of the session
+    "setting_back": 0.1,
+    "unsaved": 0.1,
+    "release-1": 7.5,
+    "taps": 0.5,  # not measured apart: the owner's time is not counted
+    "release-2": 6.0,
+    "release-3": 3.5,
+    "regression-shipped": 5.5,
+    "regression-lss": 2.5,
+    "stress-1": 5.0,
+    "stress-2": 2.5,
+    "label": 0.1,
+    "flow": 0.1,
+    "tether": 2.5,
+    "photo_pause": 0.0,  # reads the file that tether saved
+    "photo_steps": 2.0,
+    "photo_steps_pause": 0.0,  # reads the file that photo_steps saved
+    "normal_movie": 1.0,
+    "crash_restore": 2.0,
+    "screen": 2.0,
+    "usb_update": 0.5,  # not measured apart: the write is in the USB screen time, which is not counted
 }
 
 

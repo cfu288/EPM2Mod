@@ -29,6 +29,14 @@ Then connect the camera and run from `cli/`:
 uv run pytest tests/e2e --build NAME --html ../build/test-reports/e2e.html
 ```
 
+This run leaves out the hour-long webcam soak and any other test marked `slow`. To run those tests on their own, add `-m slow`:
+
+```sh
+uv run pytest tests/e2e --build NAME -m slow
+```
+
+At the end of a run, the suite prints how many minutes each script took. It warns you when the run takes longer than its 45-minute budget, which does not count `slow` tests. For the details, see [Camera runs](../../docs/dev/testing.md#camera-runs).
+
 The suite saves the raw record for each run in `build/test-reports/e2e/` and calculates every verdict from it. What each run is allowed to change is listed in `cli/tests/e2e/expected.json`.
 
 For background notes, see `experiments/2026-12-09-release-test/NOTES.md`.
