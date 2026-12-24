@@ -869,6 +869,35 @@ class Stream(unittest.TestCase):
         )
         self.assertIn("resume", calls)
 
+    def test_ctrl_c_ends_the_session_before_it_stops(self) -> None:
+        """Ctrl-C in a caller with no stop handler (the e2e soak, run 065) ends the session with finish, so the camera
+        stops recording and its settings come back, then the interrupt goes on to the caller."""
+        ram, calls = FakeRam(), list[str]()
+        clock = Clock(ram)
+
+        def wait(s: float) -> None:
+            clock.wait(s)
+            if clock() >= 3.0:
+                raise KeyboardInterrupt
+
+        report = W.Report()
+        with self.assertRaises(KeyboardInterrupt):
+            W.run(
+                lambda: FakeRecorder(ram, clock, calls),
+                StubDecoder(),
+                W.Latest(),
+                report,
+                threading.Event(),
+                seconds=6.0,
+                say=lambda _: None,
+                clock=clock,
+                wait=wait,
+            )
+        self.assertEqual(calls[-2:], ["finish", "close"])
+        self.assertFalse(ram.recording)
+        self.assertEqual(report.ended, "interrupted")
+        self.assertTrue(any("settings written back" in text for _, text in report.lines))
+
     def test_an_error_in_the_session_still_restores(self) -> None:
         """The recording does not start again after the camera ended it (the 4 h run, 2026-12-13): the session ends
         with finish, so the camera's settings come back, before the run waits for the camera.

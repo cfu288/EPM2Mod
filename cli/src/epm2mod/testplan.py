@@ -15,6 +15,8 @@ evidence (a camera-log link) when the script cannot check it. Its Success cell s
 and a final release whose result is missing, not all PASS, or for other firmware (``problems``). A section
 ``## Known issues`` lists the criteria that the owner accepted as failing (``known_issues``): their FAIL does not
 refuse the release, but the run must still give them a PASS or FAIL line.
+A section ``## Covered elsewhere`` lists the e2e tests that the release run leaves out (the soak, at pin time), each
+with the record that covers it (``covered_elsewhere``); the suite's ``--record`` refuses any other left-out test.
 """
 
 from __future__ import annotations
@@ -66,6 +68,21 @@ _INVARIANT = re.compile(r"^\|\s*([A-Z][A-Z0-9]*)\s*\|", re.M)
 KNOWN = "## Known issues"
 _KNOWN_ROW = re.compile(r"^\|\s*([A-Z][A-Z0-9]*)\s*\|([^|]*)\|([^|]*)\|\s*$", re.M)
 _DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+#: The e2e tests that the release run leaves out (``-m "not slow"``, ``--deselect``), each with the evidence that
+#: covers it instead: the name of its own sealed record (the pin-time soak), or a camera-log link:
+#:     ## Covered elsewhere
+#:     | Test | Record | Criteria |
+#:     | test_soak | webcam-15-soak | W2 W3 W4 W5 W7 W8 W9 W14 RULE FL1 FL2 FL3 FL4 FL5 FL6 |
+COVERED = "## Covered elsewhere"
+_COVERED_ROW = re.compile(r"^\|\s*(test_\w+)\s*\|([^|]*)\|([^|]*)\|\s*$", re.M)
+
+
+def covered_elsewhere(text: str) -> dict[str, str]:
+    """Return {test function: the record or evidence that covers it} of the plan's section Covered elsewhere."""
+    if COVERED not in text:
+        return {}
+    section = text.split(RESULT, 1)[0].split(COVERED, 1)[1].split("\n## ", 1)[0]
+    return {m.group(1): m.group(2).strip() for m in _COVERED_ROW.finditer(section)}
 
 
 def verdict_lines(checks: list[tuple[str, bool, str]]) -> list[str]:

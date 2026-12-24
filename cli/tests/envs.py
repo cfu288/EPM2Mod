@@ -22,7 +22,7 @@ from typing import Any
 
 import pytest
 
-from epm2mod import camcard, camprim, camrecipes
+from epm2mod import camcard, camprim, camrecipes, camshell
 from epm2mod.errors import UnavailableError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -1068,7 +1068,13 @@ class CameraEnv(Env):
 
     def close(self) -> None:
         """Write back the session's start table (``restore.txt`` in REPORTS lists what was done), end our session and
-        the link, and give the camera back in the USB mode it was found in."""
+        the link, and give the camera back in the USB mode it was found in. A Ctrl-C during it waits until it ends:
+        run 065 got two, seconds apart."""
+        with camshell.deferred_signals():
+            self._close()
+
+    def _close(self) -> None:
+        """``close``, with the signals as they come."""
         if self.flight is not None:
             self.flight.stop()
         if self.link is None:

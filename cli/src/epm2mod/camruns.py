@@ -15,6 +15,8 @@ A record (``SCHEMA``) holds:
   ``after``, ``changed``, and ``samples`` with only the keys of ``SAMPLE_KEYS``);
 - ``before`` and ``after``: the first and the last snapshot of the session; ``wear``: ``used`` (``used`` of them)
   and ``budget``, each a value for each of ``COUNTERS``;
+- ``left_out``: each e2e test the run left out (deselected, skipped), with the record or evidence that covers it
+  (``session_problems``);
 - ``sha256``: the seal (``runchecks.digest``), so an edited record fails.
 
 The checks recompute every verdict from the measures and the wear from the snapshots; the stored verdicts are only
@@ -72,8 +74,10 @@ def make(
     shas: list[str],
     results: list[Run],
     budget: dict[str, float],
+    left_out: dict[str, str] | None = None,
 ) -> Run:
-    """The sealed record of a session's check results (the test suite's), with the wear ``budget`` it declared."""
+    """The sealed record of a session's check results (the test suite's), with the wear ``budget`` it declared and
+    the tests it ``left_out``, each with what covers it."""
     checks, snaps = [], []
     for r in results:
         side = r.get("side_effects") or {}
@@ -116,8 +120,40 @@ def make(
         "before": before,
         "after": after,
         "wear": {"used": used(before, after), "budget": budget},
+        **({"left_out": left_out} if left_out else {}),
     }
     return seal(doc)
+
+
+def test_of(nodeid: str) -> str:
+    """The test function of a pytest node id: ``tests/e2e/test_webcam.py::test_soak`` gives ``test_soak``."""
+    return nodeid.rsplit("::", 1)[-1].split("[", 1)[0]
+
+
+def session_problems(
+    name: str, ran: dict[str, str], left_out: dict[str, str], covered: dict[str, str]
+) -> list[str]:
+    """Why the session ``name`` may not give a record; empty if it may.
+
+    ``ran``: {node id: passed, failed, skipped or xfailed} of each test that ran. ``left_out``: {node id or test
+    module: why} of each test the session collected and did not run (deselected, ``-m "not slow"``) or did not collect.
+    ``covered``: the plan's section Covered elsewhere ({test: record or evidence}). A session whose ``name`` is a
+    record there is that separate record: its own tests must have run, the rest may be left out. Any other session
+    may leave out only the tests that section names; a skipped test counts as left out.
+    """
+    own = sorted(t for t, by in covered.items() if by == name)
+    if own:
+        done = {test_of(n) for n, o in ran.items() if o in ("passed", "xfailed")}
+        return [
+            f"{t} did not run, and this record covers it" for t in own if t not in done
+        ]
+    gone = dict(left_out)
+    gone.update({n: "skipped" for n, o in ran.items() if o == "skipped"})
+    return [
+        f"{n} was {why}, and the plan's section Covered elsewhere does not name it"
+        for n, why in sorted(gone.items())
+        if test_of(n) not in covered
+    ]
 
 
 def problems(doc: Run) -> list[str]:

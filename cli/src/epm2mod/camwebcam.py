@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .camlink import PEEK_MAX, StartError, Transport
+from .camshell import deferred_signals
 from .cammovie import (
     BATTERY_MIN,
     VIDEO_CAPACITY,
@@ -1371,6 +1372,7 @@ def run(
 
     Raises:
         StartError: The first start failed: one sentence with the cause and the fix.
+        KeyboardInterrupt: Ctrl-C, after the session ended (``finish``).
 
     Example:
         >>> run(lambda: cammovie.open_recorder(allow), Decoder(1920), Latest(), Report(), threading.Event())
@@ -1475,6 +1477,21 @@ def run(
                 report.free_after = recorder.free_bytes()
                 report.ended = "stopped"
                 line(f"end: recording stopped, {report.skipped} movie writes skipped")
+            except KeyboardInterrupt:
+                # Ctrl-C in a caller with no stop handler (the e2e soak, camera run 065, 2026-12-24): the camera went on
+                # recording and setting 564 read 1 after it. End the session first, a second Ctrl-C held, then stop.
+                report.ended = "interrupted"
+                try:
+                    with deferred_signals():
+                        recorder.finish()
+                    line(
+                        "end: Ctrl-C; the session ended, the camera's settings written back"
+                    )
+                except (
+                    Exception
+                ) as late:  # the camera has gone: the journal restores at the next start
+                    line(f"end: Ctrl-C; settings not written back now ({late})")
+                raise
             except UnavailableError as error:
                 # an error ended the session: end it and write the user's settings back while the camera still
                 # answers (the 2026-12-13 4 h run ended on an error with nothing restored); when it does not, the

@@ -209,6 +209,8 @@ The camera run checks that it read the screen copies back. The comparison with t
 
 Running the e2e suite on the camera with `--record NAME` (from `cli/`: `uv run pytest tests/e2e --build NAME --record NAME`) writes one sealed camera run record to `docs/camera-runs/YYYY-MM-DD-NAME.json`, which is committed. `--sha256 HEX` gives the sha256 of the flashed file, as the camera log names it. Without `--sha256`, the record takes the build's sha256 and its Disable IBIS sha256; a candidate build with no sha256 yet needs `--sha256`. A record is required for the runs before a release (the release test plan's e2e pass, stress, regression, and the soak) on the build to pin or release. Development runs write one only when `--record` is passed.
 
+The suite writes no record when the session was interrupted (Ctrl-C, exit status 2) or ended with a failure. It also writes none when the session left out an e2e test that the build's plan does not cover elsewhere. A test is left out when `-m`, `-k` or `--deselect` removes it, when it skips, or when the run names one file or one test. The plan (`docs/release-tests/BUILD.md`) covers such a test in its section `## Covered elsewhere`. Each row there names a test, the record or evidence that covers it, and its criteria. The record lists each test it left out with what covers it. A release run uses `-m "not slow"` to leave out the soak. The soak runs at pin time with `-m slow --record NAME-soak`, the name in its row. That record needs only its own tests to pass.
+
 The sealed record holds:
 
 - the build name, label, and sha256;

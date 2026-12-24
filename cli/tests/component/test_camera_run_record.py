@@ -53,6 +53,46 @@ class Writer(unittest.TestCase):
         self.assertIn("failed: RAW", str(refused.exception))
         self.assertFalse((self.root / "docs" / "camera-runs").exists())
 
+    def test_an_interrupted_session_writes_no_record(self) -> None:
+        """Camera run 065: Ctrl-C during the soak (exit status 2) after 92 passed checks still wrote a record."""
+        self.build(sha256=SHA)
+        with self.assertRaises(ValueError) as refused:
+            write_record("pin", "x", "", [camera_check()], self.root, exitstatus=2)
+        self.assertIn("exit status 2 (interrupted)", str(refused.exception))
+        self.assertFalse((self.root / "docs" / "camera-runs").exists())
+
+    def plan(self, rows: str) -> None:
+        folder = self.root / "docs" / "release-tests"
+        folder.mkdir(parents=True)
+        (folder / "x.md").write_text(f"# Plan\n\n## Covered elsewhere\n\n| Test | Record | Criteria |\n|---|---|---|\n{rows}")
+
+    def test_a_left_out_test_needs_the_plan_to_cover_it(self) -> None:
+        """A test that -m "not slow" or --deselect left out refuses the record, unless the plan's section Covered
+        elsewhere names it; the record then lists it with what covers it."""
+        self.build(sha256=SHA)
+        left = {"tests/e2e/test_webcam.py::test_soak": "deselected"}
+        ran = {"tests/e2e/test_cable.py::test_photo": "passed", "tests/e2e/test_webcam.py::test_screen": "skipped"}
+        with self.assertRaises(ValueError) as refused:
+            write_record("pin", "x", "", [camera_check()], self.root, ran=ran, left_out=left)
+        self.assertIn("test_soak was deselected", str(refused.exception))
+        self.assertIn("test_screen was skipped", str(refused.exception))
+        self.plan("| test_soak | x-soak | W2 RULE |\n| test_screen | [camera log](../camera-log/a.md) | LCD1 |\n")
+        doc = json.loads(write_record("pin", "x", "", [camera_check()], self.root, ran=ran, left_out=left).read_text())
+        self.assertEqual(doc["left_out"], {"tests/e2e/test_webcam.py::test_soak": "x-soak"})
+        self.assertEqual(camruns.problems(doc), [])
+
+    def test_the_separate_record_needs_its_own_tests(self) -> None:
+        """The pin-time soak's own record (its name in Covered elsewhere) needs the soak to have passed; the rest of
+        the suite may be left out."""
+        self.build(sha256=SHA)
+        self.plan("| test_soak | x-soak | W2 RULE |\n")
+        left = {"tests/e2e/test_cable.py::test_photo": "deselected"}
+        with self.assertRaises(ValueError) as refused:
+            write_record("x-soak", "x", "", [camera_check()], self.root, ran={}, left_out=left)
+        self.assertIn("test_soak did not run", str(refused.exception))
+        ran = {"tests/e2e/test_webcam.py::test_soak": "passed"}
+        self.assertTrue(write_record("x-soak", "x", "", [camera_check()], self.root, ran=ran, left_out=left).is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

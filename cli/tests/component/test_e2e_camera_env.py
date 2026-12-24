@@ -129,6 +129,28 @@ def test_the_session_end_writes_back_its_start_table(tmp_path: Path, monkeypatch
     )
 
 
+def test_a_second_ctrl_c_waits_for_the_restore(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run 065 got two Ctrl-Cs seconds apart: one during close() waits until the table is back and the session ended,
+    then stops the run."""
+    camera = camera_with(s78=(1, 1))
+    link = camera.link()
+    monkeypatch.setattr(envs, "REPORTS", tmp_path)
+    env = envs.CameraEnv("myset-panel-14", link=link)
+    camera.settings[78] = [0, 0]
+    restore = env.restore
+
+    def interrupted(table: dict[int, str]) -> list[str]:
+        signal.raise_signal(signal.SIGINT)  # the second Ctrl-C, as the restore starts
+        return restore(table)
+
+    monkeypatch.setattr(env, "restore", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        env.close()
+    assert camera.settings[78] == [1, 1]
+    assert (tmp_path / "restore.txt").is_file()
+    assert ("live", 0x200) in link.log  # the session ended after the restore
+
+
 def test_each_check_writes_back_what_it_changed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The env fixture's restore after a check: the table read before it comes back."""
     camera = camera_with(s25=(0, 0))

@@ -40,6 +40,9 @@ SAMPLE_S = 60.0
 HEAVY_S = 30.0
 RESULTS = pytest.StashKey[list[dict[str, Any]]]()
 MAIN = pytest.StashKey[pytest.TestReport]()
+#: {node id: passed, failed, skipped or xfailed} of each test that ran; {node id or module: why} of each left out.
+RAN = pytest.StashKey[dict[str, str]]()
+LEFT_OUT = pytest.StashKey[dict[str, str]]()
 #: The build under test, as the session's environment resolved it.
 BUILD = pytest.StashKey[str]()
 
@@ -82,6 +85,29 @@ def pytest_configure(config: pytest.Config) -> None:
     global _CONFIG
     _CONFIG = config
     config.stash[RESULTS] = []
+    config.stash[RAN] = {}
+    config.stash[LEFT_OUT] = {}
+
+
+def pytest_deselected(items: list[pytest.Item]) -> None:
+    """Keep each test that ``-m``, ``-k`` or ``--deselect`` left out, for the record (``camruns.session_problems``)."""
+    if _CONFIG is not None:
+        _CONFIG.stash[LEFT_OUT].update({i.nodeid: "deselected" for i in items})
+
+
+def pytest_collection_finish(session: pytest.Session) -> None:
+    """Keep each e2e test module the session did not collect (a run of one file), and each node it named."""
+    seen = {Path(str(i.fspath)).name for i in session.items} | {
+        Path(n.split("::", 1)[0]).name for n in session.config.stash[LEFT_OUT]
+    }
+    left = session.config.stash[LEFT_OUT]
+    if any(Path(str(i.fspath)).parent.name == "e2e" for i in session.items):
+        for module in sorted((HERE / "e2e").glob("test_*.py")):
+            if module.name not in seen:
+                left[f"tests/e2e/{module.name}"] = "not collected"
+    for arg in session.config.args:
+        if "::" in arg:
+            left[f"{arg} (named)"] = "run alone"
 
 
 #: A test module that uses the boot lab's shared files (the build's emulator image and states in build/emu).
@@ -263,13 +289,19 @@ def pytest_runtest_makereport(
 
 
 def pytest_runtest_logreport(report: pytest.TestReport) -> None:
-    """Keep each check's result, in the process that writes the report."""
+    """Keep each check's result and each test's outcome, in the process that writes the report."""
+    if _CONFIG is not None and (report.when == "call" or not report.passed):
+        outcome = "xfailed" if hasattr(report, "wasxfail") else report.outcome
+        if _CONFIG.stash[RAN].get(report.nodeid) in (None, "passed", "xfailed"):
+            _CONFIG.stash[RAN][report.nodeid] = outcome
     for key, value in report.user_properties:
         if key == "check" and _CONFIG is not None:
             _CONFIG.stash[RESULTS].append(json.loads(str(value)))
 
 
-def pytest_terminal_summary(terminalreporter: Any, config: pytest.Config) -> None:
+def pytest_terminal_summary(
+    terminalreporter: Any, exitstatus: int, config: pytest.Config
+) -> None:
     """One line per check, then the JSON file when asked."""
     results = config.stash[RESULTS]
     if not results:
@@ -287,6 +319,9 @@ def pytest_terminal_summary(terminalreporter: Any, config: pytest.Config) -> Non
                 config.stash.get(BUILD, "") or config.getoption("build") or _pinned(),
                 config.getoption("sha256"),
                 results,
+                exitstatus=int(exitstatus),
+                ran=config.stash[RAN],
+                left_out=config.stash[LEFT_OUT],
             )
             terminalreporter.line(f"record: {path}")
         except ValueError as error:
@@ -303,18 +338,36 @@ def write_record(
     sha256: str,
     results: list[dict[str, Any]],
     root: Path = HERE.parents[1],
+    exitstatus: int = 0,
+    ran: dict[str, str] | None = None,
+    left_out: dict[str, str] | None = None,
 ) -> Path:
     """Write the sealed record of the session's checks (epm2mod.camruns) into ``root`` and return its path.
 
+    ``exitstatus`` is pytest's (2: interrupted); ``ran`` and ``left_out`` are the session's tests
+    (``camruns.session_problems``), judged against the section Covered elsewhere of the build's release test plan
+    (docs/release-tests/BUILD.md).
+
     Raises:
-        ValueError: the record has a problem (``camruns.problems``), such as a failed check; nothing is written.
+        ValueError: the record has a problem (``camruns.problems``), such as a failed check, or the session was
+            interrupted or left out a test that the plan does not cover elsewhere; nothing is written.
     """
     import datetime
 
     from envs import BUDGETS, Budget
 
-    from epm2mod import camruns
+    from epm2mod import camruns, testplan
 
+    if exitstatus:
+        raise ValueError(
+            f"the session ended with exit status {exitstatus}"
+            + (" (interrupted)" if exitstatus == pytest.ExitCode.INTERRUPTED else "")
+        )
+    plan = root / "docs" / "release-tests" / f"{build}.md"
+    covered = testplan.covered_elsewhere(plan.read_text()) if plan.is_file() else {}
+    left = left_out or {}
+    if why := camruns.session_problems(name, ran or {}, left, covered):
+        raise ValueError("; ".join(why))
     description = json.loads((root / "data" / "builds" / f"{build}.json").read_text())
     shas = (
         [sha256]
@@ -342,6 +395,7 @@ def write_record(
         [s for s in shas if s],
         results,
         budget,
+        {n: covered[camruns.test_of(n)] for n in left if camruns.test_of(n) in covered},
     )
     if why := camruns.problems(doc):
         raise ValueError("; ".join(why))
