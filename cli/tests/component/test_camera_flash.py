@@ -19,7 +19,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fakecam import ALLOW, FakeCamera  # noqa: E402
-from support import make_container  # noqa: E402
+from support import firmware_code, make_container  # noqa: E402
 
 from epm2mod import camflash, camlink, camprim, camrecipes, cards, cardio, camshell, flashlock  # noqa: E402
 from epm2mod.errors import CheckError, UnavailableError  # noqa: E402
@@ -319,6 +319,7 @@ def test_the_card_route_over_mtp_when_the_running_build_writes_card_files(tmp_pa
 
     bench = Bench(tmp_path, mtp_ops=False)
     bench.camera.memory[0xBEBB300A] = b"2027.02.26".decode().encode("utf-16-le")
+    bench.camera.memory.update(firmware_code(["data/specs/usb-card-write.json"]))
     writes = CardWrites(bench.camera)
     opened = bench.open_link
 

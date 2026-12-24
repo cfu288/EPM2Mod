@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from fakecam import FakeCamera
+from support import firmware_code
 
 import envs
 from epm2mod import cammovie, camprim
@@ -741,7 +742,7 @@ def test_a_run_takes_a_root_file_off_and_puts_it_back(tmp_path: Path, monkeypatc
     pack = bytes(range(256)) * 46 + b"tail"  # 11780 bytes: 24 sectors, the last one short
     camera = FakeCamera({"EPM2LOOK.BIN": pack, "P1010001.JPG": b"x"})
     camera.gui = 0x5100
-    camera.memory[cammovie.LABEL] = "2027.03.03".encode("utf-16-le")
+    camera.memory.update(firmware_code(["data/specs/usb-card-write-2.json"]))
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     (scripts / "stress-2.src").write_text('test stress-2\ncriteria A\nstep "s"\n  wait 0.1\n  expect state == 0x5100 [A]\n')

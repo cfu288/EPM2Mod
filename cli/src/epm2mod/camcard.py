@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from . import cammovie, camshell
+from . import camshell
 from .errors import UnavailableError
 
 #: The operation and its modes.
@@ -28,18 +28,12 @@ PATHS = re.compile(
 CLOSE_DATA = b"\0"
 #: The bytes sent per operation: the piece size the stock update upload uses (0x9119).
 PIECE = 0xF800
-#: The labels of the builds with 0x948B, by label. A test checks it against every build description.
-LABELS = {
-    "2027.02.26": "webcam-9",
-    "2027.02.27": "webcam-10",
-    "2027.02.28": "webcam-11",
-    "2027.03.01": "webcam-12",
-    "2027.03.02": "webcam-13",
-    "2027.03.03": "webcam-14",
-    "2027.03.04": "webcam-15",
-}
-#: The oldest of them: the label a camera needs at least, when it has none.
-NEEDED = min(LABELS)
+#: Where a build with card writes registers 0x948B: the first instruction of the stock MTP operation table's builder
+#: that ``gen/usb-card-write`` replaces with a call of its own code, and that code's first instruction, `mov 0x948B,d0`.
+#: A test checks both against every build description.
+HOOK, CALL, REGISTERS = 0x7F089987, 0xDD, bytes.fromhex("fccc8b940000")
+#: From an address of the firmware's code to its uncached view, which peek reads.
+UNCACHED = 0x40000000
 
 
 class CardWriteError(UnavailableError):
@@ -60,8 +54,26 @@ def camera_path(name: str) -> str:
 
 
 def can_write(peek: Callable[[int, int], bytes]) -> bool:
-    """Return True when the camera runs a build with 0x948B (by its label: an older build may stall the link)."""
-    return cammovie.firmware_label(peek) in LABELS
+    """Return True when the camera's firmware registers 0x948B.
+
+    The check reads the firmware's code. The label does not say it: a release carries its own date. Sending 0x948B to
+    find out may stall the link of a build without it, because the operation has a data phase.
+
+    Raises:
+        StartError: the firmware has no peek operation.
+        UnavailableError: the link failed.
+    """
+
+    def code(address: int, length: int) -> bytes:
+        """Read code at any address: peek takes only even ones."""
+        odd = address & 1
+        return peek(address - odd + UNCACHED, length + odd)[odd:]
+
+    call = code(HOOK, 5)
+    if call[0] != CALL:
+        return False
+    target = HOOK + int.from_bytes(call[1:], "little", signed=True)
+    return code(target, len(REGISTERS)) == REGISTERS
 
 
 def write_file(

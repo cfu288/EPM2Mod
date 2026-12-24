@@ -1455,8 +1455,7 @@ def _write_over_usb(ctx: Context, files: Sequence[tuple[str, bytes]]) -> None:
     with camconnect.connected(ctx.locator) as link:
         if not camcard.can_write(link.peek):
             raise UnavailableError(
-                f"the camera's firmware cannot write card files over USB: it needs EPM2Mod {camcard.NEEDED} or "
-                "later; write to the card in a card reader instead"
+                "the camera's firmware cannot write card files over USB: write to the card in a card reader instead"
             )
         for name, data in files:
             _progress(f"over USB: {name} ({len(data)} bytes)")

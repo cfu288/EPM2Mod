@@ -9,7 +9,9 @@ import unittest
 from epm2mod import camcard as C
 from epm2mod.errors import UnavailableError
 
-from support import ROOT
+from support import ROOT, firmware_code
+
+CARD_WRITES = firmware_code(["data/specs/usb-card-write-2.json"])
 
 #: cardw.s's allow-list, as the camera matches it: '#' a digit, '?' a character other than '\' and 0.
 ALLOW = [
@@ -63,6 +65,19 @@ class CardCamera:
         return C.OK, [len(self.buf)], b""
 
 
+def peek_of(code: dict[int, bytes]):  # noqa: ANN201
+    """A peek that reads ``code`` ({address: bytes}, ``firmware_code``) and 0 elsewhere."""
+
+    def peek(address: int, length: int) -> bytes:
+        assert address % 2 == 0  # the camera refuses an odd address
+        for start, data in code.items():
+            if start <= address and address + length <= start + len(data):
+                return data[address - start :][:length]
+        return bytes(length)
+
+    return peek
+
+
 class WriteFile(unittest.TestCase):
     def test_a_file_arrives_in_pieces(self) -> None:
         cam, data = CardCamera(), bytes(range(256)) * 1000
@@ -106,16 +121,20 @@ class WriteFile(unittest.TestCase):
         self.assertEqual(camera[:3], host)
         self.assertEqual(camera[3], r"C:\DCIM\###?????\LUTC9999.ORF")
 
-    def test_labels_match_the_builds(self) -> None:
-        """Every build with usb-card-write is in LABELS under its own label, and no other build is."""
-        builds = {}
+    def test_the_code_of_each_build_says_whether_it_writes_card_files(self) -> None:
+        """can_write is True for each build with a usb-card-write spec, and for no other build."""
+        found = {True: 0, False: 0}
         for path in sorted((ROOT / "data" / "builds").glob("*.json")):
-            doc = json.loads(path.read_text())
-            if any(
-                re.search(r"/usb-card-write(-\d+)?\.json$", s) for s in doc.get("specs", [])
-            ):
-                builds[doc["label"]] = path.stem
-        self.assertEqual(builds, C.LABELS)
+            specs = json.loads(path.read_text()).get("specs", [])
+            writes = any(re.search(r"/usb-card-write(-\d+)?\.json$", s) for s in specs)
+            with self.subTest(path.stem):
+                self.assertEqual(C.can_write(peek_of(firmware_code(specs))), writes)
+            found[writes] += 1
+        self.assertGreater(min(found.values()), 0)
+
+    def test_another_call_at_the_hook_is_not_card_writes(self) -> None:
+        code = {start: data.replace(C.REGISTERS, bytes(6)) for start, data in CARD_WRITES.items()}
+        self.assertFalse(C.can_write(peek_of(code)))
 
 
 if __name__ == "__main__":
@@ -123,9 +142,9 @@ if __name__ == "__main__":
 
 
 class InstallOverUsb(unittest.TestCase):
-    """``install --camera`` and ``script stage --camera`` write their files through the camera, on webcam-9 only."""
+    """``install --camera`` and ``script stage --camera`` write their files through the camera, only on a build with 0x948B."""
 
-    def run_with(self, label: str) -> CardCamera:
+    def run_with(self, label: str, code: dict[int, bytes]) -> CardCamera:
         import contextlib
         import threading
         from types import SimpleNamespace
@@ -134,19 +153,18 @@ class InstallOverUsb(unittest.TestCase):
         from epm2mod import cammovie, camconnect, cli
 
         cam = CardCamera()
-        text = label.encode("utf-16-le")
+        memory = {cammovie.LABEL: label.encode("utf-16-le"), **code}
         link = SimpleNamespace(
-            wrap=cam, lock=threading.Lock(), peek=lambda a, n: text if a == cammovie.LABEL else bytes(n)
+            wrap=cam, lock=threading.Lock(), peek=peek_of(memory)
         )
         with mock.patch.object(camconnect, "connected", lambda data: contextlib.nullcontext(link)):
             cli._write_over_usb(SimpleNamespace(locator=None), [("DCOLYMP/E1019999.BIN", b"F" * 70000)])
         return cam
 
-    def test_webcam_9_takes_the_firmware_file(self) -> None:
-        cam = self.run_with("2027.02.26")
+    def test_a_release_with_its_own_date_takes_the_firmware_file(self) -> None:
+        cam = self.run_with("2026.12.24", CARD_WRITES)
         self.assertEqual(cam.card[r"C:\DCOLYMP\E1019999.BIN"], b"F" * 70000)
 
     def test_an_older_build_gets_nothing(self) -> None:
-
-        with self.assertRaisesRegex(UnavailableError, "2027.02.26 or later"):
-            self.run_with("2027.02.25")
+        with self.assertRaisesRegex(UnavailableError, "cannot write card files over USB"):
+            self.run_with("2027.02.25", {})

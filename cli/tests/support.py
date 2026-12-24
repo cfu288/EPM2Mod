@@ -157,6 +157,18 @@ def camera_check(
     }
 
 
+def firmware_code(specs: list[str]) -> dict[int, bytes]:
+    """Return what ``specs`` (repository paths) write into block 0, as peek reads it: {even uncached address: bytes}."""
+    code = {}
+    for spec in specs:
+        for op in json.loads((ROOT / spec).read_text())["ops"]:
+            if op["type"] == "bytes" and op["block"] == 0:
+                # block 0 runs at 0x7E421020; peek reads its uncached view, 0x40000000 higher
+                at, data = 0xBE421020 + int(op["offset"], 0), bytes.fromhex(op["new"])
+                code[at & ~1] = bytes(at & 1) + data
+    return code
+
+
 def write_camera_run(folder: Path, build: str, sha256: str, name: str = "pin") -> Path:
     """Write into ``folder`` (the camera runs folder) a passing record of a camera run of ``build``; return it."""
     from epm2mod import camruns
