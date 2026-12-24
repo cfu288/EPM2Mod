@@ -1092,8 +1092,12 @@ def record_test(
             no_stabilizer=dataclasses.replace(tested.no_stabilizer, sha256=variant),
         )
     if not keep_pinned:  # a pin needs the sealed record of the build's camera run
+        shas = [sha256]
+        if tested.no_stabilizer is not None and tested.no_stabilizer.sha256:
+            # the run may be on either file: the test camera runs only the Disable IBIS variant
+            shas.append(tested.no_stabilizer.sha256)
         missing = camruns.release_problems(
-            paths.location("camera_runs"), tested.name, [sha256]
+            paths.location("camera_runs"), tested.name, shas
         )
         if missing:
             raise BuildError(f"{tested.name}: " + "; ".join(missing))

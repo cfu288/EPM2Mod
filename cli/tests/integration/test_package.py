@@ -1388,8 +1388,15 @@ class RecordTestTests(RepoCase):
             self.repo.candidate,
             no_stabilizer=builds.Variant(("data/specs/b.json",)),
         )
-        tested = self.record(candidate, self.repo.sha256, "2026-11-10")
         image, digest = pipeline.no_stabilizer_image(self.repo.paths, candidate)
+        # the camera run was on the variant: the test camera cannot run the standard image
+        runs = self.repo.paths.location("camera_runs")
+        for record in runs.glob("*.json"):
+            record.unlink()
+        with self.assertRaisesRegex(BuildError, "no record in"):
+            self.record(candidate, self.repo.sha256, "2026-11-10")
+        write_camera_run(runs, "new", digest)
+        tested = self.record(candidate, self.repo.sha256, "2026-11-10")
         assert tested.no_stabilizer is not None
         self.assertEqual(tested.no_stabilizer.sha256, digest)
         self.assertEqual(tested.with_no_stabilizer().sha256, sha256_bytes(image))
