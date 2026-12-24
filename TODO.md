@@ -25,6 +25,11 @@ Open work. When an item is done, move its result to the camera log or the README
 
 ## Myset
 
+- **Cycle through the saved Mysets with Fn (issue 99), after the webcam release.** Branch `feat/myset-cycle` adds Myset
+  Cycle to Fn Function. It is based on myset-panel-14 and has not run on the camera. Rebase it on the released webcam
+  build. Move its 499 B block from 0x7E79978F, which `usb-tools-12` now uses. Merge its text-table patch with
+  `card-looks-11` and regenerate its log dictionary. Then rerun the emulator checks and update camera task 009. Add a
+  check of Fn while a movie records.
 - **Save the interval shooting settings in a Myset.** A Myset now stores Preset MF distance, Lowest S/S Setting, the
   three Spot Metering rows and Peaking (`docs/guide/mysets.md`). The interval shooting settings are not checked. To check
   them, set them and save a Myset. Then change them and load the Myset.
