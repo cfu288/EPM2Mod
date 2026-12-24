@@ -511,6 +511,8 @@ class CameraEnv(Env):
             )
         self.setup_read = local_setup()
         self.started = time.monotonic()
+        #: the seconds the camera sat at its USB screen, out of live view (``at_usb_screen``): live view excludes them
+        self.usb_screen_s = 0.0
         self.connects = 1
         #: why the session stopped early (the taps failed), or "": the later checks skip with it
         self.halted = ""
@@ -601,6 +603,17 @@ class CameraEnv(Env):
             )
             assert made.returncode == 0, made.stdout + made.stderr
         return pack
+
+    @contextlib.contextmanager
+    def at_usb_screen(self) -> Iterator[None]:
+        """Count the block's time as USB screen time, not live view: the caller has read a PC screen
+        (``camrecipes.PC_SCREENS``) before it. The flash's lit-screen question waited 10.8 h there (release run 064).
+        """
+        start = time.monotonic()
+        try:
+            yield
+        finally:
+            self.usb_screen_s += time.monotonic() - start
 
     @contextlib.contextmanager
     def released(self) -> Iterator[None]:
@@ -756,7 +769,10 @@ class CameraEnv(Env):
             "flashes": int(counters["STROBE"], 16) if "STROBE" in counters else None,
             "free": camprim.free_bytes(self.link),
             "card_files": len(camprim.object_handles(self.link)),
-            "live_view_min": round((time.monotonic() - self.started) / 60, 2),
+            "live_view_min": round(
+                (time.monotonic() - self.started - self.usb_screen_s) / 60, 2
+            ),
+            "usb_screen_min": round(self.usb_screen_s / 60, 2),
             "usb_connects": self.connects,
             "usb_switches": self.switches,
             "setup": self.setup_read,

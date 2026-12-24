@@ -953,3 +953,19 @@ def test_an_unset_clock_stops_the_session_before_any_script() -> None:
 def test_photo_has_a_shutter_budget() -> None:
     """Release run 056: PHOTO's shot was outside the session's budget (used 7, budget 6)."""
     assert envs.BUDGETS["photo"].shutter == 1
+
+
+def test_time_at_the_usb_screen_is_not_live_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Release run 064: the flash's lit-screen question waited 10.8 h with the camera at its USB screen, and the
+    session clock counted it as 648 live-view minutes. The block's time is kept apart, in the snapshot as such."""
+    env = _env(FakeCamera(), tmp_path, monkeypatch)
+    now = [60.0]
+    monkeypatch.setattr(envs.time, "monotonic", lambda: now[0])
+    env.started = 0.0
+    assert env.snapshot()["live_view_min"] == 1.0
+
+    with env.at_usb_screen():
+        now[0] += 600
+    now[0] += 60
+    snap = env.snapshot()
+    assert (snap["live_view_min"], snap["usb_screen_min"]) == (2.0, 10.0)

@@ -812,8 +812,9 @@ def test_usb_update(env: Env, measure: Measure) -> None:
     with camrecipes.settings_for(env.cam, {camrecipes.DEBUG_LOG: 1}):  # type: ignore[arg-type]
         with env.released():  # type: ignore[attr-defined]
             screen = to_usb_screen(env, print)
-            with open(image or os.devnull, "rb") as stdin:
-                # the lit-screen question and the owner's presses can each wait hours: a day bounds the whole flash
+            # the lit-screen question and the owner's presses can each wait hours: a day bounds the whole flash, and
+            # the camera waits at its USB screen, so the time is not live view
+            with open(image or os.devnull, "rb") as stdin, env.at_usb_screen():  # type: ignore[attr-defined]
                 done = run_shown(cli, stdin, 2 * camflash.BACK_WAIT)
             link = macptp.open_mtp(env.allow)  # type: ignore[attr-defined]
             label = cammovie.firmware_label(lambda a, n: camprim.peek(link, a, n))
