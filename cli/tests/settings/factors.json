@@ -1,0 +1,28 @@
+{
+ "about": "What a feature can depend on, and the values a test gives it. A level maps setting ids to values, or sets what is not a setting: dial (the shooting mode, by name), clock (false: never set), card (false: none). The first level is the stock default.",
+ "apart": [
+  {"pair": {"Time Lapse Settings": "On", "shooting mode": ["iAUTO", "ART", "SCN", "movie"]}, "why": "No camera is in this state: each of these modes ends interval shooting (V)."},
+  {"pair": {"Time Lapse Settings": "On", "clock": ["unset"]}, "why": "The known fault lost_clock of interval shooting: the camera does not start properly."}
+ ],
+ "factors": {
+  "shooting mode": {"P": {"dial": "P"}, "A": {"dial": "A"}, "S": {"dial": "S"}, "M": {"dial": "M"}, "iAUTO": {"dial": "iAUTO"}, "ART": {"dial": "ART"}, "SCN": {"dial": "SCN"}, "movie": {"dial": "movie"}},
+  "focus mode": {"S-AF": {"25": 0, "291": 0, "672": 0, "676": 0, "677": 0}, "MF": {"25": 1, "291": 1, "672": 0, "676": 0, "677": 0}, "C-AF": {"25": 2, "291": 2, "672": 0, "676": 0, "677": 0}, "S-AF+MF": {"25": 0, "291": 0, "672": 1, "676": 0, "677": 0}, "C-AF+TR": {"25": 2, "291": 2, "672": 0, "676": 1, "677": 1}},
+  "Fn Function": {"Direct": {"47": 15132}, "Myset1": {"47": 2263}, "Preset MF": {"47": 621}, "MF": {"47": 88}, "Off": {"47": 2000}},
+  "movie button": {"REC": {"48": 44}, "Magnify": {"48": 2267}, "Myset1": {"48": 2263}, "MF": {"48": 88}, "Off": {"48": 2000}},
+  "Mysets for iAUTO": {"Off": {"442": 0}, "On": {"442": 1}},
+  "menu language": {"English": {"1009": 1}, "Japanese": {"1009": 0}, "German": {"1009": 4}},
+  "menu help box": {"On": {"433": 1}, "Off": {"433": 0}},
+  "clock": {"set": {}, "unset": {"clock": false}},
+  "card": {"in": {}, "none": {"card": false}},
+  "touch screen": {"On": {"427": 1}, "Off": {"427": 0}},
+  "Backlit LCD": {"Hold": {"161": 255}, "8 s": {"161": 8}},
+  "Picture Mode": {"Natural": {"111": 2, "363": 0}, "ART1": {"111": 100, "363": 1}, "Monotone": {"111": 5, "363": 0}},
+  "drive": {"Single": {"555": 0, "549": 0, "625": 0}, "Sequential H": {"555": 2, "549": 1, "625": 1}},
+  "ART BKT": {"Off": {"406": 0}, "On": {"406": 1}},
+  "Time Lapse Settings": {"Off": {"482": 0}, "On": {"482": 1}},
+  "Peaking": {"White": {"458": 3}, "Off": {"458": 1}, "Red": {"458": 2}},
+  "Preset MF distance": {"2m": {"451": 0}, "1m": {"451": 6}},
+  "MF Assist": {"Off": {"285": 0}, "On": {"285": 1}},
+  "Live View Boost": {"Off": {"36": 0}, "On": {"36": 1}}
+ }
+}

@@ -49,7 +49,8 @@ from fast checks on a computer to the one expensive step: running on the camera.
    build. See [Checks](conventions.md#checks).
 6. **Feature tests in the emulator.** Area-specific scenario and lab tests confirm the feature works before involving
    the camera: `scen_guard.py`, `filmcheck.py`, `artbkt-test` or the tests in `cli/tests/integration`. See
-   [release test files](../../tools/release-test/README.md).
+   [release test files](../../tools/release-test/README.md). Before you flash a build, also run its features from
+   [different start settings](#start-settings).
 7. **Camera log before the flash.** A person adds a log entry with the sha256 and the status
    **Candidate, not flashed.** so the record exists even if the flash fails. See
    [camera testing rule](conventions.md#camera-testing-rule).
@@ -63,6 +64,44 @@ from fast checks on a computer to the one expensive step: running on the camera.
     [Camera runs](#camera-runs)). Add `--no-pin` for a test build. See [build pin](commands-build.md#build-pin).
 
 The release test plan for a firmware change is handled during the release process. See [Release](#release).
+
+### Start settings
+
+A photographer's camera has other settings than the test camera, and a feature can fail because of one of them. The
+settings fan-out starts the emulator from many settings tables and checks that each shipped feature still does what its
+guide says. Each check finds menu rows by their text, so another menu language or a hidden row does not matter.
+
+To run all of it before a flash, run this command from `cli/` on a computer with many cores (about 5 minutes on 20):
+
+```sh
+uv run pytest tests/integration/test_settings_fanout.py -m "" -n 20 --build NAME
+```
+
+A failure names the feature, the start settings and the smallest set of settings that still fails. When many checks
+fail at once, set `FANOUT_SHRINK=0` to see their messages first. CI runs a quick part on the pinned build: every check
+from the second camera's settings.
+
+These files in `cli/tests` decide what runs:
+
+| File | Content |
+|---|---|
+| `settings/features.json` | What each feature depends on, what happens at each value, and its known faults |
+| `settings/factors.json` | The values of each of those settings that the tests use |
+| `settings/test-camera.json`, `settings/second-camera.json` | The settings tables of two real cameras |
+| `fanout.py` | The combinations: every pair of values that a feature depends on occurs at least once |
+| `feature_checks.py` | What each feature must do |
+
+When you add a feature or a setting that a hook reads, add it to `features.json` and write its check. The emulator
+cannot test everything. This table shows what covers the rest:
+
+| Not in the emulator | Covered by |
+|---|---|
+| Real photos, exposure and film colors | The camera scripts, from the test camera's settings only |
+| Real focusing and the lenses | The camera script for Preset MF; the checks here use a stand-in lens |
+| The peaking lines on the picture | The camera scripts `release-1` and `regression-shipped`; the checks here test only when the lines are asked for |
+| The frames of an interval sequence | Nothing at present; the checks here end at the wait for the shutter button |
+| Fingers on the touch screen | The taps of the camera suite (`-m person`); the checks here start after the touch panel |
+| Recording and streaming over USB | The webcam checks of the camera suite |
 
 ## Command-line tool
 

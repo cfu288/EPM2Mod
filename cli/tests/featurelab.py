@@ -1,0 +1,217 @@
+"""The boot lab for a feature check: start an image from any settings table, find menu rows by their text, press keys.
+
+with Lab(image, state=state) as lab:
+    lab.menu("Custom Menu", "Button/Dial", "Button Function", "Function", choose="Myset1")
+    lab.key("CUSTOM2")
+    assert lab.dial() == 53
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from types import TracebackType
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "emulator"))
+import emuenv  # type: ignore[import-not-found]  # noqa: E402
+
+#: GUI states (their high byte) with live view on: shooting, movie mode, the wait of interval shooting
+LIVE_VIEW = (0x51, 0x53, 0x5B)
+#: The mode screen's places (the first byte of data-model block 99).
+SETUP_PLACE = 10
+PLACES = {"ART": 2, "iAUTO": 3, "SCN": 4, "movie": 5, "P": 6, "A": 7, "S": 8, "M": 9}
+COLUMN = range(6, 10)  # P, A, S, M: one column
+#: The mode dial's state for each shooting mode.
+DIALS = {"P": 1, "A": 2, "S": 3, "M": 4, "movie": 10, "SCN": 42, "iAUTO": 49, "ART": 51}
+#: The states of a menu row.
+GRAY, NORMAL, SELECTED = 0, 1, 2
+#: page block -> (first row, row size, rows at most, offset of the state, of the text id, of the value's text id)
+ROWS = {
+    15: (4, 36, 8, 2, 4, 0),
+    36: (76, 38, 12, 6, 10, 12),
+    57: (76, 38, 12, 6, 12, 0),
+}
+PICKER = 38
+
+
+class LabStopped(Exception):
+    """The emulated camera faulted or refused a request."""
+
+
+class NoRow(Exception):
+    """A menu page has no such row, or the row is gray."""
+
+
+class Lab:
+    """One emulated camera, started and in live view. ``texts``: the English texts by id, which rows are named by."""
+
+    def __init__(
+        self,
+        image: Path,
+        texts: list[str] | None = None,
+        start_ms: int = 3500,
+        **boot: Any,
+    ) -> None:
+        """Start an image; ``boot`` is the lab server's boot request (state, card, rtc)."""
+        env = dict(os.environ, OM_EMU_MODEL="E101", OM_EMU_DIR=emuenv.require_om_emu())
+        self.process = subprocess.Popen(
+            emuenv.tool_command("lab-serve.mjs"),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+            env=env,
+        )
+        self.texts = texts or []
+        self.ask("boot", bin=str(image), **boot)
+        self.ask("run", ms=start_ms)
+
+    def __enter__(self) -> Lab:
+        return self
+
+    def __exit__(
+        self,
+        kind: type[BaseException] | None,
+        error: BaseException | None,
+        trace: TracebackType | None,
+    ) -> None:
+        self.process.kill()
+        self.process.communicate()
+
+    def ask(self, op: str, **args: Any) -> Any:
+        """Send one request of emulator/boot/lab-serve.mjs and return its answer."""
+        assert self.process.stdin and self.process.stdout
+        self.process.stdin.write(json.dumps({"op": op, **args}) + "\n")
+        self.process.stdin.flush()
+        line = self.process.stdout.readline()
+        if not line:
+            raise LabStopped(f"{op}: the emulator ended")
+        answer = json.loads(line)
+        if "error" in answer:
+            raise LabStopped(f"{op}: {answer['error']}")
+        return answer["ok"]
+
+    def key(self, names: str, after: int = 400) -> None:
+        """Press and release each key of the space-separated ``names``."""
+        for name in names.split():
+            self.ask("key", name=name, after=after)
+
+    def table(self) -> dict[int, list[int]]:
+        """Every setting: id -> current, stored, bank 0 and bank 1 value."""
+        return {int(k): v for k, v in self.ask("table").items()}
+
+    def dial(self) -> int:
+        """The mode dial's state: 1-4 P, A, S, M, 49 iAUTO, 51 ART, 10 movie, 53-56 Myset1-4."""
+        return int(self.ask("dial"))
+
+    def live_view(self) -> None:
+        """Press MENU until live view shows. In ART and SCN the camera starts on its list, which MENU leaves."""
+        for _ in range(8):
+            if self.ask("gui") >> 8 in LIVE_VIEW:
+                return
+            self.key("MENU", 600)
+        raise LabStopped(f"no live view: GUI state 0x{self.ask('gui'):04X}")
+
+    def rows(self) -> list[tuple[int, int, int]]:
+        """The rows of the menu page: (text id, state, text id of the value beside it)."""
+        block, b = self.ask("page")
+        if block == PICKER:
+            return [(b[2] | b[3] << 8, SELECTED, 0)]
+        first, size, most, state, text, value = ROWS[block]
+        most = b[2] if block == 15 else most
+        found = []
+        for at in range(first, first + most * size, size):
+            if at + size > len(b):
+                break
+            word = [b[at + o] | b[at + o + 1] << 8 for o in (text, value)]
+            if word[0]:
+                found.append((word[0], b[at + state], word[1] if value else 0))
+        return found
+
+    def select(self, text: str) -> None:
+        """Put the cursor on the row, or the picker on the value, whose English text is ``text``."""
+        ids = {i for i, t in enumerate(self.texts) if t == text}
+        assert ids, f"no text {text!r} in the firmware"
+        seen: list[int] = []
+        for _ in range(90):
+            rows = self.rows()
+            here = next((r[0] for r in rows if r[1] == SELECTED), 0)
+            if here in ids:
+                return
+            if any(r[0] in ids and r[1] == GRAY for r in rows):
+                raise NoRow(f"{text} is gray")
+            if here in seen[:1] and len(seen) > 1:
+                break
+            seen.append(here)
+            below = (
+                [r[0] for r in rows[[r[1] for r in rows].index(SELECTED) :]]
+                if here
+                else []
+            )
+            listed = [r[0] for r in rows]
+            up = ids & set(listed) and not ids & set(below)
+            self.key("UP" if up else "DOWN")
+        raise NoRow(f"no row {text}: {[self.texts[i] for i in seen]}")
+
+    def open_menu(self, tab: str) -> None:
+        """From live view, open the full menu with the cursor on a tab's rows."""
+        self.live_view()
+        self.key("MENU", 600)
+        for _ in range(8):
+            if self.ask("block", n=99)[0] == SETUP_PLACE:
+                break
+            self.key("RIGHT")
+        else:
+            raise NoRow("the mode screen has no SETUP")
+        self.key("OK", 600)
+        if any(state == SELECTED for _, state, _ in self.rows()):
+            self.key("LEFT")
+        for _ in range(8):
+            b = self.ask("block", n=15)
+            if self.texts[b[0] | b[1] << 8] == tab:
+                break
+            self.key("DOWN")
+        else:
+            raise NoRow(f"the menu has no tab {tab}")
+        self.key("RIGHT")
+
+    def place(self, name: str) -> None:
+        """From live view, open the mode screen and move to a shooting mode's place (iAUTO's holds the Mysets)."""
+        want = PLACES[name]
+        self.live_view()
+        self.key("MENU", 600)
+        for _ in range(12):
+            here = self.ask("block", n=99)[0]
+            if here == want:
+                return
+            both = here in COLUMN and want in COLUMN
+            self.key(("DOWN" if here < want else "UP") if both else "RIGHT")
+        raise NoRow(f"the mode screen does not reach {name}")
+
+    def mode(self, name: str) -> None:
+        """Choose a shooting mode on the mode screen from live view."""
+        self.place(name)
+        self.key("OK", 900)
+        if name in ("ART", "SCN"):
+            self.key("OK", 900)
+        self.live_view()
+
+    def menu(self, tab: str, *rows: str, choose: str | None = None) -> None:
+        """Go to a row by its texts from live view; with ``choose``, set that value and go back to live view."""
+        self.open_menu(tab)
+        for i, row in enumerate(rows):
+            self.select(row)
+            if i + 1 < len(rows) or choose is not None:
+                self.key("RIGHT")
+        if choose is not None:
+            self.select(choose)
+            self.key("OK", 600)
+            self.live_view()
+
+
+def row(value: int) -> list[int]:
+    """One value in all four columns of the settings table."""
+    return [value] * 4

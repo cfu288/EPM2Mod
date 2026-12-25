@@ -1,0 +1,58 @@
+{
+ "about": "What each feature depends on, factor by factor (factors.json), with what happens at each value where the feature does not simply work: off (it does nothing there, by design), or what is different. V: seen in the emulator by the feature's check. I: read in the code named. U: not looked at. test_settings_fanout.py runs each check in combinations that hold every pair of values of these factors. A known fault runs alone, from its own levels, and must fail until it is fixed; the combinations leave its pair of levels out.",
+ "features": {
+  "mysets": {
+   "checks": ["myset_fn", "myset_movie_button", "myset_mode_screen", "myset_touch"],
+   "code": "gen/myset (button2.s, list.s, touch.s, label.s), specs myset-button-2, myset-coverage, myset-modescreen-3, myset-list, myset-touch",
+   "depends": {
+    "shooting mode": {"iAUTO": "off", "ART": "off", "SCN": "off", "movie": "off: the button's dispatcher is not reached (experiments/2026-12-04-myset-latch/NOTES.md section 4)"},
+    "focus mode": {}, "Picture Mode": {}, "drive": {}, "ART BKT": {},
+    "Mysets for iAUTO": {"Off": "the mode screen is Olympus's; Fn alone holds the Myset (button2.s FIXA reads settings 47-56)"},
+    "movie button": {}, "Time Lapse Settings": {}, "Preset MF distance": {}, "Peaking": {},
+    "menu language": {}, "menu help box": {}, "touch screen": {}, "Backlit LCD": {}, "clock": {}, "card": {}
+   }
+  },
+  "snap focus": {
+   "checks": ["snap_focus"],
+   "known": {
+    "snap_focus_interval": {"check": "snap_focus", "levels": {"Time Lapse Settings": "On", "focus mode": "C-AF"}, "why": "In v2026.12.11 too. Olympus refuses its own Fn functions while interval shooting waits; Preset MF runs. The firmware holds C-AF at S-AF meanwhile, so the second press stores S-AF: C-AF is lost after interval shooting."},
+    "snap_focus_interval_tr": {"check": "snap_focus", "levels": {"Time Lapse Settings": "On", "focus mode": "C-AF+TR"}, "why": "As snap_focus_interval."}
+   },
+   "code": "gen/snap-focus/snap.s, specs snap-menu, snap-focus",
+   "depends": {
+    "shooting mode": {"iAUTO": "off: the firmware's rule for setting 47 at 109 = 2 replaces every function (0x7E825DA8)", "SCN": "off: as iAUTO", "movie": "off"},
+    "focus mode": {"MF": "the first press applies the preset (snap.s PMF4); the second goes to S-AF, as Olympus's MF function does"},
+    "Preset MF distance": {}, "Picture Mode": {}, "drive": {}, "Mysets for iAUTO": {}, "movie button": {},
+    "Time Lapse Settings": {}, "Peaking": {}, "MF Assist": {}, "menu language": {}, "menu help box": {}, "touch screen": {},
+    "Backlit LCD": {}, "clock": {}, "card": {}
+   }
+  },
+  "interval shooting": {
+   "checks": ["interval"],
+   "known": {
+    "lost_clock": {"check": "lost_clock", "levels": {"Time Lapse Settings": "On", "clock": "unset"}, "why": "In v2026.12.11 too. The camera starts with iAUTO in use and gray menu rows, whatever its mode is; after a mode change its keys do nothing until it is switched off and on. Olympus's start-up code does this when it ends interval shooting because the clock is unset; only EPM2Mod's row can store Time Lapse Settings On."}
+   },
+   "code": "specs interval-timelapse-v2, interval-frames-240",
+   "depends": {
+    "shooting mode": {"iAUTO": "off", "ART": "off", "SCN": "off", "movie": "off"},
+    "focus mode": {"C-AF": "S-AF while it is On (the firmware's rule for setting 291 at 482 = 1)"},
+    "clock": {"unset": "off: the row is gray"},
+    "drive": {"Sequential H": "Single while it is On (the firmware's rule for 2074 at 482 = 1)"},
+    "ART BKT": {"On": "Off while it is On (the firmware's rule for 406 at 482 = 1)"},
+    "Picture Mode": {}, "Fn Function": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}, "touch screen": {},
+    "Backlit LCD": {}, "card": {}
+   }
+  },
+  "focus peaking": {
+   "checks": ["peaking"],
+   "code": "gen/peaking, specs peaking-direct-4, peaking-mf-2, peaking-save-guard",
+   "depends": {
+    "shooting mode": {"movie": "off: the latch refuses movie mode"},
+    "focus mode": {"S-AF": "off", "C-AF": "off", "C-AF+TR": "off", "S-AF+MF": "off without MF Assist and the focus ring"},
+    "Peaking": {"Off": "off"},
+    "MF Assist": {}, "Picture Mode": {}, "drive": {}, "Live View Boost": {}, "Mysets for iAUTO": {}, "Fn Function": {}, "menu language": {},
+    "menu help box": {}, "clock": {}, "card": {}
+   }
+  }
+ }
+}
