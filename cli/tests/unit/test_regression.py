@@ -99,6 +99,13 @@ def test_an_edited_attempt_does_not_count(tmp_path: Path) -> None:
     assert state == "failed" and "seal" in why
 
 
+def test_a_seal_holds_for_settings_by_number(tmp_path: Path) -> None:
+    """Run 2 of 2026-12-25: {45: 3, 405: 1} came back from the file with its keys as text, in another order."""
+    settings = [{"field": "my settings", "measured": {45: 3, 405: 1}, "expected": {45: 3, 405: 1}}]
+    attempt_ = attempt(measures=settings)
+    assert regression.record_problems(json.loads(regression.add(tmp_path, attempt_).read_text())) == []
+
+
 def test_an_attempt_that_measured_nothing_is_no_pass(tmp_path: Path) -> None:
     assert judged(tmp_path, attempt(measures=[]))[0] == "failed"
 
@@ -186,9 +193,12 @@ def test_each_shared_part_has_its_time_once() -> None:
 
 
 def test_the_time_that_the_camera_cases_took() -> None:
-    """A case that took longer than it says would break the limit unseen."""
+    """A case that took longer than it says would break the limit unseen. A run of older code says nothing about it."""
+    code = codedeps.Code(ROOT)
     for c in CAMERA:
         for run in regression.load(ROOT, c.id)["attempts"][-1:]:
+            if run["code"] != regression.depends(code, c):
+                continue
             assert not c.seconds or run["seconds"] <= c.seconds, f"{c.id} took {run['seconds']} s"
 
 

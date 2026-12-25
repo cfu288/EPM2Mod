@@ -257,7 +257,9 @@ def load(root: Path, case_id: str) -> Record:
 def add(root: Path, attempt: Record) -> Path:
     """Seal an attempt and add it to its case's file; return the file."""
     doc = load(root, attempt["case"])
-    doc["attempts"].append(seal({"schema": SCHEMA, **attempt}))
+    # as a file gives it back: a number that is a key becomes text there, and the seal must still match
+    plain = json.loads(json.dumps({"schema": SCHEMA, **attempt}, default=str))
+    doc["attempts"].append(seal(plain))
     path = record_path(root, attempt["case"])
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(doc, indent=1, default=str) + "\n", encoding="utf-8")
