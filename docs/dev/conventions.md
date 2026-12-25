@@ -1,15 +1,29 @@
 # Conventions
 
-Related documents:
+These are the working rules for the EPM2Mod repository: commits and pull requests, file locations, build and release names, code style, tests, checks, and releases. Mistakes here can end up on people's cameras, and several people and AI agents work in the repository at the same time. Programs enforce the checkable rules through git hooks before a commit and CI on GitHub after a push. The rules about the camera exist because a released firmware image must be byte-for-byte identical to the image tested on a camera.
 
-- [feasibility.md](feasibility.md) (camera limits and emulator capabilities)
-- [TODO.md](../../TODO.md) (open work)
-- [camera log](../camera-log/README.md) (every camera flash)
-- [tested builds](../../data/builds/README.md) (camera-tested builds)
-- [AGENTS.md](../../AGENTS.md) (rules for AI agents)
-- [NOTICE.md](../../NOTICE.md) (licenses and credits)
+If you are making your first contribution, start with these four habits:
+
+- Run `uv run epm2mod repo init` to set up git hooks and local build tools.
+- Write commit subjects as `type(scope): subject`.
+- Never edit generated blocks by hand.
+- Run `uv run epm2mod repo check` before you push.
+
+Other pages cover related parts of the workflow:
+
+- [CONTRIBUTING.md](../../CONTRIBUTING.md) for the steps from an idea to a merged change
+- [Testing flow](testing.md) for what each test protects
+- [cli.md](../reference/cli.md) and the `commands-*.md` pages for CLI commands
+- [AGENTS.md](../../AGENTS.md) for rules for AI agents
+- [feasibility.md](feasibility.md) for camera limits and emulator capabilities
+- [TODO.md](../../TODO.md) for open work
+- [camera log](../camera-log/README.md) for every camera flash
+- [tested builds](../../data/builds/README.md) for camera-tested builds
+- [NOTICE.md](../../NOTICE.md) for licenses and credits
 
 ## Commit messages
+
+This section covers the format of commits and pull requests and the plain-language rules that git hooks and CI enforce.
 
 Use Conventional Commits: `<type>(<scope>)?: <subject>` with `!` before the colon for a breaking change. `.githooks/commit-msg` enforces this format. `uv run epm2mod repo init` enables the hooks. To enable them manually, run:
 
@@ -26,14 +40,14 @@ git config core.hooksPath .githooks
 | `refactor`, `chore`, `build`, `ci`, `perf`, `style`, `revert` | as usual |
 | `exp` | ad-hoc work in `experiments/` |
 
-Suggested scopes include `card-looks` and `web` and `peaking` and `looks` and `camera-log`. For `exp`, use the experiment slug (for example `exp(cli-redesign)`).
+Suggested scopes include `card-looks`, `web`, `peaking`, `looks`, and `camera-log`. For `exp`, use the experiment slug, such as `exp(cli-redesign)`.
 
 Examples: `feat(cli)!: rename the make command` and `docs(camera-log): record the flash of peaking-mf`.
 
 The rules live in `.githooks/writing.py`:
 
-- **Subject and pull request title (hard check).** Start the subject with a lowercase imperative verb (`add` instead of `adds` or `added` or `adding`). Omit the trailing period. Merge commits and `revert: <subject>` pass. `fixup!` and `squash!` and `amend!` commits are refused (squash them first with `git rebase --autosquash`). If a valid imperative verb is rejected, add it to `VERBS` in `.githooks/writing.py`.
-- **Commit bodies and new code comments (warnings only).** When a sentence has a condition, put the condition first and follow with an imperative action ("When developing an image with RAW Data Edit, record the film simulation name in metadata."). Declarative descriptions trigger a warning. `commit-msg` checks commit bodies and `pre-commit` checks newly added comments in `.py` and `.sh` and `.ts` and `.tsx` and `.mjs` and `.js` files.
+- **Subject and pull request title (hard check).** Start the subject with a lowercase imperative verb (`add` instead of `adds`, `added`, or `adding`). Omit the trailing period. Merge commits and `revert: <subject>` pass. `fixup!`, `squash!`, and `amend!` commits are refused (squash them first with `git rebase --autosquash`). If a valid imperative verb is rejected, add it to `VERBS` in `.githooks/writing.py`.
+- **Commit bodies and new code comments (warnings only).** When a sentence has a condition, put the condition first and follow with an imperative action ("When developing an image with RAW Data Edit, record the film simulation name in metadata."). Declarative descriptions trigger a warning. `commit-msg` checks commit bodies, and `pre-commit` checks newly added comments in `.py`, `.sh`, `.ts`, `.tsx`, `.mjs`, and `.js` files.
 
 Write pull request titles and bodies for a reader who has never seen the codebase. Explain what the change lets them do and why in plain words. Pull request bodies follow `.github/pull_request_template.md`. Open with these four sentences in order without explaining what the project is:
 
@@ -47,7 +61,7 @@ Four optional sections may follow:
 - `## Things to know` (only facts that change what the reader does)
 - `## Implementation details` (design choices reviewers need)
 - `## Instructions` (steps for users or developers)
-- `## Demo` (one emulator screenshot, camera photo or short screen recording for each change a user sees; "No user-visible change" when the PR changes only docs or tests)
+- `## Demo` (one emulator screenshot, camera photo, or short screen recording for each change a user sees, or "No user-visible change" when the PR changes only docs or tests)
 
 Before running `gh pr create` or `gh pr edit`, check your title and body:
 
@@ -58,14 +72,14 @@ uv run python tools/check_pr_text.py --title "feat(web): add the LUT tool" --bod
 The script exits with status 1 (matching CI's PR title workflow) when the title breaks the subject rule or when the title or body contains any of these violations (`.githooks/plain_words.py`):
 
 - More than one bare file or folder path in the body (or any in the title). Link files using plain link text instead because link targets are not checked.
-- Command flags (`--check`) or hex IDs or checksums or section numbers.
+- Command flags (`--check`), hex IDs, checksums, or section numbers.
 - More than three code spans in the body (or any in the title).
-- A first paragraph missing the four template sentences or any heading outside the three allowed sections.
+- A first paragraph missing the four template sentences or any heading outside the four allowed sections.
 - Any unexplained project word from `.githooks/plain_words.txt` (such as `spec` or `generator`). Explain it once in parentheses or a `which` clause where it first appears.
 
 Bodies over 500 words trigger a warning. After the automated check passes, read the text once as a stranger with no project context.
 
-Commit messages and PR text and added comments and documents also check for five roundabout style patterns (`.githooks/plain_style.py`, warnings only):
+Commit messages, PR text, added comments, and documents also check for five roundabout style patterns (`.githooks/plain_style.py`, warnings only):
 
 | Kind | Fault | Write |
 |---|---|---|
@@ -75,9 +89,11 @@ Commit messages and PR text and added comments and documents also check for five
 | Possessive stack | "Record each picture's own film simulation name." | "Record the right film simulation name in each picture." |
 | Coined compound (not in `.githooks/plain_style_compounds.txt`) | "one-press Mysets" | "switch to a Myset with one button press" |
 
-Colons inside a sentence also trigger a warning in PR titles and bodies suggesting two sentences or `because` or `so`. A colon at the end of a line before a list passes.
+The sentence check in `.githooks/plain_style.py` warns on sentences over 35 words and refuses sentences over 45 words. Lists with commas are fine. Colons inside a sentence trigger a warning only in PR titles and bodies, suggesting two sentences, `because`, or `so`. A colon at the end of a line before a list passes.
 
 ## Where things go
+
+Use this table to find a file or to decide where a new one belongs.
 
 | Path | Purpose |
 |---|---|
@@ -103,9 +119,9 @@ Colons inside a sentence also trigger a warning in PR titles and bodies suggesti
 
 ## Project manifest
 
-`epm2mod.json` at the repository root lists every path that the `epm2mod` package reads or writes. The package hardcodes no other repository paths (enforced by unit tests). Commands locate the nearest parent directory containing `epm2mod.json` unless you pass `--project DIR`. Both a git clone and an unpacked release zip include an `epm2mod.json` manifest.
+`epm2mod.json` at the repository root lists every path that the `epm2mod` package reads or writes so the code never hardcodes repository paths. Unit tests enforce this rule. Commands locate the nearest parent directory containing `epm2mod.json` unless you pass `--project DIR`. Both a git clone and an unpacked release zip include an `epm2mod.json` manifest.
 
-The manifest is a flat JSON object mapping keys to paths relative to the manifest directory (or lists of paths for `documents` and `emulator_checks` and `release_files`). Release manifests include a `release` version key and omit developer-only paths.
+The manifest is a flat JSON object mapping keys to paths relative to the manifest directory (or lists of paths for `documents`, `emulator_checks`, and `release_files`). Release manifests include a `release` version key and omit developer-only paths.
 
 | Key | Location |
 |---|---|
@@ -126,20 +142,24 @@ The manifest is a flat JSON object mapping keys to paths relative to the manifes
 
 ## Production code and research code
 
-- **`cli/src/epm2mod/` is production code.** Format with black (line length 88) and type-check with `mypy --strict`. Every module and class and function requires a docstring (checked by tests) and unit test coverage. The pre-commit hook runs black and mypy on staged production files. It also blocks machine-specific paths and runs `.githooks/doclint.py` on staged Markdown files and prettier on staged `web/` files. `.githooks/commit-msg` checks the subject and warns on the body and removes AI attribution lines. Always run `git add` first and commit without file arguments so black reformats are staged properly.
-- **`experiments/` is research code.** It may import `epm2mod` but production code and build descriptions never import or reference `experiments/`. Promote proven specs to `data/specs/` and code to `cli/` or `tools/` or `gen/`.
-- **`tools/`** holds standalone analysis and CI scripts (`freespace.py` and `fwmap.py` and `disasm.py` and `toolchain.py` and `oetool.py`). The emulator harness lives in `emulator/`.
+Production code ships to users and runs against real cameras, so it follows strict formatting, typing, and testing rules that experiment scripts do not need.
+
+- **`cli/src/epm2mod/` is production code.** Format with black (line length 88) and type-check with `mypy --strict`. Every module, class, and function requires a docstring (checked by tests) and unit test coverage. The pre-commit hook runs black and mypy on staged production files. It also blocks machine-specific paths and runs `.githooks/doclint.py` on staged Markdown files and prettier on staged `web/` files. `.githooks/commit-msg` checks the subject, warns on the body, and removes AI attribution lines. Always run `git add` first and commit without file arguments so black reformats are staged properly.
+- **`experiments/` is research code.** It may import `epm2mod`, but production code and build descriptions never import or reference `experiments/`. Promote proven specs to `data/specs/` and code to `cli/`, `tools/`, or `gen/`.
+- **`tools/`** holds standalone analysis and CI scripts (`freespace.py`, `fwmap.py`, `disasm.py`, `toolchain.py`, and `oetool.py`). The emulator harness lives in `emulator/`.
 - **Generated files.** Never hand-edit blocks between `GENERATED` markers or [cli.md](../reference/cli.md). Run `uv run epm2mod repo generate` to update them. Run `uv run python web/scripts/export_films.py` to update `data/films/film-records.json`. Tests fail if any generated file is stale.
 - **Single uv environment.** `uv sync` creates `.venv` with the package and `dev` tools. Run `uv sync --group research` when running experiment scripts.
 
 ## Making firmware
+
+Firmware flashed to a camera must be built reproducibly from a build description (a JSON file listing the patches to apply) and verified in the emulator first.
 
 **Build all camera firmware with `epm2mod build make` or `epm2mod install` from a build description.** Never apply specs manually for a camera flash. Write candidates to the SD card with `install` so every flash exercises the user install path.
 
 1. **Create a build description.** Copy the pinned build description to `data/builds/NAME.json` and update `what` and `specs`. Omit `sha256` and `camera_tested`.
 2. **Build and check.** Run `uv run epm2mod build make NAME`. For an untested candidate, it runs `tools/freespace.py check` (which requires `build/map/` from `uv run epm2mod repo init`) followed by `emulator/boot-test` and `emulator/update-path-test`. If any check fails or cannot run, no image is written (exit status 6 if prerequisites are missing). Tested builds skip the map and emulator and verify the recorded sha256 only. If a build introduces code into a statically checked area where no camera-tested build has run yet, add `"first_code": true` to its description and note the new area in the camera log.
 3. **Log and flash.** Record the candidate sha256 in the [camera log](../camera-log/README.md). Write it to the SD card with `uv run epm2mod install --card DIR --build NAME --allow-untested` and flash it.
-4. **If the camera test passes.** Run the unit, component and integration tests (`uv run --directory cli pytest tests/unit tests/component tests/integration`) before pinning. Then run `uv run epm2mod build pin NAME --date YYYY-MM-DD --sha256 HEX`. It rebuilds in memory and verifies the sha256 matches and updates `data/pinned-build.json`. Then:
+4. **If the camera test passes.** Run the unit, component, and integration tests (`uv run --directory cli pytest tests/unit tests/component tests/integration`) before pinning. Then run `uv run epm2mod build pin NAME --date YYYY-MM-DD --sha256 HEX`. It rebuilds in memory, verifies the sha256 matches, and updates `data/pinned-build.json`. Then:
    - Run `uv run epm2mod repo generate` to refresh generated documents.
    - Update the feature table in `README.md` and write or update the feature guide in `docs/guide/` with emulator screenshots and limits.
    - Update the camera log and commit.
@@ -151,7 +171,7 @@ Never modify an existing camera test record. Any changed build gets a new descri
 
 ## Releases
 
-Start releases manually through `.github/workflows/release.yml` on GitHub. Merging to `main` does not publish a release and manually pushed tags trigger nothing.
+The release process ensures that the firmware image users download is byte-for-byte identical to the camera-tested build, with only the release date label changed. Start releases manually through `.github/workflows/release.yml` on GitHub. Merging to `main` does not publish a release, and manually pushed tags trigger nothing.
 
 ```sh
 # Local preview: readiness check, version and notes.
@@ -165,19 +185,19 @@ git checkout v2026.11.29-rc.1 && uv run epm2mod release check --final --from v20
 gh workflow run release.yml -f kind=final -f from=v2026.11.29-rc.1 -f summary="TEXT" -f dry_run=false
 ```
 
-1. **Versioning.** Release candidates use UTC date tags `vYYYY.MM.DD-rc.N`. Named test releases (`-f build=NAME`) use `vYYYY.MM.DD-NAME.N` (record their camera test first with `uv run epm2mod build pin NAME --no-pin --date YYYY-MM-DD --sha256 HEX`). Final releases (`-f kind=final -f from=TAG`) promote a published rc commit to `vYYYY.MM.DD` keeping the rc's date on whatever day it is published, with byte-identical firmware verified against the rc's sha256.
+1. **Versioning.** Release candidates use UTC date tags `vYYYY.MM.DD-rc.N`. Named test releases (`-f build=NAME`) use `vYYYY.MM.DD-NAME.N` (record their camera test first with `uv run epm2mod build pin NAME --no-pin --date YYYY-MM-DD --sha256 HEX`). Final releases (`-f kind=final -f from=TAG`) promote a published rc commit to `vYYYY.MM.DD`, keeping the rc's date on whatever day it is published, with byte-identical firmware verified against the rc's sha256.
 2. **Firmware label.** Each release stamps its UTC date onto the Firmware screen (`Body : 1.6  EPM2Mod YYYY.MM.DD`) via `release.stamp`.
 3. **Label-only verification.** Before publishing a stamped image, `release.check_only_the_label_differs` verifies that only the 20 date bytes and block-0 checksum differ from the camera-tested sha256. The workflow also runs free-space and load-order checks plus `boot-test` and `update-path-test`. Release notes report both the released and camera-tested sha256 values.
-4. **Release notes.** `epm2mod release check` verifies the camera test and clean `origin/main` checkout and current generated docs and test plan. It builds the release notes from `--summary` plus feat/fix commits since the last release and the firmware sha256 line and `release/NOTES.md`.
-5. **Workflow execution.** The workflow runs `tools/ci.sh` and plans the release (`release/plan.sh`). It builds and tests the zip and macOS `.dmg` across Linux and macOS and Windows (`installer.yml`). When `dry_run` is false, it publishes from a draft release (`release/publish.sh`) in the `release` GitHub environment.
+4. **Release notes.** `epm2mod release check` verifies the camera test, a clean `origin/main` checkout, and current generated docs and test plan. It builds the release notes from `--summary`, feat/fix commits since the last release, the firmware sha256 line, and `release/NOTES.md`.
+5. **Workflow execution.** The workflow runs `tools/ci.sh` and plans the release (`release/plan.sh`). It builds and tests the zip and macOS `.dmg` across Linux, macOS, and Windows (`installer.yml`). When `dry_run` is false, it publishes from a draft release (`release/publish.sh`) in the `release` GitHub environment.
 
 To build a release zip locally without publishing, run `uv run epm2mod release package --release-version V`. Pull requests also run `installer.yml` with version `DATE-dev` using the unstamped tested image.
 
-**macOS signing.** `installer.yml` builds and signs `EPM2Mod-V.dmg` with `release/mac/make-dmg.sh` and Apple notarization using secrets in the `release` environment (`MAC_CERT_P12` and `MAC_CERT_PASSWORD` and `APPLE_ID` and `APPLE_TEAM_ID` and `APPLE_APP_PASSWORD`). The camera extension also needs two Developer ID provisioning profiles in base64. `MAC_APP_PROFILE` is the profile of App ID `io.github.cfu288.epm2mod` with System Extension. `MAC_CAMERA_EXT_PROFILE` is the profile of App ID `io.github.cfu288.epm2mod.camera.extension`. `make-dmg.sh` refuses to sign without them. `release/mac/keychain.sh` creates a temporary keychain and deletes it before running anything from the zip. Notarization times out after 45 minutes. If credentials expire, update them with `gh secret set NAME --env release`. Locally on macOS, `release/mac/make-dmg.sh ZIP` signs ad hoc unless `EPM2MOD_SIGN_IDENTITY` and `EPM2MOD_NOTARY_PROFILE` are set.
+**macOS signing.** `installer.yml` builds and signs `EPM2Mod-V.dmg` with `release/mac/make-dmg.sh` and Apple notarization using secrets in the `release` environment (`MAC_CERT_P12`, `MAC_CERT_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID`, and `APPLE_APP_PASSWORD`). The camera extension also needs two Developer ID provisioning profiles in base64. `MAC_APP_PROFILE` is the profile of App ID `io.github.cfu288.epm2mod` with System Extension. `MAC_CAMERA_EXT_PROFILE` is the profile of App ID `io.github.cfu288.epm2mod.camera.extension`. `make-dmg.sh` refuses to sign without them. `release/mac/keychain.sh` creates a temporary keychain and deletes it before running anything from the zip. Notarization times out after 45 minutes. If credentials expire, update them with `gh secret set NAME --env release`. Locally on macOS, `release/mac/make-dmg.sh ZIP` signs ad hoc unless `EPM2MOD_SIGN_IDENTITY` and `EPM2MOD_NOTARY_PROFILE` are set.
 
 ## Checks
 
-See [Testing flow](testing.md) for the order of checks from a change to a final release.
+Automated checks catch style, link, firmware, and build errors at every stage from local commits to GitHub releases. See [Testing flow](testing.md) for the order of checks from a change to a final release.
 
 Each verification check belongs to one layer:
 
@@ -204,13 +224,13 @@ GitHub Actions workflows in `.github/workflows/`:
 | PR title | `pr-title.yml` | Runs `tools/check_pr_text.py` on pull request titles and bodies |
 | Release | `release.yml` | Runs checks, packages artifacts, and publishes a GitHub release manually from `main` |
 
-Tool versions are pinned in `.nvmrc` and `.python-version` and `uv.lock` and `web/package-lock.json` plus git submodules and GitHub Actions versions (updated weekly by `.github/dependabot.yml`). `tools/ci.sh` also requires `jq`.
+Tool versions are pinned in `.nvmrc`, `.python-version`, `uv.lock`, and `web/package-lock.json`, plus git submodules and GitHub Actions versions (updated weekly by `.github/dependabot.yml`). `tools/ci.sh` also requires `jq`.
 
 Production tools and CI checks never import or read files under `experiments/`. When a newer check refuses a camera-tested build that a pull request must touch, the pull request notes this and the owner decides.
 
 ## Tests
 
-The Python tests are one pytest suite in `cli/tests`, with a folder and a marker for each level:
+The Python test suite verifies everything from individual functions to real camera behavior over USB. The tests live in `cli/tests`, with a folder and a marker for each level:
 
 | Level | Folder | What it tests | When CI runs it |
 |---|---|---|---|
@@ -220,13 +240,7 @@ The Python tests are one pytest suite in `cli/tests`, with a folder and a marker
 | Integration | `tests/integration` | Subsystems together: the firmware image in the emulator, the stock firmware, the app server with the fake camera | Pull requests that touch Python or firmware |
 | E2e | `tests/e2e` | The shipped CLI and app against the real camera over the cable | Never: run it with the camera plugged in |
 
-`uv run pytest` in `cli/` runs the unit and component tests. Give a folder to run another level, for example
-`uv run pytest tests/integration`. CI adds `-n auto` to run the tests in parallel. Leave it out for
-`tests/e2e`, which has one camera. Long camera runs are marked `slow`. `tests/e2e` leaves them out unless you add `-m slow` or name the test, and its
-other tests must fit a 45-minute budget ([camera runs](testing.md#camera-runs)). The
-environment of a check (the fake camera, the emulator or the camera) is the fixture `env`. Each level has a default
-one, and `--env` overrides it. `--build NAME` names the build under test (default: the pinned build). Coverage
-depends on available local artifacts:
+`uv run pytest` in `cli/` runs the unit and component tests. Give a folder to run another level, for example `uv run pytest tests/integration`. CI adds `-n auto` to run the tests in parallel. Leave it out for `tests/e2e`, which has one camera. Long camera runs are marked `slow`. `tests/e2e` leaves them out unless you add `-m slow` or name the test, and its other tests must fit a 45-minute budget ([camera runs](testing.md#camera-runs)). The environment of a check (the fake camera, the emulator, or the camera) is the fixture `env`. Each level has a default one, and `--env` overrides it. `--build NAME` names the build under test (default: the pinned build). Coverage depends on available local artifacts:
 
 | Prerequisite | What tests verify |
 |---|---|
@@ -239,4 +253,4 @@ Locally, missing prerequisites skip their tests and print the command to create 
 
 ## Camera testing rule
 
-Never flash any build that is not logged in the [camera log](../camera-log/README.md) before and after flashing (filename and sha256 and lamp timings and result). Always keep the stock BIN file ready for recovery.
+Every flash to real hardware must be traceable so you can recover or investigate if a build misbehaves. Never flash any build that is not logged in the [camera log](../camera-log/README.md) before and after flashing (filename, sha256, lamp timings, and result). Always keep the stock BIN file ready for recovery.

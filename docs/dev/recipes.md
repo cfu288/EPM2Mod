@@ -1,16 +1,25 @@
 # Developer recipes
 
-Each recipe does one task on the camera with today's tools. Its name is the name of the function that will wrap it
-later. A recipe starts with its goal and the lines to run. A table under them gives what success looks like and the
-limits. Its proof names a camera run where the recipe worked.
+Each recipe on this page does one task on the camera from your computer, such as reading the shutter count, changing a setting, opening a menu, taking a picture, or copying the screen. The tools have traps, such as settings that reset at the next mode change and a shutter that needs a half press first. A recipe is a tested sequence that you can paste, with what success looks like and its limits. The recipe names are the names planned for functions in `epm2mod`, the project's command-line tool. You cannot call them yet.
 
-Two routes reach the camera.
+Use these other pages when you need deeper reference:
 
-- **Cable:** `epm2mod camera run` sends shell lines over USB ([camera-shell.md](camera-shell.md)). It reads and writes
-  settings and reads memory. Over USB the camera takes no keys and takes no pictures.
-- **Script:** a camera script runs from the card with no hands on the camera ([camera-scripts.md](camera-scripts.md)).
-  It presses keys and writes settings. It takes pictures too. The build on the camera must hold the card runner, as
-  `myset-panel-14` does.
+- Read [camera-shell.md](camera-shell.md) to set up the USB cable connection and find extra cable recipes.
+- Read [camera-scripts.md](camera-scripts.md) to learn how camera scripts work.
+- Read [camera-api.md](../reference/camera-api.md) to look up a command or a setting's info id, which is its numeric identifier.
+
+## Two routes
+
+The recipes use one of two routes. Take the cable for settings and memory, and a script for keys and pictures.
+
+- **Cable:** `epm2mod camera run` sends shell lines over USB ([camera-shell.md](camera-shell.md)) and prints the answers. Use it for settings and memory only. It accepts key commands, but it opens no live view on the camera, and in USB mode Storage the camera ignores keys.
+- **Script:** A camera script ([camera-scripts.md](camera-scripts.md)) presses keys, writes settings, and takes pictures. You put it on the SD card, and the camera plays it with the cable unplugged. The build on the camera must include the card runner, the part of EPM2Mod that plays it, as the pinned build does.
+
+The release test suite plays the project's own scripts over the cable instead ([testing.md](testing.md#camera-runs)).
+
+## Recipe index
+
+The Route column says `computer` for a recipe that needs no camera. The Proof column says where the sequence worked.
 
 | Recipe | Route | Proof |
 |---|---|---|
@@ -29,8 +38,7 @@ Two routes reach the camera.
 | [`dump_screen`](#dump_screen) | script | camera |
 | [`run_script`](#run_script) | cable and script | camera |
 
-The release test of `myset-panel-14` ([record](../release-tests/myset-panel-14.md)) ran most of them. These cable
-recipes are in [camera-shell.md](camera-shell.md#recipes) and are not repeated here.
+Most of these recipes ran during the release test of `myset-panel-14` ([record](../release-tests/myset-panel-14.md)). These cable recipes are in [camera-shell.md](camera-shell.md#recipes) and are not repeated here.
 
 | Recipe | Section |
 |---|---|
@@ -41,18 +49,21 @@ recipes are in [camera-shell.md](camera-shell.md#recipes) and are not repeated h
 
 ## Before a cable recipe
 
+Follow these steps to prepare the camera and run any cable recipe over USB.
+
 1. Set up the cable once, as [Set up](camera-shell.md#set-up) shows.
 2. Connect the camera in USB mode MTP.
-3. Write the lines into a file and run `uv run epm2mod camera run /path/to/script.txt`. The transcript goes to
-   `/path/to/script.log`. To see the lines without sending them, add `--dry-run`.
+3. Write the lines into a file and run `uv run epm2mod camera run /path/to/script.txt`. The transcript goes to `/path/to/script.log`. Add `--dry-run` to preview the lines without sending them.
 
-Exit status 0 means every step passed. The other exit statuses are in [Script format](camera-shell.md#script-format).
+Exit status 0 means every step passed. Other exit statuses are listed in [Script format](camera-shell.md#script-format).
 
 ## Cable recipes
 
+These recipes run from your computer over a USB cable using `epm2mod camera run`. Use them to inspect camera state, toggle settings, or back up and restore values. The tools send only the commands and setting values listed in `allow.json` (`data/cam/allow.json`).
+
 ### read_shutter_count
 
-Read the number of pictures the camera has taken.
+Use this recipe to read the total number of pictures the camera has taken.
 
 ```text
 send sdk api l06
@@ -67,7 +78,7 @@ save shots RELEASE +0x([0-9A-F]+)
 
 ### read_setting
 
-Read one setting by its id.
+Use this recipe to read one setting by its info id.
 
 Over the cable:
 
@@ -76,7 +87,7 @@ send app Get_CameraInfo 6
 expect value:0\b
 ```
 
-In a script:
+In a script, where `[C1]` is the name of the check so the result can be reported as PASS or FAIL:
 
 ```text
   get 6 as START
@@ -91,9 +102,9 @@ In a script:
 
 ### set_setting
 
-Write one setting as a menu change does.
+Use this recipe to write one setting the same way a menu change does.
 
-Over the cable the script writes both values and reads back the stored value:
+Over the cable, the script writes both the stored and current values and then reads back the stored value:
 
 ```text
 send app Set_CameraUserInfo 447 1
@@ -115,7 +126,7 @@ In a script:
 | Limits | Only a value that `allow.json` lists for that id is sent. Over the cable a value read earlier from this camera is sent too. Any other value is refused before anything is sent (exit status 7). `Set_CameraInfo` alone is lost at the next mode change. A script cannot write a value it read, because `set` takes numbers only |
 | Proof | Camera. The arm scripts write USB Mode (82) and the stored arm (448) this way in every release run. The release scripts write 34 settings with `set` |
 
-To give the camera its USB menu back after a test run (the screen stays black on USB plug while USB Mode is Storage), set USB Mode to Auto:
+To give the camera its USB menu back after a test run, set USB Mode to Auto. While USB Mode is set to Storage, the screen stays black when you plug in the USB cable.
 
 ```text
 send app Set_CameraUserInfo 82 255
@@ -126,7 +137,7 @@ expect value:255\b
 
 Proof: camera, 2026-12-11. The arm script for a test run sets 82 to 0 (Storage) so the run starts without pressing anything on the camera.
 
-Before running a session of several cable tests, set USB Mode to Storage so the camera connects as a disk each time it is plugged in, without showing its USB menu. Set it back to Auto when the session ends.
+Before running a session of several cable tests, set USB Mode to Storage so the camera connects as a disk each time you plug it in without showing its USB menu. Set it back to Auto when the session ends.
 
 ```text
 send app Set_CameraUserInfo 82 0
@@ -139,7 +150,7 @@ Proof: camera, 2026-12-11.
 
 ### set_shutter_speed
 
-Set the shutter speed in mode M. This is a script step.
+Use this recipe in a camera script to set a specific shutter speed in manual mode M.
 
 ```text
   key MENU
@@ -151,7 +162,7 @@ Set the shutter speed in mode M. This is a script step.
   expect get 4 == 2048 [SPEED]
 ```
 
-Setting 43 is the shooting mode and 6 is M. Setting 4 counts 256 per stop.
+Setting 43 is the shooting mode, where 6 stands for M. Setting 4 counts 256 per stop.
 
 | Setting 4 | 512 | 768 | 1024 | 1280 | 1536 | 1792 | 2048 | 2304 | 2560 | 2816 | 3072 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -165,9 +176,9 @@ Setting 43 is the shooting mode and 6 is M. Setting 4 counts 256 per stop.
 
 ### save_settings
 
-Keep the camera's settings before a test. Compare them later or write them back.
+Use this recipe to save the camera's settings before a test so you can compare them later or write them back.
 
-To compare, take a snapshot of all 736 ids before and after the test:
+To compare changes, take a snapshot of all 736 ids before and after the test:
 
 ```sh
 uv run epm2mod camera snapshot /path/to/before.json
@@ -184,8 +195,7 @@ send app Get_CameraInfo 6
 save c6 value:(-?\d+)
 ```
 
-The e2e suite saves the settings that a camera script writes before the script runs and writes them back after it
-(`CameraEnv.run_script` in `cli/tests/envs.py`).
+The e2e suite saves the settings that a camera script writes before the script runs and writes them back afterward (`CameraEnv.run_script` in `cli/tests/envs.py`).
 
 | | |
 |---|---|
@@ -195,10 +205,9 @@ The e2e suite saves the settings that a camera script writes before the script r
 
 ### restore_settings
 
-Write back the settings that `save_settings` kept. This is also the way to reset the camera after a test: the tools never send Olympus's settings reset.
+Use this recipe to write back the settings that `save_settings` kept. This is also how you reset the camera after a test, because the tools never send Olympus's settings reset.
 
-`recall NAME` reads the value that a `save` of an earlier run kept. `{NAME}` puts it into a line
-([Script format](camera-shell.md#script-format)).
+`recall NAME` reads the value that an earlier `save` stored, and `{NAME}` substitutes it into a line ([Script format](camera-shell.md#script-format)).
 
 ```text
 recall u6
@@ -209,18 +218,17 @@ send app Get_CameraUserInfo 6
 expect value:{u6}\b
 ```
 
-After a camera script runs over the cable, the e2e suite compares the settings table from before the run with the
-one after it (SETS in `cli/tests/envs.py`).
+After a camera script runs over the cable, the e2e suite compares the settings table from before the run with the one after it (SETS in `cli/tests/envs.py`).
 
 | | |
 |---|---|
 | Success | Every `expect` passes and the exit status is 0 |
-| Limits | Only the ids under `settings` in `allow.json` can be written. Run the restore in a connection of its own, not in the one that ran `save_settings`. On 2026-12-11 a restore sent straight after the save's reads in the same connection stopped with exit status 6: the SCSI status of command 0xC0 carried a stale tag. Then pull the cable, switch the camera off and on and run the restore again |
+| Limits | Only ids under `settings` in `allow.json` can be written. Run the restore in its own connection, not in the connection that ran `save_settings`. On 2026-12-11, a restore sent straight after the save's reads in the same connection stopped with exit status 6 because the SCSI status of command 0xC0 carried a stale tag. If that happens, pull the cable, switch the camera off and on, and run the restore again |
 | Proof | Camera: FLOW passed after the restore on `myset-panel-13` and `myset-panel-14` |
 
 ### enable_debug_log
 
-Switch the Debug Log On without the menu.
+Use this recipe to turn on the Debug Log without navigating the camera menu.
 
 Save these lines as `/path/to/debug-log-on.txt` and run `uv run epm2mod camera run /path/to/debug-log-on.txt`:
 
@@ -231,7 +239,7 @@ send app Get_CameraUserInfo 447
 expect value:1\b
 ```
 
-The file writes setting 447 to 1 as `set_setting` does. Then pull the cable and switch the camera off and on.
+This file writes setting 447 to 1 just as `set_setting` does. Afterward, pull the cable and switch the camera off and on.
 
 | | |
 |---|---|
@@ -241,9 +249,11 @@ The file writes setting 447 to 1 as `set_setting` does. Then pull the cable and 
 
 ## Computer recipes
 
+These recipes run locally on your computer to process files copied from the camera's SD card.
+
 ### read_debug_log
 
-Decode the Debug Log that the camera wrote. Copy `EPM2LOG.BIN` from the card's root and run:
+Use this recipe to decode the Debug Log that the camera wrote. Copy `EPM2LOG.BIN` from the card's root and run:
 
 ```sh
 uv run epm2mod log decode /path/to/EPM2LOG.BIN
@@ -258,17 +268,16 @@ uv run epm2mod log decode /path/to/EPM2LOG.BIN --json > /path/to/log.json
 
 ## Script recipes
 
-A script recipe is a step in a `.src` file. [run_script](#run_script) puts the file on the camera. The terms come from
-[Source statements](camera-scripts.md#source-statements).
+These recipes are steps inside a `.src` camera script, which you deploy to the camera with [run_script](#run_script). The terms below come from [Source statements](camera-scripts.md#source-statements):
 
-- `[C1]` at the end of an `expect` names the criterion it proves. The `criteria` line at the top lists them.
-- `camera` after it marks an expectation that the emulator check cannot meet.
-- `pace SECONDS` at the top sets the wait after each `key`.
-- `get ID as NAME` keeps the value under NAME for a later `expect`.
+- `[C1]` at the end of an `expect` names the criterion it proves, matching the `criteria` line at the top.
+- `camera` after an expectation marks a check that the emulator cannot satisfy on its own.
+- `pace SECONDS` at the top sets the wait time after each `key`.
+- `get ID as NAME` stores a setting value under `NAME` for a later `expect`.
 
 ### press_key
 
-Press a button.
+Use this recipe in a script to press and release buttons on the camera.
 
 ```text
   key OK
@@ -278,11 +287,9 @@ Press a button.
   shell ui key skey 11 1
 ```
 
-`key` presses and releases each key it names. Then it waits the `pace` time. The names are
-`OK UP DOWN LEFT RIGHT MENU INFO FN`.
-The two `shell` lines press and release **Fn**. The shutter button is in [take_picture](#take_picture).
+`key` presses and releases each named key, then waits for the `pace` duration. Valid key names are `OK`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `MENU`, `INFO`, and `FN`. The two `shell` lines press and release **Fn**. See [take_picture](#take_picture) for the shutter button.
 
-The emulator stops at the playback button. So a step that presses it starts with `camera-only`:
+Because the emulator faults on the playback button, start any step that presses it with `camera-only`:
 
 ```text
 step "Playback"
@@ -301,14 +308,14 @@ step "Playback"
 
 ### move_cursor
 
-Move the menu cursor.
+Use this recipe in a script to move the menu cursor to a specific tab and row.
 
 ```text
   key DOWN DOWN RIGHT
   expect cursor == 0x0309 [C1]
 ```
 
-The cursor value is the tab × 256 + the row.
+The cursor value equals `tab × 256 + row`.
 
 | | |
 |---|---|
@@ -318,7 +325,7 @@ The cursor value is the tab × 256 + the row.
 
 ### open_menu
 
-Open a menu page from live view.
+Use this recipe in a script to navigate from live view to a menu page.
 
 ```text
   key MENU OK
@@ -330,8 +337,7 @@ Open a menu page from live view.
   key RIGHT OK
 ```
 
-The first two keys leave a Myset if one is on and come back to live view. Then **MENU** opens the mode screen. ▶ and
-**OK** open Shooting Menu 1. From there ▼ moves to the next tab and ▶ enters it.
+The first two keys exit a Myset if one is active and return to live view, the camera's shooting screen. Then **MENU** opens the mode screen, ▶ and **OK** open Shooting Menu 1, ▼ moves to the next tab, and ▶ enters it.
 
 | | |
 |---|---|
@@ -341,7 +347,7 @@ The first two keys leave a Myset if one is on and come back to live view. Then *
 
 ### take_picture
 
-Take one picture.
+Use this recipe in a script to set image quality and trigger the shutter for one picture.
 
 ```text
   set 10 1
@@ -355,7 +361,7 @@ Take one picture.
   expect event iso_frame count >= 1 [SHOT] camera
 ```
 
-Setting 10 is Image quality. 1 is LN and 4 is RAW.
+Setting 10 controls Image quality, where 1 is LN and 4 is RAW.
 
 | | |
 |---|---|
@@ -365,7 +371,7 @@ Setting 10 is Image quality. 1 is LN and 4 is RAW.
 
 ### dump_screen
 
-Copy the screen to the card and make a PNG of it.
+Use this recipe in a script to copy the menu screen to the SD card and convert it to a PNG on your computer.
 
 ```text
   shell file cd /
@@ -376,48 +382,46 @@ Copy the screen to the card and make a PNG of it.
   expect ret == 0 [GRB]
 ```
 
-Then run this on the computer:
+Then run this on your computer:
 
 ```sh
 uv run python tools/grab2png.py /path/to/EPM2S1A.BIN /path/to/EPM2S1B.BIN /path/to/out
 ```
 
-Part A holds the menu planes and part B their palettes. See [Copy the screen to the card](camera-scripts.md#copy-the-screen-to-the-card) for the
-picture behind a menu.
+Part A holds the menu planes and part B holds their palettes. See [Copy the screen to the card](camera-scripts.md#copy-the-screen-to-the-card) for capturing the picture behind a menu.
 
 | | |
 |---|---|
 | Success | Both `expect ret` lines pass. The files have 2,150,400 B and 1,184 B |
-| Limits | A script writes each file once per run. The digit in the name numbers the copy (a stop), from 1 to 9. `epm2mod camera` refuses these lines over the cable. Live view was never copied on a camera. The files hold Olympus's pictures: keep them in `build/` and out of git |
+| Limits | A script writes each file once per run. The digit in the name numbers the copy (a stop), from 1 to 9. `epm2mod camera` refuses these lines in USB mode Storage and allows them in USB mode MTP. Live view was never copied on a camera. The files hold Olympus's pictures: keep them in `build/` and out of git |
 | Proof | Camera: criteria GRB, HLP and STK of the `myset-panel-14` release test |
 
 ## Cable and script
 
+This workflow combines both routes: you check and stage a script on your computer, arm it over USB, let the camera run it from the SD card, and read the results back on your computer.
+
 ### run_script
 
-Run a camera script on the camera with no hands on its keys. Then read its verdicts.
+Run a camera script on the camera with no hands on its keys, then read its verdicts.
 
-1. Check it in the emulator. Give the build on the camera. Leave out `--disable-ibis` for the standard image.
+1. Check the script in the emulator, passing the build installed on the camera. Leave out `--disable-ibis` for the standard image.
 
    ```sh
    uv run epm2mod script check /path/to/test.src --build myset-panel-14 --disable-ibis
    ```
 
-2. Stage it. The command prints the size and the sha256 of `EPM2CMD.BIN`.
+2. Stage the script. The command prints the size and the sha256 of `EPM2CMD.BIN`.
 
    ```sh
    uv run epm2mod script stage /path/to/test.src /path/to/stage --build myset-panel-14 --disable-ibis
    ```
 
-3. Copy `EPM2CMD.BIN` to the card's root and delete an old `EPM2LOG.BIN` there. Eject the card's disk.
-4. Copy [data/cam/script-arm.txt](../../data/cam/script-arm.txt) to `/path/to/arm.txt`. For a build other than the
-   pinned one, replace its label rows with the build's label.
-5. Choose P, A, S or M on the top menu. Then arm the run with `uv run epm2mod camera run /path/to/arm.txt`.
-6. Pull the cable. The camera switches off. Press **ON/OFF**. The run starts about 3 s after live view shows.
-7. Wait for the end of the run. On `runner-end` and later builds, the camera opens the Firmware screen (in P, A, S or
-   M). On earlier builds, it focuses three times in a row. The log's `cmd_end` record is the end of the run.
-8. Connect the camera in USB mode MTP and run `uv run epm2mod camera run data/cam/script-after.txt`. Then copy
-   `EPM2LOG.BIN` from the card.
+3. Copy `EPM2CMD.BIN` to the SD card's root and delete any old `EPM2LOG.BIN` there. Eject the card's disk.
+4. Copy [data/cam/script-arm.txt](../../data/cam/script-arm.txt) to `/path/to/arm.txt`. For any build other than the pinned build, replace its label rows with the target build's label.
+5. Choose P, A, S, or M on the top menu. Then arm the run with `uv run epm2mod camera run /path/to/arm.txt`.
+6. Pull the cable so the camera switches off, then press **ON/OFF**. The run starts about 3 s after live view appears.
+7. Wait for the run to finish. On `runner-end` and later builds, the camera opens the Firmware screen in P, A, S, or M. On earlier builds, it focuses three times in a row. The `cmd_end` record in the log marks the end of the run.
+8. Connect the camera in USB mode MTP and run `uv run epm2mod camera run data/cam/script-after.txt`. Then copy `EPM2LOG.BIN` from the card.
 9. Read the verdicts.
 
    ```sh

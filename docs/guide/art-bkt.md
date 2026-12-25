@@ -30,6 +30,6 @@ The camera saves one JPEG in the current Picture Mode and one for each enabled r
 
 ## Limits
 
-- ART BKT cannot apply **Dramatic Tone** or **Key Line** or **Watercolor**. If one of these filters is in an ART entry and its row is **On**, that JPEG looks like **Natural**.
+- ART BKT cannot apply **Dramatic Tone**, **Key Line**, or **Watercolor**. If one of these filters is in an ART entry and its row is **On**, that JPEG looks like **Natural**.
 
 For implementation details, see the [ART BKT notes](../../experiments/2026-11-24-artbkt-production/NOTES.md).

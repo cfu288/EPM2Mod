@@ -1,15 +1,28 @@
-# Verification notes (2026-11-08)
+# How the stock firmware and the flash procedure were verified
 
-- **Origin of stock firmware files.** `ep5-fw-reverse` states that its E-PM2 v1.1–v1.6 files came from an xdel.ru `pre_fix/` folder. Because that folder is no longer listed and Wayback has no E-PM2 BIN, we verified them indirectly:
-  - The repository's E-PL5 v1.6 file is byte-identical to xdel.ru's live `original/penepl5/` copy (sha256 `1355c2b8…0c01`).
+Every EPM2Mod build starts from Olympus's stock firmware file, and the project's first copy of that file came from a third-party repository. This page records how the project checked that the file is genuine, that unpacking and repacking it loses nothing, and that its flash procedure is the one others used.
+
+To download and verify the stock firmware file today, see [commands-repo.md](commands-repo.md#repo-fetch-stock). When you flash a camera, follow [flashing.md](../user/flashing.md) and run `epm2mod camera snapshot` before and after to check what changed. For the file's layout, see [firmware-format.md](../reference/firmware-format.md).
+
+## Stock firmware and tool verification
+
+These checks were recorded on 2026-11-08 when the project started to confirm that the stock files and packing tool are trustworthy.
+
+- **Origin of stock firmware files.** `ep5-fw-reverse` (a third-party firmware repository) states that its E-PM2 v1.1–v1.6 files came from a `pre_fix/` folder on `xdel.ru`, a third-party site that hosts old Olympus firmware. Because that folder is no longer listed and Wayback, the Internet Archive's Wayback Machine, has no E-PM2 BIN, we verified them indirectly:
+  - The repository's E-PL5 v1.6 file is byte-identical to `xdel.ru`'s live `original/penepl5/` copy (sha256 `1355c2b8…0c01`).
   - E-PM2 v1.6 blocks 1–3 are byte-identical to that independent E-PL5 file.
-  - The OM tail differs from the E-PL5 tail only in model ID and checksum.
-  - Block 0 has no independent online copy. The camera ran it on 2026-11-08 with normal stock behavior.
-- **Container tool.** `oetool` unpack and pack reproduces all six stock files byte for byte.
-- **Camera verification.** See the [camera log](../camera-log/README.md). The E-PM2 accepts modified firmware.
-- **Camera state around a flash.** Run `epm2mod camera snapshot` before and after flashing. Then compare both snapshots with `epm2mod camera diff` ([camera-shell.md](camera-shell.md#snapshot-the-camera-before-and-after-a-flash)). Any changed setting was reset by the flash or modified by the build.
+  - The OM tail (the last part of the file) differs from the E-PL5 tail only in model ID and checksum.
+  - Block 0 has no independent online copy, but the camera ran it on 2026-11-08 with normal stock behavior.
+- **Container tool.** Unpacking and packing with `oetool`, the firmware container tool, reproduces all six stock files byte for byte.
+- **Camera verification.** The E-PM2 accepts modified firmware. See the [camera log](../camera-log/README.md) for flash records.
+
+## Camera state around a flash
+
+You can capture the camera's settings before and after flashing to see what changed. Run `epm2mod camera snapshot` before and after flashing, then compare both snapshots with `epm2mod camera diff` ([camera-shell.md](camera-shell.md#snapshot-the-camera-before-and-after-a-flash)). Any changed setting was reset by the flash or modified by the build.
 
 ## Flash procedure sources (checked 2026-11-08)
+
+These sources document how to trigger a firmware flash from the memory card. They agree on the method, but they disagree on what the blinking red LED means. For the E-PM2, a blinking red light means the update is finished (sources A and B). Source D, which reads blinking as still writing, is wrong for the E-PM2.
 
 | # | Source | Camera | What it says |
 |---|---|---|---|

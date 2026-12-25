@@ -1,14 +1,18 @@
 # Look pack format EPM2LOOK.BIN version 1
 
-A **look pack** (`EPM2LOOK.BIN`) stores up to 12 film simulations (one per ART menu entry). When you run **Load Looks**, the firmware reads the file from the SD card root and validates it and copies it into persistent settings memory. The loaded film simulations persist across restarts without the card until you load another file.
+A **look pack** (`EPM2LOOK.BIN`) is a binary file on the SD card root that holds up to 12 film simulations, one for each entry in the camera's ART menu. When you run **Load Looks**, the firmware reads the file, validates it, and copies it into persistent settings memory. The loaded simulations stay across restarts without the card until you load another file.
 
-To create a look pack, run `uv run epm2mod films set -o EPM2LOOK.BIN --film ARTn=FILM`. To inspect one, run `uv run epm2mod inspect FILE`. See [cli.md](cli.md) for all flags. Implementation lives in `cli/src/epm2mod/looks/` (`lookfile.py` and `records.py` and `lookpack.py`). Design notes are in `experiments/2026-11-17-card-looks/design.md` §5.
+Film simulations travel on the card rather than in the firmware, so you can change them without flashing the camera. Because the camera has little room for them and no 3D lookup table (LUT), each record packs the values of the camera's own color controls (matrix, saturation, hue, and curves) instead of a LUT. The camera checks the file before it stores anything, and rejects the whole file if a check fails.
+
+To create a look pack without writing code, use the website, follow [the film-looks guide](../guide/film-looks.md), or run `uv run epm2mod films set -o EPM2LOOK.BIN --film ARTn=FILM`. To inspect an existing file, run `uv run epm2mod inspect FILE`. See [cli.md](cli.md) for all flags, [colour-pipeline.md](../dev/colour-pipeline.md) for what each value does to a picture, and [film-emulation.md](../dev/film-emulation.md) for how the values are found.
+
+The Python implementation lives in `cli/src/epm2mod/looks/` (`lookfile.py`, `records.py`, and `lookpack.py`). Design notes are in `experiments/2026-11-17-card-looks/design.md` §5.
 
 ## Binary layout
 
-All integers are little-endian and offsets are in bytes. Reserved bytes must be `0`.
+Use this layout to read or write `EPM2LOOK.BIN` in your own program. Every integer is little-endian (least-significant byte first), every offset is in bytes, and reserved bytes must be `0`.
 
-Header (32 bytes):
+The 32-byte header identifies the file, declares the record count and size, and stores a CRC-32 checksum (a 32-bit error-detecting code) over the payload:
 
 | Offset | Size | Field |
 |---|---|---|
@@ -22,9 +26,7 @@ Header (32 bytes):
 | 18 | 2 | Firmware version (`0x0160` for v1.6) |
 | 20 | 12 | Reserved |
 
-Records (1,708 bytes each, in any order):
-
-Common fields:
+Each record is 1,708 bytes and holds one film simulation in one slot. Records can appear in any order, and each starts with these common fields:
 
 | Offset | Size | Field |
 |---|---|---|
@@ -34,7 +36,7 @@ Common fields:
 | 4 | 16 | Menu name (ASCII, null-padded) |
 | 46 | 18 | Art matrix (`9 × s16`, row-major; each row sums to `256`) |
 
-Kind 1 (color, used for all current color and black-and-white film simulations):
+Kind 1 is the color record format used for all current color and black-and-white film simulations:
 
 | Offset | Size | Field |
 |---|---|---|
@@ -48,7 +50,7 @@ Kind 1 (color, used for all current color and black-and-white film simulations):
 
 Each tone curve encodes 1,024 non-decreasing points in `0..1023` as an initial `u16` followed by 1,023 4-bit deltas (`0..15`, low nibble first with final nibble `0`). The camera derives each slot's tone tables by sampling the curve at the stock default table entries.
 
-Kind 2 (legacy black-and-white, used only on build `card-looks` slot 4):
+Kind 2 is the legacy black-and-white format, used only on build `card-looks` slot 4:
 
 | Offset | Size | Field |
 |---|---|---|
@@ -59,7 +61,7 @@ Kind 2 (legacy black-and-white, used only on build `card-looks` slot 4):
 
 ## Slots
 
-In all current builds, every slot accepts a kind-1 record (black-and-white film simulations use saturation gain `0`). Any slot omitted from the file reverts to its stock Olympus art filter.
+Slots `0` to `11` map to the 12 entries of the camera's ART menu (ART 1 to ART 12). In all current builds, every slot accepts a kind-1 record, and black-and-white film simulations use saturation gain `0`. Any slot omitted from the file reverts to its stock Olympus art filter.
 
 | Slot | Menu entry | Default in `data/films/card-looks.json` |
 |---|---|---|
@@ -78,12 +80,30 @@ In all current builds, every slot accepts a kind-1 record (black-and-white film 
 
 ## Validation
 
-If any check fails, the camera rejects the entire file and changes nothing:
+Both the camera firmware and the `epm2mod` tool validate look packs before using them. If any camera check fails, the camera rejects the entire file and changes nothing.
 
-- **Camera checks.** Magic and version `1` and record size `1708` and count `0..12` and exact file length and CRC-32 and model/firmware IDs and unique slots `0..11` and slot kind. Curve values above `1023` clamp to `1023`.
-- **Tool checks.** Printable ASCII name and in-range gain/six-axis values and matrix row sums within `256 ± 8` and non-decreasing chroma `x` values and curve deltas in `0..15`.
+Camera checks verify the file structure and integrity:
+
+- Magic `EPLK` and format version `1`
+- Record size `1708` and count `0..12`
+- Exact file length
+- CRC-32 checksum
+- Model and firmware IDs
+- Unique slots `0..11` and slot kind
+
+The camera does not reject curve values above `1023`. It clamps them to `1023`.
+
+Tool checks catch invalid parameters before you copy the file to a card:
+
+- Printable ASCII name
+- In-range gain and six-axis values
+- Matrix row sums within `256 ± 8`
+- Non-decreasing chroma `x` values
+- Curve deltas in `0..15`
 
 ## JavaScript CRC-32 reference
+
+Use this reference function to compute the header checksum and check your own writer in JavaScript or a web tool. It matches `zlib.crc32` over bytes 16 to EOF:
 
 ```js
 function crc32(bytes) {
@@ -98,7 +118,9 @@ function crc32(bytes) {
 
 ## Test vector
 
-`uv run epm2mod look pack data/films/card-looks.json -o FILE` writes 20,528 bytes with sha256 `d566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598`. First 32 bytes:
+Use this test vector to check that your writer produces the exact header bytes and checksum expected by the camera. Running `uv run epm2mod look pack data/films/card-looks.json -o FILE` writes 20,528 bytes with sha256 `d566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598`.
+
+First 32 bytes:
 
 ```text
 00000000: 45 50 4c 4b 01 0c ac 06 30 50 00 00 a5 e2 95 74

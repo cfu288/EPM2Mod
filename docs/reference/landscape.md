@@ -1,14 +1,16 @@
 # Olympus custom firmware landscape
 
+EPM2Mod works only on the Olympus PEN E-PM2, so this page lists known custom firmware projects for other Olympus and OM SYSTEM cameras and the features each adds. Use it to find a project for your camera or another codebase to study, or check the [README](../../README.md) for EPM2Mod itself and the [model matrix](model-matrix.md) for technical details by TruePic, Olympus's image processor.
+
 ![A timeline of Olympus and OM SYSTEM cameras that have custom firmware projects, one lane per TruePic generation, from the E-P1 in 2009 to the OM-5 Mark II in 2025](../images/landscape.png)
 
-This list tracks known Olympus custom firmware projects as of 2026-12-21 from these sources:
+The timeline and table below reflect projects known as of 2026-12-21. They come from these sources:
 
 - Projects on GitHub
 - The [OM Firmware Atlas](https://xulfr.github.io/om-firmware-atlas/)
 - Caduceus's [list of ports](https://github.com/cakelesscoder/caduceus-ep7/blob/main/docs/BODIES.md)
 - [Camera Firmware Hacks](https://camerafirmwarehacks.com/olympus)
-- 43rumors roundups on [2026-11-21](https://www.43rumors.com/new-mft-hacking-roundup-e-pm2-gains-focus-peaking-e-p7-gets-150mbps-4k-and-more-om-3-upgrades/) and [2026-11-27](https://www.43rumors.com/micro-four-thirds-hacking-update-new-film-controls-focus-stacking-and-more/) and [2026-12-12](https://www.43rumors.com/one-article-to-rule-them-all-here-are-all-the-om-hacking/)
+- 43rumors roundups on [2026-11-21](https://www.43rumors.com/new-mft-hacking-roundup-e-pm2-gains-focus-peaking-e-p7-gets-150mbps-4k-and-more-om-3-upgrades/), [2026-11-27](https://www.43rumors.com/micro-four-thirds-hacking-update-new-film-controls-focus-stacking-and-more/), and [2026-12-12](https://www.43rumors.com/one-article-to-rule-them-all-here-are-all-the-om-hacking/)
 
 [db firmware](https://db-firmware-support.vercel.app/en) ([releases](https://github.com/azqeurio/om-c-firmware/releases)) patches 24 bodies from the E-M5 to the OM-5 Mark II (excluding the E-PM2) and is not repeated in each row below.
 
@@ -44,12 +46,12 @@ This list tracks known Olympus custom firmware projects as of 2026-12-21 from th
 
 Projects for Olympus cameras outside Micro Four Thirds are not on the timeline:
 
-- [EXSpark](https://github.com/FamousMaslina/EXSpark) adds 10-bit RAW and manual exposure and Lua scripts to the C-2 compact.
+- [EXSpark](https://github.com/FamousMaslina/EXSpark) adds 10-bit RAW, manual exposure, and Lua scripts to the C-2 compact.
 - [Olympus_E-500](https://github.com/KingArthur10/Olympus_E-500) adds long AE brackets to the E-500 Four Thirds DSLR.
 - [xz1-childlock](https://github.com/xx25/xz1-childlock) adds a child lock to the XZ-1 compact.
 - [TG-7 Unlocked](https://github.com/norcms/tg7-unlocked) puts an M mode in place of A mode on the TG-7.
 
-Sources for announcement years:
+Announcement years in the timeline and table come from these sources:
 
 - [E-P1 to E-M10 Mark IV (OM Firmware Atlas)](https://github.com/xulfr/om-firmware-atlas/blob/main/docs/truepic-generations.md)
 - [E-PL3](https://petapixel.com/2011/06/30/olympus-announces-three-new-pens-the-e-p3-e-pl3-and-e-pm1/)
@@ -68,7 +70,7 @@ Sources for announcement years:
 
 ## Features by generation
 
-Each cell lists stock status first (`Yes` or `Some bodies` or `No` or `Unknown`) followed by `+` and any mods that add it. In the `VI` column, stock status is the E-PM2's. For requirements and evidence and manual links, see the [model matrix](model-matrix.md#2-features-by-generation).
+This table compares stock camera features against what custom firmware adds across TruePic generations. Each cell lists stock status first (`Yes`, `Some bodies`, `No`, or `Unknown`), followed by `+` and any mods that add it. In the `VI` column, stock status is the E-PM2's. For requirements, evidence, and manual links, see the [model matrix](model-matrix.md#2-features-by-generation).
 
 ![Features by generation: what each TruePic generation has by default, and what mods add on top](../images/features-by-generation.png)
 
@@ -105,9 +107,11 @@ Each cell lists stock status first (`Yes` or `Some bodies` or `No` or `Unknown`)
 
 ## Why EPM2Mod is not a fork
 
-EPM2Mod is an independent implementation that draws ideas from other projects. Writing it from scratch was simpler than porting because TruePic VI has a different color engine.
+EPM2Mod is an independent implementation that draws ideas from other projects. Writing it from scratch was easier than porting because TruePic VI has a different color engine.
 
 ## Projects that use EPM2Mod
 
-- [pen-ep-mods](https://github.com/Ilia/pen-ep-mods) ports EPM2Mod's Disable IBIS edits to the E-P1 and E-P2 and E-P3. It also ports EPM2Mod's film simulation build to the E-P3. Its E-P1 builds add focus peaking and film simulations from the card and are marked tested on a camera.
+Other camera projects reuse parts of EPM2Mod's code and patches:
+
+- [pen-ep-mods](https://github.com/Ilia/pen-ep-mods) ports EPM2Mod's Disable IBIS edits to the E-P1, E-P2, and E-P3. It also ports EPM2Mod's film simulation build to the E-P3. Its E-P1 builds add focus peaking and film simulations from the card and are marked tested on a camera.
 - [ep1-no-ibis-mod](https://github.com/MrJoshMurray/ep1-no-ibis-mod) is a Disable IBIS mod for the E-P1 using EPM2Mod's container code.

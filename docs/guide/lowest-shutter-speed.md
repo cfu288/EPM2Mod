@@ -1,6 +1,6 @@
 # Lowest S/S Setting
 
-In P and A modes with ISO Auto, Lowest S/S Setting sets the shutter speed at which the camera starts raising ISO.
+In P and A modes with ISO Auto, Lowest S/S Setting controls the slowest shutter speed the camera uses before raising ISO. A faster value keeps moving subjects sharp at the cost of more noise, while a slower value does the reverse.
 
 ## Setup
 

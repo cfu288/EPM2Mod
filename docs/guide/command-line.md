@@ -1,6 +1,8 @@
 # Command line
 
-Use these commands to write EPM2Mod and film simulations to an SD card. First complete the clone step in [Using the command line](../../README.md#using-the-command-line). Run each command from that folder. For every command and option, see the [command-line reference](../reference/cli.md).
+These commands write EPM2Mod and film simulations to an SD card. Use them instead of the graphical installer when you prefer a terminal or want to repeat the same install with one command.
+
+First complete the clone step in [Using the command line](../../README.md#using-the-command-line). Run each command from that folder. For every command and option, see the [command-line reference](../reference/cli.md).
 
 Format your SD card in the camera before you start.
 
@@ -12,7 +14,7 @@ Find the folder of your SD card:
 uv run epm2mod cards
 ```
 
-The command prints one line per card with its name and size and free space and folder. Use the folder at the end of the line in place of `/path/to/card` in the other commands. If no card is connected, the command prints `no SD card found: plug one in`.
+The command prints one line per card with its name, size, free space, and folder. Use the folder at the end of the line in place of `/path/to/card` in the other commands. If no card is connected, the command prints `no SD card found: plug one in`.
 
 ## install
 

@@ -59,7 +59,7 @@ Saved Mysets appear in place of iAUTO whenever you open the top menu. Each saved
 
 If **Fn Function** is set to the active Myset, one press of **Fn** also exits it.
 
-From P or A or S or M mode, switching to the first Myset takes five button presses and exiting takes two.
+From P, A, S, or M mode, switching to the first Myset takes five button presses and exiting takes two.
 
 ### Settings saved in a Myset
 

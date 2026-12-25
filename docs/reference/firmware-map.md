@@ -1,31 +1,54 @@
 # E-PM2 v1.6 firmware map
 
-This map documents what the stock E-PM2 v1.6 firmware contains and where each subsystem lives. It is a reference for reverse engineering only.
+This map locates the code and data inside the stock Olympus E-PM2 v1.6 firmware. Olympus's firmware is 14 MB of compiled code with no source and no documentation, so you have to find a feature before you can change it. The project went through the whole program once and recorded what lives where so you do not have to start from zero.
 
-- **Evidence labels**: **verified** means read directly in the code or bytes. **inferred** means deduced from strings or names or layout only.
-- **Second pass**: Every hidden or dormant or stub feature was rechecked against code and menu tables and eight camera bodies (`10-hidden-features.md`). The tables below show those verdicts.
-- **Sources**: The subsystem sections in `experiments/2026-11-08-feature-map/sections/` hold the detailed addresses. Hand spot checks are in `NOTES.md` in that folder.
-- **Generated maps**: No firmware-derived table is committed. Run `tools/fwmap.py build` to generate the function list and call graph and string references in `build/map/`.
-- **Addresses**: All addresses are runtime addresses. Subtract `0x7E421020` (base verified) to get the block-0 offset.
-- **Tools**: `tools/fwmap.py build` builds the database of about 66,000 functions. Query it with `fn` / `str` / `range` / `xref` / `tasks` or disassemble ranges with `tools/disasm.py`.
+Use this page when you want to find the code behind a camera feature, check whether dormant code exists, or identify an unknown runtime address. If you need something else, check one of the companion docs:
+
+- [code-space-map.md](code-space-map.md) for free bytes where you can place new code
+- [feasibility.md](../dev/feasibility.md) for whether a feature can be built
+- [load-order.md](../dev/load-order.md) for when each region is in memory
+- [firmware-format.md](firmware-format.md) for the container file layout
+
+No firmware-derived tables are committed to the repository. To search functions, strings, and call graphs yourself, build the local database of about 66,000 functions and query it:
+
+```sh
+uv run python tools/fwmap.py build
+uv run python tools/fwmap.py fn 0x7E628303   # CamCommand: its strings, callers and callees
+```
+
+The `build` command writes the function list, call graph, and string references into `build/map/`. You can query the database with `fn`, `str`, `range`, `xref`, or `tasks`, and disassemble address ranges with `tools/disasm.py`.
+
+## How to read this map
+
+Because this map comes from reverse engineering compiled bytes, each entry carries an evidence status and a reference back to the analysis notes.
+
+- **Addresses**: All addresses are runtime addresses, meaning where the code sits in memory while the camera runs. Subtract `0x7E421020` (base verified) to get the block-0 file offset.
+- **Evidence labels**: **verified** means read directly in the code or bytes. **inferred** means deduced from strings, names, or layout only.
+- **Corrections and rounds**: Struck-through text in a table marks an earlier finding that a later round corrected. Labels such as `(D3 2026-11-09)` name the analysis round and date.
+- **Second pass**: Every hidden, dormant, or stub feature was rechecked against code, menu tables, and eight camera bodies in `10-hidden-features.md`. The tables below show those verdicts.
+- **Detailed notes**: Section numbers refer to the subsystem notes in `experiments/2026-11-08-feature-map/sections/`. Hand spot checks live in `NOTES.md` in that same folder.
 
 ## Architecture at a glance
+
+The E-PM2 firmware runs on two CPU cores under uITRON, a real-time operating system, organized in six software layers from hardware drivers up to the graphical user interface. Understanding these layers helps you trace a user action down to the hardware or find where a background task lives.
 
 - **Two CPU cores running uITRON** (verified, section 01):
   - A task ID stores the CPU number in bits 12–14. CPU0 has 147 tasks (table at block offset `0x17CB0`), and CPU1 has 30 tasks (table at `0x1C490`).
   - `OlyTaSt` (`0x7E449541`) passes a CPU1 ID to the other core. Both cores run the same block-0 code, and the crash handler reads the CPU ID at `0x8050`.
-  - CPU1 runs AVCHD encoding and art processing and the C3D 3D engine and the AVPI middleware (D1 2026-11-09). Tasks `0x1011–0x101B` are AVPI threads (`0x7EE8FBB1`). `0x101C` is `AvScaTask` and `0x101D–0x101E` are AVPI service tasks (section 13b).
+  - CPU1 runs AVCHD video encoding, art processing, the C3D 3D engine, and the AVPI middleware (D1 2026-11-09). Tasks `0x1011–0x101B` are AVPI threads (`0x7EE8FBB1`). `0x101C` is `AvScaTask`, and `0x101D–0x101E` are AVPI service tasks (section 13b).
 - **Software layers from bottom to top**:
-  1. **Kernel wrappers**: `Oly*` wrappers for tasks and event flags and queues and semaphores.
+  1. **Kernel wrappers**: `Oly*` wrappers for tasks, event flags, queues, and semaphores.
   2. **Drivers and peripheral tasks**: Located in `0x7E42–0x7E52`.
-  3. **Service tasks**: Lens and firmware update and `TAKE_*` shooting control and strobe and files. Also `REC_*` still recording and `MOV_*` movie and `PLAY_*` playback and `AUD_*` audio and `ART` and `FACE` and PC/PTP tasks.
+  3. **Service tasks**: Lens, firmware update, `TAKE_*` shooting control, strobe, and files. Also `REC_*` still recording, `MOV_*` movie, `PLAY_*` playback, `AUD_*` audio, `ART`, `FACE`, and PC/PTP tasks.
   4. **C camera API**: About 640 `api_*` functions at `0x7E675E64–0x7E68F048`. Asynchronous calls go through `api_exec_start` using a 36-entry `funcno`-to-queue table (section 03).
-  5. **C++ application**: Statecharts on IBM Rhapsody's OXF runtime (inferred, strong). `HIGHLEVEL_MAIN` runs one event loop with 1,273 event classes and 1,268 IDs (section 13c; D1 2026-11-09).
-  6. **GUI**: `GUI App` (`CA_MAIN`) lives at `0x7ECCB800–0x7EE02094` (D2 2026-11-09). The rest of `0x7ECA–0x7EE2` is data and a C3D GL library (section 13d). Settings go through an API object to `Get/Set_CameraInfo` and the `prm` store (section 07).
-- **Link order is preserved**: Code from each source file is contiguous, and its strings follow in the same order (verified). The module table in the map notes places 152 source files (git commit `b1b8b1e`). Round D2 added 11 `cam_*.c` rows (placement `inferred-14b`) and two unnamed modules (`sc` and `wb`) and moved 22 `first_fn` entries to the real file starts (D2 2026-11-09). Round D3 added six camera-core rows and three unnamed modules (`SDET` / `mdet` / `res`, placement `inferred-15b`). It also expanded `cam_lens.c` / `cam_set.c` / `cam_still_live_bulb.c` and aligned `Cmp_PlayComponentBase` and `CmpPEvV` (D3 2026-11-09).
-- **Overlays and `.data` init**: Boot copies part of block 0 from flash (`Usr1`). BASIC/DPS and ADJ/PTP/USB load on demand (verified, section 01). Reset code copies the `.data` init image `0x7E8DA000–0x7E8F3113` to RAM `0x602A9B40–0x602C2C53` (`ROM = RAM + 0x1E6304C0`). The walker at `0x7E44B6B0` runs one static-constructor table per segment (14d §1, verified; D2 2026-11-09).
+  5. **C++ application**: Statecharts on IBM Rhapsody's OXF runtime (inferred, strong). `HIGHLEVEL_MAIN` runs one event loop with 1,273 event classes and 1,268 IDs (section 13c, D1 2026-11-09).
+  6. **GUI**: `GUI App` (`CA_MAIN`) lives at `0x7ECCB800–0x7EE02094` (D2 2026-11-09). The rest of `0x7ECA–0x7EE2` is data and a C3D GL graphics library (section 13d). Settings go through an API object to `Get/Set_CameraInfo` and the `prm` parameter store (section 07).
+- **Link order is preserved**: Code from each source file is contiguous, and its strings follow in the same order (verified). The module table in the map notes places 152 source files (git commit `b1b8b1e`). Round D2 added 11 `cam_*.c` rows (placement `inferred-14b`) and two unnamed modules (`sc` and `wb`), and moved 22 `first_fn` entries to the real file starts (D2 2026-11-09). Round D3 added six camera-core rows and three unnamed modules (`SDET`, `mdet`, and `res`, placement `inferred-15b`). It also expanded `cam_lens.c`, `cam_set.c`, and `cam_still_live_bulb.c`, and aligned `Cmp_PlayComponentBase` and `CmpPEvV` (D3 2026-11-09).
+- **Overlays and `.data` init**: Boot copies part of block 0 from flash (`Usr1`). BASIC/DPS and ADJ/PTP/USB load on demand (verified, section 01). Reset code copies the `.data` init image `0x7E8DA000–0x7E8F3113` to RAM `0x602A9B40–0x602C2C53` (`ROM = RAM + 0x1E6304C0`). The walker at `0x7E44B6B0` runs one static-constructor table per segment (14d §1, verified, D2 2026-11-09).
 
 ### Address regions of block 0
+
+This table breaks block 0 into major address ranges so you can tell which subsystem owns an address at a glance.
 
 | Range | Contents | Section |
 |---|---|---|
@@ -50,36 +73,41 @@ This map documents what the stock E-PM2 v1.6 firmware contains and where each su
 
 ### Boundary notes
 
-**Round D1 (2026-11-09; sections 13a–13f)** — already reflected in the table above:
+Later analysis rounds pinpointed exact boundaries between modules inside the broad ranges above. Use these notes when you need the exact start or end of a library, segment, or overlay.
+
+**Round D1 (2026-11-09, sections 13a–13f)** — already reflected in the table above:
 
 - **C runtime `0x7E4FE000–0x7E501C5A`**: `0x7E4C90CA–0x7E4FDFFF` is padding. `0x7E501C5B` is `USRTEST` task A (13a, verified).
-- **IMG image-job library `0x7E544AA9–~0x7E576D58`**: Contains the job API and `IMG_PRECON` (pixel-defect correction in cmd 0 and WB/color calibration in cmds 1–4). Also contains `IMG_ART_P` and `IMG0_LOCAL` and art CPU kernels. The `buff` manager (`~0x7E576D59–0x7E579C33`) is a separate module (13a/14b; anchors verified and whole-range membership inferred from call graph).
+- **IMG image-job library `0x7E544AA9–~0x7E576D58`**: Contains the job API and `IMG_PRECON` (pixel-defect correction in cmd 0, and WB/color calibration in cmds 1–4). Also contains `IMG_ART_P`, `IMG0_LOCAL`, and art CPU kernels. The `buff` manager (`~0x7E576D59–0x7E579C33`) is a separate module (13a/14b, anchors verified and whole-range membership inferred from call graph).
 - **Face and `mcon`**: `FACE_*` code (to `0x7E6FCA5F`) and `mcon` (`0x7E6FCA60–0x7E70787F`) sit in the movie region rather than still recording (13e, verified).
 - **OKAO PT `0x7E72CFA1–0x7E731584`**: Ends at `ret` at `0x7E731582`. `libc` `_ctype` follows at `0x7E731588` (13b, verified).
-- **Statechart / `Com_` / `Dev` / `Ctg`**: `CmpSts_SingleStillShootingSequence_NEW` ends at `0x7EB84344` and `Com_` starts at `0x7EB84345`. `Dev*` part 1 ends at `0x7EB93422` and categories start at `0x7EB93423` (13c/14c, verified call edges).
+- **Statechart, `Com_`, `Dev`, and `Ctg`**: `CmpSts_SingleStillShootingSequence_NEW` ends at `0x7EB84344` and `Com_` starts at `0x7EB84345`. `Dev*` part 1 ends at `0x7EB93422` and categories start at `0x7EB93423` (13c/14c, verified call edges).
 - **OXF runtime `0x7EBA48BC–0x7EBA7BC0`**: `0x7EBA4868–0x7EBA48BB` belongs to `Dev*` part 2. **OKAO Smart Skin `0x7EBA7BC1–0x7EBABF8D`** follows OXF (13b/13c, verified bounds).
 - **C3D GL library `0x7EE02095–0x7EE294B4`**: The 223-slot `{name, fn}` table at `0x7F023B8C` has 29 `egl*` and 194 `gl*` entries. Only the 3D engine GL backend and overlay C3D bridges call it (13d/D2, verified call edges and bytes).
 - **zlib and C3D framework**: `zlib` is `0x7EE5F5F3–0x7EE619C6`. The C3D framework is one module from `0x7EE619C7` to `0x7EE8F4F3` (08 §5/D2, verified).
 - **AVPI `0x7EE8F4F4–0x7EECE318`**: Block-0 code ends at `0x7EECE318` (13b, verified).
-- **Rodata `0x7F021020–0x7F034000`**: Contains GL name pools and libpng/zlib strings and AVPI tables from `0x7F02F684` (13b/14a, verified).
+- **Rodata `0x7F021020–0x7F034000`**: Contains GL name pools, libpng/zlib strings, and AVPI tables from `0x7F02F684` (13b/14a, verified).
 
-**Round D2 (2026-11-09; sections 14a–14e)** — already reflected in the table above:
+**Round D2 (2026-11-09, sections 14a–14e)** — already reflected in the table above:
 
-- **Load segments (14d §1, verified)**: Each code segment is followed by its rodata and static-constructor table run by `0x7E44B6B0`. Segment 1 has code `0x7E4FE000–0x7E731584` (plus `0x7E8808C0–0x7E880F43`) and rodata `0x7E731588–0x7E8808BF` and constructors at `0x7E880F44` (24 B). Segment 2 has code `0x7E8F5800–0x7EBABF8D` and rodata `0x7EBABF90–0x7ECB083B` and constructors at `0x7ECB083C` (76 B). Segment 3 starts with GUI code at `0x7ECCB800` and has constructors at `0x7F033AC8` (180 B). Segment 4 (`0x7F06ADC4`) and segment 5 (`0x7F0EB484`) constructor tables are empty.
+- **Load segments (14d §1, verified)**: Each code segment is followed by its rodata and static-constructor table run by `0x7E44B6B0`. Segment 1 has code `0x7E4FE000–0x7E731584` (plus `0x7E8808C0–0x7E880F43`), rodata `0x7E731588–0x7E8808BF`, and constructors at `0x7E880F44` (24 B). Segment 2 has code `0x7E8F5800–0x7EBABF8D`, rodata `0x7EBABF90–0x7ECB083B`, and constructors at `0x7ECB083C` (76 B). Segment 3 starts with GUI code at `0x7ECCB800` and has constructors at `0x7F033AC8` (180 B). Segment 4 (`0x7F06ADC4`) and segment 5 (`0x7F0EB484`) constructor tables are empty.
 - **`.data` init image**: `0x7E8DA000–0x7E8F3113` (102,676 B) copies to RAM `0x602A9B40–0x602C2C53` (constants at `0x7E4212B8–0x7E4212E0`, verified). Subtract `0x1E6304C0` from a `.data` ROM address to search for RAM references (14d §3.8).
-- **3D stack (14a §1, verified)**: DMP EGL/GL (`0x7EE02095`) → 3D engine core (`0x7EE294B5`) → image decoders (`0x7EE5B5BC`) → libpng (`0x7EE5D00D`) → zlib (`0x7EE5F5F3`) → C3D framework (`0x7EE619C7`) → AVPI. Only overlay B calls C3D, and the GUI never calls GL.
+- **3D stack (14a §1, verified)**: DMP EGL/GL (`0x7EE02095`) calls 3D engine core (`0x7EE294B5`), then image decoders (`0x7EE5B5BC`), libpng (`0x7EE5D00D`), zlib (`0x7EE5F5F3`), C3D framework (`0x7EE619C7`), and AVPI. Only overlay B calls C3D, and the GUI never calls GL.
 - **GUI entry points**: GUI code starts at `0x7ECCB800` (14d, verified). `CCommon` starts at its constructor `0x7ECFF983` (14e §1, verified).
-- **CMIO blob `0x7E86DD80–0x7E8808BF`**: A 76,608-byte high-entropy blob (`CMIO` + `0xDC090001`; inferred `UnknownBlock2`). `0x7E5586B9` copies it for the ORF header builder `0x7E71969F` (14d §3.2, verified).
-- **Overlay A**: DPS ends at `0x7F0645C0`. `0x7F0645C1–0x7F0691C5` is the red-eye correction library (`FACE` cmd 5) and the BASIC keyword table starts at `0x7F0691C8` (13b, verified).
+- **CMIO blob `0x7E86DD80–0x7E8808BF`**: A 76,608-byte high-entropy blob (`CMIO` + `0xDC090001`, inferred `UnknownBlock2`). `0x7E5586B9` copies it for the ORF header builder `0x7E71969F` (14d §3.2, verified).
+- **Overlay A**: DPS ends at `0x7F0645C0`. `0x7F0645C1–0x7F0691C5` is the red-eye correction library (`FACE` cmd 5), and the BASIC keyword table starts at `0x7F0691C8` (13b, verified).
 
 **Row edges from round L1 (2026-11-09)**: The 1-MB offsets fell inside functions, so the table rows align to function edges:
-- Lens function `0x7E520E2D` ends at `0x7E521132` and `fcs` function `0x7E620C6F` ends at `0x7E6211E0`.
-- The PrintIM/Exif/MakerNote writer ends at `0x7E70B3F7` (`0x7E70B3F8` is a `rec` init, inferred) and code segment 1 ends with OKAO PT at `0x7E731584`.
-- User-shell support starts at `0x7E965FD1` and categories end at `0x7EBA0AA8`.
-- Segment-2 rodata ends at `0x7ECB083B` and the GL library ends at `0x7EE294B4`.
-- Four code ranges run into data or padding in the function database: OKAO PT (`0x7E731584`) and code block `0x7E880F43` and Smart Skin (`0x7EBABF8D`) and AVPI (`0x7EECE318`). Each end address marks the last verified `ret`.
+
+- Lens function `0x7E520E2D` ends at `0x7E521132`, and `fcs` function `0x7E620C6F` ends at `0x7E6211E0`.
+- The PrintIM/Exif/MakerNote writer ends at `0x7E70B3F7` (`0x7E70B3F8` is a `rec` init, inferred), and code segment 1 ends with OKAO PT at `0x7E731584`.
+- User-shell support starts at `0x7E965FD1`, and categories end at `0x7EBA0AA8`.
+- Segment-2 rodata ends at `0x7ECB083B`, and the GL library ends at `0x7EE294B4`.
+- Four code ranges run into data or padding in the function database: OKAO PT (`0x7E731584`), code block `0x7E880F43`, Smart Skin (`0x7EBABF8D`), and AVPI (`0x7EECE318`). Each end address marks the last verified `ret`.
 
 ## Firmware package and blocks
+
+A firmware update file contains several blocks for different subsystems, and the camera's updater validates them before flashing.
 
 | Part | What it is | Basis |
 |---|---|---|
@@ -91,14 +119,16 @@ This map documents what the stock E-PM2 v1.6 firmware contains and where each su
 
 **What the updater checks** (section 02, verified):
 
-- **Card files**: Searches for S (boot block) / A (language) / M (stabilizer) / V (sound) / D (C3D) / T (pictures) / E/G/H/W/E100 (main package) / `DATE` / `PICTURE1JPG` / N.
-- **Main package sections**: Checks maker byte `O` and a known type letter and the model ID. Also checks a trailer copy of the header and a zero 32-bit word sum.
+- **Card files**: Searches for S (boot block), A (language), M (stabilizer), V (sound), D (C3D), T (pictures), E/G/H/W/E100 (main package), `DATE`, `PICTURE1JPG`, and N.
+- **Main package sections**: Checks maker byte `O`, a known type letter, and the model ID. Also checks a trailer copy of the header and a zero 32-bit word sum.
 - **Model ID check**: Accepts `0x1010` (E-PM2) or `0x1000` (E-PL5) for `E` packages (`0x7E543ED8` / `0x7E543EE9`, verified). Keep E-PL5 files off the SD card because the updater will not block them.
 - **No version check**: The updater does not check version numbers or block downgrades.
 - **Date file**: Writes `DATE????BIN` to flash `0x40140000` with no checksum.
 - **Accessory firmware**: Lens (`L???????BIN`) and strobe (`F???????BIN`) updates run from the menu or USB. Lens updates transfer in 128-byte packets.
 
 ## Feature inventory
+
+These tables list what was found for each camera feature, where its code lives, and whether you can reach it on a stock camera.
 
 Status definitions:
 
@@ -110,6 +140,8 @@ Status definitions:
 `(inf)` after a status means the status itself is inferred.
 
 ### Shooting
+
+This table covers camera control, exposure, autofocus, and scene or face detection during still shooting.
 
 | Feature | Status | Where | Notes | § |
 |---|---|---|---|---|
@@ -135,6 +167,8 @@ Status definitions:
 
 ### Movie
 
+This table covers video recording codecs, limits, effects, and dormant movie features.
+
 | Feature | Status | Where | Notes | § |
 |---|---|---|---|---|
 | MOV (H.264) 1080/720, Fine/Normal | Active | settings 26225 = 3, 34145 = 6 / 3, 33105[7] | 20/17 and 13/10 Mb/s | 04 |
@@ -147,6 +181,8 @@ Status definitions:
 | Movie cut/trim, still-from-movie | Absent | — | Only the time-lapse builder exists. (Movie tele-converter code does exist; reachability not traced, 10c) | 04, 10c |
 
 ### Playback and editing
+
+This table covers image playback, in-camera editing, slideshows, and stubbed organizer features.
 
 | Feature | Status | Where | Notes | § |
 |---|---|---|---|---|
@@ -162,6 +198,8 @@ Status definitions:
 
 ### Audio
 
+This table covers the audio codec, digital signal processing filters, and audio watchdog.
+
 | Feature | Status | Where | Notes | § |
 |---|---|---|---|---|
 | Codec WM8946, record/play, speaker | Active | AUD_MAIN 0x7E95BB4F | Shares a serial bus with the HDMI chip. Confirmed: SIO ch2 also carries the touch panel and the display VSC, with a GIO mux (D1 2026-11-09) | 05, 13f |
@@ -170,6 +208,8 @@ Status definitions:
 | Audio watchdog | Active | AUD_WATCH_DOG | Force-stops on stalled audio DMA | 05 |
 
 ### Connectivity
+
+This table covers USB, HDMI, touch panel firmware, wireless cards, and accessory-port devices.
 
 | Feature | Status | Where | Notes | § |
 |---|---|---|---|---|
@@ -184,6 +224,8 @@ Status definitions:
 | IEEE 1394 | Stub | PC_I1394, PC_1394PNP | Drain their queue and exit | 08 |
 
 ### Platform and debug services
+
+This table covers boot flow, command shells, hidden debug menus, factory adjustment, and settings storage.
 
 | Feature | Status | Where | Notes | § |
 |---|---|---|---|---|
@@ -201,6 +243,8 @@ Status definitions:
 
 ## Fixed points
 
+Use these verified addresses and offsets as starting landmarks when disassembling or searching the firmware.
+
 | What | Where |
 |---|---|
 | Runtime base of block 0 | 0x7E421020 |
@@ -216,12 +260,16 @@ Status definitions:
 
 ## Corrections made during mapping
 
+Several early assumptions turned out to be wrong during the second pass and later rounds. Check this list before relying on older notes.
+
 - **Task table**: The first pass read one field off and renamed the last rows from strings. Section 01 recovered the real `{id, …, entry, …}` layout from boot labels. Only the boot task has `TA_ACT` (verified).
 - **Function database**: Pointer and integer tables in `0x7EEE–0x7F02` produced about 1,300 false functions, and offset-aligned pages hid the BASIC overlay. Both are fixed by marking table pages as data and aligning pages to runtime addresses.
 - **PENPAL and accessory port**: An earlier correction wrongly claimed the E-PM2 lacks an accessory port. Olympus v1.2 release notes add VF-4 EVF support, and PENPAL/EVF code is active when the accessory is attached.
 - **Movie limit units**: Confirmed as 512-byte sectors (section 04).
 
 ## Open questions
+
+These items remain unresolved or only partly traced after the current mapping rounds.
 
 1. Whether HDR BKT appears on the camera and whether a retail body passes the `SS_DEBUGMENU` gate (entry found in section 13d).
 2. How the app stops recording after `RECMOVIE_TIME_LIMIT`, and why Olympus specifies 22 minutes for Full HD Fine when code computes 26.6 minutes.

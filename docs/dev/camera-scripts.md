@@ -1,12 +1,18 @@
 # Camera scripts
 
-A camera script is a plain text file that tells your E-PM2 which keys to press, which settings to read or change, when to press the shutter, and what must be true afterward. You compile it with `epm2mod script` into a small binary file on the SD card, and the camera's card runner plays it by itself with the USB cable unplugged. As it runs, the camera writes events to `EPM2LOG.BIN`, which `epm2mod script read` turns into `PASS`, `FAIL`, or `NO RECORD` for each criterion you wanted to prove.
+A camera script (`.src`) is a text file that tells your E-PM2, running EPM2Mod custom firmware, which keys to press, which settings to read or change, when to press the shutter, and what must hold afterward. Pressing buttons by hand is slow, error-prone, and hard to repeat. Automating the sequence lets you test firmware changes reliably without standing over the camera.
 
-Pressing buttons by hand is slow, prone to mistakes, and impossible to repeat identically. Sending keys over USB does not work in USB mode Storage because the computer owns the card, so the camera ignores keys and cannot take pictures. Running the script inside the camera from the card solves this, and every firmware release is tested this way.
+You can play a camera script in two ways.
+
+With the **card runner**, `epm2mod` (the project's command-line tool) compiles your script with `epm2mod script stage` onto the SD card, and the camera runs it with the cable unplugged. Afterward, `epm2mod script read` turns `EPM2LOG.BIN` into `PASS`, `FAIL`, or `NO RECORD`.
+
+With the **cable runner**, the computer plays the same script over USB in USB mode MTP with no card file and no restart. It presses keys, releases the shutter, and reads the Debug Log from memory on builds with the project's USB operations, which the pinned build includes. The release test suite uses this route for the project's scripts.
+
+You write the script the same way for both. The steps below use the card runner, because no `epm2mod` command plays a script of your own over the cable.
 
 Three ideas shape how camera scripts work:
 
-- **Three programs take part.** The compiler and log reader run on your computer, the emulator (`om-emu`, which runs the real firmware without a lens, sensor picture, or USB device) rehearses the script first, and the card runner in the camera plays it.
+- **Three programs take part.** For the card runner, the compiler and log reader run on your computer, the emulator (`om-emu`, which runs the real firmware without a lens, sensor picture, or USB device) rehearses the script first, and the card runner plays it.
 - **The camera decides nothing.** Scripts have no branches or variables on the camera, so the runner only plays operations and logs events. Your computer evaluates every `expect` check afterward from the log, where a bracketed label like `[SET]` names one criterion to prove.
 - **Safety checks run before staging.** Because a script presses real keys, a wrong path could format the card. To prevent this, `epm2mod script check` rehearses every script in the emulator and refuses any run that reaches a dangerous screen, and the compiled file carries a checksum tied to one build.
 
@@ -24,12 +30,12 @@ Setting `6` is ISO, and `1536` is ISO 200. The label in brackets (`SET`) names t
 
 ## Related pages
 
-Use the right tool and reference page for your task before writing a card script:
+You need a script for keys and pictures, because `epm2mod camera run` cannot send them. For other tasks, use these pages:
 
-- **[camera-shell.md](camera-shell.md):** Use this when a USB cable and one-line commands are enough, such as reading settings or checking the shutter count.
+- **[camera-shell.md](camera-shell.md):** Read or write settings and memory over the cable with `epm2mod camera run` when one-line commands are enough, such as checking the shutter count.
 - **[Camera API reference](../reference/camera-api.md):** Look up a step's arguments, Debug Log (EPM2Mod's event log, `EPM2LOG.BIN`) records, or a setting's numeric ID.
 - **[recipes.md](recipes.md):** Find ready-made sequences for common actions like opening a menu or taking a picture.
-- **[testing.md](testing.md):** See how camera scripts fit into firmware release testing. Release tests also run scripts over the USB cable in USB mode MTP using the cable runner in `cli/tests/e2e`, which is what `walk` lines target.
+- **[testing.md](testing.md#camera-runs):** Run the project's release scripts over the cable with `uv run pytest tests/e2e` from `cli/`, which uses the cable runner (`walk` lines target this suite).
 
 ## Getting started
 
@@ -255,7 +261,7 @@ Builds from `myset-panel-6` onward (version 4 of the card runner) support schedu
 1. Flash the build and copy a staged `EPM2CMD.BIN` to the SD card root.
 2. Connect the camera in USB Storage mode with the card unmounted on your computer and run:
 
-   ```sh
+      ```sh
    uv run epm2mod camera run data/cam/script-arm.txt
    ```
 

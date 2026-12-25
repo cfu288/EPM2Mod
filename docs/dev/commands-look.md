@@ -1,14 +1,20 @@
 # Look command
 
-Use `uv run epm2mod look pack` to build a look pack (`EPM2LOOK.BIN`) from a list of fit files. Use this command to test a film simulation that is not in the catalog yet. For film simulations already in the catalog, use `epm2mod films set` ([command-line guide](../guide/command-line.md#films-set)). See [film-emulation.md](film-emulation.md) for how fits are generated and [look-file-format.md](../reference/look-file-format.md) for the binary format. For every option, see the [command-line reference](../reference/cli.md#epm2mod-look-pack).
+The `uv run epm2mod look pack` command builds a look pack (`EPM2LOOK.BIN`), which holds the film simulations for the 12 ART entries of the camera's ART menu. Because film simulations travel on the SD card separately from the firmware, you can test a new one on the camera with Load Looks without flashing.
+
+For film simulations already in the catalog, use `epm2mod films set` ([command-line guide](../guide/command-line.md#films-set)). To make a fit file from a LUT, see [commands-lut.md](commands-lut.md). See [film-emulation.md](film-emulation.md) for how fits are generated, [look-file-format.md](../reference/look-file-format.md) for the binary format, and the [command-line reference](../reference/cli.md#epm2mod-look-pack) for every option.
 
 ## look pack
 
-A fit file stores the color curves and matrix of one film simulation ([film-emulation.md](film-emulation.md)). A look list is a JSON file that maps each ART slot to a fit file. To create your own look list, copy `data/films/card-looks.json` and update its fit file paths.
+Use `look pack` to compile a JSON look list into `EPM2LOOK.BIN` and print the steps to load it on the camera. A fit file stores the color curves and matrix of one film simulation ([film-emulation.md](film-emulation.md)), and a look list maps each ART slot to a fit file.
+
+To create your own look list, copy `data/films/card-looks.json` and update its fit file paths, then build the look pack:
 
 ```sh
 uv run epm2mod look pack data/films/card-looks.json -o /path/to/EPM2LOOK.BIN
 ```
+
+The command prints instructions for loading the file on the camera and lists the 12 ART entries it wrote:
 
 ```text
 On the camera:
@@ -24,4 +30,4 @@ wrote /path/to/EPM2LOOK.BIN (films, sha256 d566f667f563bf7f5f201f9603d50b7f3536d
   ART12 Double-X
 ```
 
-The command labels the file `films` in its output because a look pack holds film simulations. To write the look pack directly to an SD card listed by `epm2mod cards`, use `--card /path/to/card` instead of `-o FILE`. The printed steps then start at ejecting the card.
+The command labels the file `films` in its output because a look pack holds film simulations. To write the look pack directly to an SD card listed by `epm2mod cards`, pass `--card /path/to/card` instead of `-o FILE`. The printed steps then start at ejecting the card.

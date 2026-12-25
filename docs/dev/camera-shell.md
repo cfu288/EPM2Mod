@@ -1,13 +1,13 @@
 # Camera shell
 
-The E-PM2 firmware contains an internal text command line that Olympus left in for factory testing (inferred). It has no password, and you type one line to get an answer back. USB mode Storage works with Olympus's own firmware, while USB mode MTP needs EPM2Mod, this project's custom firmware for the E-PM2. `epm2mod` is the project's command-line tool, and `epm2mod camera` sends shell lines over the USB cable while refusing dangerous commands, such as formatting the card or erasing flash, by enforcing a tested allowlist.
+The E-PM2 firmware contains an internal text command line that Olympus left in for factory testing (inferred). It has no password. You send it one line and get an answer back. `epm2mod camera`, a part of the project's command-line tool, sends shell lines over the USB cable and enforces a tested allowlist so dangerous commands like formatting the card or erasing flash are refused.
 
 The camera has no public programming interface and shows little about itself on its screen. This shell can print the shutter count, the lens's identity, the battery's raw readings, all 736 settings, and even memory. The project uses it to check that a firmware update took, see what an update changed, find out what an unknown setting does, and test builds without a person reading screens. The same USB connection also carries the webcam, tethering, and firmware updates over the cable.
 
 The camera has two useful USB modes:
 
-- **Storage.** The camera acts as a disk, and the shell is reached through Olympus's vendor commands. This works on Olympus's own firmware too. Because the computer owns the card in Storage mode, the camera cannot take pictures and ignores keys. On macOS, the Storage shell needs root.
-- **MTP.** In Picture Transfer mode, the shell answers only on EPM2Mod builds that include the project's USB operations (`usb-tools-5` and later, including the pinned build). MTP needs no admin rights, which is why the setup guide uses it.
+- **Storage.** The camera acts as a disk, and the shell is reached through Olympus's vendor commands, which works on Olympus's own firmware too. Because the computer owns the card, the camera ignores keys and cannot take pictures. On macOS, the Storage shell needs root.
+- **MTP.** In Picture Transfer mode, the shell answers only on EPM2Mod (the project's custom firmware) builds with the project's USB operations (`usb-tools-5` and later, including the pinned build). MTP needs no admin rights, which is why the setup guide uses it, and keys and pictures work while a session holds live view.
 
 After you follow [Set up](#set-up), you can save every setting, the shutter count, and the battery and lens state to a file with `uv run epm2mod camera snapshot /path/to/before.json`. To read the shutter count alone, put `send sdk api l06` in a text file and run `uv run epm2mod camera run /path/to/script.txt`. `RELEASE` in the answer is the shutter count in hexadecimal.
 
@@ -16,7 +16,7 @@ After you follow [Set up](#set-up), you can save every setting, the shutter coun
 Use these pages when you need details outside the shell and `epm2mod camera`:
 
 - [camera-api.md](../reference/camera-api.md): command arguments, answers, and setting IDs in compact form.
-- [camera-scripts.md](camera-scripts.md): pressing keys and taking pictures off the USB cable.
+- [camera-scripts.md](camera-scripts.md): camera scripts (`.src`) for pressing keys and taking pictures, and the two ways to play them.
 - [recipes.md](recipes.md): ready-made developer tasks.
 - [cli.md](../reference/cli.md#epm2mod-camera): CLI flags for `epm2mod camera`.
 - [testing.md](testing.md): how camera tests fit in a release.
@@ -347,7 +347,9 @@ This table summarizes what succeeds and what fails when the camera is connected 
 | Print more than 16 KiB (`app show modeinfo`) | No (USB timeout) | Camera (camera-2) |
 | Copy a file | No (no PTP file read on this route; card disk can mount again after the session) | Code; mount inferred |
 
-In USB Storage mode, the host computer owns the card so the camera application sees `MOUNT_STATE_UNMOUNTED` and 0 shots left (camera). The shell can still access the card through its own filesystem layer. To press keys or take photos, use the card runner, the part of EPM2Mod that plays a script from the SD card, with the cable unplugged ([camera-scripts.md](camera-scripts.md)).
+In USB Storage mode, the host computer owns the card so the camera application sees `MOUNT_STATE_UNMOUNTED` and 0 shots left (camera). The shell can still access the card through its own filesystem layer.
+
+In USB mode MTP, keys and pictures work while a session holds live view. `epm2mod camera tether` and the release test suite open one, and `epm2mod camera run` does not. So use `camera run` for settings and memory, and a [camera script](camera-scripts.md) for your own sequence of keys and pictures. The card runner, the part of EPM2Mod inside the camera, plays that script from the SD card with the cable unplugged.
 
 ## Safety
 
@@ -361,7 +363,7 @@ In USB Storage mode, the host computer owns the card so the camera application s
    - **SETTING, KEY, and CARD** lines modify state and accept only emulator-validated values or values read back from the same camera earlier in the run. `file memdump` allows only fixed lengths inside validated RAM ranges. Screen capture dumps (`EPM2S1A.BIN` to `EPM2S9H.BIN`) are allowed in card scripts and over MTP, and refused in USB mode Storage ([camera-scripts.md](camera-scripts.md#copy-the-screen-to-the-card)).
 3. **PTP guard.** Allows only `OpenSession`, `CloseSession`, op `0x902B` (`15`, `1`), and op `0x902A` (`47`).
 
-Guard state resets per run so a second run in the same session can write a second memory dump. Playback (`key 135`) and magnify (`key 10`) are on the denylist because they stopped the emulator shell.
+Guard state resets per run so a second run in the same session can write a second memory dump. Magnify (`key 10`), and playback through `app key q` or `app evstat`, are on the denylist because they stopped the emulator shell. The playback key's own lines, `ui key skey 135 0` and `ui key skey 135 1`, are allowed.
 
 The guard checks single lines rather than sequences, so a sequence of allowed keys can still walk camera menus and change any setting or write a card file. The card runner adds its own refusals on top of `epm2mod camera`. It refuses values read earlier in the run (allowing only values in `settings`), refuses `file memdump` (except screen captures), refuses keys other than shutter halves and Fn, and writes to its own flag.
 
@@ -1929,11 +1931,9 @@ Every command is in [data/cam/sdk-api.tsv](../../data/cam/sdk-api.tsv) with its 
 
 These known gaps and hardware limits apply to the shell and `epm2mod camera`:
 
-- In USB mode Storage, the camera takes no pictures and ignores keys. Use the [card runner](camera-scripts.md) for them.
 - Why `lens data lens <n>` stops responding is unknown.
 - `file ls -l` has no output cap. At about 56 bytes per entry, a folder with 290 or more files exceeds the 16 KiB capture (inferred). Whether it truncates or times out is unknown.
 - `app show modeinfo` prints about 36 KB and times out over USB (class `HANG`).
-- Playback (`key 135`) and magnify (`key 10`) stopped the emulator shell and are on the denylist.
 - Settings written with `app Set_CameraInfo` alone reset on the next mode change (emulator). Whether writing both Set commands persists across power-off is inferred.
 - Asynchronous SDK calls return `API_ERROR_UNRESPONSIVE` in the emulator and are untested on hardware.
 - SDK setting IDs (`sdk api B02`) do not map directly to `info_ids` (an `info_id` is a setting's number, and the mapping is unknown).

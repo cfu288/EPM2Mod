@@ -5,7 +5,7 @@ Spot metering reads exposure at your focus point so an off-center subject is exp
 ## Setup
 
 1. Go to **MENU → SETUP → Custom Menu → E → Spot Metering** and press **RIGHT**.
-2. Select **Spot** or **Spot Hilight** or **Spot Shadow** with **UP/DOWN** and press **RIGHT**.
+2. Select **Spot**, **Spot Hilight**, or **Spot Shadow** with **UP/DOWN** and press **RIGHT**.
 3. Select **On** and press **OK**.
 
 <img src="../images/ui/spot-metering-row.png" width="320" alt="Custom Menu E with the Spot Metering row">
@@ -16,7 +16,7 @@ If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP �
 
 ## Usage
 
-1. Set the metering mode. Press **OK** and select the metering item in the right column. Choose **Spot** or **Spot Hilight** or **Spot Shadow**. Make sure its row on the **Spot Metering** page is **On**.
+1. Set the metering mode. Press **OK** and select the metering item in the right column. Choose **Spot**, **Spot Hilight**, or **Spot Shadow**. Make sure its row on the **Spot Metering** page is **On**.
 2. Choose where to meter:
    - Tap your subject on the touchscreen to move the spot to that point.
    - Or press **LEFT** and move a single AF target with the arrow keys so the spot follows it.

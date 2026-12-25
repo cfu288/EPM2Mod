@@ -1,12 +1,12 @@
 # Camera API reference
 
-Olympus left a text command line, called a shell, inside the E-PM2's firmware. A program on your computer can send the shell a line such as `app Get_CameraInfo 6` and receive a line of text back, such as `value:0` for ISO Auto. Camera API is this project's name for that shell, the two script formats built on top of it, and the numbered settings that both read and write. EPM2Mod is the project's custom firmware for this camera, and `epm2mod` is its command-line tool, run from a clone of the repository with `uv`.
+Olympus left a text command line, called a shell, inside the E-PM2's firmware. A program on your computer can send the shell a line such as `app Get_CameraInfo 6` and receive a line of text back, such as `value:0` for ISO Auto. Camera API is this project's name for that shell, the two script formats built on top of it, and the numbered settings that both read and write. You use it with `epm2mod`, the project's command-line tool, from a clone of the repository.
 
-Because the camera has no public programming interface, pressing buttons by hand does not scale. You can use this API to read the shutter count, battery, lens, and every setting, compare camera state before and after a firmware update, change settings, and run repeatable tests. The project's own tools, `epm2mod camera snapshot`, `epm2mod camera diff`, the camera scripts, and the release tests, all run on it.
+Olympus offers no way to control or read the camera from a computer, so without this shell every check means pressing buttons and reading the screen by hand. With this API, you can read the shutter count, battery, lens, and every setting, compare camera state before and after a firmware update, change settings, and run repeatable tests. The project's own tools, `epm2mod camera snapshot`, `epm2mod camera diff`, the camera scripts, and the release tests, all run on it.
 
 Three ideas shape how you use it:
 
-- **Three layers.** A shell command sends one line and gets one answer. A USB script (`epm2mod camera run`) sends shell lines from your computer and checks the answers. A card script (`.src`) compiles onto the SD card to run inside the camera with the cable unplugged, pressing keys and taking pictures on its own.
+- **Three layers.** A shell command sends one line and gets one answer. A USB script (`epm2mod camera run`) sends shell lines over USB and checks the answers. A camera script (`.src`) can press keys and take pictures, played either on the camera from an SD card via the card runner or over USB in MTP mode via the cable runner.
 - **Safety allowlist.** Some shell commands can format the card or erase flash memory, so the tools refuse any line not on a tested allowlist. The `Class` column in the command tables shows what each command changes.
 - **Numbered settings.** Every setting has a number called its info id, such as `6` for ISO. The Settings table translates those numbers and values into menu names.
 
@@ -29,10 +29,11 @@ The first answer is `value:0`, because ISO is info id `6` and `0` means Auto. In
 
 ## Which page to use
 
-Use this page as a lookup table for exact command spellings, arguments, answers, script steps, and setting ids. For workflows and tutorials, read the guide that matches your task:
+Use this page as a lookup table for exact command spellings, arguments, answers, script steps, and setting ids.
 
 - [camera-shell.md](../dev/camera-shell.md) explains how to connect the camera, run `epm2mod camera`, and work within the safety rules, with sample answers.
-- [camera-scripts.md](../dev/camera-scripts.md) teaches how to write, compile, and run a card script on the camera.
+- [camera-scripts.md](../dev/camera-scripts.md) teaches how to write, compile, and run your own card script on the camera.
+- [testing.md#camera-runs](../dev/testing.md#camera-runs) covers the e2e suite (`uv run pytest tests/e2e` from `cli/`), which runs the project's release scripts over the cable.
 - [recipes.md](../dev/recipes.md) gives ready-made command lines for common tasks.
 
 ## How to read the entries
@@ -67,7 +68,7 @@ These are the commands that `epm2mod camera` and a card script's `shell` step ca
 | READ | Nothing |
 | SHELL | A debug state or the shell's folder, in RAM only |
 | SETTING | A setting |
-| KEY | What the hand key changes |
+| KEY | What the hand key changes. In USB mode Storage the camera ignores keys: use a [camera script](../dev/camera-scripts.md) |
 | CARD | One file on the card |
 | FLASH | The settings bank in flash, as the power-off save writes it |
 | POWER | Restarts the camera, and settings changed since the last save may be lost |
@@ -359,7 +360,12 @@ The command exits with status 0 when every step passes, 1 when a step fails, 6 o
 
 ## Card script steps
 
-A card script (`.src`) compiles to `EPM2CMD.BIN` and runs directly on the camera via the card runner ([camera-scripts.md](../dev/camera-scripts.md#reference)). Because the on-camera runner has no branches and no variables, `epm2mod script read` evaluates all checks afterward against the Debug Log records.
+A camera script (`.src`) can run in two ways:
+
+- **Card runner.** `epm2mod script stage` compiles the script to `EPM2CMD.BIN` on the SD card, and the camera runs it with the cable unplugged ([camera-scripts.md](../dev/camera-scripts.md#reference)). This is how you run your own script.
+- **Cable runner.** The release test suite plays the project's release scripts over USB in MTP mode, with no card file and no restart. It presses keys, releases the shutter, and reads the Debug Log from camera memory while the script runs. It needs an EPM2Mod build with the project's USB operations (the pinned build has them).
+
+Because the on-camera runner has no branches and no variables, `epm2mod script read` evaluates all checks afterward against the Debug Log records.
 
 ### Operations
 

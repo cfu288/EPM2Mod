@@ -4,7 +4,7 @@ Interval shooting captures up to 240 photos automatically so you can shoot a tim
 
 ## Setup
 
-1. Set the shooting mode to P or A or S or M. Make sure the camera clock is set.
+1. Set the shooting mode to P, A, S, or M. Make sure the camera clock is set.
 2. Go to **MENU → SETUP → Shooting Menu 2 → Time Lapse Settings** and select **On**.
 
 <img src="../images/ui/shooting-menu-2.png" width="320" alt="Shooting Menu 2 with Time Lapse Settings">
@@ -24,6 +24,6 @@ Press the shutter button to start the sequence. The camera stays on until the se
 ## Limits
 
 - Each frame uses the mechanical shutter.
-- **Time Lapse Settings** is unavailable in iAUTO or ART or movie mode. To use a film simulation, select it in **Picture Mode**.
+- **Time Lapse Settings** is unavailable in iAUTO, ART, or movie mode. To use a film simulation, select it in **Picture Mode**.
 
 For implementation details, see the [intervalometer notes](../../experiments/2026-11-13-intervalometer/README.md).

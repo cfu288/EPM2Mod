@@ -1,6 +1,19 @@
 # Olympus generations and mod capabilities
 
-Updated 2026-12-21. Evidence labels: **V** read in firmware or measured or in a maker manual; **X** stated by another project or source; **I** inferred; **?** unknown.
+This reference compares Olympus camera generations by their hardware and features. Olympus bodies (camera models) share one main processor family and a common firmware design across TruePic generations, where TruePic is Olympus's name for its image processor. Because of that shared base, you can often port a feature from a newer body or another mod project to an older camera.
+
+Suppose you see a feature on a newer Olympus camera and want to know if the E-PM2 can run it, or you mod another body and want to see what is already known. Check the feature matrix below to see whether that feature ships in stock firmware, comes from a mod, is possible but unbuilt, or hits a hardware limit. Then use the generation table to find donor bodies that share the closest hardware and code layout.
+
+For proven E-PM2 hardware limits, read [feasibility.md](../dev/feasibility.md). For links to external mod projects, see [landscape.md](landscape.md). For what EPM2Mod already implements, check the feature list in [README.md](../../README.md).
+
+## Evidence and sources
+
+Updated 2026-12-21. Much of this data comes from other mod projects and camera manuals rather than our own hardware tests, so each claim carries an evidence label.
+
+- **V** read in firmware, measured, or in a maker manual
+- **X** stated by another project or source
+- **I** inferred
+- **?** unknown
 
 Sources:
 
@@ -10,23 +23,23 @@ Sources:
 - `experiments/2026-11-11-caduceus-review/05-imaging-pipeline-and-limits.md` (E-PM2 pipeline limits)
 - [OM SYSTEM TG-7 specifications](https://explore.omsystem.com/gb/en/tg-7) (image processor: TruePic VIII)
 
-Hardware rows (video and shutter and Wi-Fi) come from manuals and reviews rather than firmware disassembly.
-
-All 32 surveyed firmware files (2012 to 2025) share one container format and one main CPU family (Panasonic MN103/AM33, **V**).
+Hardware rows (video, shutter, and Wi-Fi) come from manuals and reviews rather than firmware disassembly.
 
 ## 1. The generations
 
+This table groups Olympus cameras by TruePic processor generation and summarizes their firmware layout, processors, imaging hardware, and existing mods. All 32 surveyed firmware files (2012 to 2025) share one container format and one main CPU family, Panasonic MN103/AM33 (**V**).
+
 | Generation (years) | Bodies (firmware code) | Firmware size and layout | Processors | Imaging pipeline | Video and sensor | Mods that exist |
 |---|---|---|---|---|---|---|
-| **TruePic VI** (2011–13) | E-PL5 (E100), **E-PM2 (E101)**, E-PL6 (E112), E-P5 (E108), STYLUS 1 (E111), TG-2 (E106). E-P3, E-PL3, E-PM1 and E-M5 are not in the survey | 13.5–15 MiB main block. Load address differs per body (E-PM2 0x7E421020). Not compressed. No OSD graphics engine (V) | Two MN103 cores (V on E-PM2: the log has CPU 0 and CPU 1). Clock 162 or 324 MHz (I). No network processor | Tone curves, saturation, 6-axis colour. A 12-region colour stage that only stills use, not live view (V). No 3D LUT (V). Effects only through the art-filter chain. E-P5 has Color Creator in its menus (X) | 1080 30p, H.264 at 20 Mb/s, no file splitting (V). Mechanical shutter only. No Wi-Fi, except the E-P5 (X) | This project (E-PM2). fenykl: card loader, peaking, on-screen data (E-PL3). An AF patch on the E-P5 |
-| **TruePic VII** (2013–16) | E-M1 (E109), E-M10 (E113), E-PL7 (E115), E-PL8 (E126), TG-4 (E121), A01 (E117). **E-M5 II (E118), E-M10 II (E120), PEN-F (E122)** | 17–20.4 MiB. The three in bold share the OM-1's load address, 0x60021020: the first bodies whose code resembles today's (V). OSD engine present | MN103. The PEN-F runs everything on the MN, networking included (X) | PEN-F: Color and Mono Profiles with a 12-colour editor (X) | 1080 60p (the E-M5 II adds 77 Mb/s intra-frame) (X). Electronic shutter on the later bodies (X). Wi-Fi (X) | PEN-F 12-colour HSL (fishcu). E-M10 plugin loader (em10-fw). E-M10 looks with HSL (om10mi-mods). Movie-limit patches (ABel) |
-| **TruePic VIII** (2016–23) | E-M1 II (E125), E-M1X (E134), E-M10 III (E130), E-M10 IV (E140), E-PL9 (E133), E-M5 III (E137), E-P7 (E142), TG-5 (E129), TG-7 (E145) | 19.5–26 MiB. Load address 0x60021020, 0x60020020 or 0x60400020 (V) | MN103 plus a Cortex-A9 for networking (ITRON on the E-M1 II and E-M10 III, Linux on the rest) (X) | E-P7: colour profile engine, with a hidden log curve that a mod exposed (X). Pro Capture and focus stacking on the E-M1 II and E-M1X (X) | 4K 30p (X). Fast electronic readout (X) | Caduceus E-P7, the most complete look mod. Live ND port and focus stacking on the E-M5 III. db firmware. Movie limit |
+| **TruePic VI** (2011–13) | E-PL5 (E100), **E-PM2 (E101)**, E-PL6 (E112), E-P5 (E108), STYLUS 1 (E111), TG-2 (E106). E-P3, E-PL3, E-PM1, and E-M5 are not in the survey | 13.5–15 MiB main block. Load address differs per body (E-PM2 0x7E421020). Not compressed. No OSD (on-screen display) graphics engine (V) | Two MN103 cores (V on E-PM2: the log has CPU 0 and CPU 1). Clock 162 or 324 MHz (I). No network processor | Tone curves, saturation, 6-axis color. A 12-region color stage that only stills use, not live view (V). No 3D LUT (lookup table) (V). Effects only through the art-filter chain. E-P5 has Color Creator in its menus (X) | 1080 30p, H.264 at 20 Mb/s, no file splitting (V). Mechanical shutter only. No Wi-Fi, except the E-P5 (X) | This project (E-PM2). fenykl: card loader, peaking, on-screen data (E-PL3). An AF patch on the E-P5 |
+| **TruePic VII** (2013–16) | E-M1 (E109), E-M10 (E113), E-PL7 (E115), E-PL8 (E126), TG-4 (E121), A01 (E117). **E-M5 II (E118), E-M10 II (E120), PEN-F (E122)** | 17–20.4 MiB. The three in bold share the OM-1's load address, 0x60021020: the first bodies whose code resembles today's (V). OSD engine present | MN103. The PEN-F runs everything on the MN, networking included (X) | PEN-F: Color and Mono Profiles with a 12-color editor (X) | 1080 60p (the E-M5 II adds 77 Mb/s intra-frame) (X). Electronic shutter on the later bodies (X). Wi-Fi (X) | PEN-F 12-color HSL (fishcu). E-M10 plugin loader (em10-fw). E-M10 looks with HSL (om10mi-mods). Movie-limit patches (ABel) |
+| **TruePic VIII** (2016–23) | E-M1 II (E125), E-M1X (E134), E-M10 III (E130), E-M10 IV (E140), E-PL9 (E133), E-M5 III (E137), E-P7 (E142), TG-5 (E129), TG-7 (E145) | 19.5–26 MiB. Load address 0x60021020, 0x60020020, or 0x60400020 (V) | MN103 plus a Cortex-A9 for networking (ITRON on the E-M1 II and E-M10 III, Linux on the rest) (X) | E-P7: color profile engine, with a hidden log curve that a mod exposed (X). Pro Capture and focus stacking on the E-M1 II and E-M1X (X) | 4K 30p (X). Fast electronic readout (X) | Caduceus E-P7, the most complete look mod. Live ND port and focus stacking on the E-M5 III. db firmware. Movie limit |
 | **TruePic IX** (2020–25) | E-M1 III (E139), OM-5 (E144), OM-5 II (E148) | 23.7–26 MiB. The E-M1 III and OM-5 store compressed code sections (V), which makes patching harder (I) | MN103 plus a Cortex-A9 running Linux (X) | Live ND, handheld high-res, OM-Log (X) | 4K, OM-Log (X) | caduceus-om5: emulator only, and its builds put the camera in a restart loop three times. db firmware |
-| **TruePic X** (2022–25) | OM-1 (E143), OM-1 II (E146), OM-3 (E147) | 32 MiB. Resources compressed. New hardware register map (V) | MN103 plus a Cortex-A53 running Linux 4.14: Wi-Fi and the handheld high-res maths, with NEON (X) | Color and Mono Profiles with Color Creator. Hardware grain that a mod can reuse (X) | Stacked sensor, 4K 60p 10-bit, OM-Log400 (X) | Caduceus OM-3 (loads a code block from the card). USB tethering. Games. db firmware |
+| **TruePic X** (2022–25) | OM-1 (E143), OM-1 II (E146), OM-3 (E147) | 32 MiB. Resources compressed. New hardware register map (V) | MN103 plus a Cortex-A53 running Linux 4.14: Wi-Fi and the handheld high-res math, with NEON (X) | Color and Mono Profiles with Color Creator. Hardware grain that a mod can reuse (X) | Stacked sensor, 4K 60p 10-bit, OM-Log400 (X) | Caduceus OM-3 (loads a code block from the card). USB tethering. Games. db firmware |
 
 ## 2. Features by generation
 
-Stock values come from a manual and review survey (2026-11-27 and 2026-12-05). Each page number links to the body's manual. The E-M5 is grouped under TruePic VI (**I**).
+This matrix tracks which features exist in stock firmware, which ones mods have added, and which ones hit hardware limits across generations. Stock values come from a manual and review survey (2026-11-27 and 2026-12-05), where each page number links to the body's manual and the E-M5 is grouped under TruePic VI (**I**).
 
 Key:
 
@@ -36,7 +49,7 @@ Key:
 - **Not possible.** Required hardware or pipeline stage is missing (with evidence).
 - **Unknown.** No source settles it (lists the smallest test).
 
-Each cell ends with its evidence label (`V` or `X` or `I`).
+Each cell ends with its evidence label (`V`, `X`, or `I`).
 
 | Feature | Needs | VI | VII | VIII | IX | X |
 |---|---|---|---|---|---|---|
@@ -198,17 +211,21 @@ Each cell ends with its evidence label (`V` or `X` or `I`).
 
 ## 3. What this means for the E-PM2
 
-- **Proven on TruePic VI.** Look packs from data and a card loader and custom menu rows and new code in segment 2.
+If your goal is to bring a feature to the E-PM2, the findings above split into proven capabilities, unbuilt possibilities, and hard hardware limits.
+
+- **Proven on TruePic VI.** Look packs from data, a card loader, custom menu rows, and new code in segment 2.
 - **Possible but unbuilt.**
   - Stills-only 12-color data per film simulation.
   - Extra aspect ratios (requires new crop geometry tables).
   - Flat or log-like movie tone curve.
   - Slow per-pixel effects on stills.
-- **Settled by one camera probe.** Whether the sensor can end an exposure via electronic readout (decides silent shutter and Live ND and Pro Capture).
-- **Hard limits.** Live view has no 12-region color stage and movies have no per-pixel effects and the body has no Wi-Fi radio.
-- **Best donor bodies.** E-PL6 and E-P5 share the sensor and TruePic VI. Interval shooting and the level gauge (shipped on E-PL6) and focus peaking (shipped on E-P5) are already rebuilt here.
+- **Settled by one camera probe.** Whether the sensor can end an exposure via electronic readout (decides silent shutter, Live ND, and Pro Capture).
+- **Hard limits.** Live view has no 12-region color stage, movies have no per-pixel effects, and the body has no Wi-Fi radio.
+- **Best donor bodies.** E-PL6 and E-P5 share the sensor and TruePic VI. Interval shooting, the level gauge (shipped on E-PL6), and focus peaking (shipped on E-P5) are already rebuilt here.
 
 ## 4. Gaps
+
+Several hardware and memory details remain unverified because they have not been measured directly on every camera.
 
 - **Free code space and settings memory.** Measured only for the E-PM2 ([code-space-map.md §4](code-space-map.md#4-totals-bytes) and [feasibility.md](../dev/feasibility.md)).
 - **RAM per body.** Unknown (512 MiB on E-PM2 is the emulator setting rather than a hardware measurement).

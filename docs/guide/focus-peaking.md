@@ -5,7 +5,7 @@ In manual focus, focus peaking highlights sharp edges in live view so you can se
 ## Setup
 
 1. Set the focus mode to **MF**. Press **OK** and select **AF Mode → MF** in the right column.
-2. To select the highlight color, go to **MENU → SETUP → Custom Menu → A. AF/MF → Peaking**. Choose **White** or **Red** or **Yellow** or **Blue**. To turn focus peaking off, select **Off**.
+2. To select the highlight color, go to **MENU → SETUP → Custom Menu → A. AF/MF → Peaking**. Choose **White**, **Red**, **Yellow**, or **Blue**. To turn focus peaking off, select **Off**.
 3. Optional: To zoom in when you turn the focus ring, go to **MENU → SETUP → Custom Menu → A. AF/MF → MF Assist** and select **On**.
 
 <img src="../images/ui/peaking-list.png" width="320" alt="Custom Menu A with the Peaking list">

@@ -21,7 +21,7 @@ You can build `EPM2LOOK.BIN` in three ways:
 
    <img src="../images/ui/load-looks-list.png" width="320" alt="Load Looks with Off and Load">
    <img src="../images/ui/load-looks-loaded.png" width="320" alt="Load Looks reads Loaded">
-3. In P or A or S or M mode, press **OK** and select **Picture Mode**. Scroll right past **Custom**. The film simulations also appear in the **ART** mode list.
+3. In P, A, S, or M mode, press **OK** and select **Picture Mode**. Scroll right past **Custom**. The film simulations also appear in the **ART** mode list.
 
    <img src="../images/ui/quick-menu-portra.png" width="320" alt="The quick menu with Picture Mode on Portra 400">
 
