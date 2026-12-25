@@ -71,3 +71,16 @@ camera's settings, in `TODO.md`). No case reads that record.
 | 072 | The 6 webcam tests | Inferred: the battery. Its raw reading had fallen from 137 to 112, and its level still said 50 % | Each case needs a raw reading of 118 |
 
 No failure in this list is a proven fault of webcam-17. The log record of 061b is in it too, as in v2026.12.11.
+
+## 3. The first runs on a camera
+
+Both ran on the second camera with webcam-17 on 2026-12-25, and both ended with all 736 settings and the card as before.
+
+The first ran three screen cases. Their behavior passed. The case did not expect settings 16 and 540 to change: they are the
+flash mode in use, which follows the shooting mode.
+
+The second ran 12 cases and stopped at the raw battery reading 117, about 10 minutes after 125. Six passed. Five failures
+were faults of the cases, and their files give each cause. The normal movie did not start, for a cause that is not known yet.
+
+The seal of the Motion JPEG attempt did not match its file, because it was made over numbers that JSON writes as text. With
+the numbers put back, the original seal matched. The attempt was then sealed again over the text.
