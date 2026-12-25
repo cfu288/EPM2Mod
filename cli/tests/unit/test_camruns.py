@@ -102,6 +102,23 @@ class ReleaseProblems(unittest.TestCase):
         self.assertIn("e.json: it ran on 'emulator', not the camera", why[1])
         self.assertIn("f.json: failed: SHUT", why[2])
 
+    def test_the_update_record_alone_does_not_cover_the_plan(self) -> None:
+        """webcam-17, 2026-12-25: the sealed update record alone let ``build pin`` pass before the regression run."""
+        covered = {"test_soak": "carried over from w, run 064", "test_usb_update": "x-update"}
+        update = camruns.make("x-update", "2026-12-25", "x", "", [SHA], [camera_check("USB_UPDATE")], BUDGET)
+        self.folder.mkdir()
+        (self.folder / "u.json").write_text(json.dumps(update))
+        (why,) = camruns.release_problems(self.folder, "x", [SHA], covered)
+        self.assertIn("no record in camera-runs/ of a camera run of x", why)
+        write_camera_run(self.folder, "x", SHA)  # the regression run's
+        self.assertEqual(camruns.release_problems(self.folder, "x", [SHA], covered), [])
+        (self.folder / "u.json").unlink()
+        (why,) = camruns.release_problems(self.folder, "x", [SHA], covered)
+        self.assertIn("no record x-update in camera-runs/ with a passed test_usb_update", why)
+        # the name alone is not the run
+        write_camera_run(self.folder, "x", SHA, name="x-update")
+        self.assertEqual(len(camruns.release_problems(self.folder, "x", [SHA], covered)), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

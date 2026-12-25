@@ -45,7 +45,7 @@ CRITERIA = re.compile(r"criteri(?:on|a)\s+([A-Z][A-Z0-9]*(?:(?:,\s*|\s+and\s+)[A
 NOT_CLAIMS = (LOG + "/", PLANS + "/", "experiments/")
 RUNS = "docs/camera-runs"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cli" / "src"))
-from epm2mod import camruns  # noqa: E402  (standard library only: CI runs this script without the package installed)
+from epm2mod import camruns, testplan  # noqa: E402  (standard library only: CI runs this script without the package installed)
 
 
 def records(root: Path, folder: str) -> dict[str, str]:
@@ -148,7 +148,9 @@ def check_runs(root: Path, changed: list[str]) -> list[str]:
         pinned = json.loads((root / "data/pinned-build.json").read_text(encoding="utf-8"))["build"]
         build = json.loads((root / pinned).read_text(encoding="utf-8"))
         shas = [s for s in (build.get("sha256"), build.get("no_stabilizer", {}).get("sha256")) if s]
-        problems += [f"{pinned}: {why}" for why in camruns.release_problems(root / RUNS, Path(pinned).stem, shas)]
+        plan = root / "docs" / "release-tests" / f"{Path(pinned).stem}.md"
+        covered = testplan.covered_elsewhere(plan.read_text(encoding="utf-8")) if plan.is_file() else {}
+        problems += [f"{pinned}: {why}" for why in camruns.release_problems(root / RUNS, Path(pinned).stem, shas, covered)]
     return problems
 
 

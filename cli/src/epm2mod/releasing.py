@@ -252,15 +252,6 @@ def plan(
             day, rc_sha256 = promoted(paths, rc, tags)
         except BuildError as error:
             return None, problems + [str(error)]
-    # A release of the pinned build needs the sealed record of its camera run. A final release promotes an rc that
-    # this gated: it needs the same record, of the build or of the rc's firmware, and no new camera run.
-    if build is None:
-        shas = [str(chosen.sha256)] + ([rc_sha256] if rc_sha256 else [])
-        if chosen.no_stabilizer is not None and chosen.no_stabilizer.sha256:
-            shas.append(chosen.no_stabilizer.sha256)
-        problems += camruns.release_problems(
-            paths.location("camera_runs"), chosen.name, shas
-        )
     commit = _git(paths, "rev-parse", "HEAD")
     if rc is None and commit != _git(paths, "rev-parse", "origin/main"):
         problems.append("HEAD is not origin/main: push, or check out main")
@@ -272,6 +263,18 @@ def plan(
         plan_text: str | None = _git(paths, "show", f"origin/main:{plan_file}")
     except BuildError:
         plan_text = None
+    # A release of the pinned build needs the sealed records of its camera runs. A final release promotes an rc that
+    # this gated: it needs the same record, of the build or of the rc's firmware, and no new camera run.
+    if build is None:
+        shas = [str(chosen.sha256)] + ([rc_sha256] if rc_sha256 else [])
+        if chosen.no_stabilizer is not None and chosen.no_stabilizer.sha256:
+            shas.append(chosen.no_stabilizer.sha256)
+        problems += camruns.release_problems(
+            paths.location("camera_runs"),
+            chosen.name,
+            shas,
+            testplan.covered_elsewhere(plan_text or ""),
+        )
     # the plan of the build of the last final release was checked for that release: no change since
     if not testplan.released_in(paths, chosen.name):
         problems += [

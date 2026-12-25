@@ -188,6 +188,12 @@ def write_camera_run(folder: Path, build: str, sha256: str, name: str = "pin") -
     return path
 
 
+def write_plan(folder: Path, build: str) -> None:
+    """Write into ``folder`` (the release test plans folder) a plan of ``build`` that leaves no test to another run."""
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{build}.md").write_text(f"# Release test plan for {build}\n")
+
+
 #: The built-in viewer's read timeout (s): longer than a session's start, 6.07 s on the camera (2026-12-13).
 READ_TIMEOUT = 30.0
 

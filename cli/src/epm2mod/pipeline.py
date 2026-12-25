@@ -53,7 +53,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import camruns, cardio, catalogue
+from . import camruns, cardio, catalogue, testplan
 from .builds import (
     NO_STABILIZER,
     BootDiffers,
@@ -1096,8 +1096,16 @@ def record_test(
         if tested.no_stabilizer is not None and tested.no_stabilizer.sha256:
             # the run may be on either file: the test camera runs only the Disable IBIS variant
             shas.append(tested.no_stabilizer.sha256)
+        plan = testplan.plan_path(paths, tested.name)
+        if not plan.is_file():
+            raise BuildError(
+                f"{tested.name}: no {paths.relative(plan)}: the release test plan says which camera runs a pin needs"
+            )
         missing = camruns.release_problems(
-            paths.location("camera_runs"), tested.name, shas
+            paths.location("camera_runs"),
+            tested.name,
+            shas,
+            testplan.covered_elsewhere(plan.read_text(encoding="utf-8")),
         )
         if missing:
             raise BuildError(f"{tested.name}: " + "; ".join(missing))

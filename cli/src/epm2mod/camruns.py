@@ -27,6 +27,7 @@ import it.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -184,8 +185,23 @@ def problems(doc: Run) -> list[str]:
     return out
 
 
-def release_problems(folder: Path, build: str, shas: list[str]) -> list[str]:
-    """Empty when ``folder`` holds a passing record of a camera run of ``build`` with one of ``shas``."""
+#: A Record cell of Covered elsewhere that names a sealed record; any other text is evidence in words.
+_RECORD_NAME = re.compile(r"[\w.-]+")
+
+
+def release_problems(
+    folder: Path, build: str, shas: list[str], covered: dict[str, str] | None = None
+) -> list[str]:
+    """Empty when ``folder`` holds the passing records of the camera runs that a release of ``build`` needs, each on
+    one of ``shas``.
+
+    ``covered`` is the plan's section Covered elsewhere ({test: record or evidence}). The release run's record must be
+    there: one with a check that is not of a test in that section. So must each record that the section names, with a
+    passed check of the test it covers. Evidence in words asks for no record.
+    """
+    covered = covered or {}
+    check_ids = {t: t.removeprefix("test_").upper() for t in covered}
+    good: list[Run] = []
     seen = []
     for path in sorted(folder.glob("*.json")):
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -198,10 +214,28 @@ def release_problems(folder: Path, build: str, shas: list[str]) -> list[str]:
             why.append(f"it ran on {doc.get('env')!r}, not the camera")
         if not doc.get("checks"):
             why.append("it holds no check")
-        if not why:
-            return []
-        seen.append(f"{path.name}: " + "; ".join(why))
-    return seen or [
-        f"no record in {folder.name}/ of a camera run of {build} ({', '.join(shas)}): "
-        "run the e2e suite on the camera with --record NAME"
-    ]
+        if why:
+            seen.append(f"{path.name}: " + "; ".join(why))
+        else:
+            good.append(doc)
+
+    def passed(doc: Run) -> set[str]:
+        """The ids of the record's passed checks, without a parameter (``SOAK``, ``CRITERION``)."""
+        return {
+            c["id"].split("[", 1)[0] for c in doc["checks"] if verdict(c) == "passed"
+        }
+
+    out = []
+    if not any(passed(doc) - set(check_ids.values()) for doc in good):
+        out += seen or [
+            f"no record in {folder.name}/ of a camera run of {build} ({', '.join(shas)}): "
+            "run the e2e suite on the camera with --record NAME"
+        ]
+    for test, by in sorted(covered.items()):
+        if _RECORD_NAME.fullmatch(by) and not any(
+            doc["name"] == by and check_ids[test] in passed(doc) for doc in good
+        ):
+            out.append(
+                f"no record {by} in {folder.name}/ with a passed {test}, which the plan's section Covered elsewhere names"
+            )
+    return out
