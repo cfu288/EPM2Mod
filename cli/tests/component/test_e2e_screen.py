@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import struct
 import subprocess
 import threading
 import time
@@ -16,7 +17,7 @@ from typing import Any
 import pytest
 
 from e2e import test_webcam
-from epm2mod import camlink, camprim, camrecipes, camscreen, camtether, camwebcam, macptp
+from epm2mod import camlink, camprim, camrecipes, camrun, camscreen, camtether, camwebcam, macptp
 
 #: The seconds the made-up camera keeps its screen lit after a press.
 LIT = 0.3
@@ -30,6 +31,7 @@ class Camera:
         self.steps: list[str] = []
         self.photos = threading.Event()
         self.relight = 0.0  # it lights by itself, with no record, until then
+        self.written = 0  # the Debug Log records each ring has counted
 
     def lit(self) -> bool:
         return time.monotonic() < self.until
@@ -41,6 +43,8 @@ class Camera:
             table = bytearray(length)
             table[camscreen.PWM_ON] = table[camscreen.PORT_ON] = self.lit() or time.monotonic() < self.relight
             return bytes(table)
+        if address in camrun.RINGS:
+            return (camrun.RING_MAGIC + struct.pack("<I", self.written)).ljust(length, b"\0")[:length]
         return bytes(length)
 
     def key(self, key: camprim.Key, level: int) -> str:
@@ -130,6 +134,30 @@ def test_the_screen_test_presses_only_a_dark_screen_and_needs_nobody(tmp_path: P
     # the press with no session: the session that carried it ends while the screen is lit
     assert camera.steps[-3:] == ["SHUTTER_HALF dark", "live 0x200", "close"]
     assert not [t for t in threading.enumerate() if "ScreenWatch" in repr(t)]
+
+
+def test_only_records_overwritten_during_the_test_are_lost(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Runs 069 and 070 counted 909 and 42 lost: records of the work before the test, which the rings had overwritten."""
+    monkeypatch.setattr(camrun, "decode", lambda blocks, words: [])
+    camera = Camera()
+    camera.written = 554  # 42 more than a ring holds
+    watch = test_webcam.ScreenWatch(SimpleNamespace(build_id=bytes(8)))
+    try:
+        watch.start_at(camera)
+        camera.written += 100
+        watch.use(camera, "plug")
+        watch.use(None)
+        assert (watch.lost, watch.seen) == (0, [654, 654])
+        camera.written += 512 + 3  # more than a ring between two reads
+        watch.use(camera)
+        watch.use(None)
+        assert watch.lost == 6  # 3 of each ring
+        camera.written = 20  # the rings started again
+        watch.use(camera)
+        watch.use(None)
+        assert (watch.lost, watch.seen) == (6, [20, 20])
+    finally:
+        watch.stop()
 
 
 def test_a_backlight_that_the_camera_lights_by_itself_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -18,6 +18,7 @@ Open work. When an item is done, move its result to the camera log or the README
 - **Show the webcam picture in OBS.** Next: verify via OBS's websocket that OBS displays the camera's picture.
 - **Flash firmware over USB with no card and no button hold.** The stock update ops (SELF-FLASH.md); the read-only check passed on the camera on 2026-12-14 (exp/usb-flash-check); next, the write ops 0x9123/0x9117 with the owner's go.
 - **Firmware: make the flash screen-on (SCRN action 8) stop the stock Backlit LCD timer itself.** On 2026-12-22 (task 061, webcam-14) the timer switched the screen off 8 s after action 8 lit it. Until then `epm2mod camera flash` sets Backlit LCD (setting 161) to Hold for the write and puts the camera's value back after it.
+- **Firmware: write `usb_lcd` once per change.** In a webcam session before the recording starts, and after it, the Debug Log gets about ten equal `usb_lcd` records a second (runs 069 and 070). They push older records out of the 512-record ring in under a minute. No test lost a record because of it.
 - **Highlight-weighted metering.** Probe: find where the metering modes compute the exposure (spot metering at the AF
   point shows the path), and whether a highlight-weighted calculation fits there.
 - **Crop modes with framelines.** Probe: find the crop and aspect path, and draw framelines with the live-view overlay

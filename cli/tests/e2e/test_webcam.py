@@ -361,10 +361,13 @@ def test_tether(env: Env, measure: Measure) -> None:
             "report": json.loads(report.read_text()) if report.exists() else None,
         },
     )
+    # before any check can fail: the session's photos leave the card whatever the verdict
+    empty = empty_movies(env.link)  # type: ignore[attr-defined]
+    left = clear_new_files(env.link, card, folder)  # type: ignore[attr-defined]
     # the session's own PASS and FAIL lines are the tether checks; W13 is test_photo_pause's
     _tether_checks(saved, measure)
-    measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
-    measure("the session's files left on the card", clear_new_files(env.link, card, folder), [])  # type: ignore[attr-defined]
+    measure("empty movie files on the card", empty, [])
+    measure("the session's files left on the card", left, [])
 
 
 def _pause(name: str, measure: Measure) -> None:
@@ -746,11 +749,16 @@ class ScreenWatch:
                 ) as error:  # the session closed its link: the next phase brings one
                     self.link, self.error = None, f"{type(error).__name__}: {error}"
 
+    def start_at(self, link: Any) -> None:
+        """Count the log's records from here on: what the rings overwrote of earlier work is no loss of this test."""
+        self.seen = camrun.Rings(link, self.words).seen
+
     def _log(self) -> None:
         """Add the records written since the last read to this phase."""
         rings = camrun.Rings(self.link, self.words)
         if self.seen is not None:
-            rings.seen = self.seen
+            # a count below the cursor: the ring started again, so all of it is new (as camrun.read_log)
+            rings.seen = [s if s <= n else 0 for s, n in zip(self.seen, rings.seen)]
         self.records.setdefault(self.phase, []).extend(rings.poll())
         self.seen, self.logged = rings.seen, time.monotonic()
         self.lost += rings.lost
@@ -955,10 +963,10 @@ def test_screen(env: Env, measure: Measure) -> None:
                 # LCD1: a cable-in restart puts the camera in MTP; then our session ends, as no app holds it
                 cam = camrecipes.Cam(macptp.open_mtp(env.allow), say=lines.append)  # type: ignore[attr-defined]
                 camrecipes.open_session(cam)
+                watch.start_at(cam.link)  # the rings keep their count over the restart
                 link = camrecipes.restart_camera(cam, "mtp", env.opener)  # type: ignore[attr-defined]
                 assert link is not None
                 camprim.live(link, camlink.END_SESSION)
-                watch.seen = [0, 0]  # every record the rings still hold
                 watch.use(link, "plug")
                 idle = camscreen.watch(link, SCREEN_WATCH, time.sleep, time.monotonic)
                 watch.use(None)
@@ -997,12 +1005,14 @@ def test_screen(env: Env, measure: Measure) -> None:
             "lines": lines,
         },
     )
+    # before any check can fail: the test's photos leave the card whatever the verdict
+    left = clear_new_files(env.link, card, folder / "card")  # type: ignore[attr-defined]
     checks = screen_verdicts(saved)
     got = plan_lines("screen", checks)
     measure("LCD and SCR", got, {cid: True for cid in got})
     measure("Debug Log records lost", saved["lost"], 0)
     measure("photos landed while tethering", saved["landed"], 1)
-    measure("the test's photos left on the card", clear_new_files(env.link, card, folder / "card"), [])  # type: ignore[attr-defined]
+    measure("the test's photos left on the card", left, [])
 
 
 def run_shown(
