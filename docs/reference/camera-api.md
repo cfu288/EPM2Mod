@@ -1,22 +1,53 @@
 # Camera API reference
 
-This page lists the commands you can send to the camera and the responses they return. It covers:
+Olympus left a text command line, called a shell, inside the E-PM2's firmware. A program on your computer can send the shell a line such as `app Get_CameraInfo 6` and receive a line of text back, such as `value:0` for ISO Auto. Camera API is this project's name for that shell, the two script formats built on top of it, and the numbered settings that both read and write. EPM2Mod is the project's custom firmware for this camera, and `epm2mod` is its command-line tool, run from a clone of the repository with `uv`.
 
-- Each shell command, its arguments, and each field of its response.
-- Each step of a USB script and a card script.
-- Each setting id used by the command line, the scripts, and the release test.
+Because the camera has no public programming interface, pressing buttons by hand does not scale. You can use this API to read the shutter count, battery, lens, and every setting, compare camera state before and after a firmware update, change settings, and run repeatable tests. The project's own tools, `epm2mod camera snapshot`, `epm2mod camera diff`, the camera scripts, and the release tests, all run on it.
 
-For the shell's design, safety rules, and example responses, see [camera-shell.md](../dev/camera-shell.md). To write and run a card script, see [camera-scripts.md](../dev/camera-scripts.md).
+Three ideas shape how you use it:
 
-Evidence labels:
+- **Three layers.** A shell command sends one line and gets one answer. A USB script (`epm2mod camera run`) sends shell lines from your computer and checks the answers. A card script (`.src`) compiles onto the SD card to run inside the camera with the cable unplugged, pressing keys and taking pictures on its own.
+- **Safety allowlist.** Some shell commands can format the card or erase flash memory, so the tools refuse any line not on a tested allowlist. The `Class` column in the command tables shows what each command changes.
+- **Numbered settings.** Every setting has a number called its info id, such as `6` for ISO. The Settings table translates those numbers and values into menu names.
 
-- **camera.** Observed on the owner's E-PM2.
-- **lab.** Observed in the emulator (`om-emu`, P-mode state).
-- **code.** Read from the firmware bytes; not executed.
-- **inferred.** Concluded from names or nearby evidence; not verified.
-- **unknown.** Not settled; the entry states what is known.
+## First example
+
+To try the API, put these two lines in a text file. Each `send` passes the rest of its line to the camera's shell:
+
+```text
+send app Get_CameraInfo 6
+send sdk api l06
+```
+
+Run the script from your clone after completing the one-time setup in [camera-shell.md#set-up](../dev/camera-shell.md#set-up):
+
+```bash
+uv run epm2mod camera run /path/to/script.txt
+```
+
+The first answer is `value:0`, because ISO is info id `6` and `0` means Auto. In the second answer, `RELEASE` is the shutter count in hexadecimal.
+
+## Which page to use
+
+Use this page as a lookup table for exact command spellings, arguments, answers, script steps, and setting ids. For workflows and tutorials, read the guide that matches your task:
+
+- [camera-shell.md](../dev/camera-shell.md) explains how to connect the camera, run `epm2mod camera`, and work within the safety rules, with sample answers.
+- [camera-scripts.md](../dev/camera-scripts.md) teaches how to write, compile, and run a card script on the camera.
+- [recipes.md](../dev/recipes.md) gives ready-made command lines for common tasks.
+
+## How to read the entries
+
+Olympus never published any documentation for this interface. The project worked it out by reading the firmware, running commands in the emulator (called the lab), and testing on a real camera, so each entry carries an evidence label showing how the project verified it:
+
+- **camera.** Observed on a real E-PM2.
+- **lab.** Observed in the emulator (`om-emu`), started in shooting mode P.
+- **code.** Read from the firmware bytes, not executed.
+- **inferred.** Concluded from names or nearby evidence, not verified.
+- **unknown.** Not settled, and the entry states what is known.
 
 ## Types
+
+Command arguments, responses, and setting values use these six data formats across the tables below.
 
 | Type | Form | Example |
 |---|---|---|
@@ -29,7 +60,7 @@ Evidence labels:
 
 ## Shell commands
 
-These are the commands that `epm2mod camera` and a card script's `shell` step may send. The class shows what a command changes:
+These are the commands that `epm2mod camera` and a card script's `shell` step can send. The `Class` column shows what a command changes when it runs:
 
 | Class | Changes |
 |---|---|
@@ -38,11 +69,15 @@ These are the commands that `epm2mod camera` and a card script's `shell` step ma
 | SETTING | A setting |
 | KEY | What the hand key changes |
 | CARD | One file on the card |
+| FLASH | The settings bank in flash, as the power-off save writes it |
+| POWER | Restarts the camera, and settings changed since the last save may be lost |
 
-The command tables come from the `args`, `returns`, and `why` fields of [data/cam/allow.json](../../data/cam/allow.json). For example responses, see [camera-shell.md](../dev/camera-shell.md#command-reference).
+The command tables below come from the `args`, `returns`, and `why` fields of [data/cam/allow.json](../../data/cam/allow.json). For example responses, see [camera-shell.md](../dev/camera-shell.md#command-reference).
 
 <!-- BEGIN GENERATED: cam-api -->
 ### app
+
+Controls the camera application, the part the user sees: read and write settings by info id, press menu keys, or inspect the key and event queue. Most scripts use these commands.
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
@@ -56,18 +91,20 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 | `app Get_CameraUserInfo <info>` | READ | `info`: decimal, one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | `value:` (decimal integer, signed): the stored value (column 2 of `app tool getmodeinfo`) | Reads a setting's stored (user) value, the one a mode change brings back |
 | `app Set_CameraInfo <setting>` | SETTING | `info`: decimal, an id of `settings` that has `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks, USB Mode); `value`: decimal, a value of `settings` for that id, or one this camera answered to a Get earlier in the run (signed: the camera answered -85 for setting 2); no leading zeros | `value:` (decimal integer): the value written, read back from the current value | Writes a setting's current value through the setter the GUI calls (0x7E67F882) |
 | `app Set_CameraUserInfo <setting>` | SETTING | `info`: decimal, an id of `settings` that has `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks, USB Mode); `value`: decimal, a value of `settings` for that id, or one this camera answered to a Get earlier in the run (signed: the camera answered -85 for setting 2); no leading zeros | `value:` (decimal integer): the value written, read back from the stored value | Writes a setting's stored (user) value; the GUI writes both values on a change |
-| `app key o` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app key u` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app key d` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app key l` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app key r` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app key m` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app key i` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app key zd` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app tool getmodeinfo` | READ | none | `@S` (text): start of the table; `@D<id>` (decimal): the info id, 0 to 1034 (736 rows); `column 1` (decimal integer, signed): current value: what the camera uses now; `app Set_CameraInfo` and the menus write it; `column 2` (decimal integer, signed): stored value: what a mode change brings back; `app Set_CameraUserInfo` and the menus write it; `column 3` (decimal integer, signed): bank 0 copy in flash: a bank save (mode change, power-off, Myset save) copies the stored value here for ids that the current mode's bank list puts in bank 0; `column 4` (decimal integer, signed): bank 1 copy in flash: the same for ids in bank 1 (scene, ART and some P/A/S/M groups); `column 5` (decimal): always 0 so far; meaning unknown; `@E` (text): end of the table; a snapshot without it is cut | Dumps every info id as one `@D` row: the id, then five values. 1: the current value (Set_CameraInfo writes it). 2: the stored value (Set_CameraUserInfo). 3 and 4: the copies in flash of the two banks, one column per id's bank: a mode change, power-off and a Myset save copy the stored value there (code: 0x7E706B75), and no cable command writes them (lab 2026-12-11: 22 went 1,1,0 to 1,1,1 at power-off; a change from P to A wrote 22's stored value into its column 3, and a change from S to P wrote 5, the mode left, into 43's column 3; a Myset save moved 22, 109 and 280 in column 3 and 46, 69, 80, 111 and 318 in column 4; camera: guide-shots run 2 left 22 and 43's column 3 changed after a restore). 5: always 0 so far |
+| `app key o` | KEY | none | nothing (an empty answer) | Presses and releases the OK key, to test the menus without hands |
+| `app key u` | KEY | none | nothing (an empty answer) | Presses and releases the up key, to test the menus without hands |
+| `app key d` | KEY | none | nothing (an empty answer) | Presses and releases the down key, to test the menus without hands |
+| `app key l` | KEY | none | nothing (an empty answer) | Presses and releases the left key, to test the menus without hands |
+| `app key r` | KEY | none | nothing (an empty answer) | Presses and releases the right key, to test the menus without hands |
+| `app key m` | KEY | none | nothing (an empty answer) | Presses and releases the MENU key, to test the menus without hands |
+| `app key i` | KEY | none | nothing (an empty answer) | Presses and releases the INFO key, to test the menus without hands |
+| `app key zd` | KEY | none | nothing (an empty answer) | Presses and releases the Fn key, to test the menus without hands |
+| `app tool getmodeinfo` | READ | none | `@S` (text): start of the table; `@D<id>` (decimal): the info id, 0 to 1034 (736 rows); `column 1` (decimal integer, signed): current value: what the camera uses now; `app Set_CameraInfo` and the menus write it; `column 2` (decimal integer, signed): stored value: what a mode change brings back; `app Set_CameraUserInfo` and the menus write it; `column 3` (decimal integer, signed): bank 0 copy in flash: a bank save (mode change, power-off, Myset save) copies the stored value here for ids that the current mode's bank list puts in bank 0; `column 4` (decimal integer, signed): bank 1 copy in flash: the same for ids in bank 1 (scene, ART and some P/A/S/M groups); `column 5` (decimal): always 0 so far; meaning unknown; `@E` (text): end of the table; a snapshot without it is cut | Dumps every info id as one `@D` row: the id, then five values. 1: the current value (Set_CameraInfo writes it). 2: the stored value (Set_CameraUserInfo). 3 and 4: the copies in flash of the two banks, one column per id's bank: a mode change, power-off and a Myset save copy the stored value there (code: 0x7E706B75), and no cable command writes them. 5: always 0 so far |
 | `app tool getmodeconf` | READ | none | `@S, @E` (text): start and end; `@D<id>,<a>,<b>` (decimal): an info id and two numbers; meaning unknown (camera: 40,0,2 and 692,25,4) | Prints the mode configuration in the same `@D` form |
 
 ### prm
+
+Reads the parameter store, where the firmware keeps every stored setting and factory value under a hexadecimal tag. Use it for values without an info id or to check defaults.
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
@@ -81,11 +118,15 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 
 ### take
 
+Reports the state of the picture-taking sequence. Use it to find out where a shot stopped.
+
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
 | `take dbginfo` | READ | none | `--takeseq--, --takerdy--, --takepic--, record view, live bulb` (text blocks of `name 8-hex-digit value` lines): the capture sequence's internal state; the meaning of most fields is unknown | Prints the take (capture) sequence's state for the factory |
 
 ### cam
+
+Inspects the camera module's state and memory pools. Use it to check that the module is idle and how much memory remains.
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
@@ -94,11 +135,15 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 
 ### rec
 
+Shows the threads that record pictures and movies, so you can see whether a recording is still running.
+
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
 | `rec dbginfo` | READ | none | `TH rows` (decimal row number, then hex fields id, addr, spf1, cid, pv, fr, resobj, ps): the record module's 30 threads; field meanings unknown; `state blocks` (text): main, prepro, image, view, ext, file and sound states; unknown | Prints the record threads and the record task's sub-states |
 
 ### play
+
+Shows playback's table of pictures and its debug level.
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
@@ -106,6 +151,8 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 | `play dbglv` | SHELL | none | `DbgLv:` (8 hex digits): playback debug level; `DumpLv:` (8 hex digits): playback dump level | Shows the playback debug and dump levels (with arguments it sets them; the tool sends it without) |
 
 ### lens
+
+Queries the attached lens and adapter for their identity, serial number, firmware version, focus limit switch, and power.
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
@@ -119,11 +166,15 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 
 ### exp
 
+Shows the state of the exposure control, covering live view, mode, and multi-exposure.
+
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
 | `exp info` | READ | none | `--take_expose--, --g_take_expose--` (text blocks of `name 8-hex-digit value` lines): exposure state of the capture (state, live_view, timer_flag ...); most fields unknown | Prints the exposure task's state |
 
 ### ui
+
+Presses the buttons themselves at the lowest level, as a finger does, including the shutter button halfway and fully.
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
@@ -134,6 +185,8 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 | `ui key pwr_fact` | READ | none | `key_poweron_factor =` (8 hex digits): what switched the camera on; values unknown (0x0C seen over USB) | Prints why the camera powered on |
 
 ### pwr
+
+Reads the battery and power supply: raw voltage and temperature readings, level, and power source.
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
@@ -146,6 +199,8 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 
 ### per
 
+Reads the image sensor's temperature and the limits at which the camera warns or stops. Useful during long live view runs.
+
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
 | `per ccdtemp get-prm` | READ | none | `state   :` (8 hex digits): 0 safe, 1 attention, 2 warning, 3 lock (the firmware's level); `temp    :` (8 hex digits): last raw sensor-temperature reading; lower is hotter; `th lock :` (8 hex digits): raw value at or below which the level is 3; `th warn :` (8 hex digits): raw value at or below which the level is 2; `th attn1:` (8 hex digits): raw value at or below which the level is 1 | Prints the image-sensor temperature state, its last raw reading and this body's three thresholds |
@@ -153,11 +208,15 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 
 ### sc
 
+Shows the system heap's allocation bitmaps, which tell you what memory is in use.
+
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
 | `sc heapshow` | READ | none | `small_bm[NN]  :` (four 0x words): the small-block bitmap from word NN; whether a set bit is a used or a free block is unknown; `large_bm[NN]  :` (0x words): the large-block bitmap; `middle_bm[NN] :` (four 0x words): the middle-block bitmap | Prints the heap's three allocation bitmaps (small, middle and large blocks) |
 
 ### file
+
+Works with the SD card and memory: list files, read raw sectors, write a memory range to a card file, or restart the camera. Commands that delete or format are never sent.
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
@@ -181,11 +240,15 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 
 ### mec
 
+Shows the shutter mechanism's state and counters.
+
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
 | `mec info` | READ | none | `--MEC SHUTTER--, --MEC PCNT--, --MEC SEM--, --MEC MONITOR--` (text blocks): the mechanical shutter driver's state; most fields unknown | Prints the shutter mechanism's client, counters and event semaphores |
 
 ### damage
+
+Prints the number of damage records the camera keeps.
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
@@ -193,11 +256,15 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 
 ### res
 
+Lists the resource modes.
+
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
 | `res` | READ | none | `RES_MODE_* rows` (name and 8 hex digits): each resource mode and its number | Prints the resource modes |
 
 ### help
+
+Prints the names of the 54 command families. It is a harmless way to check that the shell answers.
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
@@ -205,11 +272,15 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 
 ### echo
 
+Prints its arguments back. Use it to mark a place in a transcript.
+
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
 | `echo <word>` | READ | `word`: text, 1 to 32 letters, digits, `_`, `.` or `-` | `the word` (text): the argument, unchanged | Prints its argument |
 
 ### mcon
+
+Asks the mode controller, which owns the shooting mode, for settings and for the mode as it numbers them.
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
@@ -219,15 +290,18 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 
 ### sdk
 
+Holds 636 test commands that Olympus wrote. Each calls one function of the camera's software and prints the result, such as the shutter count (`l06`), the firmware versions (`l05`), or whether the card is busy (`F20`). Only the listed queries and two backlight calls are sent.
+
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
 | `sdk api A09 8` | SETTING | none | `CameraCommon::startSaveLcd, 0` (text): the method called; `result` (API_SUCCESS or API_ERROR_*): the method's result code | The stock SDK call that starts the Backlit LCD timer; the camera does not start it while it is connected over USB |
 | `sdk api A11 <bit>` | SETTING | `bit`: 0 or 1, 0 backlight off, 1 backlight on | `CameraCommon::ctrlLcdBacklight, 0` (text): the method called; `result` (API_SUCCESS or API_ERROR_*): the method's result code | The stock SDK switch for the monitor's backlight; the camera keeps the backlight on for a whole USB session |
 | `sdk api <query>` | READ | `query`: name, one of `sdk_queries` (the table below); `arguments`: decimal, optional, only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none | `Class::method` (text): the API method the query called, for example `Maintenance::getApiVersion`; `result` (API_SUCCESS, API_ERROR_*, or a decimal or hex code): the method's result code; `NAME value lines` (text and hex or decimal): the values the method returns; `sdk api l06` gives API_MAINTENANCE_* counters in hex (RELEASE is the shutter count) | The SDK test wrappers: each calls one method of the camera's API objects and prints the result |
 <!-- END GENERATED: cam-api -->
+
 ### The settings table
 
-`app tool getmodeinfo` prints one row per info id in the form `@D<id>,<1>,<2>,<3>,<4>,<5>`.
+The `app tool getmodeinfo` command prints the camera's settings table, one row per info id in the form `@D<id>,<1>,<2>,<3>,<4>,<5>`. Each row has five columns representing where the value lives, from active RAM to saved flash banks (where a bank is a saved copy of settings in flash memory, and a Myset is one of four user-saved setting sets).
 
 | Column | Name | What writes it | Evidence |
 |---|---|---|---|
@@ -237,18 +311,18 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 | 4 | Bank 1 copy (flash) | Written by the same bank save for ids assigned to bank 1 (scene, ART, movie, and some groups of P) | lab (Myset save), code |
 | 5 | Unknown | Always 0 so far | camera, lab |
 
-Ids that are not in any bank list keep columns 3 and 4 at the value written by a reset. On the camera, 82 reads `0,0,255,255` and 447 reads `1,1,0,0` after a power cycle (2026-12-11).
+Ids that are not in any bank list (the firmware's list of which settings a mode saves in which bank) keep columns 3 and 4 at the value written by a reset. On the camera, id 82 reads `0,0,255,255` and id 447 reads `1,1,0,0` after a power cycle (2026-12-11).
 
-Which bank an id belongs to depends on the shooting mode. In P mode, it also depends on the value of info 109, which selects one of P's three bank lists (code); which menu sets info 109 is unknown. The Settings table below lists the bank column for each id in P.
+Which bank an id belongs to depends on the shooting mode. In P mode, it also depends on info 109, which selects one of P's three bank lists (code), though which menu sets info 109 is unknown. The Settings table at the end of this page lists the bank column for each id in P.
 
-Two consequences for testing:
+This behavior creates two consequences for testing:
 
-- After a mode change, column 3 of id 43 holds the mode the camera left. In the lab, 43 read `3,3,5,3,0` after switching S → P. Restoring columns 1 and 2 does not undo this.
+- After a mode change (switching the shooting mode), column 3 of id 43 holds the mode the camera left. In the lab, id 43 read `3,3,5,3,0` after switching S to P, and restoring columns 1 and 2 does not undo this.
 - Power-off writes column 3 or 4 again from the stored value for every id in the current mode's bank list. Read the table after a power cycle to see what the camera keeps.
 
 ### camera snapshot and camera diff
 
-`epm2mod camera snapshot FILE` runs `pwr vbat`, `pwr level`, `pwr tmp`, `sdk api l06`, `lens confdata lens`, `lens confdata adapter`, and `app tool getmodeinfo`, then writes the results as JSON:
+You can capture a full JSON snapshot of the camera's state and compare two snapshots to see what changed. Running `epm2mod camera snapshot FILE` executes `pwr vbat`, `pwr level`, `pwr tmp`, `sdk api l06`, `lens confdata lens`, `lens confdata adapter`, and `app tool getmodeinfo`, then writes the results as JSON:
 
 | Key | Type | Content |
 |---|---|---|
@@ -258,18 +332,18 @@ Two consequences for testing:
 | `lens`, `adapter` | object: name → string | `id` (6 decimals), `serial_number`, and `firm_version`. All are zero or empty when no lens or adapter is attached |
 | `answers` | object: line → text | Each raw answer as printed by the camera |
 
-`epm2mod camera diff A B` prints one line for each value that differs and exits with status 1 when any differences are found:
+Running `epm2mod camera diff A B` prints one line for each value that differs between two snapshots and exits with status 1 when any differences are found:
 
 ```text
 setting 43 (Shooting mode (...)): 3,3,3,3,0 -> 5,5,3,3,0
 counters.RELEASE: 13214 -> 13216
 ```
 
-Each setting line shows the id and columns 1 to 5 before and after. The label in parentheses is the `name` from `settings` in `allow.json`, if the id has one. `-` stands for a missing value.
+Each setting line shows the id and columns 1 to 5 before and after. The label in parentheses is the `name` from `settings` in `allow.json`, if the id has one, and `-` stands for a missing value.
 
 ## USB script steps
 
-A USB script is a text file executed by `epm2mod camera run` ([camera-shell.md](../dev/camera-shell.md#script-format)). It runs on the computer; the camera only receives the `send` lines. Each step logs to the transcript (`SCRIPT.log`):
+A USB script is a text file executed from your computer by `epm2mod camera run` ([camera-shell.md](../dev/camera-shell.md#script-format)). Before sending a line, the guard checks it against the allowlist and refuses any line outside it. The camera only receives the `send` lines, while each step logs to the transcript (`SCRIPT.log`):
 
 | Step | Arguments | Transcript | Passes when | Fails with |
 |---|---|---|---|---|
@@ -281,13 +355,15 @@ A USB script is a text file executed by `epm2mod camera run` ([camera-shell.md](
 | `until SECONDS /REGEX/ LINE` | Whole seconds, a regular expression, and a shell line | `> LINE`, the last answer, `  until /REGEX/: ok` | An answer matches; the line is sent every 0.5 s | `FAILED after N s`, exit 1 |
 | `# TEXT` | Any text | `TEXT` | Always | Never |
 
-Exit statuses: 0 when every step passes, 1 when a step fails, 6 on a USB or camera error, and 7 for a bad step or a refused line.
+The command exits with status 0 when every step passes, 1 when a step fails, 6 on a USB or camera error, and 7 for a bad step or a refused line.
 
 ## Card script steps
 
-A card script (`.src`) compiles to `EPM2CMD.BIN` and is executed on the camera by the card runner ([camera-scripts.md](../dev/camera-scripts.md#reference)). The on-camera runner has no branches and no variables; `epm2mod script read` evaluates all checks afterward against the Debug Log records.
+A card script (`.src`) compiles to `EPM2CMD.BIN` and runs directly on the camera via the card runner ([camera-scripts.md](../dev/camera-scripts.md#reference)). Because the on-camera runner has no branches and no variables, `epm2mod script read` evaluates all checks afterward against the Debug Log records.
 
 ### Operations
+
+Operations are the actions compiled into `EPM2CMD.BIN` that the camera executes step by step.
 
 | Step | Arguments | Compiled op | Debug Log records | Result |
 |---|---|---|---|---|
@@ -300,11 +376,11 @@ A card script (`.src`) compiles to `EPM2CMD.BIN` and is executed on the camera b
 | `get ID`, `get ID as NAME` | Info id; `NAME` is an identifier | 0x34, u16 id | `cmd_op`, `cmd_val` with `value` = column 1 | Stores the value in `NAME` for later `expect` lines |
 | `shell LINE` | 1 to 127 printable ASCII characters | 0x80 + n | `cmd_op`, `cmd_val` (`op.length` = answer length), `cmd_data` (the first 96 bytes in 8-byte chunks). A missing `cmd_val` means the line did not return | Logs the answer. If any `shell` line starts with a prefix from the on-camera denylist, no operation runs (status 2) |
 
-Each `cmd_op` record includes `op.offset` (the operation's byte offset in `EPM2CMD.BIN`, as printed by `epm2mod script show`), `op.code`, `at.state` (GUI state: `0x5100` for live view, `0x5701` for menu or top menu), and `at.row` and `at.tab` (the menu cursor). A run begins with `cmd_start` (fields `size` and `stamp`) and ends with `cmd_end` (fields `end.status`, `end.offset`, and `state`). See [camera-scripts.md](../dev/camera-scripts.md#status-numbers) for the status numbers.
+Each `cmd_op` record includes `op.offset` (the byte offset in `EPM2CMD.BIN` printed by `epm2mod script show`), `op.code`, `at.state` (GUI state: `0x5100` for live view, `0x5701` for menu or top menu), `at.row`, and `at.tab` (the menu cursor). A run begins with `cmd_start` (fields `size` and `stamp`) and ends with `cmd_end` (fields `end.status`, `end.offset`, and `state`). See [camera-scripts.md](../dev/camera-scripts.md#status-numbers) for the status numbers.
 
 ### Checks
 
-Each check lists the criteria it proves in `[IDS]`. `OP` is `==`, `!=`, `>=`, or `<=`. `script read` prints `PASS`, `FAIL`, or `NO RECORD` for each check. A criterion gets `FAIL` if any of its checks failed, `NO RECORD` if any check had no record, and `PASS` otherwise. Checks ending with the word `camera` are skipped by `script check` in the emulator.
+Checks are assertions in your `.src` file that `epm2mod script read` evaluates after the run completes.
 
 | Check | Arguments | Reads | Passes when |
 |---|---|---|---|
@@ -317,18 +393,19 @@ Each check lists the criteria it proves in `[IDS]`. `OP` is `==`, `!=`, `>=`, or
 | `expect event NAME [FIELD OP VALUE ...] [count OP N]` | An event from the Debug Log dictionary and its fields | Events from the step | Enough events match (`count` defaults to at least 1) |
 | `require ID == VALUE` | Info id and number | A `get` run before the first step | The values are equal |
 
-Header lines produce no operation: `test`, `build`, `criteria`, `changes`, `step`, and `camera-only`. A `walk` line has no bytes in the card file: only the cable runner takes it. See [camera-scripts.md](../dev/camera-scripts.md#source-statements).
+Each check ends with the names of the criteria it proves in brackets, such as `[SET]`, where a criterion is one named thing to prove and `OP` is `==`, `!=`, `>=`, or `<=`. `script read` prints `PASS`, `FAIL`, or `NO RECORD` for each check, giving a criterion `FAIL` if any check failed, `NO RECORD` if any check had no record, and `PASS` otherwise. Checks ending with the word `camera` are skipped by `script check` in the emulator.
+
+Header lines produce no operation: `test`, `build`, `criteria`, `changes`, `step`, and `camera-only`. A `walk` line also has no bytes in the card file, because only the cable runner takes it. See [camera-scripts.md](../dev/camera-scripts.md#source-statements).
 
 ## Settings
 
-This table lists every setting id named in `settings` in `allow.json` or used by a script in `gen/card-runner/tests/`, `data/cam/`, or `tools/release-test/`.
+This table lists every setting id named in `settings` in `allow.json` or used by a script in `gen/card-runner/tests/`, `data/cam/`, or `tools/release-test/`. Menu paths come from the guides in `docs/guide/` or the firmware's menu table.
 
-- **Values**: values stored in columns 1 and 2.
-- **Type, default**: from the prm store (code).
-- **Bank column (P)**: the column where a bank save in P mode copies the stored value. It is taken from the bank lists at 0x7E83EF4C (code), where info 109 selects the group. "None" means no bank list includes the id.
-- The `myset-coverage` spec adds six settings to the bank lists: 402, 451, 458, 593, 621, and 653. On builds with this spec, they use column 3. On the camera, column 3 of 402, 458, 593, and 653 holds their value (2026-12-11).
+- **Values.** Values stored in columns 1 and 2. Some value descriptions refer to RAW Data Edit, which is the camera's own raw developer.
+- **Type, default.** Data type and default value from the firmware's parameter store, the prm store (code).
+- **Bank column (P).** The column where a bank save in P mode copies the stored value, taken from the bank lists at `0x7E83EF4C` (code), where info 109 selects the group. "None" means no bank list includes the id.
 
-Menu paths are taken from the guides in `docs/guide/` or the firmware's menu table.
+The `myset-coverage` spec (a spec is one firmware patch) adds six settings to the bank lists: 402, 451, 458, 593, 621, and 653. On builds with this spec, they use column 3, and on the camera, column 3 of 402, 458, 593, and 653 holds their value (2026-12-11).
 
 | Id | Setting and menu path | Values | Type, default | Bank column (P) | Evidence |
 |---|---|---|---|---|---|
@@ -406,8 +483,8 @@ Menu paths are taken from the guides in `docs/guide/` or the firmware's menu tab
 | 694 | Unknown; changed by keys in live view | 1 before, 2 after RAW Data Edit's keys landed in live view; columns 1 to 3 | unknown | unknown | camera (e2e run 2, release-3); meaning unknown |
 | 1034 | Unknown; changed by playback's INFO key | 0 to 3 across the INFO presses in guide-shots run 1; only column 1 changes | u16, 0 | none | unknown |
 
-To identify an unknown id, change one menu row in the lab and compare `app tool getmodeinfo` before and after. Use `experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs` with `app key` lines, as the 2026-12-11 probe did for the mode change. Good first candidates:
+To identify an unknown id, change one menu row in the lab and compare `app tool getmodeinfo` before and after. Use `experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs` with `app key` lines, as the 2026-12-11 probe did for the mode change. Good first candidates are:
 
-- 18 and 616: Reset/Myset.
+- 18 and 616: Reset or Myset.
 - 46, 69, 80, and 318: the rows saved by a Myset.
 - 57 and 78: switching to iAUTO or ART.

@@ -278,6 +278,38 @@ CAM_FIELDS = (
     "example",
     "example_source",
 )
+#: What each command family is for: the sentence under its heading in the two camera references.
+CAM_ABOUT = {
+    "app": "Controls the camera application, the part the user sees: read and write settings by info id, press menu "
+    "keys, or inspect the key and event queue. Most scripts use these commands.",
+    "prm": "Reads the parameter store, where the firmware keeps every stored setting and factory value under a "
+    "hexadecimal tag. Use it for values without an info id or to check defaults.",
+    "take": "Reports the state of the picture-taking sequence. Use it to find out where a shot stopped.",
+    "cam": "Inspects the camera module's state and memory pools. Use it to check that the module is idle and how much "
+    "memory remains.",
+    "rec": "Shows the threads that record pictures and movies, so you can see whether a recording is still running.",
+    "play": "Shows playback's table of pictures and its debug level.",
+    "lens": "Queries the attached lens and adapter for their identity, serial number, firmware version, focus limit "
+    "switch, and power.",
+    "exp": "Shows the state of the exposure control, covering live view, mode, and multi-exposure.",
+    "ui": "Presses the buttons themselves at the lowest level, as a finger does, including the shutter button halfway "
+    "and fully.",
+    "pwr": "Reads the battery and power supply: raw voltage and temperature readings, level, and power source.",
+    "per": "Reads the image sensor's temperature and the limits at which the camera warns or stops. Useful during "
+    "long live view runs.",
+    "sc": "Shows the system heap's allocation bitmaps, which tell you what memory is in use.",
+    "file": "Works with the SD card and memory: list files, read raw sectors, write a memory range to a card file, or "
+    "restart the camera. Commands that delete or format are never sent.",
+    "mec": "Shows the shutter mechanism's state and counters.",
+    "damage": "Prints the number of damage records the camera keeps.",
+    "res": "Lists the resource modes.",
+    "help": "Prints the names of the 54 command families. It is a harmless way to check that the shell answers.",
+    "echo": "Prints its arguments back. Use it to mark a place in a transcript.",
+    "mcon": "Asks the mode controller, which owns the shooting mode, for settings and for the mode as it numbers them.",
+    "sdk": "Holds 636 test commands that Olympus wrote. Each calls one function of the camera's software and prints "
+    "the result, such as the shutter count (`l06`), the firmware versions (`l05`), or whether the card is busy "
+    "(`F20`). Only the listed queries and two backlight calls are sent.",
+}
 #: The classes of the `sdk api` commands, in the order of the summary's columns.
 SDK_CLASSES = ("QUERY", "ACTION-SAFE", "ACTION-DESTRUCTIVE", "NEEDS-HARDWARE", "DEAD")
 
@@ -336,7 +368,7 @@ def cam_reference_block(paths: RepoPaths, folder: Path) -> str:
     )
     out: list[str] = []
     for family, group in families.items():
-        out += ["", f"### {family}", "", head]
+        out += ["", f"### {family}", "", CAM_ABOUT[family], "", head]
         for entry in group:
             args = "; ".join(
                 f"`{a['name']}` ({a['type']}): {a['range']}" for a in entry["args"]
@@ -376,6 +408,8 @@ def cam_api_block(paths: RepoPaths, folder: Path) -> str:
             out += [
                 "",
                 f"### {family}",
+                "",
+                CAM_ABOUT[family],
                 "",
                 "| Command | Class | Arguments | Returns | What it does |",
                 "|---|---|---|---|---|",
