@@ -134,3 +134,62 @@ def screen_checks(
             f"actions after {sorted(set(later))}; dimmed at {dimmed} s (time {backlit} s)",
         ),
     ]
+
+
+def dark_after_light(
+    records: Sequence[dict[str, Any]], backlit: int, keys: int = 0
+) -> tuple[bool, str]:
+    """Judge from the Debug Log that a webcam session's screen went dark again each time it was lit (webcam-16).
+
+    Args:
+        records: The decoded records of one whole webcam session, in order.
+        backlit: Setting 161, the Backlit LCD time (s). Not Hold.
+        keys: The fewest times the screen must have been lit and gone dark again: the presses on the camera, each
+            made while the screen was dark.
+
+    Returns:
+        (passed, what was measured). It passes when the session starts dark (usb_screen action 3), every light (action
+        11 a key, 9 the wake request) is followed by dark (action 3) within the time + ``SLACK``, counted from the
+        first of its records, and the session's end has its record (action 4). A light may still be on at the end, as
+        the computer's stop key lights the screen, when it is not older than that. The log cannot show a backlight
+        that the camera lights by itself: SCRN switches it off again within 5 s, without a record.
+
+    Example:
+        >>> dark_after_light(records, 8, keys=1)
+        (True, 'lit 1 time(s), dark again after [8.1] s; lit at the end: no')
+
+    Camera:
+        None: judges records. The rules are gen/usb-screen/scrn.s; lab gen/usb-screen/lab.mjs, K1-K5.
+    """
+    dark: list[float] = []
+    lit: float | None = None
+    started = False
+    limit = backlit + SLACK
+    for r in records:
+        if r.get("event") != "usb_screen":
+            continue
+        what, now = r["args"]["what"], r["time_us"] / 1e6
+        action = what["action"]
+        if action == 3:
+            started = True
+            if lit is not None:
+                dark.append(round(now - lit, 1))
+                lit = None
+        elif action in (9, 11) and started and lit is None:
+            lit = now
+        elif action == 4 and started:
+            left = None if lit is None else round(now - lit, 1)
+            passed = (
+                len(dark) >= keys
+                and all(t <= limit for t in dark)
+                and (left is None or left <= limit)
+            )
+            return passed, (
+                f"lit {len(dark)} time(s), dark again after {dark} s; "
+                f"lit at the end: {'no' if left is None else f'for {left} s'}"
+            )
+    return False, (
+        "no end of the session (usb_screen action 4)"
+        if started
+        else "no webcam session (usb_screen action 3)"
+    )

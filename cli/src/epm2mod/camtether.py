@@ -580,9 +580,10 @@ class Tether:
 def command_settings(raw_jpeg: bool, debug_log: bool) -> dict[int, int]:
     """Return the settings ``camera tether`` sets over the cable for its run, written back at the end.
 
-    The monitor is dimmed always (``camrecipes.DIM_MONITOR``); ``raw_jpeg`` adds RAW+JPEG, ``debug_log`` Debug Log On.
+    ``raw_jpeg`` sets RAW+JPEG, ``debug_log`` Debug Log On. The monitor's brightness stays as the user set it: the
+    photographer composes on that screen.
     """
-    settings = dict(camrecipes.DIM_MONITOR)
+    settings: dict[int, int] = {}
     if raw_jpeg:
         settings |= camrecipes.RAW_AND_JPEG
     if debug_log:

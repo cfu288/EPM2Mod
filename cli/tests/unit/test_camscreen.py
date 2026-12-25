@@ -48,6 +48,40 @@ class Judge(unittest.TestCase):
         self.assertEqual((got["LCD1"], got["LCD3"]), (False, False))
 
 
+def screen(*steps: tuple[float, int]) -> list[dict[str, Any]]:
+    """usb_screen records, (seconds, action), among the others of a session."""
+    out: list[dict[str, Any]] = [record(5, 1)]
+    for t, action in steps:
+        out.append({"event": "usb_screen", "time_us": int(t * 1e6), "args": {"what": {"action": action, "live_on": 1}}})
+    return out
+
+
+class DarkAfterLight(unittest.TestCase):
+    def judge(self, *steps: tuple[float, int], keys: int = 0) -> bool:
+        return camscreen.dark_after_light(screen(*steps), 8, keys)[0]
+
+    def test_a_key_lights_it_and_it_goes_dark(self) -> None:
+        self.assertTrue(self.judge((1, 3), (30, 11), (38.5, 3), (60, 11), (60.5, 11), (69, 3), (90, 4), keys=2))
+
+    def test_a_photo_and_the_stop_key(self) -> None:
+        self.assertTrue(self.judge((1, 3), (20, 11), (28.5, 3), (50, 11), (54, 4)))
+        self.assertTrue(self.judge((1, 3), (50, 4)))  # a photo that did not light it
+
+    def test_a_screen_that_stays_lit_fails(self) -> None:
+        self.assertFalse(self.judge((1, 3), (20, 11), (60, 4)))
+        self.assertFalse(self.judge((1, 3), (20, 11), (60, 3), (90, 4)))
+
+    def test_something_that_lights_it_again_and_again_fails(self) -> None:
+        self.assertFalse(self.judge((1, 3), *((t, 11) for t in range(6, 60)), (60, 4)))
+
+    def test_a_key_that_did_not_light_it_fails(self) -> None:
+        self.assertFalse(self.judge((1, 3), (50, 4), keys=1))
+
+    def test_a_log_without_the_whole_session_fails(self) -> None:
+        self.assertFalse(self.judge((1, 3), (20, 11), (28, 3)))
+        self.assertFalse(self.judge((50, 4)))
+
+
 class Watch(unittest.TestCase):
     def test_watch_reads_until_its_time(self) -> None:
         now = [0.0]

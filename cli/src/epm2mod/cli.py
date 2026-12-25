@@ -3752,7 +3752,7 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         parser.add_argument(
             "--raw-jpeg",
             action="store_true",
-            help="set the camera to RAW+JPEG for the run over the cable, and back at the end (the monitor is always dimmed for the run and set back)",
+            help="set the camera to RAW+JPEG for the run over the cable, and back at the end",
         )
         parser.add_argument(
             "--debug-log",
