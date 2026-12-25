@@ -38,43 +38,10 @@ class RuleTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(plain_style.problems(text), [])
 
-    def test_one_comma_warns_and_two_fail(self) -> None:
-        one = plain_style.sentence_problems("Google publishes the guide, and each page has its link.")
-        self.assertEqual([(hard, "comma:" in message) for _line, hard, message in one], [(False, True)])
-        two = plain_style.sentence_problems("We read the long report, which took a whole day for both of us, and sent it.")
-        self.assertTrue(any(hard and "commas:" in message for _line, hard, message in two))
-        series = plain_style.sentence_problems("In the installer, select EPM2Mod, open Other options, and select Disable IBIS.")
-        self.assertEqual([(hard, "list:" in message) for _line, hard, message in series], [(False, True)])
-        self.assertEqual(plain_style.sentence_problems("A sentence with no comma."), [])
-        self.assertEqual(plain_style.sentence_problems("When the LUT is empty, show the hint."), [])
-
     def test_the_owners_release_notes_pass_without_a_refusal(self) -> None:
         notes = ROOT / "release" / "examples" / "release-notes-2026.12.11.md"
         hard = [m for _line, h, m in plain_style.sentence_problems(notes.read_text(encoding="utf-8")) if h]
         self.assertEqual(hard, [])
-
-    def test_a_list_without_a_comma_before_and_is_a_series(self) -> None:
-        for text in (
-            "With the camera connected in Storage mode, the command reads its settings, shutter count, lens and battery.",
-            "The developer commands are grouped by namespace: build, repo, look, log, camera, script and release.",
-        ):
-            self.assertFalse(any(h for _l, h, _m in plain_style.sentence_problems(text)), text)
-
-    def test_lists_of_noun_phrases_and_a_list_before_the_main_clause_pass(self) -> None:
-        for text in (
-            "- Each setting id used by the command line, the scripts, and the release test.",
-            "For the shell's design, safety rules, and example responses, see the shell page.",
-            "Exit statuses: 0 when every step passes, 1 when a step fails, 6 on a USB or camera error, and 7 for a bad step.",
-        ):
-            self.assertFalse(any(h for _l, h, _m in plain_style.sentence_problems(text)), text)
-        clauses = "The computer compiles it, the camera runs it, and the log is the result."
-        self.assertTrue(any(h for _l, h, _m in plain_style.sentence_problems(clauses)))
-
-    def test_a_long_sentence_refuses_only_with_more_than_one_point(self) -> None:
-        one_point = "When you build a look pack with the installer, it is now easier to see which Olympus art filters are in each of the twelve slots and to keep them instead of replacing them."
-        self.assertFalse(any(h for _l, h, _m in plain_style.sentence_problems(one_point)))
-        many = "The tool reads the card and the log from the camera, it writes a new file to the folder that the owner picked, it checks every line of the file against the list, and it stops."
-        self.assertTrue(any(h for _l, h, _m in plain_style.sentence_problems(many)))
 
     def test_a_colon_inside_a_sentence_gets_a_question(self) -> None:
         found = plain_style.colon_problems("Do not merge yet: the screen is unclear.")
@@ -101,30 +68,29 @@ if __name__ == "__main__":
 
 
 class SentenceTest(unittest.TestCase):
-    """Each sentence has one comma at most and 35 words at most; 26 to 35 words only warns."""
+    """A sentence fails over 45 words and warns over 35; commas and lists are normal English and pass."""
 
-    def test_two_commas_fail(self) -> None:
-        found = plain_style.sentence_problems("The computer compiles it, the camera runs it, and the log is the result.")
-        self.assertEqual([(hard, m.split(": ")[1]) for _line, hard, m in found], [(True, "commas")])
-
-    def test_one_comma_and_short_sentences_pass(self) -> None:
-        self.assertEqual([p for p in plain_style.sentence_problems("The computer compiles it, and the camera runs it.") if p[1]], [])
-        self.assertEqual(plain_style.sentence_problems("The file is 1,000,000 bytes long."), [])
+    def test_lists_and_clauses_with_commas_pass(self) -> None:
+        for text in (
+            "Write a file that lists the keys to press, the settings to read, and the pictures to take.",
+            "The computer compiles it, the camera runs it, and the log is the result.",
+            "We read the long report, which took a whole day for both of us, and sent it.",
+        ):
+            self.assertEqual(plain_style.sentence_problems(text), [], text)
 
     def test_length(self) -> None:
-        def kinds(words: int) -> list[tuple[bool, str]]:
-            found = plain_style.sentence_problems(" ".join(["word"] * words) + ".")
-            return [(hard, m.split(": ")[1]) for _line, hard, m in found]
+        def kinds(words: int) -> list[bool]:
+            return [hard for _line, hard, _m in plain_style.sentence_problems(" ".join(["word"] * words) + ".")]
 
-        self.assertEqual(kinds(25), [])
-        self.assertEqual(kinds(30), [(False, "long")])
-        self.assertEqual(kinds(36), [(False, "long")])  # one point: the owner's release notes have such a sentence
+        self.assertEqual([kinds(35), kinds(36), kinds(45), kinds(46)], [[], [False], [False], [True]])
 
     def test_markdown_that_is_not_prose_does_not_count(self) -> None:
-        text = "# A, b, c\n\n| a, b, c |\n\n```\nx, y, z\n```\n\nPress **OK, MENU, INFO** with `a, b, c` as [x, y, z](u).\n"
-        found = plain_style.sentence_problems(text)
-        self.assertEqual([m.split(": ")[1] for _line, _hard, m in found], ["commas"])  # the link text stays prose
-        self.assertEqual(found[0][0], 9)
+        many = " ".join(["word"] * 50)
+        text = f"# {many}\n\n| {many} |\n\n```\n{many}\n```\n\nPress **{many}** with `{many}`.\n"
+        self.assertEqual(plain_style.sentence_problems(text), [])
+        found = plain_style.sentence_problems(f"# T\n\nSee [{many}](u).\n")  # the link text stays prose
+        self.assertEqual([line for line, _hard, _m in found], [3])
 
     def test_list_items_are_separate_sentences(self) -> None:
-        self.assertEqual([p for p in plain_style.sentence_problems("- One, two\n- Three, four\n") if p[1]], [])
+        item = "- " + " ".join(["word"] * 30) + "\n"
+        self.assertEqual(plain_style.sentence_problems(item * 2), [])

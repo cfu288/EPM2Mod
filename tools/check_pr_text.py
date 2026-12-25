@@ -5,7 +5,7 @@
 
 Exit status 1 when the title breaks the subject rule of the commit-msg hook (.githooks/writing.py), when the
 title or the body has text that a reader who has never seen the work cannot understand (.githooks/plain_words.py),
-or when a sentence of the body has more than one comma or more than 35 words (.githooks/plain_style.py).
+or when a sentence of the body has more than 45 words (.githooks/plain_style.py).
 A body over 500 words gets a warning, which does not change the exit status.
 `--body-file -` reads the body from standard input. CI's PR title workflow runs this script on each pull request.
 """
