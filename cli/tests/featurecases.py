@@ -486,6 +486,9 @@ START: dict[int, int] = {
 #: Settings that the camera derives from others (the focus mode in use, the lens, the last screen): a change of one of
 #: these is no change that the user sees (data/cam/restore.tsv, docs/reference/camera-api.md).
 DERIVED = frozenset({25, 57, 78, 82, 448, 488, 564, 667, 676, 692, 1034})
+#: The name of the state that every camera case of a session starts from and leaves (``CameraCase.ready``), beside what the
+#: cases share.
+HOME = "the state between the cases"
 #: What a change of the shooting mode changes: the aperture, the shutter time, the mode's own settings, and the flash mode in
 #: use (16, and 540, which the flash code reads beside it). From S, 16 and 540 change in P alone, only their current value,
 #: and come back with S (camera and lab, 2026-12-25).
@@ -581,8 +584,13 @@ class CameraCase:
         self.require(
             "live view", state == camrun.STILL_LIVE_VIEW, f"GUI state 0x{state:04X}"
         )
-        self.state = self.env.state()
         self.card = self.env.card()
+        if (
+            HOME not in self.env.kept
+        ):  # the session's first case: every case starts from here, and the session ends with
+            self.start({})  # the camera as its owner left it (envs.CameraEnv.close)
+            self.env.kept[HOME] = self.env.state()
+        self.state = self.env.kept[HOME]
         self.shots = self.env.shutter_count()
 
     def start(self, values: Mapping[int, int]) -> None:
@@ -591,6 +599,8 @@ class CameraCase:
         want = {**START, **values}
         self.wrote |= MODE
         self.put(want)
+        if self.lab.ask("get", id=25) == want[291] and self.lab.dial() == DIALS["P"]:
+            return
         self.lab.mode("A")
         self.put(want)
         self.lab.mode("P")
@@ -700,11 +710,34 @@ class CameraCase:
             [],
             True,
         )
-        lines = self.env.restore(self.state)
-        left = [x for x in lines if x.startswith(camrestore.LEFT)]
-        self.measure("settings not put back", left, [], True)
+        self.measure("settings not put back", self.put_back(now), [], True)
         self.lab.until(lambda: self.env.card() == self.card)
         self.measure("card", self.env.card(), self.card, True)
+
+    def put_back(self, now: dict[str, Any]) -> list[str]:
+        """Give the camera its settings from before the case; what is left different. Writing what changed and one reading are
+        enough for most cases: a reading takes 3 s, and the full restore reads three times and goes through the modes.
+        """
+
+        def todo(state: dict[str, Any]) -> list[camrestore.Change]:
+            found = camrestore.changes(self.state, state, {})
+            return [c for c in found if c.info not in DERIVED]
+
+        if not (changed := todo(now)):
+            return []
+        if now["dial"] == self.state["dial"]:
+            guard = self.env.link.guard
+            lines = {c.line for c in changed if c.line.startswith(camrestore.ORDINARY)}
+            guard.granted = frozenset(lines)  # each value is one that this camera had
+            try:
+                for line in sorted(lines):
+                    camprim.shell(self.env.link, line)
+            finally:
+                guard.granted = frozenset()
+            if not todo(self.env.state()):
+                return []
+        said = self.env.restore(self.state)
+        return [x for x in said if x.startswith(camrestore.LEFT)]
 
 
 def run_camera(

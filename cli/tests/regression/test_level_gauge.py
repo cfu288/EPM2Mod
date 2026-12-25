@@ -38,9 +38,9 @@ def test_info_skips_the_gauge_when_off(lab: Lab, p: Profile) -> None:
     assert GAUGE not in screens(lab), "INFO shows the gauge"
 
 
-#: The tilt sensor's last 10 corrected readings, x, y and z (32 bits each; 16384 is 1 g), as the gauge's task keeps them
-#: (found in the emulator on 2026-12-25 from the readings it was given).
-READINGS, COUNT, G = 0x6041A054, 10, 16384
+#: The tilt sensor's last 10 corrected readings, x, y and z (32 bits each), as the gauge's task keeps them (found in the
+#: emulator on 2026-12-25 from the readings it was given). At rest a reading is 1 g long: 900 to 1065 on a camera that day.
+READINGS, COUNT, G = 0x6041A054, 10, 1024
 
 
 def readings(c: CameraCase) -> list[tuple[int, ...]]:
@@ -64,7 +64,9 @@ def test_follows_the_tilt_sensor(c: CameraCase) -> None:
     )
     first = readings(c)
     fresh = c.lab.until(lambda: readings(c) != first)
-    force = [round(math.hypot(*r) / G, 2) for r in readings(c)]
+    found = readings(c)
+    force = [round(math.hypot(*r) / G, 2) for r in found]
+    c.notes["the last reading (x, y, z)"] = found[-1]
     c.notes["gravity in each reading (g)"] = force
-    real = [f for f in force if 0.9 < f < 1.1]
+    real = [f for f in force if 0.85 < f < 1.15]
     c.measure("new readings, each of 1 g", (fresh, len(real)), (True, COUNT))

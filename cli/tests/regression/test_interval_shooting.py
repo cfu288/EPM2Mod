@@ -18,6 +18,8 @@ from feature_checks import (
 from featurecases import CameraCase, camera, emulator
 from featurelab import GRAY, Lab
 
+from epm2mod import camrecipes
+
 
 def can_wait(p: Profile) -> bool:
     """The start settings from which interval shooting can start: P, A, S or M, with the clock set."""
@@ -112,7 +114,15 @@ def sequence(c: CameraCase) -> list[dict[str, Any]]:
         c.lab.ask("gui") == 0x5B00,
         hex(c.lab.ask("gui")),
     )
-    made = c.take(FRAMES)
+
+    def press() -> None:
+        """One press, and the wait for the end of the sequence. To ask for new files in it (objsync) throws the camera to its
+        USB screen (camera, 2026-12-25)."""
+        camrecipes.take_photo(c.env.cam)
+        ended = c.lab.until(lambda: bool(c.log("iv_end")), 30)
+        c.notes["the sequence ended"] = ended
+
+    made = c.take(FRAMES, press)
     # by its row: only then does the camera take back what it changed for the sequence, such as Rec View
     c.lab.menu(*TIME_LAPSE, choose="Off")
     return made

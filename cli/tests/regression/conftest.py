@@ -87,9 +87,14 @@ def pytest_collection_modifyitems(
             made: Any = getattr(i, "obj", None)
             key = getattr(made, "shares", "") or i.nodeid
             longest[key] = max(longest.get(key, 0), getattr(made, "seconds", 0))
-        items.sort(
-            key=lambda i: longest[getattr(i.obj, "shares", "") or i.nodeid]  # type: ignore[attr-defined]
-        )
+
+        def turn(item: pytest.Item) -> tuple[bool, int]:
+            """The cases that never ran first, then the shortest."""
+            made: Any = getattr(item, "obj", None)
+            ran = bool(regression.load(ROOT, _case(item))["attempts"])
+            return ran, longest[getattr(made, "shares", "") or item.nodeid]
+
+        items.sort(key=turn)
 
 
 def _case(item: pytest.Item) -> str:

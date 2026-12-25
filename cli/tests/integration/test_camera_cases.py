@@ -42,8 +42,8 @@ CASES: dict[str, Any] = {
 #: name -> (the longest a cable call takes, the longest the camera waits with a key), in seconds of the camera's time.
 TIMING = {"quick": (0.0, 0.0), "slow answers": (0.6, 0.0), "late keys": (0.05, 0.8)}
 
-#: The tilt sensor's reading: 3 degrees to one side (x, y, z; 16384 is 1 g).
-TILT = [857, 16362, 0]
+#: The tilt sensor's reading: 3 degrees to one side (x, y, z; 1024 is 1 g on a camera).
+TILT = [54, 1023, 0]
 
 
 class Halfway(Exception):

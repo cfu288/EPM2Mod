@@ -140,10 +140,9 @@ def test_iso_rises_at_the_limit(c: CameraCase) -> None:
     if not seconds:
         raise NotRun("no photo at the light's own shutter speed")
     c.notes["without a limit"] = {k: slow[0][k] for k in ("seconds", "iso")}
-    # 1 EV to 1 1/3 EV faster than the light gives at ISO 200
+    # 1 EV to 1 1/3 EV faster than the light gives at ISO 200: ISO Auto must reach it below its own High Limit
     limit = HUNDREDTH + 3 + math.ceil(3 * math.log2(1 / (100 * seconds)))
     c.require("light: a slower shutter than 1/2000", limit <= FASTEST, f"{seconds} s")
-    limit = max(limit, HUNDREDTH)
     c.put({653: limit})
     fast = c.take(1)
     if not fast:

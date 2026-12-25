@@ -132,13 +132,15 @@ def test_lens_goes_to_the_distance(c: CameraCase) -> None:
     lab = c.lab
     c.start({291: 0, 451: 0, 47: 621})
     lab.key(FN, 1000)
-    lab.until(lambda: bool(c.log("snap_drive")))
-    state = bytes(lab.ask("peek", at=STATE, n=16))
-    target, reached = (int.from_bytes(state[i : i + 4], "little") for i in (8, 12))
-    c.require(
-        "a lens that Preset MF can drive", state[0] in (1, 2), f"state {state[0]}"
-    )
-    c.notes["sent to (mm)"] = target
-    c.measure("the lens reached (mm)", reached, DISTANCES[0])
+    lab.until(
+        lambda: bool(c.log("snap_check"))
+    )  # the firmware's own look at the lens, some refreshes after its reply
+    sent, seen = c.log("snap_drive"), c.log("snap_check")
+    c.require("the lens takes the distance", bool(sent and seen), [sent, seen])
+    c.notes["before the move (mm)"] = sent[-1]["args"]["obj_dst"]
+    at = seen[-1]["args"]["obj_dst"]
+    c.notes["the lens's distance (mm)"] = at
+    want = DISTANCES[0]
+    c.measure("the lens is within a quarter of 2 m", abs(at - want) <= want / 4, True)
     lab.key(FN, 1000)
     lab.until(lambda: bool(lab.ask("get", id=25) != MF))

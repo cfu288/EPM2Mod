@@ -16,8 +16,8 @@ from featurecases import Bench, CameraCase, NotRun, boot_lab, camera, probe
 
 from epm2mod import camlink, cammovie, camprim, camrecipes, camtether, camwebcam
 
-#: How long the stream case runs (s), and the least time between its first and its last frame.
-STREAM_S, SPAN = 35, 25.0
+#: How long the stream case runs (s), of which the start took 11 s on 2026-12-25, and the least time between its first and its last frame.
+STREAM_S, SPAN = 42, 25.0
 WEBCAM = ["uv", "run", "epm2mod", "camera", "webcam", "--port", str(web.PORT)]
 
 
@@ -107,19 +107,19 @@ def test_every_frame_whole(c: CameraCase) -> None:
 def streams_with(c: CameraCase, mine: dict[int, int]) -> None:
     """The webcam streams from a camera with these settings, and leaves them as they were."""
     c.put(mine)
-    report = session(c, 12)
+    report = session(c, 24)
     c.measure("the webcam streams", len(report["frames"]) > 100, True)
     now = {i: c.lab.ask("get", id=i) for i in mine}
     c.measure("my settings after the session", now, mine, True)
 
 
-@camera("webcam", seconds=35, mac=True)
+@camera("webcam", seconds=40, mac=True)
 def test_movie_button_on_magnify(c: CameraCase) -> None:
     """The webcam starts when my movie button has another function, such as Magnify."""
     streams_with(c, {48: 2267})
 
 
-@camera("webcam", seconds=35, mac=True)
+@camera("webcam", seconds=40, mac=True)
 def test_motion_jpeg(c: CameraCase) -> None:
     """The webcam starts when my movie quality is Motion JPEG."""
     streams_with(c, {45: 3, 405: 1})
@@ -188,7 +188,7 @@ def test_normal_movie(c: CameraCase) -> None:
     link, cam = c.env.link, c.env.cam
     before = web.movies(link)
     recorder = cammovie.MovieRecorder(link, cam)
-    c.put(dict(cammovie.RECORD_SETTINGS))
+    c.start(cammovie.RECORD_SETTINGS)
     recorder._wait_state(cammovie.RECORD_STATES, cammovie.LIVE_WAIT)
     recorder._press_start("start (a normal movie)")
     began = time.monotonic()

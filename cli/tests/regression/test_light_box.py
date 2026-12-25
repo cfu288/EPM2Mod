@@ -58,10 +58,15 @@ def test_two_photos(c: CameraCase) -> None:
     c.lab.key("PLAY", 1500)
     c.lab.until(lambda: bool(c.lab.ask("gui") == PLAYBACK))
     c.require("playback", c.lab.ask("gui") == PLAYBACK, hex(c.lab.ask("gui")))
+    c.lab.until(lambda: any(c.env.halves()))  # a picture of 15 MB takes its time
+    seen = [c.lab.ask("get", id=27)]
     for _ in range(DISPLAYS):
-        if c.lab.ask("get", id=27) == LIGHT_BOX:
+        if seen[-1] == LIGHT_BOX:
             break
         c.lab.key("INFO", 900)
+        c.lab.until(lambda: bool(c.lab.ask("get", id=27) != seen[-1]), 4)
+        seen.append(c.lab.ask("get", id=27))
+    c.notes["displays"] = seen
     c.require(
         "the Light Box display",
         c.lab.ask("get", id=27) == LIGHT_BOX,
