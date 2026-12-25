@@ -71,7 +71,12 @@ class ReleasedBuildTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        released = dataclasses.replace(candidate(), label=RELEASED, sha256=None, camera_tested=None)
+        build = candidate()
+        variant = build.no_stabilizer  # a pinned build's variant has its sha256 too
+        released = dataclasses.replace(
+            build, label=RELEASED, sha256=None, camera_tested=None,
+            no_stabilizer=variant and dataclasses.replace(variant, sha256=None),
+        )
         applied, _ = build_image(released, load_specs(PATHS, released), read_stock(PATHS, released.stock_firmware))
         cls.code = bytes(container.parse(applied.image).blocks[0].payload)
 
