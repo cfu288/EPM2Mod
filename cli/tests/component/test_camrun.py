@@ -326,7 +326,7 @@ def test_no_script_presses_ok_in_playback() -> None:
     """With the cable in, OK in playback opens the USB screen 0x6005 and the run ends there (e2e run 2: release-3,
     then regression-shipped at its line 165). A script opens RAW Data Edit by ``walk raw-data-edit`` instead."""
     assert ok_in_playback('step "s"\n  shell ui key skey 135 1\n  key INFO\n  key OK\n') == [4]
-    scripts = sorted((ROOT.root / "tools" / "release-test").glob("*.src"))
+    scripts = sorted((ROOT.root / "tools").glob("*.src"))
     assert scripts
     assert {s.name: ok_in_playback(s.read_text()) for s in scripts if ok_in_playback(s.read_text())} == {}
 

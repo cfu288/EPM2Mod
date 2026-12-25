@@ -97,7 +97,7 @@ if (process.env.USB_SCREEN) {
 order = [];
 let r = op(0x9123);
 ok(r.done && r.code === 0x2002 && order.length === 0,
-  `0x9123 before a check: answer ${hex(r.code)}, no backlight call and no UpdateInitiate (${JSON.stringify(order)})`);
+  `the write before a check (0x9123): answer ${hex(r.code)}, no backlight call and no UpdateInitiate (${JSON.stringify(order)})`);
 
 // upload IMAGE.BIN and check it
 const info = Buffer.alloc(12); info.writeUInt32LE(0x80000001, 0); info.writeUInt16LE(0xB001, 4); info.writeUInt32LE(img.length, 8);
@@ -120,7 +120,7 @@ const on = order.findIndex((x) => x[0] === 'backlight' && x[1] === 1);
 const tft = order.findIndex((x) => x[0] === 'tft' && x[1] === 16 && x[2] === 1);
 const init = at('initiate');
 ok(on >= 0 && tft > on && init > tft && order.filter((x) => x[0] === 'initiate').length === 1,
-  `0x9123 after a passed check: ctrlLcdBacklight(1) at ${on}, TFT control (16, 1) at ${tft}, UpdateInitiate at ${init}: ${JSON.stringify(order)}`);
+  `the write after a passed check (0x9123): ctrlLcdBacklight(1) at ${on}, TFT control (16, 1) at ${tft}, UpdateInitiate at ${init}: ${JSON.stringify(order)}`);
 ok(!order.some((x) => x[0] === 'backlight' && x[1] !== 1) && !order.some((x) => x[0] === 'tft' && x[1] === 15),
   'no backlight-off call on the way');
 ok(r.done && r.code === 0x2001 && r.records.some((x) => x[0] === EV_SCREEN && x[1] === 0x9123 && x[2] === 1),

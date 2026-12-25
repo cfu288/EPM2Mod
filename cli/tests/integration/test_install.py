@@ -29,7 +29,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from support import ROOT, make_container, write_camera_run, write_plan  # noqa: E402
+from support import ROOT, make_container  # noqa: E402
 from test_package import (  # noqa: E402
     BYTE_OP,
     TINY,
@@ -42,6 +42,7 @@ from test_package import (  # noqa: E402
 
 from epm2mod import (  # noqa: E402
     builds,
+    regression,
     camera_steps,
     cardio,
     cards,
@@ -778,8 +779,10 @@ class CommandTests(CardCase):
     def test_dry_run_on_every_writing_command(self) -> None:
         out = self.folder / "out"
         out.mkdir()
-        write_camera_run(self.repo.paths.location("camera_runs"), "new", self.repo.sha256)
-        write_plan(self.repo.paths.location("release_tests"), "new")
+        # the small checkout has no regression cases
+        patch = mock.patch.object(regression, "problems", return_value=[])
+        self.addCleanup(patch.stop)
+        patch.start()
         for argv in (
             ("install", "--card", str(self.card)),
             ("films", "set", "--card", str(self.card), "--film", "ART1=velvia"),

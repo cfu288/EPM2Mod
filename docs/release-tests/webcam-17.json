@@ -142,11 +142,11 @@
       },
       "USB update.lit_before_the_write": {
         "starts": 1,
-        "code": "4fb3bd37b26c"
+        "code": "57d895e5d8cf"
       },
       "USB update.no_write_before_the_check": {
         "starts": 1,
-        "code": "63cf2003d2b2"
+        "code": "63be5fbabee1"
       },
       "card over USB.a_refusal_changes_nothing": {
         "starts": 1,

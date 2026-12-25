@@ -15,7 +15,7 @@ def update_lab(bench: Bench) -> list[str]:
 @probe(
     "USB update",
     "usb-flash-screen",
-    "0x9123 after a passed check",
+    "the write after a passed check",
     "no backlight-off call on the way",
 )
 def test_lit_before_the_write(bench: Bench) -> list[str]:
@@ -23,7 +23,7 @@ def test_lit_before_the_write(bench: Bench) -> list[str]:
     return update_lab(bench)
 
 
-@probe("USB update", "usb-flash-screen", "0x9123 before a check")
+@probe("USB update", "usb-flash-screen", "the write before a check")
 def test_no_write_before_the_check(bench: Bench) -> list[str]:
     """The camera refuses to write a firmware that it did not check."""
     return update_lab(bench)
