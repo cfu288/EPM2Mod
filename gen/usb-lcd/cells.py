@@ -3,8 +3,8 @@ every cell gives the action, the mode call and the log record of the table, and 
 
     uv run python gen/usb-lcd/cells.py [BUILD]
     BUILD  a build description's name (usb-lcd). From webcam-16 (usb-screen-6) L_GUI in a 0x5xxx or 0x6xxx state
-           stops the timer for a webcam session only (usb-tools' writes_off not 0, live 0x101), and not while SCRN runs
-           the timer itself (its LIVE flag 2)
+           stops the timer for a webcam session only (usb-tools' writes_off not 0, live 0x101); in webcam-16 not while
+           SCRN runs the timer itself (its LIVE flag 2)
 
 A cell is one call of L_GUI as T_GUI makes it: d0 = the GUI state, with the PC state (0x605EFE80), usb-tools' live_on
 and the save mode (0x605A5C70) set in RAM. The stock calls are stubs: Set_Save_Brightness_Mode records its argument,
@@ -64,7 +64,8 @@ def main():
     assert site[0] == 0xDC and (0x7EBF2753 + struct.unpack("<i", site[1:5])[0]) & 0xFFFFFFFF == entry, site.hex()
     size = len(SPEC["0x%08X" % entry]["new"]) // 2
     code = blk[entry - C.BASE:entry - C.BASE + size]
-    by_writes_off = "data/specs/usb-screen-6.json" in desc["specs"]
+    armed = "data/specs/usb-screen-6.json" in desc["specs"]
+    by_writes_off = armed or "data/specs/usb-screen-7.json" in desc["specs"]
     assert code[-5] == 0xDC, "L_GUI does not end with jmp R_GUI"
     r_gui = (entry + len(code) - 5 + struct.unpack("<i", code[-4:])[0]) & 0xFFFFFFFF
     log_put = C.find_log_put(C.Ops(blk))
@@ -97,7 +98,7 @@ def main():
                                 calls = r["stub_calls"]
                                 setm = [c["args"]["d0"] for c in calls if c["stub"] == SETMODE]
                                 logs = [c["args"] for c in calls if c["stub"] == log_put]
-                                want_call, want_action = expected(gui, pc, live, mode, *((off, off > 1) if by_writes_off
+                                want_call, want_action = expected(gui, pc, live, mode, *((off, armed and off > 1) if by_writes_off
                                                                                          else (live, False)))
                                 got_action = (logs[0]["d1"] >> 16) & 0xFF if logs else None
                                 problems = []

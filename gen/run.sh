@@ -116,7 +116,8 @@ uv run python gen/usb-flash-screen/mkspec.py "$work/usb-flash-screen"
 uv run python gen/usb-screen/mkspec.py "$work/usb-screen"
 # then webcam-15: webcam-14 with usb-card-write-2 in place of usb-card-write (the data phase received into the stock pool)
 uv run python gen/usb-card-write/mkspec.py --build
-# then webcam-16: webcam-15 with usb-screen-6 in place of usb-screen-5 (only a webcam session keeps the screen off)
+# then webcam-16 and webcam-17: webcam-15 with usb-screen-6 and usb-screen-7 in place of usb-screen-5 (only a webcam
+# session keeps the screen off)
 uv run python gen/usb-screen/mkspec.py --build
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }

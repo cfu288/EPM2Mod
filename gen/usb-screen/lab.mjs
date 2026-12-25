@@ -63,7 +63,16 @@ function boot() {
   // L_GUI's GUI state (d0): the made-up one of a session, which the lab cannot reach by itself; R_GUI copies it on
   lab.gui = 0;
   e.hook(0x7EE3CC98, 'L_GUI', () => { if (lab.gui) R[D0] = lab.gui; });
-  lab.run = (ms) => { if (lab.stop) return; const r = e.run({ maxLabMs: ms, maxMs: 1200000 }); if (r.why !== 'labtime') lab.stop = { why: r.why, pc: (r.pc ?? 0).toString(16) }; };
+  // While a movie records (0x5302), a stock event once a second wakes the level as a key does, so with the timer running
+  // it never stays 1 (camera, webcam-16, 2026-12-25: 78 s bright with Backlit LCD 8 s).
+  let second = 0;
+  lab.run = (ms) => {
+    for (let left = ms; left > 0 && !lab.stop; left -= 100) {
+      lab.go(Math.min(left, 100));
+      if (lab.gui === 0x5302 && e.labMs() - second >= 1000) { second = e.labMs(); if (e.r32(MODE) === 1) e.w32(LEVEL, 0); }
+    }
+  };
+  lab.go = (ms) => { if (lab.stop) return; const r = e.run({ maxLabMs: ms, maxMs: 1200000 }); if (r.why !== 'labtime') lab.stop = { why: r.why, pc: (r.pc ?? 0).toString(16) }; };
   lab.key = (k) => { press(e, k); lab.run(120); release(e, k); };
   lab.sh = (line) => {
     const c0 = e.console.length, t0 = e.labMs();
@@ -290,49 +299,61 @@ const swap = flow('webcam-after-tether', 8, 4, (s, r) => {
 ok('TE6', act(swap, 3, swap.t0) && call(swap, 0, swap.t0) && act(swap, 4, swap.t1) && call(swap, 1, swap.t1),
   'a webcam session after tethering is dark (action 3), and live 1 after it lights the screen (action 4)');
 
-// A key while the webcam streams: the screen on for the Backlit LCD time.
+// The webcam's recording, and keys on the camera while it streams: each lights the screen for the Backlit LCD time.
 const wkey = flow('webcam-key', 8, 4, (s, r) => {
+  const movie = () => { s.sh('ui key skey 4617 0'); s.sh('ui key skey 4617 1'); };
   s.run(1000);
   webcamOn(s); gui(s, 0x5100);
   s.run(1500);
   r.t0 = ms(s);
-  s.key('UP');                                 // as the computer's movie key, which starts the recording
-  s.run(1500);
+  movie();                                     // the computer's movie key starts the recording
   gui(s, 0x5302);
   r.t1 = ms(s);
   s.run(14000);                                // no key: dark
+  movie();                                     // the computer's movie key while it records
+  s.run(2000);
   r.t2 = ms(s);
   s.key('UP');
   s.run(6000);
   r.t3 = ms(s);
-  s.e.w32(MODE, 0);                            // a second key, as endSaveLcd leaves the mode in a shooting state
+  s.key('UP');                                 // a second key while it is lit
   s.run(6000);
   r.t4 = ms(s);
   s.run(8000);
   r.t5 = ms(s);
-  s.key('OK');                                 // and again after the dark
-  s.run(1500);
+  s.sh('ui key skey 256 0'); s.sh('ui key skey 256 1');   // the shutter button halfway, after the dark
+  s.run(12000);
   r.t6 = ms(s);
-  s.e.w8(HOLD, 2);                             // the last ticks of the longest hold (Backlit LCD at Hold)
-  s.run(2500);
+  s.key('OK'); s.run(1500);
   r.t7 = ms(s);
-  s.key('UP'); s.run(1500);
   sessionEnd(s); s.run(1500);
   r.level_end = s.level();
 });
 const offIn = (r, a, b) => r.calls.filter((c) => c.ours && c.on === 0 && c.ms >= a && c.ms < b).length;
 const recs = (r, a, b) => r.events.filter((x) => x.ms >= a && x.ms < b).map((x) => x.action).join();
 ok('K1', recs(wkey, wkey.t0, wkey.t2) === '' && offIn(wkey, wkey.t1, wkey.t2) >= 2,
-  `webcam, the key that starts the recording and 14 s with no key: dark, records [${recs(wkey, wkey.t0, wkey.t2)}]`);
-const k2 = act(wkey, 11, wkey.t2 - 200);
+  `webcam, the computer's movie key twice and 16 s of recording: dark, records [${recs(wkey, wkey.t0, wkey.t2)}]`);
+const k2 = act(wkey, 11, wkey.t2);
 ok('K2', k2 && k2.ms - wkey.t2 < 1200 && k2.live_on === 1 && offIn(wkey, k2.ms, wkey.t3) === 0,
   `a key in the stream: on ${k2 ? k2.ms - wkey.t2 : null} ms after (action 11), no off for 6 s`);
 ok('K3', recs(wkey, wkey.t3, wkey.t5) === '11,3' && offIn(wkey, wkey.t3, wkey.t4) === 0,
   `a second key while lit starts the time again, then dark: records [${recs(wkey, wkey.t3, wkey.t5)}]`);
-ok('K4', recs(wkey, wkey.t5 - 200, wkey.t6) === '11' && recs(wkey, wkey.t6, wkey.t7) === '3',
-  `a key after the dark lights it again; the longest hold ends dark: [${recs(wkey, wkey.t5 - 200, wkey.t7)}]`);
-ok('K5', recs(wkey, wkey.t7 - 200, Infinity) === '11,4' && wkey.level_end === 0,
-  `a key after that, then the session's end: [${recs(wkey, wkey.t7 - 200, Infinity)}], level ${wkey.level_end}`);
+const k4 = act(wkey, 11, wkey.t5), k4off = act(wkey, 3, wkey.t5);
+ok('K4', recs(wkey, wkey.t5, wkey.t6) === '11,3' && k4off.ms - k4.ms >= 7500 && k4off.ms - k4.ms <= 10000,
+  `the shutter button halfway after the dark: on, off ${k4 && k4off ? k4off.ms - k4.ms : null} ms later: [${recs(wkey, wkey.t5, wkey.t6)}]`);
+ok('K5', recs(wkey, wkey.t6, Infinity) === '11,4' && wkey.level_end === 0,
+  `a key, then the session's end: [${recs(wkey, wkey.t6, Infinity)}], level ${wkey.level_end}`);
+
+const wlong = flow('webcam-key-hold', 255, 4, (s, r) => {
+  s.run(1000); webcamOn(s); s.run(7000);
+  r.t0 = ms(s);
+  s.key('UP'); s.run(1500);
+  r.hold = s.e.r8(HOLD);
+  s.e.w8(HOLD, 2);                             // its last ticks
+  s.run(2500);
+});
+ok('K6', recs(wlong, wlong.t0, Infinity) === '11,3' && wlong.hold > 110 && wlong.hold <= 120,
+  `Backlit LCD at Hold: a key lights it for 60 s (${wlong.hold} ticks left after 1.5 s), then dark: [${recs(wlong, wlong.t0, Infinity)}]`);
 
 const busy = flow('task-busy-at-plug', 8, 4, (s, r) => {
   s.key('UP'); s.run(1000);                   // a GUI event after the refusal: S_GUI tries again
@@ -350,7 +371,7 @@ ok('N1', sto.pc_state === 1 && ours(sto) === 0 && sto.events.length === 0, `Stor
 const hold = flow('mtp-hold', 255, 4, (s) => { s.run(20000); });
 ok('N2', ours(hold) === 0 && hold.events.length === 0, `Hold: ${ours(hold)} backlight calls from our code in 20 s (${hold.calls.length} in all)`);
 
-const flows = [mtp, cable, live, late, leave, other, refused, fl, wk, wks, tether, teDark, swap, wkey, busy, sto, hold];
+const flows = [mtp, cable, live, late, leave, other, refused, fl, wk, wks, tether, teDark, swap, wkey, wlong, busy, sto, hold];
 ok('F1', flows.every((f) => f.stop === null), 'no lab stop (fault, freeze or limit) in any flow');
 
 fs.writeFileSync(path.join(outDir, 'lab.json'), JSON.stringify({ checks, flows }, null, 1));

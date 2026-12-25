@@ -11,9 +11,10 @@
 #     (action 2). In a tethered session these records have live_on 1;
 #   - a webcam session in a shooting state (0x5xxx): backlight off (action 3), sent again every 5 s, as the camera lights
 #     it again (#179);
-#   - a key while the webcam session streams (0x5302): backlight on (action 11) until the stock timer runs out, then off
-#     (action 3). ARM starts the timer and sets the level to 1 (dimmed), so the stock wake of a key, level 0, shows
-#     here. The computer's own movie key ends or starts a recording the same way, so a photo may light it too;
+#   - a key pressed while the webcam session streams (0x5302): backlight on (action 11) for the Backlit LCD time, counted
+#     here, then off (action 3). S_GUI sees the key's own event. The stock timer cannot tell: while a movie records, a
+#     stock event once a second sets its level back to 0 (camera, webcam-16, 2026-12-25: lit to the session's end).
+#     The movie button does not count: the computer starts and ends the recording with it;
 #   - the webcam session ends (writes_off back to 0): backlight on (action 4); usb-lcd then starts the timer again (its action 6);
 #   - another GUI state (a menu, the update screens) while we hold it off: backlight on (action 5);
 #   - not MTP any more (Storage, unplugged): backlight on if we held it off (action 6), and SCRN ends;
@@ -23,20 +24,23 @@
 #   - a firmware update's first operation (F_MODE, 0x911C): backlight on (action 8), and nothing switches it off
 #     until the camera leaves MTP;
 #   - the computer's wake request (W_OP, our MTP operation 0x948C): backlight on (action 9); the stock timer starts again, or,
-#     in a webcam session, as a key there. With Backlit LCD at Hold the off comes after 127 s in a webcam session.
+#     in a webcam session, as a key there. A light in a webcam session lasts 60 s at most, also with Backlit LCD at Hold.
 # The backlight call is CameraCommon::ctrlLcdBacklight, as `sdk api A11` and SCR_UP use it. Every transition writes
 # usb_screen.
 
         .text
 S_GUI:                                          # from L_GUI's end: every register and the flags as there
         movm    [d2,d3,other],(sp)
+        mov     d0,d3                           # the GUI state
         mov     psw,d2
         mov     (PC_STATE),d0
         cmp     2,d0                            # MTP
         bne     9f
         movbu   (RUN),d0
         cmp     0,d0
-        bne     9f
+        beq     3f
+        jmp     KEY                             # SCRN runs: look at the event
+3:
         mov     1,d0
         movbu   d0,(RUN)                        # once per stay in MTP, also after a refusal
         mov     (TCB_ENTRY),d0                  # the kernel's copy of the task's entry (its control block): written
@@ -66,6 +70,7 @@ S_GUI:                                          # from L_GUI's end: every regist
         mov     0xA0000,d1
         mov     EV_SCREEN,d0
         call    log_put,[],0
+G_END:
 9:      mov     d2,psw
         nop
         nop
@@ -76,8 +81,8 @@ SCRN:                                           # task USRTEST_D's entry: runs w
         movm    [d2,d3,a2,a3],(sp)
         add     -16,sp
         mov     RUN,a3                          # the flags: RUN +0, OFF +1, LIVE +3, TICKS +4, FLASH +5, WAKE +6,
-        clr     d0                              # HOLD +7 (the stock calls keep a3). LIVE: 1 a webcam session,
-                                                # 2 and ARM ran; HOLD: the most ticks a lit screen has left
+        clr     d0                              # HOLD +7 (the stock calls keep a3). LIVE: a webcam session;
+                                                # HOLD: the ticks a lit screen has left there
         movbu   d0,(1,a3)
         movbu   d0,(3,a3)
         movbu   d0,(4,a3)
@@ -105,9 +110,13 @@ loop:   mov     500,d0
         lsr     12,d0
         cmp     5,d0                            # a shooting state: streaming
         bne     loop
-        call    KEY,[d2,d3],24                  # d0 = 1: a key holds the screen on
+        movbu   (7,a3),d0                       # HOLD: a key's or a wake request's time left
         cmp     0,d0
-        bne     loop
+        beq     1f
+        add     -1,d0
+        movbu   d0,(7,a3)
+        bra     loop
+1:
         movbu   (4,a3),d0
         inc     d0
         movbu   d0,(4,a3)
@@ -116,8 +125,7 @@ loop:   mov     500,d0
         beq     2f                              # not off yet: now
         cmp     10,d0                           # off: again every 10 ticks (5 s)
         bcs     loop
-2:      call    ARM,[d2,d3],24                  # before the off: it sets the LCD's brightness
-        clr     d0
+2:      clr     d0
         movbu   d0,(4,a3)
         movbu   (1,a3),d1
         mov     1,d2
@@ -136,7 +144,6 @@ nolv:   movbu   (3,a3),d0                       # no webcam session
         movbu   d0,(1,a3)
         clr     d0
         movbu   d0,(3,a3)
-        call    s_7e68d7e2,[d2],8               # Set_Save_Brightness_Mode(0): bright; L_GUI starts the timer
         mov     4,d2
         bra     on
 4:      mov     d3,d0
@@ -201,7 +208,6 @@ STEP:
         movbu   d0,(5,a3)
         mov     8,d2
         bra     lit
-STEP2:
 nofl:   movbu   (6,a3),d0                       # WAKE: 1 the computer's request (W_OP), 3 a key (KEY)
         cmp     0,d0
         beq     nowk
@@ -216,10 +222,15 @@ nofl:   movbu   (6,a3),d0                       # WAKE: 1 the computer's request
         cmp     1,d0
         bne     lit
         bra     wkt
-wks:    mov     2,d0                            # a webcam session: on until the timer runs out, or 254 ticks (Hold)
-        movbu   d0,(3,a3)
-        mov     254,d0
+wks:    mov     161,d0                          # a webcam session: on for the Backlit LCD time
+        call    s_7e67f822,[],4
+        extbu   d0
+        cmp     60,d0                           # its longest time; Hold (255) counts as that
+        bls     1f
+        mov     60,d0
+1:      add     d0,d0                           # in 500 ms ticks
         movbu   d0,(7,a3)
+        bra     lit
 wkt:    mov     1,d0
         call    s_7e68d7e2,[d2],8               # Set_Save_Brightness_Mode(1): bright, the timer runs for setting 161
 lit:    clr     d0
@@ -231,36 +242,28 @@ done:   mov     1,d0
 nowk:   clr     d0
         ret     [d2,d3],24
 
-# KEY: in a webcam session (a3 = the flags): d0 = 1 while a key or the wake request holds the screen on. KEY and ARM read
-# the mode and the level through the cache, as the stock code writes them there: memory may still hold the old value.
-KEY:    movbu   (3,a3),d0
-        cmp     2,d0
-        bne     nowk                            # ARM has not run
-        movbu   (7,a3),d1
-        cmp     0,d1
-        bne     1f
-        movbu   (LEVEL_C),d0                    # dark: the stock wake of a key sets the level to 0
+# KEY: S_GUI's end while SCRN runs (d3 = the new GUI state; S_GUI's registers are saved). In a webcam session that streams,
+# a key pressed on the camera marks a wake (WAKE = 3) for SCRN's next tick. The GUI state setter 0x7ECDF5E9 has a2 =
+# its argument + 76, and both of its callers' event loops (0x7ECD061D, 0x7ECD0DC7) hold the event 20 bytes below that
+# argument. A key's event is 0x01000000 + its number * 2, + 1 when it is released.
+KEY:    mov     (WRITES_OFF_U),d0
         cmp     0,d0
-        bne     nowk
-key:    mov     3,d0
-        movbu   d0,(6,a3)
-        bra     STEP2
-1:      movbu   (MODE_C),d0                     # lit: a key in a shooting state stops the timer (stock)
-        cmp     1,d0
-        bne     key
-        movbu   (LEVEL_C),d0                    # 1: the timer ran out
-        cmp     1,d0
-        beq     2f
-        add     -1,d1
-        movbu   d1,(7,a3)
-        cmp     0,d1
-        bne     done
-        mov     1,d0                            # Hold: ARM again
-        movbu   d0,(3,a3)
-        bra     nowk
-2:      clr     d0
-        movbu   d0,(7,a3)
-        ret     [d2,d3],24
+        beq     1f
+        exthu   d3
+        cmp     0x5302,d3
+        bne     1f
+        mov     (-96,a2),d0
+        mov     d0,d1
+        lsr     16,d1
+        cmp     0x100,d1
+        bne     1f
+        cmp     0x01000022,d0                   # the movie button: the computer presses it too
+        beq     1f
+        btst    1,d0
+        bne     1f                              # a release
+        mov     3,d0
+        movbu   d0,(WAKE)
+1:      jmp     G_END
 
 # light: ctrlLcdBacklight(d0) and the record usb_screen (d2 = action). quiet: the call only. Both are entered by
 # `call ...,[regs],24`, so (sp) holds room for the stock calls' return address.
@@ -321,35 +324,12 @@ W_OP:   movm    [d2,d3,a2,a3],(sp)
         clr     d0
         ret     [d2,d3,a2,a3],24
 
-# L_WEB: usb-lcd's L_GUI in a 0x5xxx or 0x6xxx state (.hookl): in a webcam session it stops the timer (its label 6), but
-# leaves it alone once ARM ran.
+# L_WEB: usb-lcd's L_GUI in a 0x5xxx or 0x6xxx state (.hookl): only a webcam session stops the timer (its label 6).
 L_WEB:  mov     (WRITES_OFF_U),d0
         cmp     0,d0
         beq     1f
-        movbu   (LIVE),d0
-        cmp     2,d0
-        beq     2f
         jmp     L_STOP
 1:      jmp     L_NOWEB
-2:      jmp     L_END
-
-        .section .seg3,"ax"                     # segment 3, after frame-list's code
-# ARM: a webcam session streams (d3 = the GUI state 0x5302) and LIVE is 1: start the stock timer and set the level to 1,
-# so the next key shows as level 0. LIVE stays 1 when the camera refuses the level (setting 4013 not 1 or 4).
-ARM:    cmp     0x5302,d3
-        bne     1f
-        movbu   (3,a3),d0
-        cmp     1,d0
-        bne     1f
-        call    s_7e68d7e2,[d2],8               # Set_Save_Brightness_Mode(1)
-        mov     1,d0
-        call    s_7e68d92d,[d2,d3,a2,a3],24     # the level
-        movbu   (LEVEL_C),d0
-        cmp     1,d0
-        bne     1f
-        inc     d0
-        movbu   d0,(3,a3)
-1:      ret     [d2,d3],24
 
         .section .hookl,"ax"                    # L_GUI's second `mov (live_on),d0; cmp 1,d0; beq 6f`
         jmp     L_WEB
