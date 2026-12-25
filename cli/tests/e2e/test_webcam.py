@@ -690,6 +690,7 @@ class ScreenWatch:
         self.records: dict[str, list[dict[str, Any]]] = {}
         self.presses: list[tuple[str, float | None, float | None]] = []
         self.phase, self.lost, self.error = "", 0, ""
+        self.now = (0.0, 0, 0)
         self.link: Any = None
         self.seen: list[int] | None = None
         self.lock = threading.RLock()
@@ -705,8 +706,9 @@ class ScreenWatch:
                 if self.link is None:
                     continue
                 try:
+                    now = time.monotonic()  # when the reading started: see ``until``
                     held, lit = camscreen.read_light(self.link)
-                    now = time.monotonic()
+                    self.now = (now, held, lit)
                     self.samples.append(
                         (round(now - self.began, 2), self.phase, held, lit)
                     )
@@ -736,12 +738,12 @@ class ScreenWatch:
         return link
 
     def until(self, lit: int, timeout: float) -> float | None:
-        """Wait until the backlight reads ``lit`` (dark: held off too); the seconds it took, None after ``timeout``."""
+        """Wait until a reading that starts after this call has the backlight ``lit`` (dark: held off too); the
+        seconds it took, None after ``timeout``."""
         start = time.monotonic()
         while time.monotonic() - start < timeout:
-            with self.lock:
-                now = self.samples[-1] if self.samples else (0.0, "", 0, 0)
-            if now[0] >= start - self.began and now[3] == lit and now[2] == 1 - lit:
+            read, held, now = self.now
+            if read >= start and now == lit and held == 1 - lit:
                 return round(time.monotonic() - start, 1)
             time.sleep(self.EVERY / 2)
         return None
