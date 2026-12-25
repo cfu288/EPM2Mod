@@ -77,6 +77,8 @@ To run all of it before a flash, run this command from `cli/` on a computer with
 uv run pytest tests/integration/test_settings_fanout.py -m "" -n 22 --build NAME
 ```
 
+These commands test the Disable IBIS image. To test the standard image, set `FANOUT_IMAGE=standard`.
+
 A failure names the feature, the start settings and the smallest set of settings that still fails. When many checks
 fail at once, set `FANOUT_SHRINK=0` to see their messages first. CI runs a quick part on the pinned build: every check
 from the second camera's settings.

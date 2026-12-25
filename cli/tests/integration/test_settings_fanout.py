@@ -1,4 +1,5 @@
-"""Each shipped feature from different start settings, in the boot lab, on the build's Disable IBIS image.
+"""Each shipped feature from different start settings, in the boot lab, on the build's Disable IBIS image, or on its
+standard image with FANOUT_IMAGE=standard.
 
 ``features.json`` lists what each feature depends on; its checks (``feature_checks.py``) start from stock defaults, the
 settings of two real cameras, and combinations that hold every pair of values of those factors (``fanout.py``).
@@ -32,6 +33,8 @@ from epm2mod.paths import RepoPaths
 from epm2mod.pipeline import build_image, load_specs
 from epm2mod.stock import read_stock
 
+#: Run the build's standard image, which starts the image stabilizer.
+STANDARD = os.environ.get("FANOUT_IMAGE") == "standard"
 #: The checks whose card is not empty: a look pack, a RAW.
 CARDS = ("load_looks", "raw_art_bkt", "light_box")
 
@@ -41,7 +44,9 @@ class Bench:
 
     def __init__(self, build: str, folder: Path) -> None:
         paths = RepoPaths(ROOT)
-        description = paths.build(build).with_no_stabilizer()
+        description = paths.build(build)
+        if not STANDARD:
+            description = description.with_no_stabilizer()
         applied, _ = build_image(
             description,
             load_specs(paths, description),
@@ -145,6 +150,8 @@ KNOWN = [
 @pytest.mark.parametrize(("feature", "check", "profile"), CASES + KNOWN)
 def test_feature(bench: Bench, feature: str, check: str, profile: Profile) -> None:
     """A feature works, or does nothing where its guide says so, from this profile's settings."""
+    if STANDARD and check == "no_stabilizer":
+        pytest.skip("the standard image does not have Disable IBIS")
     error = bench.run(check, profile)
     if error is None:
         return

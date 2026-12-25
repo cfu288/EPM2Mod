@@ -7,6 +7,29 @@ Open work. When an item is done, move its result to the camera log or the README
 - **Firmware: myset_press reads 'before' after the leave.** The record is written in the wrong order. Camera run 061b on 2026-12-23 shows it: the leave was right, but its record said no_change before=1. The e2e suite declares it as the known `FN record` of release-2 (`cli/tests/envs.py`, `KNOWN_RECORDS`).
 - **Find why the taps after a release run left no Debug Log record** on myset-panel-13. On myset-panel-14 the taps after an off and on were logged.
 
+## Bugs to fix in the next release
+
+Both are in v2026.12.11 and webcam-17. Each has a check that is expected to fail until the fix (`known` in
+`cli/tests/settings/features.json`). To run both, run this command from `cli/`:
+`uv run pytest tests/integration/test_settings_fanout.py -m "" -k "lost_clock or snap_focus_interval" --build NAME`.
+
+1. **Time Lapse Settings On and a lost clock: the camera does not start properly.** Seen in the emulator only.
+   - Reproduce: store Time Lapse Settings On (482 = 1) in P, then start with the clock not set (`lost_clock`).
+   - Effect: the camera starts with iAUTO in use and gray menu rows. After a mode change its keys do nothing until it is
+     switched off and on. The restart clears the fault.
+   - Cause: Olympus's start-up code ends interval shooting because the clock is not set, and does not load the shooting
+     mode. Stock 1.6 does the same with 482 = 1, but only our menu row can store that value.
+   - Smallest fix: when the clock is not set, write 482 = 0 (current and stored) before the first check of the start,
+     0x7ECDFC0F. In the emulator, that write alone gives a normal start in P and S. Not known: whether the camera's
+     clock can be read that early.
+2. **Preset MF on Fn runs while interval shooting waits, and C-AF is lost.** Seen in the emulator only.
+   - Reproduce: Time Lapse Settings On, AF Mode C-AF or C-AF+TR, Fn Function Preset MF. Press Fn twice
+     (`snap_focus_interval`, `snap_focus_interval_tr`).
+   - Effect: AF Mode stays at S-AF after interval shooting.
+   - Cause: the table of start checks for button functions (0x7EED0EE4) has no entry for Preset MF (621), so nothing
+     refuses it. Olympus's MF (88) has one.
+   - Smallest fix, not tried: at the start of `T_PMF` (`gen/snap-focus/snap.s`), return when 482 is 1.
+
 ## Experiments after the release
 
 - **Restart the camera over the cable without unplugging it.** Probe: send `file reboot` over the cable (branch `exp/usb-reboot-probe`, `experiments/2026-12-14-usb-reboot/NOTES.md`). This passes when the camera comes back in the stored USB Mode within 20 s with the cable still plugged in.
