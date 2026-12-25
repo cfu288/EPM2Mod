@@ -915,8 +915,6 @@ def make_webcam(
                 f"camera: the agent did not start ({error}); a helper of this server opens the camera",
                 flush=True,
             )
-    # the user's Debug Log, brightness and Rec View, across the sessions
-    kept: dict[str, int] = {}
     firmware = webcam_firmware(paths.pinned_build())
 
     def open_link() -> Any:
@@ -932,7 +930,6 @@ def make_webcam(
         lambda: cammovie.open_recorder(
             open_link,
             said,
-            kept,
             firmware,
             macptp.JOURNAL,
         ),

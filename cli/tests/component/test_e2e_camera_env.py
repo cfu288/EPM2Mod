@@ -167,7 +167,7 @@ def test_a_saved_record_restores_on_a_new_session(tmp_path: Path, monkeypatch: p
     camera = camera_with(s25=(0, 0))
     first = envs.settings_table(camprim.app_tool_getmodeinfo(camera.link()))
     record = tmp_path / "release-1.json"
-    record.write_text(json.dumps({"before": {"table": first}}))
+    record.write_text(json.dumps({"camera": camera.serial, "before": {"table": first}}))
     camera.settings[25] = [1, 1]
     env = _env(camera, tmp_path, monkeypatch)
     with pytest.raises(PermissionError):  # what the operator met: the old value was not read in this session
@@ -175,6 +175,18 @@ def test_a_saved_record_restores_on_a_new_session(tmp_path: Path, monkeypatch: p
     env.restore_from(record)
     env.close()
     assert camera.settings[25] == [0, 0]
+
+
+def test_a_record_of_another_camera_is_not_restored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A record of another camera, or one from before the records named their camera, writes nothing."""
+    camera = camera_with(s25=(1, 1))
+    record = tmp_path / "release-1.json"
+    for named in ({"camera": "ABC000002"}, {}):
+        record.write_text(json.dumps({**named, "before": {"table": {"25": "0,0,0,0,0"}}}))
+        env = _env(camera, tmp_path, monkeypatch)
+        with pytest.raises(pytest.exit.Exception, match="not a record of the connected camera"):
+            env.restore_from(record)
+        assert camera.settings[25] == [1, 1]
 
 
 def test_a_latched_battery_level_is_cleared_by_a_restart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

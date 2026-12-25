@@ -17,6 +17,7 @@ from typing import Any
 
 import json
 
+from fakecam import device_info
 from support import ROOT
 
 from epm2mod import cammovie as W
@@ -343,8 +344,13 @@ class FakeLink:
         self.live_keeps_shot_screen = False
         allow = json.loads((ROOT / "data" / "cam" / "allow.json").read_text())
         self.guard = camshell.Guard(camshell.AllowList.load(allow))
-        # Debug Log Off, monitor brightness 0, Rec View 0.5 s, the mode in use and the P/A/S/M mode P
-        self.settings = {447: 0, 31: 0, 19: 5, 24: 3, 43: 3}
+        # Debug Log Off, monitor brightness 0, Rec View 0.5 s, the mode in use and the P/A/S/M mode P, ◉ Function REC,
+        # the movie quality 1920 x 1080 MOV
+        self.settings = {447: 0, 31: 0, 19: 5, 24: 3, 43: 3, 48: 44, 45: 6, 405: 3}
+        #: The body's serial (GetDeviceInfo); "" answers an empty string.
+        self.serial = "ABC000001"
+        #: Presses of the movie button while it had another function than REC.
+        self.other_function = 0
         self.backlight = 1
         self.label = "2027.02.04"  # webcam-2's build label
         #: True: a firmware without nolimit (before usb-tools-9), whatever its label.
@@ -435,14 +441,16 @@ class FakeLink:
             self.ram.recording = False
             self.saved_at = self.clock() + self.save_time
         if line == "ui key skey 4617 0":
-            if self.ignore_presses:
+            if self.settings[48] != 44:  # another function answers the press; nothing records (camera 2026-12-25)
+                self.other_function += 1
+            elif self.ignore_presses:
                 self.ignore_presses -= 1
             elif self.gui == 0x5302:
                 self.gui = 0x5300
             elif self.gui in (0x5100, 0x5300):
                 if self.ram.recording:
                     self.ram.recording = False
-                else:
+                elif self.settings[405] == 3:  # Motion JPEG makes no H.264 samples (V code)
                     self.ram.record(self.clock() + self.start_latency)
                     self.backlight = 1
                     self.unlisted.append((f"PC13{len(self.card) + len(self.unlisted) + 1:04d}.MOV", 0))
@@ -451,6 +459,8 @@ class FakeLink:
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
         """GetStorageIDs and GetStorageInfo (1 GiB free)."""
         self.log.append(("read", hex(code)))
+        if code == 0x1001:
+            return 0x2001, device_info(self.serial)
         if code == 0x1004:
             return 0x2001, struct.pack("<II", 1, 0x10001)
         if code == 0x1005:

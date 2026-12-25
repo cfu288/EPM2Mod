@@ -432,9 +432,10 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 28 | Live view display (cycled by INFO) | 1 = start value; 14 = Level Gauge | u8, 5 | 3 | camera, lab |
 | 35 | Unknown | Firmware list: 0, 1, 16 | u8, 0 | 3 (4 when info 109 = 1 or 2) | unknown |
 | 43 | Shooting mode | 3 = P, 4 = A, 5 = S, 6 = M | u8, 0 | 3 | camera (3), lab (4, 5, 6: MENU from live view in P, then one, two, or three DOWN and OK) |
+| 45 | Movie quality, size (with 405 and 694) | 6 = 1920 × 1080, 3 = 1280 × 720, 4 = 640 × 480 | unknown | unknown | code ([movie notes](../../experiments/2026-11-08-feature-map/sections/10c-movie.md)); camera value 6 |
 | 46 | Unknown | A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 47 | Fn Function: MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function | Function code: 2263 = Myset1, 621 = Preset MF | u16, 94 | none | camera, lab (release-2) |
-| 48 | Second row of Button Function (record button function) | Function code (camera: 44) | u16, 512 | none | code (menu table), camera value |
+| 48 | ◉ Function (the movie button): MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → ◉ Function | Function code: 44 = REC, 2263 = Myset1, 2267 = Magnify. The movie key over USB runs this function, so it starts a movie only with 44 | u16, 512 | none | code (menu table), camera (2026-12-25) |
 | 57 | Unknown; changes with mode changes in the emulator's replay | unknown | u16, 35 | 3 | unknown |
 | 69 | Unknown | A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 78 | Unknown; changes with mode changes in the emulator's replay | unknown | u8, 0 | 3 | unknown |
@@ -459,6 +460,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 384 | Highlight (tone curve) | 0; 2 is +2 | s8, 0 | 3 (4 when info 109 = 2) | lab |
 | 385 | Shadow (tone curve) | 0; 1 is +1 | s8, 0 | 3 (4 when info 109 = 2) | lab |
 | 402 | Spot Hilight: MENU → SETUP → Custom Menu → E → Spot Metering → Spot Hilight (from `myset-coverage` onward) | 0 = Off, 1 = On | u8, 0 | 3 (myset-coverage) | lab (myset-coverage), camera value |
+| 405 | Movie quality, format (with 45 and 694) | 3 = MOV, 1 = Motion JPEG | unknown | unknown | code ([movie notes](../../experiments/2026-11-08-feature-map/sections/10c-movie.md)); camera value 3 |
 | 406 | ART BKT: MENU → SETUP → Shooting Menu 2 → Bracketing → ART BKT | 0 = Off, 1 = On | u8, 0 | 3 (4 when info 109 = 1 or 2) | camera, lab |
 | 414 to 424 | ART BKT entries Pop Art (ART1) to Key Line (ART11) | 0 = Off, 1 = On | u8; 1 for 424, else 0 | 3 | camera, lab |
 | 433 | Menu help box | 1 = On (stock default), 0 = Off (press INFO on a menu while the help box is open) | u8, 1 | none | camera (release run 1), lab |
@@ -486,7 +488,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 672 | AF Mode S-AF+MF | 1 with AF Mode S-AF means S-AF+MF | u8, 0 | 3 (4 when info 109 = 2) | camera, lab |
 | 677 | AF Mode C-AF+TR | 1 with AF Mode C-AF means C-AF+TR | u8, 0 | 3 (4 when info 109 = 2) | lab |
 | 681 | Gradation Auto, second store (third element of tag 0x6BF1) | Same as 159; the menu writes it with 159 | u8, 0 | 3 (4 in the ART and scene lists) | camera (probe-159b) |
-| 694 | Unknown; changed by keys in live view | 1 before, 2 after RAW Data Edit's keys landed in live view; columns 1 to 3 | unknown | unknown | camera (e2e run 2, release-3); meaning unknown |
+| 694 | Movie quality, Fine or Normal (with 45 and 405) | 1 = Fine, 2 = Normal | unknown | unknown | code ([movie notes](../../experiments/2026-11-08-feature-map/sections/10c-movie.md)); camera values |
 | 1034 | Unknown; changed by playback's INFO key | 0 to 3 across the INFO presses in guide-shots run 1; only column 1 changes | u16, 0 | none | unknown |
 
 To identify an unknown id, change one menu row in the lab and compare `app tool getmodeinfo` before and after. Use `experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs` with `app key` lines, as the 2026-12-11 probe did for the mode change. Good first candidates are:

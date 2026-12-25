@@ -67,6 +67,16 @@ def ptp_string(text: str) -> bytes:
     return bytes([len(units) // 2]) + units
 
 
+def device_info(serial: str) -> bytes:
+    """An E-PM2's DeviceInfo dataset with this serial (the layout of the firmware's 0x7F0934AB)."""
+    arrays = b"".join(
+        struct.pack(f"<I{n}H", n, *range(n)) for n in (3, 2, 0, 1, 4)
+    )  # their lengths differ, so a wrong step shows
+    head = struct.pack("<HIH", 100, 6, 100) + ptp_string("microsoft.com: 1.0;")
+    texts = ("OLYMPUS", "E-PM2", "1.00", serial)
+    return head + bytes(2) + arrays + b"".join(ptp_string(t) for t in texts)
+
+
 def object_info(name: str, size: int, folder: bool = False) -> bytes:
     """An ObjectInfo dataset with the fields the layers read."""
     fmt = 0x3001 if folder else 0x3801
@@ -141,6 +151,7 @@ class FakeCamera:
         self.backlight = 1
         self.backlight_answer = "CameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS"
         self.lit_at_write: int | None = None
+        self.serial = "ABC000001"  # the body's serial (GetDeviceInfo)
         #: the answer to the wake request 0x948C: 0x2005 on a firmware before webcam-10
         self.wake_answer = camlink.OK
 
@@ -460,6 +471,8 @@ class FakeLink:
         if code not in camlink.READ_OPS or len(params) != camlink.READ_OPS[code]:
             raise PermissionError(hex(code))
         self.log.append(("read", code, *params))
+        if code == 0x1001:
+            return camlink.OK, device_info(self.camera.serial)
         if code == camlink.OBJSYNC:
             if self.camera.writing_left:
                 self.camera.frozen = True

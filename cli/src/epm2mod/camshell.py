@@ -430,13 +430,15 @@ def run_script(
     say: Callable[[str], None],
     sleep: Callable[[float], None] = time.sleep,
     store: dict[str, dict[str, str]] | None = None,
+    camera: str = "",
 ) -> int:
     """Run a script's steps; ``shell(line)`` returns the camera's answer. Return ``PASSED``, ``FAILED`` or ``REFUSED``.
 
     ``store`` keeps saved values from one run to the next: each ``save`` writes its value and the line it was read
     from into it, and ``recall NAME`` reads the value that an earlier run saved. When that line was a setting read, the
     guard learns the value as read from this camera, so a later Set may write it back (a release test puts the
-    settings of the camera's owner back this way).
+    settings of the camera's owner back this way). ``camera`` is the connected camera's serial, "" when not known: a
+    value that is known to come from another camera is not recalled.
     """
     env: dict[str, str] = {}
     last, sent = "", ""
@@ -481,12 +483,15 @@ def run_script(
                 return FAILED
             env[name] = match[1]
             if store is not None:
-                store[name] = {"value": match[1], "read": sent}
+                store[name] = {"value": match[1], "read": sent, "camera": camera}
             say(f"  save {name} = {match[1]}")
         elif step.verb == "recall":
             kept = (store or {}).get(step.rest)
             if kept is None:
                 say(f"  recall {step.rest}: no earlier run saved it: FAILED")
+                return FAILED
+            if camera and kept.get("camera") and kept["camera"] != camera:
+                say(f"  recall {step.rest}: saved from another camera: FAILED")
                 return FAILED
             env[step.rest] = kept["value"]
             guard.learn(kept["read"], f"value:{kept['value']}")

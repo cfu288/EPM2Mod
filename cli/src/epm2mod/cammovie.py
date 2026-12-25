@@ -39,6 +39,7 @@ from .camrecipes import (
 from .camrecipes import Temperature as Temperature  # the reading layer 3 logs
 from .camshell import deferred_signals
 from .errors import UnavailableError
+from .fileio import write_json
 
 Peek = Callable[[int, int], bytes]
 
@@ -379,24 +380,27 @@ class MovieRecorder:
         self,
         link: Transport,
         cam: Cam | None = None,
-        kept: dict[str, int] | None = None,
     ) -> None:
-        """Use ``link``; nothing is sent yet. ``kept`` holds what the first session of a run read before it changed
-        it (Debug Log), so a later session after a reconnect writes back the user's value, not its own.
-        """
+        """Use ``link``; nothing is sent yet."""
         self.link = link
         self.cam = cam or Cam(link)
         self.first = 0  # the encoder's samples, once a recording made them
         self.tracks: dict[str, int] = (
             {}
         )  # the muxer's track objects, found once a recording made them
-        self.kept = {} if kept is None else kept
+        #: The user's (stored, current) values of ``SESSION_SETTINGS``, by name, until they are written back.
+        self.kept: dict[str, tuple[int, int]] = {}
+        #: The camera's serial once a start read it ("": it gives none), the key of its values in ``journal``.
+        self.serial: str | None = None
+        #: The shooting mode in use at the session's start (``_mode``).
+        self.first_mode: int | None = None
         #: The firmware the session takes (``check_firmware``).
         self.firmware = Firmware()
         #: The image sensor's (lock, warn, attention) thresholds, once read.
         self.thresholds: tuple[int, int, int] | None = None
-        #: Where the user's values wait while a session runs (``JOURNAL_SETTINGS``), so the next start writes them
-        #: back after a session that ended without its restore (a killed app, a pulled cable); None: no file.
+        #: Where the user's values wait while a session runs, by camera serial, so the next start with that camera
+        #: writes them back after a session that ended without its restore (a killed app, a pulled cable); None: no
+        #: file.
         self.journal: Path | None = None
         #: True once this session compared the heap peek with ``sc heapshow`` (``heap``).
         self.heap_checked = False
@@ -434,13 +438,12 @@ class MovieRecorder:
             "live 0x101: our session, shooting with the cable in, card writes off"
         )
         # first, so a start the camera refuses below still gives back what a killed session left
+        self.serial = camprim.camera_serial(self.link)
         self._restore_journal()
         check_battery(self.cam)
         self._mode("after live 0x101")
         self._keep_user_values()
-        self._debug_log_on()
-        self._screen_dim()
-        self._rec_view_off()
+        self._set_session_values()
         self.delete_empty_movies()
         # a session killed mid-recording, or a photo, leaves the shot screen 0x5302 until a movie press (camera 062)
         self._back_to_live()
@@ -686,20 +689,15 @@ class MovieRecorder:
         """Stop recording if it runs, end our session; return (movie writes skipped, switch word after).
 
         Raises:
+            camrecipes.SettingNotSet: a user's setting did not go back; the journal keeps it for the next start.
             UnavailableError: the link failed.
         """
         if self.running():
             self._press("stop (end of the session)")
             self.cam.wait(STOP_WATCH)
         self._mode("at the end")
-        self._rec_view_back()
-        self._screen_back()
-        self._debug_log_back()
+        self._user_values_back()
         self._delete_own_movies()
-        if self.journal is not None:
-            self.journal.unlink(
-                missing_ok=True
-            )  # everything is back: nothing for the next start to restore
         skipped = max(0, write_switch(self.peek) - 1)
         camprim.live(self.link, END_SESSION)
         after = write_switch(self.peek)
@@ -788,65 +786,123 @@ class MovieRecorder:
         except (camrecipes.CardBusy, UnavailableError) as error:
             self._say(f"card: {error}; the next start deletes the rest")
 
-    def _debug_log_on(self) -> None:
-        """Set Debug Log On for the session, so the firmware's USB events reach the log; keep the user's value.
+    def _keep_user_values(self) -> None:
+        """Read the user's values of ``SESSION_SETTINGS`` and write them to ``journal`` before the session changes any
+        of them, so a session killed at any later step leaves them for the next start to write back. A value that a
+        restore could not write back stays as it was kept: the camera still reads the killed session's.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        for name, (info, _) in SESSION_SETTINGS.items():
+            if name not in self.kept:
+                self.kept[name] = (
+                    camprim.get_setting(self.link, info, stored=True),
+                    camprim.get_setting(self.link, info, stored=False),
+                )
+        self._write_journal(self.kept)
+
+    def _set_session_values(self) -> None:
+        """Write each session value that the camera does not have yet, before the first press of the movie button.
 
         Raises:
             camrecipes.SettingNotSet: the camera read back another value.
             UnavailableError: the link failed.
         """
-        camrecipes.write_setting(self.cam, camrecipes.DEBUG_LOG, 1)
-        self._say(f"Debug Log On for the session (it was {self.kept['debug log']})")
+        for name, (info, value) in SESSION_SETTINGS.items():
+            was = self.kept[name]
+            if was != (value, value):
+                camrecipes.write_setting(self.cam, info, value)
+                self._say(f"{name} {value} for the session (it was {was[0]})")
 
-    def _debug_log_back(self) -> None:
-        """Write the user's Debug Log value back (at the end of the session).
+    def _user_values_back(self) -> None:
+        """Write the user's values back at the end of the session, and take this camera out of ``journal``.
 
         Raises:
-            camrecipes.SettingNotSet: the camera read back another value.
+            camrecipes.SettingNotSet: a value did not go back; ``journal`` keeps it for the next start.
             UnavailableError: the link failed.
         """
-        if "debug log" in self.kept:
-            camrecipes.write_setting(
-                self.cam, camrecipes.DEBUG_LOG, self.kept["debug log"]
+        if self.serial is None:
+            return  # refused before the journal was read: what it holds waits for the next start
+        failed = self._write_back(self.kept, "end")
+        self._write_journal(failed)
+        if failed:
+            raise camrecipes.SettingNotSet(
+                "the camera did not take your settings back",
+                {name: value[0] for name, value in failed.items()},
+                "start the webcam again to write them back, or set them on the camera's menu",
             )
-            self._say(f"Debug Log written back to {self.kept['debug log']}")
 
-    def _save_journal(self) -> None:
-        """Write the user's values (``kept``) to ``journal`` before the session runs with its own."""
-        if self.journal is None:
+    def _write_back(
+        self, values: dict[str, tuple[int, int]], why: str
+    ) -> dict[str, tuple[int, int]]:
+        """Write back the ``values`` that a session changed, one line each; return those that did not go back."""
+        failed = {}
+        for name, value in values.items():
+            info, ours = SESSION_SETTINGS[name]
+            if value == (ours, ours):
+                continue  # the session had nothing to change
+            if camrecipes.write_back(self.cam, info, value).ok:
+                self._say(f"{why}: {name} back to {value[0]}")
+            else:
+                failed[name] = value
+        return failed
+
+    def _journal(self) -> dict[str, dict[str, tuple[int, int]]]:
+        """The values that wait in ``journal``, by camera serial. The key "" holds those of an unknown camera: of a
+        file from before the serials (name to value), or of a camera that gives none."""
+        try:
+            raw = json.loads(self.journal.read_text()) if self.journal else {}
+        except (OSError, ValueError):
+            raw = {}
+        if not isinstance(raw, dict):
+            return {}
+        old = {k: [v, v] for k, v in raw.items() if isinstance(v, int)}
+        found = {}
+        for serial, values in ({"": old} | raw).items():
+            if isinstance(values, dict):
+                found[serial] = {
+                    name: (value[0], value[1])
+                    for name, value in values.items()
+                    if name in SESSION_SETTINGS
+                    and isinstance(value, list)
+                    and len(value) == 2
+                    and all(isinstance(v, int) for v in value)
+                }
+        return {serial: values for serial, values in found.items() if values}
+
+    def _write_journal(self, values: dict[str, tuple[int, int]]) -> None:
+        """Make ``values`` this camera's entry in ``journal`` (none: no entry). The other cameras' entries stay; an
+        unknown camera's goes, since the start said it (``_restore_journal``)."""
+        if self.journal is None or self.serial is None:
             return
-        values = {
-            name: self.kept[name] for name in JOURNAL_SETTINGS if name in self.kept
-        }
-        self.journal.parent.mkdir(parents=True, exist_ok=True)
-        self.journal.write_text(json.dumps(values) + "\n")
+        doc = {k: v for k, v in self._journal().items() if k not in ("", self.serial)}
+        if values:
+            doc[self.serial] = values
+        if doc:
+            self.journal.parent.mkdir(parents=True, exist_ok=True)
+            write_json(self.journal, doc)
+        else:
+            self.journal.unlink(missing_ok=True)
 
     def _restore_journal(self) -> None:
-        """Write back the values a session left in ``journal`` when it ended without its restore; one line each.
+        """Write back the values that a session with this camera left in ``journal`` when it ended without its restore.
 
-        Raises:
-            UnavailableError: the link failed.
+        Another camera's values stay in the file until that camera is back. Values of an unknown camera are never
+        written: one line names them, and they leave the file.
         """
-        if self.journal is None or not self.journal.is_file():
-            return
-        try:
-            left = json.loads(self.journal.read_text())
-        except (OSError, ValueError):
-            left = {}
-        for name, value in left.items():
-            info = JOURNAL_SETTINGS.get(name)
-            if info is None or not isinstance(value, int):
-                continue
-            try:
-                camrecipes.write_setting(self.cam, info, value)
-                self._say(
-                    f"restore: {name} back to {value}, which a session that did not end left"
-                )
-            except (camrecipes.SettingNotSet, PermissionError) as error:
-                self._say(
-                    f"restore: {name} not written back to {value} ({error}): set it on the camera's menu"
-                )
-        self.journal.unlink(missing_ok=True)
+        waiting = self._journal()
+        if unknown := waiting.get(""):
+            values = ", ".join(f"{name} {value[0]}" for name, value in unknown.items())
+            self._say(
+                f"restore: a session that did not end left the settings of an unknown camera ({values}): nothing "
+                "written, set them on that camera's menu"
+            )
+        mine = waiting.get(self.serial, {}) if self.serial else {}
+        if mine:
+            self._say("restore: a session that did not end left this camera's settings")
+        self.kept = self._write_back(mine, "restore")
+        self._write_journal(self.kept)
 
     def _mode(self, when: str) -> None:
         """Log the shooting mode in use (setting 24, both stores) and the P/A/S/M mode (43); the first read is kept.
@@ -861,77 +917,13 @@ class MovieRecorder:
         stored = camprim.get_setting(self.link, MODE_IN_USE, stored=True)
         current = camprim.get_setting(self.link, MODE_IN_USE, stored=False)
         dial = camprim.get_setting(self.link, SHOOTING_MODE, stored=True)
-        self.kept.setdefault("mode in use", stored)
+        if self.first_mode is None:
+            self.first_mode = stored
         named = MODE_NAMES.get(current, "unknown")
         self._say(
             f"mode {when}: in use {current} ({named}), stored {stored}, P/A/S/M {dial}; "
-            f"{self.kept['mode in use']} at the first start"
+            f"{self.first_mode} at the first start"
         )
-
-    def _rec_view_off(self) -> None:
-        """Set Rec View Off for the session, the user's value kept: after a photo the camera then goes back to live
-        view at once, not after showing the picture, and the stream starts the next recording sooner.
-
-        Raises:
-            camrecipes.SettingNotSet: the camera read back another value.
-            UnavailableError: the link failed.
-        """
-        camrecipes.write_setting(self.cam, camrecipes.REC_VIEW, camrecipes.REC_VIEW_OFF)
-        self._say(f"Rec View Off for the session (it was {self.kept['rec view']})")
-
-    def _rec_view_back(self) -> None:
-        """Write the user's Rec View value back (at the end of the session).
-
-        Raises:
-            camrecipes.SettingNotSet: the camera read back another value.
-            UnavailableError: the link failed.
-        """
-        if "rec view" in self.kept:
-            camrecipes.write_setting(
-                self.cam, camrecipes.REC_VIEW, self.kept["rec view"]
-            )
-            self._say(f"Rec View written back to {self.kept['rec view']}")
-
-    def _keep_user_values(self) -> None:
-        """Read the user's values of ``JOURNAL_SETTINGS`` once per run and write them to ``journal`` before the session
-        changes any of them, so a session killed at any later step leaves them for the next start to write back.
-
-        Raises:
-            UnavailableError: the link failed.
-        """
-        for name, info in JOURNAL_SETTINGS.items():
-            if name not in self.kept:
-                self.kept[name] = camprim.get_setting(self.link, info, stored=True)
-        self._save_journal()
-
-    def _screen_dim(self) -> None:
-        """Dim the monitor (setting 31 to -7, the user's value kept): the camera does not charge over USB, so the screen
-        is battery the webcam does not need. The firmware switches the backlight itself (usb-screen, webcam-10).
-
-        Raises:
-            camrecipes.SettingNotSet: the camera read back another brightness.
-            UnavailableError: the link failed.
-        """
-        brightness = camrecipes.MONITOR_BRIGHTNESS
-        camrecipes.write_setting(
-            self.cam, brightness, camrecipes.DIM_MONITOR[brightness]
-        )
-        self._say(
-            f"screen: brightness {camrecipes.DIM_MONITOR[brightness]} (was {self.kept['brightness']})"
-        )
-
-    def _screen_back(self) -> None:
-        """Write the user's brightness back. The firmware lights the screen when the session ends (usb-screen).
-
-        Raises:
-            camrecipes.SettingNotSet: the camera read back another brightness.
-            UnavailableError: the link failed.
-        """
-        if "brightness" in self.kept:
-            camrecipes.write_setting(
-                self.cam, camrecipes.MONITOR_BRIGHTNESS, self.kept["brightness"]
-            )
-        self._say(f"screen: brightness back to {self.kept.get('brightness')}")
 
     def _say(self, text: str) -> None:
         """One line with the clock's time, so a run log shows how long each step took."""
@@ -983,7 +975,7 @@ class MovieRecorder:
                     return
                 self.cam.wait(camrecipes.POLL * 2)
             self.cam.wait(REC_READY)
-        raise StartError("the camera did not start recording: " + REPLUG)
+        raise StartError(NOT_RECORDING)
 
     def _entries(self) -> set[tuple[int, int]]:
         """The samples' (frame number, start) pairs now, finding the samples once a recording made them.
@@ -1023,12 +1015,33 @@ def _level(value: int) -> Literal[0, 1]:
     return 0 if value == 0 else 1
 
 
-#: The settings a session changes and writes back, by their name in ``kept``.
-JOURNAL_SETTINGS = {
-    "debug log": camrecipes.DEBUG_LOG,
-    "brightness": camrecipes.MONITOR_BRIGHTNESS,
-    "rec view": camrecipes.REC_VIEW,
+#: What the camera needs so that the movie button starts the recording the webcam reads, by info id: ◉ Function (48)
+#: REC (with 2267, Magnify, two starts recorded nothing; with 44 the same camera streamed, camera 2026-12-25), and the
+#: movie quality 1920 x 1080 (45) in the MOV format (405; 1 is Motion JPEG, which makes no H.264 frames; V code, the
+#: feature map's section 10c). Fine or Normal (694) stays the user's: both are valid with these.
+RECORD_SETTINGS = {48: 44, 405: 3, 45: 6}
+#: The settings a session changes and writes back, by their name in ``kept`` and the journal: info id, the session's
+#: value. The brightness is at its lowest because the camera does not charge over USB, so the screen is battery the
+#: webcam does not need (the firmware switches the backlight itself); Rec View is Off so that a photo goes back to live
+#: view at once; Debug Log is On so that the firmware's USB events reach the log.
+SESSION_SETTINGS = {
+    "debug log": (camrecipes.DEBUG_LOG, 1),
+    "brightness": (
+        camrecipes.MONITOR_BRIGHTNESS,
+        camrecipes.DIM_MONITOR[camrecipes.MONITOR_BRIGHTNESS],
+    ),
+    "rec view": (camrecipes.REC_VIEW, camrecipes.REC_VIEW_OFF),
+    "movie button": (48, RECORD_SETTINGS[48]),
+    "movie format": (405, RECORD_SETTINGS[405]),
+    "movie size": (45, RECORD_SETTINGS[45]),
 }
+#: The recording did not start with the button, the quality, the card and the battery right. The scene modes and Multiple
+#: Exposure are the camera manual's (pp. 19, 29, 63); no setting written over the cable leaves a scene mode.
+NOT_RECORDING = (
+    "the camera did not start recording: on the camera, choose P in the top menu (Panorama, 3D Photo and e-Portrait "
+    "record no movie) and set Multiple Exposure in Shooting Menu 2 to Off, then try again. If it still does not start, "
+    + REPLUG
+)
 #: The shooting mode in use (setting 24) and the P/A/S/M mode (43); 24's values for the top menu's items (lab
 #: 2026-12-13, webcam-2: each item chosen with MENU and OK, then 24 read in both stores).
 MODE_IN_USE, SHOOTING_MODE = 24, 43
@@ -1127,12 +1140,10 @@ def check_firmware(
 def open_recorder(
     open_link: Callable[[], Transport],
     say: Callable[[str], None],
-    kept: dict[str, int] | None = None,
     firmware: Firmware | None = None,
     journal: Path | None = None,
 ) -> MovieRecorder:
-    """Open the camera and return its recorder; nothing is sent beyond the link's own start. Pass the same ``kept``
-    to every session of one run.
+    """Open the camera and return its recorder; nothing is sent beyond the link's own start.
 
     Example:
         >>> recorder = open_recorder(lambda: macptp.open_mtp(allow), print)
@@ -1141,7 +1152,7 @@ def open_recorder(
         As ``MovieRecorder``.
     """
     link = open_link()
-    recorder = MovieRecorder(link, Cam(link, say=say), kept)
+    recorder = MovieRecorder(link, Cam(link, say=say))
     if firmware is not None:
         recorder.firmware = firmware
     recorder.journal = journal

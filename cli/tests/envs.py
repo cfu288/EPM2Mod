@@ -848,11 +848,16 @@ class CameraEnv(Env):
 
     def restore_from(self, record: Path) -> None:
         """Make ``close`` write back the table before the run of a saved record (``REPORTS/NAME.json``): its values
-        were read from this camera, so the guard may write them back."""
-        table = {
-            int(k): v
-            for k, v in json.loads(record.read_text())["before"]["table"].items()
-        }
+        were read from this camera, so the guard may write them back. Another camera's record ends the session.
+        """
+        saved = json.loads(record.read_text())
+        if saved.get("camera") != camprim.camera_serial(self.link):
+            self.close()
+            pytest.exit(
+                f"{record}: not a record of the connected camera, so nothing of it is written",
+                returncode=2,
+            )
+        table = {int(k): v for k, v in saved["before"]["table"].items()}
         self.link.guard.learn("app tool getmodeinfo", _modeinfo(table))
         self.start_table = table
 
@@ -955,6 +960,7 @@ class CameraEnv(Env):
             record = {
                 "script": name,
                 "build": self.build,
+                "camera": camprim.camera_serial(self.link),
                 "source": source,
                 "results": {i: vars(r) for i, r in run.results.items()},
                 "end_state": run.end_state,

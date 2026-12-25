@@ -1661,9 +1661,26 @@
    "name": "setting 46: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
+  "45": {
+   "name": "Movie quality, its size (6 is 1920 x 1080, 3 is 1280 x 720, 4 is 640 x 480; 405 holds the format and 694 Fine or Normal). V code: the menu's six choices, experiments/2026-11-08-feature-map/sections/10c-movie.md section 1; both of the owner's cameras read 6 (2026-12-24 and 2026-12-25). A webcam session writes 6 when the camera holds another value; that write has not run on a camera",
+   "values": [
+    3,
+    6
+   ]
+  },
+  "405": {
+   "name": "Movie quality, its format (3 MOV, 1 Motion JPEG). V code: the menu's six choices, experiments/2026-11-08-feature-map/sections/10c-movie.md section 1; both of the owner's cameras read 3 (2026-12-24 and 2026-12-25). A webcam session writes 3 when the camera holds 1, because Motion JPEG makes no H.264 frames; that write has not run on a camera",
+   "values": [
+    1,
+    3
+   ]
+  },
   "48": {
-   "name": "setting 48: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
-   "values": []
+   "name": "◉ Function, the movie button (44 REC, 2267 Magnify). V camera 2026-12-25, webcam-16 on the owner's second E-PM2: with 2267 two webcam sessions recorded nothing; with 44 written, stored and current, the same command streamed 1920 x 1080 for 25 s with 0 decode errors; then 2267 was written back and read back. Any other value is written only back to the value read from this camera",
+   "values": [
+    44,
+    2267
+   ]
   },
   "57": {
    "name": "setting 57: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",

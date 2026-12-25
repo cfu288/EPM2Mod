@@ -218,6 +218,32 @@ class Reconnect(Base):
         self.assertTrue(all(ok for _, ok, _ in camtether.verdict(report, count=3)))
 
 
+    def test_another_camera_is_not_taken_for_the_one_that_left(self) -> None:
+        """Another camera is plugged in while the run waits: none of its photos land and none of the first camera's
+        settings are written to it; the first camera, back later, goes on and gets its settings back."""
+        mine, other = self.camera, FakeCamera({"P2020001.JPG": b"its old photo"})
+        other.serial, other.settings[447] = "ABC000002", [0, 0]
+        other.unplugged = False  # type: ignore[attr-defined]
+        plugged = [mine]
+
+        def open_link() -> FakeLink:
+            if plugged[0].unplugged:  # type: ignore[attr-defined]
+                raise camlink.StartError("no camera in USB mode MTP")
+            return plugged[0].link()
+
+        def swap() -> None:
+            mine.unplug()
+            plugged[0] = other
+
+        self.clock.at += [(5.0, swap), (20.0, lambda: plugged.__setitem__(0, mine)), (30.0, mine.shoot)]
+        camtether.run(open_link, self.dir, count=1, settings={camrecipes.DEBUG_LOG: 1}, say=lambda _: None,
+                      wait=self.clock.wait, clock=lambda: self.clock.now)
+        self.assertEqual(self.written(), ["P1010101.JPG", "P1010101.ORF"])
+        assert other.connected is not None
+        self.assertEqual({e[0] for e in other.connected.log}, {"read"})  # its serial, and nothing else
+        self.assertEqual((mine.settings[447], other.settings[447]), ([0, 0], [0, 0]))
+
+
 class Bounded(Base):
     def test_a_file_that_never_reads_in_full_ends_the_run(self) -> None:  # bounded retries
         self.camera.short_reads |= {"P1010101.JPG", "P1010101.ORF"}

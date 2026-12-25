@@ -402,6 +402,47 @@ def storage_ids(link: Transport) -> list[int]:
     return _array(_ok(link, 0x1004, []))
 
 
+def camera_serial(link: Transport) -> str:
+    """Return the camera body's serial number (GetDeviceInfo), so that what this computer keeps of one camera is
+    never used on another.
+
+    Args:
+        link: The open camera link.
+
+    Returns:
+        The serial, or "" when it is not known: no answer, an error answer, an empty serial or only zeros. A caller
+        keeps nothing for such a camera, and a link that failed shows at its next call.
+
+    Example:
+        >>> camera_serial(link)
+        'ABC123456'
+
+    Camera:
+        V code: stock PTP 0x1001 (0x7F0934AB) ends with the string that 0x7F095A5A copies from parameter 253, 5 arrays
+        after the fourth field. That it equals the serial of the USB descriptor is inferred.
+    """
+    try:
+        data = _ok(link, 0x1001, [])
+    except UnavailableError:
+        return ""
+
+    def text(at: int) -> tuple[str, int]:
+        """The PTP string at ``at`` (a count of UTF-16 units with the final 0, then the units), and its end."""
+        end = at + 1 + 2 * data[at]
+        return data[at + 1 : end].decode("utf-16-le", "replace").rstrip("\0"), end
+
+    try:
+        at = text(8)[1] + 2  # after the versions, the extension's text and the mode
+        for _ in range(5):  # operations, events, properties, capture and image formats
+            at += 4 + 2 * int(struct.unpack_from("<I", data, at)[0])
+        for _ in range(3):  # manufacturer, model, version
+            at = text(at)[1]
+        serial = text(at)[0].strip()
+    except (IndexError, struct.error):
+        return ""
+    return serial if serial.strip("0") else ""
+
+
 def free_bytes(link: Transport) -> int:
     """Return the card's free bytes on every storage (GetStorageInfo).
 

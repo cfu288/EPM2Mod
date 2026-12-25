@@ -2669,7 +2669,6 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
 
         threading.Thread(target=watch, daemon=True).start()
     latest, report = camwebcam.Latest(), camwebcam.Report()
-    kept: dict[str, int] = {}  # the user's Debug Log value, read by the first session
     server = camwebcam.serve(latest, report, args.port)
 
     def say(text: str) -> None:
@@ -2715,9 +2714,7 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
         riding.start()
     try:
         camwebcam.run(
-            lambda: cammovie.open_recorder(
-                open_link, say, kept, journal=macptp.JOURNAL
-            ),
+            lambda: cammovie.open_recorder(open_link, say, journal=macptp.JOURNAL),
             decoder,
             latest,
             report,
@@ -2788,7 +2785,7 @@ def _cam_commands(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera run``, ``camera snapshot`` or ``camera diff`` (developers)."""
-    from . import camconnect, camshell
+    from . import camconnect, camprim, camshell
 
     checkout = ctx.checkout()
     allow = camconnect.allow_list(checkout)
@@ -2836,7 +2833,7 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
     if transcript.resolve() == script.resolve():
         raise UsageError(f"{transcript}: the transcript would overwrite the script")
     # When no camera is found, keep the last run's transcript: open it only after the camera is.
-    _, link = camconnect.open_link(checkout, "auto")
+    mode, link = camconnect.open_link(checkout, "auto")
     try:
         log = transcript.open("w", encoding="utf-8")
     except OSError as error:
@@ -2854,7 +2851,14 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
         try:
             try:
                 status = camshell.run_script(
-                    steps, camshell.Guard(allow), link.shell, say, store=store
+                    steps,
+                    camshell.Guard(allow),
+                    link.shell,
+                    say,
+                    store=store,
+                    # shortcut: no serial in Storage, where GetDeviceInfo has not run on a camera; ask there too once
+                    # a camera run shows that it answers
+                    camera=camprim.camera_serial(link) if mode == "mtp" else "",
                 )
             except UnavailableError as error:
                 if str(error) == camshell.HUNG:

@@ -36,6 +36,9 @@ def opened(camera: Any, close: Any) -> Any:
         def shell(self, line: str) -> str:
             return str(camera.run(line))
 
+        def read(self, code: int, params: Any) -> tuple[int, bytes]:
+            return 0x2005, b""
+
         def close(self) -> None:
             close()
 
@@ -605,7 +608,7 @@ class ScriptTests(unittest.TestCase):
         said: list[str] = []
         status = camshell.run_script(arm, camshell.Guard(ALLOW), lambda line: "value:255", said.append, store=store)
         self.assertEqual(
-            (status, store), (camshell.PASSED, {"usb": {"value": "255", "read": "app Get_CameraInfo 82"}}), said
+            (status, store), (camshell.PASSED, {"usb": {"value": "255", "read": "app Get_CameraInfo 82", "camera": ""}}), said
         )
         # 7 is no value of the allow-list for setting 82: only the recall, a value read from this camera, allows it
         store["usb"]["value"] = "7"
@@ -795,6 +798,16 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(status, 1, text)
             self.assertEqual(json.loads(state.read_text())["c2"]["value"], "0")
             self.assertEqual(json.loads(state.with_suffix(".prev" + state.suffix).read_text()), first)
+
+    def test_a_value_of_another_camera_is_not_recalled(self) -> None:
+        """A value saved from one camera is not written to another; one of an unknown camera still is."""
+        steps = camshell.parse_script("recall u2\nsend app Set_CameraUserInfo 2 {u2}\n")
+        for saved, status in (("ABC000001", camshell.FAILED), ("ABC000002", camshell.PASSED), ("", camshell.PASSED)):
+            sent: list[str] = []
+            store = {"u2": {"value": "-85", "read": "app Get_CameraUserInfo 2", "camera": saved}}
+            shell = lambda line: sent.append(line) or "value:-85"  # type: ignore[func-returns-value]  # noqa: E731
+            got = camshell.run_script(steps, camshell.Guard(ALLOW), shell, lambda _: None, store=store, camera="ABC000002")
+            self.assertEqual((got, bool(sent)), (status, status == camshell.PASSED))
 
     def test_the_dry_run_fills_names_from_the_store(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -525,6 +525,23 @@ def test_a_failed_restore_after_the_restart_gets_the_restore_command(tmp_path: P
     assert any("may still be Hold, not 8 s" in line for line in bench.said)
 
 
+def test_another_camera_after_the_write_keeps_its_own_backlit_lcd(tmp_path: Path) -> None:
+    """The owner plugs in another camera while the flash waits: the first one's Backlit LCD is not written to it."""
+    bench = Bench(tmp_path, mtp_ops=True)
+    waited = bench.wait
+
+    def wait(seconds: float) -> None:
+        waited(seconds)
+        if bench.camera.written is not None:
+            bench.camera.serial = "ABC000002"
+            bench.camera.settings[camflash.BACKLIT_LCD] = [60, 60]
+
+    bench.host.wait = wait
+    camflash.flash(DATA, image(), bench.host)
+    assert bench.camera.settings[camflash.BACKLIT_LCD] == [60, 60]
+    assert any("may still be Hold, not 8 s" in line for line in bench.said)
+
+
 # ---- the owner's answer on a real terminal (a pseudo-terminal): a terminal is not seekable
 
 

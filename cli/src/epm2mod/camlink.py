@@ -39,11 +39,19 @@ LIVE_PARAMETERS = (1, 2, OPEN_ONLY, 1 | WRITES_OFF, 2 | WRITES_OFF, END_SESSION)
 PEEK_MAX, LOW, HIGH = 0x200000, 0x80000000, 0xC0000000
 #: The camera's answers.
 OK, NOT_SUPPORTED, BUSY = 0x2001, 0x2005, 0x2019
-#: The PTP operations ``read`` sends, and their parameter counts: GetStorageIDs, GetStorageInfo (storage),
+#: The PTP operations ``read`` sends, and their parameter counts: GetDeviceInfo, GetStorageIDs, GetStorageInfo (storage),
 #: GetObjectHandles (storage, format, folder), GetObjectInfo (handle), GetPartialObject (handle, offset, most bytes)
 #: and objsync. None writes the card; objsync reads it and changes only the camera's object list (V lab, the
 #: usb-tools-6 objsync lab runs).
-READ_OPS = {0x1004: 0, 0x1005: 1, 0x1007: 3, 0x1008: 1, 0x101B: 3, OBJSYNC: 0}
+READ_OPS = {
+    0x1001: 0,
+    0x1004: 0,
+    0x1005: 1,
+    0x1007: 3,
+    0x1008: 1,
+    0x101B: 3,
+    OBJSYNC: 0,
+}
 #: The largest answer ``read`` takes: a card with tens of thousands of objects, or one piece of a file.
 READ_MAX = 0x100000
 #: The PTP object format of a folder (Association).

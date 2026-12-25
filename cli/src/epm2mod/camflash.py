@@ -438,6 +438,7 @@ def _flash_link(
     """The steps of ``flash`` from the open MTP link on; ``gate`` holds the screen lock until it closes."""
     try:
         before = check_camera(link, host.say)
+        serial = camprim.camera_serial(link)
         cam = Cam(link, host.say, host.wait, host.clock)
         camrecipes.require_pc_screen(link, host.say)
         over_mtp = camrecipes.firmup_registered(link)
@@ -490,7 +491,10 @@ def _flash_link(
             host.say(restore_hint(saved))
             raise
         try:
-            restore_backlit(Cam(back, host.say, host.wait, host.clock), saved)
+            if camprim.camera_serial(back) == serial:
+                restore_backlit(Cam(back, host.say, host.wait, host.clock), saved)
+            else:  # another camera came back in this one's place: it keeps its own Backlit LCD
+                host.say(restore_hint(saved))
         finally:
             back.close()
     elif card_over_mtp:

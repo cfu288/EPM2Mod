@@ -117,5 +117,24 @@ class NoLimit(unittest.TestCase):
         self.assertFalse(camprim.allowed_op(0x948A, [1, 0xA0400000, 0]))
 
 
+class Serial(unittest.TestCase):
+    """The camera's serial from GetDeviceInfo; "" for every answer that names no camera."""
+
+    def test_answers(self) -> None:
+        """The last string of the DeviceInfo; zeros (the emulator's), nothing, a cut answer and an error are ""."""
+        whole = fakecam.device_info("ABC123456")
+        for answer, serial in (
+            ((0x2001, whole), "ABC123456"),
+            ((0x2001, fakecam.device_info("00000000")), ""),
+            ((0x2001, fakecam.device_info("")), ""),
+            ((0x2001, whole[:60]), ""),
+            ((0x2001, b""), ""),
+            ((0x2005, b""), ""),
+        ):
+            link = Link()
+            link.read = lambda code, params, answer=answer: answer  # type: ignore[method-assign,misc]
+            self.assertEqual(camprim.camera_serial(link), serial)  # type: ignore[arg-type]
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,10 @@
    "0x101"
   ],
   [
+   "read",
+   "0x1001"
+  ],
+  [
    "shell",
    "app Get_CameraUserInfo 24"
   ],
@@ -26,11 +30,47 @@
   ],
   [
    "shell",
+   "app Get_CameraInfo 447"
+  ],
+  [
+   "shell",
    "app Get_CameraUserInfo 31"
   ],
   [
    "shell",
+   "app Get_CameraInfo 31"
+  ],
+  [
+   "shell",
    "app Get_CameraUserInfo 19"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 19"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 48"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 48"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 405"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 405"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 45"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 45"
   ],
   [
    "shell",
@@ -182,19 +222,19 @@
   ],
   [
    "shell",
-   "app Set_CameraUserInfo 19 5"
+   "app Set_CameraUserInfo 447 0"
   ],
   [
    "shell",
-   "app Set_CameraInfo 19 5"
+   "app Set_CameraInfo 447 0"
   ],
   [
    "shell",
-   "app Get_CameraUserInfo 19"
+   "app Get_CameraUserInfo 447"
   ],
   [
    "shell",
-   "app Get_CameraInfo 19"
+   "app Get_CameraInfo 447"
   ],
   [
    "shell",
@@ -214,19 +254,19 @@
   ],
   [
    "shell",
-   "app Set_CameraUserInfo 447 0"
+   "app Set_CameraUserInfo 19 5"
   ],
   [
    "shell",
-   "app Set_CameraInfo 447 0"
+   "app Set_CameraInfo 19 5"
   ],
   [
    "shell",
-   "app Get_CameraUserInfo 447"
+   "app Get_CameraUserInfo 19"
   ],
   [
    "shell",
-   "app Get_CameraInfo 447"
+   "app Get_CameraInfo 19"
   ],
   [
    "read",

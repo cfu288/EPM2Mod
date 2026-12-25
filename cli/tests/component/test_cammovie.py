@@ -15,12 +15,21 @@ import unittest
 from pathlib import Path
 
 from epm2mod import cammovie as M
-from epm2mod import camlink, camprim, camrecipes
+from epm2mod import camlink, camprim, camrecipes, camshell
 from epm2mod import camwebcam as W
 
 from fake_encoder import Clock, FakeLink, FakeRam
 from support import ROOT
 
+#: The fake camera's own values of the settings a session changes, as the journal holds them.
+OWNER = {
+    "debug log": [0, 0],
+    "brightness": [0, 0],
+    "rec view": [5, 5],
+    "movie button": [44, 44],
+    "movie format": [3, 3],
+    "movie size": [6, 6],
+}
 GOLDEN = Path(__file__).parents[1] / "golden" / "webcam-transcripts.json"
 
 
@@ -169,7 +178,7 @@ class Card(unittest.TestCase):
             rec.journal = journal
             rec.start()  # then the app is killed: no finish
             self.assertEqual((link.settings[447], link.settings[31], link.settings[19]), (1, -7, 0))
-            self.assertEqual(json.loads(journal.read_text()), {"debug log": 0, "brightness": 0, "rec view": 5})
+            self.assertEqual(json.loads(journal.read_text()), {link.serial: OWNER})
             said: list[str] = []
             again = M.MovieRecorder(
                 link,
@@ -178,8 +187,8 @@ class Card(unittest.TestCase):
             again.journal = journal
             again.start()
             restored = [line for line in said if "] restore: " in line]
-            self.assertEqual(len(restored), 3)
-            self.assertIn("rec view back to 5", restored[2])
+            self.assertEqual(len(restored), 4)  # what is restored, then a line for each value
+            self.assertIn("rec view back to 5", restored[3])
             again.finish()
             self.assertEqual((link.settings[447], link.settings[31], link.settings[19]), (0, 0, 5))
             self.assertFalse(journal.exists())
@@ -204,7 +213,7 @@ class Card(unittest.TestCase):
             with self.assertRaises(M.LowBattery):
                 again.start()
             self.assertEqual((link.settings[447], link.settings[31], link.settings[19]), (0, 0, 5))
-            self.assertEqual(len([line for line in said if "] restore: " in line]), 3)
+            self.assertEqual(len([line for line in said if "] restore: " in line]), 4)
             self.assertFalse(journal.exists())
 
     def test_no_empty_movie_left_after_the_session(self) -> None:
@@ -255,7 +264,7 @@ class Card(unittest.TestCase):
         self.assertEqual(link.settings[19], 0)
         rec.finish()
         self.assertEqual(link.settings[19], 5)
-        self.assertTrue(any("Rec View written back to 5" in line for line in said))
+        self.assertTrue(any("end: rec view back to 5" in line for line in said))
 
     def test_the_session_sends_no_backlight_command(self) -> None:
         """The firmware switches the backlight over USB itself (usb-screen, webcam-10): a session sends no
@@ -284,7 +293,7 @@ class Card(unittest.TestCase):
             link.shell = killed  # type: ignore[method-assign]
             with self.assertRaises(KeyboardInterrupt):
                 rec.start()
-            self.assertEqual(json.loads(rec.journal.read_text()), {"debug log": 0, "brightness": 0, "rec view": 5})
+            self.assertEqual(json.loads(rec.journal.read_text()), {link.serial: OWNER})
 
     def test_brightness_dim_then_back(self) -> None:
         """The brightness is -7 during the session and the user's value after it."""
@@ -296,14 +305,163 @@ class Card(unittest.TestCase):
 
     def test_debug_log_kept_across_reconnect(self) -> None:
         """A session after a reconnect writes back the first session's value, not its own."""
-        link, rec, _ = camera()
-        kept: dict[str, int] = {}
-        rec.kept = kept
-        rec.start()  # the cable comes out here: no finish
-        again = M.MovieRecorder(link, rec.cam, kept)
+        with tempfile.TemporaryDirectory() as folder:
+            link, rec, _ = camera()
+            rec.journal = Path(folder) / "camera-restore.json"
+            rec.start()  # the cable comes out here: no finish
+            again = M.MovieRecorder(link, rec.cam)
+            again.journal = rec.journal
+            again.start()
+            again.finish()
+            self.assertEqual(link.settings[447], 0)
+
+
+class OwnerSettings(unittest.TestCase):
+    """The recording starts whatever the owner's movie button and movie quality are, and both come back."""
+
+    def setUp(self) -> None:
+        """A journal in a folder of its own."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.journal = Path(tmp.name) / "camera-restore.json"
+
+    def session(self, link: FakeLink) -> tuple[M.MovieRecorder, list[str]]:
+        """A new program's recorder on ``link``, with the same journal; and its lines."""
+        said: list[str] = []
+        cam = camrecipes.Cam(link, say=said.append, wait=link.clock.wait, clock=link.clock)
+        rec = M.MovieRecorder(link, cam)
+        rec.journal = self.journal
+        return rec, said
+
+    def test_a_reassigned_button_or_quality_records_and_comes_back(self) -> None:
+        """◉ Function Magnify (camera 2026-12-25), Off, and a Motion JPEG quality: the session records, the button
+        never does its other function, and the owner's values are back after it."""
+        for owner in ({48: 2267}, {48: 0}, {45: 4, 405: 1}, {45: 3}):
+            with self.subTest(owner):
+                link, _, _ = camera()
+                link.settings.update(owner)
+                before = dict(link.settings)
+                rec, _ = self.session(link)
+                rec.start()
+                self.assertTrue(rec.running())
+                rec.finish()
+                self.assertEqual((link.settings, link.other_function), (before, 0))
+                self.assertFalse(self.journal.exists())
+
+    def test_the_shot_screen_is_left_with_a_reassigned_button(self) -> None:
+        """The press that leaves the shot screen comes after the button is REC, at a start and at a resume."""
+        link, _, _ = camera()
+        link.settings[48] = 2267
+        link.gui, link.live_keeps_shot_screen = 0x5302, True
+        rec, _ = self.session(link)
+        rec.start()
+        self.assertTrue(rec.photo())
+        link.gui = 0x5302
+        rec.resume()
+        self.assertTrue(rec.running())
+        self.assertEqual(link.other_function, 0)
+
+    def test_a_kill_leaves_the_button_to_the_next_start(self) -> None:
+        """A new link has not read 2267 or 15130 (a value the allow-list does not list); the journal gives it back."""
+        for button in (2267, 15130):
+            with self.subTest(button):
+                link, _, _ = camera()
+                link.settings[48] = button
+                self.session(link)[0].start()  # then the app is killed
+                self.assertEqual(link.settings[48], 44)
+                link.guard = camshell.Guard(link.guard.allow)
+                again, said = self.session(link)
+                again.start()
+                self.assertTrue(any(f"restore: movie button back to {button}" in line for line in said))
+                again.finish()
+                self.assertEqual((link.settings[48], link.other_function), (button, 0))
+                self.assertFalse(self.journal.exists())
+
+    def test_a_journal_is_never_written_to_another_camera(self) -> None:
+        """A session killed on one camera waits in the file while another camera has its own sessions, a killed one
+        too; each camera gets its own values (2026-12-25: the second camera got the first one's brightness)."""
+        first, second = camera()[0], camera()[0]
+        first.settings[31], first.settings[48] = 3, 2267
+        second.serial, second.settings[31] = "ABC000002", 5
+        self.session(first)[0].start()  # killed
+        rec, said = self.session(second)
+        rec.start()
+        self.assertFalse([line for line in said if "restore" in line])
+        rec.finish()
+        self.assertEqual((second.settings[31], second.settings[48]), (5, 44))
+        self.session(second)[0].start()  # killed too
+        self.assertEqual(sorted(json.loads(self.journal.read_text())), [first.serial, second.serial])
+        for link, brightness, button in ((first, 3, 2267), (second, 5, 44)):
+            rec, _ = self.session(link)
+            rec.start()
+            rec.finish()
+            self.assertEqual((link.settings[31], link.settings[48]), (brightness, button))
+        self.assertFalse(self.journal.exists())
+
+    def test_an_unknown_camera_s_values_are_said_and_never_written(self) -> None:
+        """A journal from before the serials, and one of a camera that gives no serial: one line, nothing written."""
+        nameless = camera()[0]
+        nameless.serial, nameless.settings[31] = "", -3
+        self.session(nameless)[0].start()  # killed
+        for text in ('{"debug log": 0, "brightness": -3, "rec view": 20}', self.journal.read_text()):
+            self.journal.write_text(text)
+            link, _, _ = camera()
+            before = dict(link.settings)
+            rec, said = self.session(link)
+            rec.start()
+            self.assertEqual(len([line for line in said if "unknown camera" in line and "brightness -3" in line]), 1)
+            self.assertEqual(list(json.loads(self.journal.read_text())), [link.serial])
+            rec.finish()
+            self.assertEqual(link.settings, before)
+
+    def test_a_broken_journal_does_not_stop_a_start(self) -> None:
+        """Not JSON, not an object, or values of the wrong shape: the start goes on, and writes no such value."""
+        for text in ("{", "[1]", '{"ABC000001": {"brightness": "x", "rec view": [1], "other": [1, 1]}, "b": 1.5}'):
+            with self.subTest(text):
+                self.journal.write_text(text)
+                link, _, _ = camera()
+                before = dict(link.settings)
+                rec, _ = self.session(link)
+                rec.start()
+                rec.finish()
+                self.assertEqual(link.settings, before)
+
+    def test_a_value_that_does_not_go_back_stays_in_the_journal(self) -> None:
+        """The camera keeps the session's button at the end: the error says so, and the next start writes it back."""
+        link, _, _ = camera()
+        link.settings[48] = 2267
+        rec, _ = self.session(link)
+        rec.start()
+        original = link.shell
+        link.shell = lambda line: "value:44" if "Info 48" in line else original(line)  # type: ignore[method-assign]
+        with self.assertRaises(camrecipes.SettingNotSet):
+            rec.finish()
+        self.assertEqual(json.loads(self.journal.read_text()), {link.serial: {"movie button": [2267, 2267]}})
+        link.shell = original  # type: ignore[method-assign]
+        again, _ = self.session(link)
         again.start()
         again.finish()
-        self.assertEqual(link.settings[447], 0)
+        self.assertEqual(link.settings[48], 2267)
+
+    def test_a_start_refused_before_the_restore_keeps_the_journal(self) -> None:
+        """The wrong firmware, or a camera that refuses live: the run's finish leaves the waiting values alone."""
+        link, _, _ = camera()
+        self.session(link)[0].start()  # killed
+        waiting = self.journal.read_text()
+        link.old_firmware = True
+        rec, _ = self.session(link)
+        with self.assertRaises(M.WrongFirmware):
+            rec.start()
+        rec.finish()
+        self.assertEqual(self.journal.read_text(), waiting)
+
+    def test_no_recording_says_what_to_change_on_the_camera(self) -> None:
+        """A camera that takes every press and records nothing (Panorama): the sentence names the mode to choose."""
+        link, _, _ = camera()
+        link.ignore_presses = 9
+        rec, _ = self.session(link)
+        with self.assertRaisesRegex(camlink.StartError, "choose P in the top menu.*Multiple Exposure.*unplug"):
+            rec.start()
 
 
 class Ready(unittest.TestCase):

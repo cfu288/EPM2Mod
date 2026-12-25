@@ -97,6 +97,8 @@ class Watcher:
         self.taken: set[tuple[str, int]] = set()
         self.seen: set[int] = set()
         self.free: int | None = None
+        #: The serial of the camera the run began with: the baseline and the settings are that camera's.
+        self.serial = ""
 
     def start(self, link: Transport | None = None) -> None:
         """Begin on the card as it is (a new link after a reconnect keeps the baseline and what was taken).
@@ -109,6 +111,8 @@ class Watcher:
         first = link is None
         if link is not None:
             self.cam.link = link
+        else:
+            self.serial = camprim.camera_serial(self.cam.link)
         self.seen, self.free = set(), None
         # a stale list at the start gave old photos as new (POC tether run 2): the start needs a fresh one
         for _ in range(START_TRIES):
@@ -682,10 +686,12 @@ def _reopen(
     open_link: Callable[[], Transport],
     own: bool = True,
 ) -> None:
-    """Close the old link, then open one again until the camera answers, and start shooting on it.
+    """Close the old link, then open one again until the same camera answers, and start shooting on it. Another
+    camera is not the one this run waits for: its old photos would land as new, and it would get the first camera's
+    settings at the end.
 
     Raises:
-        CameraGone: no camera answered within ``RECONNECT_WAIT``.
+        CameraGone: the camera did not answer within ``RECONNECT_WAIT``.
     """
     if own:  # a stream's link is the stream's to close and to start
         with contextlib.suppress(UnavailableError, OSError):
@@ -693,7 +699,12 @@ def _reopen(
     start = cam.clock()
     while True:
         try:
-            cam.link = open_link()
+            link = open_link()
+            if camprim.camera_serial(link) != watcher.serial:
+                if own:
+                    link.close()
+                raise StartError("another camera is connected")
+            cam.link = link
             if own:
                 _start(cam)
             watcher.start(cam.link)

@@ -245,7 +245,7 @@ def test_soak(env: Env, measure: Measure) -> None:
                 try:
                     camwebcam.run(
                         lambda: cammovie.open_recorder(
-                            open_link, _say(lines), {}, journal=macptp.JOURNAL
+                            open_link, _say(lines), journal=macptp.JOURNAL
                         ),
                         camwebcam.Decoder(1920),
                         latest,
@@ -478,13 +478,15 @@ def test_normal_movie(env: Env, measure: Measure) -> None:
     recorder = cammovie.MovieRecorder(link, cam)
     before = _movies(link)
     recorder._wait_state(cammovie.RECORD_STATES, cammovie.LIVE_WAIT)
-    env.mark("movie start")
-    recorder._press_start("start (a normal movie)")
-    began = time.monotonic()
-    time.sleep(MOVIE_S)
-    recorder._press("stop (a normal movie)")
-    took = time.monotonic() - began
-    env.mark("movie stop")
+    # whatever this camera's ◉ Function and movie quality are
+    with camrecipes.settings_for(cam, cammovie.RECORD_SETTINGS):
+        env.mark("movie start")
+        recorder._press_start("start (a normal movie)")
+        began = time.monotonic()
+        time.sleep(MOVIE_S)
+        recorder._press("stop (a normal movie)")
+        took = time.monotonic() - began
+        env.mark("movie stop")
     camrecipes.wait_card_idle(cam, 30.0)
     time.sleep(3.0)  # the camera closes the file after the stop
     new = {n: v for n, v in _movies(link).items() if n not in before}
@@ -578,24 +580,47 @@ def _kill(proc: subprocess.Popen[bytes]) -> None:
     proc.wait()
 
 
+#: The settings each start of ``test_crash_restore`` finds on the camera, as an owner may have them: ◉ Function Magnify
+#: (camera 2026-12-25: the webcam did not start), and Motion JPEG 1280 x 720, which makes no H.264 frames.
+OWNER_SETTINGS = {"cli": {48: 2267}, "app": {45: 3, 405: 1}}
+
+
 @WEBCAM
-@pytest.mark.parametrize("start", ["cli", "app"])
+@pytest.mark.parametrize("start", OWNER_SETTINGS)
 def test_crash_restore(env: Env, measure: Measure, start: str) -> None:
-    """After the webcam is killed mid-stream, my next start (the CLI, or the app opened again) writes my Debug Log,
-    brightness and Rec View back, one log line each, and removes the restore file."""
+    """The webcam streams whatever function my movie button has (the CLI) and whatever my movie quality is (the app).
+    After it is killed mid-stream, my next start writes every setting it changed back, one log line each, and takes my
+    camera out of the restore file."""
+    cam = env.need("cam")
+    with camrecipes.settings_for(cam, OWNER_SETTINGS[start]):
+        _crash_restore(env, measure, start)
+
+
+def _user_values(link: Any) -> dict[str, list[int]]:
+    """The (stored, current) values of the settings a webcam session changes, by name."""
+    return {
+        name: [camprim.get_setting(link, info, stored) for stored in (True, False)]
+        for name, (info, _) in cammovie.SESSION_SETTINGS.items()
+    }
+
+
+def _crash_restore(env: Env, measure: Measure, start: str) -> None:
+    """``test_crash_restore`` on the settings the camera has now."""
     from epm2mod import macptp
 
-    env.need("cam")
     journal = macptp.JOURNAL
-    if journal.exists():
+    link = env.link  # type: ignore[attr-defined]
+    serial = camprim.camera_serial(link)
+
+    def waiting() -> Any:
+        """What the restore file holds of this camera; another camera's entry stays there."""
+        return json.loads(journal.read_text()).get(serial) if journal.exists() else None
+
+    if waiting():
         pytest.skip(
             f"{journal} waits from an earlier session: start the webcam once, so it restores the settings"
         )
-    link = env.link  # type: ignore[attr-defined]
-    mine = {
-        name: camprim.get_setting(link, info, True)
-        for name, info in cammovie.JOURNAL_SETTINGS.items()
-    }
+    mine = _user_values(link)
     logs = [REPORTS / f"crash-{start}-{n}.log" for n in (1, 2)]
     logs[0].parent.mkdir(parents=True, exist_ok=True)
     cli = ["uv", "run", "epm2mod", "camera", "webcam", "--port", str(PORT)]
@@ -611,7 +636,7 @@ def test_crash_restore(env: Env, measure: Measure, start: str) -> None:
                 start_new_session=True,
             )
             end = time.monotonic() + START_WAIT
-            while not journal.exists() and time.monotonic() < end:
+            while not waiting() and time.monotonic() < end:
                 time.sleep(1)
             time.sleep(15)  # mid-stream: the session starts in about 6 s
             _kill(first)
@@ -620,7 +645,7 @@ def test_crash_restore(env: Env, measure: Measure, start: str) -> None:
             status = app.streaming()
             _kill(app.proc)
             assert status == "streaming", (status, logs[0].read_text()[-2000:])
-        left = json.loads(journal.read_text()) if journal.exists() else None
+        left = waiting()
         if start == "cli":
             done = subprocess.run(
                 [*cli, "--seconds", "30"],
@@ -644,11 +669,8 @@ def test_crash_restore(env: Env, measure: Measure, start: str) -> None:
             "journal_at_kill": left,
             "second_start": status,
             "log": logs[1].read_text(),
-            "journal_after": journal.exists(),
-            "after": {
-                name: camprim.get_setting(env.link, info, True)  # type: ignore[attr-defined]
-                for name, info in cammovie.JOURNAL_SETTINGS.items()
-            },
+            "journal_after": waiting(),
+            "after": _user_values(env.link),  # type: ignore[attr-defined]
         },
     )
     measure("the next start streamed", saved["second_start"], "streaming")
@@ -657,9 +679,13 @@ def test_crash_restore(env: Env, measure: Measure, start: str) -> None:
     measure(
         "restore lines",
         sorted((name, int(value)) for name, value in restored),
-        sorted(saved["before"].items()),
+        sorted(
+            (name, value[0])
+            for name, value in saved["before"].items()
+            if value != [cammovie.SESSION_SETTINGS[name][1]] * 2
+        ),
     )
-    measure("restore file after the next start", saved["journal_after"], False)
+    measure("restore file after the next start", saved["journal_after"], None)
     measure("settings after", saved["after"], saved["before"])
     measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
 
@@ -815,7 +841,7 @@ def _webcam_screen(env: Env, watch: ScreenWatch, lines: list[str]) -> bool:
     try:
         camwebcam.run(
             lambda: cammovie.open_recorder(
-                open_link, _say(lines), {}, journal=macptp.JOURNAL
+                open_link, _say(lines), journal=macptp.JOURNAL
             ),
             camwebcam.Decoder(1920),
             camwebcam.Latest(),
