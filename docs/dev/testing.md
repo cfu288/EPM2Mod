@@ -71,10 +71,10 @@ A photographer's camera has other settings than the test camera, and a feature c
 settings fan-out starts the emulator from many settings tables and checks that each shipped feature still does what its
 guide says. Each check finds menu rows by their text, so another menu language or a hidden row does not matter.
 
-To run all of it before a flash, run this command from `cli/` on a computer with many cores (about 5 minutes on 20):
+To run all of it before a flash, run this command from `cli/` on a computer with many cores (610 checks, about 19 minutes on 22):
 
 ```sh
-uv run pytest tests/integration/test_settings_fanout.py -m "" -n 20 --build NAME
+uv run pytest tests/integration/test_settings_fanout.py -m "" -n 22 --build NAME
 ```
 
 A failure names the feature, the start settings and the smallest set of settings that still fails. When many checks
