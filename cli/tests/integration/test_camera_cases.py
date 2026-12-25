@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import dataclasses
 import importlib
+import itertools
 import random
 import sys
 import tempfile
@@ -263,17 +264,27 @@ def test_the_text_ids(bench: Bench) -> None:
     }
 
 
+def in_ci(name: str, start: str, timing: str, seed: int) -> bool:
+    """CI runs each case with quick answers from both cameras' settings, and with the other timings from one camera's. The
+    cases that share a session run it once."""
+    shared = CASES[name].shares
+    first = next(
+        n for n, f in CASES.items() if n == name or (shared and f.shares == shared)
+    )
+    return (
+        seed == 0 and name == first and (timing == "quick" or start == "second-camera")
+    )
+
+
 @pytest.mark.parametrize(
-    "seed",
+    ("name", "start", "timing", "seed"),
     [
-        0,
-        pytest.param(1, marks=pytest.mark.slow),
-        pytest.param(2, marks=pytest.mark.slow),
+        pytest.param(*x, marks=() if in_ci(*x) else pytest.mark.slow)
+        for x in itertools.product(
+            CASES, ("test-camera", "second-camera"), TIMING, range(3)
+        )
     ],
 )
-@pytest.mark.parametrize("timing", TIMING)
-@pytest.mark.parametrize("start", ["test-camera", "second-camera"])
-@pytest.mark.parametrize("name", CASES)
 def test_a_case_passes_and_puts_the_camera_back(
     bench: Bench, name: str, start: str, timing: str, seed: int
 ) -> None:
