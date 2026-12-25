@@ -17,7 +17,7 @@ from pathlib import Path
 from collections.abc import Callable, Sequence
 from typing import Literal
 
-from . import camjournal, camprim, camrecipes
+from . import camempty, camjournal, camprim, camrecipes
 from .camlink import (
     END_SESSION,
     NOT_SUPPORTED,
@@ -396,6 +396,8 @@ class MovieRecorder:
         self.firmware = Firmware()
         #: The image sensor's (lock, warn, attention) thresholds, once read.
         self.thresholds: tuple[int, int, int] | None = None
+        #: The empty movie files of the session, once a start looked at the card.
+        self.empty: camempty.EmptyMovies | None = None
         #: The restore file (``camjournal``); None: no file.
         self.journal: Path | None = None
         #: True once this session compared the heap peek with ``sc heapshow`` (``heap``).
@@ -440,10 +442,12 @@ class MovieRecorder:
         self._mode("after live 0x101")
         self._keep_user_values()
         self._set_session_values()
-        self.delete_empty_movies()
+        self.empty = camempty.EmptyMovies(self.cam, self.journal, self.serial)
+        self._say(self.empty.start())
         # a session killed mid-recording, or a photo, leaves the shot screen 0x5302 until a movie press (camera 062)
         self._back_to_live()
         self._press_start("start")
+        self.empty.recording()
         self._mode("recording")
 
     def nolimit(self) -> int:
@@ -693,7 +697,9 @@ class MovieRecorder:
             self.cam.wait(STOP_WATCH)
         self._mode("at the end")
         self._user_values_back()
-        self._delete_own_movies()
+        if self.empty is not None:
+            self._say(self.empty.finish())
+            self.empty = None
         skipped = max(0, write_switch(self.peek) - 1)
         camprim.live(self.link, END_SESSION)
         after = write_switch(self.peek)
@@ -714,73 +720,7 @@ class MovieRecorder:
         """Give the link back."""
         self.link.close()
 
-    def delete_empty_movies(self) -> list[str]:
-        """Delete every 0-byte .MOV file on the card; keep every other file. Return the names deleted.
-
-        Each recording with card writes off leaves a 0-byte MOV. The MTP list shows a session's new files only after
-        the next connection, so the files this deletes are those of earlier sessions; at the start of each session
-        the list is fresh.
-
-        Raises:
-            camrecipes.CardBusy: the camera still writes to the card.
-            UnavailableError: the link failed or the camera refused a delete (the files after it are kept).
-
-        Camera:
-            The POC's cleanup at a session start deleted 50 empty MOV files and kept the 2 real movies (camera
-            2026-12-13, card read in Storage mode afterwards); new MOVs do not show over MTP in the same session
-            (results of 2026-12-13, run 4).
-        """
-        if not camrecipes.wait_card_idle(self.cam):
-            raise camrecipes.CardBusy(
-                "no delete", {"media writing": 1}, "wait until the photo is saved"
-            )
-        deleted = []
-        for handle in sorted(camprim.object_handles(self.link)):
-            info = camprim.object_info(self.link, handle)
-            if info.folder or info.size or not info.name.upper().endswith(".MOV"):
-                continue
-            answer = camprim.delete_object(self.link, handle)
-            if answer != 0x2001:
-                raise UnavailableError(
-                    f"card: {info.name} not deleted (answer 0x{answer:04X}): delete it on the camera"
-                )
-            deleted.append(info.name)
-        self._say(
-            f"card: {len(deleted)} empty movie files deleted"
-            + (f" ({', '.join(deleted)})" if deleted else "")
-            + "; every other file kept"
-        )
-        return deleted
-
     # the steps
-
-    def _delete_own_movies(self) -> None:
-        """Delete the 0-byte MOVs this session's recordings left, while live still holds our session.
-
-        The movie writer's gate (segment 1, 0x7E6D70C2) skips the writes, not the file's creation, so each writes-off
-        recording leaves a 0-byte MOV; objsync puts it in the MTP list, which shows a session's new files only after
-        the next connection. A failure is one line: the next start deletes the file (``delete_empty_movies``).
-
-        Raises:
-            UnavailableError: the link failed.
-        """
-        try:
-            answer = camrecipes.sync_objects(self.cam)
-        except camrecipes.CardBusy as error:
-            self._say(
-                f"card: the session's empty movie files kept ({error}); the next start deletes them"
-            )
-            return
-        if answer != 0x2001:
-            self._say(
-                f"card: objsync answered 0x{answer:04X}, the session's empty movie files kept; the next start "
-                "deletes them"
-            )
-            return
-        try:
-            self.delete_empty_movies()
-        except (camrecipes.CardBusy, UnavailableError) as error:
-            self._say(f"card: {error}; the next start deletes the rest")
 
     def _keep_user_values(self) -> None:
         """Read the user's values of ``SESSION_SETTINGS`` and write them to ``journal`` before the session changes any

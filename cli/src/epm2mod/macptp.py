@@ -133,6 +133,7 @@ class HelperWrap:
         Raises:
             UnavailableError: as ``frame``, and when the data is longer than ``limit``.
         """
+        camshell.refuse_whole_file(code)
         out = send or b""
         body = struct.pack(f"<HH{len(params)}I", code, len(params), *params) + out
         with camshell.deferred_signals():

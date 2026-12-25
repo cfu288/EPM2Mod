@@ -479,7 +479,9 @@ class FakeLink:
                 raise Frozen("objsync during a save: the camera froze")
             listed = set(self.handles.values())
             for name in sorted(self.camera.card):
-                if name not in listed and not ROOT_FILE.fullmatch(name):
+                # a file with no bytes waits for a new connection (usb.s; camera 2026-12-25)
+                waits = not self.camera.card[name] and name not in self.camera.folders
+                if name not in listed and not waits and not ROOT_FILE.fullmatch(name):
                     handle = max(self.handles, default=0) + 1
                     self.handles[handle] = name
                     self.queued += struct.pack(

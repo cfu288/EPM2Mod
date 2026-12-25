@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from support import ROOT  # noqa: E402
 
-from epm2mod import camconnect, camshell, cli, readme  # noqa: E402
+from epm2mod import camconnect, camshell, cli, macptp, readme  # noqa: E402
 from epm2mod.errors import Epm2ModError, UnavailableError  # noqa: E402
 
 
@@ -263,6 +263,21 @@ class FramingTests(unittest.TestCase):
         ]:
             with self.assertRaises(PermissionError):
                 session.request(code, params)
+
+
+class WholeFile(unittest.TestCase):
+    def test_no_link_sends_get_object(self) -> None:
+        """A 15 MB GetObject hung the camera's USB until a power cycle (camera 2026-12-25): nothing goes out."""
+        written = io.BytesIO()
+        ends = Ep(), Ep(), Ep(), Ep()
+        for wrap in (
+            camshell.Wrap(ends[0], ends[1]),
+            camshell.BulkWrap(ends[2], ends[3]),
+            macptp.HelperWrap(io.BytesIO(), written),
+        ):
+            with self.assertRaisesRegex(PermissionError, "read_object"):
+                wrap.request(0x1009, [1], receive=True, limit=1 << 25)
+        self.assertEqual((written.getvalue(), [e.written for e in ends]), (b"", [[]] * 4))
 
 
 class ResetTests(unittest.TestCase):

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import random
 import struct
+import zlib
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -21,7 +22,7 @@ from fakecam import device_info
 from support import ROOT
 
 from epm2mod import cammovie as W
-from epm2mod import camrecipes, camshell
+from epm2mod import camempty, camrecipes, camshell
 from epm2mod.camrecipes import Temperature
 from epm2mod.camwebcam import AUD
 from epm2mod.errors import UnavailableError
@@ -365,12 +366,15 @@ class FakeLink:
             2: ("PC120002.MOV", 21282424),
             3: ("PC120003.MOV", 0),
         }
-        #: Files a recording made that the MTP list holds only after objsync (camera 2026-12-13, run 4: a session's
-        #: new MOVs do not show over MTP in the same session); with the card writes off each is 0 bytes.
+        #: Files a recording made that the MTP list does not hold; with the card writes off each is 0 bytes, and objsync
+        #: leaves those out (usb.s; camera 2026-12-25) until ``replug``.
         self.unlisted: list[tuple[str, int]] = []
+        self.scanned = b""
 
     def peek(self, address: int, length: int) -> bytes:
         """The words above, the build label, else the encoder's RAM."""
+        if address == camempty.NODES:
+            return self.scanned[:length].ljust(length, b"\x00")
         if address == W.LABEL:
             return self.label.encode("utf-16-le")[:length].ljust(length, b"\x00")
         if address == camrecipes.POWER_WORDS:  # the battery task's words: level, source battery, channel 13
@@ -474,10 +478,12 @@ class FakeLink:
             units = (name + "\0").encode("utf-16-le")
             head = struct.pack("<IHHI", 0x10001, 0x300D, 0, size) + bytes(40)
             return 0x2001, head + bytes([len(units) // 2]) + units
-        if code == 0x9489:  # objsync: the new files get handles
-            for name, size in self.unlisted:
-                self.card[max(self.card, default=0) + 1] = (name, size)
-            self.unlisted = []
+        if code == 0x9489:  # objsync: scans the card, then the new files with data get handles
+            self.scanned = b"".join(
+                struct.pack("<20xI11sxIII", size, name.replace(".", "").encode(), 0x5000 + zlib.crc32(name.encode()) % 99, 7, 0)
+                for name, size in [*self.card.values(), *self.unlisted]
+            ) + struct.pack("<I", camempty.END)
+            self._list([f for f in self.unlisted if f[1]])
             return 0x2001, b""
         if code == 0x100B:
             self.log.append(("delete", self.card.pop(params[0])[0]))
@@ -485,6 +491,22 @@ class FakeLink:
         if code == 0x948A:  # nolimit with no session of ours: nothing stored; a firmware without it: 0x2005
             return (0x2005 if self.old_firmware else 0x2019), b""
         return 0x2005, b""
+
+    def _list(self, files: list[tuple[str, int]]) -> None:
+        """Give each of the unlisted ``files`` a handle."""
+        for file in files:
+            self.unlisted.remove(file)
+            self.card[max(self.card, default=0) + 1] = file
+
+    def replug(self) -> None:
+        """The cable out and in: a new connection, whose list holds every file, and the camera on its USB screen."""
+        self.ram.recording = False
+        self.gui, self.switch = 0x6003, 0
+        self._list(list(self.unlisted))
+
+    def files(self) -> list[str]:
+        """The names on the card, listed or not."""
+        return sorted(name for name, _ in [*self.card.values(), *self.unlisted])
 
     def events(self) -> bytes:
         """No events."""

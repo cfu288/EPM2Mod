@@ -43,6 +43,8 @@ MTP_PID = 0x012F
 SESSION_OPEN = 0x201E
 #: The four PTP operations that may be sent.
 OPEN, CLOSE, SHELL, READBACK = 0x1002, 0x1003, 0x902B, 0x902A
+#: GetObject, a whole file in one transaction, which no link sends (``refuse_whole_file``).
+GET_OBJECT = 0x1009
 #: The capture block that op 0x902A sub-op 47 reads back (16 KiB).
 CAPTURE = 16384
 #: The longest shell line that op 0x902B copies.
@@ -563,6 +565,20 @@ class Endpoint(Protocol):
         """Read up to ``size`` bytes."""
 
 
+def refuse_whole_file(code: int) -> None:
+    """Refuse GetObject on every link: a 15 MB ORF through the Mac helper ran into its 15 s limit and hung the camera's
+    USB until a power cycle (camera 2026-12-25).
+
+    Raises:
+        PermissionError: for GetObject; nothing is sent.
+    """
+    if code == GET_OBJECT:
+        raise PermissionError(
+            "GetObject (0x1009) is never sent, a large file hangs the camera's USB: read the file in pieces with "
+            "camprim.read_object"
+        )
+
+
 class Wrap:
     """PTP inside the Olympus mass-storage wrapper: a bulk-only CBW with vendor CDB 0xC0+n, the data, then a CSW."""
 
@@ -633,6 +649,7 @@ class Wrap:
             UnavailableError: as ``scsi``, when an answer is shorter than its header (``RESET``), and when the data
                 phase announces more than ``limit`` bytes.
         """
+        refuse_whole_file(code)
         try:
             with deferred_signals():
                 return self._request(code, params, send, receive, limit)
@@ -754,6 +771,7 @@ class BulkWrap:
         Raises:
             UnavailableError: as ``Wrap.request``.
         """
+        refuse_whole_file(code)
         try:
             with deferred_signals():
                 return self._request(code, params, send, receive, limit)

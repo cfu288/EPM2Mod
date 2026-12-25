@@ -30,6 +30,7 @@ from envs import REPORTS, ROOT, Env
 
 from epm2mod import (
     camdevice,
+    camempty,
     camflash,
     camlink,
     cammovie,
@@ -143,9 +144,27 @@ def _sync(link: Any) -> None:
         raise RuntimeError(f"cannot refresh the card inventory: {answer:#06x}")
 
 
-def empty_movies(link: Any) -> list[str]:
-    """The 0-byte MOV files on the card (startup removes empty movies from earlier sessions)."""
-    return sorted(name for name, (_, size) in _movies(link).items() if size == 0)
+def empty_movies(link: Any) -> list[camempty.Movie]:
+    """The 0-byte MOV files on the card, from objsync's own scan of it. The MTP list, which this read before, leaves
+    out every file of size 0 that came since the camera was plugged in, so it passed with such files on the card
+    (camera 2026-12-25)."""
+    found = camempty.scan(camrecipes.Cam(link))
+    if found is None:
+        raise RuntimeError("the camera did not scan its card")
+    return found
+
+
+def noted_movies(link: Any) -> list[camempty.Movie]:
+    """The empty movies of this camera's sessions that the first start after a new connection deletes."""
+    from epm2mod import macptp
+
+    return camempty.noted(macptp.JOURNAL, camprim.camera_serial(link))
+
+
+def stray_movies(link: Any, before: list[camempty.Movie]) -> list[str]:
+    """The empty movies that came since ``before`` and that no later start would delete."""
+    known = [*before, *noted_movies(link)]
+    return [m[0] for m in empty_movies(link) if m not in known]
 
 
 #: How often the soak restarts the camera for a battery level word that disagrees with the voltage.
@@ -231,6 +250,7 @@ def test_soak(env: Env, measure: Measure) -> None:
                 )
                 stop.set()
 
+    empties = empty_movies(env.link)  # type: ignore[attr-defined]
     ram_before = _list_ram(env.link)  # type: ignore[attr-defined]
     wall0 = time.time()
     with env.released():  # type: ignore[attr-defined]
@@ -280,7 +300,7 @@ def test_soak(env: Env, measure: Measure) -> None:
         fl = camwebcam.frame_checks(saved["report"]) + [list_ram_check(ram_before, _list_ram(env.link))]  # type: ignore[attr-defined]
         got = plan_lines("frames", fl)
         measure("FL1-FL6", got, {cid: True for cid in got})
-    measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
+    measure("empty movie files that no later start deletes", stray_movies(env.link, empties), [])  # type: ignore[attr-defined]
     worn = envs.budget(
         envs.BUDGETS["soak"],
         before,
@@ -345,6 +365,7 @@ def test_tether(env: Env, measure: Measure) -> None:
     report = REPORTS / "tether-session.json"
     report.unlink(missing_ok=True)
     card = _card(env.link)  # type: ignore[attr-defined]
+    empties = empty_movies(env.link)  # type: ignore[attr-defined]
     cli = ["uv", "run", "epm2mod", "camera", "webcam", "--port", str(PORT)]
     cli += ["--seconds", str(TETHER_S), "--tether", str(folder)]
     cli += ["--shoot", str(TETHER_SHOTS), "--report", str(report)]
@@ -362,12 +383,12 @@ def test_tether(env: Env, measure: Measure) -> None:
         },
     )
     # before any check can fail: the session's photos leave the card whatever the verdict
-    empty = empty_movies(env.link)  # type: ignore[attr-defined]
+    empty = stray_movies(env.link, empties)  # type: ignore[attr-defined]
     clear_new_files(env.link, set(card), folder)  # type: ignore[attr-defined]
     changed = card_changes(card, _card(env.link))  # type: ignore[attr-defined]
     # the session's own PASS and FAIL lines are the tether checks; W13 is test_photo_pause's
     _tether_checks(saved, measure)
-    measure("empty movie files on the card", empty, [])
+    measure("empty movie files that no later start deletes", empty, [])
     measure("changes to the card after the session", changed, [])
 
 
@@ -407,6 +428,7 @@ def test_photo_steps(env: Env, measure: Measure) -> None:
     report = REPORTS / "photo-steps-session.json"
     report.unlink(missing_ok=True)
     card = _card(env.link)  # type: ignore[attr-defined]
+    empties = empty_movies(env.link)  # type: ignore[attr-defined]
     cli = ["uv", "run", "python", str(Path(__file__).with_name("photo_steps.py"))]
     cli += ["--port", str(PORT), "--seconds", str(STEPS_S), "--tether", str(folder)]
     cli += ["--shoot", str(STEPS_SHOTS), "--report", str(report)]
@@ -426,14 +448,14 @@ def test_photo_steps(env: Env, measure: Measure) -> None:
         },
     )
     # before any check can fail: the session's photos leave the card whatever the verdict
-    empty = empty_movies(env.link)  # type: ignore[attr-defined]
+    empty = stray_movies(env.link, empties)  # type: ignore[attr-defined]
     clear_new_files(env.link, set(card), folder)  # type: ignore[attr-defined]
     changed = card_changes(card, _card(env.link))  # type: ignore[attr-defined]
     _tether_checks(saved, measure)
     whole = [s for s in saved["steps"] if s[2] == "recorder.photo (whole)"]
     measure("photos with their steps timed", len(whole), STEPS_SHOTS)
     measure("tracebacks", saved["stderr"].count("Traceback"), 0)
-    measure("empty movie files on the card", empty, [])
+    measure("empty movie files that no later start deletes", empty, [])
     measure("changes to the card after the session", changed, [])
 
 
@@ -651,6 +673,7 @@ def _crash_restore(env: Env, measure: Measure, start: str) -> None:
             f"{journal} waits from an earlier session: start the webcam once, so it restores the settings"
         )
     mine = _user_values(link)
+    empties = empty_movies(link)
     logs = [REPORTS / f"crash-{start}-{n}.log" for n in (1, 2)]
     logs[0].parent.mkdir(parents=True, exist_ok=True)
     cli = ["uv", "run", "epm2mod", "camera", "webcam", "--port", str(PORT)]
@@ -718,7 +741,7 @@ def _crash_restore(env: Env, measure: Measure, start: str) -> None:
     )
     measure("restore file after the next start", saved["journal_after"], None)
     measure("settings after", saved["after"], saved["before"])
-    measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
+    measure("empty movie files that no later start deletes", stray_movies(env.link, empties), [])  # type: ignore[attr-defined]
 
 
 #: The Backlit LCD time the screen check sets (s; setting 161), and how long it reads the timer after each event.
@@ -982,7 +1005,9 @@ def test_screen(env: Env, measure: Measure) -> None:
     folder = REPORTS / time.strftime(
         "screen-%Y%m%d-%H%M%S"
     )  # new: an old file of the same name is not saved again
-    card = _card(env.link)  # type: ignore[attr-defined]
+    empties, earlier = empty_movies(env.link), noted_movies(env.link)  # type: ignore[attr-defined]
+    # the restart lists the empty movies that the list has not had yet: they are not the test's
+    card = _card(env.link) | {m[0]: (0, 0) for m in empties}  # type: ignore[attr-defined]
     values = {camscreen.BACKLIT_LCD: SCREEN_BACKLIT, camrecipes.DEBUG_LOG: 1}
     with camrecipes.settings_for(env.cam, values):  # type: ignore[arg-type]
         with env.released():  # type: ignore[attr-defined]
@@ -1036,6 +1061,8 @@ def test_screen(env: Env, measure: Measure) -> None:
     made = _card(env.link).keys() - card.keys()  # type: ignore[attr-defined]
     clear_new_files(env.link, set(card), folder / "card")  # type: ignore[attr-defined]
     changed = card_changes(card, _card(env.link))  # type: ignore[attr-defined]
+    stray = stray_movies(env.link, empties)  # type: ignore[attr-defined]
+    left = [m[0] for m in empty_movies(env.link) if m in earlier]  # type: ignore[attr-defined]
     checks = screen_verdicts(saved)
     got = plan_lines("screen", checks)
     measure("LCD and SCR", got, {cid: True for cid in got})
@@ -1046,10 +1073,12 @@ def test_screen(env: Env, measure: Measure) -> None:
     measure("photos the test took", len(photos), 2)
     measure(
         "empty movies the test left",
-        [n for n in sorted(made) if n.upper().endswith(".MOV")],
+        sorted({n for n in made if n.upper().endswith(".MOV")} | set(stray)),
         [],
     )
     measure("changes to the card after the test", changed, [])
+    # the restart made a new connection, so the webcam session's start had every file in its list
+    measure("empty movie files of earlier sessions", left, [])
 
 
 def run_shown(

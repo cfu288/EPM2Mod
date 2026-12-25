@@ -15,11 +15,12 @@ from unittest import mock
 import pytest
 
 from conftest import write_record
+from fake_encoder import Clock, FakeLink, FakeRam
 from fakecam import FakeCamera
 from e2e import test_webcam as T
 from support import camera_check
 
-from epm2mod import camrecipes, camruns, camwebcam, testplan
+from epm2mod import camempty, cammovie, camrecipes, camruns, camwebcam, macptp, testplan
 
 SHA = "ab" * 32
 #: The soak and tether ids of the release test plan for webcam-7-pin-hole-wb.
@@ -65,6 +66,28 @@ def soak_report() -> dict[str, Any]:
         "ended": "stopped",
         "samples": samples,
     }
+
+
+def test_the_empty_movie_check_sees_a_file_that_no_start_would_delete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The check of 2026-12-25 read the MTP list, which has no 0-byte file of this connection, and passed."""
+    ram = FakeRam()
+    link = FakeLink(ram, Clock(ram))
+    monkeypatch.setattr(macptp, "JOURNAL", tmp_path / "camera-restore.json")
+    link.live(1)
+    before = T.empty_movies(link)
+    assert [m[0] for m in before] == ["PC120001.MOV", "PC120003.MOV"]
+    cam = camrecipes.Cam(link, say=lambda _: None, wait=link.clock.wait, clock=link.clock)
+    session = cammovie.MovieRecorder(link, cam)
+    session.journal = macptp.JOURNAL
+    session.start()
+    session.finish()
+    assert T.stray_movies(link, before) == []
+    (tmp_path / camempty.NOTES).unlink()  # as a session that does not note its file
+    listed = [n for n, (_, size) in T._movies(link).items() if size == 0]
+    assert listed == ["PC120001.MOV", "PC120003.MOV"]  # what the old check saw
+    assert len(T.stray_movies(link, before)) == 1
 
 
 class WebcamRecord(unittest.TestCase):

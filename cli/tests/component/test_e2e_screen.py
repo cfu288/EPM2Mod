@@ -120,6 +120,8 @@ def _run(camera: Camera, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dic
         return []
 
     monkeypatch.setattr(test_webcam, "clear_new_files", clear)
+    monkeypatch.setattr(test_webcam, "empty_movies", lambda link: [])
+    monkeypatch.setattr(test_webcam, "noted_movies", lambda link: [])
     monkeypatch.setattr(test_webcam, "REPORTS", tmp_path)
     monkeypatch.setattr(test_webcam, "SCREEN_START", 0.1)
     monkeypatch.setattr(test_webcam, "SCREEN_QUIET", 1.5)

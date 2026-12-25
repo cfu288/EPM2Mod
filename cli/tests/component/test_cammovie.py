@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 from epm2mod import cammovie as M
-from epm2mod import camlink, camprim, camrecipes, camshell
+from epm2mod import camempty, camlink, camprim, camrecipes, camshell
 from epm2mod import camwebcam as W
 
 from fake_encoder import Clock, FakeLink, FakeRam
@@ -96,17 +96,7 @@ class Session(unittest.TestCase):
 
 
 class Card(unittest.TestCase):
-    """The empty-movie cleanup at the session start, and the Debug Log around the session."""
-
-    def test_deletes_only_empty_movies(self) -> None:
-        """The two 0-byte MOVs go, the real movie stays, before the first movie key press."""
-        link, rec, _ = camera()
-        rec.start()
-        deleted = [name for kind, name in link.log if kind == "delete"]
-        self.assertEqual(deleted, ["PC120001.MOV", "PC120003.MOV"])
-        self.assertEqual([n for n, _ in link.card.values()], ["PC120002.MOV"])
-        first_key = next(i for i, (_, l) in enumerate(link.log) if l.startswith("ui key skey 4617"))
-        self.assertLess(max(i for i, (k, _) in enumerate(link.log) if k == "delete"), first_key)
+    """The settings and the mode around the session."""
 
     def test_debug_log_on_then_back(self) -> None:
         """Debug Log is On while the session runs and the user's value (Off) after it."""
@@ -213,23 +203,6 @@ class Card(unittest.TestCase):
             self.assertEqual(len([line for line in said if "] restore: " in line]), 4)
             self.assertFalse(journal.exists())
 
-    def test_no_empty_movie_left_after_the_session(self) -> None:
-        """SH9.8, W20: the session's end lists the card's new files (objsync) and deletes the 0-byte MOVs its own
-        recordings left, so a card read after the session holds none; the real movie stays."""
-        link, rec, said = camera()
-        rec.start()
-        rec.end_recording()
-        link.clock.wait(M.REC_READY)
-        rec.start_recording()
-        link.clock.wait(1.0)
-        rec.finish()
-        names = [n for n, size in link.card.values()]
-        self.assertEqual(link.unlisted, [])
-        self.assertEqual(names, ["PC120002.MOV"])
-        last_delete = max(i for i, (k, _) in enumerate(link.log) if k == "delete")
-        self.assertLess(last_delete, link.log.index(("live", "0x200")))  # while live still holds our session
-        self.assertTrue(any("card: 2 empty movie files deleted" in line for line in said))
-
     def test_the_site_names_the_firmware_the_webcam_needs(self) -> None:
         """X1: the site's webcam line names the firmware the webcam needs."""
         site = (ROOT / "web" / "apps" / "site" / "src" / "features.ts").read_text()
@@ -313,8 +286,8 @@ class Card(unittest.TestCase):
             self.assertEqual(link.settings[447], 0)
 
 
-class OwnerSettings(unittest.TestCase):
-    """The recording starts whatever the owner's movie button and movie quality are, and both come back."""
+class Sessions(unittest.TestCase):
+    """Sessions of one program after another, with the files they keep in a folder of their own."""
 
     def setUp(self) -> None:
         """A journal in a folder of its own."""
@@ -329,6 +302,10 @@ class OwnerSettings(unittest.TestCase):
         rec = M.MovieRecorder(link, cam)
         rec.journal = self.journal
         return rec, said
+
+
+class OwnerSettings(Sessions):
+    """The recording starts whatever the owner's movie button and movie quality are, and both come back."""
 
     def test_a_reassigned_button_or_quality_records_and_comes_back(self) -> None:
         """◉ Function Magnify (camera 2026-12-25), Off, and a Motion JPEG quality: the session records, the button
@@ -470,6 +447,102 @@ class OwnerSettings(unittest.TestCase):
         rec, _ = self.session(link)
         with self.assertRaisesRegex(camlink.StartError, "choose P in the top menu.*Multiple Exposure.*unplug"):
             rec.start()
+
+
+class EmptyMovies(Sessions):
+    """A session's own 0-byte MOVs leave the card at the first start after a new connection; nothing else does."""
+
+    #: What the fake's card holds before any session: two empty movies and a real one.
+    BEFORE = ["PC120001.MOV", "PC120002.MOV", "PC120003.MOV"]
+
+    def run_session(self, link: FakeLink, finish: bool = True) -> list[str]:
+        """A session with a planned restart, so two recordings; its lines."""
+        rec, said = self.session(link)
+        rec.start()
+        rec.end_recording()
+        link.clock.wait(M.REC_READY)
+        rec.start_recording()
+        link.clock.wait(1.0)
+        if finish:
+            rec.finish()
+        return said
+
+    def test_the_card_holds_no_file_of_a_session_after_the_next_connection(self) -> None:
+        """Two sessions on one connection (their files are in no list: camera 2026-12-25), then a new connection."""
+        link, _, _ = camera()
+        said = self.run_session(link)
+        self.assertTrue(any("card: 2 empty movie files of this session" in line for line in said))
+        said = self.run_session(link)
+        self.assertTrue(any("card: 0 empty movie files of earlier sessions deleted" in line for line in said))
+        self.assertEqual(len(link.files()), 7)
+        link.replug()
+        rec, said = self.session(link)
+        rec.start()
+        self.assertTrue(any("card: 4 empty movie files of earlier sessions deleted" in line for line in said))
+        self.assertEqual(link.files()[:3], self.BEFORE)
+        self.assertEqual(len(link.files()), 4)  # and the file of the recording that runs
+        first_key = next(i for i, (_, l) in enumerate(link.log[::-1]) if l.startswith("ui key skey 4617"))
+        self.assertGreater(next(i for i, (k, _) in enumerate(link.log[::-1]) if k == "delete"), first_key)
+
+    def test_a_killed_session_s_files_leave_the_card_too(self) -> None:
+        """No finish noted them: the next start knows them by its scan, with and without a new connection between."""
+        for replug_first in (True, False):
+            with self.subTest(replug_first):
+                link, _, _ = camera()
+                self.run_session(link, finish=False)
+                if not replug_first:
+                    link.ram.recording = False
+                    self.run_session(link)
+                link.replug()
+                rec, _ = self.session(link)
+                rec.start()
+                rec.finish()
+                link.replug()
+                self.session(link)[0].start()
+                link.ram.recording = False
+                self.assertEqual(link.files()[:3], self.BEFORE)
+                self.assertEqual(len(link.files()), 4)
+
+    def test_a_noted_name_is_deleted_only_when_it_is_that_empty_file(self) -> None:
+        """Another card: a movie of the noted name with bytes, two files of that name, or other times stay."""
+        for case in ("bytes", "twice", "times"):
+            with self.subTest(case):
+                link, _, _ = camera()
+                self.run_session(link)
+                name = link.unlisted[0][0]
+                link.replug()
+                handle = next(h for h, f in link.card.items() if f[0] == name)
+                if case == "bytes":
+                    link.card[handle] = (name, 5000)
+                elif case == "twice":
+                    link.card[99] = (name, 0)
+                else:
+                    notes = self.journal.with_name(camempty.NOTES)
+                    doc = json.loads(notes.read_text())
+                    doc[link.serial]["own"] = [[n, a + 1, b] for n, a, b in doc[link.serial]["own"]]
+                    notes.write_text(json.dumps(doc))
+                self.session(link)[0].start()
+                self.assertIn(name, [n for n, _ in link.card.values()])
+
+    def test_after_a_kill_another_card_keeps_its_empty_movies(self) -> None:
+        """The killed session's first file is not on this card, so nothing on it is taken for that session's."""
+        link, _, _ = camera()
+        self.run_session(link, finish=False)
+        link.replug()
+        link.card = {1: ("PA010009.MOV", 0)}
+        self.session(link)[0].start()
+        self.assertIn("PA010009.MOV", link.files())
+
+    def test_no_scan_deletes_and_notes_nothing(self) -> None:
+        """objsync answers busy: the session goes on, and every file stays."""
+        link, _, _ = camera()
+        read = link.read
+        link.read = lambda code, params: (0x2019, b"") if code == 0x9489 else read(code, params)  # type: ignore[method-assign]
+        rec, said = self.session(link)
+        rec.start()
+        rec.finish()
+        self.assertTrue(any("card: not scanned" in line for line in said))
+        self.assertFalse(any(k == "delete" for k, _ in link.log))
 
 
 class Ready(unittest.TestCase):
