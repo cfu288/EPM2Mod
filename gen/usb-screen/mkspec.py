@@ -351,9 +351,9 @@ def build():
         if os.path.exists(out):  # keep a recorded camera test
             with open(out) as fh:
                 prev = json.load(fh)
-            for key in ("sha256", "camera_tested"):
-                if key in prev:
-                    d[key] = prev[key]
+            tested = {key: prev[key] for key in ("sha256", "camera_tested") if key in prev}
+            at = list(d).index("specs") + 1  # where `epm2mod build pin` writes them
+            d = dict([*list(d.items())[:at], *tested.items(), *list(d.items())[at:]])
             if "sha256" in prev.get("no_stabilizer", {}):
                 d["no_stabilizer"]["sha256"] = prev["no_stabilizer"]["sha256"]
         with open(out, "w") as fh:
