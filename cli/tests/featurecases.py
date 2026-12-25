@@ -486,8 +486,10 @@ START: dict[int, int] = {
 #: Settings that the camera derives from others (the focus mode in use, the lens, the last screen): a change of one of
 #: these is no change that the user sees (data/cam/restore.tsv, docs/reference/camera-api.md).
 DERIVED = frozenset({25, 57, 78, 82, 448, 488, 564, 667, 676, 692, 1034})
-#: What a change of the shooting mode changes: the aperture, the shutter time and the mode's own settings.
-MODE = frozenset({3, 4, 24, 26, 43, 108})
+#: What a change of the shooting mode changes: the aperture, the shutter time, the mode's own settings, and the flash mode in
+#: use (16, and 540, which the flash code reads beside it). From S, 16 and 540 change in P alone, only their current value,
+#: and come back with S (camera and lab, 2026-12-25).
+MODE = frozenset({3, 4, 16, 24, 26, 43, 108, 540})
 #: The battery's raw reading (channel 13) below which no case starts, and its level word (percent), which the camera's own
 #: refusals follow. The word says little: in run 072 (2026-12-25, a real battery) the raw reading fell from 137 to 112 in
 #: 36 minutes, the word still said 50, and then the camera left USB at a webcam start. 118 was 10 to 15 minutes before

@@ -42,6 +42,8 @@ SECONDS = pytest.StashKey[float]()
 RAN = pytest.StashKey[dict[str, str]]()
 #: What the camera cases of this session share (featurecases.CameraCase.once).
 SHARED = pytest.StashKey[dict[str, Any]]()
+#: The source files of the checkout, which the records' hashes come from (epm2mod.codedeps.Code).
+SOURCES = pytest.StashKey[Any]()
 #: Why no other camera case of this session may run.
 STOPPED = pytest.StashKey[str]()
 #: The build under test, as the session's environment resolved it.
@@ -195,6 +197,8 @@ def camera_case(
             installs, build = options("--install"), options("--build")
             env = _envs["camera"] = CameraEnv("" if installs else build)
             env.installs = RepoPaths(ROOT).build(build) if installs else None
+        # reading the sources takes seconds: once for the session, and before the camera waits
+        sources = pytestconfig.stash.setdefault(SOURCES, codedeps.Code(ROOT))
         started = time.monotonic()
         body = Body(env, pytestconfig.stash.setdefault(SHARED, {}))
         case = CameraCase(body, CameraLab(env.link), shutter)
@@ -231,7 +235,7 @@ def camera_case(
                 head, capture_output=True, text=True
             ).stdout.strip(),
             "specs": regression.specs(ROOT, ran),
-            "code": regression.depends(codedeps.Code(ROOT), found),
+            "code": regression.depends(sources, found),
         }
         file = regression.add(ROOT, attempt(case_id, case, outcome, seconds, about))
         wrong = [m for m in case.measures if m["measured"] != m["expected"]]

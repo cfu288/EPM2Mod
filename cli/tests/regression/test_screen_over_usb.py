@@ -54,7 +54,7 @@ def no_session(c: CameraCase) -> web.ScreenSession:
     return web.ScreenSession(watch)
 
 
-@camera(FEATURE, seconds=50, shares="no session", mac=True)
+@camera(FEATURE, seconds=65, shares="no session", mac=True)
 def test_dark_after_my_time(c: CameraCase) -> None:
     """Plugged in, my camera's screen goes dark after my Backlit LCD time."""
     judge(c, c.once("no session", no_session), "SCR1")

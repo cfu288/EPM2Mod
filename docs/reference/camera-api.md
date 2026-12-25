@@ -425,7 +425,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 6 | ISO | 0 = Auto; 1536 = ISO 200, increasing by 85 or 86 per 1/3 stop up to 3328 | s16, 0 | 3 (4 when info 109 = 2) | camera (camera-1), lab |
 | 9 | White balance | 0 = Auto; 1 = 3000 K (Tungsten): a RAW Data Edit JPEG developed at 1 has EXIF WhiteBalance Manual, LightSource Tungsten and WB_RBLevels 330 808 | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab; camera for 1 (lut-check run 4, 2026-12-14) |
 | 10 | Image quality, Still Picture (Shooting Menu 1) | 0 = SN, 1 = LN, 2 = LF, 4 = RAW, 5 = MN; with 22 = 1 each JPEG size adds RAW. A RAW Data Edit JPEG at 2 has CompressionFactor 4, at 1 it has 8 | u8, 1 | 3 | lab; lab (menu diff and develop, webcam-5, 2026-12-14) for 0, 2 and 5 |
-| 16 | Unknown; changes with the shooting mode | 0 in P, 1 in S and M; only column 1 changes | u8, 0 | 3 (4 when info 109 = 2) | lab (2026-12-11) |
+| 16 | Flash mode in use: the exposure code reads it as `strobe` (tag 0x8171). It follows the shooting mode, and 540 (tag 0x8181) with it | 0 in P, 1 in S and M; only column 1 changes, and the return to S brings it back | u8, 0 | 3 (4 when info 109 = 2) | code; lab (2026-12-11); camera (2026-12-25) |
 | 18 | Unknown | Resetting Myset1 sets its Myset bank value to the default | u8, 1 | 3 | camera (the Reset effect); meaning unknown |
 | 19 | Rec View (Setup Menu) | tenths of a second: 0 = Off, 3 = 0.3 s, 5 = 0.5 s, 20 = 2 s, 255 = Auto | u8, unknown | unknown | lab (2026-12-13, a picker change changed only this value; 0 by cable showed Off) |
 | 22 | RAW with the JPEG | 0 = Off (LN), 1 = On (LN+RAW) | u8, 0 | 3 | camera (guide-shots run 1), lab |
