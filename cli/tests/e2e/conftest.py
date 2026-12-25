@@ -352,8 +352,13 @@ def after_run_1(items: list[pytest.Item]) -> None:
     items.insert(max(run1) + 1 if run1 else was, taps[0])
 
 
-def leave_out_slow(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Deselect the ``slow`` e2e tests, unless ``-m`` is given or the run names the test (``FILE::test_soak``)."""
+#: The marks of the e2e tests that run only when asked for: the hour-long ones, and those that need a person.
+ASKED_FOR = ("slow", "person")
+
+
+def leave_out(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Deselect the e2e tests marked ``ASKED_FOR``, unless ``-m`` is given or the run names the test
+    (``FILE::test_soak``)."""
     if config.option.markexpr:
         return
     named = {camruns.test_of(a) for a in config.args if "::" in a}
@@ -361,7 +366,7 @@ def leave_out_slow(config: pytest.Config, items: list[pytest.Item]) -> None:
         i
         for i in items
         if i.path.parent == HERE_E2E
-        and i.get_closest_marker("slow")
+        and any(i.get_closest_marker(m) for m in ASKED_FOR)
         and camruns.test_of(i.nodeid) not in named
     ]
     if out:
@@ -372,9 +377,18 @@ def leave_out_slow(config: pytest.Config, items: list[pytest.Item]) -> None:
 def pytest_collection_modifyitems(
     config: pytest.Config, items: list[pytest.Item]
 ) -> None:
-    """No ``slow`` test unless asked for (``leave_out_slow``), and the taps after run 1 (``after_run_1``)."""
-    leave_out_slow(config, items)
+    """No ``slow`` or ``person`` test unless asked for (``leave_out``), and the taps after run 1 (``after_run_1``).
+    ``--install`` runs only the update that installs the build: the camera runs another one before it.
+    """
+    leave_out(config, items)
     after_run_1(items)
+    if config.getoption("install"):
+        if [camruns.test_of(i.nodeid) for i in items] != ["test_usb_update"]:
+            raise pytest.UsageError(
+                "--install runs only tests/e2e/test_webcam.py::test_usb_update: name it"
+            )
+        if not config.getoption("build") or not config.getoption("sha256"):
+            raise pytest.UsageError("--install needs --build and the image's --sha256")
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:

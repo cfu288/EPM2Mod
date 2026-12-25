@@ -14,6 +14,7 @@ asserts and keeps both values; ``side_effects`` snapshots the environment before
     uv run pytest tests/e2e --build webcam-5 --html r.html   # the E-PM2 over the cable
     uv run pytest tests/e2e --collect-only -q                # list the checks; -k ID runs one
     uv run pytest tests/e2e --build webcam-5 -m slow         # the long runs, which the e2e level leaves out
+    uv run pytest tests/e2e --build webcam-5 -m person       # the tests that need a person, which it leaves out too
 """
 
 from __future__ import annotations
@@ -72,6 +73,11 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default="",
         metavar="HEX",
         help="with --record: the sha256 of the flashed file, as the camera log names it (default: the build's own)",
+    )
+    group.addoption(
+        "--install",
+        action="store_true",
+        help="with test_usb_update alone: the camera runs another build, and the test installs --build",
     )
     group.addoption(
         "--checks-json",
@@ -178,10 +184,10 @@ def env(request: pytest.FixtureRequest, _envs: dict[str, Env]) -> Iterator[Env]:
     if name not in _envs:
         # the camera's default is the build it reports (envs.build_of_label); the others' is the pinned build
         build = config.getoption("build") or ("" if name == "camera" else _pinned())
-        _envs[name] = ENVS[name](build)
-        config.stash[BUILD] = _envs[
-            name
-        ].build  # the camera's own when --build is not given
+        installs = config.getoption("install")
+        _envs[name] = ENVS[name]("" if installs else build)
+        # the camera's own when --build is not given; with --install the build that the test writes
+        config.stash[BUILD] = build if installs else _envs[name].build
     made = _envs[name]
     # a failure stopped the session (envs.CameraEnv.taps): every later check skips with its reason
     if getattr(made, "halted", ""):
@@ -292,7 +298,7 @@ def pytest_runtest_makereport(
             if item.get_closest_marker("e2e")
             else None
         ),
-        "slow": item.get_closest_marker("slow") is not None,
+        "asked_for": any(item.get_closest_marker(m) for m in ("slow", "person")),
         "side_effects": (
             json.loads(str(props["side_effects"])) if "side_effects" in props else None
         ),
@@ -314,9 +320,10 @@ def pytest_runtest_logreport(report: pytest.TestReport) -> None:
 
 def time_report(results: list[dict[str, Any]]) -> list[str]:
     """The minutes of each e2e unit beside its declared time (envs.MINUTES), the total of the fast ones, and a
-    warning when that total is over envs.RUN_MINUTES; empty without an e2e test."""
+    warning when that total is over envs.RUN_MINUTES; empty without an e2e test. The fast ones are those that a plain
+    run holds: no ``slow`` and no ``person`` test."""
     spent: dict[str, float] = {}
-    slow = {r["unit"] for r in results if r.get("slow")}
+    extra = {r["unit"] for r in results if r.get("asked_for")}
     for r in results:
         if r.get("minutes") is not None:
             spent[r["unit"]] = spent.get(r["unit"], 0.0) + r["minutes"]
@@ -325,16 +332,14 @@ def time_report(results: list[dict[str, Any]]) -> list[str]:
     lines = [
         f"{unit:<20} {minutes:6.1f} min  "
         + (
-            "(slow, not in the budget)"
-            if unit in slow
+            "(not in the budget)"
+            if unit in extra
             else f"(declared {MINUTES.get(unit, 0.0):g})"
         )
         for unit, minutes in spent.items()
     ]
-    fast = sum(m for unit, m in spent.items() if unit not in slow)
-    lines.append(
-        f"{'total, without slow':<20} {fast:6.1f} min  (budget {RUN_MINUTES:g}; the owner's time is not counted)"
-    )
+    fast = sum(m for unit, m in spent.items() if unit not in extra)
+    lines.append(f"{'total of the run':<20} {fast:6.1f} min  (budget {RUN_MINUTES:g})")
     if fast > RUN_MINUTES:
         lines.append(
             f"WARNING: the run took {fast - RUN_MINUTES:.1f} min more than its budget of {RUN_MINUTES:g} min. "

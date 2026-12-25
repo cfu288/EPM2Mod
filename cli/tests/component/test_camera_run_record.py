@@ -85,7 +85,7 @@ class Writer(unittest.TestCase):
         """What the e2e level leaves out by default goes into the main record with the record that covers it."""
         from types import SimpleNamespace
 
-        from e2e.conftest import HERE_E2E, leave_out_slow
+        from e2e.conftest import HERE_E2E, leave_out
 
         def item(name: str, slow: bool) -> SimpleNamespace:
             """A collected e2e test."""
@@ -97,7 +97,7 @@ class Writer(unittest.TestCase):
         hook = SimpleNamespace(pytest_deselected=lambda items: left.update({i.nodeid: "deselected" for i in items}))
         config = SimpleNamespace(option=SimpleNamespace(markexpr=""), args=["tests/e2e"], hook=hook)
         items = [item("test_soak", True), item("test_tether", False)]
-        leave_out_slow(config, items)  # type: ignore[arg-type]
+        leave_out(config, items)  # type: ignore[arg-type]
         self.assertEqual([i.nodeid for i in items], ["tests/e2e/test_webcam.py::test_tether"])
         self.build(sha256=SHA)
         self.plan("| test_soak | x-soak | W2 RULE |\n")

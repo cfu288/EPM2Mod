@@ -1,0 +1,166 @@
+"""The camera screen test (tests/e2e/test_webcam.py, test_screen) on a made-up camera: its steps in order, each press
+sent only while the screen is dark, and the backlight read through the whole test. The Debug Log is empty here; the
+judges of its records are in tests/unit/test_camscreen.py."""
+
+from __future__ import annotations
+
+import contextlib
+import threading
+import time
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from e2e import test_webcam
+from epm2mod import camlink, camprim, camrecipes, camscreen, camtether, camwebcam, macptp
+
+#: The seconds the made-up camera keeps its screen lit after a press.
+LIT = 0.3
+
+
+class Camera:
+    """A link and the camera behind it: a press lights the backlight for ``LIT`` s, then usb-screen holds it off."""
+
+    def __init__(self) -> None:
+        self.until = 0.0
+        self.steps: list[str] = []
+        self.photos = threading.Event()
+        self.relight = 0.0  # it lights by itself, with no record, until then
+
+    def lit(self) -> bool:
+        return time.monotonic() < self.until
+
+    def peek(self, address: int, length: int) -> bytes:
+        if address == camscreen.SCREEN_FLAGS:
+            return bytes([1, not self.lit()])
+        if address == camscreen.POWER_TABLE:
+            table = bytearray(length)
+            table[camscreen.PWM_ON] = table[camscreen.PORT_ON] = self.lit() or time.monotonic() < self.relight
+            return bytes(table)
+        return bytes(length)
+
+    def key(self, key: camprim.Key, level: int) -> str:
+        if not level:
+            self.steps.append(f"{key.name} {'lit' if self.lit() else 'dark'}")
+            self.until = time.monotonic() + LIT
+            if key is camprim.Key.SHUTTER_FULL:
+                self.photos.set()
+        return ""
+
+    def live(self, parameter: int) -> int:
+        self.steps.append(f"live {parameter:#x}")
+        return camlink.OK
+
+    def close(self) -> None:
+        self.steps.append("close")
+
+
+def _run(camera: Camera, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """Run test_screen on ``camera``; return {field: (measured, expected)}."""
+
+    def webcam(open_recorder: Any, decoder: Any, latest: Any, report: Any, stop: Any, session: Any, **_: Any) -> None:
+        """A session that streams until ``stop`` and takes the photo it is asked for."""
+        session.recorder = SimpleNamespace(link=open_recorder())
+        while not stop.wait(0.01):
+            if session.asked.is_set():
+                camera.steps.append("the computer's photo")
+                camera.until = time.monotonic() + LIT
+                session.asked.clear()
+                report.photos.append((1.0, 2.0, True))
+
+    class Tether:
+        """Tethered shooting that ends when a photo lands."""
+
+        def __init__(self, open_link: Any, folder: Path, say: Any) -> None:
+            self.open_link, self.status, self.error = open_link, camtether.WAITING, None
+            self.report = SimpleNamespace(completed=[])
+
+        def run(self, count: int) -> None:
+            self.open_link()
+            camera.until = time.monotonic() + LIT  # its wake request
+            self.status = camtether.CONNECTED
+            if camera.photos.wait(20):
+                self.report.completed.append("P1")
+
+        def stop(self) -> None:
+            camera.photos.set()
+
+    monkeypatch.setattr(camwebcam, "run", webcam)
+    monkeypatch.setattr(camwebcam, "Decoder", lambda width: None)
+    monkeypatch.setattr(camtether, "Tether", Tether)
+    monkeypatch.setattr(test_webcam.cammovie, "open_recorder", lambda open_link, *a, **k: open_link())
+    monkeypatch.setattr(macptp, "open_mtp", lambda allow: camera)
+    monkeypatch.setattr(camrecipes, "settings_for", lambda cam, values: contextlib.nullcontext())
+    monkeypatch.setattr(camrecipes, "restart_camera", lambda cam, mode, opener: camera)
+    monkeypatch.setattr(camrecipes, "open_session", lambda cam: camera.steps.append("live 0x3"))
+    monkeypatch.setattr(camrecipes, "take_photo", lambda cam: camera.key(camprim.Key.SHUTTER_FULL, 0))
+    monkeypatch.setattr(camprim, "ui_key", lambda link, key, level: camera.key(key, level))
+    monkeypatch.setattr(camprim, "live", lambda link, parameter: camera.live(parameter))
+    monkeypatch.setattr(camscreen, "watch", lambda *a: [])
+    monkeypatch.setattr(test_webcam, "_card", lambda link: {})
+    monkeypatch.setattr(test_webcam, "clear_new_files", lambda *a: [])
+    monkeypatch.setattr(test_webcam, "REPORTS", tmp_path)
+    monkeypatch.setattr(test_webcam, "SCREEN_START", 0.1)
+    monkeypatch.setattr(test_webcam, "SCREEN_QUIET", 1.5)
+    monkeypatch.setattr(test_webcam.ScreenWatch, "EVERY", 0.02)
+    monkeypatch.setattr(test_webcam.ScreenWatch, "LOG_EVERY", 0.1)
+    env = SimpleNamespace(
+        need=lambda *a: None, build="webcam-16", cam=None, link=camera, allow=None, opener=None,
+        released=contextlib.nullcontext,
+    )
+    got: dict[str, Any] = {}
+    test_webcam.test_screen(env, lambda field, measured, expected: got.update({field: (measured, expected)}))  # type: ignore[arg-type]
+    return got
+
+
+def test_the_screen_test_presses_only_a_dark_screen_and_needs_nobody(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    camera = Camera()
+    got = _run(camera, tmp_path, monkeypatch)
+    assert got["LCD and SCR"][0]["SCR8"] is True
+    assert got["photos landed while tethering"] == (1, 1) and got["Debug Log records lost"] == (0, 0)
+    keys = [s for s in camera.steps if s.startswith("SHUTTER") or "photo" in s]
+    assert keys == [
+        "SHUTTER_HALF dark", "SHUTTER_HALF dark", "the computer's photo",
+        "SHUTTER_HALF dark", "SHUTTER_FULL dark", "SHUTTER_HALF dark",
+    ]
+    # the press with no session: the session that carried it ends while the screen is lit
+    assert camera.steps[-3:] == ["SHUTTER_HALF dark", "live 0x200", "close"]
+    assert not [t for t in threading.enumerate() if "ScreenWatch" in repr(t)]
+
+
+def test_a_backlight_that_the_camera_lights_by_itself_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The owner used to watch for this: a light with no record in the Debug Log."""
+    camera = Camera()
+    quiet = test_webcam.ScreenWatch.use
+
+    def use(watch: Any, link: Any, phase: str = "") -> Any:
+        if phase == "webcam":
+            camera.relight = time.monotonic() + 1.2
+        return quiet(watch, link, phase)
+
+    monkeypatch.setattr(test_webcam.ScreenWatch, "use", use)
+    assert _run(camera, tmp_path, monkeypatch)["LCD and SCR"][0]["SCR8"] is False
+
+
+def test_a_lost_link_does_not_stop_the_watch() -> None:
+    """A session closes its link: the watch goes on with the next one."""
+
+    class Gone(Camera):
+        def peek(self, address: int, length: int) -> bytes:
+            raise camlink.UnavailableError("closed")
+
+    watch = test_webcam.ScreenWatch(None)
+    try:
+        watch.use(Gone(), "one")
+        time.sleep(0.6)
+        assert "closed" in watch.error and not watch.samples
+        watch.seen = [0, 0]
+        watch.use(Camera(), "two")
+        assert watch.until(0, 3.0) is not None
+    finally:
+        watch.stop()
+    assert {s[1] for s in watch.samples} == {"two"}
+
+

@@ -1882,12 +1882,12 @@ RUN_MINUTES = 45.0
 #: The time (min) each fast test of tests/e2e may take, by its unit (a camera script, else the test's name). Each is
 #: the most of camera runs 062 to 065 (2026-12-22 to 2026-12-24), rounded up. A new test declares its time here, and
 #: the sum stays within RUN_MINUTES (tests/component/test_e2e_time.py); a test that does not fit is marked ``slow``.
+#: A plain run leaves out the tests marked ``slow`` and ``person``, so they declare none.
 MINUTES = {
     "photo": 0.5,  # with the opening of the session
     "setting_back": 0.1,
     "unsaved": 0.1,
     "release-1": 7.5,
-    "taps": 0.5,  # not measured apart: the owner's time is not counted
     "release-2": 6.0,
     "release-3": 3.5,
     "regression-shipped": 5.5,
@@ -1902,8 +1902,7 @@ MINUTES = {
     "photo_steps_pause": 0.0,  # reads the file that photo_steps saved
     "normal_movie": 1.0,
     "crash_restore": 2.0,
-    "screen": 2.0,
-    "usb_update": 0.5,  # not measured apart: the write is in the USB screen time, which is not counted
+    "screen": 3.5,  # computed from its waits (3.1 with the 2.0 measured before the presses), not measured
 }
 
 
@@ -1961,9 +1960,10 @@ BUDGETS = {
         live_view_min=5,
     ),
     "screen": Budget(
-        "proves the screen dims over USB in MTP and after a webcam session (LCD1-LCD3)",
+        "proves the screen goes dark and lights over USB with no session, tethered and in a webcam session",
+        shutter=2,  # the computer's photo in the webcam session, the photographer's while tethering
         replugs=1,  # the cable-in restart to MTP
-        live_view_min=3,
+        live_view_min=5,
     ),
     "taps": Budget(
         "proves the touches on the mode screen load and leave the Mysets (TCH, LIST)",
@@ -1971,9 +1971,9 @@ BUDGETS = {
         live_view_min=30,  # the owner's time: the session's clock runs on while the cable is out
     ),
     "usb_update": Budget(
-        "proves the firmware update over USB in MTP with the same image (MTP1-MTP3)",
+        "proves the firmware update over USB in MTP (MTP1-MTP3) on a lit screen (SCRUP, SCR5)",
         flashes=1,
         replugs=1,  # the update's restart
-        live_view_min=1,
+        live_view_min=3,  # run alone: the session's opening and end, around the USB screen's own time
     ),
 }

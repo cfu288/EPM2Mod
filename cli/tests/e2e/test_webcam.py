@@ -35,8 +35,13 @@ from epm2mod import (
     cammovie,
     camprim,
     camrecipes,
+    camrun,
+    camscreen,
+    camshell,
+    camtether,
     camwebcam,
     errors,
+    hashing,
     testplan,
 )
 
@@ -660,77 +665,315 @@ def test_crash_restore(env: Env, measure: Measure, start: str) -> None:
 
 
 #: The Backlit LCD time the screen check sets (s; setting 161), and how long it reads the timer after each event.
-SCREEN_BACKLIT, SCREEN_WATCH, SCREEN_SESSION = 8, 13.0, 60
+SCREEN_BACKLIT, SCREEN_WATCH = 8, 13.0
+#: The webcam session of the screen check: its longest length (s), the seconds it may still light the screen by itself
+#: after its start, and the seconds with no key after them.
+SCREEN_SESSION, SCREEN_START, SCREEN_QUIET = 150, 10.0, 10.0
+#: The longest wait for the screen to go dark: the Backlit LCD time and ``camscreen.SLACK``, and a margin that the
+#: judge then fails (s).
+SCREEN_DARK = 15.0
+
+
+class ScreenWatch:
+    """The backlight's state every ``EVERY`` s and the Debug Log's records, by phase, on whatever link is open.
+
+    It only peeks, from its own thread; the link's lock makes each peek one whole exchange. The log's rings hold 512
+    records and live view fills them in under a minute, so they are read every ``LOG_EVERY`` s.
+    """
+
+    EVERY, LOG_EVERY = 0.25, 3.0
+
+    def __init__(self, words: Any) -> None:
+        """No link and no phase yet; ``words`` decodes the Debug Log."""
+        self.words = words
+        self.samples: list[tuple[float, str, int, int]] = []
+        self.records: dict[str, list[dict[str, Any]]] = {}
+        self.presses: list[tuple[str, float | None, float | None]] = []
+        self.phase, self.lost, self.error = "", 0, ""
+        self.link: Any = None
+        self.seen: list[int] | None = None
+        self.lock = threading.RLock()
+        self.began = self.logged = time.monotonic()
+        self.stopped = threading.Event()
+        self.thread = threading.Thread(target=self._loop, daemon=True)
+        self.thread.start()
+
+    def _loop(self) -> None:
+        """Sample until ``stop``; a link that ends drops out until ``use`` gives the next one."""
+        while not self.stopped.wait(self.EVERY):
+            with self.lock:
+                if self.link is None:
+                    continue
+                try:
+                    held, lit = camscreen.read_light(self.link)
+                    now = time.monotonic()
+                    self.samples.append(
+                        (round(now - self.began, 2), self.phase, held, lit)
+                    )
+                    if now - self.logged >= self.LOG_EVERY:
+                        self._log()
+                except (
+                    Exception
+                ) as error:  # the session closed its link: the next phase brings one
+                    self.link, self.error = None, f"{type(error).__name__}: {error}"
+
+    def _log(self) -> None:
+        """Add the records written since the last read to this phase."""
+        rings = camrun.Rings(self.link, self.words)
+        if self.seen is not None:
+            rings.seen = self.seen
+        self.records.setdefault(self.phase, []).extend(rings.poll())
+        self.seen, self.logged = rings.seen, time.monotonic()
+        self.lost += rings.lost
+
+    def use(self, link: Any, phase: str = "") -> Any:
+        """Read ``link`` from now on (None: none), in ``phase`` when it is given; return it."""
+        with self.lock:
+            if self.link is not None:
+                with contextlib.suppress(Exception):
+                    self._log()
+            self.link, self.phase = link, phase or self.phase
+        return link
+
+    def until(self, lit: int, timeout: float) -> float | None:
+        """Wait until the backlight reads ``lit`` (dark: held off too); the seconds it took, None after ``timeout``."""
+        start = time.monotonic()
+        while time.monotonic() - start < timeout:
+            with self.lock:
+                now = self.samples[-1] if self.samples else (0.0, "", 0, 0)
+            if now[0] >= start - self.began and now[3] == lit and now[2] == 1 - lit:
+                return round(time.monotonic() - start, 1)
+            time.sleep(self.EVERY / 2)
+        return None
+
+    def press(self, link: Any, name: str, lit: Any = lambda: None) -> None:
+        """Press the shutter button halfway over the cable, and time the light and the dark after it; ``lit`` runs
+        between the two."""
+        start = time.monotonic()
+        with (
+            camshell.deferred_signals()
+        ):  # a press without its release leaves the button held
+            camprim.ui_key(link, camprim.Key.SHUTTER_HALF, 0)
+            time.sleep(0.25)
+            camprim.ui_key(link, camprim.Key.SHUTTER_HALF, 1)
+        on = self.until(1, 5.0)
+        lit()
+        off = None if on is None else self.until(0, SCREEN_DARK)
+        if off is not None:
+            off = round(time.monotonic() - start, 1)
+        self.presses.append((name, on, off))
+
+    def stop(self) -> None:
+        """End the thread."""
+        self.use(None)
+        self.stopped.set()
+        self.thread.join()
+
+
+def _webcam_screen(env: Env, watch: ScreenWatch, lines: list[str]) -> bool:
+    """A webcam session with a quiet start, two half presses and the computer's photo, each after the screen is dark.
+
+    Returns:
+        True when the photo was taken and the picture came back after it.
+    """
+    from epm2mod import macptp
+
+    report, stop, session = camwebcam.Report(), threading.Event(), camwebcam.Session()
+    links: list[Any] = []
+
+    def open_link() -> Any:
+        """The session's own link, which the watch reads too."""
+        links.append(watch.use(macptp.open_mtp(env.allow), "webcam start"))  # type: ignore[attr-defined]
+        return links[-1]
+
+    def steps() -> None:
+        """What the photographer does during the session; its end stops the session."""
+        try:
+            end = time.monotonic() + START_WAIT
+            while session.quiet() and time.monotonic() < end and not stop.is_set():
+                time.sleep(0.2)
+            stop.wait(SCREEN_START)
+            watch.use(watch.link, "webcam")
+            stop.wait(SCREEN_QUIET)
+            for n in (1, 2):
+                watch.press(links[-1], f"webcam {n}")
+            watch.use(watch.link, "photo")
+            session.photo()
+            end = time.monotonic() + 40
+            while session.quiet() and time.monotonic() < end:
+                time.sleep(0.2)
+            watch.until(0, SCREEN_DARK)
+        except Exception as error:  # the judge fails on what is missing
+            lines.append(f"webcam steps: {type(error).__name__}: {error}")
+        finally:
+            stop.set()
+
+    driver = threading.Thread(target=steps, daemon=True)
+    driver.start()
+    try:
+        camwebcam.run(
+            lambda: cammovie.open_recorder(
+                open_link, _say(lines), {}, journal=macptp.JOURNAL
+            ),
+            camwebcam.Decoder(1920),
+            camwebcam.Latest(),
+            report,
+            stop,
+            seconds=SCREEN_SESSION,
+            say=_say(lines),
+            session=session,
+        )
+    finally:
+        stop.set()
+        driver.join(60)
+    return any(taken and back is not None for _, back, taken in report.photos)
+
+
+def _tether_screen(env: Env, watch: ScreenWatch, folder: Path, say: Any) -> int:
+    """Tethered shooting from a dark screen, as ``camera tether`` runs it: it goes dark, a half press, one photo with
+    the shutter button. Returns the photos that landed in ``folder``."""
+    from epm2mod import macptp
+
+    links: list[Any] = []
+
+    def open_link() -> Any:
+        """The run's own link, which the watch reads too."""
+        links.append(watch.use(macptp.open_mtp(env.allow), "tether"))  # type: ignore[attr-defined]
+        return links[-1]
+
+    tether = camtether.Tether(open_link, folder, say=say)
+
+    def shoot() -> None:
+        """The run; its error is in ``tether.error``."""
+        with contextlib.suppress(Exception):
+            tether.run(count=1)
+
+    runner = threading.Thread(target=shoot, daemon=True)
+    runner.start()
+    try:
+        end = time.monotonic() + 60
+        while tether.status == camtether.WAITING and time.monotonic() < end:
+            time.sleep(0.2)
+        if tether.status == camtether.CONNECTED:
+            watch.until(0, SCREEN_DARK)
+            watch.press(links[-1], "tether")
+            camrecipes.take_photo(camrecipes.Cam(links[-1]))
+            runner.join(60)
+    finally:
+        tether.stop()
+        runner.join(60)
+    say(f"tether: {tether.status}, error {tether.error}")
+    return len(tether.report.completed)
+
+
+def screen_verdicts(saved: dict[str, Any]) -> list[tuple[str, bool, str]]:
+    """LCD1-LCD3, SCR1-SCR4 and SCR6-SCR8 from the saved record of ``test_screen``."""
+    records = {
+        name: saved["records"].get(name, [])
+        for name in (
+            "plug",
+            "webcam start",
+            "webcam",
+            "photo",
+            "after",
+            "tether",
+            "idle",
+        )
+    }
+    plug = camscreen.since_start(records["plug"])
+    session = records["webcam start"] + records["webcam"] + records["photo"]
+    after = records["after"]
+    return [
+        *camscreen.screen_checks(
+            SCREEN_BACKLIT, saved["idle"], plug, session, saved["after"], after
+        ),
+        *camscreen.session_checks(
+            SCREEN_BACKLIT,
+            {
+                "plug": plug,
+                "webcam": session + after,
+                "tether": records["tether"],
+                "idle": records["idle"],
+            },
+            saved["photo"],
+        ),
+        camscreen.light_checks(SCREEN_BACKLIT, saved["samples"], saved["presses"]),
+    ]
 
 
 @WEBCAM
 def test_screen(env: Env, measure: Measure) -> None:
-    """Plugged in over MTP, my screen dims after my Backlit LCD time; a webcam session keeps the timer off, and
-    after it the screen dims again (LCD1-LCD3)."""
-    from epm2mod import camrun, camscreen, macptp, paths, scriptlab
+    """Plugged in over MTP, my screen goes dark after my Backlit LCD time and lights at a button press, also while I
+    tether; a webcam session keeps it dark, and a press lights it for that time (LCD1-LCD3, SCR1-SCR4, SCR6-SCR8).
+    """
+    from epm2mod import macptp, paths, scriptlab
     from epm2mod.eventlog import load_dictionary
 
     env.need("cam")
     repo = paths.RepoPaths(ROOT)
-    words = load_dictionary(scriptlab.build_events(repo, repo.build(env.build)))
+    watch = ScreenWatch(
+        load_dictionary(scriptlab.build_events(repo, repo.build(env.build)))
+    )
     lines: list[str] = []
+    folder = REPORTS / time.strftime(
+        "screen-%Y%m%d-%H%M%S"
+    )  # new: an old file of the same name is not saved again
+    card = set(_card(env.link))  # type: ignore[attr-defined]
     values = {camscreen.BACKLIT_LCD: SCREEN_BACKLIT, camrecipes.DEBUG_LOG: 1}
     with camrecipes.settings_for(env.cam, values):  # type: ignore[arg-type]
         with env.released():  # type: ignore[attr-defined]
-            # LCD1: a cable-in restart puts the camera in MTP; then our session ends, as no app holds it
-            cam = camrecipes.Cam(macptp.open_mtp(env.allow), say=lines.append)  # type: ignore[attr-defined]
-            camrecipes.open_session(cam)
-            link = camrecipes.restart_camera(cam, "mtp", env.opener)  # type: ignore[attr-defined]
-            assert link is not None
-            camprim.live(link, camlink.END_SESSION)
-            rings = camrun.Rings(link, words)
-            rings.seen = [0, 0]  # every record the rings still hold
-            idle = camscreen.watch(link, SCREEN_WATCH, time.sleep, time.monotonic)
-            idle_records = rings.poll()
-            link.close()
-            # LCD2 and LCD3: a webcam session, then the timer from its end (live 0x200)
-            report, latest, stop = (
-                camwebcam.Report(),
-                camwebcam.Latest(),
-                threading.Event(),
-            )
-            camwebcam.run(
-                lambda: cammovie.open_recorder(
-                    lambda: macptp.open_mtp(env.allow), _say(lines), {}, journal=macptp.JOURNAL  # type: ignore[attr-defined]
-                ),
-                camwebcam.Decoder(1920),
-                latest,
-                report,
-                stop,
-                seconds=SCREEN_SESSION,
-                say=_say(lines),
-            )
-            link = macptp.open_mtp(env.allow)  # type: ignore[attr-defined]
-            after = camscreen.watch(link, SCREEN_WATCH, time.sleep, time.monotonic)
-            rings = camrun.Rings(link, words)
-            rings.seen = [0, 0]
-            records = rings.poll()
-            link.close()
+            try:
+                # LCD1: a cable-in restart puts the camera in MTP; then our session ends, as no app holds it
+                cam = camrecipes.Cam(macptp.open_mtp(env.allow), say=lines.append)  # type: ignore[attr-defined]
+                camrecipes.open_session(cam)
+                link = camrecipes.restart_camera(cam, "mtp", env.opener)  # type: ignore[attr-defined]
+                assert link is not None
+                camprim.live(link, camlink.END_SESSION)
+                watch.seen = [0, 0]  # every record the rings still hold
+                watch.use(link, "plug")
+                idle = camscreen.watch(link, SCREEN_WATCH, time.sleep, time.monotonic)
+                watch.use(None)
+                link.close()
+                # LCD2 and LCD3: a webcam session, then the timer from its end (live 0x200)
+                photo = _webcam_screen(env, watch, lines)
+                link = watch.use(macptp.open_mtp(env.allow), "after")  # type: ignore[attr-defined]
+                after = camscreen.watch(link, SCREEN_WATCH, time.sleep, time.monotonic)
+                watch.use(None)
+                link.close()
+                landed = _tether_screen(env, watch, folder, _say(lines))
+                # no session of ours but for the press itself: over MTP the shell answers only inside one (live 3)
+                link = watch.use(macptp.open_mtp(env.allow), "idle")  # type: ignore[attr-defined]
+                watch.until(0, SCREEN_DARK)
+                camrecipes.open_session(camrecipes.Cam(link, say=lines.append))
+                watch.press(
+                    link,
+                    "no session",
+                    lambda: camprim.live(link, camlink.END_SESSION),
+                )
+                watch.use(None)
+                link.close()
+            finally:
+                watch.stop()
     saved = _save(
         "screen",
         {
             "idle": idle,
-            "idle_records": idle_records,
             "after": after,
-            "records": records,
+            "records": watch.records,
+            "lost": watch.lost,
+            "samples": watch.samples,
+            "presses": watch.presses,
+            "photo": photo,
+            "landed": landed,
             "lines": lines,
         },
     )
-    checks = camscreen.screen_checks(
-        SCREEN_BACKLIT,
-        saved["idle"],
-        saved["idle_records"],
-        saved["records"],
-        saved["after"],
-        saved["records"],
-    )
+    checks = screen_verdicts(saved)
     got = plan_lines("screen", checks)
-    measure("LCD1-LCD3", got, {cid: True for cid in got})
+    measure("LCD and SCR", got, {cid: True for cid in got})
+    measure("Debug Log records lost", saved["lost"], 0)
+    measure("photos landed while tethering", saved["landed"], 1)
+    measure("the test's photos left on the card", clear_new_files(env.link, card, folder / "card"), [])  # type: ignore[attr-defined]
 
 
 def run_shown(
@@ -786,11 +1029,13 @@ def flash_args(name: str, label: str, image: str) -> list[str]:
 
 
 @WEBCAM
-def test_usb_update(env: Env, measure: Measure) -> None:
-    """I update the camera's firmware over the cable in MTP with `epm2mod camera flash`, and it then runs the same
-    build (MTP1-MTP3). It writes the image the camera runs again, so the build stays the same.
+@pytest.mark.person
+def test_usb_update(env: Env, measure: Measure, pytestconfig: pytest.Config) -> None:
+    """I update the camera's firmware over the cable in MTP with `epm2mod camera flash`, and it then runs the build
+    I wrote (MTP1-MTP3), with the update on a lit screen (SCRUP, SCR5). With ``--install`` the camera runs another
+    build before it; else it writes the image the camera runs again.
     """
-    from epm2mod import camrun, macptp, paths, scriptlab
+    from epm2mod import macptp, paths, scriptlab
     from epm2mod.eventlog import load_dictionary
 
     env.need("cam")
@@ -803,12 +1048,15 @@ def test_usb_update(env: Env, measure: Measure) -> None:
     if has.returncode != 0:
         pytest.skip("this checkout has no `epm2mod camera flash` (PR #173)")
     repo = paths.RepoPaths(ROOT)
-    build = repo.build(env.build)
+    build = repo.build(pytestconfig.getoption("build") or env.build)
     words = load_dictionary(scriptlab.build_events(repo, build))
     # On a computer without the MN103 toolchain (the owner's Mac) the image comes made and checked from the desktop
     # runner (`build make` and the start-up checks run there): EPM2_E2E_IMAGE names its file.
     image = os.environ.get("EPM2_E2E_IMAGE", "")
-    cli = ["uv", "run", "epm2mod", *flash_args(env.build, str(build.label), image)]
+    if wanted := pytestconfig.getoption("sha256"):  # the record names this file
+        file = Path(image) if image else ROOT / f"build/{build.name}-no-stabilizer.BIN"
+        measure("image sha256", hashing.sha256_bytes(file.read_bytes()), wanted)
+    cli = ["uv", "run", "epm2mod", *flash_args(build.name, str(build.label), image)]
     with camrecipes.settings_for(env.cam, {camrecipes.DEBUG_LOG: 1}):  # type: ignore[arg-type]
         with env.released():  # type: ignore[attr-defined]
             screen = to_usb_screen(env, print)
@@ -820,7 +1068,7 @@ def test_usb_update(env: Env, measure: Measure) -> None:
             label = cammovie.firmware_label(lambda a, n: camprim.peek(link, a, n))
             rings = camrun.Rings(link, words)
             rings.seen = [0, 0]
-            events = [r.get("event") for r in rings.poll()]
+            records = rings.poll()
             link.close()
     saved = _save(
         "usb-update",
@@ -831,7 +1079,9 @@ def test_usb_update(env: Env, measure: Measure) -> None:
             "image": image,
             "screen": screen,
             "label": label,
-            "events": events,
+            "from": env.build,
+            "events": [r.get("event") for r in records],
+            "records": records,
         },
     )
     said = saved["stdout"] + saved["stderr"]
@@ -853,6 +1103,7 @@ def test_usb_update(env: Env, measure: Measure) -> None:
             and "usb_fw_refused" not in saved["events"],
             f"usb_fw records: {sorted({e for e in saved['events'] if str(e).startswith('usb_fw')})}",
         ),
+        *camscreen.update_checks(saved["records"]),
     ]
     got = plan_lines("usb-update", checks)
-    measure("MTP1-MTP3", got, {cid: True for cid in got})
+    measure("MTP1-MTP3, SCRUP and SCR5", got, {cid: True for cid in got})

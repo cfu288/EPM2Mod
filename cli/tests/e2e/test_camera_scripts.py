@@ -41,6 +41,7 @@ def test_flow(env: Env, measure: Measure) -> None:
     checks.flow(env, measure)
 
 
+@pytest.mark.person
 @pytest.mark.xdist_group("emulator")
 def test_taps(env: Env, measure: Measure) -> None:
     """After run 1, the owner taps the mode screen with the cable out, the camera comes back at its USB screen, and

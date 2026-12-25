@@ -27,6 +27,9 @@ fs.mkdirSync(outDir, { recursive: true });
 const empty = fs.mkdtempSync(path.join(outDir, 'card-'));
 const EV_SCREEN = 3861, MODE = 0x605A5C70, LEVEL = 0x605A5C74, PC_STATE = 0x605EFE80;
 const LIVE_ON = 0xBF0EB7F4, WRITES_OFF = 0xBF0EB7FC, GUI_COPY = 0xBE4FD096, BACKLIGHT = 0x7E99DBA9, TCB_ENTRY = 0x60758B74;
+// the backlight's state in the table of the power control task PER_PCONT (camscreen.POWER_TABLE), read as memory
+// holds it: byte 1 of row 0 (PWM channel 2) and of row 6 (port 181)
+const PWM_ON = 0xA0417339, PORT_ON = 0xA04173E1;
 const FLASH = 0xBE4FD040 + 125, WAKE = 0xBE4FD040 + 126, HOLD = 0xBE4FD040 + 127;
 
 function boot() {
@@ -72,6 +75,14 @@ function boot() {
     }
     return null;
   };
+  // the emulator answers this message itself (S-PWM); here the firmware's own task takes it, as on the camera
+  e.hook(0x7E466435, 'power message', () => {});
+  lab.light = () => `${e.r8(PWM_ON)}${e.r8(PORT_ON)}`;
+  lab.pwm = [];                               // each start (1) and stop (0) of PWM channel 2, the backlight's
+  e.hook(0x7E46690E, 'pwm-start', () => { if ((R[D0] & 0xff) === 2) lab.pwm.push(1); });
+  e.hook(0x7E46693B, 'pwm-stop', () => { if ((R[D0] & 0xff) === 2) lab.pwm.push(0); });
+  lab.words = [];                             // each event word that reaches the app's event entry, and its caller
+  e.hook(0x7E880F0C, 'app-event', () => lab.words.push(`${(R[D0] >>> 0).toString(16)}<${(R[MDR] >>> 0).toString(16)}`));
   lab.level = () => e.r32(LEVEL);
   lab.mode = () => e.r32(MODE);
   // run until the level reads `want` or `limit` ms pass; return the lab time it took, or null
@@ -122,6 +133,22 @@ const off1 = call(mtp, 0, mtp.t0), act1 = act(mtp, 1, mtp.t0);
 ok('O1', mtp.pc_state === 2 && mtp.dim_ms !== null && off1 && act1, `timer ran out after ${mtp.dim_ms} ms: backlight off at ${off1?.ms} ms, usb_screen action 1`);
 const on2 = call(mtp, 1, mtp.key_ms - 200), act2 = act(mtp, 2, mtp.key_ms - 200);
 ok('O2', on2 && act2 && on2.ms - mtp.key_ms < 1200, `a key: backlight on ${on2 ? on2.ms - mtp.key_ms : null} ms after it, usb_screen action 2`);
+
+// The camera test presses over the cable (`ui key skey`): the same event word from the same caller as a hand press, and
+// the same screen; and the backlight's state follows the light both ways.
+const cable = flow('cable-key', 8, 4, (s, r) => {
+  s.until(1, 20000); s.run(1500);
+  const press = (how) => { s.words.length = 0; s.pwm.length = 0; const t0 = ms(s); how(); s.run(1500); const lit = s.light(); s.until(1, 20000); s.run(1500); return { t0, lit, dark: s.light(), words: s.words.join(), pwm: s.pwm.join(), acts: s.lcd.filter((x) => x.ms >= t0).map((x) => x.action).join() }; };
+  r.hand = press(() => s.key('UP'));
+  r.cable = press(() => { s.sh('ui key skey 5 0'); s.sh('ui key skey 5 1'); });
+  r.half = press(() => { s.sh('ui key skey 256 0'); s.sh('ui key skey 256 1'); });
+});
+const same = (a, b) => a.acts === '2,1' && a.acts === b.acts && a.pwm === b.pwm;
+ok('KC1', cable.hand.words !== '' && cable.hand.words === cable.cable.words && same(cable.hand, cable.cable),
+  `a key over the cable is a hand press: events ${cable.cable.words}, records ${cable.cable.acts}`);
+ok('KC2', same(cable.hand, cable.half), `the shutter button halfway over the cable: events ${cable.half.words}, records ${cable.half.acts}`);
+ok('B1', [cable.hand, cable.cable, cable.half].every((x) => x.lit === '11' && x.dark === '00' && x.pwm === '1,0'),
+  `the backlight's state reads 11 while the PWM channel runs and 00 after it stops: ${[cable.hand, cable.cable, cable.half].map((x) => `${x.lit}/${x.dark}`).join(' ')}`);
 
 const live = flow('session', 8, 4, (s, r) => {
   s.run(1000);
@@ -323,7 +350,7 @@ ok('N1', sto.pc_state === 1 && ours(sto) === 0 && sto.events.length === 0, `Stor
 const hold = flow('mtp-hold', 255, 4, (s) => { s.run(20000); });
 ok('N2', ours(hold) === 0 && hold.events.length === 0, `Hold: ${ours(hold)} backlight calls from our code in 20 s (${hold.calls.length} in all)`);
 
-const flows = [mtp, live, late, leave, other, refused, fl, wk, wks, tether, teDark, swap, wkey, busy, sto, hold];
+const flows = [mtp, cable, live, late, leave, other, refused, fl, wk, wks, tether, teDark, swap, wkey, busy, sto, hold];
 ok('F1', flows.every((f) => f.stop === null), 'no lab stop (fault, freeze or limit) in any flow');
 
 fs.writeFileSync(path.join(outDir, 'lab.json'), JSON.stringify({ checks, flows }, null, 1));
