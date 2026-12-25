@@ -43,11 +43,6 @@ def in_pasm(p: Profile) -> bool:
     return p.dial in PASM
 
 
-def not_in_pasm(p: Profile) -> bool:
-    """The start settings in the other modes."""
-    return p.dial not in PASM
-
-
 def with_card(p: Profile) -> bool:
     """The start settings with a card."""
     return p.card

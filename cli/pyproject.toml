@@ -99,7 +99,6 @@ markers = [
     "integration: subsystems together: the firmware image in the emulator, the app server with the fake camera (tests/integration)",
     "e2e: the shipped CLI and app against the real camera (tests/regression)",
     "starts(kind): the start settings of an emulator case that --starts names: one, few or all (tests/regression)",
-    "case(feature, sentence): this test is a regression case of a feature, on the computer only (tests/regression/README.md)",
-    "slow: a run of minutes or hours (the soak runs)",
-    "person: a camera test that asks a person something or waits for hands on the camera",
+    "case(feature, sentence): this test is a regression case of a feature, on the computer only (docs/dev/testing.md)",
+    "slow: a longer version of a check, which CI leaves out (-m \"not slow\")",
 ]

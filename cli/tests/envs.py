@@ -592,14 +592,6 @@ def root_files(link: Any) -> list[str]:
     )
 
 
-def settings_table(answer: str) -> dict[int, str]:
-    """{info id: values} of an ``app tool getmodeinfo`` answer (``@D<id>,<current>,<stored>,...``)."""
-    return {
-        int(m[1]): m[2]
-        for m in re.finditer(r"^@D(\d+),(-?\d+(?:,-?\d+)*)\s*$", answer, re.M)
-    }
-
-
 def card_file(link: Any, file: str) -> bytes:
     """The bytes of a file of the card's root, read by the camera's shell, as camera run 060 (2026-12-22) read
     EPM2LOG.BIN: the MTP list never holds a root file (``root_files``). ``file ls -l`` gives the file's first cluster
