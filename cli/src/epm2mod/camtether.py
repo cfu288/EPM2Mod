@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-from . import camprim, camrecipes
+from . import camjournal, camprim, camrecipes
 from .camlink import BUILD, NOT_SUPPORTED, OK, StartError, Transport
 from .errors import UnavailableError
 
@@ -279,11 +279,14 @@ class Tether:
         wait: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         stream: Stream | None = None,
+        journal: Path | None = None,
     ) -> None:
         """Tether into ``folder``; ``settings`` (info id to value) are set over the cable for the run and written
         back at its end (``camrecipes.settings_for``). With ``stream``, the run rides along with a webcam stream:
         it uses the stream's link (``open_link`` is not used), takes photos through it, keeps quiet while it says so,
-        and neither starts shooting, sets settings nor closes the link."""
+        and neither starts shooting, sets settings nor closes the link. ``journal`` is the restore file
+        (``camjournal``): a killed session's settings go back at the start, and this run's wait there.
+        """
         self.stream = stream
         if stream is not None:
             open_link = self._stream_link
@@ -291,6 +294,7 @@ class Tether:
         self.open_link, self.folder, self.only = open_link, folder, only
         self.settings = dict(settings or {})
         self.say, self.wait, self.clock = say, wait, clock
+        self.journal = journal if stream is None else None  # a stream restores its own
         self.report = Report(started=clock())
         self.status = WAITING
         self.error: str | None = None
@@ -387,9 +391,14 @@ class Tether:
         quiet = self.stream.quiet if self.stream is not None else (lambda: False)
         watcher = Watcher(cam, self.report, self.only, quiet)
         restored: list[camrecipes.Restore] = []
+        serial, waiting = "", dict[str, camjournal.Pair]()
         try:
             if self.stream is None:
                 _start(cam)
+                serial = camprim.camera_serial(cam.link)
+                left = camjournal.restore(cam, self.journal, serial, self.say)
+                waiting = self._owner_values(cam) | left
+                camjournal.keep(self.journal, serial, waiting)
             with camrecipes.settings_for(cam, self.settings) as restored:
                 self.report.settings = {str(k): v for k, v in self.settings.items()}
                 if self.settings.get(camrecipes.RAW_WITH_JPEG) == 1:
@@ -405,9 +414,37 @@ class Tether:
         finally:
             # settings_for fills the list when its block ends, the error case too
             self.report.settings_restored = [asdict(r) | {"ok": r.ok} for r in restored]
+            if waiting:  # what did not go back waits for the next start
+                back = {r.info: r.saved for r in restored if r.ok}
+                camjournal.keep(
+                    self.journal,
+                    serial,
+                    {
+                        name: value
+                        for name, value in waiting.items()
+                        if back.get(camjournal.SETTINGS[name]) != value
+                    },
+                )
             if self.stream is None:  # a stream's link is the stream's to close
                 with contextlib.suppress(UnavailableError, OSError):
                     cam.link.close()
+
+    def _owner_values(self, cam: camrecipes.Cam) -> dict[str, camjournal.Pair]:
+        """The camera's values that the run's ``settings`` replace, by their name in the restore file.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        found = {}
+        for name, info in camjournal.SETTINGS.items():
+            if info in self.settings:
+                value = (
+                    camprim.get_setting(cam.link, info, stored=True),
+                    camprim.get_setting(cam.link, info, stored=False),
+                )
+                if value != (self.settings[info],) * 2:
+                    found[name] = value
+        return found
 
     def _stream_link(self) -> Transport:
         """The stream's link.
@@ -605,6 +642,7 @@ def run(
     say: Callable[[str], None] = print,
     wait: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
+    journal: Path | None = None,
 ) -> Report:
     """Tether from the command line: ``shoot`` computer shots, or until ``count`` photos, or Ctrl-C (``Tether``).
 
@@ -618,6 +656,7 @@ def run(
         say: Gets one line per file and per event.
         wait: Sleeps.
         clock: Seconds.
+        journal: The restore file (``camjournal``).
 
     Returns:
         The ``Report``.
@@ -634,7 +673,9 @@ def run(
     Camera:
         As ``Tether.run``.
     """
-    tether = Tether(open_link, folder, only, settings, say, wait, clock)
+    tether = Tether(
+        open_link, folder, only, settings, say, wait, clock, journal=journal
+    )
     tether.shots_asked = shoot
     return tether.run(count)
 

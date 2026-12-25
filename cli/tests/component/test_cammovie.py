@@ -21,14 +21,11 @@ from epm2mod import camwebcam as W
 from fake_encoder import Clock, FakeLink, FakeRam
 from support import ROOT
 
-#: The fake camera's own values of the settings a session changes, as the journal holds them.
+#: The fake camera's values that a session changes (its button and movie quality are right already), as the journal has them.
 OWNER = {
     "debug log": [0, 0],
     "brightness": [0, 0],
     "rec view": [5, 5],
-    "movie button": [44, 44],
-    "movie format": [3, 3],
-    "movie size": [6, 6],
 }
 GOLDEN = Path(__file__).parents[1] / "golden" / "webcam-transcripts.json"
 
@@ -413,6 +410,17 @@ class OwnerSettings(unittest.TestCase):
             self.assertEqual(list(json.loads(self.journal.read_text())), [link.serial])
             rec.finish()
             self.assertEqual(link.settings, before)
+
+    def test_what_a_killed_tethering_run_left_goes_back(self) -> None:
+        """The restore file is one for both: a webcam start writes back the image quality that tethering changed."""
+        link, _, _ = camera()
+        link.settings.update({10: 1, 22: 1})
+        self.journal.write_text(json.dumps({link.serial: {"image quality": [5, 5], "raw with jpeg": [0, 0]}}))
+        rec, _ = self.session(link)
+        rec.start()
+        self.assertEqual((link.settings[10], link.settings[22]), (5, 0))
+        rec.finish()
+        self.assertFalse(self.journal.exists())
 
     def test_a_broken_journal_does_not_stop_a_start(self) -> None:
         """Not JSON, not an object, or values of the wrong shape: the start goes on, and writes no such value."""

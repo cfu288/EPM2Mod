@@ -68,7 +68,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import camdevice, cammovie, camwebcam
+from . import camdevice, cammovie, camwebcam, macptp
 from . import camtether
 from . import cards as card_list
 from .builds import BuildDescription
@@ -426,7 +426,11 @@ class App:
                     "The webcam is using the camera. Close the video app or select Stop in the menu bar, then try again."
                 )
             self.tether = camtether.Tether(
-                self.open_camera, folder, only, say=lambda _: None
+                self.open_camera,
+                folder,
+                only,
+                say=lambda _: None,
+                journal=macptp.JOURNAL,
             )
             tether = self.tether
         threading.Thread(target=self._tether_run, args=(tether,), daemon=True).start()

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 import tempfile
@@ -307,6 +308,59 @@ class Settings(Base):
         report = tether(self.camera, self.dir, self.clock, count=1, settings={camrecipes.DEBUG_LOG: 1})
         check = [(p, d) for n, p, d in camtether.verdict(report, count=1) if n == "settings restored"]
         self.assertEqual(check, [(False, "447: saved (0, 0), read back (1, 1)")])
+
+
+class Killed(Base):
+    """A killed run leaves RAW+JPEG and Debug Log On on the camera: the next start gives the owner's values back."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.camera.settings.update({10: [5, 5], 22: [0, 0], 447: [0, 0]})
+        self.owner = {k: list(v) for k, v in self.camera.settings.items()}
+        self.journal = self.dir.with_suffix(".json")
+        self.addCleanup(self.journal.unlink, missing_ok=True)
+        left: list[tuple[str, dict[int, list[int]]]] = []
+
+        def kill() -> None:
+            left.append((self.journal.read_text(), {k: list(v) for k, v in self.camera.settings.items()}))
+
+        self.clock.at += [(2.0, kill), (3.0, self.camera.shoot)]
+        tether(self.camera, self.dir, self.clock, count=1, journal=self.journal,
+               settings=camtether.command_settings(raw_jpeg=True, debug_log=True))
+        self.assertEqual((self.camera.settings, self.journal.exists()), (self.owner, False))  # a normal end
+        text, self.camera.settings = left[0]  # the file and the camera as the kill leaves them
+        self.journal.write_text(text)
+        self.assertEqual(self.camera.settings[10], [1, 1])
+
+    def test_the_next_command_restores_with_no_settings_of_its_own(self) -> None:
+        self.camera.card["P1010200.JPG"] = b"shot after the kill"
+        with (
+            mock.patch("epm2mod.camconnect.open_link", lambda paths: ("mtp", self.camera.link())),
+            mock.patch("epm2mod.macptp.JOURNAL", self.journal),
+        ):
+            status = cli.main(["camera", "tether", str(self.dir), "--shoot", "1"])
+        self.assertEqual(status, 0)
+        self.assertEqual((self.camera.settings, self.journal.exists()), (self.owner, False))
+
+    def test_the_next_run_with_the_same_settings_gives_the_owner_s_back(self) -> None:
+        self.clock.at.append((self.clock.now + 2.0, self.camera.shoot))
+        report = tether(self.camera, self.dir, self.clock, count=1, journal=self.journal,
+                        settings=camrecipes.RAW_AND_JPEG)
+        self.assertEqual((self.camera.settings, self.journal.exists()), (self.owner, False))
+        self.assertTrue(all(r["ok"] for r in report.settings_restored))
+
+    def test_another_camera_gets_nothing(self) -> None:
+        self.camera.serial = "ABC000002"
+        before = {k: list(v) for k, v in self.camera.settings.items()}
+        self.clock.at.append((self.clock.now + 2.0, self.camera.shoot))
+        tether(self.camera, self.dir, self.clock, count=1, journal=self.journal)
+        self.assertEqual((self.camera.settings, self.journal.exists()), (before, True))
+
+    def test_a_value_that_does_not_go_back_waits(self) -> None:
+        self.camera.stuck.add(10)
+        self.clock.at.append((self.clock.now + 2.0, self.camera.shoot))
+        tether(self.camera, self.dir, self.clock, count=1, journal=self.journal)
+        self.assertEqual(json.loads(self.journal.read_text()), {"ABC000001": {"image quality": [5, 5]}})
 
 
 class Quality(Base):

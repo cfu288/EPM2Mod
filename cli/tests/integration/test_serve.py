@@ -377,6 +377,10 @@ class TetherTests(unittest.TestCase):
             PATHS, static=Path(self.folder.name), open_camera=self.camera.link, on_usb=lambda: False
         )
         self.server = Running(app)
+        self.journal = Path(self.folder.name) / "camera-restore.json"
+        journal = mock.patch.object(serve.macptp, "JOURNAL", self.journal)
+        journal.start()
+        self.addCleanup(journal.stop)
         available = mock.patch.object(serve, "TETHER_AVAILABLE", True)
         available.start()
         self.addCleanup(available.stop)
@@ -418,6 +422,16 @@ class TetherTests(unittest.TestCase):
         with mock.patch.object(serve.subprocess, "Popen") as popen:
             self.assertEqual(self.server.request("POST", "/api/tether/open")[0], 200)
         self.assertEqual(popen.call_args.args[0], ["open", str(target)])
+
+    def test_a_start_restores_what_a_killed_run_left(self) -> None:
+        """A killed `camera tether --raw-jpeg --debug-log` left its settings: the page's Start puts the owner's back."""
+        self.camera.settings.update({10: [1, 1], 22: [1, 1], 447: [1, 1]})
+        left = {"image quality": [5, 5], "raw with jpeg": [0, 0], "debug log": [0, 0]}
+        self.journal.write_text(json.dumps({self.camera.serial: left}))
+        self.server.request("POST", "/api/tether/start", {"folder": str(Path(self.folder.name) / "Capture")})
+        self.until("status", "connected")
+        self.assertEqual([self.camera.settings[i] for i in (10, 22, 447)], [[5, 5], [0, 0], [0, 0]])
+        self.assertFalse(self.journal.exists())
 
     def test_supported_while_a_run_goes(self) -> None:
         """K12: a run proves the build, with no camera on the bus."""

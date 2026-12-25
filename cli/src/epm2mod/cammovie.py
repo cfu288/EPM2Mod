@@ -10,7 +10,6 @@ the usb-live-view experiment notes (section 10 and the camera results of 2026-12
 
 from __future__ import annotations
 
-import json
 import re
 import struct
 from dataclasses import dataclass
@@ -18,7 +17,7 @@ from pathlib import Path
 from collections.abc import Callable, Sequence
 from typing import Literal
 
-from . import camprim, camrecipes
+from . import camjournal, camprim, camrecipes
 from .camlink import (
     END_SESSION,
     NOT_SUPPORTED,
@@ -39,7 +38,6 @@ from .camrecipes import (
 from .camrecipes import Temperature as Temperature  # the reading layer 3 logs
 from .camshell import deferred_signals
 from .errors import UnavailableError
-from .fileio import write_json
 
 Peek = Callable[[int, int], bytes]
 
@@ -398,9 +396,7 @@ class MovieRecorder:
         self.firmware = Firmware()
         #: The image sensor's (lock, warn, attention) thresholds, once read.
         self.thresholds: tuple[int, int, int] | None = None
-        #: Where the user's values wait while a session runs, by camera serial, so the next start with that camera
-        #: writes them back after a session that ended without its restore (a killed app, a pulled cable); None: no
-        #: file.
+        #: The restore file (``camjournal``); None: no file.
         self.journal: Path | None = None
         #: True once this session compared the heap peek with ``sc heapshow`` (``heap``).
         self.heap_checked = False
@@ -439,7 +435,7 @@ class MovieRecorder:
         )
         # first, so a start the camera refuses below still gives back what a killed session left
         self.serial = camprim.camera_serial(self.link)
-        self._restore_journal()
+        self.kept = camjournal.restore(self.cam, self.journal, self.serial, self._say)
         check_battery(self.cam)
         self._mode("after live 0x101")
         self._keep_user_values()
@@ -800,7 +796,7 @@ class MovieRecorder:
                     camprim.get_setting(self.link, info, stored=True),
                     camprim.get_setting(self.link, info, stored=False),
                 )
-        self._write_journal(self.kept)
+        camjournal.keep(self.journal, self.serial or "", self._changed())
 
     def _set_session_values(self) -> None:
         """Write each session value that the camera does not have yet, before the first press of the movie button.
@@ -824,8 +820,8 @@ class MovieRecorder:
         """
         if self.serial is None:
             return  # refused before the journal was read: what it holds waits for the next start
-        failed = self._write_back(self.kept, "end")
-        self._write_journal(failed)
+        failed = camjournal.write_back(self.cam, self._changed(), self._say, "end")
+        camjournal.keep(self.journal, self.serial, failed)
         if failed:
             raise camrecipes.SettingNotSet(
                 "the camera did not take your settings back",
@@ -833,76 +829,13 @@ class MovieRecorder:
                 "start the webcam again to write them back, or set them on the camera's menu",
             )
 
-    def _write_back(
-        self, values: dict[str, tuple[int, int]], why: str
-    ) -> dict[str, tuple[int, int]]:
-        """Write back the ``values`` that a session changed, one line each; return those that did not go back."""
-        failed = {}
-        for name, value in values.items():
-            info, ours = SESSION_SETTINGS[name]
-            if value == (ours, ours):
-                continue  # the session had nothing to change
-            if camrecipes.write_back(self.cam, info, value).ok:
-                self._say(f"{why}: {name} back to {value[0]}")
-            else:
-                failed[name] = value
-        return failed
-
-    def _journal(self) -> dict[str, dict[str, tuple[int, int]]]:
-        """The values that wait in ``journal``, by camera serial. The key "" holds those of an unknown camera: of a
-        file from before the serials (name to value), or of a camera that gives none."""
-        try:
-            raw = json.loads(self.journal.read_text()) if self.journal else {}
-        except (OSError, ValueError):
-            raw = {}
-        if not isinstance(raw, dict):
-            return {}
-        old = {k: [v, v] for k, v in raw.items() if isinstance(v, int)}
-        found = {}
-        for serial, values in ({"": old} | raw).items():
-            if isinstance(values, dict):
-                found[serial] = {
-                    name: (value[0], value[1])
-                    for name, value in values.items()
-                    if name in SESSION_SETTINGS
-                    and isinstance(value, list)
-                    and len(value) == 2
-                    and all(isinstance(v, int) for v in value)
-                }
-        return {serial: values for serial, values in found.items() if values}
-
-    def _write_journal(self, values: dict[str, tuple[int, int]]) -> None:
-        """Make ``values`` this camera's entry in ``journal`` (none: no entry). The other cameras' entries stay; an
-        unknown camera's goes, since the start said it (``_restore_journal``)."""
-        if self.journal is None or self.serial is None:
-            return
-        doc = {k: v for k, v in self._journal().items() if k not in ("", self.serial)}
-        if values:
-            doc[self.serial] = values
-        if doc:
-            self.journal.parent.mkdir(parents=True, exist_ok=True)
-            write_json(self.journal, doc)
-        else:
-            self.journal.unlink(missing_ok=True)
-
-    def _restore_journal(self) -> None:
-        """Write back the values that a session with this camera left in ``journal`` when it ended without its restore.
-
-        Another camera's values stay in the file until that camera is back. Values of an unknown camera are never
-        written: one line names them, and they leave the file.
-        """
-        waiting = self._journal()
-        if unknown := waiting.get(""):
-            values = ", ".join(f"{name} {value[0]}" for name, value in unknown.items())
-            self._say(
-                f"restore: a session that did not end left the settings of an unknown camera ({values}): nothing "
-                "written, set them on that camera's menu"
-            )
-        mine = waiting.get(self.serial, {}) if self.serial else {}
-        if mine:
-            self._say("restore: a session that did not end left this camera's settings")
-        self.kept = self._write_back(mine, "restore")
-        self._write_journal(self.kept)
+    def _changed(self) -> dict[str, tuple[int, int]]:
+        """The values of ``kept`` that the session's own replace, or that an earlier session's still do."""
+        return {
+            name: value
+            for name, value in self.kept.items()
+            if name not in SESSION_SETTINGS or value != (SESSION_SETTINGS[name][1],) * 2
+        }
 
     def _mode(self, when: str) -> None:
         """Log the shooting mode in use (setting 24, both stores) and the P/A/S/M mode (43); the first read is kept.

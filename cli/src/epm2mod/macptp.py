@@ -43,7 +43,7 @@ from .errors import UnavailableError
 LABEL = "org.epm2mod.ptp-agent"
 HOME = Path.home() / "Library" / "Application Support" / "EPM2Mod"
 SOCKET = HOME / "ptp-agent.sock"
-#: The settings that a webcam session changed, by camera serial, while it runs (``cammovie.MovieRecorder.journal``).
+#: The settings that a webcam or tethering session changed, by camera serial, while it runs (``camjournal``).
 JOURNAL = HOME / "camera-restore.json"
 #: The app's helper, a copy of its signed ``SHIPPED``: one fixed name, so the permission macOS attaches to it holds
 #: across sessions and app updates. Only the app writes it (``helper_binary``).

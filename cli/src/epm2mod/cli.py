@@ -2611,7 +2611,7 @@ def _cam_wait(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam_tether(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera tether``."""
-    from . import camconnect, camtether, testplan
+    from . import camconnect, camtether, macptp, testplan
 
     checkout = ctx.checkout()
     settings = camtether.command_settings(args.raw_jpeg, args.debug_log)
@@ -2623,6 +2623,7 @@ def _cam_tether(args: argparse.Namespace, ctx: Context) -> int:
         only=args.only,
         settings=settings,
         say=_hint,
+        journal=macptp.JOURNAL,
     )
     print(f"{len(report.files)} files written")
     if not args.report:

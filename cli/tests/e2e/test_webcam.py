@@ -674,16 +674,17 @@ def _crash_restore(env: Env, measure: Measure, start: str) -> None:
         },
     )
     measure("the next start streamed", saved["second_start"], "streaming")
-    measure("restore file at the kill", saved["journal_at_kill"], saved["before"])
+    changed = {
+        name: value
+        for name, value in saved["before"].items()
+        if value != [cammovie.SESSION_SETTINGS[name][1]] * 2
+    }
+    measure("restore file at the kill", saved["journal_at_kill"], changed)
     restored = re.findall(r"restore: (.+?) back to (-?\d+)", saved["log"])
     measure(
         "restore lines",
         sorted((name, int(value)) for name, value in restored),
-        sorted(
-            (name, value[0])
-            for name, value in saved["before"].items()
-            if value != [cammovie.SESSION_SETTINGS[name][1]] * 2
-        ),
+        sorted((name, value[0]) for name, value in changed.items()),
     )
     measure("restore file after the next start", saved["journal_after"], None)
     measure("settings after", saved["after"], saved["before"])
