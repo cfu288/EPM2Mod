@@ -215,6 +215,14 @@ def test_a_mode_that_the_keys_do_not_reach_is_left() -> None:
     assert "choose the shooting mode on the camera" in said[0]
 
 
+def test_the_aperture_of_another_mode_is_known() -> None:
+    """From S, the aperture of A and M is in bank 1 alone: it goes back in A. From A the stored value holds it."""
+    row = lambda bank: {"settings": {"3": [1280, 1280, 1280, bank, 0], "4": [1792, 1792, 2048, 1792, 0]}}
+    assert camrestore.other_modes(row(768), row(1280), 3) == {3: (2, 768)}
+    assert camrestore.other_modes(row(768), row(1280), 2) == {}
+    assert camrestore.other_modes(row(768), row(768), 3) == {}
+
+
 def test_an_older_snapshot_says_the_mode_by_its_settings() -> None:
     """A file from before the mode dial was in it: S from the settings, nothing for ART (109 = 1) or with a Myset on."""
     table = {"26": [5], "109": [0], "41": [0]}

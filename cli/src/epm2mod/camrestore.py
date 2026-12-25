@@ -52,6 +52,8 @@ DIAL = "prm setval 9954 "
 #: The settings that follow the shooting mode, with the aperture and the shutter time of S, A and M: the mode screen's keys
 #: write them, and a value of another mode written before the keys would stay in the bank copy (V lab 2026-12-25).
 MODE_IDS = frozenset({3, 4, 24, 26, 43, 108, 109})
+#: The aperture (3) and the shutter time (4), and the mode dial's states of the modes in which the user sets them.
+OWN_MODES = {3: (2, 4), 4: (3, 4)}
 #: How often the table is read and written again when a value does not hold.
 ROUNDS = 3
 
@@ -352,6 +354,32 @@ def write_back(
     return now
 
 
+def other_modes(
+    saved: Mapping[str, Any], now: Mapping[str, Any], dial: int | None
+) -> dict[int, tuple[int, int]]:
+    """Return the aperture of A and M and the shutter time of S and M when they differ from the snapshot and its own
+    mode does not use them: setting -> the mode dial's state to write it in, and the value. Bank 1 holds them, and the
+    camera saves the stored value there when it leaves such a mode (V lab 2026-12-25).
+    """
+    out = {}
+    for info, modes in OWN_MODES.items():
+        rows = [t["settings"].get(str(info), [0] * 4) for t in (saved, now)]
+        if rows[0][3] != rows[1][3] and dial not in modes:
+            out[info] = (modes[0], rows[0][3])
+    return out
+
+
+def _put(link: Transport, info: int, value: int) -> None:
+    """Write a value of the snapshot as the current and the stored value."""
+    lines = [f"app Set_Camera{store}Info {info} {value}" for store in ("User", "")]
+    link.guard.granted = frozenset(lines)
+    try:
+        for line in lines:
+            camprim.shell(link, line)
+    finally:
+        link.guard.granted = frozenset()
+
+
 def save(link: Transport) -> None:
     """Save the settings to flash, as the camera does at power-off.
 
@@ -394,10 +422,14 @@ def restore(
         skip: frozenset[int] = frozenset()
         if ordinary:
             dial = dial_of(saved)
-            if dial is not None and dial != before["dial"]:
+            away = other_modes(saved, before, dial)
+            if dial is not None and (away or dial != before["dial"]):
                 # a mode change saves the stored values of the mode it leaves and loads the other mode's: write before it, too
                 write_back(cam.link, saved, mode, MODE_IDS, ordinary)
                 try:
+                    for info, (place, value) in away.items():
+                        choose_mode(cam, place)
+                        _put(cam.link, info, value)
                     choose_mode(cam, dial)
                 except camrecipes.CameraStateError as error:
                     cam.say(f"restore: {error}")
