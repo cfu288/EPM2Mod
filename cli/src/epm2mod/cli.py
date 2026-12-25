@@ -3336,8 +3336,7 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         where.add_argument(
             "--camera",
             action="store_true",
-            help="write the files through the camera, connected in USB mode MTP (EPM2Mod 2027.02.26 or later), "
-            "in place of --card",
+            help="write the files through the camera, connected in USB mode MTP, in place of --card",
         )
         _add_films(parser, name, required=False)
         parser.add_argument(
@@ -3847,8 +3846,7 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             where.add_argument(
                 "--camera",
                 action="store_true",
-                help="write the script through the camera, connected in USB mode MTP (EPM2Mod 2027.02.26 or "
-                "later), in place of CARD",
+                help="write the script through the camera, connected in USB mode MTP, in place of CARD",
             )
         if action in ("check", "stage"):
             parser.add_argument(

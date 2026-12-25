@@ -137,18 +137,10 @@ class Card(unittest.TestCase):
         self.assertNotIn(("read", hex(camprim.SCREEN_WAKE)), link.log)
         rec.finish()
 
-    def test_webcam_labels_match_the_builds(self) -> None:
-        """Every build with usb-tools-9 or later is in WEBCAM_LABELS under its own label, and no other build is."""
-        builds = {}
-        for path in sorted((ROOT / "data" / "builds").glob("*.json")):
-            doc = json.loads(path.read_text())
-            if M.webcam_build(doc.get("specs", [])):
-                builds[doc["label"]] = path.stem
-        self.assertEqual(builds, M.WEBCAM_LABELS)
-        self.assertEqual(M.WEBCAM_LABELS[M.WEBCAM_LABEL], M.WEBCAM_BUILD)
-        # the date the page names is the pinned build's, never a candidate's
+    def test_the_named_firmware_is_the_pinned_build(self) -> None:
+        """The date the page names is the pinned build's, never a candidate's."""
         pinned = json.loads((ROOT / "data" / "pinned-build.json").read_text())["build"]
-        self.assertEqual(M.WEBCAM_BUILD, Path(pinned).stem)
+        self.assertEqual(M.WEBCAM_LABEL, json.loads((ROOT / pinned).read_text())["label"])
         self.assertEqual(M.Firmware().need, M.WEBCAM_LABEL)
         self.assertTrue(M.webcam_build(["data/specs/usb-tools-10.json"]))
         self.assertFalse(M.webcam_build(["data/specs/usb-tools-8.json", "data/specs/log-menu-4.json"]))

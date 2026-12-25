@@ -194,10 +194,10 @@ def test_a_low_battery_is_refused_before_any_firmware_operation(tmp_path: Path) 
     assert bench.ops() == []
 
 
-def test_an_unknown_running_build_is_refused(tmp_path: Path) -> None:
+def test_a_firmware_with_no_label_is_refused(tmp_path: Path) -> None:
     bench = Bench(tmp_path, mtp_ops=True)
-    bench.camera.memory[0xBEBB300A] = "2001.01.01".encode("utf-16-le")
-    with pytest.raises(CheckError, match="no known build"):
+    bench.camera.memory[0xBEBB300A] = bytes(20)
+    with pytest.raises(CheckError, match="no EPM2Mod label"):
         camflash.flash(DATA, image(), bench.host)
     assert bench.ops() == []
 

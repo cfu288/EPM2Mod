@@ -5,7 +5,7 @@ The steps, each of which stops the flash before anything is written:
 1. The image is Olympus's firmware or a camera-tested build (``known``), or it passes the start-up checks here, on
    this exact image (``startup_checks``): hookcheck, boot-test, update-path-test, and for a build that changes menus
    the menu comparison.
-2. Over USB mode MTP, the camera runs a known build with the USB operations, and its battery holds (``check_camera``).
+2. Over USB mode MTP, the camera runs an EPM2Mod build with the USB operations, and its battery holds (``check_camera``).
    It shows its USB screen (GUI state 0x6003 to 0x6005, ``camrecipes.require_pc_screen``), checked again just before
    the upload: an upload from live view after a webcam session went wrong on 2026-12-21.
 3. The camera log gets a "before" row.
@@ -75,8 +75,6 @@ LOCK_WAIT = 30.0
 BACKLIT_LCD, HOLD = 161, 255
 #: The owner's question before the write over MTP.
 SCREEN_QUESTION = "Look at the camera: is its screen lit, so you can see the update and its end screen? Type y if it is"
-#: The spec whose operations a build needs for this command: peek, live and shell over MTP (usb-tools).
-USB_TOOLS = "usb-tools"
 #: The plug-in in USB mode MTP (the camera's USB screen; with USB Mode at Storage there is none).
 MTP_REPLUG = (
     "switch the camera off, plug the cable in, switch the camera on and choose MTP on its USB screen. If it "
@@ -330,31 +328,24 @@ def startup_checks(data: RepoPaths, image: Image, say: Callable[[str], None]) ->
     )
 
 
-def check_camera(
-    data: RepoPaths, link: PtpTransport, say: Callable[[str], None]
-) -> str:
+def check_camera(link: PtpTransport, say: Callable[[str], None]) -> str:
     """Return the running label after the checks before a write, read over USB mode MTP by peek.
 
     Raises:
-        CheckError: the camera runs a firmware with no known label, a build without the USB operations, or is on
-            battery below ``MIN_LEVEL`` %.
+        CheckError: the camera runs a firmware with no EPM2Mod label, or is on battery below ``MIN_LEVEL`` %.
+        StartError: the firmware has no USB operations.
     """
     label = cammovie.firmware_label(link.peek)
-    running = [d for d in all_descriptions(data) if label and d.label == label]
-    if not running:
-        raise CheckError(f"the camera runs no known build (label {label})")
-    if not any(USB_TOOLS in spec for d in running for spec in d.specs):
-        names = ", ".join(d.name for d in running)
-        raise CheckError(
-            f"the camera runs {names}, which has no USB operations: update it from the card"
-        )
+    # the date itself is not compared: a release carries its own, which no build description has
+    if label is None:
+        raise CheckError("the camera shows no EPM2Mod label: update it from the card")
     power = camrecipes.read_power(Cam(link))
     if power.source == ON_BATTERY and power.level < MIN_LEVEL:
         raise CheckError(
             f"the battery is at {power.level} %: a write needs {MIN_LEVEL} % or mains power"
         )
     say(f"flash: the camera runs label {label}, battery {power.level} %")
-    return str(label)
+    return label
 
 
 def log_row(host: Host, image: Image, build: str, result: str) -> None:
@@ -446,7 +437,7 @@ def _flash_link(
 ) -> None:
     """The steps of ``flash`` from the open MTP link on; ``gate`` holds the screen lock until it closes."""
     try:
-        before = check_camera(data, link, host.say)
+        before = check_camera(link, host.say)
         cam = Cam(link, host.say, host.wait, host.clock)
         camrecipes.require_pc_screen(link, host.say)
         over_mtp = camrecipes.firmup_registered(link)

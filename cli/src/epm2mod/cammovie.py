@@ -1045,36 +1045,10 @@ MODE_NAMES = {
 #: The build label (YYYY.MM.DD in UTF-16) that the build label spec writes into the Firmware screen's text 0x7EBB2FEC + 30,
 #: read in the uncached view (lab 2026-12-13, webcam-2: both views read 2027.02.04 in the webcam rebuild's label lab).
 LABEL, LABEL_BYTES = 0xBEBB300A, 20
-#: The builds with the webcam's firmware side (usb-tools-9 or later: card writes off, live, nolimit), by label. A
-#: test checks it against every build description (``webcam_build``). The webcam's own check asks the camera instead
-#: (``check_firmware``), so a later build works without a new entry here.
-WEBCAM_LABELS = {
-    "2027.02.03": "usb-tools-9",
-    "2027.02.04": "webcam-2",
-    "2027.02.05": "usb-tools-10",
-    "2027.02.06": "webcam-3",
-    "2027.02.07": "webcam-5",
-    "2027.02.08": "usb-tools-11",
-    "2027.02.09": "webcam-6",
-    "2027.02.10": "usb-tools-12",
-    "2027.02.11": "webcam-7",
-    "2027.02.15": "webcam-7-pin-hole-wb",
-    "2027.02.21": "usb-lcd",
-    "2027.02.22": "usb-lcd-frames",
-    "2027.02.25": "webcam-8",
-    "2027.02.26": "webcam-9",
-    "2027.02.27": "webcam-10",
-    "2027.02.28": "webcam-11",
-    "2027.03.01": "webcam-12",
-    "2027.03.02": "webcam-13",
-    "2027.03.03": "webcam-14",
-    "2027.03.04": "webcam-15",
-    "2027.03.05": "webcam-16",
-}
 #: The firmware a camera needs for the webcam when the installer's own build has none: the pinned webcam build, so the
-#: page never names a candidate that is not camera-tested (a candidate's label is still accepted above).
+#: page never names a candidate that is not camera-tested. It is only named: ``check_firmware`` asks the camera, because a
+#: release carries its own date.
 WEBCAM_LABEL = "2027.02.15"
-WEBCAM_BUILD = WEBCAM_LABELS[WEBCAM_LABEL]
 
 
 def webcam_build(specs: Sequence[str]) -> bool:

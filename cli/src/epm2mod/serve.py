@@ -268,6 +268,8 @@ class App:
         self.on_usb = on_usb or self._on_usb
         #: The build label read from the camera on the bus: None not read on this plug-in, '' none or unreadable.
         self.label: str | None = None
+        #: That camera's firmware has tethering; read with the label.
+        self.tethers = False
         self.reading = False
         self.last_seen = time.monotonic()
         #: A page has called the server (the menu bar app's calls do not count).
@@ -335,9 +337,10 @@ class App:
     def tether_supported(self) -> bool:
         """Return True when the connected camera runs a build with tethering (experiments/2026-12-17-app-menu).
 
-        A tether run already proves the build; while a webcam session holds the camera it is not offered. Otherwise the build label is read once per
-        plug-in, in a thread, while nothing else holds the camera; until it is read the answer is False. Tethering
-        needs objsync, which every build of ``cammovie.WEBCAM_LABELS`` has (usb-tools-9 or later).
+        A tether run already proves the build; while a webcam session holds the camera it is not offered. Otherwise the camera is asked
+        once per plug-in, in a thread, while nothing else holds it; until then the answer is False. A firmware with
+        nolimit (usb-tools-9 or later) also has objsync, which tethering needs. The label does not say it: a release
+        carries its own date.
         """
         if not TETHER_AVAILABLE:
             return False
@@ -355,13 +358,13 @@ class App:
             self.reading = self.reading or start
         if start:
             threading.Thread(target=self._read_label, daemon=True).start()
-        return self.label in cammovie.WEBCAM_LABELS
+        return self.label is not None and self.tethers
 
     def _read_label(self) -> None:
-        """Open the camera, read its build label (a peek), close it. A firmware without peek has none; a camera that
+        """Open the camera, read its build label (a peek), ask it for nolimit, close it. A firmware without peek has none; a camera that
         did not open is read again at the next call."""
         from . import camprim
-        from .camlink import StartError
+        from .camlink import NOT_SUPPORTED, StartError
 
         try:
             link = self.open_camera()
@@ -370,8 +373,11 @@ class App:
             return
         try:
             label = cammovie.firmware_label(lambda a, n: camprim.peek(link, a, n))
+            # nolimit stores nothing with no session of ours; a firmware without it answers 0x2005
+            self.tethers = camprim.nolimit(link) != NOT_SUPPORTED
             self.label = label or ""
         except StartError:
+            self.tethers = False
             self.label = ""  # no peek operation: Olympus's firmware or an older EPM2Mod
         except (UnavailableError, PermissionError):
             pass

@@ -613,10 +613,11 @@ if __name__ == "__main__":
 
 
 class LabelLink:
-    """A link that answers the build label's peek with ``label``; ``None`` for a firmware without peek."""
+    """A link that answers the build label's peek with ``label`` (``None``: a firmware without peek) and nolimit with
+    ``nolimit``."""
 
-    def __init__(self, label: str | None, opened: list[str]) -> None:
-        self.label, self.closed = label, False
+    def __init__(self, label: str | None, nolimit: int, opened: list[str]) -> None:
+        self.label, self.nolimit, self.closed = label, nolimit, False
         opened.append("open")
 
     def peek(self, address: int, length: int) -> bytes:
@@ -626,6 +627,10 @@ class LabelLink:
             raise StartError("no peek")
         return self.label.encode("utf-16-le")[:length].ljust(length, b"\0")
 
+    def read(self, code: int, params: list[int]) -> tuple[int, bytes]:
+        assert code == 0x948A
+        return self.nolimit, b""
+
     def close(self) -> None:
         self.closed = True
 
@@ -633,12 +638,12 @@ class LabelLink:
 class TetherSupportedTests(unittest.TestCase):
     """K12: ``supported`` of ``GET /api/tether``: the connected camera's build has tethering."""
 
-    def app(self, label: str | None, on_usb: list[bool]) -> tuple[serve.App, list[str]]:
+    def app(self, label: str | None, on_usb: list[bool], nolimit: int = 0x2019) -> tuple[serve.App, list[str]]:
         opened: list[str] = []
         app = serve.App(
             PATHS,
             static=Path(tempfile.gettempdir()),
-            open_camera=lambda: LabelLink(label, opened),
+            open_camera=lambda: LabelLink(label, nolimit, opened),
             on_usb=lambda: on_usb[0],
         )
         available = mock.patch.object(serve, "TETHER_AVAILABLE", True)
@@ -671,7 +676,7 @@ class TetherSupportedTests(unittest.TestCase):
     def test_other_builds_and_no_camera_do_not(self) -> None:
         for label in ("2026.11.20", "", None):
             with self.subTest(label=label):
-                app, _ = self.app(label, [True])
+                app, _ = self.app(label, [True], nolimit=0x2005)
                 self.assertFalse(self.settled(app))
         app, opened = self.app("2027.02.15", [False])
         self.assertFalse(app.tether_supported())

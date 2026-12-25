@@ -90,7 +90,7 @@ epm2mod install [-h] (--card DIR | --camera) [--film ARTn=FILM | --olympus-filte
 | Argument | What | Default |
 |---|---|---|
 | `--card DIR` | the top folder of the SD card |  |
-| `--camera` | write the files through the camera, connected in USB mode MTP (EPM2Mod 2027.02.26 or later), in place of --card |  |
+| `--camera` | write the files through the camera, connected in USB mode MTP, in place of --card |  |
 | `--film ARTn=FILM` | a film simulation for an ART slot: ART1 (Pop Art) to ART12 (Watercolor), names from 'epm2mod films'. Give it once per slot. ARTn=olympus keeps the slot's Olympus art filter, and so does a slot that is not named |  |
 | `--olympus-filters` | put the Olympus art filter back in each of the 12 ART slots |  |
 | `--build BUILD` | the name of another build; default: the pinned build |  |
@@ -1503,7 +1503,7 @@ epm2mod script stage [-h] [--camera] [--looks FILE] [--build NAME] [--disable-ib
 |---|---|---|
 | `SOURCE` | the source of the test |  |
 | `CARD` | the card folder to write |  |
-| `--camera` | write the script through the camera, connected in USB mode MTP (EPM2Mod 2027.02.26 or later), in place of CARD |  |
+| `--camera` | write the script through the camera, connected in USB mode MTP, in place of CARD |  |
 | `--looks FILE` | a look pack (EPM2LOOK.BIN) on the emulator's card for a script that uses its film simulations |  |
 | `--build NAME` | the build the script is for; default: the pinned build |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
