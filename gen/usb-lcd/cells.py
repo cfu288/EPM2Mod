@@ -1,7 +1,10 @@
 """Run usb-lcd's L_GUI once for every cell of its state x event table in the function emulator. Exit status 0 when
 every cell gives the action, the mode call and the log record of the table, and keeps every register and the flags.
 
-    uv run python gen/usb-lcd/cells.py
+    uv run python gen/usb-lcd/cells.py [BUILD]
+    BUILD  a build description's name (usb-lcd). From webcam-16 (usb-screen-6) L_GUI in a 0x5xxx or 0x6xxx state
+           stops the timer for a webcam session only (usb-tools' writes_off not 0, live 0x101), and not while SCRN runs
+           the timer itself (its LIVE flag 2)
 
 A cell is one call of L_GUI as T_GUI makes it: d0 = the GUI state, with the PC state (0x605EFE80), usb-tools' live_on
 and the save mode (0x605A5C70) set in RAM. The stock calls are stubs: Set_Save_Brightness_Mode records its argument,
@@ -23,6 +26,7 @@ import common as C  # noqa: E402
 import omemu  # noqa: E402
 
 SPEC = {op["_addr"]: op for op in json.load(open(os.path.join(ROOT, "data", "specs", "usb-lcd.json")))["ops"]}
+WRITES_OFF, LIVE_FLAG = 0xBF0EB7FC, 0xBE4FD040 + 123
 EV, PC_STATE, LIVE_ON, MODE, LEVEL = 3848, 0x605EFE80, 0xBF0EB7F4, 0x605A5C70, 0x605A5C74
 SETMODE, GETSET = 0x7E68D7E2, 0x7E67F822
 
@@ -33,15 +37,17 @@ STATES = {0x5100: "live view", 0x5300: "movie/PC live view", 0x5700: "menu", 0x3
           0x6010: "other PC state"}
 
 
-def expected(gui, pc, live, mode):
+def expected(gui, pc, live, mode, webcam, armed):
     """The table: (mode call or None, action or None). Action None means no usb_lcd record."""
     if 0x6003 <= gui <= 0x6005:
         if pc != 2:
             return None, 3                       # not MTP: nothing (never in Storage)
-        if live == 1:
+        if live:
             return (0, 4) if mode == 1 else (None, 5)
         return (None, 2) if mode == 1 else (1, 1)
-    if gui >> 12 in (5, 6) and pc != 0 and live == 1:
+    if gui >> 12 in (5, 6) and pc != 0 and webcam:
+        if armed:
+            return None, None                    # SCRN runs the timer to see a key
         return (0, 4) if mode == 1 else (None, 5)  # our webcam session: the timer stays off
     if gui == 0x5100 and pc == 2:
         return (None, None) if mode == 1 else (1, 6)  # live view after our session: start it, quietly if it runs
@@ -50,12 +56,15 @@ def expected(gui, pc, live, mode):
 
 def main():
     """Run every cell; print one line per failing cell and a summary."""
-    desc = json.load(open(os.path.join(ROOT, "data", "builds", "usb-lcd.json")))
+    name = sys.argv[1] if len(sys.argv) > 1 else "usb-lcd"
+    desc = json.load(open(os.path.join(ROOT, "data", "builds", name + ".json")))
     blk, _ = C.image(desc["specs"])
     entry = 0x7EE3CC98
     site = blk[0x7EBF2753 - C.BASE:0x7EBF2753 - C.BASE + 5]
     assert site[0] == 0xDC and (0x7EBF2753 + struct.unpack("<i", site[1:5])[0]) & 0xFFFFFFFF == entry, site.hex()
-    code = bytes.fromhex(SPEC["0x%08X" % entry]["new"])
+    size = len(SPEC["0x%08X" % entry]["new"]) // 2
+    code = blk[entry - C.BASE:entry - C.BASE + size]
+    by_writes_off = "data/specs/usb-screen-6.json" in desc["specs"]
     assert code[-5] == 0xDC, "L_GUI does not end with jmp R_GUI"
     r_gui = (entry + len(code) - 5 + struct.unpack("<i", code[-4:])[0]) & 0xFFFFFFFF
     log_put = C.find_log_put(C.Ops(blk))
@@ -69,12 +78,14 @@ def main():
             emu.load(path)
             for gui in STATES:
                 for pc in (0, 1, 2):
-                    for live in (0, 1):
+                    for live, off in ((0, 0), (1, 0), (1, 1), (1, 40)):
                         for mode in (0, 1):
                             for lcd in (8, 255):
                                 cells += 1
                                 emu.write(PC_STATE, struct.pack("<I", pc))
                                 emu.write(LIVE_ON, struct.pack("<I", live))
+                                emu.write(WRITES_OFF, struct.pack("<I", off))
+                                emu.write(LIVE_FLAG, bytes([2 if off > 1 else off]))
                                 emu.write(MODE, struct.pack("<I", mode))
                                 emu.write(LEVEL, struct.pack("<I", 0))
                                 stubs = {SETMODE: lambda e, r: {}, GETSET: lambda e, r, v=lcd: {"d0": v},
@@ -86,7 +97,8 @@ def main():
                                 calls = r["stub_calls"]
                                 setm = [c["args"]["d0"] for c in calls if c["stub"] == SETMODE]
                                 logs = [c["args"] for c in calls if c["stub"] == log_put]
-                                want_call, want_action = expected(gui, pc, live, mode)
+                                want_call, want_action = expected(gui, pc, live, mode, *((off, off > 1) if by_writes_off
+                                                                                         else (live, False)))
                                 got_action = (logs[0]["d1"] >> 16) & 0xFF if logs else None
                                 problems = []
                                 if setm != ([] if want_call is None else [want_call]):
@@ -101,8 +113,8 @@ def main():
                                 if kept:
                                     problems.append("registers changed %s" % sorted(kept))
                                 if problems:
-                                    fails.append("FAIL gui %#x (%s) pc %d live_on %d mode %d lcd %d: want call %s action "
-                                                 "%s; %s" % (gui, STATES[gui], pc, live, mode, lcd, want_call,
+                                    fails.append("FAIL gui %#x (%s) pc %d live_on %d writes_off %d mode %d lcd %d: want call %s action "
+                                                 "%s; %s" % (gui, STATES[gui], pc, live, off, mode, lcd, want_call,
                                                              want_action, "; ".join(problems)))
     for line in fails:
         print(line)

@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 from epm2mod import cammovie as M
-from epm2mod import camlink, camrecipes
+from epm2mod import camlink, camprim, camrecipes
 from epm2mod import camwebcam as W
 
 from fake_encoder import Clock, FakeLink, FakeRam
@@ -127,6 +127,15 @@ class Card(unittest.TestCase):
         link.label = "2099.01.01"
         rec.start()
         self.assertTrue(any(kind == "live" for kind, _ in link.log))
+
+    def test_a_session_asks_for_the_dark_screen(self) -> None:
+        """live 0x101 (no movie on the card) is what keeps the camera's screen off (gen/usb-screen/scrn.s): the webcam
+        sends no other start, and no wake request of its own."""
+        link, rec, _ = camera()
+        rec.start()
+        self.assertEqual({p for kind, p in link.log if kind == "live"}, {"0x101"})
+        self.assertNotIn(("read", hex(camprim.SCREEN_WAKE)), link.log)
+        rec.finish()
 
     def test_webcam_labels_match_the_builds(self) -> None:
         """Every build with usb-tools-9 or later is in WEBCAM_LABELS under its own label, and no other build is."""

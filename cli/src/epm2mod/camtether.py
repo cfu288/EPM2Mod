@@ -385,7 +385,7 @@ class Tether:
         restored: list[camrecipes.Restore] = []
         try:
             if self.stream is None:
-                camrecipes.start_shooting(cam)
+                _start(cam)
             with camrecipes.settings_for(cam, self.settings) as restored:
                 self.report.settings = {str(k): v for k, v in self.settings.items()}
                 if self.settings.get(camrecipes.RAW_WITH_JPEG) == 1:
@@ -661,6 +661,20 @@ def _land(
         say(f"{path} ({len(data)} bytes, found by {photo.found})")
 
 
+def _start(cam: camrecipes.Cam) -> None:
+    """Start shooting (live 1) and light the camera's screen once, as a button press does: the camera may have
+    switched it off while it waited on its USB screen.
+
+    From webcam-16 the camera then keeps its own Backlit LCD time and wake; webcam-10 to webcam-15 switch the screen
+    off again after that time, and older firmware answers 0x2005 and never switches it off.
+
+    Raises:
+        StartError, NotInLiveView, UnavailableError: as ``camrecipes.start_shooting``.
+    """
+    camrecipes.start_shooting(cam)
+    camprim.screen_wake(cam.link)
+
+
 def _reopen(
     cam: camrecipes.Cam,
     watcher: Watcher,
@@ -680,7 +694,7 @@ def _reopen(
         try:
             cam.link = open_link()
             if own:
-                camrecipes.start_shooting(cam)
+                _start(cam)
             watcher.start(cam.link)
             return
         except (StartError, UnavailableError) as error:

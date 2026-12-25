@@ -332,6 +332,42 @@ class Quiet(Base):
         self.assertEqual(len(link.log), before)
 
 
+class Screen(Base):
+    """What the camera's screen rule sees (gen/usb-screen/scrn.s): live 1, never the webcam's 0x101, and one wake."""
+
+    def calls(self) -> list[tuple[object, ...]]:
+        link = self.camera.connected
+        assert link is not None
+        return [entry for entry in link.log if entry[0] in ("live", "wake")]
+
+    def test_a_session_asks_for_the_stock_screen_and_lights_it_once(self) -> None:
+        self.camera.start_reads = 3
+        self.clock.at += [(2.0, self.camera.shoot), (60.0, self.camera.shoot)]
+        tether(self.camera, self.dir, self.clock, count=2)
+        self.assertEqual(self.calls(), [("live", 1), ("wake",)])  # no wake is sent again during the session
+        link = self.camera.connected
+        assert link is not None
+        self.assertIn(("gui", 0x5300), link.log[: link.log.index(("wake",))])  # after live view came
+
+    def test_a_reconnect_lights_it_once_more(self) -> None:
+        def plug() -> None:
+            self.camera.unplugged = False  # type: ignore[attr-defined]
+
+        def pull() -> None:
+            self.camera.unplug()
+            self.camera.unplugged = True  # type: ignore[attr-defined]
+
+        self.clock.at += [(2.0, self.camera.shoot), (20.0, pull), (25.0, plug), (40.0, self.camera.shoot)]
+        tether(self.camera, self.dir, self.clock, count=2)
+        self.assertEqual(self.calls(), [("live", 1), ("wake",)])
+
+    def test_firmware_without_the_wake_request_still_tethers(self) -> None:
+        self.camera.wake_answer = camlink.NOT_SUPPORTED
+        self.clock.at.append((2.0, self.camera.shoot))
+        report = tether(self.camera, self.dir, self.clock, count=1)
+        self.assertEqual(len(report.completed), 1)
+
+
 class ReadOnly(Base):
     def test_only_reads_live_and_the_shutter_keys(self) -> None:  # R13
         self.clock.at.append((2.0, self.camera.shoot))
@@ -500,6 +536,7 @@ class WithWebcam(Base):
         assert link is not None
         self.assertFalse(link.closed)  # the stream's link stays open
         self.assertNotIn(("live", 1), link.log)  # the stream started shooting, not the tether
+        self.assertNotIn(("wake",), link.log)  # and a webcam session's screen stays off
 
 
 class Layers(unittest.TestCase):

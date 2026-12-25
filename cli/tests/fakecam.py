@@ -141,6 +141,8 @@ class FakeCamera:
         self.backlight = 1
         self.backlight_answer = "CameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS"
         self.lit_at_write: int | None = None
+        #: the answer to the wake request 0x948C: 0x2005 on a firmware before webcam-10
+        self.wake_answer = camlink.OK
 
     def root_layout(self) -> dict[str, int]:
         """{root file: first cluster}: each file 100 clusters after the one before (contiguous, no FAT chain)."""
@@ -452,6 +454,9 @@ class FakeLink:
             self.log.append(("delete", params[0]))
             name = self.handles.pop(params[0], "")
             return (camlink.OK, b"") if self.camera.card.pop(name, None) is not None else (0x2009, b"")
+        if code == camprim.SCREEN_WAKE and not params:
+            self.log.append(("wake",))
+            return self.camera.wake_answer, b""
         if code not in camlink.READ_OPS or len(params) != camlink.READ_OPS[code]:
             raise PermissionError(hex(code))
         self.log.append(("read", code, *params))

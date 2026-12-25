@@ -281,7 +281,8 @@ def live(link: Transport, parameter: int) -> int:
 
     Args:
         link: The open camera link.
-        parameter: One of ``camlink.LIVE_PARAMETERS``: 1 start shooting, 3 open the session only, 0x200 end it.
+        parameter: One of ``camlink.LIVE_PARAMETERS``: 1 start shooting, 0x101 the same for a webcam (no movie on the
+            card; from webcam-16 only this one keeps the camera's screen off), 3 open the session only, 0x200 end it.
 
     Returns:
         The answer: 0x2001 done, 0x2019 no PC object, 0x201D a parameter the firmware does not know.
@@ -532,7 +533,8 @@ def screen_wake(link: Transport) -> int:
         '0x2001'
 
     Camera:
-        V lab only (gen/usb-flash-screen/lab.mjs with USB_SCREEN=1); camera test pending (task 051).
+        webcam-14: from the USB screen the wake lit the screen (camera 056, SCR3). In a session: V lab only
+        (gen/usb-screen/lab.mjs).
     """
     return _read(link, SCREEN_WAKE, [])[0]
 

@@ -1,8 +1,9 @@
 // lab.mjs IMAGE STATE OUTDIR: the emulator lab test of usb-screen (gen/usb-screen/mkspec.py). It boots the image to
 // live view, sets Backlit LCD (setting 161) and the USB mode (setting 82), plugs the cable, and checks each call of
 // CameraCommon::ctrlLcdBacklight (0x7E99DBA9: 0 off, 1 on) and each usb_screen record against the table of
-// gen/usb-screen/scrn.s. A webcam session needs a USB host, which the lab has not: the flows set usb-tools' live_on
-// and the GUI state copy in RAM, which is what SCRN reads. Exit status 0 when every check passes.
+// gen/usb-screen/scrn.s. A session needs a USB host, which the lab has not: the flows set usb-tools' live_on and
+// writes_off (live 0x101, the webcam: both 1; live 1, tethered shooting: live_on only) and the GUI state copy in RAM,
+// which is what L_GUI and SCRN read. Exit status 0 when every check passes.
 // The boot and plug code is experiments/2026-12-18-usb-backlight/scripts/backlight.mjs. The lab has no USB host
 // (the link's connect is stubbed), so a plug stops at GUI 0x6003 with PC state 2 (MTP) or 1 (Storage).
 //   OM_EMU_DIR=$PWD/emulator/om-emu OM_EMU_MODEL=E101 tools/node.sh node gen/usb-screen/lab.mjs \
@@ -25,7 +26,7 @@ const fw = host.readBin(bin, 'E101');
 fs.mkdirSync(outDir, { recursive: true });
 const empty = fs.mkdtempSync(path.join(outDir, 'card-'));
 const EV_SCREEN = 3861, MODE = 0x605A5C70, LEVEL = 0x605A5C74, PC_STATE = 0x605EFE80;
-const LIVE_ON = 0xBF0EB7F4, GUI_COPY = 0xBE4FD096, BACKLIGHT = 0x7E99DBA9, TCB_ENTRY = 0x60758B74;
+const LIVE_ON = 0xBF0EB7F4, WRITES_OFF = 0xBF0EB7FC, GUI_COPY = 0xBE4FD096, BACKLIGHT = 0x7E99DBA9, TCB_ENTRY = 0x60758B74;
 const FLASH = 0xBE4FD040 + 125, WAKE = 0xBE4FD040 + 126, HOLD = 0xBE4FD040 + 127;
 
 function boot() {
@@ -56,6 +57,9 @@ function boot() {
     if (id === 0x93 && lab.busy > 0) { lab.busy--; lab.refused = (lab.refused || 0) + 1; R[D0] = 0x7FF; }
   });
   e.hook(BACKLIGHT, 'backlight', () => { const from = R[MDR] >>> 0; lab.modes.push({ ms: t(), on: R[D0] | 0, ours: (from >= 0x7E9B939A && from < 0x7E9B9564) || (from >= 0x7E9B8C98 && from < 0x7E9B8E20) }); });
+  // L_GUI's GUI state (d0): the made-up one of a session, which the lab cannot reach by itself; R_GUI copies it on
+  lab.gui = 0;
+  e.hook(0x7EE3CC98, 'L_GUI', () => { if (lab.gui) R[D0] = lab.gui; });
   lab.run = (ms) => { if (lab.stop) return; const r = e.run({ maxLabMs: ms, maxMs: 1200000 }); if (r.why !== 'labtime') lab.stop = { why: r.why, pc: (r.pc ?? 0).toString(16) }; };
   lab.key = (k) => { press(e, k); lab.run(120); release(e, k); };
   lab.sh = (line) => {
@@ -90,6 +94,11 @@ function flow(name, lcd, usb, then, before = () => {}) {
   r.events = s.lcd; r.calls = s.modes; r.stop = s.stop;
   return r;
 }
+// what live does: the webcam's 0x101 (as the camera's words are while it streams: 1 + the movie writes skipped), 1, 0x200
+const gui = (s, v) => { s.gui = v; s.e.w16(GUI_COPY, v); };
+const webcamOn = (s) => { s.e.w32(WRITES_OFF, 40); s.e.w32(LIVE_ON, 1); gui(s, 0x5302); };
+const tetherOn = (s) => { s.e.w32(WRITES_OFF, 0); s.e.w32(LIVE_ON, 1); gui(s, 0x5100); };
+const sessionEnd = (s) => { s.e.w32(WRITES_OFF, 0); s.e.w32(LIVE_ON, 0); gui(s, 0x5100); };
 const ms = (s) => Math.round(s.e.labMs());
 // the first backlight call with `on` after `from` ms, and its record's action
 const call = (r, on, from) => r.calls.find((c) => c.ours && c.on === on && c.ms >= from);
@@ -117,10 +126,10 @@ ok('O2', on2 && act2 && on2.ms - mtp.key_ms < 1200, `a key: backlight on ${on2 ?
 const live = flow('session', 8, 4, (s, r) => {
   s.run(1000);
   r.t0 = ms(s);
-  s.e.w32(LIVE_ON, 1); s.e.w16(GUI_COPY, 0x5302);   // our session streams (live_on 1, a shooting state)
+  webcamOn(s);   // a webcam session streams
   s.run(6500);
   r.t1 = ms(s);
-  s.e.w32(LIVE_ON, 0); s.e.w16(GUI_COPY, 0x5100);   // it ends: live 0x200, live view
+  sessionEnd(s);   // it ends: live 0x200, live view
   s.run(1500);
 });
 const offs = live.calls.filter((c) => c.ours && c.on === 0 && c.ms >= live.t0 && c.ms < live.t1);
@@ -130,7 +139,7 @@ ok('S2', call(live, 1, live.t1) && act(live, 4, live.t1), 'session end: backligh
 const late = flow('session-after-timeout', 8, 4, (s, r) => {
   s.until(1, 20000); s.run(1500);              // the timer had the screen off (action 1) before the session
   r.t0 = ms(s);
-  s.e.w32(LIVE_ON, 1); s.e.w16(GUI_COPY, 0x5302);
+  webcamOn(s);
   s.run(6500);
 });
 ok('S3', act(late, 1, 0) && act(late, 3, late.t0) && call(late, 0, late.t0),
@@ -148,7 +157,7 @@ ok('L1', call(leave, 1, leave.t0) && act(leave, 6, leave.t0) && leave.run_after 
 const other = flow('update-screen', 8, 4, (s, r) => {
   s.until(1, 20000); s.run(1500);
   r.t0 = ms(s);
-  s.e.w16(GUI_COPY, 0x9123);                  // the update's screen (0x9123) while the screen is off
+  gui(s, 0x9123);                  // the update's screen (0x9123) while the screen is off
   s.run(1500);
 });
 ok('U1', call(other, 1, other.t0) && act(other, 5, other.t0), 'another screen (0x9123, the update) while off: backlight on, usb_screen action 5');
@@ -165,7 +174,7 @@ const fl = flow('flash-waits', 8, 4, (s, r) => {
   s.e.w8(FLASH, 1);                            // what F_MODE does at 0x911C (F_MODE and W_OP: gen/usb-flash-screen/lab.mjs)
   s.run(30000);                                // the owner's question: the timer would have run out three times
   r.t1 = ms(s);
-  s.e.w16(GUI_COPY, 0x9123);                   // the update starts
+  gui(s, 0x9123);                   // the update starts
   s.run(1500);
   s.e.w32(PC_STATE, 0);                        // and the camera leaves USB to write its flash
   s.run(1500);
@@ -189,7 +198,7 @@ ok('W1', on9 && act(wk, 9, wk.t0) && wk.level === 0 && again,
 
 const wks = flow('wake-in-session', 8, 4, (s, r) => {
   s.run(1000);
-  s.e.w32(LIVE_ON, 1); s.e.w16(GUI_COPY, 0x5302);
+  webcamOn(s);
   s.run(2000);
   r.t0 = ms(s);
   s.e.w8(WAKE, 1);
@@ -201,6 +210,102 @@ const wks = flow('wake-in-session', 8, 4, (s, r) => {
 const heldOffs = wks.calls.filter((c) => c.ours && c.on === 0 && c.ms >= wks.t0 && c.ms < wks.t1);
 ok('W2', call(wks, 1, wks.t0) && act(wks, 9, wks.t0) && heldOffs.length === 0 && call(wks, 0, wks.t1),
   `the wake request in our session: on (action 9), no off for 6 s (hold ${wks.hold} ticks left), off again after the Backlit LCD time`);
+
+// Tethered shooting (live 1): the stock timer and its wake, as with no session. `s.key` is a press on the camera.
+const tether = flow('tether', 8, 4, (s, r) => {
+  s.run(1000);
+  r.t0 = ms(s);
+  tetherOn(s);
+  s.key('UP');                                 // the timer starts again here
+  s.run(6000);
+  r.t1 = ms(s);
+  r.dim_ms = s.until(1, 20000);
+  s.run(1500);
+  r.t2 = ms(s);
+  s.key('UP');
+  s.run(1500);
+  r.t3 = ms(s);
+  s.run(12000);
+  r.t4 = ms(s);
+  sessionEnd(s);
+  s.run(1500);
+});
+const early = tether.calls.filter((c) => c.ours && c.on === 0 && c.ms >= tether.t0 && c.ms < tether.t1);
+ok('TE1', early.length === 0 && !act(tether, 3, 0), `tethering starts: ${early.length} backlight offs in 6 s, no usb_screen action 3`);
+ok('TE2', tether.dim_ms !== null && call(tether, 0, tether.t1) && act(tether, 1, tether.t1)?.live_on === 1,
+  `tethering: off after the timer (${tether.dim_ms} ms), usb_screen action 1 with live_on 1`);
+const teOn = call(tether, 1, tether.t2 - 200);
+ok('TE3', teOn && teOn.ms - tether.t2 < 1200 && act(tether, 2, tether.t2 - 200)?.live_on === 1,
+  `tethering: a key lights it ${teOn ? teOn.ms - tether.t2 : null} ms after, usb_screen action 2 with live_on 1`);
+ok('TE4', act(tether, 1, tether.t3)?.live_on === 1 && !act(tether, 3, 0),
+  'tethering: off again after the timer (action 1), never action 3');
+
+const teDark = flow('tether-wake', 8, 4, (s, r) => {
+  s.until(1, 20000); s.run(1500);              // the USB screen had gone dark
+  tetherOn(s); s.run(1000);
+  r.t0 = ms(s);
+  s.e.w8(WAKE, 1);                             // the computer's one wake request at the start (camtether)
+  s.run(1500);
+  r.level = s.level(); r.hold = s.e.r8(HOLD);
+  r.t1 = ms(s);
+  s.run(12000);
+});
+ok('TE5', call(teDark, 1, teDark.t0) && act(teDark, 9, teDark.t0) && teDark.level === 0 && teDark.hold === 0 && act(teDark, 1, teDark.t1),
+  `tethering that starts with the screen dark: the wake request lights it (action 9, level ${teDark.level}), the stock timer runs again`);
+
+const swap = flow('webcam-after-tether', 8, 4, (s, r) => {
+  s.run(1000); tetherOn(s); s.run(2000); sessionEnd(s); s.run(1500);
+  r.t0 = ms(s);
+  webcamOn(s); s.run(2000);
+  r.t1 = ms(s);
+  tetherOn(s); s.run(1500);                    // live 1 in the same connection
+});
+ok('TE6', act(swap, 3, swap.t0) && call(swap, 0, swap.t0) && act(swap, 4, swap.t1) && call(swap, 1, swap.t1),
+  'a webcam session after tethering is dark (action 3), and live 1 after it lights the screen (action 4)');
+
+// A key while the webcam streams: the screen on for the Backlit LCD time.
+const wkey = flow('webcam-key', 8, 4, (s, r) => {
+  s.run(1000);
+  webcamOn(s); gui(s, 0x5100);
+  s.run(1500);
+  r.t0 = ms(s);
+  s.key('UP');                                 // as the computer's movie key, which starts the recording
+  s.run(1500);
+  gui(s, 0x5302);
+  r.t1 = ms(s);
+  s.run(14000);                                // no key: dark
+  r.t2 = ms(s);
+  s.key('UP');
+  s.run(6000);
+  r.t3 = ms(s);
+  s.e.w32(MODE, 0);                            // a second key, as endSaveLcd leaves the mode in a shooting state
+  s.run(6000);
+  r.t4 = ms(s);
+  s.run(8000);
+  r.t5 = ms(s);
+  s.key('OK');                                 // and again after the dark
+  s.run(1500);
+  r.t6 = ms(s);
+  s.e.w8(HOLD, 2);                             // the last ticks of the longest hold (Backlit LCD at Hold)
+  s.run(2500);
+  r.t7 = ms(s);
+  s.key('UP'); s.run(1500);
+  sessionEnd(s); s.run(1500);
+  r.level_end = s.level();
+});
+const offIn = (r, a, b) => r.calls.filter((c) => c.ours && c.on === 0 && c.ms >= a && c.ms < b).length;
+const recs = (r, a, b) => r.events.filter((x) => x.ms >= a && x.ms < b).map((x) => x.action).join();
+ok('K1', recs(wkey, wkey.t0, wkey.t2) === '' && offIn(wkey, wkey.t1, wkey.t2) >= 2,
+  `webcam, the key that starts the recording and 14 s with no key: dark, records [${recs(wkey, wkey.t0, wkey.t2)}]`);
+const k2 = act(wkey, 11, wkey.t2 - 200);
+ok('K2', k2 && k2.ms - wkey.t2 < 1200 && k2.live_on === 1 && offIn(wkey, k2.ms, wkey.t3) === 0,
+  `a key in the stream: on ${k2 ? k2.ms - wkey.t2 : null} ms after (action 11), no off for 6 s`);
+ok('K3', recs(wkey, wkey.t3, wkey.t5) === '11,3' && offIn(wkey, wkey.t3, wkey.t4) === 0,
+  `a second key while lit starts the time again, then dark: records [${recs(wkey, wkey.t3, wkey.t5)}]`);
+ok('K4', recs(wkey, wkey.t5 - 200, wkey.t6) === '11' && recs(wkey, wkey.t6, wkey.t7) === '3',
+  `a key after the dark lights it again; the longest hold ends dark: [${recs(wkey, wkey.t5 - 200, wkey.t7)}]`);
+ok('K5', recs(wkey, wkey.t7 - 200, Infinity) === '11,4' && wkey.level_end === 0,
+  `a key after that, then the session's end: [${recs(wkey, wkey.t7 - 200, Infinity)}], level ${wkey.level_end}`);
 
 const busy = flow('task-busy-at-plug', 8, 4, (s, r) => {
   s.key('UP'); s.run(1000);                   // a GUI event after the refusal: S_GUI tries again
@@ -218,7 +323,7 @@ ok('N1', sto.pc_state === 1 && ours(sto) === 0 && sto.events.length === 0, `Stor
 const hold = flow('mtp-hold', 255, 4, (s) => { s.run(20000); });
 ok('N2', ours(hold) === 0 && hold.events.length === 0, `Hold: ${ours(hold)} backlight calls from our code in 20 s (${hold.calls.length} in all)`);
 
-const flows = [mtp, live, late, leave, other, refused, fl, wk, wks, busy, sto, hold];
+const flows = [mtp, live, late, leave, other, refused, fl, wk, wks, tether, teDark, swap, wkey, busy, sto, hold];
 ok('F1', flows.every((f) => f.stop === null), 'no lab stop (fault, freeze or limit) in any flow');
 
 fs.writeFileSync(path.join(outDir, 'lab.json'), JSON.stringify({ checks, flows }, null, 1));
