@@ -13,7 +13,8 @@ decides pass or fail (a program or a person). It also links to the details.
 
 These safeguards apply to every build that reaches a camera.
 
-- **No unbootable build is flashed.** `epm2mod build make` runs each candidate in the emulator with `boot-test` and
+- **No unbootable build is flashed.** `epm2mod build make` runs each candidate in the emulator (a program that
+  runs the camera's firmware on a computer) with `boot-test` and
   `update-path-test`, and refuses to write a firmware file if either fails. The second test confirms that the camera
   can still load a firmware update, which is the recovery path from a bad flash
   ([start-up checks](../../emulator/boot/README.md#start-up-checks)).
@@ -90,7 +91,7 @@ communicates with the camera, its tests protect against writing bad files or sen
 The website and installer app live in `web/`, and the command-line tool serves the installer app via `epm2mod serve`.
 These checks guard against broken browser pages and an installer that fails to launch on a user's machine.
 
-1. **Checks and builds.** `npm run check` runs prettier and lint and the type check and the vitest unit tests and both
+1. **Checks and builds.** `npm run check` runs prettier, lint, the type check, the vitest unit tests, and both
    builds. It runs locally and in the Website workflow (`tools/ci.sh web`). See
    [development commands](../../web/README.md#development-commands).
 2. **Browser tests.** `npm run e2e` runs Playwright tests against both apps with stubbed backend calls, while
@@ -259,8 +260,8 @@ steps ensure that what ships to users matches what was tested.
    (`--final`) needs the same record of the build or of its rc's firmware. It needs no new camera run. A release of a
    named build (`--build`) does not check it. See
    [release check](commands-release.md#release-check).
-5. **Release candidate** (all three). Running the release workflow with `kind=rc` executes `tools/ci.sh` and
-   `release check` and the installer builds. It also runs `boot-test` and `update-path-test` and a check that only the
+5. **Release candidate,** or rc (all three). Running the release workflow with `kind=rc` executes `tools/ci.sh`,
+   `release check`, and the installer builds. It also runs `boot-test`, `update-path-test`, and a check that only the
    date label differs from the tested firmware. See [Releases](conventions.md#releases).
 6. **Release test on the camera** (firmware). A person flashes the release candidate (the Disable IBIS variant) and
    runs the scripts. `epm2mod release record` writes the `PASS` and `FAIL` lines into the plan. See
