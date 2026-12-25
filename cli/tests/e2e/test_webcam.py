@@ -344,7 +344,7 @@ def test_tether(env: Env, measure: Measure) -> None:
     folder = REPORTS / "tether"
     report = REPORTS / "tether-session.json"
     report.unlink(missing_ok=True)
-    card = set(_card(env.link))  # type: ignore[attr-defined]
+    card = _card(env.link)  # type: ignore[attr-defined]
     cli = ["uv", "run", "epm2mod", "camera", "webcam", "--port", str(PORT)]
     cli += ["--seconds", str(TETHER_S), "--tether", str(folder)]
     cli += ["--shoot", str(TETHER_SHOTS), "--report", str(report)]
@@ -363,11 +363,12 @@ def test_tether(env: Env, measure: Measure) -> None:
     )
     # before any check can fail: the session's photos leave the card whatever the verdict
     empty = empty_movies(env.link)  # type: ignore[attr-defined]
-    left = clear_new_files(env.link, card, folder)  # type: ignore[attr-defined]
+    clear_new_files(env.link, set(card), folder)  # type: ignore[attr-defined]
+    changed = card_changes(card, _card(env.link))  # type: ignore[attr-defined]
     # the session's own PASS and FAIL lines are the tether checks; W13 is test_photo_pause's
     _tether_checks(saved, measure)
     measure("empty movie files on the card", empty, [])
-    measure("the session's files left on the card", left, [])
+    measure("changes to the card after the session", changed, [])
 
 
 def _pause(name: str, measure: Measure) -> None:
@@ -405,7 +406,7 @@ def test_photo_steps(env: Env, measure: Measure) -> None:
     folder = REPORTS / "photo-steps"
     report = REPORTS / "photo-steps-session.json"
     report.unlink(missing_ok=True)
-    card = set(_card(env.link))  # type: ignore[attr-defined]
+    card = _card(env.link)  # type: ignore[attr-defined]
     cli = ["uv", "run", "python", str(Path(__file__).with_name("photo_steps.py"))]
     cli += ["--port", str(PORT), "--seconds", str(STEPS_S), "--tether", str(folder)]
     cli += ["--shoot", str(STEPS_SHOTS), "--report", str(report)]
@@ -424,12 +425,16 @@ def test_photo_steps(env: Env, measure: Measure) -> None:
             "report": json.loads(report.read_text()) if report.exists() else None,
         },
     )
+    # before any check can fail: the session's photos leave the card whatever the verdict
+    empty = empty_movies(env.link)  # type: ignore[attr-defined]
+    clear_new_files(env.link, set(card), folder)  # type: ignore[attr-defined]
+    changed = card_changes(card, _card(env.link))  # type: ignore[attr-defined]
     _tether_checks(saved, measure)
     whole = [s for s in saved["steps"] if s[2] == "recorder.photo (whole)"]
     measure("photos with their steps timed", len(whole), STEPS_SHOTS)
     measure("tracebacks", saved["stderr"].count("Traceback"), 0)
-    measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
-    measure("the session's files left on the card", clear_new_files(env.link, card, folder), [])  # type: ignore[attr-defined]
+    measure("empty movie files on the card", empty, [])
+    measure("changes to the card after the session", changed, [])
 
 
 @WEBCAM
@@ -461,6 +466,28 @@ def clear_new_files(link: Any, before: set[str], folder: Path) -> list[str]:
         if answer != camlink.OK:
             left.append(name)
     return left
+
+
+def card_changes(
+    before: dict[str, tuple[int, int]], after: dict[str, tuple[int, int]]
+) -> list[str]:
+    """What a test left different on the card: each file added, gone or of another size. An empty movie of an earlier
+    session may go: the webcam removes those at its start."""
+    was = {name: size for name, (_, size) in before.items()}
+    now = {name: size for name, (_, size) in after.items()}
+    return sorted(
+        [f"{n}: added, {now[n]} B" for n in now.keys() - was.keys()]
+        + [
+            f"{n}: gone"
+            for n in was.keys() - now.keys()
+            if was[n] or not n.upper().endswith(".MOV")
+        ]
+        + [
+            f"{n}: {was[n]} B, now {now[n]} B"
+            for n in was.keys() & now.keys()
+            if was[n] != now[n]
+        ]
+    )
 
 
 def _movies(link: Any) -> dict[str, tuple[int, int]]:
@@ -955,7 +982,7 @@ def test_screen(env: Env, measure: Measure) -> None:
     folder = REPORTS / time.strftime(
         "screen-%Y%m%d-%H%M%S"
     )  # new: an old file of the same name is not saved again
-    card = set(_card(env.link))  # type: ignore[attr-defined]
+    card = _card(env.link)  # type: ignore[attr-defined]
     values = {camscreen.BACKLIT_LCD: SCREEN_BACKLIT, camrecipes.DEBUG_LOG: 1}
     with camrecipes.settings_for(env.cam, values):  # type: ignore[arg-type]
         with env.released():  # type: ignore[attr-defined]
@@ -1006,13 +1033,23 @@ def test_screen(env: Env, measure: Measure) -> None:
         },
     )
     # before any check can fail: the test's photos leave the card whatever the verdict
-    left = clear_new_files(env.link, card, folder / "card")  # type: ignore[attr-defined]
+    made = _card(env.link).keys() - card.keys()  # type: ignore[attr-defined]
+    clear_new_files(env.link, set(card), folder / "card")  # type: ignore[attr-defined]
+    changed = card_changes(card, _card(env.link))  # type: ignore[attr-defined]
     checks = screen_verdicts(saved)
     got = plan_lines("screen", checks)
     measure("LCD and SCR", got, {cid: True for cid in got})
     measure("Debug Log records lost", saved["lost"], 0)
     measure("photos landed while tethering", saved["landed"], 1)
-    measure("the test's photos left on the card", left, [])
+    # the computer's in the webcam session, the photographer's while tethering: no half press released the shutter
+    photos = {Path(n).stem for n in made if not n.upper().endswith(".MOV")}
+    measure("photos the test took", len(photos), 2)
+    measure(
+        "empty movies the test left",
+        [n for n in sorted(made) if n.upper().endswith(".MOV")],
+        [],
+    )
+    measure("changes to the card after the test", changed, [])
 
 
 def run_shown(
