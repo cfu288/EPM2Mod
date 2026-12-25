@@ -13,6 +13,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -28,6 +31,9 @@ from featurelab import DIALS, Lab
 from epm2mod.paths import RepoPaths
 from epm2mod.pipeline import build_image, load_specs
 from epm2mod.stock import read_stock
+
+#: The checks whose card is not empty: a look pack, a RAW.
+CARDS = ("load_looks", "raw_art_bkt")
 
 
 class Bench:
@@ -50,7 +56,17 @@ class Bench:
         self.state(Profile("english", {1009: [1]}))
         with Lab(self.image, state=str(folder / "state.json")) as lab:
             self.texts: list[str] = lab.ask("texts")
-        (folder / "card").mkdir()
+        self.cards = {name: folder / name for name in ("empty", *CARDS)}
+        for card in self.cards.values():
+            card.mkdir()
+        pack = self.cards["load_looks"] / "EPM2LOOK.BIN"
+        films = [sys.executable, "-m", "epm2mod", "films", "set", "-o", str(pack)]
+        subprocess.run(
+            [*films, "--film=ART1=portra-400"], check=True, capture_output=True
+        )
+        photos = self.cards["raw_art_bkt"] / "DCIM" / "100OLYMP"
+        photos.mkdir(parents=True)
+        shutil.copy(ROOT / "emulator" / "testraw" / "PB130001.ORF", photos)
 
     def state(self, profile: Profile) -> str:
         """Write the profile's start state and return its file."""
@@ -64,7 +80,11 @@ class Bench:
         """Start the camera from the profile and run the check; its failure, or None."""
         start: dict[str, Any] = {
             "state": self.state(profile),
-            "card": str(self.folder / "card") if profile.card else None,
+            "card": (
+                str(self.cards.get(check, self.cards["empty"]))
+                if profile.card
+                else None
+            ),
             **({} if profile.clock else {"rtc": None}),
         }
         with Lab(self.image, texts=self.texts, **start) as lab:

@@ -66,7 +66,9 @@ class Lab:
             env=env,
         )
         self.texts = texts or []
-        self.ask("boot", bin=str(image), **boot)
+        self.start = {"bin": str(image), **boot}
+        self.start_ms = start_ms
+        self.ask("boot", **self.start)
         self.ask("run", ms=start_ms)
 
     def __enter__(self) -> Lab:
@@ -93,6 +95,13 @@ class Lab:
         if "error" in answer:
             raise LabStopped(f"{op}: {answer['error']}")
         return answer["ok"]
+
+    def restart(self, state: Path, **changes: Any) -> None:
+        """Switch the camera off and on; ``changes`` replace parts of the start (a card, the clock)."""
+        self.ask("off", file=str(state))
+        self.start |= {"state": str(state), **changes}
+        self.ask("boot", **self.start)
+        self.ask("run", ms=self.start_ms)
 
     def key(self, names: str, after: int = 400) -> None:
         """Press and release each key of the space-separated ``names``."""

@@ -20,7 +20,7 @@
    },
    "code": "gen/snap-focus/snap.s, specs snap-menu, snap-focus",
    "depends": {
-    "shooting mode": {"iAUTO": "off: the firmware's rule for setting 47 at 109 = 2 replaces every function (0x7E825DA8)", "SCN": "off: as iAUTO", "movie": "off"},
+    "shooting mode": {"SCN": "off: the firmware has no Fn function there (its rule for setting 47)", "movie": "off"},
     "focus mode": {"MF": "the first press applies the preset (snap.s PMF4); the second goes to S-AF, as Olympus's MF function does"},
     "Preset MF distance": {}, "Picture Mode": {}, "drive": {}, "Mysets for iAUTO": {}, "movie button": {},
     "Time Lapse Settings": {}, "Peaking": {}, "MF Assist": {}, "menu language": {}, "menu help box": {}, "touch screen": {},

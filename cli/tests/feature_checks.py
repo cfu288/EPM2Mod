@@ -91,11 +91,13 @@ def left(lab: Lab, dial: int, before: Mapping[int, list[int]]) -> None:
     Olympus's own change to iAUTO does, and with it what the firmware held back meanwhile (C-AF, ART BKT, drive).
     """
     assert lab.dial() == dial, f"the mode dial is {lab.dial()}, before {dial}"
-    if before[482][0] and not lab.ask("get", id=482):
-        before = {i: [r[1], r[1]] if len(r) > 1 else r for i, r in before.items()}
-        before[482] = [0, 0]
-        before = {i: r for i, r in before.items() if i not in FOLLOW_AF}
-    differ = changed(before, lab.table())
+    after = lab.table()
+    if (
+        before[482][0] and not after[482][0]
+    ):  # the values in use follow other rules now: compare the stored ones
+        before = {i: r[1:2] for i, r in before.items() if i not in FOLLOW_AF | {482}}
+        after = {i: r[1:2] for i, r in after.items()}
+    differ = changed(before, after)
     assert not differ, f"not back as before: {differ}"
 
 
@@ -207,7 +209,7 @@ def snap_focus(lab: Lab, p: Profile) -> None:
         lab.mode(p.dial)
     dial, before = lab.dial(), lab.table()
     lab.key(FN, 1500)
-    if dial in (DIALS["iAUTO"], DIALS["SCN"], DIALS["movie"]):
+    if dial in (DIALS["SCN"], DIALS["movie"]):
         left(lab, dial, before)
         alive(lab)
         return
