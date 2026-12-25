@@ -120,7 +120,7 @@ Run these commands from your clone, for example `uv run epm2mod build make NAME`
 - [`epm2mod lut`](docs/dev/commands-lut.md): Fit a .cube LUT or a HaldCLUT .png as a film simulation and score it. Choose the fitter's settings.
 - [`epm2mod log`](docs/dev/commands-log.md): Decode a Debug Log and compact old event dictionaries.
 - [`epm2mod camera`](docs/dev/camera-shell.md#using-epm2mod-camera): Run shell commands on a camera over USB. Save and compare camera settings.
-- [`epm2mod script`](docs/dev/camera-scripts.md): Check and stage and read a test script that runs on the camera.
+- [`epm2mod script`](docs/dev/camera-scripts.md): Check, stage, and read a test script that runs on the camera.
 - [`epm2mod release`](docs/dev/commands-release.md): Check release readiness and build the release zip archive.
 
 For the full contribution workflow, see [CONTRIBUTING.md](CONTRIBUTING.md).
