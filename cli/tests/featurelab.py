@@ -12,12 +12,20 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from types import TracebackType
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "emulator"))
 import emuenv  # type: ignore[import-not-found]  # noqa: E402
+
+from epm2mod import camlink, camrun, camscript, camshell, scriptlab  # noqa: E402
+from epm2mod.errors import UnavailableError  # noqa: E402
+from epm2mod.eventlog import load_dictionary  # noqa: E402
+from epm2mod.paths import RepoPaths  # noqa: E402
+from support import ROOT  # noqa: E402
+from fakecam import ALLOW, device_info  # noqa: E402
 
 #: GUI states (their high byte) with live view on: shooting, movie mode, the wait of interval shooting
 LIVE_VIEW = (0x51, 0x53, 0x5B)
@@ -219,6 +227,84 @@ class Lab:
             self.select(choose)
             self.key("OK", 600)
             self.live_view()
+
+
+class LabLink:
+    """A ``camlink.Transport`` to a lab: the camera layers' shell lines, memory reads and restarts reach the firmware in
+    the emulator. The lab has no USB, card list or lens, so ``read`` answers only the serial.
+    """
+
+    def __init__(self, lab: Lab, scratch: Path, serial: str = "LAB000001") -> None:
+        self.lab, self.scratch, self.serial = lab, scratch, serial
+        self.guard = camshell.Guard(ALLOW, may_grab=True)
+        self.sent: list[str] = []
+        #: raise a link error at this many lines from now (a cable pulled halfway); None: never
+        self.fail_after: int | None = None
+
+    def wait(self, seconds: float) -> None:
+        """Let the camera run for ``seconds`` of its own time."""
+        self.lab.ask("run", ms=round(1000 * seconds))
+
+    def shell(self, line: str) -> str:
+        """Send a line to the firmware's own shell. ``file reboot`` starts the camera again from its flash."""
+        if self.fail_after is not None:
+            self.fail_after -= 1
+            if self.fail_after < 0:
+                raise UnavailableError("the cable is out")
+        self.sent.append(line)
+        if line == "file reboot":
+            self.lab.ask("flash", file=str(self.scratch / "reboot.json"))
+            self.lab.start["state"] = str(self.scratch / "reboot.json")
+            self.lab.ask("boot", **self.lab.start)
+            self.lab.ask("run", ms=self.lab.start_ms)
+            raise UnavailableError("the camera left USB")
+        return str(self.lab.ask("shell", line=line))
+
+    def peek(self, address: int, length: int) -> bytes:
+        """Memory, at the cached address of the uncached view."""
+        at = address - 0x40000000 if 0xA0000000 <= address < 0xB0000000 else address
+        return bytes(self.lab.ask("peek", at=at, n=length))
+
+    def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
+        """The camera's DeviceInfo; no other operation."""
+        assert code == 0x1001, hex(code)
+        return camlink.OK, device_info(self.serial)
+
+    def live(self, parameter: int) -> int:
+        """The lab's session is always open."""
+        return camlink.OK
+
+    def events(self) -> bytes:
+        """The lab lists no files."""
+        return b""
+
+    def close(self) -> None:
+        """Nothing to give back."""
+
+
+class Halfway(Exception):
+    """A script stops here, as when the cable comes out."""
+
+
+def run_script(link: LabLink, build: str, name: str, stop: int | None = None) -> str:
+    """Run tools/release-test/NAME.src by the cable runner, to ``stop`` percent of its steps when given; '' when it ran
+    as asked, else why not. Its photo checks need a real camera, so no verdict is read here.
+    """
+    repo = RepoPaths(ROOT)
+    form = camscript.Format.load(json.loads(repo.location("script_tables").read_text()))
+    source = ROOT / "tools" / "release-test" / f"{name}.src"
+    test = camscript.parse(source.read_text(), form)
+    words = load_dictionary(scriptlab.build_events(repo, repo.build(build)))
+
+    def on_op(i: int) -> None:
+        if stop is not None and i >= len(test.ops) * stop // 100:
+            raise Halfway
+
+    try:
+        run, notes = camrun.run(link, test, form, words, wait=link.wait, on_op=on_op)
+    except Halfway:
+        return ""
+    return "" if run.status == 0 else str(notes.stopped)
 
 
 def row(value: int) -> list[int]:

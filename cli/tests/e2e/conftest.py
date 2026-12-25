@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 
 import envs
-from epm2mod import camruns
+from epm2mod import camrestore, camruns
 
 HERE_E2E = Path(__file__).parent
 
@@ -124,27 +124,29 @@ def _invariance() -> tuple[bool, str]:
 
 
 def _restore() -> tuple[bool, str]:
-    """A setting that keys changed (no Get read its old value) is written back from the table read before, and a
-    Myset that a run reset is saved again by the Reset/Myset keys."""
+    """A setting that keys changed (no Get read its old value) is written back from the state read before, and a
+    Myset that a run reset has its flag and its settings again."""
     from fakecam import FakeCamera
 
-    from epm2mod import camprim
+    from epm2mod import camrecipes
 
     camera = FakeCamera()
-    camera.gui = 0x5100
-    camera.settings.update(
-        {25: [0, 0], 43: [3, 3], 442: [0, 0], 1000: [0, 1], 1004: [0, 1]}
-    )
+    camera.settings.update({i: [0, 0] for i in (25, 41, *range(1000, 1008))})
+    camera.settings[1000] = camera.settings[1004] = [0, 1]
+    camera.mysets[1402 + 6] = 1536
     link = camera.link()
-    before = envs.settings_table(camprim.app_tool_getmodeinfo(link))
+    before = camrestore.read(link, "mtp")
     camera.settings.update({25: [1, 1], 1000: [0, 0], 1004: [0, 0]})
-    lines = envs.restore_table(link, before, lambda _: None)
+    camera.mysets[1402 + 6] = 0
+    cam = camrecipes.Cam(link, say=lambda _: None, wait=lambda _: None)
+    result = camrestore.restore(cam, before, "mtp", {})
     ok = (
         camera.settings[25] == [0, 0]
         and camera.settings[1000] == [0, 1]
-        and "by hand" not in "".join(lines)
+        and camera.mysets[1402 + 6] == 1536
+        and not result.left
     )
-    return ok, "; ".join(lines)
+    return ok, "; ".join(result.lines())
 
 
 def _budget() -> tuple[bool, str]:
@@ -404,7 +406,7 @@ def pytest_sessionstart(session: pytest.Session) -> None:
         camera_env.restore_from(Path(config.getoption("restore_from")))
         camera_env.close()
         lines = (envs.REPORTS / "restore.txt").read_text().splitlines()
-        left = [x for x in lines if "by hand" in x]
+        left = [x for x in lines if camrestore.LEFT in x]
         pytest.exit(
             "restore:\n  " + ("\n  ".join(lines) or "nothing differed"),
             returncode=1 if left else 0,

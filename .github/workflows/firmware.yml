@@ -65,7 +65,7 @@ jobs:
           other=$(printf '%s\n' "$changed" | grep -vE '\.(md|png|jpe?g|svg|gif)$' || true)
           if [ -z "$other" ]; then
             part=docs
-          elif printf '%s\n' "$changed" | grep -qE '^(data/builds/|data/specs/|data/pinned-build\.json|data/logdict/|gen/|emulator/|tools/release-test/|tools/freespace\.py|tools/ci\.sh|third_party/|\.github/workflows/firmware\.yml|cli/src/epm2mod/(asm|build|disasm|elf|emu|firmware|hook|look|patch|release|script|spec)|cli/tests/(fanout|feature_checks|featurelab)\.py|cli/tests/settings/|cli/tests/integration/(test_firmware_gate|test_myset_lab|test_settings_fanout|test_emulator_scripts|test_hookcheck)\.py)'; then
+          elif printf '%s\n' "$changed" | grep -qE '^(data/builds/|data/specs/|data/pinned-build\.json|data/logdict/|gen/|emulator/|tools/release-test/|tools/freespace\.py|tools/ci\.sh|third_party/|\.github/workflows/firmware\.yml|cli/src/epm2mod/(asm|camrestore|build|disasm|elf|emu|firmware|hook|look|patch|release|script|spec)|cli/tests/(fanout|feature_checks|featurelab)\.py|cli/tests/settings/|cli/tests/integration/(test_firmware_gate|test_myset_lab|test_settings_fanout|test_camera_restore|test_emulator_scripts|test_hookcheck)\.py)'; then
             part=firmware
           else
             part=cli
@@ -115,7 +115,7 @@ jobs:
       fail-fast: false # A part that fails does not stop the others, so one run shows every failed script.
       matrix:
         part:
-          - tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_settings_fanout.py
+          - tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_settings_fanout.py tests/integration/test_camera_restore.py
           - tests/integration/test_emulator_scripts.py
     steps:
       - name: Check out

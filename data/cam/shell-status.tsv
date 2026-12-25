@@ -459,7 +459,7 @@ prm help	not-yet-tested	read-only candidate: prmdbg [com] [val1] [val2] c
 prm getvalues	not-yet-tested	read-only candidate: DBG_PRM_INDEX_TAG_NOT_EXIST
 prm getval	allowed	data/cam/allow.json has a line that starts with it (evidence there)
 prm getstr	allowed	data/cam/allow.json has a line that starts with it (evidence there)
-prm setval	never-send	family.tsv class FLASH: writes any prm tag; a FLASH or BKRAM tag is saved
+prm setval	never-send	writes any prm tag; a FLASH or BKRAM tag is saved. `camera restore` alone sends it, for the mode dial (9954) and the Mysets (85d4)
 prm setstr	never-send	family prm drives hardware, power or a store; not read-only by its name
 prm getval_def	allowed	data/cam/allow.json has a line that starts with it (evidence there)
 prm getstr_def	allowed	data/cam/allow.json has a line that starts with it (evidence there)
@@ -2119,7 +2119,7 @@ mcon Set_CameraInfo	never-send	family.tsv class SETTING: writes a setting
 mcon Set_CameraUserInfo	never-send	its name or help says it acts: 'Set_CameraUserInfo'
 mcon Set_CameraInfo_Simple	never-send	its name or help says it acts: 'Set_CameraInfo_Simple'
 mcon Set_CameraUserInfo_Simple	never-send	its name or help says it acts: 'Set_CameraUserInfo_Simple'
-mcon Get_CameraBankInfo	not-yet-tested	read-only candidate: value:0
-mcon Set_CameraBankInfo	never-send	its name or help says it acts: 'Set_CameraBankInfo'
+mcon Get_CameraBankInfo	not-yet-tested	read-only (V lab 2026-12-25): `mcon Get_CameraBankInfo ID BANK` prints column 3 (bank 0) or 4 (bank 1) of `app tool getmodeinfo`
+mcon Set_CameraBankInfo	never-send	writes the copy of a setting that another shooting mode uses (V lab 2026-12-25: this one value only). `camera restore` alone sends it
 mcon Get_MyBankInfo_Data	not-yet-tested	read-only candidate: value:0
 mcon mcon_mode_mymode_get_camerainfo	not-yet-tested	effect not read yet; in the lab: value:0

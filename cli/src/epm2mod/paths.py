@@ -203,6 +203,11 @@ class RepoPaths:
         return self.location("cam_command_status")
 
     @property
+    def cam_restore(self) -> Path:
+        """What a restore can do with each setting: restorable, myset or state, with the reason (a TSV file)."""
+        return self.location("cam_restore")
+
+    @property
     def cam_families(self) -> Path:
         """The shell's sub-commands, one row each: arguments, effect, class and evidence (a TSV file)."""
         return self.location("cam_families")

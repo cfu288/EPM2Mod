@@ -100,7 +100,7 @@ Controls the camera application, the part the user sees: read and write settings
 | `app key m` | KEY | none | nothing (an empty answer) | Presses and releases the MENU key, to test the menus without hands |
 | `app key i` | KEY | none | nothing (an empty answer) | Presses and releases the INFO key, to test the menus without hands |
 | `app key zd` | KEY | none | nothing (an empty answer) | Presses and releases the Fn key, to test the menus without hands |
-| `app tool getmodeinfo` | READ | none | `@S` (text): start of the table; `@D<id>` (decimal): the info id, 0 to 1034 (736 rows); `column 1` (decimal integer, signed): current value: what the camera uses now; `app Set_CameraInfo` and the menus write it; `column 2` (decimal integer, signed): stored value: what a mode change brings back; `app Set_CameraUserInfo` and the menus write it; `column 3` (decimal integer, signed): bank 0 copy in flash: a bank save (mode change, power-off, Myset save) copies the stored value here for ids that the current mode's bank list puts in bank 0; `column 4` (decimal integer, signed): bank 1 copy in flash: the same for ids in bank 1 (scene, ART and some P/A/S/M groups); `column 5` (decimal): always 0 so far; meaning unknown; `@E` (text): end of the table; a snapshot without it is cut | Dumps every info id as one `@D` row: the id, then five values. 1: the current value (Set_CameraInfo writes it). 2: the stored value (Set_CameraUserInfo). 3 and 4: the copies in flash of the two banks, one column per id's bank: a mode change, power-off and a Myset save copy the stored value there (code: 0x7E706B75), and no cable command writes them. 5: always 0 so far |
+| `app tool getmodeinfo` | READ | none | `@S` (text): start of the table; `@D<id>` (decimal): the info id, 0 to 1034 (736 rows); `column 1` (decimal integer, signed): current value: what the camera uses now; `app Set_CameraInfo` and the menus write it; `column 2` (decimal integer, signed): stored value: what a mode change brings back; `app Set_CameraUserInfo` and the menus write it; `column 3` (decimal integer, signed): bank 0 copy in flash: a bank save (mode change, power-off, Myset save) copies the stored value here for ids that the current mode's bank list puts in bank 0; `column 4` (decimal integer, signed): bank 1 copy in flash: the same for ids in bank 1 (scene, ART and some P/A/S/M groups); `column 5` (decimal): always 0 so far; meaning unknown; `@E` (text): end of the table; a snapshot without it is cut | Dumps every info id as one `@D` row: the id, then five values. 1: the current value (Set_CameraInfo writes it). 2: the stored value (Set_CameraUserInfo). 3 and 4: the copies in flash of the two banks, one column per id's bank: a mode change, power-off and a Myset save copy the stored value there (code: 0x7E706B75), and over the cable only `epm2mod camera restore` writes them. 5: always 0 so far |
 | `app tool getmodeconf` | READ | none | `@S, @E` (text): start and end; `@D<id>,<a>,<b>` (decimal): an info id and two numbers; meaning unknown (camera: 40,0,2 and 692,25,4) | Prints the mode configuration in the same `@D` form |
 
 ### prm
@@ -110,6 +110,7 @@ Reads the parameter store, where the firmware keeps every stored setting and fac
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
 | `prm getval <num>` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `Cnt:` (decimal): number of elements of the tag; `Addr:` (8 hex digits): RAM address of the tag's value; `-- [n] =` (8 hex digits): element n of the value | Reads a prm tag, the firmware's store of parameters |
+| `prm getval 9954` | READ | none | `-- [0] =` (8 hex digits): the dial state: 1 P, 2 A, 3 S, 4 M, 0A movie, 2A SCN, 31 iAUTO, 33 ART, 35 to 38 Myset1 to Myset4 | Reads the shooting mode the camera starts in |
 | `prm getstr <num>` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `str = [...]` (text): the tag read as a string; empty for the tags that ran | Reads a prm tag as a string |
 | `prm getval_def <num>` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `DV =` (8 hex digits): the tag's default value | Reads a prm tag's default value |
 | `prm getstr_def <num>` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `DS = [...]` (text): the tag's default as a string | Reads a prm tag's default string |
@@ -308,7 +309,7 @@ The `app tool getmodeinfo` command prints the camera's settings table, one row p
 |---|---|---|---|
 | 1 | Current value | Written by `app Set_CameraInfo`, a card script's `set` and `set ... current`, and camera menus or keys. This is the value the camera currently uses | camera, lab |
 | 2 | Stored value | Written by `app Set_CameraUserInfo`, a card script's `set` (not `set ... current`), and camera menus. A mode change restores this value into column 1 | camera, lab |
-| 3 | Bank 0 copy (flash) | Written by a bank save (a mode change, power-off, or Myset save), which copies the stored value of each id assigned to bank 0 in the current mode's bank list. No cable command writes it | lab (mode change: 22 and 43, 2026-12-11), code (0x7E706B75) |
+| 3 | Bank 0 copy (flash) | Written by a bank save (a mode change, power-off, or Myset save), which copies the stored value of each id assigned to bank 0 in the current mode's bank list. Over the cable, only `epm2mod camera restore` writes it | lab (mode change: 22 and 43, 2026-12-11), code (0x7E706B75) |
 | 4 | Bank 1 copy (flash) | Written by the same bank save for ids assigned to bank 1 (scene, ART, movie, and some groups of P) | lab (Myset save), code |
 | 5 | Unknown | Always 0 so far | camera, lab |
 
@@ -318,12 +319,12 @@ Which bank an id belongs to depends on the shooting mode. In P mode, it also dep
 
 This behavior creates two consequences for testing:
 
-- After a mode change (switching the shooting mode), column 3 of id 43 holds the mode the camera left. In the lab, id 43 read `3,3,5,3,0` after switching S to P, and restoring columns 1 and 2 does not undo this.
+- After a mode change (switching the shooting mode), column 3 of id 43 holds the mode the camera left. In the lab, id 43 read `3,3,5,3,0` after switching S to P, and restoring columns 1 and 2 does not undo this. `epm2mod camera restore` writes all four columns.
 - Power-off writes column 3 or 4 again from the stored value for every id in the current mode's bank list. Read the table after a power cycle to see what the camera keeps.
 
 ### camera snapshot and camera diff
 
-You can capture a full JSON snapshot of the camera's state and compare two snapshots to see what changed. Running `epm2mod camera snapshot FILE` executes `pwr vbat`, `pwr level`, `pwr tmp`, `sdk api l06`, `lens confdata lens`, `lens confdata adapter`, and `app tool getmodeinfo`, then writes the results as JSON:
+You can capture a full JSON snapshot of the camera's state and compare two snapshots to see what changed. Running `epm2mod camera snapshot FILE` executes `pwr vbat`, `pwr level`, `pwr tmp`, `sdk api l06`, `lens confdata lens`, `lens confdata adapter`, `app tool getmodeinfo`, `prm getval 9954`, and `sdk api E01`, then writes the results as JSON:
 
 | Key | Type | Content |
 |---|---|---|
@@ -331,6 +332,10 @@ You can capture a full JSON snapshot of the camera's state and compare two snaps
 | `counters` | object: name → decimal | Counters from `sdk api l06`, converted from hex. `RELEASE` is the shutter count. `STROBE`, `CLEANING`, `USF`, `LIVEVIEW`, `LIFE_TEST`, and `BLUR` are named by the firmware; their meanings are inferred from the names |
 | `battery` | object: name → hex word (string) | `vbat16`, `vbat8` (raw ADC, not volts), `Level` (percent in hex, `00000064` = 100), and `tmp` (raw ADC) |
 | `lens`, `adapter` | object: name → string | `id` (6 decimals), `serial_number`, and `firm_version`. All are zero or empty when no lens or adapter is attached |
+| `serial`, `label` | string or null | The camera body's serial number, and the build label (null in USB mode Storage) |
+| `dial` | decimal or null | The shooting mode the camera starts in: 1 P, 2 A, 3 S, 4 M, 10 movie, 42 SCN, 49 iAUTO, 51 ART, 53 to 56 Myset1 to Myset4 |
+| `clock` | string or null | The camera's date and time, null when the clock is not set |
+| `mysets` | string or null | The settings inside the Mysets: 12,618 32-bit values, compressed (null in USB mode Storage) |
 | `answers` | object: line → text | Each raw answer as printed by the camera |
 
 Running `epm2mod camera diff A B` prints one line for each value that differs between two snapshots and exits with status 1 when any differences are found:

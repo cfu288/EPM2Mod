@@ -1284,8 +1284,8 @@ def app_key_zd(link: Transport) -> str:
 def app_tool_getmodeinfo(link: Transport) -> str:
     """Dumps every info id as one `@D` row: the id, then five values. 1: the current value (Set_CameraInfo writes it).
     2: the stored value (Set_CameraUserInfo). 3 and 4: the copies in flash of the two banks, one column per id's
-    bank: a mode change, power-off and a Myset save copy the stored value there (code: 0x7E706B75), and no cable
-    command writes them (lab 2026-12-11: 22 went 1,1,0 to 1,1,1 at power-off; a change from P to A wrote 22's
+    bank: a mode change, power-off and a Myset save copy the stored value there (code: 0x7E706B75), and over the
+    cable only `epm2mod camera restore` writes them (lab 2026-12-11: 22 went 1,1,0 to 1,1,1 at power-off; a change from P to A wrote 22's
     stored value into its column 3, and a change from S to P wrote 5, the mode left, into 43's column 3; a Myset
     save moved 22, 109 and 280 in column 3 and 46, 69, 80, 111 and 318 in column 4; camera: guide-shots run 2
     left 22 and 43's column 3 changed after a restore). 5: always 0 so far (``app tool getmodeinfo``).
@@ -1371,6 +1371,33 @@ def prm_getval(link: Transport, tag: Literal["3505", "0x0db1"]) -> str:
         V lab (class READ; example from lab 2026-12-07).
     """
     return shell(link, f"prm getval {tag}")
+
+
+@primitive_of("prm getval 9954", ())
+def prm_getval_dial(link: Transport) -> str:
+    """Reads the shooting mode the camera starts in (``prm getval 9954``).
+
+    Use: The settings snapshot: a restore needs it beside the settings table
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+
+    Returns:
+        The console text: the tag's count and address, then its one element in hex
+
+    Raises:
+        PermissionError: the allow-list or the never-send list refused the line; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        > prm getval 9954
+        Cnt:1(dec), Addr:604131B0(hex)
+        -- [0] = 00000003(hex)
+
+    Camera:
+        V lab (class READ; example from lab 2026-12-25).
+    """
+    return shell(link, "prm getval 9954")
 
 
 @primitive_of("prm getstr <num>", ("3505",))

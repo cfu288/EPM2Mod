@@ -72,7 +72,7 @@ Use `camera snapshot` to record the camera's settings, counters, battery, lens, 
 uv run epm2mod camera snapshot /path/to/before.json
 ```
 
-A snapshot runs seven commands: `pwr vbat`, `pwr level`, `pwr tmp`, `sdk api l06`, `lens confdata lens`, `lens confdata adapter`, and `app tool getmodeinfo`. If `getmodeinfo` is truncated (missing `@E`), no file is written and the exit status is 6.
+A snapshot runs nine commands: `pwr vbat`, `pwr level`, `pwr tmp`, `sdk api l06`, `lens confdata lens`, `lens confdata adapter`, `app tool getmodeinfo`, `prm getval 9954` (the shooting mode the camera starts in), and `sdk api E01` (the clock). It also holds the camera's serial number. In USB mode MTP it holds the build label and the settings inside the Mysets too. If `getmodeinfo` is truncated (missing `@E`), no file is written and the exit status is 6.
 
 ### camera diff
 
@@ -81,6 +81,28 @@ Use `camera diff` to compare two snapshots and see every changed value with its 
 ```sh
 uv run epm2mod camera diff /path/to/before.json /path/to/after.json
 ```
+
+### camera restore
+
+Use `camera restore` to put a camera back to one of its snapshots, for example after a test run. Look at the changes first, then run it:
+
+```sh
+uv run epm2mod camera restore /path/to/before.json --dry-run
+uv run epm2mod camera restore /path/to/before.json
+```
+
+The command does these steps:
+
+1. It reads the camera and refuses a snapshot of another camera (the serial number), or one with other setting ids. Then it writes nothing.
+2. It writes each value that differs: the current value, the stored value, the copies for the other shooting modes, the saved Mysets with their settings, and the mode dial.
+3. When the shooting mode changes, it restarts the camera once with the cable in, because the camera reads the mode dial only when it starts.
+4. It saves the settings with `prm psave 8`, reads everything again, and prints a line per setting.
+
+It exits 1 when something is not back, and the line that starts with `NOT back` says why. When the cable comes out halfway, run it again.
+
+A restore sends lines that every other command is refused: any setting id, `mcon Set_CameraBankInfo`, and `prm setval` for the tags 9954 and 85d4. The guard takes them as whole lines (`Guard.granted`), made from the snapshot of this camera, and only while the restore writes. [data/cam/restore.tsv](../../data/cam/restore.tsv) says for each of the 736 ids whether a restore puts it back or the camera sets it by itself. The evidence is in the [notes](../../experiments/2026-12-25-camera-restore/NOTES.md).
+
+The camera test suite uses the same functions (`epm2mod.camrestore`): it saves the camera's state in `build/test-reports/e2e/camera-state-TIME.json` when it starts, and puts it back after each check, after each script, and at the end. When a session was killed, that file is still there: give it to `camera restore`. A camera task's script calls `camera snapshot` before its first step and `camera restore` after its last.
 
 ### camera tether
 
@@ -468,7 +490,7 @@ Controls the camera application, the part the user sees: read and write settings
 | `app key m` | KEY | none | Presses and releases the MENU key, to test the menus without hands | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | what the hand key does: the menus may change settings or write a card file (lab) | V lab: same call at 0x7E880F0C as the hand key and the same screen |
 | `app key i` | KEY | none | Presses and releases the INFO key, to test the menus without hands | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | what the hand key does: the menus may change settings or write a card file (lab) | V lab: same call at 0x7E880F0C as the hand key and the same screen |
 | `app key zd` | KEY | none | Presses and releases the Fn key, to test the menus without hands | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | what the hand key does: the menus may change settings or write a card file (lab) | V lab: same call at 0x7E880F0C as the hand key |
-| `app tool getmodeinfo` | READ | none | Dumps every info id as one `@D` row: the id, then five values. 1: the current value (Set_CameraInfo writes it). 2: the stored value (Set_CameraUserInfo). 3 and 4: the copies in flash of the two banks, one column per id's bank: a mode change, power-off and a Myset save copy the stored value there (code: 0x7E706B75), and no cable command writes them. 5: always 0 so far | The settings snapshot: `epm2mod camera snapshot` sends it. A diff of two dumps names the id a menu action changed | `@S`, 736 `@D` rows, `@E` (about 13 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, card writes 0; bank copies: lab 2026-12-11: 22 went 1,1,0 to 1,1,1 at power-off; a change from P to A wrote 22's stored value into its column 3, and a change from S to P wrote 5, the mode left, into 43's column 3; a Myset save moved 22, 109 and 280 in column 3 and 46, 69, 80, 111 and 318 in column 4; camera: guide-shots run 2 left 22 and 43's column 3 changed after a restore |
+| `app tool getmodeinfo` | READ | none | Dumps every info id as one `@D` row: the id, then five values. 1: the current value (Set_CameraInfo writes it). 2: the stored value (Set_CameraUserInfo). 3 and 4: the copies in flash of the two banks, one column per id's bank: a mode change, power-off and a Myset save copy the stored value there (code: 0x7E706B75), and over the cable only `epm2mod camera restore` writes them. 5: always 0 so far | The settings snapshot: `epm2mod camera snapshot` sends it. A diff of two dumps names the id a menu action changed | `@S`, 736 `@D` rows, `@E` (about 13 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, card writes 0; bank copies: lab 2026-12-11: 22 went 1,1,0 to 1,1,1 at power-off; a change from P to A wrote 22's stored value into its column 3, and a change from S to P wrote 5, the mode left, into 43's column 3; a Myset save moved 22, 109 and 280 in column 3 and 46, 69, 80, 111 and 318 in column 4; camera: guide-shots run 2 left 22 and 43's column 3 changed after a restore |
 | `app tool getmodeconf` | READ | none | Prints the mode configuration in the same `@D` form | unknown | `@S`, a few `@D` rows, `@E` | none | V lab |
 
 `app evstat <keyword>`, lab 2026-12-07:
@@ -642,6 +664,7 @@ Reads the parameter store, where the firmware keeps every stored setting and fac
 | Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|---|
 | `prm getval <num>` | READ | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag, the firmware's store of parameters | Read a parameter the project knows by tag, for example 0x0db1 (the ship flag) | the tag's count and address, then each element in hex | none | V lab |
+| `prm getval 9954` | READ | none | Reads the shooting mode the camera starts in | The settings snapshot: a restore needs it beside the settings table | the tag's count and address, then its one element in hex | none | V lab 2026-12-25 (webcam-17 Disable IBIS): 3 in S, as `mcon if camera_get2`; the tag is in the MODE store (`prm getdevice 9954` 7) |
 | `prm getstr <num>` | READ | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag as a string | unknown | `str = [` the string `]` | none | V lab |
 | `prm getval_def <num>` | READ | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag's default value | Compare a tag with its default | `DV =` and the default in hex | none | V lab |
 | `prm getstr_def <num>` | READ | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag's default string | unknown | `DS = [` the string `]` | none | V lab |
@@ -655,6 +678,14 @@ Reads the parameter store, where the firmware keeps every stored setting and fac
 > prm getval 0x0db1
 Cnt:1(dec), Addr:603B4740(hex)
 -- [0] = 00000000(hex)
+```
+
+`prm getval 9954`, lab 2026-12-25:
+
+```text
+> prm getval 9954
+Cnt:1(dec), Addr:604131B0(hex)
+-- [0] = 00000003(hex)
 ```
 
 `prm getstr <num>`, lab 2026-12-07:

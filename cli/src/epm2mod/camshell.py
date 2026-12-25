@@ -215,11 +215,16 @@ class Guard:
         self.folder: str | None = None
         self.dumps = 0
         self.grabs: set[str] = set()
+        #: Whole lines that ``camrestore`` sends now: each writes back one value of a snapshot of this very camera.
+        #: They go before ``NEVER`` and the allow-list, because each is one exact line, not a pattern.
+        self.granted: frozenset[str] = frozenset()
 
     def check(self, line: str) -> str | None:
         """Return None if ``line`` may be sent now, else why it is refused."""
         if len(line) > LINE_MAX or not line.isascii() or not line.isprintable():
             return f"longer than {LINE_MAX} characters or not printable ASCII"
+        if line in self.granted:
+            return None
         if any(re.search(rule, line) for rule in NEVER):
             return "on the never-send list"
         if not any(p.match(line) for p in self.allow.patterns):
@@ -1023,7 +1028,7 @@ def open_camera(mtp: bool = False) -> tuple[Session, Callable[[], None]]:
     return session, close
 
 
-#: The lines of a snapshot, in order: battery, counters, lens and adapter, settings.
+#: The lines of a snapshot, in order: battery, counters, lens and adapter, settings, mode dial (tag 0x9954), clock.
 SNAPSHOT_LINES = (
     "pwr vbat",
     "pwr level",
@@ -1032,6 +1037,8 @@ SNAPSHOT_LINES = (
     "lens confdata lens",
     "lens confdata adapter",
     "app tool getmodeinfo",
+    "prm getval 9954",
+    "sdk api E01",
 )
 
 
@@ -1059,6 +1066,18 @@ def parse_fields(text: str) -> dict[str, str]:
     }
 
 
+def parse_dial(text: str) -> int | None:
+    """Return the stored mode dial state of a ``prm getval 9954`` answer (1 P, 2 A, 3 S, 4 M), None when it has none."""
+    match = re.search(r"\[0\] = ([0-9A-Fa-f]{8})", text)
+    return int(match[1], 16) if match else None
+
+
+def parse_clock(text: str) -> str | None:
+    """Return the date and time of an ``sdk api E01`` answer, None when the clock is not set."""
+    match = re.search(r"\d{4}/\d\d/\d\d \d\d:\d\d:\d\d", text)
+    return match[0] if match and not match[0].startswith("0000") else None
+
+
 def snapshot(answers: dict[str, str]) -> dict[str, Any]:
     """Return the snapshot document of the answers to ``SNAPSHOT_LINES``.
 
@@ -1082,6 +1101,8 @@ def snapshot(answers: dict[str, str]) -> dict[str, Any]:
         "battery": battery,
         "lens": parse_fields(answers.get("lens confdata lens", "")),
         "adapter": parse_fields(answers.get("lens confdata adapter", "")),
+        "dial": parse_dial(answers.get("prm getval 9954", "")),
+        "clock": parse_clock(answers.get("sdk api E01", "")),
         "answers": answers,
     }
 
@@ -1128,4 +1149,9 @@ def diff(a: dict[str, Any], b: dict[str, Any], names: dict[int, str]) -> list[st
                 out.append(
                     f"{part}.{key}: {part_a.get(key, '-')} -> {part_b.get(key, '-')}"
                 )
+    if "dial" in a and "dial" in b and a["dial"] != b["dial"]:
+        out.append(f"mode dial: {a['dial']} -> {b['dial']}")
+    kept_a, kept_b = a.get("mysets"), b.get("mysets")
+    if kept_a and kept_b and kept_a != kept_b:
+        out.append("the settings inside the Mysets differ")
     return out

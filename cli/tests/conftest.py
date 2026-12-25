@@ -194,7 +194,7 @@ def env(request: pytest.FixtureRequest, _envs: dict[str, Env]) -> Iterator[Env]:
         pytest.skip(made.halted)  # type: ignore[attr-defined]
     record: dict[str, Any] = {"env": name, "before": made.snapshot(), "samples": []}
     waited = made.owner_s()
-    table = made.table()  # every setting the check changed is written back after it
+    state = made.state()  # every setting the check changed is written back after it
     first_mark = len(made.marks)
     stop = threading.Event()
     period = (
@@ -212,7 +212,7 @@ def env(request: pytest.FixtureRequest, _envs: dict[str, Env]) -> Iterator[Env]:
     finally:
         stop.set()
         thread.join()
-        record["restored"] = made.restore(table)
+        record["restored"] = made.restore(state)
     record["samples"] = sorted(
         record["samples"] + made.marks[first_mark:], key=lambda s: s["t"]
     )

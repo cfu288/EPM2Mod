@@ -795,8 +795,8 @@ COMMANDS: dict[str, Command] = {
         Command(
             "camera",
             DEVELOPERS,
-            "Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff, commands).",
-            "nothing by itself: give an action (run, snapshot, diff or commands)",
+            "Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff, restore, commands).",
+            "nothing by itself: give an action (run, snapshot, diff, restore or commands)",
             True,
             "",
             ("epm2mod camera run --help",),
@@ -853,6 +853,28 @@ COMMANDS: dict[str, Command] = {
                 "differences": "a line per changed setting or value, as the text output shows them"
             },
             {1: "the snapshots differ"},
+        ),
+        Command(
+            "camera restore",
+            DEVELOPERS,
+            "Put the camera's settings back to a snapshot of the same camera, save them in the camera, then read "
+            "them again and compare.",
+            "a line per setting that went back, that the camera changes by itself, and that is not back; with "
+            "--dry-run, a line per value it would write",
+            True,
+            "",
+            (
+                "epm2mod camera restore BEFORE --dry-run",
+                "epm2mod camera restore BEFORE",
+            ),
+            {},
+            {
+                1: "something is not back: its line says why",
+                6: "no camera in USB mode MTP (or Storage), no agent on macOS, a USB error, or the camera did not "
+                "save: run the command again",
+                7: "the snapshot is of another camera, names no camera, or holds other settings than this firmware: "
+                "nothing is written",
+            },
         ),
         Command(
             "camera usb-mode",
@@ -2784,9 +2806,49 @@ def _cam_commands(args: argparse.Namespace, ctx: Context) -> int:
     return 0 if hits else DIFFERS
 
 
+def _cam_restore(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera restore``: write a snapshot's values back to the camera it was taken from."""
+    from . import camconnect, camlink, camrecipes, camrestore
+
+    checkout = ctx.checkout()
+    saved = read_json(Path(args.snapshot))
+    if not isinstance(saved, dict) or not isinstance(saved.get("settings"), dict):
+        raise UsageError(f"{args.snapshot}: not a snapshot")
+    mode, link = camconnect.open_link(checkout, "auto")
+    cam = camrecipes.Cam(link, say=_hint)
+    try:
+        if args.dry_run:
+            now = camrestore.read(link, mode)
+            camrestore.check_same(saved, now)
+            names = link.guard.allow.names
+            held = camrestore.blocked(saved, now)
+            for change in camrestore.changes(saved, now, names):
+                why = held.get(change.info or 0)
+                print(
+                    f"{change.what}: {why}"
+                    if why
+                    else f"{change.what}: would send {change.line!r} (now {change.now})"
+                )
+            return 0
+        allow = link.guard.allow
+        result = camrestore.restore(
+            cam,
+            saved,
+            mode,
+            camrestore.state_ids(checkout.cam_restore),
+            lambda usb: camlink.connect(allow, usb),
+        )
+    finally:
+        cam.link.close()
+    for line in result.lines():
+        print(line)
+    print(f"{len(result.back)} restored, {len(result.left)} not back")
+    return DIFFERS if result.left else 0
+
+
 def _cam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera run``, ``camera snapshot`` or ``camera diff`` (developers)."""
-    from . import camconnect, camprim, camshell
+    from . import camconnect, camprim, camrestore, camshell
 
     checkout = ctx.checkout()
     allow = camconnect.allow_list(checkout)
@@ -2808,10 +2870,19 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
                 print(f"would send {line!r}")
             print(f"would write {args.out}")
             return 0
-        with camconnect.connected(checkout, "auto") as link:
-            document = camshell.take_snapshot(link.shell, allow)
+        mode, link = camconnect.open_link(checkout, "auto")
+        try:
+            document = camrestore.take(link, mode)
+        finally:
+            link.close()
         write_json(Path(args.out), document)
         print(f"wrote {args.out}: {len(document['settings'])} settings")
+        if not document["serial"]:
+            _hint("the camera gave no serial number, so this file cannot be restored")
+        if document["mysets"] is None and camrestore.saved_mysets(document):
+            _hint(
+                "the settings inside your Mysets are not in this file: take it in USB mode MTP to keep them too"
+            )
         return 0
     script = Path(args.script)
     steps = camshell.parse_script(read_text(script))
@@ -3121,6 +3192,7 @@ HANDLERS: dict[str, Handler] = {
     "log decode": _log,
     "log compact": _log_compact,
     "camera run": _cam,
+    "camera restore": _cam_restore,
     "camera snapshot": _cam,
     "camera diff": _cam,
     "camera tether": _cam_tether,
@@ -3633,6 +3705,15 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--dry-run",
             action="store_true",
             help="check the script and print the lines it would send; send nothing",
+        )
+    elif command == "camera restore":
+        parser.add_argument(
+            "snapshot", metavar="SNAPSHOT", help="a file that camera snapshot wrote"
+        )
+        parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="read the camera and print the values it would write; write nothing",
         )
     elif command == "camera snapshot":
         sub = parser

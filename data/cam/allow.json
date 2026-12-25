@@ -313,7 +313,7 @@
    "what": "prints @D<id>,<cur>,... for all 736 info ids (about 12 KiB): a settings snapshot",
    "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, card writes 0; bank copies: lab 2026-12-11: 22 went 1,1,0 to 1,1,1 at power-off; a change from P to A wrote 22's stored value into its column 3, and a change from S to P wrote 5, the mode left, into 43's column 3; a Myset save moved 22, 109 and 280 in column 3 and 46, 69, 80, 111 and 318 in column 4; camera: guide-shots run 2 left 22 and 43's column 3 changed after a restore",
    "args": [],
-   "why": "Dumps every info id as one `@D` row: the id, then five values. 1: the current value (Set_CameraInfo writes it). 2: the stored value (Set_CameraUserInfo). 3 and 4: the copies in flash of the two banks, one column per id's bank: a mode change, power-off and a Myset save copy the stored value there (code: 0x7E706B75), and no cable command writes them. 5: always 0 so far",
+   "why": "Dumps every info id as one `@D` row: the id, then five values. 1: the current value (Set_CameraInfo writes it). 2: the stored value (Set_CameraUserInfo). 3 and 4: the copies in flash of the two banks, one column per id's bank: a mode change, power-off and a Myset save copy the stored value there (code: 0x7E706B75), and over the cable only `epm2mod camera restore` writes them. 5: always 0 so far",
    "use": "The settings snapshot: `epm2mod camera snapshot` sends it. A diff of two dumps names the id a menu action changed",
    "output": "`@S`, 736 `@D` rows, `@E` (about 13 KiB)",
    "returns": [
@@ -367,6 +367,21 @@
    ],
    "example": "> prm getval 0x0db1\nCnt:1(dec), Addr:603B4740(hex)\n-- [0] = 00000000(hex)",
    "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "prm getval 9954",
+   "class": "READ",
+   "what": "reads the stored mode dial state (tag 0x9954), which the camera starts in; `app tool getmodeinfo` does not hold it",
+   "evidence": "V lab 2026-12-25 (webcam-17 Disable IBIS): 3 in S, as `mcon if camera_get2`; the tag is in the MODE store (`prm getdevice 9954` 7)",
+   "args": [],
+   "why": "Reads the shooting mode the camera starts in",
+   "use": "The settings snapshot: a restore needs it beside the settings table",
+   "output": "the tag's count and address, then its one element in hex",
+   "returns": [
+    {"field": "-- [0] =", "type": "8 hex digits", "meaning": "the dial state: 1 P, 2 A, 3 S, 4 M, 0A movie, 2A SCN, 31 iAUTO, 33 ART, 35 to 38 Myset1 to Myset4"}
+   ],
+   "example": "> prm getval 9954\nCnt:1(dec), Addr:604131B0(hex)\n-- [0] = 00000003(hex)",
+   "example_source": "lab 2026-12-25"
   },
   {
    "line": "prm getstr <num>",

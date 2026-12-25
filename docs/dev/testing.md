@@ -106,6 +106,17 @@ cannot test everything. This table shows what covers the rest:
 | Fingers on the touch screen | The taps of the camera suite (`-m person`); the checks here start after the touch panel |
 | Recording and streaming over USB | The webcam checks of the camera suite |
 
+### Putting the camera back
+
+After a test, the camera must have its owner's settings again. These emulator tests run each release script from both
+cameras' settings, whole and stopped halfway, then `camera restore`, and compare everything, also after a power-off:
+
+```sh
+uv run pytest tests/integration/test_camera_restore.py -m "" -n 8 --build NAME
+```
+
+CI runs a quick part of them. See [camera restore](camera-shell.md#camera-restore).
+
 ## Command-line tool
 
 The command-line tool is the Python package in `cli/src/epm2mod/`. Because it writes to the user's SD card and

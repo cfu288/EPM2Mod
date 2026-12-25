@@ -8,13 +8,14 @@ import json
 import os
 import signal
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fakecam import FakeCamera
 from support import firmware_code
 
 import envs
-from epm2mod import cammovie, camprim
+from epm2mod import cammovie, camprim, camrestore
 
 pytestmark = pytest.mark.filterwarnings("ignore")
 
@@ -25,91 +26,6 @@ def camera_with(**settings: tuple[int, int]) -> FakeCamera:
     for key, (stored, current) in settings.items():
         camera.settings[int(key.lstrip("s"))] = [stored, current]
     return camera
-
-
-def test_a_setting_changed_by_keys_goes_back() -> None:
-    """Run 1: 25 and 1034 changed by menu keys stayed changed. A table read before is written back after."""
-    camera = camera_with(s25=(0, 0), s1034=(0, 0))
-    link = camera.link()
-    before = envs.settings_table(camprim.app_tool_getmodeinfo(link))
-    camera.settings[25] = [1, 1]  # a menu changed both values: the guard never read the old ones by a Get
-    camera.settings[1034] = [0, 2]
-    lines = envs.restore_table(link, before)
-    assert camera.settings[25] == [0, 0] and camera.settings[1034] == [0, 0]
-    assert lines == ["25: restored (1,1,1,1,0 -> 0,0,0,0,0)", "1034: restored (2,0,0,0,0 -> 0,0,0,0,0)"]
-
-
-def test_the_live_view_keys_of_run_2_go_back_by_cable() -> None:
-    """e2e run 2, release-3: keys in live view changed 262, 295 (10 to 45) and 694 (1 to 2), and the allow-list refused
-    their write back. They go back to the values read from this camera."""
-    camera = camera_with(s262=(10, 10), s295=(10, 10), s694=(1, 1))
-    link = camera.link()
-    before = envs.settings_table(camprim.app_tool_getmodeinfo(link))
-    camera.settings.update({262: [45, 45], 295: [45, 45], 694: [2, 2]})
-    lines = envs.restore_table(link, before)
-    assert all(": restored (" in line for line in lines) and len(lines) == 3
-
-
-def test_mysets_reset_by_a_run_are_saved_again_by_keys() -> None:
-    """Run 1 and run 2: stress-1 reset Myset1 to Myset4 (1000 to 1007 from 1 to 0), which no Set line writes. The
-    restore saves each again in Reset/Myset by keys, with Mysets for iAUTO Off for the saves and back On after."""
-    camera = camera_with(s43=(3, 3), s442=(1, 1), **{f"s{i}": (0, 1) for i in range(1000, 1008)})
-    camera.gui = 0x5100
-    link = camera.link()
-    before = envs.settings_table(camprim.app_tool_getmodeinfo(link))
-    for i in range(1000, 1008):
-        camera.settings[i] = [0, 0]
-    lines = envs.restore_table(link, before, lambda _: None)
-    assert all(camera.settings[i] == [0, 1] for i in range(1000, 1008)) and camera.settings[442] == [1, 1]
-    assert len(lines) == 8 and all("restored by the Reset/Myset keys" in x for x in lines)
-    assert not any(x[1].startswith("app Set_CameraInfo 100") for x in link.log if x[0] == "shell")
-
-
-def test_a_myset_saved_by_a_run_is_reset_by_keys() -> None:
-    """Run 2: release-1 saved Myset4 (1003 and 1007 from 0 to 1) on a camera whose Mysets were reset: Reset again."""
-    camera = camera_with(s43=(3, 3), s442=(0, 0), s1003=(0, 0), s1007=(0, 0))
-    camera.gui = 0x5100
-    link = camera.link()
-    before = envs.settings_table(camprim.app_tool_getmodeinfo(link))
-    camera.settings[1003], camera.settings[1007] = [0, 1], [0, 1]
-    lines = envs.restore_table(link, before, lambda _: None)
-    assert camera.settings[1003] == camera.settings[1007] == [0, 0]
-    assert lines[0].startswith("1003: restored by the Reset/Myset keys")
-
-
-def test_mysets_outside_p_a_s_m_are_named_with_their_menu_path() -> None:
-    """In a mode whose mode screen has SETUP elsewhere (here iAUTO, 49) no Myset key is sent: the line says how by
-    hand and why."""
-    camera = camera_with(s43=(49, 49), s1000=(0, 1))
-    camera.gui = 0x5100
-    link = camera.link()
-    before = envs.settings_table(camprim.app_tool_getmodeinfo(link))
-    camera.settings[1000] = [0, 0]
-    (line,) = envs.restore_table(link, before, lambda _: None)
-    assert line.startswith("1000: restore by hand: save the Mysets again: MENU > SETUP > Shooting Menu 1 > Reset/Myset")
-    assert "not P, A, S or M" in line
-    keys = [x[1] for x in link.log if x[0] == "shell" and x[1].startswith("ui key skey")]
-    assert keys == ["ui key skey 137 0", "ui key skey 137 1", "ui key skey 4 0", "ui key skey 4 1"]
-
-
-def test_flash_copies_alone_are_reported_not_written() -> None:
-    """Run 1: setting 3 differed in column 4 only, a flash copy no cable line writes: reported, nothing sent."""
-    camera = camera_with(s25=(0, 0))
-    camera.banks[25] = (0, 1)
-    link = camera.link()
-    before = envs.settings_table(camprim.app_tool_getmodeinfo(link))
-    camera.banks[25] = (0, 0)
-    (line,) = envs.restore_table(link, before)
-    assert "flash copies differ" in line
-    assert not any(x[1].startswith("app Set_Camera") for x in link.log if x[0] == "shell")
-
-
-def test_nothing_changed_sends_no_write() -> None:
-    """An unchanged camera gets no Set line, and the restore says nothing."""
-    link = FakeCamera().link()
-    before = envs.settings_table(camprim.app_tool_getmodeinfo(link))
-    assert envs.restore_table(link, before) == []
-    assert not any(x[1].startswith("app Set_Camera") for x in link.log if x[0] == "shell")
 
 
 def _env(camera: FakeCamera, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> envs.CameraEnv:
@@ -126,8 +42,32 @@ def test_the_session_end_writes_back_its_start_table(tmp_path: Path, monkeypatch
     env.close()
     assert camera.settings[78] == [1, 1]
     assert (tmp_path / "restore.txt").read_text() == (
-        "78: restored (0,0,0,0,0 -> 1,1,1,1,0)\nmenu place: back to tab 0, row 3\n"
+        "back: setting 78: 0 -> 1\nmenu place: back to tab 0, row 3\n"
     )
+    assert not list(tmp_path.glob("camera-state-*.json"))
+
+
+def test_a_killed_session_leaves_the_state_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The settings are in a file before the first check, so a session that was killed can still be put back."""
+    camera = camera_with(s78=(1, 1))
+    env = _env(camera, tmp_path, monkeypatch)
+    camera.settings[78] = [0, 0]  # killed here: close() never runs
+    (file,) = tmp_path.glob("camera-state-*.json")
+    assert env.restore(json.loads(file.read_text())) == ["back: setting 78: 0 -> 1"]
+
+
+def test_the_shooting_mode_goes_back_by_a_restart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The camera reads the mode dial at its start only: the restore restarts it and the session goes on."""
+    camera = camera_with(s43=(5, 5), s82=(4, 4))
+    camera.dial, camera.usb = 3, "mtp"
+    monkeypatch.setattr(envs.CameraEnv, "opener", lambda self, mode: camera.open(mode))
+    env = _env(camera, tmp_path, monkeypatch)
+    before, link = env.state(), env.link
+    camera.dial, camera.settings[43] = 1, [3, 3]
+    lines = env.restore(before)
+    assert (camera.dial, camera.settings[43]) == (3, [5, 5])
+    assert env.link is not link and env.state()["dial"] == 3
+    assert not [x for x in lines if camrestore.LEFT in x]
 
 
 def test_a_second_ctrl_c_waits_for_the_restore(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -140,7 +80,7 @@ def test_a_second_ctrl_c_waits_for_the_restore(tmp_path: Path, monkeypatch: pyte
     camera.settings[78] = [0, 0]
     restore = env.restore
 
-    def interrupted(table: dict[int, str]) -> list[str]:
+    def interrupted(table: dict[str, Any]) -> list[str]:
         signal.raise_signal(signal.SIGINT)  # the second Ctrl-C, as the restore starts
         return restore(table)
 
@@ -153,12 +93,12 @@ def test_a_second_ctrl_c_waits_for_the_restore(tmp_path: Path, monkeypatch: pyte
 
 
 def test_each_check_writes_back_what_it_changed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The env fixture's restore after a check: the table read before it comes back."""
+    """The env fixture's restore after a check: the state read before it comes back."""
     camera = camera_with(s25=(0, 0))
     env = _env(camera, tmp_path, monkeypatch)
-    table = env.table()
+    state = env.state()
     camera.settings[25] = [2, 2]
-    assert env.restore(table) == ["25: restored (2,2,2,2,0 -> 0,0,0,0,0)"]
+    assert env.restore(state) == ["back: setting 25: 2 -> 0"]
 
 
 def test_a_saved_record_restores_on_a_new_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -324,7 +264,6 @@ def test_a_script_that_declares_myset_banks_may_change_their_state(
         return out
 
     monkeypatch.setattr(camrun, "run", saving)
-    monkeypatch.setattr(envs, "MYSET_PACE", 0)  # the restore resets Myset4 again by keys
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     monkeypatch.setattr(envs, "SCRIPTS", scripts)
@@ -866,7 +805,7 @@ def test_the_taps_timeout_with_the_cable_in_reopens_and_halts(tmp_path: Path, mo
     assert env.halted.startswith("the session stopped at the taps: the cable was never pulled out")
     env.close()
     assert camera.settings[78] == [1, 1]
-    assert "78: restored" in (tmp_path / "restore.txt").read_text()
+    assert "back: setting 78" in (tmp_path / "restore.txt").read_text()
 
 
 def test_the_taps_run_right_after_run_1() -> None:

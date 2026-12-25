@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from support import ROOT  # noqa: E402
 
-from epm2mod import camconnect, camshell, cli, macptp, readme  # noqa: E402
+from epm2mod import camconnect, camrestore, camshell, cli, macptp, readme  # noqa: E402
 from epm2mod.errors import Epm2ModError, UnavailableError  # noqa: E402
 
 
@@ -33,8 +33,16 @@ def opened(camera: Any, close: Any) -> Any:
     """A ``camconnect.open_link`` that gives a link whose shell lines go to ``camera.run`` and whose close is ``close``."""
 
     class Link:
+        guard = camshell.Guard(ALLOW)
+
         def shell(self, line: str) -> str:
             return str(camera.run(line))
+
+        def peek(self, address: int, length: int) -> bytes:
+            """The Mysets' store, all zeros; no build label."""
+            if address == camrestore.TAGS + 8 * (camrestore.MYSETS >> 4):
+                return struct.pack("<HHI", camrestore.MYSETS, camrestore.MYSET_VALUES, 0x604049A0)
+            return bytes(length)
 
         def read(self, code: int, params: Any) -> tuple[int, bytes]:
             return 0x2005, b""
@@ -65,6 +73,8 @@ Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_BLUR      0x00002EAB
 """
 # The lab's answers (camera-2-lab).
 LAB = {
+    "prm getval 9954": "Cnt:1(dec), Addr:604131B0(hex)\n-- [0] = 00000001(hex)",
+    "sdk api E01": "DateCtrl::getCurrentDateTime, 0\n2026/12/07 12:00:03\nAPI_SUCCESS",
     "pwr vbat": "vbat16 : 00000200\nvbat8  : 00000080\n",
     "pwr level": "Level : 00000064\n",
     "pwr tmp": "tmp : 00000200\n",
@@ -710,6 +720,8 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(doc["lens"]["firm_version"], "0")
         self.assertEqual(doc["lens"]["serial_number"], "")
         self.assertNotIn("lens data lens 255", doc["answers"])
+        self.assertEqual((doc["dial"], doc["clock"]), (1, "2026/12/07 12:00:03"))
+        self.assertIsNone(camshell.parse_clock("0000/00/00 00:00:00\nAPI_ERROR_FAIL"))
 
     def test_a_cut_settings_table_is_refused(self) -> None:
         cut = dict(LAB)

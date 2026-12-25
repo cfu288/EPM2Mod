@@ -1032,13 +1032,13 @@ epm2mod log compact FILE
 
 ### epm2mod camera
 
-Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff, commands).
+Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff, restore, commands).
 
 ```
 epm2mod camera [-h] ACTION ...
 ```
 
-- Output: nothing by itself: give an action (run, snapshot, diff or commands).
+- Output: nothing by itself: give an action (run, snapshot, diff, restore or commands).
 - Needs: a checkout. Network: never.
 - Guide: [camera-shell.md](../dev/camera-shell.md).
 
@@ -1075,6 +1075,33 @@ Examples:
 ```sh
 epm2mod camera run SCRIPT --dry-run
 epm2mod camera run SCRIPT
+```
+
+### epm2mod camera restore
+
+Put the camera's settings back to a snapshot of the same camera, save them in the camera, then read them again and compare.
+
+```
+epm2mod camera restore [-h] [--dry-run] SNAPSHOT
+```
+
+- Output: a line per setting that went back, that the camera changes by itself, and that is not back; with --dry-run, a line per value it would write.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `SNAPSHOT` | a file that camera snapshot wrote |  |
+| `--dry-run` | read the camera and print the values it would write; write nothing |  |
+
+- Exit 1: something is not back: its line says why.
+- Exit 6: no camera in USB mode MTP (or Storage), no agent on macOS, a USB error, or the camera did not save: run the command again.
+- Exit 7: the snapshot is of another camera, names no camera, or holds other settings than this firmware: nothing is written.
+
+Examples:
+
+```sh
+epm2mod camera restore BEFORE --dry-run
+epm2mod camera restore BEFORE
 ```
 
 ### epm2mod camera snapshot

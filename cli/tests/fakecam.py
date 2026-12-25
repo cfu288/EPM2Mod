@@ -41,7 +41,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 from pathlib import Path
 
-from epm2mod import camcard, camlink, camprim, camrecipes, camshell
+from epm2mod import camcard, camlink, camprim, camrecipes, camrestore, camshell
 from epm2mod.cammovie import LABEL
 from epm2mod.errors import UnavailableError
 
@@ -55,6 +55,8 @@ ALLOW = camshell.AllowList.load(
 )
 
 
+#: Where the fake keeps the Mysets' values (lab 2026-12-25).
+MYSETS_AT = 0x604049A0
 #: The card's root files of the fake: the ones the MTP list leaves out.
 ROOT_FILE = re.compile(r"EPM2\w*\.BIN")
 #: The card's cluster in sectors, and the first sector of cluster 2 (the camera's card in runs 056 and 060).
@@ -82,10 +84,6 @@ def object_info(name: str, size: int, folder: bool = False) -> bytes:
     fmt = 0x3001 if folder else 0x3801
     head = struct.pack("<IHHI", STORAGE, fmt, 0, size) + bytes(26)
     return head + struct.pack("<IHII", 0, 0, 0, 0) + ptp_string(name)
-
-
-#: The letter of each key of ``ui key skey`` in FakeCamera.keys.
-KEY_LETTERS = {137: "M", 4: "O", 5: "U", 6: "D", 7: "L", 8: "R"}
 
 
 class Frozen(UnavailableError):
@@ -132,7 +130,9 @@ class FakeCamera:
         self.down = 0
         #: RAM that peek reads, by start address (the Debug Log's rings: camrun.RINGS); other RAM reads 0
         self.memory: dict[int, bytes] = {}
-        self.keys = ""  # the keys released so far, one letter each (KEY_LETTERS)
+        self.dial = 1  # the mode dial's stored state (1 P), and the clock
+        self.clock = "2026/12/25 12:00:00"
+        self.mysets = [0] * camrestore.MYSET_VALUES
         #: the menu (0x5701): 0 the top menu (its entry: 0 the shooting modes, 1 SETUP), 1 the full menu, 2 to 5 Edit,
         #: Sel. Image, the RAW menu and RAW Data Edit's list (V lab, webcam-5, 2026-12-14); the full menu's
         #: remembered tab and row (camrecipes.MENU_TAB and MENU_ROW; row 255 the tab column)
@@ -159,15 +159,6 @@ class FakeCamera:
         """{root file: first cluster}: each file 100 clusters after the one before (contiguous, no FAT chain)."""
         names = sorted(k for k in self.card if ROOT_FILE.fullmatch(k))
         return {name: 10 + 100 * n for n, name in enumerate(names)}
-
-    def reset_myset(self) -> None:
-        """The Reset/Myset path of envs.myset_keys, just ended, in P, A, S or M with Mysets for iAUTO Off: a Set
-        sets Myset n's two flags 999 + n and 1003 + n to 1 (current value), a Reset to 0 (lab 2026-12-14)."""
-        path = re.search(r"MRORDO(D{1,4})R(D?)OMM$", self.keys)
-        if path and self.settings.get(43, [0, 0])[1] in (3, 4, 5, 6) and self.settings.get(442, [0, 0]) == [0, 0]:
-            n, value = len(path[1]), int(not path[2])
-            self.settings[999 + n], self.settings[1003 + n] = [0, value], [0, value]
-            self.keys = ""
 
     def menu_key(self, code: int) -> None:
         """A key released in live view or the menu: MENU opens the top menu and closes it (camera 2026-12-14,
@@ -322,6 +313,10 @@ class FakeLink:
             self.camera.starting = max(0, self.camera.starting - 1)
             self.log.append(("gui", gui))
             return struct.pack("<H", gui)
+        if address == camrestore.TAGS + 8 * (camrestore.MYSETS >> 4):
+            return struct.pack("<HHI", camrestore.MYSETS, camrestore.MYSET_VALUES, MYSETS_AT)
+        if address == MYSETS_AT + 0x40000000:
+            return struct.pack(f"<{camrestore.MYSET_VALUES}I", *self.camera.mysets)
         for start, data in self.camera.memory.items():
             if start <= address and address + length <= start + len(data):
                 return data[address - start : address - start + length]
@@ -359,9 +354,6 @@ class FakeLink:
             self.camera.gui = 0x6005
         if line.startswith("ui key skey ") and line.endswith(" 1"):
             self.camera.menu_key(int(line.split()[3]))
-        if line.startswith("ui key skey ") and line.endswith(" 1"):
-            self.camera.keys += KEY_LETTERS.get(int(line.split()[3]), "?")
-            self.camera.reset_myset()
         temperatures = {  # the camera's temperatures, cool, at the lab's thresholds (lab 2026-12-12)
             "pwr tmp": "tmp : 000001E0",
             "per ccdtemp get-prm": "state   : 00000000\ntemp    : 00000200\nth lock : 000000B0\nth warn : 000000C5\nth attn1: 000000DE",
@@ -422,7 +414,22 @@ class FakeLink:
                 for i, v in sorted(self.camera.settings.items())
             )
             return f"@S\n{rows}@E\n"
+        if line == "prm getval 9954":
+            return f"Cnt:1(dec), Addr:604131B0(hex)\n-- [0] = {self.camera.dial:08X}(hex)\n"
+        if line == "sdk api E01":
+            return f"DateCtrl::getCurrentDateTime, 0\n{self.camera.clock}\nAPI_SUCCESS"
+        put = re.fullmatch(r"prm setval ([0-9a-f]{4})?(85d4|9954) ([0-9a-f]+)", line)
+        if put and put[2] == "9954":
+            self.camera.dial = int(put[3], 16)
+        elif put:
+            self.camera.mysets[int(put[1], 16)] = int(put[3], 16)
         words = line.split()
+        if words[:2] == ["mcon", "Set_CameraBankInfo"]:
+            info, bank, value = map(int, words[2:])
+            stored = self.camera.settings[info][0]
+            banks = list(self.camera.banks.get(info, (stored, stored)))
+            banks[bank] = value
+            self.camera.banks[info] = (banks[0], banks[1])
         if words[:1] == ["app"] and words[1].startswith(("Get_Camera", "Set_Camera")):
             column = 0 if "User" in words[1] else 1
             values = self.camera.settings[int(words[2])]

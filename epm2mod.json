@@ -22,6 +22,7 @@
  "cam_sdk_api": "data/cam/sdk-api.tsv",
  "cam_commands": "data/cam/shell-commands.tsv",
  "cam_command_status": "data/cam/shell-status.tsv",
+ "cam_restore": "data/cam/restore.tsv",
  "readme": "README.md",
  "documents": ["README.md", "docs/user/install.md", "docs/guide/film-looks.md", "data/builds/README.md", "docs/dev/camera-shell.md", "docs/reference/camera-api.md"],
  "cli_reference": "docs/reference/cli.md",

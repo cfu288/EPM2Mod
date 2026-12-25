@@ -22,7 +22,7 @@ from typing import Any
 
 import pytest
 
-from epm2mod import camcard, camprim, camrecipes, camshell
+from epm2mod import camcard, camprim, camrecipes, camrestore, camshell
 from epm2mod.errors import UnavailableError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -150,8 +150,12 @@ class Env:
         """The settings table now (``settings_table``), where the environment has one."""
         return {}
 
-    def restore(self, before: dict[int, str]) -> list[str]:
-        """Write back every setting that differs from ``before`` (``restore_table``); one line per setting."""
+    def state(self) -> dict[str, Any]:
+        """The settings, the Mysets and the shooting mode now (``camrestore.read``), for ``restore``."""
+        return {}
+
+    def restore(self, before: dict[str, Any]) -> list[str]:
+        """Put everything back as in ``before``, an earlier ``state``; one line per setting that differed."""
         return []
 
     def close(self) -> None:
@@ -282,12 +286,6 @@ class EmulatorEnv(Env):
     def close(self) -> None:
         """Remove the scratch folder."""
         shutil.rmtree(self.scratch, ignore_errors=True)
-
-
-def _modeinfo(table: dict[int, str]) -> str:
-    """``table`` as the camera's answer to ``app tool getmodeinfo``, for the guard to learn its values."""
-    rows = "".join(f"@D{i},{v}\n" for i, v in sorted(table.items()))
-    return f"@S\n{rows}@E\n"
 
 
 class Recorded:
@@ -535,8 +533,18 @@ class CameraEnv(Env):
         #: the full menu's remembered place at the session's start: close() puts it back (the walks and the
         #: menu-home step before each script move it)
         self.menu_place = camrecipes.menu_cursor(self.cam)
-        #: the settings table at the session's start: close() writes every difference back (SIGINT included)
-        self.start_table = self.table()
+        #: the settings at the session's start: close() puts every difference back (SIGINT included). The file is there
+        #: until then, so ``epm2mod camera restore FILE`` puts the camera back after a session that was killed
+        self.start_table, self.start_state = self.table(), self.state()
+        REPORTS.mkdir(parents=True, exist_ok=True)
+        if left := sorted(REPORTS.glob("camera-state-*.json")):
+            print(
+                f"An earlier session did not put the camera back: epm2mod camera restore {left[-1]}",
+                file=sys.__stderr__,
+            )
+        stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+        self.state_file = REPORTS / f"camera-state-{stamp}.json"
+        self.state_file.write_text(json.dumps(self.start_state))
         #: the counters at the session's start (shutter, card files): the whole session's FLOW starts here
         self.start = self.snapshot()
         self.scratch = Path(tempfile.mkdtemp(prefix="epm2-camera-"))
@@ -837,18 +845,32 @@ class CameraEnv(Env):
         with self.lock:
             return settings_table(self.settings()) if self.link is not None else {}
 
-    def restore(self, before: dict[int, str]) -> list[str]:
-        """Write back every setting that differs from ``before``, a table read from this camera; one line each."""
+    def state(self) -> dict[str, Any]:
+        """As ``Env.state``; empty while the link is released or in a mode without a shell."""
+        with self.lock:
+            return camrestore.read(self.link, "mtp") if self.link is not None else {}
+
+    def restore(self, before: dict[str, Any]) -> list[str]:
+        """As ``Env.restore``. The camera restarts, with the cable in, when its shooting mode has to go back."""
         if not before or self.link is None:
             return []
         with self.lock:
-            # a reopened link's guard has not seen ``before`` (the taps, a switch): teach it, as restore_from does
-            self.link.guard.learn("app tool getmodeinfo", _modeinfo(before))
-            return restore_table(self.link, before)
+            return self._restore(before)
+
+    def _restore(self, before: dict[str, Any]) -> list[str]:
+        """``restore``, with the lock held."""
+        assert self.cam is not None
+        states = camrestore.state_ids(ROOT / "data" / "cam" / "restore.tsv")
+        link = self.cam.link = self.link
+        result = camrestore.restore(self.cam, before, "mtp", states, self.opener)
+        if self.cam.link is not link:  # the restart made a new link
+            self.link = self.cam.link
+            camrecipes.start_shooting(self.cam)
+        return result.lines()
 
     def restore_from(self, record: Path) -> None:
-        """Make ``close`` write back the table before the run of a saved record (``REPORTS/NAME.json``): its values
-        were read from this camera, so the guard may write them back. Another camera's record ends the session.
+        """Make ``close`` put back the state before the run of a saved record (``REPORTS/NAME.json``). Another camera's
+        record ends the session. A record from before 2026-12-25 holds the settings table only.
         """
         saved = json.loads(record.read_text())
         if saved.get("camera") != camprim.camera_serial(self.link):
@@ -857,9 +879,14 @@ class CameraEnv(Env):
                 f"{record}: not a record of the connected camera, so nothing of it is written",
                 returncode=2,
             )
-        table = {int(k): v for k, v in saved["before"]["table"].items()}
-        self.link.guard.learn("app tool getmodeinfo", _modeinfo(table))
-        self.start_table = table
+        table = {
+            i: [int(v) for v in row.split(",")]
+            for i, row in saved["before"].get("table", {}).items()
+        }
+        self.start_state = saved["before"].get("state") or {
+            "serial": saved["camera"],
+            "settings": table,
+        }
 
     def run_script(self, name: str) -> ScriptResult:
         """Run tools/release-test/NAME.src over the cable with the Debug Log On; one verdict per criterion."""
@@ -894,7 +921,12 @@ class CameraEnv(Env):
             camrun.to_live_view(self.link, time.sleep, camrun.PACE)
             camrecipes.to_menu_home(self.cam)  # type: ignore[arg-type]
             menu_home = self.said[first:]
-            before = {"table": settings_table(self.settings()), **self.snapshot()}
+            state = camrestore.read(self.link, "mtp")
+            before: dict[str, Any] = {
+                "table": settings_table(self.settings()),
+                "state": state,
+                **self.snapshot(),
+            }
             handles = camprim.object_handles(self.link)
             card = [camprim.object_info(self.link, h).name for h in handles]
             card += root_files(self.link)
@@ -933,7 +965,7 @@ class CameraEnv(Env):
                     camprim.set_setting(self.link, i, current, False)
                 after_table = settings_table(self.settings())
                 # every other setting the run changed (by keys and menus) goes back too: SETS still sees after_table
-                restored = restore_table(self.link, before["table"])
+                restored = self._restore(state)
                 back, exact = restore_card(
                     restore, write, read
                 )  # the card's files removed for the run
@@ -1098,7 +1130,9 @@ class CameraEnv(Env):
         if self.link is None:
             return
         if self.mode == "mtp":
-            lines = self.restore(self.start_table)
+            lines = self.restore(self.start_state)
+            if not any(line.startswith(camrestore.LEFT) for line in lines):
+                self.state_file.unlink(missing_ok=True)
             try:
                 with self.lock:
                     camrecipes.to_menu_place(self.cam, *self.menu_place)  # type: ignore[arg-type]
@@ -1107,7 +1141,7 @@ class CameraEnv(Env):
                 )
             except camrecipes.WalkError as error:
                 lines.append(
-                    f"menu place: not put back ({error}): restore by hand, open MENU and leave it where you want it"
+                    f"menu place: {camrestore.LEFT} ({error}): open MENU and leave it where you want it"
                 )
             REPORTS.mkdir(parents=True, exist_ok=True)
             (REPORTS / "restore.txt").write_text("".join(f"{x}\n" for x in lines))
@@ -1481,141 +1515,11 @@ def settings_table(answer: str) -> dict[int, str]:
 #: The Myset "Set" flags: 1000-1003 for banks 1-4 and 1004-1007 for banks 5-8, Myset n is 999 + n and 1003 + n; one
 #: save in Reset/Myset sets both to 1, a Reset sets both to 0 (V firmware 0x7E700E89, tag 0x8981:
 #: experiments/2026-12-04-myset-latch/FEASIBILITY.md 4.1; V lab 2026-12-14 on webcam-7). Not in the allow-list's
-#: settings: restore_table sets them by the menu save, which also fills the bank.
+#: settings: only a restore writes them (camrestore).
 BANK_STATE = range(1000, 1008)
 #: The ``changes`` entry of a script that saves or resets Mysets: BANK_STATE may change (SETS). e2e run 2 (2026-12-14):
 #: release-1 saved Myset4 on a camera whose Mysets stress-1 had reset, and 1003 and 1007 went from 0 to 1.
 MYSET_BANKS = "Myset banks"
-#: Settings that the suite does not write back by a Set, and what to do on the camera when restore_table could not.
-#: 43, the shooting mode, follows the mode screen (run_script leaves it out too); BANK_STATE goes back by keys.
-BY_HAND = {
-    43: "set the shooting mode again on the camera",
-    **{
-        i: "save the Mysets again: MENU > SETUP > Shooting Menu 1 > Reset/Myset > Myset1 to Myset4 > RIGHT > Set > OK"
-        for i in BANK_STATE
-    },
-}
-#: The shooting modes (setting 43) whose mode screen has SETUP one RIGHT away: P, A, S and M.
-PASM = (3, 4, 5, 6)
-#: The wait after each key of a Myset path, s (lab 2026-12-14: 0.7 s saved every time; the scripts' pace is 0.6 s).
-MYSET_PACE = 0.7
-
-
-def myset_keys(n: int, save: bool) -> list[camprim.Key]:
-    """The keys from still live view to save (Set) or reset Myset ``n`` and back: MENU, SETUP, Shooting Menu 1, its
-    second row Reset/Myset, Myset n, RIGHT, Set or Reset, MENU twice. Needs P, A, S or M, Mysets for iAUTO Off and a
-    card in (release-1 and stress-1 on the camera; lab 2026-12-14 on webcam-7: with no card Reset/Myset is the first
-    row)."""
-    k = camprim.Key
-    pick = [k.OK] if save else [k.DOWN, k.OK]
-    return [
-        k.MENU,
-        k.RIGHT,
-        k.OK,
-        k.RIGHT,
-        k.DOWN,
-        k.OK,
-        *[k.DOWN] * n,
-        k.RIGHT,
-        *pick,
-        k.MENU,
-        k.MENU,
-    ]
-
-
-def restore_mysets(
-    link: Any,
-    before: dict[int, str],
-    now: dict[int, str],
-    wait: Callable[[float], None] = time.sleep,
-) -> str:
-    """Save or reset each Myset whose flags (BANK_STATE) differ from ``before`` by the Reset/Myset keys, so the flags
-    read as before; '' when the keys were sent, else why not. ``wait`` sleeps (seconds) after each key. A save stores
-    the camera's settings at that moment, which restore_table has written back: a Myset's own settings from before
-    are in no table and no cable line reads them.
-    """
-    from epm2mod import camrun
-
-    numbers = [
-        n
-        for n in range(1, 5)
-        if any(before.get(i) != now.get(i) for i in (999 + n, 1003 + n))
-    ]
-    if not numbers:
-        return ""
-
-    def press(keys: list[camprim.Key]) -> None:
-        for key in keys:
-            camprim.ui_key(link, key, 0)
-            wait(camrun.HOLD)
-            camprim.ui_key(link, key, 1)
-            wait(MYSET_PACE)
-
-    if camrun.to_live_view(link, wait, MYSET_PACE)[0] != camrun.STILL_LIVE_VIEW:
-        return "no still live view for the Reset/Myset keys"
-    # MENU, OK leaves a Myset if one is on, as the scripts' start does
-    press([camprim.Key.MENU, camprim.Key.OK])
-    mode = camprim.get_setting(link, 43, stored=False)
-    if mode not in PASM:
-        return f"the shooting mode is {mode}, not P, A, S or M, so the Reset/Myset keys were not sent"
-    iauto = [camprim.get_setting(link, 442, stored) for stored in (True, False)]
-    # Mysets for iAUTO Off: the stock mode screen, as for the scripts' saves
-    for stored in (True, False):
-        camprim.set_setting(link, 442, 0, stored)
-    for n in numbers:
-        press(myset_keys(n, before.get(999 + n, "").split(",")[0] == "1"))
-    for stored, value in zip((True, False), iauto):
-        camprim.set_setting(link, 442, value, stored)
-    return ""
-
-
-def restore_table(
-    link: Any, before: dict[int, str], wait: Callable[[float], None] = time.sleep
-) -> list[str]:
-    """Write back each current and stored value (columns 1 and 2) that differs from ``before``, an ``app tool
-    getmodeinfo`` table read from this camera, stored value first as the cable runner's ``set``; then read the table
-    again. The Myset flags (BANK_STATE) go back by the Reset/Myset keys after the other settings (restore_mysets). One
-    line per setting that differed: restored, its flash copies only (columns 3 and 4, which no cable line writes), or
-    to restore by hand and how. ``[]`` when nothing differed.
-    """
-    now = settings_table(camprim.app_tool_getmodeinfo(link))
-    differ = sorted(i for i in before if i in now and before[i] != now[i])
-    why: dict[int, str] = {}
-    for i in differ:
-        want, have = before[i].split(","), now[i].split(",")
-        for column, stored in ((1, True), (0, False)):
-            if want[column] == have[column] or i in why:
-                continue
-            if i in BY_HAND:
-                why[i] = BY_HAND[i]
-                continue
-            try:
-                camprim.set_setting(link, i, int(want[column]), stored)
-            except PermissionError as error:
-                why[i] = f"set it on the camera ({error})"
-    refused = restore_mysets(link, before, now, wait)
-    for i in BANK_STATE:
-        if i in why and refused:
-            why[i] += f" ({refused})"
-    after = settings_table(camprim.app_tool_getmodeinfo(link)) if differ else now
-    lines = []
-    for i in differ:
-        was = f"{now[i]} -> {before[i]}"
-        if i in BANK_STATE and after.get(i) == before[i]:
-            lines.append(
-                f"{i}: restored by the Reset/Myset keys; a Myset saved there holds the settings written back ({was})"
-            )
-        elif after.get(i) == before[i]:
-            lines.append(f"{i}: restored ({was})")
-        elif after.get(i, "").split(",")[:2] == before[i].split(",")[:2]:
-            lines.append(
-                f"{i}: restored; its flash copies differ, which no cable line writes ({after.get(i)}, was {before[i]})"
-            )
-        else:
-            lines.append(
-                f"{i}: restore by hand: {why.get(i, 'the write did not hold')} ({after.get(i)}, was {before[i]})"
-            )
-    return lines
 
 
 @dataclass

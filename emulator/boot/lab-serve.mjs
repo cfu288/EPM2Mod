@@ -23,7 +23,7 @@ const TOUCH_PANEL = 0x602B5EB4, UP_SLOT = 0x7EDB2AC0, TOUCH_SLOT = 0x7EDB3239;
 // 57 the values that open beside a row, 38 the picker with one value at a time
 const PAGES = new Set([15, 36, 38, 57]);
 
-let e = null, events = [], page = 0, gui = 0, armed = null;
+let e = null, events = [], page = 0, gui = 0, armed = null, typed = [], shellOpen = false;
 const u16 = (a) => { const b = e.rd(a, 2); return b[0] | (b[1] << 8); };
 const le = (v, n) => Array.from({ length: n }, (_, i) => (v >>> (8 * i)) & 255);
 const data = (tag) => e.r32(TAGS + 8 * (tag >> 4) + 4) >>> 0;
@@ -59,6 +59,11 @@ const ops = {
     });
     // start check 15 of a button's function wants a switch the lab does not have (experiments/2026-12-04-myset-latch)
     e.hook(0x7ECD1D9F, 'check15', () => { R[D0] = 1; });
+    // the debug console's input comes from `typed` (experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs)
+    typed = []; shellOpen = false;
+    e.hook(0x7E44B0DA, 'S-RXSTAT', () => e.ret(typed.length ? 1 : 0));
+    e.hook(0x7E44B0BA, 'S-RXDATA', () => e.ret(typed.length ? typed.shift() : 0));
+    e.hook(0x7E44E8D5, 'S-RXFAST', () => { if (typed.length) R[PC] = 0x7E44E8DE; });
     e.hook(GUI_STATE, 'gui', () => { gui = R[D0] & 0xffff; });
     e.hook(MODEL_SET, 'model', () => { const b = R[D0] & 0xffff; if (PAGES.has(b)) page = b; });
     e.hook(UP_SLOT, 'touch', () => { if (armed !== null) { R[A1] = armed; R[PC] = TOUCH_SLOT; armed = null; } });
@@ -93,6 +98,20 @@ const ops = {
   put({ values }) {
     for (const [key, v] of Object.entries(values)) { const p = place(Number(key)); e.wr(p.at, le(v, p.size)); planes(Number(key)).slice(0, 1).forEach((a) => e.wr(a, le(v, 4))); }
   },
+  // send one line to the shell and answer its text, as the cable does
+  shell({ line, most = 8000 }) {
+    if (!shellOpen) { typed.push(58, 13); run(500); shellOpen = true; }
+    const from = e.console.length, start = e.labMs();
+    for (const c of line + '\r') typed.push(c.charCodeAt(0));
+    while (e.labMs() - start < most) {
+      run(20);
+      const text = e.console.slice(from), at = text.indexOf(line), end = at < 0 ? -1 : text.indexOf('USR> ', at + line.length);
+      if (end >= 0) return text.slice(at + line.length, end).replace(/\r/g, '').replace(/^\n/, '');
+    }
+    throw new Error(`no prompt after ${line}`);
+  },
+  // the start state of a battery pull now: what the flash holds, without the power-off save (`off`) of the RAM's settings
+  flash({ file }) { host.writeState(file, { ...e.flashStateDoc(), ram: null }); },
   state({ file }) { host.writeState(file, e.flashStateDoc()); },
   off({ file }) { ops.key({ name: 'POWER', after: 2500 }); ops.state({ file }); },
   get({ id }) { return read(place(id)); },

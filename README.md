@@ -77,6 +77,7 @@ Use `epm2mod` in a terminal to install EPM2Mod and change film simulations witho
 - `epm2mod films set`: Change the film simulations on a card that already has EPM2Mod.
 - `epm2mod restore`: Write the original Olympus firmware to an SD card.
 - `epm2mod inspect`: Show what a firmware file or look pack or SD card contains.
+- `epm2mod camera snapshot` and `epm2mod camera restore`: [Save your camera settings](docs/guide/save-settings.md) in a file and put them back over USB (tested in the emulator only).
 - `epm2mod serve`: Open the installer page in your browser.
 
 To see the options for any command, add `--help` (for example `epm2mod install --help`). The [command-line reference](docs/reference/cli.md) documents every option.
