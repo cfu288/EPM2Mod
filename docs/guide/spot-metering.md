@@ -27,7 +27,7 @@ Any metering mode whose row is **Off** (the default) meters at the center of the
 
 - In **All Targets** mode with no tapped point, the camera meters at the center of the frame.
 - With **Face Priority** on, the camera meters at the AF point rather than on the face.
-- The **Spot Metering** row is grayed out in **iAUTO**.
+- The **Spot Metering** row is grayed out in **iAUTO**, scene and movie modes.
 - The **Spot Metering** row name stays in English in every menu language.
 
 For implementation details, see the [spot metering notes](../../experiments/2026-11-24-af-spot-metering/NOTES.md).

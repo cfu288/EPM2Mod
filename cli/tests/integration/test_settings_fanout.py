@@ -33,7 +33,7 @@ from epm2mod.pipeline import build_image, load_specs
 from epm2mod.stock import read_stock
 
 #: The checks whose card is not empty: a look pack, a RAW.
-CARDS = ("load_looks", "raw_art_bkt")
+CARDS = ("load_looks", "raw_art_bkt", "light_box")
 
 
 class Bench:
@@ -64,9 +64,15 @@ class Bench:
         subprocess.run(
             [*films, "--film=ART1=portra-400"], check=True, capture_output=True
         )
-        photos = self.cards["raw_art_bkt"] / "DCIM" / "100OLYMP"
-        photos.mkdir(parents=True)
-        shutil.copy(ROOT / "emulator" / "testraw" / "PB130001.ORF", photos)
+        raw = ROOT / "emulator" / "testraw" / "PB130001.ORF"
+        for check, names in (
+            ("raw_art_bkt", [raw.name]),
+            ("light_box", [raw.name, "PB130002.ORF"]),  # two pictures to compare
+        ):
+            photos = self.cards[check] / "DCIM" / "100OLYMP"
+            photos.mkdir(parents=True)
+            for name in names:
+                shutil.copy(raw, photos / name)
 
     def state(self, profile: Profile) -> str:
         """Write the profile's start state and return its file."""

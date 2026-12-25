@@ -47,12 +47,14 @@ const run = (ms) => {
 
 const ops = {
   // start: bin; state (a file, or null for an empty settings store); card (a folder, or null for no card); rtc (null: the
-  // clock is not set)
-  boot({ bin, state = null, card = null, rtc = '2026-12-08T12:00:00' }) {
+  // clock is not set); noPictures: playback's picture commands are answered done and draw nothing, because the lab has no
+  // JPEG codec (experiments/2026-11-19-light-box/scripts/lbprobe.mjs)
+  boot({ bin, state = null, card = null, rtc = '2026-12-08T12:00:00', noPictures = false }) {
     const fw = host.readBin(bin, 'E101');
     e = createE101({
       rom: fw.rom, blocks: fw.blocks, flashState: state ? host.readState(state) : null,
       card: card ? buildFat16(host.folderTree(card)).img : null, takeFake: [0x19, 0x2A],
+      apiFake: noPictures ? Array.from({ length: 64 }, (_, i) => `80:${i.toString(16)}`) : ['80:5', '80:1'],
       rtc: rtc ? host.rtcSeconds(rtc) : null, fast: false, cam: false, img: false, flashWrites: true, tilt: null,
     });
     // start check 15 of a button's function wants a switch the lab does not have (experiments/2026-12-04-myset-latch)
@@ -63,6 +65,7 @@ const ops = {
   },
   run({ ms }) { run(ms); },
   key({ name, hold = 120, after = 400 }) { press(e, name); run(hold); release(e, name); run(after); },
+  down({ name }) { press(e, name); }, up({ name }) { release(e, name); },
   // a press on the mode screen at x, y of the place with this code (tools/release-test/lab/touch-probe.mjs)
   touch({ code, x, y }) {
     const p = e.r32(TOUCH_PANEL) >>> 0;

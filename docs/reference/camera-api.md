@@ -429,7 +429,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 25 | Focus mode in use | 1 with AF Mode MF; 2 with touch tracking | u8, 0 | 3 | lab (myset-panel tests, spot-metering notes) |
 | 26 | Mode code | Same as 43 in P, A, S, M; 115 is the 3D lens mode | u8, 2 | none | lab, code |
 | 27 | Playback display | Stock list is 0, 4, 7, 8, 10; 11 is the step before Light Box | u8, 0 | none | code (the list); camera (toggles 0 and 7 in release-3); meaning of each value unknown |
-| 28 | Live view display (cycled by INFO) | 1 = start value; 14 = Level Gauge | u8, 5 | 3 | camera, lab |
+| 28 | Live view display (cycled by INFO) | 0 = Image Only, 1 = shooting information (the start value), 11 = Level Gauge, 14 = histogram | u8, 5 | 3 | lab (screens, 2026-12-25) |
 | 35 | Unknown | Firmware list: 0, 1, 16 | u8, 0 | 3 (4 when info 109 = 1 or 2) | unknown |
 | 43 | Shooting mode | 3 = P, 4 = A, 5 = S, 6 = M | u8, 0 | 3 | camera (3), lab (4, 5, 6: MENU from live view in P, then one, two, or three DOWN and OK) |
 | 45 | Movie quality, size (with 405 and 694) | 6 = 1920 × 1080, 3 = 1280 × 720, 4 = 640 × 480 | unknown | unknown | code ([movie notes](../../experiments/2026-11-08-feature-map/sections/10c-movie.md)); camera value 6 |

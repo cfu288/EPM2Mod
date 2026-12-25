@@ -96,10 +96,13 @@ cannot test everything. This table shows what covers the rest:
 
 | Not in the emulator | Covered by |
 |---|---|
-| Real photos, exposure and film colors | The camera scripts, from the test camera's settings only |
+| Real photos, measured light and film colors | The camera scripts, from the test camera's settings only |
 | Real focusing and the lenses | The camera script for Preset MF; the checks here use a stand-in lens |
 | The peaking lines on the picture | The camera scripts `release-1` and `regression-shipped`; the checks here test only when the lines are asked for |
 | The frames of an interval sequence | Nothing at present; the checks here end at the wait for the shutter button |
+| Pictures in playback and in the Light Box | Nothing for Light Box; `release-3` for playback. The checks here draw empty pictures |
+| Developing a RAW with the Debug Log on | The camera script `regression-shipped`; the emulator develops only with the log off |
+| Tilting the camera for the Level Gauge | Nothing at present; the checks here test only when the gauge screen shows |
 | Fingers on the touch screen | The taps of the camera suite (`-m person`); the checks here start after the touch panel |
 | Recording and streaming over USB | The webcam checks of the camera suite |
 

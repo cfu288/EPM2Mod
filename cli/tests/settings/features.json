@@ -53,6 +53,72 @@
     "MF Assist": {}, "Picture Mode": {}, "drive": {}, "Live View Boost": {}, "Mysets for iAUTO": {}, "Fn Function": {}, "menu language": {},
     "menu help box": {}, "clock": {}, "card": {}
    }
+  },
+  "level gauge": {
+   "checks": ["level_gauge"],
+   "code": "gen/level-gauge, gen/gauge-info, specs level-gauge-lvinfo-row, gauge-info",
+   "depends": {
+    "shooting mode": {}, "Level Gauge": {}, "live view display": {}, "focus mode": {}, "Picture Mode": {}, "drive": {}, "Mysets for iAUTO": {},
+    "menu language": {}, "menu help box": {}, "clock": {}, "card": {}
+   }
+  },
+  "lowest shutter speed": {
+   "checks": ["lowest_shutter"],
+   "code": "gen/lss-core/lss.s, gen/lss-menu",
+   "depends": {
+    "shooting mode": {"S": "off", "M": "off", "iAUTO": "off", "ART": "off", "SCN": "off", "movie": "off"},
+    "ISO": {"800": "off: only with ISO Auto (lss.s GATE)"},
+    "EV Step": {}, "flash X-Sync": {}, "focus mode": {}, "Picture Mode": {}, "drive": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}
+   }
+  },
+  "spot metering": {
+   "checks": ["spot_metering"],
+   "code": "gen/spot-core/spot.s, gen/spot-menu, spec myset-coverage",
+   "depends": {
+    "shooting mode": {"iAUTO": "off: the row is gray, as Olympus's Metering row", "SCN": "off: as iAUTO", "movie": "off: as iAUTO"},
+    "AF target area": {"all targets": "meters at the center"},
+    "AF target": {},
+    "focus mode": {"C-AF+TR": "meters at the center (spot.s reads tag 0x6761)"},
+    "Face Priority": {}, "Picture Mode": {}, "drive": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}
+   }
+  },
+  "Light Box": {
+   "checks": ["light_box"],
+   "code": "gen/light-box, specs light-box-row-2, light-box-switch, light-box-dial",
+   "depends": {
+    "shooting mode": {}, "Light Box": {}, "card": {"none": "off"}, "Mysets for iAUTO": {}, "menu language": {},
+    "menu help box": {}, "clock": {}
+   }
+  },
+  "ART BKT in RAW Data Edit": {
+   "checks": ["raw_art_bkt"],
+   "code": "gen/raw-edit-art-bkt/artbkt.s, spec raw-edit-art-bkt-3",
+   "depends": {
+    "shooting mode": {}, "Picture Mode": {}, "ART BKT entries": {"none": "saves the current Picture Mode alone"}, "ART BKT": {},
+    "RAW Data Edit cursor": {}, "image quality": {}, "drive": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}, "clock": {}
+   }
+  },
+  "film simulations": {
+   "checks": ["load_looks"],
+   "code": "gen/stock-films/loader.s, specs card-looks-11, looks-menu-4",
+   "depends": {
+    "shooting mode": {}, "Picture Mode": {}, "card": {"none": "off"}, "ART BKT": {}, "Debug Log": {}, "Mysets for iAUTO": {},
+    "menu language": {}, "menu help box": {}, "clock": {}
+   }
+  },
+  "Debug Log": {
+   "checks": ["debug_log"],
+   "code": "gen/log-menu, specs log-menu-4, log-flush-clamp",
+   "depends": {
+    "shooting mode": {}, "card": {"none": "off"}, "Debug Log": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}, "clock": {}
+   }
+  },
+  "Disable IBIS": {
+   "checks": ["no_stabilizer"],
+   "code": "specs no-ibis, no-ibis-menu",
+   "depends": {
+    "shooting mode": {}, "focus mode": {}, "drive": {}, "Mysets for iAUTO": {}, "menu language": {}, "card": {}
+   }
   }
  }
 }

@@ -8,11 +8,12 @@ from the camera what to expect: a guide's limit (a gray row, a button that does 
 from __future__ import annotations
 
 import json
+import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from fanout import Profile
-from featurelab import DIALS, GRAY, Lab
+from featurelab import DIALS, GRAY, Lab, NoRow
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -31,6 +32,13 @@ FOLLOWS = frozenset({488, 1034})
 FOLLOW_AF = frozenset({25, 564, 667, 676, 692})
 #: Setting 291 and the focus mode in use (25) in MF.
 MF = 1
+#: Rows of the Custom Menu, and the way to the Info Settings.
+EXPOSURE, UTILITY = "Exp/@A019@/ISO", "@A008@ Utility"
+INFO_SETTINGS = ("Custom Menu", "Disp/@A006@/PC", "@A024@/Info Settings")
+#: The value of setting 28 on the Level Gauge screen.
+GAUGE = 11
+#: Metering (1: spot) and the kind of spot metering (0 Spot, 1 Hilight, 2 Shadow).
+METERING, SPOT_KIND = 1, 607
 #: What the checks save in Myset1 and Myset2: exposure compensation, WB, AF target, highlight.
 SAVED: dict[int, dict[int, int]] = {
     1: {2: 170, 9: 1, 85: 31, 384: 2},
@@ -291,6 +299,229 @@ def lost_clock(lab: Lab, p: Profile) -> None:
     alive(lab)
 
 
+def level_gauge(lab: Lab, p: Profile) -> None:
+    """With its row On, INFO reaches the Level Gauge screen in live view; with it Off, INFO never does."""
+    show_custom_menu(lab)
+    for value in ("On", "Off"):
+        lab.menu(*INFO_SETTINGS, "LV-Info", "Level Gauge", choose=value)
+        shown = set()
+        for _ in range(8):
+            lab.key("INFO")
+            shown.add(lab.ask("get", id=28))
+        assert (GAUGE in shown) == (
+            value == "On"
+        ), f"{value}: INFO showed the screens {sorted(shown)}"
+    alive(lab)
+
+
+def exposure(lab: Lab, dial: int, light: int) -> tuple[int, int]:
+    """The shutter speed and ISO (1/256 EV) that Olympus's still exposure routine 0x7E693D00 picks in P or A with ISO
+    Auto, f/4 or wider, at a light value, with the camera's own settings. Its arguments are those of
+    experiments/2026-11-17-auto-iso-min-shutter/scripts/expcal.py; the lab answers for the lens and the flash.
+    """
+
+    def halves(at: int, *values: int) -> None:
+        lab.ask(
+            "poke", at=at, bytes=[b for v in values for b in (v & 255, v >> 8 & 255)]
+        )
+
+    base = 0x00019000
+    arg, mode, wanted, bv, p16, still, p24, lens, aperture = (
+        base + 0x100 * i for i in range(9)
+    )
+    lab.ask("poke", at=base, bytes=[0] * 0x900)
+    words = (mode, wanted, bv, 0, p16, still, p24)
+    halves(arg, *(h for w in words for h in (w & 0xFFFF, w >> 16)))
+    lab.ask("poke", at=mode + 3, bytes=[dial])
+    sync = lab.ask("tag", tag=0x94BA)
+    halves(mode + 16, sync, 0, 0x0900, 0x0600, 0x0600)
+    halves(wanted, 0x0600, 0, 0x0400, 0, 0, 85, 0, 0)
+    halves(bv, *[light] * 6)
+    halves(aperture, 0, 0x02B0, 0x0900)
+    # `call 0x7E693D00,[d2,d3,a2,a3],68`, as its callers write it, and a stop after it
+    call = base + 0xF00
+    distance = (0x7E693D00 - call).to_bytes(4, "little")
+    lab.ask("poke", at=call, bytes=[0xDD, *distance, 0xF0, 68, 0xCA, 0])
+    lab.ask(
+        "piece",
+        at=call,
+        to=call + 7,
+        regs={4: arg},
+        stubs={
+            0x7E51FD09: [0, lens],
+            0x7E53840B: [34, 0],
+            0x7E51F366: [0, aperture],
+            0x7E5224D5: [0, 0],
+            0x7E5E2976: [sync, 0],
+            0x7E426D4B: [0, 0],
+            0x7E550957: [0, 0],
+        },
+    )
+    got = lab.ask("peek", at=still, n=6)
+    return got[2] | got[3] << 8, got[4] | got[5] << 8
+
+
+#: A light (1/256 EV) where Olympus's Auto goes below 1/250 and ISO Auto still has room to rise.
+LIGHT = 0x300
+
+
+def lowest_shutter(lab: Lab, p: Profile) -> None:
+    """In P and A with ISO Auto the shutter speed stays at the row's value while the ISO rises."""
+    show_custom_menu(lab)
+    lab.menu("Custom Menu", EXPOSURE, "Lowest S/S Setting")
+    lab.key("RIGHT")
+    lab.key("UP")
+    lab.key("OK", 600)
+    lab.live_view()
+    limit = lab.ask("get", id=653)
+    assert limit > 0, "the row did not store a shutter speed"
+    for dial in (3, 4):
+        lab.ask("put", values={653: 0})
+        stock, _ = exposure(lab, dial, LIGHT)
+        lab.ask("put", values={653: 43})  # 1/250
+        shutter, iso = exposure(lab, dial, LIGHT)
+        assert stock < 0x800, f"mode {dial}: Auto gives Tv {stock / 256:.2f}"
+        assert 0x800 <= shutter < 0x856, f"mode {dial}: Tv {shutter / 256:.2f}, not 8"
+        assert iso > 0x600, f"mode {dial}: the ISO did not rise ({iso:#x})"
+
+
+#: The spot zone builder's hook, the stock routine it ends in, and the words it reads (gen/spot-core/spot.s).
+SPOT_HOOK, SPOT_ZONES = 0x7E690920, 0x7E690A62
+SENSOR_MODE, TAKE_FOCUS = 0x605A7254, 0x60515FA8
+
+
+def spot_metering(lab: Lab, p: Profile) -> None:
+    """With its row On, spot metering reads the grid at the selected AF target; with it Off, at the center."""
+    show_custom_menu(lab)
+    if p.dial in ("iAUTO", "SCN", "movie"):  # as Olympus's own Metering row
+        try:
+            lab.menu("Custom Menu", EXPOSURE, "Spot Metering")
+        except NoRow:
+            return
+        raise AssertionError(f"the Spot Metering row is not gray in {p.dial}")
+    grid, focus = 0x00019000, 0x00019800
+    lab.ask("poke", at=focus, bytes=[0] * 64)
+    lab.ask("poke", at=SENSOR_MODE, bytes=[0] * 4)
+    lab.ask("poke", at=TAKE_FOCUS, bytes=list(focus.to_bytes(4, "little")))
+    single = lab.ask("tag", tag=0x84D1) == 0 and not lab.ask("tag", tag=0x6761)
+    target = lab.ask("tag", tag=0x88B2)
+    column, row = divmod(target, 5)
+    cells = [
+        max(0, min(14, v))
+        for v in (
+            (37160 + 28800 * row) // 10000 - 2,
+            (29900 + 21600 * column) // 10000 - 2,
+        )
+    ]
+    for i, name in enumerate(("Spot", "Spot Hilight", "Spot Shadow")):
+        lab.ask("put", values={METERING: 1, SPOT_KIND: i})
+        for value in ("On", "Off"):
+            lab.menu("Custom Menu", EXPOSURE, "Spot Metering", name, choose=value)
+            regs = lab.ask(
+                "piece", at=SPOT_HOOK, to=SPOT_ZONES, regs={4: grid, 5: 0x7E7DA8E8}
+            )
+            moved = (regs[4] - grid) // 2
+            want = 18 * cells[0] + cells[1] - 133 if value == "On" and single else 0
+            assert (
+                moved == want
+            ), f"{name} {value}, target {target}: the spot moved {moved} cells, not {want}"
+
+
+def load_looks(lab: Lab, p: Profile) -> None:
+    """Load Looks puts the look pack's names in the ART list, and they stay after a restart without the card."""
+    show_custom_menu(lab)
+    if not p.card:
+        lab.menu("Custom Menu", UTILITY, "Load Looks", choose="Load")
+        lab.ask("run", ms=2500)
+        assert "Portra 400" not in lab.ask("texts")
+        alive(lab)
+        return
+    lab.menu("Custom Menu", UTILITY, "Load Looks", choose="Load")
+    lab.ask("run", ms=2500)
+    assert lab.ask("get", id=449) == 1, "Load Looks did not end"
+    assert "Portra 400" in lab.ask("texts"), "ART1 does not have the look pack's name"
+    alive(lab)
+    with tempfile.TemporaryDirectory() as folder:
+        lab.restart(Path(folder) / "state.json", card=None)
+    assert "Portra 400" in lab.ask("texts"), "the look pack is gone after a restart"
+
+
+def debug_log(lab: Lab, p: Profile) -> None:
+    """The Debug Log row On writes EPM2LOG.BIN to the card."""
+    show_custom_menu(lab)
+    lab.menu("Custom Menu", UTILITY, "Debug Log", choose="On")
+    alive(lab)
+    if p.card:
+        assert "/EPM2LOG.BIN" in lab.ask("files"), "no EPM2LOG.BIN on the card"
+    lab.menu("Custom Menu", UTILITY, "Debug Log", choose="Off")
+
+
+#: The settings of the ART BKT entries, ART1 to ART12 -> the Picture Mode of each.
+ART_ENTRIES = dict(zip((*range(414, 425), 469), (*range(100, 110), 119, 120)))
+
+
+def raw_art_bkt(lab: Lab, p: Profile) -> None:
+    """RAW Data Edit's ART BKT saves the current Picture Mode, then the film simulations that are On."""
+    if not p.card:
+        return
+    # two limits of the lab, not of the camera: with the Debug Log On from the start it develops nothing (the camera
+    # does: criterion ABK in docs/camera-runs/2026-12-15-e2e-regression-shipped.json), and playback's histogram
+    # display (setting 27) waits for ever for the picture
+    lab.ask("put", values={27: 0, 447: 0})
+    with tempfile.TemporaryDirectory() as folder:
+        lab.restart(Path(folder) / "state.json")
+    lab.ask("engine")
+    lab.live_view()
+    for key, wait in (("PLAY", 1500), ("OK", 900), ("OK", 1500)):
+        lab.key(key, wait)
+    for _ in range((3 - lab.ask("get", id=527)) % 4):
+        lab.key("DOWN")
+    lab.key("OK", 8000)
+    lab.key("OK", 15000)
+    files = [f for f in lab.ask("files") if f.endswith(".JPG")]
+    # the lab fails every third save of a session (emulator/artbkt-test), so a run ends at 3
+    # an entry that is the current Picture Mode is not developed twice, as in Olympus's ART bracket
+    current = lab.ask("get", id=111)
+    others = [i for i, mode in ART_ENTRIES.items() if mode != current]
+    want = min(3, 1 + sum(lab.ask("get", id=i) for i in others))
+    assert len(files) >= want, f"{len(files)} JPEGs, not {want}"
+
+
+#: The value of setting 27 on the Light Box display, and the INFO presses that pass every display of playback.
+LIGHT_BOX, DISPLAYS = 11, 6
+
+
+def light_box(lab: Lab, p: Profile) -> None:
+    """With its row On, INFO in playback reaches the Light Box; with it Off, INFO never does."""
+    if not p.card:
+        return
+    show_custom_menu(lab)
+    for value in ("On", "Off"):
+        lab.menu(*INFO_SETTINGS, "@A011@ Info", "Light Box", choose=value)
+        # the displays Overall, histogram and Highlight&Shadow wait for the picture, which the lab does not decode
+        lab.ask("put", values={27: 0, 254: 0, 255: 0, 256: 0})
+        with tempfile.TemporaryDirectory() as folder:
+            lab.restart(Path(folder) / "state.json", noPictures=True)
+        lab.live_view()
+        lab.key("PLAY", 1500)
+        shown = set()
+        for _ in range(DISPLAYS):
+            lab.key("INFO", 900)
+            shown.add(lab.ask("get", id=27))
+        assert (LIGHT_BOX in shown) == (
+            value == "On"
+        ), f"{value}: INFO showed the displays {sorted(shown)}"
+        with tempfile.TemporaryDirectory() as folder:
+            lab.restart(Path(folder) / "state.json", noPictures=False)
+
+
+def no_stabilizer(lab: Lab, p: Profile) -> None:
+    """Disable IBIS: Image Stabilizer is gray."""
+    lab.open_menu("Shooting Menu 2")
+    gray = [s == GRAY for i, s, _ in lab.rows() if lab.texts[i] == "Image Stabilizer"]
+    assert gray == [True], "Image Stabilizer is not gray"
+
+
 CHECKS: dict[str, Callable[[Lab, Profile], None]] = {
     f.__name__: f
     for f in (
@@ -302,5 +533,13 @@ CHECKS: dict[str, Callable[[Lab, Profile], None]] = {
         interval,
         peaking,
         lost_clock,
+        level_gauge,
+        lowest_shutter,
+        spot_metering,
+        load_looks,
+        debug_log,
+        raw_art_bkt,
+        light_box,
+        no_stabilizer,
     )
 }
