@@ -5,6 +5,8 @@ judges of its records are in tests/unit/test_camscreen.py."""
 from __future__ import annotations
 
 import contextlib
+import hashlib
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -164,3 +166,55 @@ def test_a_lost_link_does_not_stop_the_watch() -> None:
     assert {s[1] for s in watch.samples} == {"two"}
 
 
+
+
+def test_the_install_checks_the_file_first_and_judges_the_update(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """--install: the camera runs webcam-15, and test_usb_update writes webcam-16. The file must be the one that the
+    record names, or no flash command starts."""
+    image = tmp_path / "image.BIN"
+    image.write_bytes(b"firmware")
+    what = {"result": "0x0000"}
+    log = [
+        {"event": "usb_fw_reg", "args": {}},
+        {"event": "usb_fw_op", "args": {}},
+        {"event": "usb_screen", "time_us": 1, "args": {"what": {"action": 8, "live_on": 0}}},
+        {"event": "usb_fw_screen", "args": {"what": what}},
+        {"event": "boot", "args": {}},
+    ]
+    flashed: list[list[str]] = []
+
+    def flash(cli: list[str], stdin: Any, timeout: float) -> Any:
+        flashed.append(cli)
+        return subprocess.CompletedProcess(cli, 0, "flash: the running build has the update operations in USB mode MTP", "")
+
+    monkeypatch.setenv("EPM2_E2E_IMAGE", str(image))
+    monkeypatch.setattr(test_webcam.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0))
+    monkeypatch.setattr(test_webcam, "run_shown", flash)
+    monkeypatch.setattr(test_webcam, "to_usb_screen", lambda env, say: 0x6005)
+    monkeypatch.setattr(test_webcam, "REPORTS", tmp_path)
+    monkeypatch.setattr(test_webcam.cammovie, "firmware_label", lambda peek: "2027.03.05")
+    monkeypatch.setattr(test_webcam.camrun, "Rings", lambda link, words: SimpleNamespace(poll=lambda: log))
+    monkeypatch.setattr(macptp, "open_mtp", lambda allow: Camera())
+    monkeypatch.setattr(camrecipes, "settings_for", lambda cam, values: contextlib.nullcontext())
+    env = SimpleNamespace(
+        need=lambda *a: None, build="webcam-15", cam=None, allow=None,
+        released=contextlib.nullcontext, at_usb_screen=contextlib.nullcontext,
+    )
+
+    def install(sha256: str) -> dict[str, Any]:
+        got: dict[str, Any] = {}
+
+        def measure(field: str, measured: Any, expected: Any) -> None:
+            got[field] = measured
+            assert measured == expected
+
+        options = {"build": "webcam-16", "sha256": sha256}
+        test_webcam.test_usb_update(env, measure, SimpleNamespace(getoption=options.get))  # type: ignore[arg-type]
+        return got
+
+    with pytest.raises(AssertionError):
+        install("ab" * 32)
+    assert not flashed
+    got = install(hashlib.sha256(b"firmware").hexdigest())
+    assert set(got["MTP1-MTP3, SCRUP and SCR5"]) == {"MTP1", "MTP2", "MTP3", "SCRUP", "SCR5"}
+    assert [c[3:] for c in flashed] == [["camera", "flash", "--disable-ibis", "webcam-16", "--image-on-stdin", "2027.03.05"]]

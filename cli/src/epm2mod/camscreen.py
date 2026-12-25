@@ -17,7 +17,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from . import camprim
-from .camlink import FIRMUP_WRITE, Transport
+from .camlink import Transport
 
 #: Backlit LCD, the seconds before the screen dims (setting 161: 8, 30, 60; 255 Hold).
 BACKLIT_LCD = 161
@@ -35,7 +35,7 @@ STARTED, STOPPED, NO_TIMER, STARTED_LIVE = 1, 4, 5, 6
 #: then 0x7E46615E and 0x7E465FCB). V lab 2026-12-25 (gen/usb-screen/lab.mjs, B1): both bytes follow the PWM channel's
 #: start and stop. I: memory shows a change within about 0.5 s, as for ``LEVEL`` (the data cache is write-back).
 POWER_TABLE, PWM_ON, PORT_ON = 0xA0417338, 1, 6 * 28 + 1
-#: usb-screen's flags RUN and OFF (gen/usb-screen/mkspec.py): OFF is 1 while the camera holds its backlight off.
+#: The flags RUN and OFF of usb-screen (gen/usb-screen/scrn.s): OFF is 1 while the camera holds its backlight off.
 SCREEN_FLAGS = 0xBE4FD0B8
 #: usb-screen sends the off again every 5 s in a webcam session, so a light with no record ends within it (s).
 RESEND = 5.0
@@ -415,8 +415,8 @@ def update_checks(records: Sequence[dict[str, Any]]) -> list[tuple[str, bool, st
     """Judge SCRUP and SCR5 from the Debug Log after a firmware update over USB, for the last update in it.
 
     Returns:
-        (criterion, passed, what was measured). SCRUP: the update lit the screen for its update screen (usb_fw_screen
-        for 0x9123 with result 0). SCR5: usb-screen lit the screen at the update's first operation (action 8), and
+        (criterion, passed, what was measured). SCRUP: the camera lit the screen just before the update started
+        (usb_fw_screen, written only there, with result 0). SCR5: usb-screen lit the screen at the update's first operation (action 8), and
         nothing switched it off until the restart. The firmware that ran before the update did both.
     """
     spans: list[list[dict[str, Any]]] = [[]]
@@ -430,10 +430,7 @@ def update_checks(records: Sequence[dict[str, Any]]) -> list[tuple[str, bool, st
     during = span[first:]
     ends = [r["args"]["what"] for r in during if r.get("event") == "usb_fw_screen"]
     done = [a for a, _, _ in screen_records(during)]
-    lit = any(
-        int(str(w["op"]), 0) == FIRMUP_WRITE and int(str(w["result"]), 0) == 0
-        for w in ends
-    )
+    lit = any(int(str(w["result"]), 0) == 0 for w in ends)
     return [
         ("SCRUP", lit, f"usb_fw_screen {ends or 'none'}"),
         (

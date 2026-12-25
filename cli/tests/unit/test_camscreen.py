@@ -183,7 +183,7 @@ class Update(unittest.TestCase):
     FLASH = [
         {"event": "usb_fw_op", "time_us": 0, "args": {}},
         *phase((1, 8, 0)),
-        {"event": "usb_fw_screen", "time_us": 0, "args": {"what": {"op": "0x9123", "result": "0x0000"}, "on": 1}},
+        {"event": "usb_fw_screen", "time_us": 0, "args": {"what": {"result": "0x0000"}, "on": 1}},
         {"event": "boot", "time_us": 0, "args": {}},
         *phase((12, 1, 0)),
     ]
