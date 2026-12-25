@@ -1,0 +1,132 @@
+{
+ "case": "screen over USB.the_backlight_follows",
+ "attempts": [
+  {
+   "schema": "epm2-case/1",
+   "case": "screen over USB.the_backlight_follows",
+   "day": "2026-12-25 21:42",
+   "build": "webcam-17",
+   "image": "8ab373f2a4319645ae99f8477bdfcc64440d8e2574e808f4753fa18a161076b8",
+   "camera": "246",
+   "commit": "e5940199d85ba878405970ec11a32c0e6d8a2e92",
+   "specs": {
+    "stock": "OLY_E_101_1600_0000_0000.BIN",
+    "first_code": "true",
+    "interval-timelapse-v2": "0e72c177d429",
+    "interval-frames-240": "be848f035577",
+    "level-gauge-lvinfo-row": "19a90e7a3fff",
+    "level-adjust-row": "4ce977a97b4d",
+    "peaking-direct-4": "925b734dc6c1",
+    "peaking-gain-2x": "b915977fcbd1",
+    "custom-menu-rows-9": "1ca29b484e16",
+    "peaking-colours": "305c66dd895a",
+    "peaking-fast": "45a3a3199256",
+    "peaking-save-guard": "5c89502191f8",
+    "looks-menu-4": "940a84d0609d",
+    "stock-films-structure-4": "c525d4739d12",
+    "card-looks-11": "8f3ec30a93f4",
+    "log-menu-4": "d5e8ce82399e",
+    "lss-menu": "a922f9a5aad5",
+    "lss-core": "20898eaca818",
+    "build-label": "3c4f4442cc93",
+    "gauge-info": "3808abcb8d51",
+    "gauge-bar-left-2": "c8867284c09f",
+    "peaking-mf-2": "857b04f7a011",
+    "spot-core-2": "ba46f7c046f8",
+    "spot-menu": "f67e48f04ec1",
+    "light-box-row-2": "2893f65319b5",
+    "light-box-switch": "d794cae2e7bd",
+    "raw-edit-art-bkt-3": "b5ff2b5620bf",
+    "light-box-dial": "27345450d7f1",
+    "raw-edit-film-name": "ba3b35f3797b",
+    "snap-menu": "fcba46f88723",
+    "snap-focus": "b08105124f81",
+    "iso-low": "645a60f623dc",
+    "iso-low-play": "adfe5138059d",
+    "artbkt-names": "94534bfc5bf6",
+    "myset-button-2": "9f832bb55e42",
+    "myset-coverage": "77fe0f3ece40",
+    "myset-log-2": "2efe298144d1",
+    "myset-modescreen-3": "7f37aa26b5b4",
+    "myset-panel-4": "ff6a37a8dc7a",
+    "card-runner-10": "35cd78d2ccc4",
+    "lv-closeup-texts": "4e0995d107d8",
+    "console-restore": "c0ecb8c8cc66",
+    "iso-low-off": "0178df44ff63",
+    "log-pc-off": "35eb8acaef0b",
+    "log-flush-clamp": "67fb4c6d0e4c",
+    "myset-touch": "7a4c5086b414",
+    "myset-label": "16701edef8d7",
+    "myset-list": "a5d733322e72",
+    "usb-tools-12": "34767620cf0f",
+    "card-runner-end-6": "262ce52695fd",
+    "usb-lcd": "071915a23f11",
+    "frame-list": "57d9fa7a24ca",
+    "usb-flash-mtp": "c0884fe22167",
+    "usb-card-write-2": "95ac8ed3a717",
+    "usb-flash-screen": "0dc8e550889f",
+    "usb-screen-7": "40b49f494fee",
+    "no-ibis": "081aa3fadeee",
+    "no-ibis-menu": "c111960137a8"
+   },
+   "code": {
+    "cli/src/epm2mod/builds.py": "553c16ec35fb",
+    "cli/src/epm2mod/camlink.py": "59482ac8c743",
+    "cli/src/epm2mod/cammovie.py": "2ab6a40f87c3",
+    "cli/src/epm2mod/camprim.py": "e64faf01aa60",
+    "cli/src/epm2mod/camrecipes.py": "8ddb71e65db0",
+    "cli/src/epm2mod/camrestore.py": "c9bb852540f9",
+    "cli/src/epm2mod/camrun.py": "77696cf28047",
+    "cli/src/epm2mod/camscreen.py": "38dff4fd0f4c",
+    "cli/src/epm2mod/camshell.py": "d87292dd2cf1",
+    "cli/src/epm2mod/camtether.py": "a869fed84ce1",
+    "cli/src/epm2mod/camwebcam.py": "b05942ff2048",
+    "cli/src/epm2mod/errors.py": "698e8d57b222",
+    "cli/src/epm2mod/eventlog.py": "cc54ae502d93",
+    "cli/src/epm2mod/fileio.py": "1f1d0e7fbecf",
+    "cli/src/epm2mod/hashing.py": "bee13faa84e9",
+    "cli/src/epm2mod/label.py": "adc5f9dfce74",
+    "cli/src/epm2mod/macptp.py": "e7a01e929069",
+    "cli/src/epm2mod/paths.py": "a650275834be",
+    "cli/src/epm2mod/regression.py": "104d5b0da176",
+    "cli/src/epm2mod/scriptlab.py": "3104f3492157",
+    "cli/tests/cameralab.py": "59c868abe698",
+    "cli/tests/envs.py": "28823ce8d09c",
+    "cli/tests/featurecases.py": "c8f6491d7ebe",
+    "cli/tests/featurelab.py": "e4bc9593ef96",
+    "cli/tests/regression/test_screen_over_usb.py": "997028477713",
+    "cli/tests/settings/text-ids.json": "41897222c928",
+    "cli/tests/support.py": "a81246f6348c",
+    "cli/tests/webcamlab.py": "7ad37ca27fbb",
+    "data/cam/allow.json": "a6c52c9c22f2",
+    "data/cam/restore.tsv": "31dd8b751e4c",
+    "data/logdict/definitions.json": "6f9ab26be7c8",
+    "data/logdict/events.json": "5bb075920e2c"
+   },
+   "outcome": "passed",
+   "reason": "",
+   "seconds": 0.0,
+   "preconditions": {
+    "no Debug Log record lost": "0"
+   },
+   "measures": [
+    {
+     "field": "the screen",
+     "measured": {
+      "SCR8": true
+     },
+     "expected": {
+      "SCR8": true
+     }
+    }
+   ],
+   "notes": {
+    "the screen": {
+     "SCR8": "46 readings, 3 dark; lights with no record (phase, s): []; presses (name, lit after s, dark after s): [('no session', 0.1, 9.0)]"
+    }
+   },
+   "sha256": "6caa7dcfe2f5d56a667e1cef43e1d773a3198fa1947ee88957208b47977d61aa"
+  }
+ ],
+ "fixes": {}
+}
