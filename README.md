@@ -114,7 +114,7 @@ uv run epm2mod repo check python           # runs the CI checks before you open 
 
 Run these commands from your clone, for example `uv run epm2mod build make NAME`. Each command has a guide:
 
-- [`epm2mod build`](docs/dev/commands-build.md): Build and check and lint and pin firmware builds. Apply patch specs directly.
+- [`epm2mod build`](docs/dev/commands-build.md): Build, check, lint, and pin firmware builds, or apply patch specs directly.
 - [`epm2mod repo`](docs/dev/commands-repo.md): Set up a clone and regenerate docs. Run CI checks and download Olympus firmware.
 - [`epm2mod look`](docs/dev/commands-look.md): Build a look pack from fit files.
 - [`epm2mod lut`](docs/dev/commands-lut.md): Fit a .cube LUT or a HaldCLUT .png as a film simulation and score it. Choose the fitter's settings.

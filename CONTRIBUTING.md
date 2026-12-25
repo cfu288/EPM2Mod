@@ -7,7 +7,7 @@ This guide explains how to go from a fresh clone to a firmware build that passes
 Work on Linux or macOS with at least 3 GB of free disk space. Install these prerequisites:
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) and git
-- gcc and make and m4 and bison and flex
+- gcc, make, m4, bison, and flex
 - [nvm](https://github.com/nvm-sh/nvm) or Node at the version in `.nvmrc`
 
 Clone the repository and initialize the toolchain and submodules:

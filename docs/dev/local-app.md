@@ -2,7 +2,7 @@
 
 The local app (`web/apps/local/`) is the web page people use on their computer to install EPM2Mod firmware, change film simulations, and use the camera as a webcam or for tethered shooting. Both `epm2mod serve` (which starts the local web server and opens the page) and the Mac app open it.
 
-Events happen outside the page while you use it: a camera plugs in, a write continues across a page reload, or the server stops. The app keeps its screen state in reducers (functions that take the current state and an event and return the next state), and each page only renders that state.
+Events happen outside the page while you use it: a camera plugs in, a write continues across a page reload, or the server stops. The app keeps its screen state in reducers (functions that take the current state and an event and return the next state), and each page only renders that state. Keeping every move between screens in one tested place lets you go back or forward several steps in the installer without redoing any of them.
 
 For example, if you reload the page while the server writes a look pack (the file with the film simulations), the mode reducer checks the active job and opens the Film simulations tool instead of the start screen.
 
