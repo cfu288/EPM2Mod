@@ -117,6 +117,8 @@ cameras' settings, whole and stopped halfway, then `camera restore`, and compare
 uv run pytest tests/integration/test_camera_restore.py -m "" -n 8 --build NAME
 ```
 
+When the battery is below 25 %, the camera suite skips the checks that are left and puts the camera back.
+
 CI runs a quick part of them. See [camera restore](camera-shell.md#camera-restore).
 
 ## Command-line tool

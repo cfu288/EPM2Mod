@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
@@ -448,6 +449,10 @@ def tell(text: str, tty: str = "/dev/tty") -> None:
         print(text, file=sys.__stderr__)
 
 
+#: The battery level (percent) below which the suite runs no further check: the rest of the charge puts the camera back.
+BATTERY_FLOOR = 25
+
+
 class CameraEnv(Env):
     """The E-PM2 over the cable, on the machine it is plugged into: the cable runner, with our session in USB mode MTP
     shooting from the computer (live 1) so the camera shows still live view, keys and the shell answer. The camera is
@@ -551,6 +556,21 @@ class CameraEnv(Env):
         self.results: dict[str, ScriptResult] = {}
         #: the settings table before and after each script (SETS)
         self.tables: dict[str, tuple[str, str]] = {}
+
+    def check_battery(self) -> None:
+        """Stop the session (``halted``) when the battery is below ``BATTERY_FLOOR``: the later checks skip."""
+        if self.halted or self.cam is None or self.link is None or self.mode != "mtp":
+            return
+        level = camrecipes.read_power(self.cam).level
+        if level < BATTERY_FLOOR:  # it may be the latch, which a restart clears
+            link = self.link
+            self.recover_battery()
+            if self.link is not link:
+                camrecipes.start_shooting(self.cam)
+            level = camrecipes.read_power(self.cam).level
+        if level < BATTERY_FLOOR:
+            self.halted = f"the battery is at {level} %, below {BATTERY_FLOOR} %"
+            self.mark(self.halted)
 
     def recover_battery(self) -> None:
         """Restart the camera with the cable in when its battery level word disagrees with the voltage.
@@ -862,7 +882,11 @@ class CameraEnv(Env):
         assert self.cam is not None
         states = camrestore.state_ids(ROOT / "data" / "cam" / "restore.tsv")
         link = self.cam.link = self.link
-        result = camrestore.restore(self.cam, before, "mtp", states, self.opener)
+        # only the write lines that ran on a camera before (camrestore.ORDINARY), and the mode by keys; EPM2_RESTORE=all: every line
+        ordinary = os.environ.get("EPM2_RESTORE") != "all"
+        result = camrestore.restore(
+            self.cam, before, "mtp", states, self.opener, ordinary
+        )
         if self.cam.link is not link:  # the restart made a new link
             self.link = self.cam.link
             camrecipes.start_shooting(self.cam)
@@ -958,6 +982,7 @@ class CameraEnv(Env):
                             if i == 0 or steps[i] != steps[i - 1]
                             else None
                         ),
+                        grabs_to_card=os.environ.get("EPM2_GRABS") != "ram",
                     )
             finally:
                 for i, (stored, current) in saved.items():

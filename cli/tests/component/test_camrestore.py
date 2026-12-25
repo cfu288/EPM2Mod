@@ -186,6 +186,35 @@ def test_the_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None
         assert main(["camera", "restore", file]) == 7
 
 
+def test_the_ordinary_restore_holds_the_other_lines() -> None:
+    """``ordinary`` sends only the lines that ran on a camera before; a bank copy is named with its line, not as left."""
+    camera = camera_with(s13=[1, 2])
+    camera.banks[13] = (1, 7)
+    link = camera.link()
+    saved = camrestore.take(link, "mtp")
+    camera.settings[13], camera.banks[13] = [5, 6], (5, 5)
+    cam = camrecipes.Cam(link, say=lambda _: None, wait=lambda _: None)
+    result = camrestore.restore(cam, saved, "mtp", {}, ordinary=True)
+    assert camera.settings[13] == [1, 2] and not result.left
+    assert result.held == ["setting 13: mcon Set_CameraBankInfo 13 1 7", "setting 13: mcon Set_CameraBankInfo 13 0 1"]
+    assert all(x.startswith(("app Set_Camera", "prm psave 8")) for x in writes(link))
+
+
+def test_a_mode_that_the_keys_do_not_reach_is_left() -> None:
+    """The fake has no mode screen: the values still go back, and the report names the mode."""
+    camera = camera_with(s13=[1, 1])
+    camera.gui, camera.dial = 0x5100, 3
+    link = camera.link()
+    saved = camrestore.take(link, "mtp")
+    camera.dial, camera.settings[13] = 1, [5, 5]
+    said: list[str] = []
+    cam = camrecipes.Cam(link, say=said.append, wait=lambda _: None)
+    result = camrestore.restore(cam, saved, "mtp", {}, ordinary=True)
+    assert camera.settings[13] == [1, 1]
+    assert result.left == ["the shooting mode (mode dial): 1, was 3. The camera did not keep the value"]
+    assert "choose the shooting mode on the camera" in said[0]
+
+
 def test_an_older_snapshot_says_the_mode_by_its_settings() -> None:
     """A file from before the mode dial was in it: S from the settings, nothing for ART (109 = 1) or with a Myset on."""
     table = {"26": [5], "109": [0], "41": [0]}

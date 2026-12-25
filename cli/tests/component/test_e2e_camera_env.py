@@ -61,6 +61,7 @@ def test_the_shooting_mode_goes_back_by_a_restart(tmp_path: Path, monkeypatch: p
     camera = camera_with(s43=(5, 5), s82=(4, 4))
     camera.dial, camera.usb = 3, "mtp"
     monkeypatch.setattr(envs.CameraEnv, "opener", lambda self, mode: camera.open(mode))
+    monkeypatch.setenv("EPM2_RESTORE", "all")
     env = _env(camera, tmp_path, monkeypatch)
     before, link = env.state(), env.link
     camera.dial, camera.settings[43] = 1, [3, 3]
@@ -127,6 +128,20 @@ def test_a_record_of_another_camera_is_not_restored(tmp_path: Path, monkeypatch:
         with pytest.raises(pytest.exit.Exception, match="not a record of the connected camera"):
             env.restore_from(record)
         assert camera.settings[25] == [1, 1]
+
+
+def test_a_low_battery_stops_the_later_checks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Below the floor every later check skips with the reason; the session's end still puts the camera back."""
+    camera = camera_with(s78=(1, 1))
+    camera.vbat8 = 0x90
+    env = _env(camera, tmp_path, monkeypatch)
+    env.check_battery()
+    assert env.halted == ""
+    camera.battery_level, camera.settings[78] = envs.BATTERY_FLOOR - 1, [0, 0]
+    env.check_battery()
+    assert env.halted == "the battery is at 24 %, below 25 %"
+    env.close()
+    assert camera.settings[78] == [1, 1]
 
 
 def test_a_latched_battery_level_is_cleared_by_a_restart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

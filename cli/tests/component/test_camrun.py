@@ -296,6 +296,11 @@ def test_a_screen_grab_is_read_back_by_peek() -> None:
     run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
     assert run.status == 0, notes.stopped
     assert notes.grabs == {"EPM2S6A.BIN": a, "EPM2S6B.BIN": b, "EPM2S1E.BIN": e}
+    link.guard.new_run()
+    camera.card.clear()
+    run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None, grabs_to_card=False)
+    assert run.status == 0 and set(notes.grabs) == {"EPM2S6A.BIN", "EPM2S6B.BIN", "EPM2S1E.BIN"}
+    assert not camera.card, "a grab read from RAM alone writes no card file"
     link.read(0x9489, [])  # objsync: the root's grab files stay out of the MTP list, as on the camera
     assert not {"EPM2S6A.BIN", "EPM2S6B.BIN"} & set(link.handles.values())
 

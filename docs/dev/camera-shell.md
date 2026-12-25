@@ -102,7 +102,12 @@ It exits 1 when something is not back, and the line that starts with `NOT back` 
 
 A restore sends lines that every other command is refused: any setting id, `mcon Set_CameraBankInfo`, and `prm setval` for the tags 9954 and 85d4. The guard takes them as whole lines (`Guard.granted`), made from the snapshot of this camera, and only while the restore writes. [data/cam/restore.tsv](../../data/cam/restore.tsv) says for each of the 736 ids whether a restore puts it back or the camera sets it by itself. The evidence is in the [notes](../../experiments/2026-12-25-camera-restore/NOTES.md).
 
-The camera test suite uses the same functions (`epm2mod.camrestore`): it saves the camera's state in `build/test-reports/e2e/camera-state-TIME.json` when it starts, and puts it back after each check, after each script, and at the end. When a session was killed, that file is still there: give it to `camera restore`. A camera task's script calls `camera snapshot` before its first step and `camera restore` after its last.
+The camera test suite uses the same functions (`epm2mod.camrestore`): it saves the camera's state in `build/test-reports/e2e/camera-state-TIME.json` when it starts, and puts it back after each check, after each script, and at the end. When a session was killed, that file is still there: give it to `camera restore`. Two environment variables change what the suite sends:
+
+- `EPM2_RESTORE=all`: put everything back as `camera restore` does. Without it the suite writes only with `app Set_CameraInfo` and `app Set_CameraUserInfo`, and chooses the shooting mode with keys, because the other lines have not run on a camera yet. Every value in use goes back. A line that starts with `held, would send` names a copy for another shooting mode, or a value inside a Myset, that needs one of the other lines.
+- `EPM2_GRABS=ram`: read the screen copies from the camera's memory only. Without it each copy also writes a file in the card's root, which the computer cannot delete.
+
+A camera task's script calls `camera snapshot` before its first step and `camera restore` after its last.
 
 ### camera tether
 

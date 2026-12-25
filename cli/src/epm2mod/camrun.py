@@ -273,6 +273,7 @@ def run(
     words: Dictionary,
     wait: Callable[[float], None] = time.sleep,
     on_op: Callable[[int], None] = lambda _: None,
+    grabs_to_card: bool = True,
 ) -> tuple[Run, Transcript]:
     """Run the script ``test`` over the cable; return the run's records (for ``camscript.verdicts``) and a transcript.
 
@@ -283,6 +284,7 @@ def run(
         words: The event dictionary of the build on the camera, to decode the rings.
         wait: Sleeps; a test passes a fake.
         on_op: Called with each operation's number before it runs (the side-effect samples mark the phases).
+        grabs_to_card: False: a screen grab is only read from RAM. Its card file could not be deleted over the cable.
 
     Returns:
         The run: a Result per operation (the GUI state before it, the value of a get, the answer of a shell line),
@@ -369,12 +371,18 @@ def run(
                     leaving = False
                     result.answer = "not sent: live 1 left playback"
             elif op.kind == "shell":
+                grab = GRAB.fullmatch(op.args[0])
+                if grab and not grabs_to_card:
+                    data = read_ram(link, int(grab[2], 16), int(grab[3]))
+                    result.answer = f"read from RAM, {len(data)} bytes, no card file"
+                    result.ret, notes.grabs[grab[1]] = 0, data
+                    notes.lines.append(f"{i} {result.answer}")
+                    continue
                 result.answer = camprim.shell(link, op.args[0])
                 # the card runner's return value of a line; over the cable, the status a `file` line prints
                 # (inferred: `file memdump` answers "status = 0x0000" when it wrote the dump)
                 status = re.search(r"status = 0x([0-9A-Fa-f]+)", result.answer)
                 result.ret = int(status.group(1), 16) if status else None
-                grab = GRAB.fullmatch(op.args[0])
                 if grab and result.ret == 0:
                     notes.grabs[grab[1]] = read_ram(
                         link, int(grab[2], 16), int(grab[3])

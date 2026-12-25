@@ -33,7 +33,7 @@ import pytest
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from envs import DEFAULT, ENVS, MINUTES, RUN_MINUTES, Env  # noqa: E402
+from envs import DEFAULT, ENVS, MINUTES, RUN_MINUTES, CameraEnv, Env  # noqa: E402
 
 LEVELS = ("unit", "component", "integration", "e2e")
 #: Seconds between two side-effect snapshots while a check runs.
@@ -189,6 +189,8 @@ def env(request: pytest.FixtureRequest, _envs: dict[str, Env]) -> Iterator[Env]:
         # the camera's own when --build is not given; with --install the build that the test writes
         config.stash[BUILD] = build if installs else _envs[name].build
     made = _envs[name]
+    if isinstance(made, CameraEnv):
+        made.check_battery()
     # a failure stopped the session (envs.CameraEnv.taps): every later check skips with its reason
     if getattr(made, "halted", ""):
         pytest.skip(made.halted)  # type: ignore[attr-defined]

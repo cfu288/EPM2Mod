@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import camprim, camrecipes, camshell
+from . import camprim, camrecipes, camrun, camshell
 from .cammovie import firmware_label
 from .camlink import Transport
 from .camrecipes import Cam
@@ -37,8 +37,21 @@ MYSETS, MYSET_VALUES = 0x85D4, 12618
 FLAGS = range(1000, 1008)
 #: The last setting with a stored value and bank copies.
 LAST_STORED = 700
+#: The mode dial's states of P, A, S and M, one column of the mode screen from top to bottom, and how many presses of
+#: right lead to that column from the other places: ART, iAUTO (and a Myset, which has its place), SCN, movie.
+P, M = 1, 4
+TO_COLUMN = {51: 4, 49: 3, **dict.fromkeys(range(53, 57), 3), 42: 2, 10: 1}
+#: The wait after MENU and after OK on the mode screen (s), as the release scripts have it.
+MODE_WAIT = 2.0
 #: How the line of a setting that is not back starts.
 LEFT = "NOT back"
+#: How the lines start that ran on a camera before this module (camera run 1, 2026-12-07, and the suite since then).
+ORDINARY = "app Set_Camera"
+#: The line that writes the mode dial's state.
+DIAL = "prm setval 9954 "
+#: The settings that follow the shooting mode, with the aperture and the shutter time of S, A and M: the mode screen's keys
+#: write them, and a value of another mode written before the keys would stay in the bank copy (V lab 2026-12-25).
+MODE_IDS = frozenset({3, 4, 24, 26, 43, 108, 109})
 #: How often the table is read and written again when a value does not hold.
 ROUNDS = 3
 
@@ -60,6 +73,7 @@ class Result:
 
     back: list[str] = field(default_factory=list)
     left: list[str] = field(default_factory=list)
+    held: list[str] = field(default_factory=list)
     moved: list[str] = field(default_factory=list)
 
     def lines(self) -> list[str]:
@@ -67,6 +81,7 @@ class Result:
         titles = (
             ("back", self.back),
             ("set by the camera itself", self.moved),
+            ("held, would send", self.held),
             (LEFT, self.left),
         )
         return [f"{title}: {line}" for title, lines in titles for line in lines]
@@ -212,7 +227,7 @@ def changes(
                 None,
                 dial_now,
                 dial,
-                f"prm setval 9954 {dial:x}",
+                f"{DIAL}{dial:x}",
             )
         )
     return out
@@ -250,11 +265,65 @@ def blocked(saved: Mapping[str, Any], now: Mapping[str, Any]) -> dict[int, str]:
     return {i: why for i in FLAGS if table.get(str(i), [0])[0] and not have[str(i)][0]}
 
 
+def choose_mode(cam: Cam, dial: int) -> None:
+    """Choose the shooting mode P, A, S or M (``dial`` 1 to 4) by keys on the mode screen, over USB mode MTP.
+
+    Raises:
+        CameraStateError: the camera did not come to live view, or is not in that mode after the keys.
+        UnavailableError: the link failed.
+    """
+    key = camprim.Key
+
+    def dial_now() -> int:
+        """The mode dial's state."""
+        return camshell.parse_dial(camprim.prm_getval_dial(cam.link)) or 0
+
+    def press(*keys: camprim.Key) -> None:
+        """Press the keys from live view, and wait for the camera to be in live view again."""
+        state, _ = camrun.to_live_view(cam.link, cam.wait, camrun.PACE)
+        if state != camrun.STILL_LIVE_VIEW:
+            raise camrecipes.NotInLiveView(
+                f"no still live view for the mode screen's keys (GUI state 0x{state:04X})",
+                {"gui": state},
+                "choose the shooting mode on the camera",
+            )
+        for one in keys:
+            camprim.ui_key(cam.link, one, 0)
+            cam.wait(camrun.HOLD)
+            camprim.ui_key(cam.link, one, 1)
+            cam.wait(camrun.PACE)
+            if one == key.MENU:
+                cam.wait(MODE_WAIT)
+        waited = 0.0
+        while dial_now() == now and waited < MODE_WAIT:
+            cam.wait(camrun.POLL)
+            waited += camrun.POLL
+        cam.wait(MODE_WAIT)
+        camrun.to_live_view(cam.link, cam.wait, camrun.PACE)
+
+    for _ in range(3):
+        now = dial_now()
+        if now == dial:
+            return
+        if P <= now <= M:
+            arrow = key.DOWN if now < dial else key.UP
+            press(key.MENU, *[arrow] * abs(dial - now), key.OK)
+        else:
+            press(key.MENU, *[key.RIGHT] * TO_COLUMN.get(now, 0), key.OK)
+    if dial_now() != dial:
+        raise camrecipes.CameraStateError(
+            f"the mode dial's state is {dial_now()}, not {dial}, after the mode screen's keys",
+            {"dial": dial_now()},
+            "choose the shooting mode on the camera",
+        )
+
+
 def write_back(
     link: Transport,
     saved: Mapping[str, Any],
     mode: str,
     skip: frozenset[int] = frozenset(),
+    ordinary: bool = False,
 ) -> dict[str, Any]:
     """Write each value that differs from the snapshot, until a new reading shows none (at most ``ROUNDS`` times);
     return the last reading. Not written: ``blocked`` and the settings in ``skip``.
@@ -268,6 +337,8 @@ def write_back(
     for _ in range(ROUNDS):
         hold = blocked(saved, now).keys() | skip
         todo = [c for c in changes(saved, now, {}) if c.info not in hold]
+        if ordinary:
+            todo = [c for c in todo if c.line.startswith(ORDINARY)]
         if not todo:
             break
         # only these lines, each with a value that the snapshot of this camera holds
@@ -300,11 +371,15 @@ def restore(
     mode: str,
     states: Mapping[int, str],
     opener: Callable[[str], Any] | None = None,
+    ordinary: bool = False,
 ) -> Result:
     """Put the camera back to the snapshot ``saved`` and save it in the camera.
 
     When the mode dial's state changes and there is an ``opener`` (``camlink.connect``), the camera restarts once
     with the cable in, because it reads that state only at its start. ``cam.link`` is then the new link.
+
+    ``ordinary`` sends only ``app Set_CameraInfo`` and ``app Set_CameraUserInfo``, and chooses the shooting mode by keys,
+    with no restart. What only the other lines can write is in ``Result.held``, each with its line.
 
     Raises:
         Epm2ModError: ``check_same``; nothing was written.
@@ -316,7 +391,18 @@ def restore(
     first = changes(saved, before, names)
     after = before
     if first:
-        if opener and any(c.line.startswith("prm setval 9954 ") for c in first):
+        skip: frozenset[int] = frozenset()
+        if ordinary:
+            dial = dial_of(saved)
+            if dial is not None and dial != before["dial"]:
+                # a mode change saves the stored values of the mode it leaves and loads the other mode's: write before it, too
+                write_back(cam.link, saved, mode, MODE_IDS, ordinary)
+                try:
+                    choose_mode(cam, dial)
+                except camrecipes.CameraStateError as error:
+                    cam.say(f"restore: {error}")
+                    skip = MODE_IDS  # they follow the mode, which the report names
+        elif opener and any(c.line.startswith(DIAL) for c in first):
             # the camera must come back in this USB mode, so USB Mode goes back after the restart
             write_back(cam.link, saved, mode, frozenset({camrecipes.USB_MODE}))
             for stored in (True, False):
@@ -329,16 +415,26 @@ def restore(
             link = camrecipes.restart_camera(cam, mode, opener)
             assert link is not None
             cam.link = link
-        write_back(cam.link, saved, mode)
+        write_back(cam.link, saved, mode, skip, ordinary)
         save(cam.link)
         after = read(cam.link, mode)
-    return report(saved, first, before, after, names, states)
+    result = report(saved, first, after, names, states)
+    if ordinary:
+        rest = changes(saved, after, names)
+        lines = {c.what for c in rest if c.line.startswith((ORDINARY, DIAL))}
+        result.held = [
+            f"{c.what}: {c.line}"
+            for c in rest
+            if not c.line.startswith((ORDINARY, DIAL))
+        ]
+        held = tuple(f"{c.what}: " for c in rest if c.what not in lines)
+        result.left = [x for x in result.left if not held or not x.startswith(held)]
+    return result
 
 
 def report(
     saved: Mapping[str, Any],
     first: list[Change],
-    before: Mapping[str, Any],
     after: Mapping[str, Any],
     names: Mapping[int, str],
     states: Mapping[int, str],

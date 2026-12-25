@@ -153,6 +153,19 @@ def test_after_a_script(camera: Camera, build: str, name: str, stop: int | None)
     camera.check()
 
 
+@pytest.mark.slow
+def test_the_ordinary_lines_and_keys(camera: Camera, build: str) -> None:
+    """With only the lines that ran on a camera before, every value in use goes back, and the mode by keys. The rest are
+    copies for other shooting modes, each named with its line."""
+    camera.run_script(build, "release-2", None)
+    result = camrestore.restore(camera.cam, camera.saved, "mtp", STATES, ordinary=True)
+    assert not result.left and camera.lab.dial() == DIALS["S"]
+    now = camrestore.read(camera.link, "mtp")
+    rest = camrestore.changes(camera.saved, now, {})
+    assert [f"{c.what}: {c.line}" for c in rest] != [] and len(rest) == len(result.held)
+    assert all(c.line.startswith("mcon Set_CameraBankInfo") for c in rest)
+
+
 def test_after_keys_that_went_to_flash_rc_mode(camera: Camera) -> None:
     """Release run 056 (2026-12-22): keys out of step turned Flash RC Mode on, which rewrites nine more settings. The
     cable also comes out during the first restore; the second one does the rest."""
