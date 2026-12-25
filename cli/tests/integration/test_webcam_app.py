@@ -15,6 +15,8 @@ from typing import Any
 from unittest import mock
 
 from fake_encoder import Clock, FakeRam, FakeRecorder, StubDecoder
+import pytest
+
 from support import ROOT
 from test_serve import Running
 
@@ -73,6 +75,7 @@ class Controller(unittest.TestCase):
         webcam.stop()
         self.assertEqual(webcam.state()["status"], "stopped")
 
+    @pytest.mark.case("webcam", "When I pull the cable and plug it in again, the app streams again by itself.")
     def test_unplugged_then_back(self) -> None:
         """The camera leaves: waiting; it comes back: streaming again."""
         webcam, ram = controller()
@@ -84,6 +87,7 @@ class Controller(unittest.TestCase):
         until(lambda: webcam.state()["status"] == "streaming")
         webcam.stop()
 
+    @pytest.mark.case("webcam", "With no camera plugged in, the app says what to do.")
     def test_no_camera_says_what_to_do(self) -> None:
         """No camera at the start: error, with the sentence."""
         webcam, _ = controller(missing=True)
@@ -131,6 +135,7 @@ class Controller(unittest.TestCase):
         self.assertEqual(made, [1280])
         webcam.stop()
 
+    @pytest.mark.case("webcam", "When another EPM2Mod already streams, the app says so.")
     def test_port_in_use_says_so(self) -> None:
         """Another program on the port: error, naming it, and no session starts."""
         import socket
@@ -747,6 +752,7 @@ class CameraLifecycle(unittest.TestCase):
                 self.request(path)
                 self.assertEqual(send.call_count, 2)
 
+    @pytest.mark.case("tethering", "While I tether from the app, the webcam does not take the camera.")
     def test_tether_excludes_explicit_and_automatic_start_and_setup(self) -> None:
         self.app.tether = mock.Mock(status="connected")
         for action in ("start", "check"):

@@ -18,7 +18,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from fakecam import ALLOW, FakeCamera  # noqa: E402
+from fakecam import ALLOW, FakeCamera, FakeLink  # noqa: E402
 from support import firmware_code, make_container  # noqa: E402
 
 from epm2mod import camflash, camlink, camprim, camrecipes, cards, cardio, camshell, flashlock  # noqa: E402
@@ -134,6 +134,7 @@ def test_over_mtp_when_the_running_build_has_the_operations(tmp_path: Path) -> N
     assert "Candidate, not flashed." in log and f"the camera reads label {NEW}" in log
 
 
+@pytest.mark.case("USB update", "The update writes the new firmware once, after the camera checked it.")
 def test_the_write_goes_once_and_only_after_the_check_passed(tmp_path: Path) -> None:
     bench = Bench(tmp_path, mtp_ops=True)
     camflash.flash(DATA, image(), bench.host)
@@ -142,6 +143,7 @@ def test_the_write_goes_once_and_only_after_the_check_passed(tmp_path: Path) -> 
     assert ops.index(camlink.FIRMUP_CHECK) < ops.index(camlink.FIRMUP_WRITE)
 
 
+@pytest.mark.case("USB update", "When the camera finds the firmware damaged, nothing is written.")
 def test_a_failed_check_sends_no_write(tmp_path: Path) -> None:
     bench = Bench(tmp_path, mtp_ops=True)
     bench.camera.check_passes = lambda data: False
@@ -151,6 +153,25 @@ def test_a_failed_check_sends_no_write(tmp_path: Path) -> None:
     assert bench.camera.written is None
 
 
+@pytest.mark.case("USB update", "When I pull the cable while the firmware goes over, nothing is written.")
+def test_the_cable_pulled_in_the_upload_writes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    bench = Bench(tmp_path, mtp_ops=True)
+    real, parts = FakeLink.firmup, 0
+
+    def pulled(link: FakeLink, code: int, *args: object, **more: object) -> object:
+        nonlocal parts
+        parts += code == camlink.FIRMUP_SPLIT
+        if parts == 2:
+            link.gone = True
+        return real(link, code, *args, **more)
+
+    monkeypatch.setattr(FakeLink, "firmup", pulled)
+    with pytest.raises(UnavailableError):
+        camflash.flash(DATA, image(), bench.host)
+    assert camlink.FIRMUP_WRITE not in bench.ops() and bench.camera.written is None
+
+
+@pytest.mark.case("USB update", "Started from live view, the update stops before it does anything.")
 def test_live_view_left_by_a_webcam_session_is_refused_before_any_firmware_operation(tmp_path: Path) -> None:
     bench = Bench(tmp_path, mtp_ops=True)
     bench.camera.gui = 0x5100
@@ -186,6 +207,7 @@ def test_olympus_firmware_and_camera_tested_builds_are_known() -> None:
     assert pinned.no_stabilizer is not None and pinned.no_stabilizer.sha256 in known
 
 
+@pytest.mark.case("USB update", "With a low battery, the update stops before it does anything.")
 def test_a_low_battery_is_refused_before_any_firmware_operation(tmp_path: Path) -> None:
     bench = Bench(tmp_path, mtp_ops=True)
     bench.camera.battery_level = 50
@@ -202,6 +224,7 @@ def test_a_firmware_with_no_label_is_refused(tmp_path: Path) -> None:
     assert bench.ops() == []
 
 
+@pytest.mark.case("USB update", "When the camera does not run the new version after the update, I am told so.")
 def test_another_label_after_the_write_is_an_error(tmp_path: Path) -> None:
     bench = Bench(tmp_path, mtp_ops=True)
     with pytest.raises(UnavailableError, match="did not take"):
@@ -366,6 +389,7 @@ def test_the_write_goes_with_the_backlight_on_and_the_owners_yes(tmp_path: Path)
 
 
 @pytest.mark.parametrize("answer", ["no", "backlight refused", "lock held"])
+@pytest.mark.case("USB update", "Without a lit screen and my yes, nothing is written.")
 def test_no_write_without_the_lock_the_backlight_and_a_yes(tmp_path: Path, answer: str) -> None:
     """Each failed part of the gate stops the flash before the upload: nothing goes to the camera's flash."""
     bench = Bench(tmp_path, mtp_ops=True)
@@ -498,6 +522,7 @@ def test_backlit_lcd_is_back_when_nothing_is_written(tmp_path: Path, path: str) 
         other.close()
 
 
+@pytest.mark.case("USB update", "When the camera does not come back after the update, I am told how to get my settings back.")
 def test_a_camera_that_never_comes_back_gets_the_restore_command(tmp_path: Path) -> None:
     bench = Bench(tmp_path, mtp_ops=True)
     bench.host.wait = lambda seconds: setattr(bench, "now", bench.now + seconds)  # no presses: no restart

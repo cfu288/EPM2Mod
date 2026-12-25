@@ -1,29 +1,46 @@
 # Release commands
 
-A release goes into other people's cameras, so every firmware change since the last release must be tested on a real camera, and the shipped image must match the tested one. Use `uv run epm2mod release ACTION` on your computer to write a camera test plan, record its results, check that everything needed is ready, and preview the release zip. These commands run locally and publish nothing. Only the GitHub Actions release workflow publishes a public release. It runs `release check` and `release package`, tests the zip, tags the commit, and publishes the release page.
+A release goes into other people's cameras, so every firmware change since the last release must be tested on a real camera, and the shipped image must match the tested one. Use `uv run epm2mod release ACTION` on your computer to see which regression cases are left, check that everything needed is ready, and preview the release zip. These commands run locally and publish nothing. Only the GitHub Actions release workflow publishes a public release. It runs `release check` and `release package`, tests the zip, tags the commit, and publishes the release page.
 
 See [conventions.md](conventions.md#releases) for the full release process and versions, [testing.md](testing.md) for all test steps, [camera-scripts.md](camera-scripts.md) to write a camera script, and the [command-line reference](../reference/cli.md#epm2mod-release) for every option.
 
 ## Order of a release
 
-Before any release, you need a test plan for a camera run on the release candidate (rc), a test release that becomes the final one unchanged. That plan must cover every firmware change since the last final release. `release check` refuses a release without a complete plan and refuses a final release until the run passes.
+Before any release, every [regression case](testing.md#regression-cases) must count for the build. A regression case checks one behavior of one feature.
 
-1. Run `epm2mod release plan` to generate the test plan with one row per firmware change.
-2. Fill in each row with the acceptance criterion IDs (short names in brackets on an `expect` line, such as `[TCH]`, that identify named checks) from your camera script. Describe what the automated check verifies and whether the check is deterministic.
-3. Write the camera script covering every criterion and verify it in the emulator (the program that runs the camera's firmware on a computer) with `epm2mod script check`.
-4. Declare any intentional menu screen changes in `docs/release-tests/NAME.json`.
-5. Run `tools/menu-check.sh release NAME` to run a menu comparison, which checks every menu screen against the last final release in the emulator. When it passes, it records the pass in that JSON file.
-6. Merge the test plan to `main`. Then run the GitHub release workflow with `kind=rc` to publish the release candidate.
-7. Flash (write the firmware image into the camera) the release candidate Disable IBIS variant, the build for cameras with a broken image stabilizer, and run the camera scripts.
-8. Decode the logs with `epm2mod script read` and record the results in the plan with `epm2mod release record`. Merge the updated plan to `main`.
-9. Run `epm2mod release check --final --from TAG` to verify the final release.
-10. Run the GitHub release workflow with `kind=final` to publish the final release.
+1. Run the cases in the emulator, compared with the last release. See [In the emulator](testing.md#in-the-emulator).
+2. Declare any intentional menu screen changes in `docs/release-tests/NAME.json`.
+3. Run `tools/menu-check.sh release NAME` to compare every menu screen with the last final release in the emulator. When it passes, it records the pass in that JSON file.
+4. Flash (write the firmware image into the camera) the build's Disable IBIS variant, the build for cameras with a broken image stabilizer. Then run the camera cases that are due. See [On the camera](testing.md#on-the-camera).
+5. Run `epm2mod release status NAME` until every case has the state `passed`. Then pin the build with `epm2mod build pin` and merge the change to `main`.
+6. Run `epm2mod release check`. Then run the GitHub release workflow with `kind=rc` to publish the release candidate (rc), a test release that becomes the final one unchanged.
+7. Run `epm2mod release check --final --from TAG` to verify the final release.
+8. Run the GitHub release workflow with `kind=final` to publish the final release.
 
-`release check` fails if the test plan misses any change or if the menu comparison has not passed for the declared screens. The Menu comparison workflow re-runs the comparison on any pull request that edits `docs/release-tests/` and fails if the recorded pass disagrees. Menu screenshots and camera screen dumps stay on your computer because they show Olympus UI graphics. Only screen names, pass status, and script capture points go into git.
+`release check` fails when a case does not count or the menu comparison has not passed for the declared screens. The Menu comparison workflow re-runs the comparison on any pull request that edits `docs/release-tests/` and fails if the recorded pass disagrees. Menu screenshots and camera screen dumps stay on your computer because they show Olympus UI graphics. Only screen names, pass status, and script capture points go into git.
 
-The workflow reads the test plan from `main` even when promoting a final release from an earlier release candidate commit. CI (continuous integration, the automated checks on GitHub) checks the test plan only during releases. Ordinary pull requests do not need one.
+The release candidate differs from the tested build only in its date label, so it needs no new camera run.
+
+## release status
+
+Use `release status` to see each feature with its regression cases, and which of them count for the pinned build or a named build.
+
+```sh
+uv run epm2mod release status webcam-17
+```
+
+```text
+MYSETS
+  passed  emulator fn: Fn loads the Myset I chose, and Fn again brings my settings back.
+  due     camera   photo_in_a_myset: A photo that I take with a Myset on has the film simulation and the exposure that I saved in it.
+                   it never ran
+```
+
+The last line gives the camera minutes that are left. The command exits with status 1 while a case does not count or a feature has no case. For the meaning of each state, see [Regression cases](testing.md#regression-cases).
 
 ## release plan
+
+`release check` does not read a test plan any more. These two commands still work on the plans in `docs/release-tests/`.
 
 Use `release plan` to generate a test plan for the pinned build (the build that releases ship) or a named build, or to check that an existing plan covers every change. A change is any spec (one firmware patch) added since the last final release or whose bytes differ from that release.
 
@@ -60,7 +77,7 @@ When the owner accepts a failing criterion as a known issue, add a row for it to
 
 ## release check
 
-Use `release check` to verify that the repository is ready for a release candidate or final release and to preview the release notes. It checks the test plan, git state, and build configuration before you trigger the GitHub workflow.
+Use `release check` to verify that the repository is ready for a release candidate or final release and to preview the release notes. It checks the regression cases, the menu comparison, git state, and build configuration before you trigger the GitHub workflow.
 
 ```sh
 uv run epm2mod release check

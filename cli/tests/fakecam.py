@@ -471,7 +471,9 @@ class FakeLink:
         if code == camprim.DELETE_OBJECT and len(params) == 1:  # DeleteObject: the file goes from the card
             self.log.append(("delete", params[0]))
             name = self.handles.pop(params[0], "")
-            return (camlink.OK, b"") if self.camera.card.pop(name, None) is not None else (0x2009, b"")
+            gone = self.camera.card.pop(name, None)
+            self.camera.free += len(gone or b"")
+            return (camlink.OK, b"") if gone is not None else (0x2009, b"")
         if code == camprim.SCREEN_WAKE and not params:
             self.log.append(("wake",))
             return self.camera.wake_answer, b""

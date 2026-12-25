@@ -33,7 +33,7 @@ line-length = 88
 target-version = ["py310"]
 # black formats the package, support.py, the conftest files, the e2e checks and test_package.py. The other test files keep their own line length.
 # Run it as CI and the commit hook do: uv run --directory cli black .
-force-exclude = '^/tests/(?!support\.py$|integration/test_package\.py$|conftest\.py$|envs\.py$|checks\.py$|component/test_cable_fake\.py$|integration/test_firmware_gate\.py$|integration/test_emulator_scripts\.py$|integration/test_myset_lab\.py$|integration/test_settings_fanout\.py$|fanout\.py$|feature_checks\.py$|featurelab\.py$|integration/test_console\.py$|integration/test_screen_copies\.py$|e2e/)'
+force-exclude = '^/tests/(?!support\.py$|integration/test_package\.py$|conftest\.py$|envs\.py$|integration/test_firmware_gate\.py$|integration/test_myset_lab\.py$|regression/|featurecases\.py$|webcamlab\.py$|cameralab\.py$|integration/test_camera_cases\.py$|fanout\.py$|featurelab\.py$|feature_checks\.py$|on_request/|integration/test_console\.py$)'
 
 [tool.mypy]
 python_version = "3.10"
@@ -43,21 +43,19 @@ files = [
     "tests/support.py",
     "tests/conftest.py",
     "tests/envs.py",
-    "tests/checks.py",
-    "tests/component/test_cable_fake.py",
     "tests/integration/test_firmware_gate.py",
-    "tests/integration/test_emulator_scripts.py",
     "tests/integration/test_myset_lab.py",
-    "tests/integration/test_settings_fanout.py",
+    "tests/regression/test_*.py",
+    "tests/on_request/test_*.py",
+    "tests/featurecases.py",
+    "tests/cameralab.py",
+    "tests/integration/test_camera_cases.py",
     "tests/fanout.py",
     "tests/feature_checks.py",
     "tests/unit/test_fanout.py",
     "tests/featurelab.py",
     "tests/integration/test_console.py",
-    "tests/integration/test_screen_copies.py",
-    "tests/e2e/test_webcam.py",
-    "tests/e2e/test_cable.py",
-    "tests/e2e/test_camera_scripts.py",
+    "tests/webcamlab.py",
     "tests/integration/test_package.py",
     "tests/component/test_eventlog.py",
     "tests/component/test_gen_raw_edit_art_bkt.py",
@@ -90,8 +88,8 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 # `uv run pytest` from cli/: the unit and component tests (CI: every pull request, after the lint step, which runs
 # tests/lint with black and mypy). Integration (the emulator, the stock firmware): `uv run pytest tests/integration`
-# (CI: firmware pull requests). E2e (the camera, never in CI): `uv run pytest tests/e2e`, which leaves out the
-# slow tests and those that need a person at the camera; -m slow and -m person run them.
+# (CI: firmware pull requests). Regression cases of each feature: `uv run pytest tests/regression --build NAME` in the
+# emulator (CI runs a quick part), and with `-m e2e` on the camera (never in CI).
 testpaths = ["tests/unit", "tests/component"]
 # with -n, the tests of one xdist_group (the boot lab's shared files) run on one worker: plain `-n auto` is safe
 addopts = "--dist loadgroup"
@@ -99,7 +97,9 @@ markers = [
     "unit: one function, no I/O (tests/unit)",
     "component: one subsystem, its dependencies replaced by fakes or files (tests/component)",
     "integration: subsystems together: the firmware image in the emulator, the app server with the fake camera (tests/integration)",
-    "e2e: the shipped CLI and app against the real camera (tests/e2e)",
+    "e2e: the shipped CLI and app against the real camera (tests/regression)",
+    "starts(kind): the start settings of an emulator case that --starts names: one, few or all (tests/regression)",
+    "case(feature, sentence): this test is a regression case of a feature, on the computer only (tests/regression/README.md)",
     "slow: a run of minutes or hours (the soak runs)",
     "person: a camera test that asks a person something or waits for hands on the camera",
 ]

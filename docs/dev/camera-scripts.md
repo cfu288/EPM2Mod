@@ -35,7 +35,7 @@ You need a script for keys and pictures, because `epm2mod camera run` cannot sen
 - **[camera-shell.md](camera-shell.md):** Read or write settings and memory over the cable with `epm2mod camera run` when one-line commands are enough, such as checking the shutter count.
 - **[Camera API reference](../reference/camera-api.md):** Look up a step's arguments, Debug Log (EPM2Mod's event log, `EPM2LOG.BIN`) records, or a setting's numeric ID.
 - **[recipes.md](recipes.md):** Find ready-made sequences for common actions like opening a menu or taking a picture.
-- **[testing.md](testing.md#camera-runs):** Run the project's release scripts over the cable with `uv run pytest tests/e2e` from `cli/`, which uses the cable runner (`walk` lines target this suite).
+- **[testing.md](testing.md#regression-cases):** The regression cases, which check every feature before a release. They do not use camera scripts.
 
 ## Getting started
 
@@ -460,15 +460,15 @@ Review these constraints before you write a script, run it on hardware, or ship 
 - **Validated setting values.** A wrong stored value stopped start-up in the emulator (ISO BKT = `0`, see `experiments/2026-12-08-runner-2/NOTES.md` §2). Add new values to `data/cam/allow.json` only with emulator evidence.
 - **Variant-specific staging.** Standard and Disable IBIS images have different Shooting Menu 2 layouts. Always stage for the exact variant installed on the camera, or status 9 refuses the script.
 - **No camera variables.** A script has no branches and no variables on the camera. `get ID as NAME` is evaluated by `epm2mod script read` after the run.
-- **Remembered state.** The camera keeps values that a script did not set, such as the RAW Data Edit cursor (`527`) and menu help (`433`). Set each value that a step needs at the start of the script ([release-3.src](../../tools/release-test/release-3.src), [release-1.src](../../tools/release-test/release-1.src)).
+- **Remembered state.** The camera keeps values that a script did not set, such as the RAW Data Edit cursor (`527`) and menu help (`433`). Set each value that a step needs at the start of the script.
 
 **Camera behavior during a run**
 
-- **AF Mode needs a mode change.** A `set` of AF Mode (`291`) takes effect only after the script changes the shooting mode and changes it back. On run 3 of `myset-panel-10`, the writes alone left S-AF on ([release-3.src](../../tools/release-test/release-3.src)).
-- **Autofocus in dim light.** In a dim room, S-AF can refuse the shutter release and the run takes no picture. Write MF and change the mode before each shot ([release-2.src](../../tools/release-test/release-2.src)).
+- **AF Mode needs a mode change.** A `set` of AF Mode (`291`) takes effect only after the script changes the shooting mode and changes it back. On run 3 of `myset-panel-10`, the writes alone left S-AF on.
+- **Autofocus in dim light.** In a dim room, S-AF can refuse the shutter release and the run takes no picture. Write MF and change the mode before each shot.
 - **No touch.** A script presses keys only. Test touch by hand after the run ([release test notes](../../experiments/2026-12-09-release-test/NOTES.md), section 7).
 - **Myset writes are real.** A script that saves or resets a Myset overwrites the Myset on the camera. Run 1 of the release test leaves four test Mysets saved ([release test notes](../../experiments/2026-12-09-release-test/NOTES.md), section 9).
-- **Settings outside the script.** The arm scripts set USB Mode (`82`) to Storage, and the runner sets Debug Log On. Over the cable, the e2e suite writes back each setting that a script writes ([release test tools](../../tools/release-test/README.md)).
+- **Settings outside the script.** The arm scripts set USB Mode (`82`) to Storage, and the runner sets Debug Log On. Over the cable, put the camera back yourself: take a snapshot with `epm2mod camera snapshot` before the run, and give it to `epm2mod camera restore` after it.
 - **End signal.** Before `runner-end`, the runner presses the shutter button halfway three times after every run, including after a refusal, and a script cannot turn this off ([runner-2 notes](../../experiments/2026-12-08-runner-2/NOTES.md), section 3.1). From `runner-end` onward, the run ends on the Firmware screen instead.
 - **Interrupted runs.** If the camera stops responding during a run, remove and reinsert the battery and decode `EPM2LOG.BIN` to see the last logged operation.
 - **Cases not measured on a camera.** Three cases have not been measured on hardware: a refused script (status 2 to 9), a run cut short, and a start with **Debug Log** **Off**.

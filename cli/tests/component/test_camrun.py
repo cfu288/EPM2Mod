@@ -305,21 +305,6 @@ def test_a_screen_grab_is_read_back_by_peek() -> None:
     assert not {"EPM2S6A.BIN", "EPM2S6B.BIN"} & set(link.handles.values())
 
 
-def test_release_3_takes_the_menu_path_to_raw_data_edit() -> None:
-    """e2e run 2: release-3's OK in playback opened the USB screen. Its RAW step now leaves playback and takes the
-    walk; on the fake camera the run ends with status 0 and no key goes to the USB screen."""
-    t = camscript.parse((ROOT.root / "tools" / "release-test" / "release-3.src").read_text(), FORM)
-    camera = still()
-    camera.settings.update({i: [0, 0] for i in (6, 25, 27, 111, 291, 363, 406, 509, 511, 527, 672, 677)})
-    camera.settings[43] = [3, 3]  # P
-    link = camera.link()
-    run, notes = camrun.run(link, t, FORM, WORDS, wait=lambda _: None)
-    assert run.status == 0, notes.stopped
-    assert any("OK: RAW Data Edit's list" in x for x in notes.lines)
-    walk = next(i for i, o in enumerate(t.ops) if o.kind == "walk")
-    assert all(run.results[i].state != 0x6005 for i in range(walk, len(t.ops)))
-
-
 def ok_in_playback(source: str) -> list[int]:
     """The lines of a script that press OK while playback is open: the playback key opens it, and a half press, a
     MENU key or a walk is the script leaving it (the key pressed there again leaves it open, camera 2026-12-14)."""
@@ -344,22 +329,6 @@ def test_no_script_presses_ok_in_playback() -> None:
     scripts = sorted((ROOT.root / "tools" / "release-test").glob("*.src"))
     assert scripts
     assert {s.name: ok_in_playback(s.read_text()) for s in scripts if ok_in_playback(s.read_text())} == {}
-
-
-def test_regression_shipped_takes_the_menu_path_to_raw_data_edit() -> None:
-    """regression-shipped's ABK step goes by the walk; on the fake camera the run ends with status 0 and no state
-    after the walk is the USB screen."""
-    t = camscript.parse((ROOT.root / "tools" / "release-test" / "regression-shipped.src").read_text(), FORM)
-    camera = still()
-    ids = {o.args[0] for o in t.ops if o.kind in ("set", "get")} | {25}
-    camera.settings.update({i: [0, 0] for i in ids})
-    camera.settings[43] = [3, 3]  # P
-    link = camera.link()
-    run, notes = camrun.run(link, t, FORM, WORDS, wait=lambda _: None)
-    assert run.status == 0, notes.stopped
-    assert any("OK: RAW Data Edit's list" in x for x in notes.lines)
-    walk = next(i for i, o in enumerate(t.ops) if o.kind == "walk")
-    assert all(run.results[i].state != 0x6005 for i in range(walk, len(t.ops)))
 
 
 def test_the_menu_home_puts_the_remembered_place_back_on_shooting_menu_1() -> None:

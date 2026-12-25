@@ -8,5 +8,454 @@
     "base_sha256": "1ea258a6775d1ded2930be0fdb7a136b1e000e5ad27c8f617d8a912a78c48873",
     "sha256": "0b94ae3d4a1d28549ce06e70e1e9cb4abbd97e6c28884914c5e069da06d98db3",
     "screens_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+  },
+  "case_differs": [
+    {
+      "case": "Run Custom Script.runs_the_script",
+      "what": "gui",
+      "spec": "card-runner-end-6",
+      "why": "A script ends on the Firmware screen; v2026.12.11 ended it with three half presses of the shutter button"
+    },
+    {
+      "case": "Run Custom Script.refuses_an_unchecked_script",
+      "what": "gui",
+      "spec": "card-runner-end-6",
+      "why": "A script ends on the Firmware screen; v2026.12.11 ended it with three half presses of the shutter button"
+    },
+    {
+      "case": "Run Custom Script.no_script_on_the_card",
+      "what": "gui",
+      "spec": "card-runner-end-6",
+      "why": "A script ends on the Firmware screen; v2026.12.11 ended it with three half presses of the shutter button"
+    }
+  ],
+  "emulator_cases": {
+    "minutes": 4.6,
+    "specs": {
+      "stock": "OLY_E_101_1600_0000_0000.BIN",
+      "first_code": "true",
+      "interval-timelapse-v2": "0e72c177d429",
+      "interval-frames-240": "be848f035577",
+      "level-gauge-lvinfo-row": "19a90e7a3fff",
+      "level-adjust-row": "4ce977a97b4d",
+      "peaking-direct-4": "925b734dc6c1",
+      "peaking-gain-2x": "b915977fcbd1",
+      "custom-menu-rows-9": "1ca29b484e16",
+      "peaking-colours": "305c66dd895a",
+      "peaking-fast": "45a3a3199256",
+      "peaking-save-guard": "5c89502191f8",
+      "looks-menu-4": "940a84d0609d",
+      "stock-films-structure-4": "c525d4739d12",
+      "card-looks-11": "8f3ec30a93f4",
+      "log-menu-4": "d5e8ce82399e",
+      "lss-menu": "a922f9a5aad5",
+      "lss-core": "20898eaca818",
+      "build-label": "3c4f4442cc93",
+      "gauge-info": "3808abcb8d51",
+      "gauge-bar-left-2": "c8867284c09f",
+      "peaking-mf-2": "857b04f7a011",
+      "spot-core-2": "ba46f7c046f8",
+      "spot-menu": "f67e48f04ec1",
+      "light-box-row-2": "2893f65319b5",
+      "light-box-switch": "d794cae2e7bd",
+      "raw-edit-art-bkt-3": "b5ff2b5620bf",
+      "light-box-dial": "27345450d7f1",
+      "raw-edit-film-name": "ba3b35f3797b",
+      "snap-menu": "fcba46f88723",
+      "snap-focus": "b08105124f81",
+      "iso-low": "645a60f623dc",
+      "iso-low-play": "adfe5138059d",
+      "artbkt-names": "94534bfc5bf6",
+      "myset-button-2": "9f832bb55e42",
+      "myset-coverage": "77fe0f3ece40",
+      "myset-log-2": "2efe298144d1",
+      "myset-modescreen-3": "7f37aa26b5b4",
+      "myset-panel-4": "ff6a37a8dc7a",
+      "card-runner-10": "35cd78d2ccc4",
+      "lv-closeup-texts": "4e0995d107d8",
+      "console-restore": "c0ecb8c8cc66",
+      "iso-low-off": "0178df44ff63",
+      "log-pc-off": "35eb8acaef0b",
+      "log-flush-clamp": "67fb4c6d0e4c",
+      "myset-touch": "7a4c5086b414",
+      "myset-label": "16701edef8d7",
+      "myset-list": "a5d733322e72",
+      "usb-tools-12": "34767620cf0f",
+      "card-runner-end-6": "262ce52695fd",
+      "usb-lcd": "071915a23f11",
+      "frame-list": "57d9fa7a24ca",
+      "usb-flash-mtp": "c0884fe22167",
+      "usb-card-write-2": "95ac8ed3a717",
+      "usb-flash-screen": "0dc8e550889f",
+      "usb-screen-7": "40b49f494fee",
+      "no-ibis": "081aa3fadeee",
+      "no-ibis-menu": "c111960137a8"
+    },
+    "cases": {
+      "ART BKT in RAW Data Edit.a_jpeg_for_each_film": {
+        "starts": 4,
+        "code": "13919b94f5d6"
+      },
+      "ART BKT in RAW Data Edit.no_film_on": {
+        "starts": 4,
+        "code": "73849f8e3e78"
+      },
+      "Debug Log.no_card": {
+        "starts": 4,
+        "code": "197ef5f53aed"
+      },
+      "Debug Log.no_file_when_off": {
+        "starts": 4,
+        "code": "c657544ae034"
+      },
+      "Debug Log.written_to_the_card": {
+        "starts": 4,
+        "code": "8482c3755c93"
+      },
+      "Disable IBIS.image_stabilizer_is_gray": {
+        "starts": 4,
+        "code": "c8a9806b1b75"
+      },
+      "Light Box.info_reaches_the_light_box": {
+        "starts": 4,
+        "code": "646890455151"
+      },
+      "Light Box.info_skips_the_light_box_when_off": {
+        "starts": 4,
+        "code": "388ab1e4ed51"
+      },
+      "Run Custom Script.ends_on_the_firmware_screen": {
+        "starts": 3,
+        "code": "af994a434dd9"
+      },
+      "Run Custom Script.no_script_on_the_card": {
+        "starts": 3,
+        "code": "efb2e3fac2cb"
+      },
+      "Run Custom Script.refuses_an_unchecked_script": {
+        "starts": 3,
+        "code": "11d3db8b415d"
+      },
+      "Run Custom Script.runs_the_script": {
+        "starts": 3,
+        "code": "b746ebd36a45"
+      },
+      "USB update.lit_before_the_write": {
+        "starts": 1,
+        "code": "4fb3bd37b26c"
+      },
+      "USB update.no_write_before_the_check": {
+        "starts": 1,
+        "code": "63cf2003d2b2"
+      },
+      "card over USB.a_refusal_changes_nothing": {
+        "starts": 1,
+        "code": "4a640e5232c3"
+      },
+      "card over USB.does_not_remove_a_photo": {
+        "starts": 1,
+        "code": "faf4d713df2b"
+      },
+      "card over USB.refuses_other_files": {
+        "starts": 1,
+        "code": "c4169bd87f02"
+      },
+      "card over USB.replaced": {
+        "starts": 1,
+        "code": "5f6f88ecc943"
+      },
+      "card over USB.written_whole": {
+        "starts": 1,
+        "code": "4d4c67adb7e2"
+      },
+      "film simulations.damaged_look_pack": {
+        "starts": 21,
+        "code": "fa56fbb76232"
+      },
+      "film simulations.load_looks": {
+        "starts": 21,
+        "code": "6f2070acb189"
+      },
+      "film simulations.no_look_pack": {
+        "starts": 30,
+        "code": "8529ca050514"
+      },
+      "film simulations.they_stay_without_the_card": {
+        "starts": 21,
+        "code": "ec2022c9f470"
+      },
+      "focus peaking.lines_after_a_menu": {
+        "starts": 4,
+        "code": "8f5cbd556eb4"
+      },
+      "focus peaking.lines_in_mf": {
+        "starts": 4,
+        "code": "de1ede428ec1"
+      },
+      "focus peaking.no_lines_in_autofocus": {
+        "starts": 4,
+        "code": "5c72016dffb8"
+      },
+      "focus peaking.no_lines_when_off": {
+        "starts": 4,
+        "code": "d3af6b388bb9"
+      },
+      "interval shooting.another_mode_ends_it": {
+        "starts": 4,
+        "code": "33ea4efc0c2e"
+      },
+      "interval shooting.lost_clock": {
+        "starts": 1,
+        "code": "56b934579bed"
+      },
+      "interval shooting.not_in_other_modes": {
+        "starts": 4,
+        "code": "666096f9609c"
+      },
+      "interval shooting.not_without_the_clock": {
+        "starts": 4,
+        "code": "745d8b0b62b7"
+      },
+      "interval shooting.off_brings_my_settings_back": {
+        "starts": 4,
+        "code": "a586423ab1e5"
+      },
+      "interval shooting.on_waits_for_the_shutter_button": {
+        "starts": 4,
+        "code": "6975546fa612"
+      },
+      "level gauge.info_reaches_the_gauge": {
+        "starts": 4,
+        "code": "e62fc5f487ac"
+      },
+      "level gauge.info_skips_the_gauge_when_off": {
+        "starts": 4,
+        "code": "636e86b33b4a"
+      },
+      "lowest shutter speed.auto_is_as_olympus": {
+        "starts": 4,
+        "code": "3724eb088b17"
+      },
+      "lowest shutter speed.limit_in_a": {
+        "starts": 4,
+        "code": "b1bc413dec60"
+      },
+      "lowest shutter speed.limit_in_p": {
+        "starts": 4,
+        "code": "065060e283f1"
+      },
+      "lowest shutter speed.no_limit_with_a_fixed_iso": {
+        "starts": 4,
+        "code": "8a01c8eff43f"
+      },
+      "lowest shutter speed.the_row_stores_my_limit": {
+        "starts": 4,
+        "code": "e1147ac9d3e9"
+      },
+      "mysets.added_rows_are_saved": {
+        "starts": 4,
+        "code": "8c45ca0577b7"
+      },
+      "mysets.another_fn_function_leaves_the_myset": {
+        "starts": 4,
+        "code": "8daac5f38f3c"
+      },
+      "mysets.change_inside_a_myset_is_dropped": {
+        "starts": 4,
+        "code": "1cda5e678d56"
+      },
+      "mysets.fn": {
+        "starts": 4,
+        "code": "3349ebec8bd5"
+      },
+      "mysets.fn_does_not_replace_the_other_myset": {
+        "starts": 4,
+        "code": "d28866215df1"
+      },
+      "mysets.fn_does_nothing_in_movie_mode": {
+        "starts": 4,
+        "code": "ed8f68d60903"
+      },
+      "mysets.fn_does_nothing_in_the_menu": {
+        "starts": 4,
+        "code": "f11a34c1556e"
+      },
+      "mysets.fn_does_nothing_while_interval_shooting_waits": {
+        "starts": 4,
+        "code": "540037c6ac1c"
+      },
+      "mysets.fn_ignores_an_unsaved_myset": {
+        "starts": 4,
+        "code": "fbe8497c1cdc"
+      },
+      "mysets.fn_leaves_a_myset_from_the_mode_screen": {
+        "starts": 4,
+        "code": "15dfe969115a"
+      },
+      "mysets.iauto_is_there_without_a_myset": {
+        "starts": 4,
+        "code": "24696df6fd28"
+      },
+      "mysets.leave_on_the_mode_screen": {
+        "starts": 4,
+        "code": "48b4b62b3348"
+      },
+      "mysets.load_on_the_mode_screen": {
+        "starts": 4,
+        "code": "e53c301f41cf"
+      },
+      "mysets.movie_button": {
+        "starts": 4,
+        "code": "da70c50da5b3"
+      },
+      "mysets.only_saved_mysets_are_offered": {
+        "starts": 4,
+        "code": "29fe3bd81bda"
+      },
+      "mysets.save": {
+        "starts": 4,
+        "code": "e7d123afe81c"
+      },
+      "mysets.the_myset_stays_after_a_restart": {
+        "starts": 4,
+        "code": "9b2c7cf74e3a"
+      },
+      "mysets.the_myset_stays_while_a_button_has_it": {
+        "starts": 4,
+        "code": "5b1667690fb0"
+      },
+      "mysets.touch": {
+        "starts": 4,
+        "code": "16d81a32ee98"
+      },
+      "screen over USB.rule_busy_start": {
+        "starts": 1,
+        "code": "19eee57e7260"
+      },
+      "screen over USB.rule_computer_key": {
+        "starts": 1,
+        "code": "190f7e5de0b4"
+      },
+      "screen over USB.rule_dark": {
+        "starts": 1,
+        "code": "2bc4238210c0"
+      },
+      "screen over USB.rule_hold": {
+        "starts": 1,
+        "code": "908438902d3b"
+      },
+      "screen over USB.rule_key": {
+        "starts": 1,
+        "code": "d3471feaa252"
+      },
+      "screen over USB.rule_key_then_end": {
+        "starts": 1,
+        "code": "72c9cfa30355"
+      },
+      "screen over USB.rule_no_freeze": {
+        "starts": 1,
+        "code": "67f3d5f055c6"
+      },
+      "screen over USB.rule_refused": {
+        "starts": 1,
+        "code": "24d3fd3cce41"
+      },
+      "screen over USB.rule_storage": {
+        "starts": 1,
+        "code": "9408d452aa46"
+      },
+      "screen over USB.rule_tethering": {
+        "starts": 1,
+        "code": "97f44f055464"
+      },
+      "screen over USB.rule_unplug": {
+        "starts": 1,
+        "code": "ec39a1aca286"
+      },
+      "screen over USB.rule_update": {
+        "starts": 1,
+        "code": "5fb4668d52d5"
+      },
+      "screen over USB.rule_wake": {
+        "starts": 1,
+        "code": "efed74db0acb"
+      },
+      "screen over USB.rule_wake_in_a_session": {
+        "starts": 1,
+        "code": "ae33d99f1df8"
+      },
+      "screen over USB.rule_webcam_after_tethering": {
+        "starts": 1,
+        "code": "916225cc672b"
+      },
+      "screen over USB.rule_webcam_dark": {
+        "starts": 1,
+        "code": "46b8a62992fc"
+      },
+      "screen over USB.rule_webcam_end": {
+        "starts": 1,
+        "code": "f08c07791175"
+      },
+      "screen over USB.rule_webcam_key": {
+        "starts": 1,
+        "code": "a4fef1f9385d"
+      },
+      "snap focus.c_af_comes_back_after_interval_shooting": {
+        "starts": 2,
+        "code": "5a42165c2357"
+      },
+      "snap focus.fn_again_brings_my_autofocus_back": {
+        "starts": 4,
+        "code": "e9deda8ef683"
+      },
+      "snap focus.fn_switches_to_mf": {
+        "starts": 4,
+        "code": "52ebd41f2885"
+      },
+      "snap focus.from_mf_it_goes_to_autofocus": {
+        "starts": 4,
+        "code": "073ead09d3b6"
+      },
+      "snap focus.nothing_in_movie_mode": {
+        "starts": 4,
+        "code": "e499b54c8451"
+      },
+      "snap focus.the_lens_is_sent_to_my_distance": {
+        "starts": 4,
+        "code": "e061f587df18"
+      },
+      "spot metering.center_when_off": {
+        "starts": 4,
+        "code": "dc9653ef0bb9"
+      },
+      "spot metering.center_with_all_targets": {
+        "starts": 4,
+        "code": "e09d06e6f0af"
+      },
+      "spot metering.gray_in_automatic_modes": {
+        "starts": 4,
+        "code": "7ccbe955e981"
+      },
+      "spot metering.spot": {
+        "starts": 4,
+        "code": "1ded39c7debf"
+      },
+      "spot metering.spot_hilight": {
+        "starts": 4,
+        "code": "9e2d15de6310"
+      },
+      "spot metering.spot_shadow": {
+        "starts": 4,
+        "code": "09b4906b753c"
+      },
+      "spot metering.the_row_stores_on": {
+        "starts": 4,
+        "code": "7b62eaca2010"
+      },
+      "webcam.nothing_else_writes_the_frame_list": {
+        "starts": 1,
+        "code": "875e82888dc7"
+      }
+    }
   }
 }

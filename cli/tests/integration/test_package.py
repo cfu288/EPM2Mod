@@ -36,14 +36,13 @@ import support  # noqa: E402
 from support import (
     ROOT,
     make_container,
-    write_camera_run,
-    write_plan,
     write_manifest,
 )  # noqa: E402
 
 import epm2mod  # noqa: E402
 import epm2mod.looks  # noqa: E402
 from epm2mod import (  # noqa: E402
+    regression,
     builds,
     cli,
     container,
@@ -1348,13 +1347,17 @@ class MakeTests(RepoCase):
         self.assertEqual(self.repo.outputs(), [])
 
 
+def regression_problems(case: unittest.TestCase, *found: str) -> mock.MagicMock:
+    """The state of the regression cases in a test's small checkout, which has none: these problems."""
+    patch = mock.patch.object(regression, "problems", return_value=[*found])
+    case.addCleanup(patch.stop)
+    return patch.start()
+
+
 class RecordTestTests(RepoCase):
     def setUp(self) -> None:
         super().setUp()
-        write_camera_run(
-            self.repo.paths.location("camera_runs"), "new", self.repo.sha256
-        )
-        write_plan(self.repo.paths.location("release_tests"), "new")
+        self.cases = regression_problems(self)
 
     def record(
         self, description: builds.BuildDescription, sha: str, date: str
@@ -1396,13 +1399,10 @@ class RecordTestTests(RepoCase):
             no_stabilizer=builds.Variant(("data/specs/b.json",)),
         )
         image, digest = pipeline.no_stabilizer_image(self.repo.paths, candidate)
-        # the camera run was on the variant: the test camera cannot run the standard image
-        runs = self.repo.paths.location("camera_runs")
-        for record in runs.glob("*.json"):
-            record.unlink()
-        with self.assertRaisesRegex(BuildError, "no record in"):
+        self.cases.return_value = ["mysets.fn (camera): due, it never ran"]
+        with self.assertRaisesRegex(BuildError, "1 regression cases or gaps"):
             self.record(candidate, self.repo.sha256, "2026-11-10")
-        write_camera_run(runs, "new", digest)
+        self.cases.return_value = []
         tested = self.record(candidate, self.repo.sha256, "2026-11-10")
         assert tested.no_stabilizer is not None
         self.assertEqual(tested.no_stabilizer.sha256, digest)
@@ -1608,19 +1608,12 @@ class CommandLineTests(RepoCase):
         status, text = self.run_cli(*argv, "0" * 64)
         self.assertEqual(status, 5, text)
         self.assertEqual(builds.pinned_description(self.repo.paths).name, "good")
-        status, text = self.run_cli(*argv, self.repo.sha256)  # no plan yet
+        cases = regression_problems(self, "mysets.fn (camera): due, it never ran")
+        status, text = self.run_cli(*argv, self.repo.sha256)
         self.assertEqual(status, 7, text)
-        self.assertIn("no docs/release-tests/new.md", text)
-        write_plan(self.repo.paths.location("release_tests"), "new")
-        status, text = self.run_cli(
-            *argv, self.repo.sha256
-        )  # no record of its camera run yet
-        self.assertEqual(status, 7, text)
-        self.assertIn("no record in camera-runs/ of a camera run of new", text)
+        self.assertIn("mysets.fn (camera): due", text)
         self.assertEqual(builds.pinned_description(self.repo.paths).name, "good")
-        write_camera_run(
-            self.repo.paths.location("camera_runs"), "new", self.repo.sha256
-        )
+        cases.return_value = []
         status, text = self.run_cli(*argv, self.repo.sha256, "--dry-run")
         self.assertEqual(status, 0, text)
         self.assertEqual(builds.pinned_description(self.repo.paths).name, "good")

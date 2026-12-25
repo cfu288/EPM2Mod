@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-import json
-import tempfile
 import unittest
-from pathlib import Path
 
-from support import camera_check, write_camera_run
+from support import camera_check
 
 from epm2mod import camruns
 from epm2mod.runchecks import seal
@@ -66,59 +63,6 @@ class Record(unittest.TestCase):
         self.assertEqual(camruns.verdict({"outcome": "failed", "measures": [], "reason": "boom"}), "failed")
         self.assertEqual(camruns.verdict(camera_check(measured=1)), "failed")
         self.assertEqual(camruns.verdict(camera_check()), "passed")
-
-
-class ReleaseProblems(unittest.TestCase):
-    """A release or a pin finds a passing camera record of its build, or says what is missing."""
-
-    def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.folder = Path(self.tmp.name) / "camera-runs"
-
-    def test_a_passing_record_of_the_build(self) -> None:
-        write_camera_run(self.folder, "x", SHA)
-        self.assertEqual(camruns.release_problems(self.folder, "x", [SHA, "cd" * 32]), [])
-
-    def test_no_record_another_build_or_another_sha256(self) -> None:
-        write_camera_run(self.folder, "y", SHA)
-        write_camera_run(self.folder, "x", "cd" * 32, name="other")
-        (why,) = camruns.release_problems(self.folder, "x", [SHA])
-        self.assertIn("no record in camera-runs/ of a camera run of x", why)
-
-    def test_a_failed_check_a_tampered_record_and_the_emulator_do_not_count(self) -> None:
-        path = write_camera_run(self.folder, "x", SHA)
-        failed = camruns.make("f", "2026-11-10", "x", "", [SHA], [camera_check(measured=1)], BUDGET)
-        (self.folder / "f.json").write_text(json.dumps(failed))
-        emulator = camera_check()
-        emulator["side_effects"]["env"] = "emulator"  # type: ignore[index]
-        (self.folder / "e.json").write_text(json.dumps(camruns.make("e", "", "x", "", [SHA], [emulator], BUDGET)))
-        doc = json.loads(path.read_text())
-        doc["day"] = "2026-11-11"
-        path.write_text(json.dumps(doc))
-        why = camruns.release_problems(self.folder, "x", [SHA])
-        self.assertEqual(len(why), 3)  # in the order of the file names
-        self.assertIn("2026-11-10-pin-x.json: the seal does not match", why[0])
-        self.assertIn("e.json: it ran on 'emulator', not the camera", why[1])
-        self.assertIn("f.json: failed: SHUT", why[2])
-
-    def test_the_update_record_alone_does_not_cover_the_plan(self) -> None:
-        """webcam-17, 2026-12-25: the sealed update record alone let ``build pin`` pass before the regression run."""
-        covered = {"test_soak": "carried over from w, run 064", "test_usb_update": "x-update"}
-        update = camruns.make("x-update", "2026-12-25", "x", "", [SHA], [camera_check("USB_UPDATE")], BUDGET)
-        self.folder.mkdir()
-        (self.folder / "u.json").write_text(json.dumps(update))
-        (why,) = camruns.release_problems(self.folder, "x", [SHA], covered)
-        self.assertIn("no record in camera-runs/ of a camera run of x", why)
-        write_camera_run(self.folder, "x", SHA)  # the regression run's
-        self.assertEqual(camruns.release_problems(self.folder, "x", [SHA], covered), [])
-        (self.folder / "u.json").unlink()
-        (why,) = camruns.release_problems(self.folder, "x", [SHA], covered)
-        self.assertIn("no record x-update in camera-runs/ with a passed test_usb_update", why)
-        # the name alone is not the run
-        write_camera_run(self.folder, "x", SHA, name="x-update")
-        self.assertEqual(len(camruns.release_problems(self.folder, "x", [SHA], covered)), 1)
-
 
 if __name__ == "__main__":
     unittest.main()

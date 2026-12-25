@@ -4,14 +4,14 @@ Open work. When an item is done, move its result to the camera log or the README
 
 ## Release
 
-- **Firmware: myset_press reads 'before' after the leave.** The record is written in the wrong order. Camera run 061b on 2026-12-23 shows it: the leave was right, but its record said no_change before=1. The e2e suite declares it as the known `FN record` of release-2 (`cli/tests/envs.py`, `KNOWN_RECORDS`).
+- **Firmware: myset_press reads 'before' after the leave.** The record is written in the wrong order. Camera run 061b on 2026-12-23 shows it: the leave was right, but its record said no_change before=1. No regression case reads that record.
 - **Find why the taps after a release run left no Debug Log record** on myset-panel-13. On myset-panel-14 the taps after an off and on were logged.
 
 ## Bugs to fix in the next release
 
 Both are in v2026.12.11 and webcam-17. Each has a check that is expected to fail until the fix (`known` in
 `cli/tests/settings/features.json`). To run both, run this command from `cli/`:
-`uv run pytest tests/integration/test_settings_fanout.py -m "" -k "lost_clock or snap_focus_interval" --build NAME`.
+`uv run pytest tests/regression -k "lost_clock or snap_focus_interval" --build NAME`.
 
 1. **Time Lapse Settings On and a lost clock: the camera does not start properly.** Seen in the emulator only.
    - Reproduce: store Time Lapse Settings On (482 = 1) in P, then start with the clock not set (`lost_clock`).

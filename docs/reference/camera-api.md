@@ -33,7 +33,7 @@ Use this page as a lookup table for exact command spellings, arguments, answers,
 
 - [camera-shell.md](../dev/camera-shell.md) explains how to connect the camera, run `epm2mod camera`, and work within the safety rules, with sample answers.
 - [camera-scripts.md](../dev/camera-scripts.md) teaches how to write, compile, and run your own card script on the camera.
-- [testing.md#camera-runs](../dev/testing.md#camera-runs) covers the e2e suite (`uv run pytest tests/e2e` from `cli/`), which runs the project's release scripts over the cable.
+- [testing.md#regression-cases](../dev/testing.md#regression-cases) covers the regression cases, which check every feature on the camera over the cable.
 - [recipes.md](../dev/recipes.md) gives ready-made command lines for common tasks.
 
 ## How to read the entries
@@ -410,7 +410,7 @@ Header lines produce no operation: `test`, `build`, `criteria`, `changes`, `step
 
 ## Settings
 
-This table lists every setting id named in `settings` in `allow.json` or used by a script in `gen/card-runner/tests/`, `data/cam/`, or `tools/release-test/`. Menu paths come from the guides in `docs/guide/` or the firmware's menu table.
+This table lists every setting id named in `settings` in `allow.json` or used by a script in `gen/card-runner/tests/`, `data/cam/`, or `tools/guide-*.src`. Menu paths come from the guides in `docs/guide/` or the firmware's menu table.
 
 - **Values.** Values stored in columns 1 and 2. Some value descriptions refer to RAW Data Edit, which is the camera's own raw developer.
 - **Type, default.** Data type and default value from the firmware's parameter store, the prm store (code).
@@ -436,6 +436,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 27 | Playback display | Stock list is 0, 4, 7, 8, 10; 11 is the step before Light Box | u8, 0 | none | code (the list); camera (toggles 0 and 7 in release-3); meaning of each value unknown |
 | 28 | Live view display (cycled by INFO) | 0 = Image Only, 1 = shooting information (the start value), 11 = Level Gauge, 14 = histogram | u8, 5 | 3 | lab (screens, 2026-12-25) |
 | 35 | Unknown | Firmware list: 0, 1, 16 | u8, 0 | 3 (4 when info 109 = 1 or 2) | unknown |
+| 40 | AF target area | 0 = a single target, 2 = all targets | u8, 0 | unknown | lab (the regression cases) |
 | 43 | Shooting mode | 3 = P, 4 = A, 5 = S, 6 = M | u8, 0 | 3 | camera (3), lab (4, 5, 6: MENU from live view in P, then one, two, or three DOWN and OK) |
 | 45 | Movie quality, size (with 405 and 694) | 6 = 1920 × 1080, 3 = 1280 × 720, 4 = 640 × 480 | unknown | unknown | code ([movie notes](../../experiments/2026-11-08-feature-map/sections/10c-movie.md)); camera value 6 |
 | 46 | Unknown | A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |
@@ -477,6 +478,10 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 458 | Peaking: MENU → SETUP → Custom Menu → A. AF/MF → Peaking | 1 = Off, 2 = Red, 3 = White | u8, 1 | 3 (myset-coverage) | camera, lab |
 | 469 | ART BKT entry Watercolor (ART12) | 0 = Off, 1 = On | u8, 0 | 3 | lab |
 | 482 | Time Lapse Settings: MENU → SETUP → Shooting Menu 2 → Time Lapse Settings | 0 = Off, 1 = On | u8, 0 | 3 (4 when info 109 = 1 or 2) | camera, lab |
+| 483 | Time Lapse Settings, Frame | Number of frames, 1 to 240 | u8, 0 | unknown | lab |
+| 484 | Time Lapse Settings, Start Waiting Time | Seconds | u32, 0 | unknown | lab |
+| 485 | Time Lapse Settings, Interval Time | Seconds | u32, 0 | unknown | lab |
+| 486 | Time Lapse Settings, Time Lapse Movie | 0 = Off, 1 = On | u8, 0 | unknown | lab |
 | 488 | A Time Lapse value (prm 0xDE74) | Toggling Time Lapse On then Off changes it from 1 to 0 in the lab; meaning unknown | u32, 0 | none | unknown |
 | 509 | RAW Data Edit, Custom1's Picture Mode | Same as 111: 105 = ART6 | u8, 0 | none | lab (release-test playback harness) |
 | 511 | RAW Data Edit, Custom1's ART companion | Same as 363 | u8, 0 | none | lab |
@@ -485,10 +490,11 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 555 | Drive | 0 = Single, 2 = Sequential H. Write 549 and 625 along with it, as the live control does | u8, 0 | 3 (4 when info 109 = 1 or 2) | camera, lab |
 | 566 | Unknown | unknown | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 593 | Spot: MENU → SETUP → Custom Menu → E → Spot Metering → Spot | 0 = Off, 1 = On | u8, 0 | 3 (myset-coverage) | camera, lab |
+| 607 | The kind of spot metering in use | 0 = Spot, 1 = Spot Hilight, 2 = Spot Shadow | u8, 0 | unknown | lab (the regression cases) |
 | 616 | Unknown | Resetting Myset1 sets its Myset bank value to the default | u8, 0 | 3 (4 when info 109 = 2) | camera (the Reset effect); meaning unknown |
 | 621 | Spot Shadow: MENU → SETUP → Custom Menu → E → Spot Metering → Spot Shadow | 0 = Off, 1 = On | u8, 0 | 3 (myset-coverage) | lab (spot-menu) |
 | 625 | Drive companion | Same as 549 | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab |
-| 653 | Lowest S/S Setting: MENU → SETUP → Custom Menu → E → Lowest S/S Setting | List index: 0 = Auto, 1 = 60", 39 = 1/100 | u8, 0 | 3 (myset-coverage) | camera, lab |
+| 653 | Lowest S/S Setting: MENU → SETUP → Custom Menu → E → Lowest S/S Setting | List index in steps of 1/3 EV: 0 = Auto, 1 = 60", 39 = 1/100, 55 = 1/4000 | u8, 0 | 3 (myset-coverage) | camera, lab |
 | 665 | Unknown | unknown | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 672 | AF Mode S-AF+MF | 1 with AF Mode S-AF means S-AF+MF | u8, 0 | 3 (4 when info 109 = 2) | camera, lab |
 | 677 | AF Mode C-AF+TR | 1 with AF Mode C-AF means C-AF+TR | u8, 0 | 3 (4 when info 109 = 2) | lab |

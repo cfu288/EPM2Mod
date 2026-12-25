@@ -2,7 +2,7 @@
 Myset (myset-touch), the label over iAUTO names the Myset that is on (myset-label), and the list shows the saved
 Mysets for every cursor place and marks the one that is on (myset-list). A case runs only when the build has its spec.
 
-Each case boots the image from a settings state with ``tools/release-test/lab/touch-probe.mjs`` and reads the dial
+Each case boots the image from a settings state with ``emulator/boot/touch-probe.mjs`` and reads the dial
 state (prm tag 0x9954: 1 P, 53-56 Myset1-4, 49 iAUTO), the Debug Log records and the last screen picture. The cases
 and the pixel rules are those of experiments/2026-12-10-myset-touch/NOTES.md sections 3, 5 and 7.
 """
@@ -21,14 +21,14 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from checks import Measure
+from envs import Measure
 from envs import ROOT, Env
 
 pytestmark = pytest.mark.xdist_group(
     "emulator"
 )  # one lab at a time: one image and its states
 
-PROBE = ROOT / "tools" / "release-test" / "lab" / "touch-probe.mjs"
+PROBE = ROOT / "emulator" / "boot" / "touch-probe.mjs"
 #: The Debug Log switch tests (`movbu (PST+2),dN`) of myset-panel-14's Myset code, so that the list cases' records
 #: reach log_put (in another image the probe forces only the addresses that still hold the test).
 LIST_LOGAT = (

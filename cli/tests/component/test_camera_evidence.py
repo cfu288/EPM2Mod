@@ -9,10 +9,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 import camera_evidence as ce  # noqa: E402
+
+from epm2mod import regression  # noqa: E402
 
 SHA = "a" * 64
 IBIS = "b" * 64
@@ -95,46 +98,42 @@ class BuildRule(unittest.TestCase):
 
 
 class CameraFileRule(unittest.TestCase):
-    """Rule 2: a camera script, cable script or test plan needs a Tested line with its sha256."""
+    """Rule 2: a test plan needs a Tested line with its sha256."""
 
     def setUp(self) -> None:
-        """Make a repository with one camera script."""
+        """Make a repository with one plan."""
         self.repo = Repo()
         self.addCleanup(self.repo.tmp.cleanup)
-        self.script = self.repo.write("tools/release-test/stress-1.src", SCRIPT)
+        self.plan = self.repo.write("docs/release-tests/demo-1.md", SCRIPT)
 
     def check(self, changed: list[str]) -> list[str]:
         """Run the camera file rule on the changed files."""
         return ce.check_camera_files(self.repo.root, changed)
 
-    def test_an_untested_script_fails(self) -> None:
-        """A new camera script, cable script and test plan fail with no record."""
-        cable = self.repo.write("tools/release-test/host/arm-stress-1.txt", "set 82 0\n")
-        plan = self.repo.write("docs/release-tests/stress.md", "# Plan\n")
-        self.assertEqual(len(self.check([self.script, cable, plan])), 3)
+    def test_an_untested_plan_fails(self) -> None:
+        """A new test plan fails with no record."""
+        self.assertEqual(len(self.check([self.plan])), 1)
 
     def test_a_tested_line_with_the_file_sha256_passes(self) -> None:
         """A Tested line in a camera log entry or a test record passes, plain or as a list item with code spans."""
         for folder, line in (
-            ("docs/camera-log/2026-12-12-x.md", f"Tested: {self.script} {SCRIPT_SHA} PASS\n"),
-            ("docs/release-tests/x.md", f"- Tested: `{self.script}` `{SCRIPT_SHA}` PASS, run 1\n"),
+            ("docs/camera-log/2026-12-12-x.md", f"Tested: {self.plan} {SCRIPT_SHA} PASS\n"),
+            ("docs/release-tests/x.md", f"- Tested: `{self.plan}` `{SCRIPT_SHA}` PASS, run 1\n"),
         ):
             path = self.repo.write(folder, line)
-            self.assertEqual(self.check([self.script]), [], line)
+            self.assertEqual(self.check([self.plan]), [], line)
             (self.repo.root / path).unlink()
 
-    def test_a_changed_script_or_a_failed_run_fails(self) -> None:
+    def test_a_changed_plan_or_a_failed_run_fails(self) -> None:
         """The record names the old content, or the run failed."""
-        self.repo.write("docs/camera-log/2026-12-12-x.md", f"Tested: {self.script} {SCRIPT_SHA} FAIL\n")
-        self.assertEqual(len(self.check([self.script])), 1)
-        self.repo.write("docs/camera-log/2026-12-12-x.md", f"Tested: {self.script} {SCRIPT_SHA} PASS\n")
-        self.repo.write(self.script, SCRIPT + b"wait 1\n")
-        self.assertEqual(len(self.check([self.script])), 1)
+        self.repo.write("docs/camera-log/2026-12-12-x.md", f"Tested: {self.plan} {SCRIPT_SHA} FAIL\n")
+        self.assertEqual(len(self.check([self.plan])), 1)
+        self.repo.write("docs/camera-log/2026-12-12-x.md", f"Tested: {self.plan} {SCRIPT_SHA} PASS\n")
+        self.repo.write(self.plan, SCRIPT + b"wait 1\n")
+        self.assertEqual(len(self.check([self.plan])), 1)
 
-    def test_host_side_files_are_not_camera_files(self) -> None:
-        """Checkers and expected values run on the computer, so they need no record."""
-        changed = [self.repo.write("tools/release-test/stress-expected.json", "{}"), "tools/release-test/README.md"]
-        self.assertEqual(self.check(changed), [])
+    def test_other_files_need_no_record(self) -> None:
+        self.assertEqual(self.check([self.repo.write("docs/release-tests/x.json", "{}")]), [])
 
 
 class ClaimRule(unittest.TestCase):
@@ -173,7 +172,7 @@ class ClaimRule(unittest.TestCase):
 
 
 class RunRule(unittest.TestCase):
-    """Rule 4: a changed camera run record holds, and a changed pin has a passing record of its build."""
+    """Rule 4: a changed camera run record holds, and every regression case counts for a changed pin."""
 
     def setUp(self) -> None:
         """Make an empty repository."""
@@ -194,15 +193,20 @@ class RunRule(unittest.TestCase):
             ce.check_runs(self.repo.root, [name]), [f"{name}: the seal does not match: the record was edited after the run"]
         )
 
-    def test_a_pin_needs_a_record_of_its_build(self) -> None:
-        from support import write_camera_run
+    def test_an_edited_attempt_of_a_case_fails(self) -> None:
+        attempt = {"case": "mysets.fn", "measures": [{"field": "x", "measured": 1, "expected": 1}], "reason": ""}
+        path = regression.add(self.repo.root, attempt)
+        name = path.relative_to(self.repo.root).as_posix()
+        self.assertEqual(ce.check_runs(self.repo.root, [name]), [])
+        path.write_text(path.read_text().replace('"expected": 1', '"expected": 2'))
+        (why,) = ce.check_runs(self.repo.root, [name])
+        self.assertIn("the seal does not match", why)
 
+    def test_a_pin_needs_every_case(self) -> None:
         self.repo.build("x", sha256=SHA, camera_tested="2026-11-10")
         pin = self.repo.write("data/pinned-build.json", '{"build": "data/builds/x.json"}')
-        (why,) = ce.check_runs(self.repo.root, [pin])
-        self.assertIn("data/builds/x.json: no record in camera-runs/ of a camera run of x", why)
-        write_camera_run(self.runs, "x", SHA)
-        self.assertEqual(ce.check_runs(self.repo.root, [pin]), [])
+        with mock.patch.object(regression, "problems", return_value=["mysets.fn (camera): due"]):
+            self.assertEqual(ce.check_runs(self.repo.root, [pin]), ["data/builds/x.json: mysets.fn (camera): due"])
 
 
 class CommandLine(unittest.TestCase):
@@ -223,13 +227,13 @@ class CommandLine(unittest.TestCase):
         git("init", "-q", "-b", "main")
         git("config", "user.email", "test@example.com")
         git("config", "user.name", "test")
-        repo.write("tools/release-test/old.src", b"key OK\n")
+        repo.write("docs/release-tests/old.md", b"key OK\n")
         repo.write("docs/dev/recipes.md", "| Proof | Camera: every release run |\n")
         git("add", ".")
         git("commit", "-q", "-m", "base")
         git("tag", "base")
         self.assertEqual(run(), 0)
-        script = repo.write("tools/release-test/stress-1.src", SCRIPT)
+        script = repo.write("docs/release-tests/demo-1.md", SCRIPT)
         git("add", ".")
         git("commit", "-q", "-m", "add")
         self.assertEqual(run(), 1)

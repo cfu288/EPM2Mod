@@ -20,6 +20,8 @@ from typing import Any, TypeVar
 T = TypeVar("T")
 from unittest import mock
 
+import pytest
+
 from epm2mod import cammovie, camrecipes
 from epm2mod import camwebcam as W
 from epm2mod.camlink import StartError
@@ -995,6 +997,7 @@ class Stream(unittest.TestCase):
         self.assertEqual(report.ended, "stopped")
         self.assertEqual(calls.count("finish"), 1)
 
+    @pytest.mark.case("webcam", "When the camera gets too hot, the webcam ends the session before the camera switches itself off.")
     def test_near_lock_the_session_ends_cleanly_first(self) -> None:
         report, calls, error = self.heat([0x200, 0xC0, 0xB0 + W.LOCK_MARGIN])
         self.assertIsInstance(error, W.TooHot)

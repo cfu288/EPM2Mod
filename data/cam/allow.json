@@ -749,7 +749,7 @@
    "line": "ui key skey 135 <bit>",
    "class": "KEY",
    "what": "presses (0) or releases (1) the playback key in UI_IN, as a hand press does: the camera opens playback on the card's last picture (GUI state 0x3000)",
-   "evidence": "V camera 2026-12-10: the card runner sent ui key skey 135 0 and 1 and the camera opened playback and developed the RAW with RAW Data Edit (tools/release-test/regression-shipped.src step ABK, release-test run 3); V camera 2026-12-13: the same lines in the lut-check card script developed the test RAW. The deny-list entry it was in rests on a lab-only fault: playback faulted the emulator's shell (docs/dev/camera-shell.md). V camera 2026-12-14 over the cable, in the cable-in shooting session: it opened playback, GUI 0x3000 (lut camera-check run 2, experiments/2026-12-01-lut-camera-test/results/README.md). GUI state 0x3000 on every playback screen: V lab (webcam-5, emulator/boot/artbkt.mjs with GUI=1, 2026-12-14)",
+   "evidence": "V camera 2026-12-10: the card runner sent ui key skey 135 0 and 1 and the camera opened playback and developed the RAW with RAW Data Edit (the release test script regression-shipped, step ABK, run 3); V camera 2026-12-13: the same lines in the lut-check card script developed the test RAW. The deny-list entry it was in rests on a lab-only fault: playback faulted the emulator's shell (docs/dev/camera-shell.md). V camera 2026-12-14 over the cable, in the cable-in shooting session: it opened playback, GUI 0x3000 (lut camera-check run 2, experiments/2026-12-01-lut-camera-test/results/README.md). GUI state 0x3000 on every playback screen: V lab (webcam-5, emulator/boot/artbkt.mjs with GUI=1, 2026-12-14)",
    "args": [
     {
      "name": "bit",
@@ -1634,6 +1634,19 @@
   "257": "shutter full"
  },
  "settings": {
+  "1": {
+   "name": "Metering, 1 spot (written and read back in both stores, the GUI answering: lab 2026-12-25)",
+   "values": [
+    1
+   ]
+  },
+  "40": {
+   "name": "AF area, 0 a single target, 2 all targets (written and read back in both stores, the GUI answering: lab 2026-12-25)",
+   "values": [
+    0,
+    2
+   ]
+  },
   "161": {"name": "Backlit LCD (Custom Menu D; seconds: 8, 30, 60, 255 Hold). V code: the stock timer 31 reads it at each start (api_tft_Set_Save_Brightness_Mode, 0x7E68D7E2) and `sdk api A09 8` writes 8 into it; V camera 2026-12-18 (camera queue 047, phase P): the camera read 255 (Hold) before A09 and 8 after; written back by a probe to the value it read, so the user's choice survives", "values": [8, 30, 60, 255]},
   "19": {
    "name": "Rec View (Setup Menu; tenths of a second: 0 Off, 3 is 0.3 s, 5 is 0.5 s, 20 is 2 s, 255 Auto). V lab 2026-12-13 on webcam-2 (Disable IBIS): two steps up in its picker from 0.5 s to 2 s, then OK, changed user info 19 from 5 to 20 and no other of the 800 user values read; 19 = 0 set by cable showed Off in the menu row, Auto read 255 (experiments/2026-12-13-webcam-rebuild/lab/recview/NOTES.md); Off during a webcam session lets the camera go back to live view at once after a photo",
@@ -1723,9 +1736,39 @@
    "name": "setting 318: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
+  "483": {
+   "name": "Time Lapse Settings, Frame (written and read back in both stores, the GUI answering: lab 2026-12-25)",
+   "values": [
+    3
+   ]
+  },
+  "484": {
+   "name": "Time Lapse Settings, Start Waiting Time (s) (written and read back in both stores, the GUI answering: lab 2026-12-25)",
+   "values": [
+    0
+   ]
+  },
+  "485": {
+   "name": "Time Lapse Settings, Interval Time (s) (written and read back in both stores, the GUI answering: lab 2026-12-25)",
+   "values": [
+    1
+   ]
+  },
+  "486": {
+   "name": "Time Lapse Settings, Time Lapse Movie, 0 Off (written and read back in both stores, the GUI answering: lab 2026-12-25)",
+   "values": [
+    0
+   ]
+  },
   "488": {
    "name": "setting 488: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
+  },
+  "607": {
+   "name": "The kind of spot metering, 0 Spot (written and read back in both stores, the GUI answering: lab 2026-12-25)",
+   "values": [
+    0
+   ]
   },
   "1034": {
    "name": "setting 1034: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py); playback's INFO presses of guide-shots run 1 changed it from 0 to 3 (2026-12-11)",
@@ -2136,9 +2179,10 @@
    ]
   },
   "593": {
-   "name": "Spot Metering, the row Spot (0 Off, 1 On; 0 is the ROM default; the row's picker wrote 1 in the lab; the camera read 1 after the myset-panel-14 flow, 2026-12-11)",
+   "name": "Spot Metering, the row Spot (0 Off, 1 On; 0 is the ROM default; the row's picker wrote 1 in the lab; the camera read 1 after the myset-panel-14 flow, 2026-12-11); 1 (written and read back in both stores, the GUI answering: lab 2026-12-25)",
    "values": [
-    0
+    0,
+    1
    ]
   },
   "625": {
@@ -2149,11 +2193,27 @@
    ]
   },
   "653": {
-   "name": "Lowest S/S Setting (the list index: 0 Auto, 1 60\", 39 1/100; 0 is the ROM default; the row's picker wrote 1 in the lab; the camera read 39 after the myset-panel-14 flow, 2026-12-11)",
+   "name": "Lowest S/S Setting (the list index: 0 Auto, 1 60\", 39 1/100; 0 is the ROM default; the row's picker wrote 1 in the lab; the camera read 39 after the myset-panel-14 flow, 2026-12-11); 40 to 55, 1/125 to 1/4000 (written and read back in both stores, the GUI answering: lab 2026-12-25)",
    "values": [
     0,
     1,
-    39
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55
    ]
   },
   "672": {

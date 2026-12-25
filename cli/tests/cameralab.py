@@ -1,0 +1,190 @@
+"""The feature checks' camera (featurelab.Lab) on a real E-PM2 over the cable: the same menus, keys and reads.
+
+``CameraLab`` answers the requests of ``Lab`` through a ``camlink.Transport``, so a camera case uses the helpers of the
+emulator cases (``menu``, ``mode``, ``key``, ``holds``). A menu row is found by its text id in the menu's own data, and
+no step waits a fixed time: ``key`` waits until the screen, the menu's data and the mode dial stay the same for two reads.
+``featurelab.LabLink`` puts the same code on the firmware in the emulator, where the cases are rehearsed.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from featurelab import PICKER, ROWS, Lab, LabStopped, NoRow
+
+from epm2mod import camprim, camrecipes
+from epm2mod.camlink import Transport
+
+#: The menu's data model (lab-serve.mjs MODEL) and the uncached view that peek reads.
+MODEL, UNCACHED = 0x602B5EB8, 0x40000000
+KEYS = {
+    "OK": camprim.Key.OK,
+    "UP": camprim.Key.UP,
+    "DOWN": camprim.Key.DOWN,
+    "LEFT": camprim.Key.LEFT,
+    "RIGHT": camprim.Key.RIGHT,
+    "MENU": camprim.Key.MENU,
+    "INFO": camprim.Key.INFO,
+    "CUSTOM2": camprim.Key.FN,
+    "CUSTOM1": camprim.Key.MOVIE,
+}
+#: The data blocks a menu page can show, the one opened last first.
+PAGES = (PICKER, 57, 36, 15)
+#: How long a key is held; the least time after it, two reads apart, and the most until the camera is still (s).
+HOLD, QUICK, STILL = 0.12, 0.3, 10.0
+#: The ids of the English menu texts that the camera cases name (tests/integration/test_camera_cases.py compares them
+#: with the firmware's).
+TEXT_IDS: dict[str, list[int]] = json.loads(
+    (Path(__file__).with_name("settings") / "text-ids.json").read_text()
+)
+
+
+def _english() -> list[str]:
+    """The list of texts by id that ``Lab`` names rows by, with only the texts of ``TEXT_IDS``."""
+    texts = [""] * (1 + max(i for ids in TEXT_IDS.values() for i in ids))
+    for text, ids in TEXT_IDS.items():
+        for i in ids:
+            texts[i] = text
+    return texts
+
+
+class CameraLab(Lab):
+    """A camera on ``link``, in live view with our session open."""
+
+    def __init__(
+        self,
+        link: Transport,
+        wait: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        """Use the open link; ``wait`` and ``clock`` are the camera's time (the emulator's in a rehearsal)."""
+        self.link, self.wait, self.clock = link, wait, clock
+        self.texts = _english()
+        self.measured: list[str] = []
+        self.shown = 15
+
+    def __exit__(self, *_: object) -> None:
+        """The link is its owner's."""
+
+    def peek(self, at: int, n: int) -> bytes:
+        """RAM at a cached address, through the uncached view; an odd start is read from the even one before it."""
+        odd = at & 1
+        at += UNCACHED if at < 0x80000000 else 0
+        return camprim.peek(self.link, at - odd, n + odd)[odd:]
+
+    def word(self, at: int) -> int:
+        """One 32-bit word."""
+        return int.from_bytes(self.peek(at, 4), "little")
+
+    def block(self, n: int) -> list[int]:
+        """The bytes of a block of the menu's data model; empty when it has none."""
+        table = self.word(self.word(MODEL) + 8)
+        entry = self.peek(table + 16 * n + 8, 8)
+        at, size = (int.from_bytes(entry[i : i + 4], "little") for i in (0, 4))
+        return list(self.peek(at, size)) if at and 0 < size <= 4096 else []
+
+    def ask(self, op: str, **args: Any) -> Any:
+        """The requests of lab-serve.mjs that a camera can answer."""
+        if op == "gui":
+            return camprim.gui_state(self.link)
+        if op == "block":
+            return self.block(args["n"])
+        if op == "page":
+            return self.shown, self.block(self.shown)
+        if op == "peek":
+            return list(self.peek(args["at"], args["n"]))
+        if op == "get":
+            return camprim.get_setting(self.link, args["id"], stored=False)
+        if op == "dial":
+            return self.dial()
+        if op == "put":
+            for info, value in args["values"].items():
+                for stored in (False, True):
+                    camprim.set_setting(self.link, int(info), value, stored)
+            return None
+        if op == "run":
+            return self.wait(args["ms"] / 1000)
+        raise LabStopped(f"{op}: only the emulator can do this")
+
+    def table(self) -> dict[int, list[int]]:
+        """Every setting, as ``Lab.table``."""
+        answer = camprim.app_tool_getmodeinfo(self.link)
+        rows = [x[2:].split(",") for x in answer.split() if x.startswith("@D")]
+        return {int(r[0]): [int(v) for v in r[1:5]] for r in rows}
+
+    def dial(self) -> int:
+        """The mode dial's state."""
+        answer = camprim.prm_getval_dial(self.link)
+        return int(answer.split("=")[-1].split("(")[0], 16)
+
+    def screen(self) -> tuple[Any, ...]:
+        """What tells one screen from another: the GUI state, the menu's data, the mode screen's place."""
+        gui = camprim.gui_state(self.link)
+        blocks = (*PAGES, 99) if gui == camrecipes.MENU_STATE else ()
+        return (gui, *(tuple(self.block(n)) for n in blocks))
+
+    def key(self, names: str, after: int = 400) -> None:
+        """Press and release each key, then wait until the camera shows the same screen twice (``STILL`` s at most)."""
+        for name in names.split():
+            before = self.screen()
+            for level in (0, 1):
+                if name == "PLAY":  # its own entry of the allow-list
+                    camprim.ui_key_playback(self.link, level)
+                else:
+                    camprim.ui_key(self.link, KEYS[name], level)
+                self.wait(HOLD if level == 0 else 0)
+            self.wait(max(QUICK, after / 1000))
+            start, last = self.clock(), self.screen()
+            while self.clock() - start < STILL:
+                self.wait(QUICK)
+                now = self.screen()
+                if now == last:
+                    break
+                last = now
+            if len(before) == len(last) > 1:
+                self.shown = next(
+                    (p for i, p in enumerate(PAGES, 1) if before[i] != last[i]),
+                    self.shown,
+                )
+
+    def select(self, text: str) -> None:
+        """As ``Lab.select``. A page whose data are as they were when it last showed gives no sign that it opened, so the
+        page that lists the text is taken."""
+        ids = {i for i, t in enumerate(self.texts) if t == text}
+        assert ids, f"{text!r} is not in tests/settings/text-ids.json"
+        for page in PAGES:
+            b = self.block(page)
+            if page == PICKER:
+                listed = {b[2] | b[3] << 8} if len(b) > 3 else set()
+            else:
+                first, size, most, _, at, _ = ROWS[page]
+                listed = {
+                    b[i + at] | b[i + at + 1] << 8
+                    for i in range(
+                        first, min(first + most * size, len(b) - at - 1), size
+                    )
+                }
+            if ids & listed:
+                self.shown = page
+                break
+        super().select(text)
+
+    def restart(self, state: Path, **changes: Any) -> None:
+        """No camera case switches the camera off."""
+        raise LabStopped("restart: only the emulator can do this")
+
+    def until(self, done: Callable[[], bool], timeout: float = 8.0) -> bool:
+        """Wait until ``done`` holds; False after ``timeout`` s."""
+        start = self.clock()
+        while not done():
+            if self.clock() - start >= timeout:
+                return False
+            self.wait(QUICK)
+        return True
+
+
+__all__ = ["CameraLab", "NoRow", "TEXT_IDS"]

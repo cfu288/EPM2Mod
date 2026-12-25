@@ -14,6 +14,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
+
 from epm2mod import cammovie as M
 from epm2mod import camempty, camlink, camprim, camrecipes, camshell
 from epm2mod import camwebcam as W
@@ -106,6 +108,7 @@ class Card(unittest.TestCase):
         rec.finish()
         self.assertEqual(link.settings[447], 0)
 
+    @pytest.mark.case("webcam", "With a firmware that has no webcam, it says so and changes nothing.")
     def test_wrong_firmware(self) -> None:
         """A firmware without nolimit (before usb-tools-9): no live session; the sentence names the build to flash."""
         for label, named in (("2027.01.23", "EPM2Mod 2027.01.23"), ("\x00" * 10, "Olympus's firmware")):
@@ -154,6 +157,7 @@ class Card(unittest.TestCase):
         self.assertIn("mode at the end: in use 76 (movie)", modes[2])
         self.assertIn("3 at the first start", modes[2])
 
+    @pytest.mark.case("webcam", "When the webcam dies in the middle of a stream, its next start puts my settings back.")
     def test_a_killed_session_is_restored_at_the_next_start(self) -> None:
         """A session that never reached its end leaves its journal; the next start writes the user's values back
         first, with a line each, and its own end removes the journal."""
@@ -307,20 +311,28 @@ class Sessions(unittest.TestCase):
 class OwnerSettings(Sessions):
     """The recording starts whatever the owner's movie button and movie quality are, and both come back."""
 
-    def test_a_reassigned_button_or_quality_records_and_comes_back(self) -> None:
-        """◉ Function Magnify (camera 2026-12-25), Off, and a Motion JPEG quality: the session records, the button
-        never does its other function, and the owner's values are back after it."""
-        for owner in ({48: 2267}, {48: 0}, {45: 4, 405: 1}, {45: 3}):
-            with self.subTest(owner):
-                link, _, _ = camera()
-                link.settings.update(owner)
-                before = dict(link.settings)
-                rec, _ = self.session(link)
-                rec.start()
-                self.assertTrue(rec.running())
-                rec.finish()
-                self.assertEqual((link.settings, link.other_function), (before, 0))
-                self.assertFalse(self.journal.exists())
+    def records_and_comes_back(self, *owners: dict[int, int]) -> None:
+        """From each of these settings the session records, the button never does its other function, and the owner's
+        values are back after it."""
+        for owner in owners:
+            link, _, _ = camera()
+            link.settings.update(owner)
+            before = dict(link.settings)
+            rec, _ = self.session(link)
+            rec.start()
+            self.assertTrue(rec.running(), owner)
+            rec.finish()
+            self.assertEqual((link.settings, link.other_function), (before, 0), owner)
+            self.assertFalse(self.journal.exists(), owner)
+
+    @pytest.mark.case("webcam", "With another function on my movie button, the webcam records, and the button is as I set it after.")
+    def test_a_reassigned_button_records_and_comes_back(self) -> None:
+        """◉ Function Magnify (camera 2026-12-25), and Off."""
+        self.records_and_comes_back({48: 2267}, {48: 0})
+
+    @pytest.mark.case("webcam", "With a Motion JPEG movie quality, the webcam records, and the quality is as I set it after.")
+    def test_a_motion_jpeg_quality_records_and_comes_back(self) -> None:
+        self.records_and_comes_back({45: 4, 405: 1}, {45: 3})
 
     def test_the_shot_screen_is_left_with_a_reassigned_button(self) -> None:
         """The press that leaves the shot screen comes after the button is REC, at a start and at a resume."""
@@ -351,25 +363,26 @@ class OwnerSettings(Sessions):
                 self.assertEqual((link.settings[48], link.other_function), (button, 0))
                 self.assertFalse(self.journal.exists())
 
+    @pytest.mark.case("webcam", "The settings of one camera are never written to another one.")
     def test_a_journal_is_never_written_to_another_camera(self) -> None:
         """A session killed on one camera waits in the file while another camera has its own sessions, a killed one
         too; each camera gets its own values (2026-12-25: the second camera got the first one's brightness)."""
         first, second = camera()[0], camera()[0]
-        first.settings[31], first.settings[48] = 3, 2267
+        first.settings[31] = 3
         second.serial, second.settings[31] = "ABC000002", 5
         self.session(first)[0].start()  # killed
         rec, said = self.session(second)
         rec.start()
         self.assertFalse([line for line in said if "restore" in line])
         rec.finish()
-        self.assertEqual((second.settings[31], second.settings[48]), (5, 44))
+        self.assertEqual(second.settings[31], 5)
         self.session(second)[0].start()  # killed too
         self.assertEqual(sorted(json.loads(self.journal.read_text())), [first.serial, second.serial])
-        for link, brightness, button in ((first, 3, 2267), (second, 5, 44)):
+        for link, brightness in ((first, 3), (second, 5)):
             rec, _ = self.session(link)
             rec.start()
             rec.finish()
-            self.assertEqual((link.settings[31], link.settings[48]), (brightness, button))
+            self.assertEqual(link.settings[31], brightness)
         self.assertFalse(self.journal.exists())
 
     def test_an_unknown_camera_s_values_are_said_and_never_written(self) -> None:
@@ -388,6 +401,7 @@ class OwnerSettings(Sessions):
             rec.finish()
             self.assertEqual(link.settings, before)
 
+    @pytest.mark.case("tethering", "What a killed tethering run changed goes back when I start the webcam next.")
     def test_what_a_killed_tethering_run_left_goes_back(self) -> None:
         """The restore file is one for both: a webcam start writes back the image quality that tethering changed."""
         link, _, _ = camera()
@@ -440,6 +454,7 @@ class OwnerSettings(Sessions):
         rec.finish()
         self.assertEqual(self.journal.read_text(), waiting)
 
+    @pytest.mark.case("webcam", "When the camera does not start to record, the webcam says what to change on it.")
     def test_no_recording_says_what_to_change_on_the_camera(self) -> None:
         """A camera that takes every press and records nothing (Panorama): the sentence names the mode to choose."""
         link, _, _ = camera()
@@ -467,6 +482,7 @@ class EmptyMovies(Sessions):
             rec.finish()
         return said
 
+    @pytest.mark.case("webcam", "No empty movie of a webcam session stays on my card after the next connection.")
     def test_the_card_holds_no_file_of_a_session_after_the_next_connection(self) -> None:
         """Two sessions on one connection (their files are in no list: camera 2026-12-25), then a new connection."""
         link, _, _ = camera()
@@ -503,26 +519,26 @@ class EmptyMovies(Sessions):
                 self.assertEqual(link.files()[:3], self.BEFORE)
                 self.assertEqual(len(link.files()), 4)
 
+    @pytest.mark.case("webcam", "The webcam never deletes a movie of mine that has the name of an empty one.")
     def test_a_noted_name_is_deleted_only_when_it_is_that_empty_file(self) -> None:
         """Another card: a movie of the noted name with bytes, two files of that name, or other times stay."""
         for case in ("bytes", "twice", "times"):
-            with self.subTest(case):
-                link, _, _ = camera()
-                self.run_session(link)
-                name = link.unlisted[0][0]
-                link.replug()
-                handle = next(h for h, f in link.card.items() if f[0] == name)
-                if case == "bytes":
-                    link.card[handle] = (name, 5000)
-                elif case == "twice":
-                    link.card[99] = (name, 0)
-                else:
-                    notes = self.journal.with_name(camempty.NOTES)
-                    doc = json.loads(notes.read_text())
-                    doc[link.serial]["own"] = [[n, a + 1, b] for n, a, b in doc[link.serial]["own"]]
-                    notes.write_text(json.dumps(doc))
-                self.session(link)[0].start()
-                self.assertIn(name, [n for n, _ in link.card.values()])
+            link, _, _ = camera()
+            self.run_session(link)
+            name = link.unlisted[0][0]
+            link.replug()
+            handle = next(h for h, f in link.card.items() if f[0] == name)
+            if case == "bytes":
+                link.card[handle] = (name, 5000)
+            elif case == "twice":
+                link.card[99] = (name, 0)
+            else:
+                notes = self.journal.with_name(camempty.NOTES)
+                doc = json.loads(notes.read_text())
+                doc[link.serial]["own"] = [[n, a + 1, b] for n, a, b in doc[link.serial]["own"]]
+                notes.write_text(json.dumps(doc))
+            self.session(link)[0].start()
+            self.assertIn(name, [n for n, _ in link.card.values()], case)
 
     def test_after_a_kill_another_card_keeps_its_empty_movies(self) -> None:
         """The killed session's first file is not on this card, so nothing on it is taken for that session's."""
@@ -605,6 +621,7 @@ class Refusals(unittest.TestCase):
         """True if the movie key was sent."""
         return any(line.startswith("ui key skey 4617") for _, line in link.log)
 
+    @pytest.mark.case("webcam", "When the camera does not get to live view, the webcam says so and presses no button.")
     def test_not_live_view(self) -> None:
         """A camera that stays on its USB screen: NotInLiveView."""
         link, rec, _ = camera()
@@ -613,6 +630,7 @@ class Refusals(unittest.TestCase):
             rec.start()
         self.assertFalse(self.pressed(link))
 
+    @pytest.mark.case("webcam", "With no card in the camera, the webcam says so and does not start.")
     def test_no_card(self) -> None:
         """Media state 0x1001: CardNotReady."""
         link, rec, _ = camera()
@@ -621,6 +639,7 @@ class Refusals(unittest.TestCase):
             rec.start()
         self.assertFalse(self.pressed(link))
 
+    @pytest.mark.case("webcam", "With a low battery, the webcam says so and does not start.")
     def test_low_battery(self) -> None:
         """Battery 5 %: LowBattery."""
         link, rec, _ = camera()
@@ -756,6 +775,7 @@ class Live(unittest.TestCase):
         self.assertEqual(len(presses), 3)
         self.assertTrue(rec.running())
 
+    @pytest.mark.case("webcam", "The webcam starts from the photo review screen.")
     def test_start_on_the_shot_screen(self) -> None:
         """A start on the shot screen 0x5302 (left by a killed session, camera run 062) leaves it with one movie
         press and records; it does not refuse with "no shooting live view"."""

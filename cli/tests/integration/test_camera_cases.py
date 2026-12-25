@@ -1,0 +1,305 @@
+"""The camera cases on the firmware in the emulator, over a stand-in for the cable (featurelab.LabLink), before they run on
+a camera: from two cameras' settings, with an answer that comes late, a camera that reacts late, and a stop halfway.
+
+The emulator takes no photo: ``Rehearsal.shoot`` gives the values that the case expects. All else is the firmware's.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import importlib
+import random
+import sys
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import fanout
+import pytest
+from PIL import Image
+from cameralab import TEXT_IDS, CameraLab
+from envs import ROOT
+from feature_checks import UTILITY, spec
+from featurecases import Bench, Body, CameraCase, bench, run_camera  # noqa: F401
+from featurelab import Lab, LabLink, event_words
+
+from epm2mod import camprim, camrecipes, camrestore
+
+FOLDER = ROOT / "cli" / "tests" / "regression"
+sys.path.insert(0, str(FOLDER))
+from test_raw_art_bkt import ART_ENTRIES, CURSOR, CUSTOM1, CUSTOM1_MODE  # noqa: E402
+from test_spot_metering import METERING, TARGETS  # noqa: E402
+
+#: The camera cases of every feature's file, by id.
+CASES: dict[str, Any] = {
+    f"{f.feature}.{f.__name__.removeprefix('test_')}": f
+    for file in sorted(FOLDER.glob("test_*.py"))
+    for f in vars(importlib.import_module(file.stem)).values()
+    if getattr(f, "emulated", False)
+}
+#: name -> (the longest a cable call takes, the longest the camera waits with a key), in seconds of the camera's time.
+TIMING = {"quick": (0.0, 0.0), "slow answers": (0.6, 0.0), "late keys": (0.05, 0.8)}
+
+#: The tilt sensor's reading: 3 degrees to one side (x, y, z; 16384 is 1 g).
+TILT = [857, 16362, 0]
+
+
+class Halfway(Exception):
+    """The case stops here, as when a step of it fails."""
+
+
+class SlowLink(LabLink):
+    """The stand-in cable with other timing: each call takes up to ``call`` s, and the camera gets a key up to ``key`` s late."""
+
+    def __init__(
+        self, lab: Lab, folder: Path, call: float, key: float, seed: int
+    ) -> None:
+        super().__init__(lab, folder)
+        self.folder = folder
+        #: stop the case at this many shell lines from now, once
+        self.stop_after: int | None = None
+        self.call, self.late, self.random, self.now = (
+            call,
+            key,
+            random.Random(seed),
+            0.0,
+        )
+
+    def wait(self, seconds: float) -> None:
+        self.now += seconds
+        super().wait(seconds)
+
+    def live(self, parameter: int) -> int:
+        """Live 1 leaves playback on the camera (camrun.leave_playback); the lab's playback key does it here."""
+        if parameter == 1 and self.lab.ask("gui") >> 12 == 3:
+            self.lab.key("PLAY", 1500)
+        return super().live(parameter)
+
+    def _pass(self, most: float) -> None:
+        if most:
+            self.wait(round(self.random.uniform(0, most), 2))
+
+    def shell(self, line: str) -> str:
+        if self.stop_after is not None:
+            self.stop_after -= 1
+            if self.stop_after < 0:
+                self.stop_after = None
+                raise Halfway
+        self._pass(self.late if line.startswith("ui key") else self.call)
+        return super().shell(line)
+
+    def peek(self, address: int, length: int) -> bytes:
+        self._pass(self.call / 10)
+        if address == camrecipes.POWER_WORDS:  # the lab has no battery
+            words = (0x101, 100, 0x200, 1, 0, 0, 0x80, 0)
+            return b"".join(w.to_bytes(2, "little") for w in words)[:length]
+        return super().peek(address, length)
+
+
+class Rehearsal(Body):
+    """The open camera of a case, in the emulator: no card list, and photos as the case expects them."""
+
+    def __init__(self, link: SlowLink, words: Any) -> None:
+        self.link, self.words, self.taken = link, words, 0
+        self.shots = 0
+        self.kept: dict[str, Any] = {}
+        self.cam = camrecipes.Cam(
+            link, say=lambda _: None, wait=link.wait, clock=lambda: link.now
+        )
+
+    def restore(self, state: dict[str, Any]) -> list[str]:
+        names = camrestore.state_ids(ROOT / "data" / "cam" / "restore.tsv")
+        return camrestore.restore(self.cam, state, "mtp", names, ordinary=True).lines()
+
+    def card(self) -> dict[str, int]:
+        return {}
+
+    def shutter_count(self) -> int:
+        return self.shots
+
+    def collect(
+        self, case: CameraCase, count: int, act: Callable[[], None], keep: bool = False
+    ) -> list[dict[str, Any]]:
+        """The keys go to the firmware; its shot or development runs with no picture. The photos have what ``PHOTOS`` gives."""
+        if "take_photo" in act.__code__.co_names:
+            assert camprim.gui_state(self.link) >> 8 in (
+                0x51,
+                0x5B,
+            ), "no live view for the photo"
+            self.shots += (
+                case.shutter if count > 1 else 1
+            )  # one press can take several photos
+        else:
+            act()
+            self.link.wait(20.0)
+        self.taken += 1
+        if keep:
+            return [{"name": f"P{self.taken}.ORF"}]
+        return [
+            {"name": f"P{self.taken}{n}.JPG", **p}
+            for n, p in enumerate(self.photos(case, count))
+        ]
+
+    def clear_kept_files(self) -> None:
+        pass
+
+    def photos(self, case: CameraCase, count: int) -> list[dict[str, Any]]:
+        """What a camera would save with the settings that the firmware has now, in a room where 1/10 s at ISO 200 is right
+        and the right side is 2 EV brighter."""
+
+        def get(number: int) -> int:
+            return int(case.lab.ask("get", id=number))
+
+        limit, right = 0 if get(6) else get(653), get(METERING) == 1 and get(85) != min(
+            TARGETS
+        )
+        seconds = 0.1 / 4 if right else 0.1
+        at_limit = min(seconds, 60 / 2 ** ((limit - 1) / 3)) if limit else seconds
+        modes = [
+            (
+                get(CUSTOM1_MODE)
+                if count == 1 and get(CURSOR) == CUSTOM1 and self.taken > 1
+                else get(111)
+            )
+        ]
+        modes += (
+            [mode for entry, mode in ART_ENTRIES.items() if get(entry)]
+            if count > 1
+            else []
+        )
+        picture = Image.new("L", (640, 480), 40)
+        picture.paste(160, (400, 0, 640, 480))
+        picture.save(path := f"{self.link.folder}/{self.taken}.jpg")
+        return [
+            {
+                "path": path,
+                "film": case.film(modes[n] if n < len(modes) else get(111)),
+                "bias": round(get(2) / 256, 1),
+                "iso": round(200 * seconds / at_limit),
+                "seconds": at_limit,
+                "white balance": [532, 492],
+                "taken": f"2026:12:25 12:00:{self.taken + n:02d}",
+            }
+            for n in range(count)
+        ]
+
+    def halves(self) -> list[bool]:
+        return [True, True]
+
+
+def run(
+    bench: Bench,
+    name: str,
+    profile: fanout.Profile,
+    timing: str,
+    seed: int,
+    stop: int | None = None,
+) -> tuple[CameraCase, str, str]:
+    """Run a camera case in the emulator; the run, its outcome and the reason."""
+    words, test = event_words(bench.build), CASES[name]
+    folder = Path(tempfile.mkdtemp(dir=bench.folder))
+    card = str(bench.card(test.card))
+    if (
+        test.card == "raws"
+    ):  # displays that wait for a picture, which the lab does not decode
+        profile = dataclasses.replace(
+            profile,
+            settings={**profile.settings, **{i: [0] * 4 for i in (27, 254, 255, 256)}},
+        )
+    start: dict[str, Any] = {
+        "state": bench.state(profile),
+        "card": card,
+        "tilt": TILT,
+        "noPictures": test.card == "raws",
+    }
+    with Lab(bench.image, texts=bench.texts, **start) as lab:
+        lens = spec("snap-focus")
+        lab.ask("lens", ask=lens["LG"], reply=lens["CB"], focal=17)
+        if test.card == "looks":  # a camera with film simulations, as the case needs it
+            lab.menu("Custom Menu", UTILITY, "Load Looks", choose="Load")
+            lab.ask("run", ms=2500)
+        if test.card.startswith("raw"):
+            lab.ask("engine")
+        lab.live_view()
+        link = SlowLink(lab, folder, *TIMING[timing], seed)
+        case = CameraCase(
+            Rehearsal(link, words),
+            CameraLab(link, link.wait, lambda: link.now),
+            test.shutter,
+        )
+        ready = case.ready
+
+        def then_stop() -> None:
+            ready()
+            link.stop_after = stop
+
+        case.ready = then_stop  # type: ignore[method-assign]
+        outcome, reason = run_camera(test.check, case, test.shares)
+        print(f"{name}: {link.now:.0f} s of the camera's time")
+    return case, outcome, reason
+
+
+def rehearse(
+    bench: Bench, name: str, profile: fanout.Profile, timing: str, seed: int
+) -> None:
+    """Run a camera case; what the emulator can give must pass."""
+    case, outcome, reason = run(bench, name, profile, timing, seed)
+    skip = CASES[name].camera_only or ("-",)
+    wrong = [
+        m
+        for m in case.measures
+        if m["measured"] != m["expected"] and not m["field"].startswith(skip)
+    ]
+    assert (
+        outcome != "not run" and not reason and not wrong
+    ), f"{outcome}: {reason} {wrong}"
+
+
+def test_the_text_ids(bench: Bench) -> None:
+    """The ids by which the camera cases find menu rows are the firmware's."""
+    assert TEXT_IDS == {
+        t: [i for i, x in enumerate(bench.texts) if x == t] for t in TEXT_IDS
+    }
+
+
+@pytest.mark.parametrize(
+    "seed",
+    [
+        0,
+        pytest.param(1, marks=pytest.mark.slow),
+        pytest.param(2, marks=pytest.mark.slow),
+    ],
+)
+@pytest.mark.parametrize("timing", TIMING)
+@pytest.mark.parametrize("start", ["test-camera", "second-camera"])
+@pytest.mark.parametrize("name", CASES)
+def test_a_case_passes_and_puts_the_camera_back(
+    bench: Bench, name: str, start: str, timing: str, seed: int
+) -> None:
+    """Each camera case passes on the firmware from both cameras' settings, whatever the timing."""
+    rehearse(bench, name, fanout.camera(start), timing, seed)
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        25,
+        pytest.param(60, marks=pytest.mark.slow),
+        pytest.param(120, marks=pytest.mark.slow),
+    ],
+)
+@pytest.mark.parametrize(
+    "name",
+    [
+        n if n == "mysets.photo_in_a_myset" else pytest.param(n, marks=pytest.mark.slow)
+        for n in CASES
+    ],
+)
+def test_a_case_that_stops_halfway_puts_the_camera_back(
+    bench: Bench, name: str, lines: int
+) -> None:
+    """Whatever step of a case fails, the camera has the second camera's settings again."""
+    case = run(bench, name, fanout.camera("second-camera"), "quick", 0, lines)[0]
+    back = {m["field"]: m["measured"] for m in case.measures}
+    assert back["settings not put back"] == []

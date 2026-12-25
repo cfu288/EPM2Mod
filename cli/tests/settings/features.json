@@ -1,8 +1,19 @@
 {
- "about": "What each feature depends on, factor by factor (factors.json), with what happens at each value where the feature does not simply work: off (it does nothing there, by design), or what is different. V: seen in the emulator by the feature's check. I: read in the code named. U: not looked at. test_settings_fanout.py runs each check in combinations that hold every pair of values of these factors. A known fault runs alone, from its own levels, and must fail until it is fixed; the combinations leave its pair of levels out.",
+ "about": "What each feature depends on, factor by factor (factors.json), with what happens at each value where the feature does not simply work: off (it does nothing there, by design), or what is different. V: seen in the emulator by the feature's check. I: read in the code named. U: not looked at. tests/regression runs each emulator case in combinations that hold every pair of values of these factors. A known fault runs alone, from its own levels, and must fail until it is fixed; the combinations leave its pair of levels out. specs: the patch specs of the feature; a changed spec makes the results of the cases that use the feature due again. shared: the specs of no single feature, with what they are; a change of one makes every result due. accepted: a level without a case, with the reason (epm2mod release status).",
+ "shared": {
+  "custom-menu-rows-9": "the Custom Menu's rows of every feature",
+  "build-label": "the name on the Firmware screen",
+  "iso-low": "ISO LOW, which iso-low-off takes out again",
+  "iso-low-play": "as iso-low",
+  "iso-low-off": "takes ISO LOW out",
+  "lv-closeup-texts": "the texts of Olympus's own row LV Close Up Mode",
+  "console-restore": "Olympus's console commands",
+  "usb-tools-12": "the cable, which every camera case uses"
+ },
+ "usb only": ["usb-tools-12", "card-looks-10"],
  "features": {
   "mysets": {
-   "checks": ["myset_fn", "myset_movie_button", "myset_mode_screen", "myset_touch"],
+   "specs": ["myset-button-2", "myset-coverage", "myset-log-2", "myset-modescreen-3", "myset-panel-4", "myset-touch", "myset-label", "myset-list"],
    "code": "gen/myset (button2.s, list.s, touch.s, label.s), specs myset-button-2, myset-coverage, myset-modescreen-3, myset-list, myset-touch",
    "depends": {
     "shooting mode": {"iAUTO": "off", "ART": "off", "SCN": "off", "movie": "off: the button's dispatcher is not reached (experiments/2026-12-04-myset-latch/NOTES.md section 4)"},
@@ -13,10 +24,10 @@
    }
   },
   "snap focus": {
-   "checks": ["snap_focus"],
+   "specs": ["snap-menu", "snap-focus"],
    "known": {
-    "snap_focus_interval": {"check": "snap_focus", "levels": {"Time Lapse Settings": "On", "focus mode": "C-AF"}, "why": "In v2026.12.11 too. Olympus refuses its own Fn functions while interval shooting waits; Preset MF runs. The firmware holds C-AF at S-AF meanwhile, so the second press stores S-AF: C-AF is lost after interval shooting."},
-    "snap_focus_interval_tr": {"check": "snap_focus", "levels": {"Time Lapse Settings": "On", "focus mode": "C-AF+TR"}, "why": "As snap_focus_interval."}
+    "snap_focus_interval": {"check": "c_af_comes_back_after_interval_shooting", "levels": {"Time Lapse Settings": "On", "focus mode": "C-AF"}, "why": "In v2026.12.11 too. Olympus refuses its own Fn functions while interval shooting waits; Preset MF runs. The firmware holds C-AF at S-AF meanwhile, so the second press stores S-AF: C-AF is lost after interval shooting."},
+    "snap_focus_interval_tr": {"check": "c_af_comes_back_after_interval_shooting", "levels": {"Time Lapse Settings": "On", "focus mode": "C-AF+TR"}, "why": "As snap_focus_interval."}
    },
    "code": "gen/snap-focus/snap.s, specs snap-menu, snap-focus",
    "depends": {
@@ -28,7 +39,7 @@
    }
   },
   "interval shooting": {
-   "checks": ["interval"],
+   "specs": ["interval-timelapse-v2", "interval-frames-240"],
    "known": {
     "lost_clock": {"check": "lost_clock", "levels": {"Time Lapse Settings": "On", "clock": "unset"}, "why": "In v2026.12.11 too. The camera starts with iAUTO in use and gray menu rows, whatever its mode is; after a mode change its keys do nothing until it is switched off and on. Olympus's start-up code does this when it ends interval shooting because the clock is unset; only EPM2Mod's row can store Time Lapse Settings On."}
    },
@@ -44,7 +55,7 @@
    }
   },
   "focus peaking": {
-   "checks": ["peaking"],
+   "specs": ["peaking-direct-4", "peaking-gain-2x", "peaking-colours", "peaking-fast", "peaking-save-guard", "peaking-mf-2"],
    "code": "gen/peaking, specs peaking-direct-4, peaking-mf-2, peaking-save-guard",
    "depends": {
     "shooting mode": {"movie": "off: the latch refuses movie mode"},
@@ -55,7 +66,7 @@
    }
   },
   "level gauge": {
-   "checks": ["level_gauge"],
+   "specs": ["level-gauge-lvinfo-row", "level-adjust-row", "gauge-info", "gauge-bar-left-2"],
    "code": "gen/level-gauge, gen/gauge-info, specs level-gauge-lvinfo-row, gauge-info",
    "depends": {
     "shooting mode": {}, "Level Gauge": {}, "live view display": {}, "focus mode": {}, "Picture Mode": {}, "drive": {}, "Mysets for iAUTO": {},
@@ -63,7 +74,7 @@
    }
   },
   "lowest shutter speed": {
-   "checks": ["lowest_shutter"],
+   "specs": ["lss-menu", "lss-core"],
    "code": "gen/lss-core/lss.s, gen/lss-menu",
    "depends": {
     "shooting mode": {"S": "off", "M": "off", "iAUTO": "off", "ART": "off", "SCN": "off", "movie": "off"},
@@ -72,7 +83,7 @@
    }
   },
   "spot metering": {
-   "checks": ["spot_metering"],
+   "specs": ["spot-core-2", "spot-menu"],
    "code": "gen/spot-core/spot.s, gen/spot-menu, spec myset-coverage",
    "depends": {
     "shooting mode": {"iAUTO": "off: the row is gray, as Olympus's Metering row", "SCN": "off: as iAUTO", "movie": "off: as iAUTO"},
@@ -83,7 +94,7 @@
    }
   },
   "Light Box": {
-   "checks": ["light_box"],
+   "specs": ["light-box-row-2", "light-box-switch", "light-box-dial"],
    "code": "gen/light-box, specs light-box-row-2, light-box-switch, light-box-dial",
    "depends": {
     "shooting mode": {}, "Light Box": {}, "card": {"none": "off"}, "Mysets for iAUTO": {}, "menu language": {},
@@ -91,7 +102,7 @@
    }
   },
   "ART BKT in RAW Data Edit": {
-   "checks": ["raw_art_bkt"],
+   "specs": ["raw-edit-art-bkt-3", "raw-edit-film-name"],
    "code": "gen/raw-edit-art-bkt/artbkt.s, spec raw-edit-art-bkt-3",
    "depends": {
     "shooting mode": {}, "Picture Mode": {}, "ART BKT entries": {"none": "saves the current Picture Mode alone"}, "ART BKT": {},
@@ -99,7 +110,7 @@
    }
   },
   "film simulations": {
-   "checks": ["load_looks"],
+   "specs": ["looks-menu-4", "stock-films-structure-4", "card-looks-11", "artbkt-names"],
    "code": "gen/stock-films/loader.s, specs card-looks-11, looks-menu-4",
    "depends": {
     "shooting mode": {}, "Picture Mode": {}, "card": {"none": "off"}, "ART BKT": {}, "Debug Log": {}, "Mysets for iAUTO": {},
@@ -107,18 +118,46 @@
    }
   },
   "Debug Log": {
-   "checks": ["debug_log"],
+   "accepted": {"camera": "every camera case reads the log from the camera's memory; the file is written only without a cable, which needs a person"},
+   "specs": ["log-menu-4", "log-pc-off", "log-flush-clamp"],
    "code": "gen/log-menu, specs log-menu-4, log-flush-clamp",
    "depends": {
     "shooting mode": {}, "card": {"none": "off"}, "Debug Log": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}, "clock": {}
    }
   },
   "Disable IBIS": {
-   "checks": ["no_stabilizer"],
+   "accepted": {"camera": "every camera case runs on this image, because both test cameras have a broken stabilizer"},
+   "specs": ["no-ibis", "no-ibis-menu"],
    "code": "specs no-ibis, no-ibis-menu",
    "depends": {
     "shooting mode": {}, "focus mode": {}, "drive": {}, "Mysets for iAUTO": {}, "menu language": {}, "card": {}
    }
+  },
+  "Run Custom Script": {
+   "accepted": {"camera": "a developer's tool, last run on the camera on 2026-12-13 (docs/camera-log/2026-12-13-runner-end.md)"},
+   "specs": ["card-runner-10", "card-runner-end-6"],
+   "depends": {}
+  },
+  "webcam": {
+   "specs": ["frame-list"],
+   "depends": {}
+  },
+  "tethering": {
+   "specs": [],
+   "depends": {}
+  },
+  "screen over USB": {
+   "specs": ["usb-lcd", "usb-flash-screen", "usb-screen-7"],
+   "depends": {}
+  },
+  "card over USB": {
+   "specs": ["usb-card-write-2"],
+   "depends": {}
+  },
+  "USB update": {
+   "accepted": {"camera": "the write needs a person who sees that the screen is lit; each install runs tests/on_request/test_install_update.py (webcam-17: docs/camera-runs/2026-12-25-webcam-17-update.json)"},
+   "specs": ["usb-flash-mtp"],
+   "depends": {}
   }
  }
 }

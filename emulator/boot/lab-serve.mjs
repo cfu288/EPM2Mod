@@ -48,14 +48,14 @@ const run = (ms) => {
 const ops = {
   // start: bin; state (a file, or null for an empty settings store); card (a folder, or null for no card); rtc (null: the
   // clock is not set); noPictures: playback's picture commands are answered done and draw nothing, because the lab has no
-  // JPEG codec (experiments/2026-11-19-light-box/scripts/lbprobe.mjs)
-  boot({ bin, state = null, card = null, rtc = '2026-12-08T12:00:00', noPictures = false }) {
+  // JPEG codec (experiments/2026-11-19-light-box/scripts/lbprobe.mjs); tilt: the accelerometer reading [x, y, z], 16384 = 1 g
+  boot({ bin, state = null, card = null, rtc = '2026-12-08T12:00:00', noPictures = false, tilt = null }) {
     const fw = host.readBin(bin, 'E101');
     e = createE101({
       rom: fw.rom, blocks: fw.blocks, flashState: state ? host.readState(state) : null,
       card: card ? buildFat16(host.folderTree(card)).img : null, takeFake: [0x19, 0x2A],
       apiFake: noPictures ? Array.from({ length: 64 }, (_, i) => `80:${i.toString(16)}`) : ['80:5', '80:1'],
-      rtc: rtc ? host.rtcSeconds(rtc) : null, fast: false, cam: false, img: false, flashWrites: true, tilt: null,
+      rtc: rtc ? host.rtcSeconds(rtc) : null, fast: false, cam: false, img: false, flashWrites: true, tilt,
     });
     // start check 15 of a button's function wants a switch the lab does not have (experiments/2026-12-04-myset-latch)
     e.hook(0x7ECD1D9F, 'check15', () => { R[D0] = 1; });
@@ -71,7 +71,7 @@ const ops = {
   run({ ms }) { run(ms); },
   key({ name, hold = 120, after = 400 }) { press(e, name); run(hold); release(e, name); run(after); },
   down({ name }) { press(e, name); }, up({ name }) { release(e, name); },
-  // a press on the mode screen at x, y of the place with this code (tools/release-test/lab/touch-probe.mjs)
+  // a press on the mode screen at x, y of the place with this code (touch-probe.mjs)
   touch({ code, x, y }) {
     const p = e.r32(TOUCH_PANEL) >>> 0;
     if (!p) throw new Error('the touch panel object is not made');
@@ -93,6 +93,14 @@ const ops = {
     const n = 4 * 2 * PLANE, work = e.rd(data(WORK), n).slice();
     for (let i = 0; i < 8; i++) if (read(place(1000 + i))) e.wr(data(MYSETS) + n * (i + 1), work);
     if (dial !== null) e.wr(data(DIAL), le(dial, size(DIAL)));
+  },
+  // save Myset n as Reset/Myset does, without its menu: the settings now with `values` over them, and its two flags
+  myset({ n, values }) {
+    const size = 4 * 2 * PLANE, work = e.rd(data(WORK), size).slice(), view = new DataView(work.buffer, work.byteOffset, size);
+    for (const [key, v] of Object.entries(values)) view.setInt32(4 * Number(key), v, true);
+    // what the menu's save leaves at 0: 57 in both copies, 109 in the second (compared word by word with a menu save, 2026-12-25)
+    view.setInt32(4 * 57, 0, true);
+    for (const bank of [n, n + 4]) { if (bank > 4) view.setInt32(4 * 109, 0, true); e.wr(data(MYSETS) + size * bank, work); e.wr(place(999 + bank).at, [1]); }
   },
   // write settings as a cable `set` does: the current and the stored value
   put({ values }) {

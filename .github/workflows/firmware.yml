@@ -65,7 +65,7 @@ jobs:
           other=$(printf '%s\n' "$changed" | grep -vE '\.(md|png|jpe?g|svg|gif)$' || true)
           if [ -z "$other" ]; then
             part=docs
-          elif printf '%s\n' "$changed" | grep -qE '^(data/builds/|data/specs/|data/pinned-build\.json|data/logdict/|gen/|emulator/|tools/release-test/|tools/freespace\.py|tools/ci\.sh|third_party/|\.github/workflows/firmware\.yml|cli/src/epm2mod/(asm|camrestore|build|disasm|elf|emu|firmware|hook|look|patch|release|script|spec)|cli/tests/(fanout|feature_checks|featurelab)\.py|cli/tests/settings/|cli/tests/integration/(test_firmware_gate|test_myset_lab|test_settings_fanout|test_camera_restore|test_emulator_scripts|test_hookcheck)\.py)'; then
+          elif printf '%s\n' "$changed" | grep -qE '^(data/builds/|data/specs/|data/pinned-build\.json|data/logdict/|gen/|emulator/|tools/freespace\.py|tools/ci\.sh|third_party/|\.github/workflows/firmware\.yml|cli/src/epm2mod/(asm|camrestore|build|disasm|elf|emu|firmware|hook|look|patch|release|script|spec)|cli/tests/(fanout|feature_checks|featurelab|featurecases|cameralab)\.py|cli/tests/regression/|cli/tests/settings/|cli/tests/integration/(test_firmware_gate|test_myset_lab|test_camera_cases|test_camera_restore|test_hookcheck)\.py)'; then
             part=firmware
           else
             part=cli
@@ -105,18 +105,20 @@ jobs:
         run: tools/ci.sh ${{ needs.scope.outputs.part }}
   release-test:
     # The release test's emulator checks of the pinned build (the suite's cli/tests/integration), which took about half
-    # of the firmware check's time when they ran in it. One job runs the lab checks, the other the camera scripts.
+    # of the firmware check's time when they ran in it. One job runs the lab checks, one the cases of each feature, and
+    # one the camera cases' rehearsal.
     name: Check the release test in the emulator
     needs: scope
     if: needs.scope.outputs.part == 'firmware'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
-      fail-fast: false # A part that fails does not stop the others, so one run shows every failed script.
+      fail-fast: false # A part that fails does not stop the others, so one run shows every failure.
       matrix:
         part:
-          - tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_settings_fanout.py tests/integration/test_camera_restore.py
-          - tests/integration/test_emulator_scripts.py
+          - tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_camera_restore.py
+          - tests/regression --starts one
+          - tests/integration/test_camera_cases.py
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -140,7 +142,7 @@ jobs:
           PART: ${{ matrix.part }}
           CI: 1
         run: |
-          # shellcheck disable=SC2086 # PART is a list of test files
+          # shellcheck disable=SC2086 # PART is a list of test files and options
           mkdir -p build/test-reports
           uv run --locked --directory cli pytest -q -p no:cacheprovider -m "not slow" -n auto --dist loadgroup \
             --junitxml=../build/test-reports/release-lab.xml $PART

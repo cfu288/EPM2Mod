@@ -16,6 +16,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from unittest import mock
 
+import pytest
+
 from epm2mod import camcard, camflash, camlink, cammovie, camprim, camrecipes, camwebcam, container, serve
 from epm2mod.builds import BuildDescription, all_descriptions
 from epm2mod.paths import RepoPaths
@@ -89,12 +91,14 @@ class ReleasedBuildTests(unittest.TestCase):
         self.assertEqual(cammovie.firmware_label(self.link().peek), RELEASED)
         self.assertNotIn(RELEASED, [d.label for d in all_descriptions(PATHS)])
 
+    @pytest.mark.case("webcam", "A released version offers the webcam.")
     def test_the_webcam_is_offered(self) -> None:
         webcam = camwebcam.Controller(self.link, lambda width: None, port=0)  # type: ignore[arg-type, return-value]
         webcam.check()
         self.wait(lambda: webcam.checked["status"] != "checking")
         self.assertEqual(webcam.checked, {"status": "ok", "error": "", "problem": ""})
 
+    @pytest.mark.case("tethering", "A released version offers tethered shooting.")
     def test_tethering_is_offered(self) -> None:
         app = serve.App(PATHS, static=Path(tempfile.gettempdir()), open_camera=self.link, on_usb=lambda: True)
         with mock.patch.object(serve, "TETHER_AVAILABLE", True):

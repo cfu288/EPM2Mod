@@ -976,6 +976,8 @@ PROJECT_NAME = re.compile(
 #: What the scan allows: the project manifest's own name, which is how a project is found, and the package's own
 #: pinned PyAV list, which ships beside the modules, and the webcam's restore file and its notes of empty movies, which the
 #: package writes in the user's folder.
+#: The modules that read the checkout's own test files, so they name them.
+OF_THE_CHECKOUT = {"regression.py", "codedeps.py"}
 ALLOWED = {MANIFEST, "webcam-requirements.txt", "camera-restore.json", "empty-movies.json"}
 
 
@@ -995,6 +997,8 @@ class SourceTests(unittest.TestCase):
         package = ROOT / "cli" / "src" / "epm2mod"
         for path in sorted(package.rglob("*.py")):
             module = path.relative_to(package).as_posix()
+            if module in OF_THE_CHECKOUT:
+                continue
             for number, text in source_text(path):
                 for match in PROJECT_NAME.finditer(text):
                     name = match.group(0)

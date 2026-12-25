@@ -1277,6 +1277,22 @@ COMMANDS: dict[str, Command] = {
             },
             {1: "the repository is not ready for a release"},
         ),
+        Command(
+            "release status",
+            RELEASES,
+            "List the regression cases of each feature, and whether their results count for a build.",
+            "the coverage table: each feature with its cases, what each last measured, what has no case, and the "
+            "camera time that is left",
+            True,
+            "",
+            ("epm2mod release status", "epm2mod release status NAME"),
+            {
+                "build": "the build",
+                "cases": "each case: id, level, sentence, state (passed, due, failed, flaky or long), why",
+                "uncovered": "each feature or changed spec that has no case",
+            },
+            {1: "a case does not count, or something has no case"},
+        ),
     )
 }
 
@@ -3041,6 +3057,36 @@ def _release(args: argparse.Namespace, ctx: Context) -> int:
     return DIFFERS if release is None else 0
 
 
+def _release_status(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod release status``: the regression cases and whether they count for a build."""
+    from . import regression
+
+    checkout, build, _ = _plan_build(args, ctx)
+    found = regression.rows(checkout.root, build.name)
+    uncovered = regression.uncovered(checkout.root, build.name)
+    if args.json:
+        _document(
+            args.command_name,
+            True,
+            build=build.name,
+            cases=[
+                {
+                    "id": r.case.id,
+                    "level": r.case.level,
+                    "sentence": r.case.sentence,
+                    "state": r.state,
+                    "why": r.why,
+                }
+                for r in found
+            ],
+            uncovered=uncovered,
+        )
+    else:
+        print("\n".join(regression.table(checkout.root, build.name)))
+    good = all(r.state == regression.GOOD for r in found)
+    return 0 if good and not uncovered else DIFFERS
+
+
 def _plan_build(
     args: argparse.Namespace, ctx: Context
 ) -> tuple[RepoPaths, BuildDescription, Path]:
@@ -3213,6 +3259,7 @@ HANDLERS: dict[str, Handler] = {
     "release plan": _release_plan,
     "release record": _release_record,
     "release check": _release,
+    "release status": _release_status,
     "release package": _package,
 }
 #: The first word of each command, in the order ``--help`` and the reference show them.
@@ -4012,6 +4059,14 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
                 metavar="BUILD=FILE",
                 help="the firmware file that the carried-over runs of the tested build BUILD ran; once per build",
             )
+        _add_json(parser)
+    elif command == "release status":
+        parser.add_argument(
+            "build",
+            nargs="?",
+            metavar="NAME",
+            help="the build (default: the pinned build)",
+        )
         _add_json(parser)
     elif command == "release check":
         parser.add_argument(

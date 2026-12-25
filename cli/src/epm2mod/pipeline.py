@@ -53,7 +53,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import camruns, cardio, catalogue, testplan
+from . import cardio, catalogue, regression
 from .builds import (
     NO_STABILIZER,
     BootDiffers,
@@ -1091,24 +1091,13 @@ def record_test(
             tested,
             no_stabilizer=dataclasses.replace(tested.no_stabilizer, sha256=variant),
         )
-    if not keep_pinned:  # a pin needs the sealed record of the build's camera run
-        shas = [sha256]
-        if tested.no_stabilizer is not None and tested.no_stabilizer.sha256:
-            # the run may be on either file: the test camera runs only the Disable IBIS variant
-            shas.append(tested.no_stabilizer.sha256)
-        plan = testplan.plan_path(paths, tested.name)
-        if not plan.is_file():
-            raise BuildError(
-                f"{tested.name}: no {paths.relative(plan)}: the release test plan says which camera runs a pin needs"
-            )
-        missing = camruns.release_problems(
-            paths.location("camera_runs"),
-            tested.name,
-            shas,
-            testplan.covered_elsewhere(plan.read_text(encoding="utf-8")),
-        )
+    if not keep_pinned:  # a pin needs every regression case
+        missing = regression.problems(paths.root, tested.name)
         if missing:
-            raise BuildError(f"{tested.name}: " + "; ".join(missing))
+            raise BuildError(
+                f"{tested.name}: {len(missing)} regression cases or gaps do not let it be pinned (see "
+                f"'epm2mod release status {tested.name}'): " + "; ".join(missing[:5])
+            )
     if dry_run:
         verb = "record" if keep_pinned else "pin"
         log(f"would {verb}: {tested.name}, camera-tested {date}, sha256 {digest}")

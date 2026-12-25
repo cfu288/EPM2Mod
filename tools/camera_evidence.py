@@ -10,15 +10,15 @@ origin/main), so the dated records of older work never need a rewrite. Each rule
    entry (docs/camera-log/*.md) that names its sha256 (or its first and last 8 digits around an ellipsis), and its Disable IBIS sha256 when it has one, with a result
    that starts with OK, Pass or Works. The rule also reads every tested build that lists a changed spec, and the
    build that a changed data/pinned-build.json points at. A proposed build (no `camera_tested`) passes.
-2. A camera script (tools/release-test/**/*.src), a cable script (tools/release-test/host/*.txt) or a release test
-   plan (docs/release-tests/*.md) needs a `Tested: PATH SHA256 PASS` line in a camera record (docs/camera-log/*.md
-   or docs/release-tests/*.md), where SHA256 is the sha256 of the file as the change leaves it.
+2. A release test plan (docs/release-tests/*.md) needs a `Tested: PATH SHA256 PASS` line in a camera record
+   (docs/camera-log/*.md or docs/release-tests/*.md), where SHA256 is the sha256 of the file as the change leaves it.
 3. An added line of a document that cites a camera proof (`| Proof | Camera...` or `Proof: camera...`) must name a
    camera record: a link to a file of docs/camera-log/ or docs/release-tests/, or a build name in backticks with a
    record of that name. Each criterion that the line names must be in one of those records.
 4. A record of a camera run (docs/camera-runs/*.json) that the change adds or edits must keep its seal, and each
-   verdict and the wear in it must be what its stored measures and snapshots give (epm2mod.camruns). A change of
-   data/pinned-build.json needs a passing record of a camera run of the build it pins, with its sha256.
+   verdict and the wear in it must be what its stored measures and snapshots give (epm2mod.camruns). A record of a
+   regression case (docs/camera-runs/cases/*.json) must keep the seal of each attempt (epm2mod.regression). A change of
+   data/pinned-build.json needs every regression case to count for the build it pins.
 
 Exit status 1 when a rule fails; each failure is printed.
 """
@@ -35,7 +35,7 @@ from pathlib import Path
 
 LOG = "docs/camera-log"
 PLANS = "docs/release-tests"
-CAMERA_FILE = re.compile(r"^(tools/release-test/.*\.src|tools/release-test/host/[^/]+\.txt|docs/release-tests/[^/]+\.md)$")
+CAMERA_FILE = re.compile(r"^docs/release-tests/[^/]+\.md$")
 TESTED = re.compile(r"^\s*(?:[-*]\s+)?Tested:\s+`?([^\s`]+)`?\s+`?([0-9a-f]{64})`?\s+(PASS|FAIL)\b")
 PASS = re.compile(r"^\**\s*(OK|Pass|Passed|Works)\b(?! in part)")
 CLAIM = re.compile(r"^\s*(\|\s*Proof\s*\|\s*Camera\b|Proof:\s*camera\b)", re.IGNORECASE)
@@ -45,7 +45,7 @@ CRITERIA = re.compile(r"criteri(?:on|a)\s+([A-Z][A-Z0-9]*(?:(?:,\s*|\s+and\s+)[A
 NOT_CLAIMS = (LOG + "/", PLANS + "/", "experiments/")
 RUNS = "docs/camera-runs"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cli" / "src"))
-from epm2mod import camruns, testplan  # noqa: E402  (standard library only: CI runs this script without the package installed)
+from epm2mod import camruns, regression  # noqa: E402  (standard library only: CI runs this script without the package installed)
 
 
 def records(root: Path, folder: str) -> dict[str, str]:
@@ -92,7 +92,7 @@ def check_builds(root: Path, changed: list[str]) -> list[str]:
 
 
 def check_camera_files(root: Path, changed: list[str]) -> list[str]:
-    """Rule 2: each camera script, cable script and test plan that the change touches has a passing Tested line."""
+    """Rule 2: each test plan that the change touches has a passing Tested line."""
     passed = set()
     for text in {**records(root, LOG), **records(root, PLANS)}.values():
         for line in text.splitlines():
@@ -140,17 +140,16 @@ def check_claims(root: Path, added: dict[str, list[str]]) -> list[str]:
 
 
 def check_runs(root: Path, changed: list[str]) -> list[str]:
-    """Rule 4: each changed record of a camera run holds; a changed pin has a passing record of its build."""
+    """Rule 4: each changed record of a camera run holds; for a changed pin, every regression case counts."""
     problems = []
     for name in sorted(p for p in changed if re.fullmatch(RUNS + r"/[^/]+\.json", p)):
         problems += [f"{name}: {why}" for why in camruns.problems(json.loads((root / name).read_text(encoding="utf-8")))]
+    for name in sorted(p for p in changed if re.fullmatch(RUNS + r"/cases/[^/]+\.json", p)):
+        doc = json.loads((root / name).read_text(encoding="utf-8"))
+        problems += [f"{name}: {why}" for why in regression.record_problems(doc)]
     if "data/pinned-build.json" in changed:
         pinned = json.loads((root / "data/pinned-build.json").read_text(encoding="utf-8"))["build"]
-        build = json.loads((root / pinned).read_text(encoding="utf-8"))
-        shas = [s for s in (build.get("sha256"), build.get("no_stabilizer", {}).get("sha256")) if s]
-        plan = root / "docs" / "release-tests" / f"{Path(pinned).stem}.md"
-        covered = testplan.covered_elsewhere(plan.read_text(encoding="utf-8")) if plan.is_file() else {}
-        problems += [f"{pinned}: {why}" for why in camruns.release_problems(root / RUNS, Path(pinned).stem, shas, covered)]
+        problems += [f"{pinned}: {why}" for why in regression.problems(root, Path(pinned).stem)]
     return problems
 
 

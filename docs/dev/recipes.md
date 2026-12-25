@@ -195,7 +195,7 @@ send app Get_CameraInfo 6
 save c6 value:(-?\d+)
 ```
 
-The e2e suite saves the settings that a camera script writes before the script runs and writes them back afterward (`CameraEnv.run_script` in `cli/tests/envs.py`).
+The camera cases save the camera's whole state before they change a setting and put it back afterward (`CameraCase` in `cli/tests/featurecases.py`).
 
 | | |
 |---|---|
@@ -218,7 +218,7 @@ send app Get_CameraUserInfo 6
 expect value:{u6}\b
 ```
 
-After a camera script runs over the cable, the e2e suite compares the settings table from before the run with the one after it (SETS in `cli/tests/envs.py`).
+After a camera case runs over the cable, it compares the settings table from before the run with the one after it (`CameraCase.finish` in `cli/tests/featurecases.py`).
 
 | | |
 |---|---|

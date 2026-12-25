@@ -57,6 +57,8 @@ Run any tool with `emulator/emu-run IMAGE TOOL ARGS...`:
 | `lang-all.sh`, `sheets.py`, `sheet.py` | Render Picture Mode and ART lists across all 34 languages |
 | `logplay.mjs OUTDIR STEP...` | `play.mjs` variant reporting Debug Log ring headers and card files |
 | `lab-serve.mjs` | The lab as a server for a program that picks its next key from what the camera shows (`cli/tests/featurelab.py` drives it) |
+| `touch-probe.mjs` | A start with a touch on the mode screen (`cli/tests/integration/test_myset_lab.py`) |
+| `console_run.mjs`, `console-lines.txt` | Types the 1,546 console commands of the firmware (`cli/tests/integration/test_console.py`) |
 | `canexec.mjs` | Inspect why a menu row is grayed out |
 
 Step syntax (the first step runs after 1,500 ms, `BOOTMS`):

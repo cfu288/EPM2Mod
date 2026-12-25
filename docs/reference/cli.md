@@ -1757,6 +1757,37 @@ epm2mod release check --final --from v2026.11.29-rc.1
 epm2mod release check --build NAME
 ```
 
+### epm2mod release status
+
+List the regression cases of each feature, and whether their results count for a build.
+
+```
+epm2mod release status [-h] [--json] [NAME]
+```
+
+- Output: the coverage table: each feature with its cases, what each last measured, what has no case, and the camera time that is left.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `NAME` | the build (default: the pinned build) |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `build`: the build
+- `cases`: each case: id, level, sentence, state (passed, due, failed, flaky or long), why
+- `uncovered`: each feature or changed spec that has no case
+
+- Exit 1: a case does not count, or something has no case.
+
+Examples:
+
+```sh
+epm2mod release status
+epm2mod release status NAME
+```
+
 ### epm2mod release package
 
 Write the release zip.

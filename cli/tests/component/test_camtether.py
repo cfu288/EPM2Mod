@@ -18,6 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import pytest
+
 from fakecam import FakeCamera, FakeLink  # noqa: E402
 
 from epm2mod import camlink, camrecipes, camtether, cli  # noqa: E402
@@ -159,6 +161,7 @@ class NameClash(Base):
         self.assertEqual(target.read_bytes(), b"old")
 
 
+    @pytest.mark.case("tethering", "Tethering never writes over a file in my folder.")
     def test_another_file_of_that_name_is_kept(self) -> None:  # R3
         (self.dir / "P1010101.JPG").write_bytes(b"someone else's")
         tether(self.camera, self.dir, self.clock, shoot=1)
@@ -167,6 +170,7 @@ class NameClash(Base):
 
 
 class ShortRead(Base):
+    @pytest.mark.case("tethering", "A photo that did not arrive whole does not land in my folder.")
     def test_a_short_file_is_refused(self) -> None:  # R4
         self.camera.card["P1010101.ORF"] = b"r" * 5000  # over one 1024-byte piece of the fake
         self.camera.short_reads.add("P1010101.ORF")
@@ -198,6 +202,7 @@ class Baseline(Base):
 
 
 class Reconnect(Base):
+    @pytest.mark.case("tethering", "A photo that I take with the cable out lands once when I plug it in again.")
     def test_a_photo_shot_with_the_cable_out_lands_once(self) -> None:  # R8, R9
         def pull_and_shoot() -> None:
             self.camera.unplug()
@@ -219,6 +224,7 @@ class Reconnect(Base):
         self.assertTrue(all(ok for _, ok, _ in camtether.verdict(report, count=3)))
 
 
+    @pytest.mark.case("tethering", "Another camera is not taken for the one that I unplugged.")
     def test_another_camera_is_not_taken_for_the_one_that_left(self) -> None:
         """Another camera is plugged in while the run waits: none of its photos land and none of the first camera's
         settings are written to it; the first camera, back later, goes on and gets its settings back."""
@@ -263,6 +269,7 @@ class Bounded(Base):
             tether(self.camera, self.dir, self.clock, count=1)
         self.assertEqual(self.written(), [])
 
+    @pytest.mark.case("tethering", "When the camera does not come back, tethering ends and says so.")
     def test_a_camera_that_never_comes_back(self) -> None:
         def pull() -> None:
             self.camera.unplug()
@@ -332,6 +339,7 @@ class Killed(Base):
         self.journal.write_text(text)
         self.assertEqual(self.camera.settings[10], [1, 1])
 
+    @pytest.mark.case("tethering", "When tethering dies, its next start puts my settings back.")
     def test_the_next_command_restores_with_no_settings_of_its_own(self) -> None:
         self.camera.card["P1010200.JPG"] = b"shot after the kill"
         with (

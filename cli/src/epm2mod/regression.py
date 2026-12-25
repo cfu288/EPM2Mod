@@ -1,0 +1,527 @@
+"""The regression test cases of each feature: which there are, what each last measured, and whether that still counts.
+
+A case is one behavior of one feature, a test function (``cases`` reads the files), at the cheapest level that shows it:
+
+- computer: a test of ``cli/tests/{unit,component,integration}`` with the mark ``case(FEATURE, SENTENCE)``. CI runs all of
+  them on each commit, so it always counts.
+- emulator: a function of ``cli/tests/regression`` that runs on the firmware in the emulator from several start settings.
+- camera: one that measures what neither can. Each time it runs, it adds a sealed attempt to its own file in
+  ``docs/camera-runs/cases/``. A failed attempt stays there.
+
+``state`` decides whether a camera case counts for a build:
+
+- Its last attempt passed, on an image of the build. An attempt on another build counts when every spec that differs
+  between the two belongs to a feature that the case does not use (features.json); a spec that belongs to no single
+  feature counts as used by all.
+- The code it ran is unchanged (``codedeps.reach``).
+- No failure in its history is unexplained. A pass after a failure counts only when the file's ``fixes`` give the cause,
+  and either the code or the firmware that the case uses changed after the failure, or the later attempt checks the
+  named precondition that was wrong. Else the case is flaky, and it does not count.
+
+The module needs only the standard library, so CI can import it without the package's dependencies.
+"""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from . import codedeps
+from .runchecks import digest, seal
+
+Record = dict[str, Any]
+SCHEMA = "epm2-case/1"
+CASES = Path("cli/tests/regression")
+FEATURES = Path("cli/tests/settings/features.json")
+#: The decorators of featurecases.py that make a case, and the case's level.
+LEVELS = {"emulator": "emulator", "probe": "emulator", "camera": "camera"}
+#: The camera tests that are no regression case: the soak, and the update that needs a person.
+ON_REQUEST = Path("cli/tests/on_request")
+#: The folders whose tests can have the mark ``case``.
+COMPUTER = [Path("cli/tests") / level for level in ("unit", "component", "integration")]
+#: How long the camera cases of a release may take together (s), and the emulator cases on the desktop (min).
+CAMERA_LIMIT, EMULATOR_LIMIT = 15 * 60, 10
+#: The feature that every camera case uses: it reads the log.
+LOG = "Debug Log"
+#: The state of a case that lets a release go on.
+GOOD = "passed"
+
+
+@dataclass(frozen=True)
+class Case:
+    """One test case.
+
+    Attributes:
+        feature: the feature, a key of features.json.
+        name: the test function without ``test_``.
+        sentence: what the photographer does and gets, in one sentence.
+        level: ``computer``, ``emulator`` or ``camera``.
+        seconds: what a camera case may take; 0 when it shares the work of another one (``shares``).
+        shares: the name of what it shares with other camera cases, or "".
+        uses: the other features it needs.
+        file: the file of the test.
+    """
+
+    feature: str
+    name: str
+    sentence: str
+    level: str
+    seconds: int
+    shares: str
+    uses: tuple[str, ...]
+    file: Path
+
+    @property
+    def id(self) -> str:
+        """``FEATURE.NAME``."""
+        return f"{self.feature}.{self.name}"
+
+
+def _functions(tree: ast.Module) -> list[ast.FunctionDef]:
+    """The test functions of a module and of its classes."""
+    out = []
+    for node in tree.body:
+        body = node.body if isinstance(node, ast.ClassDef) else [node]
+        out += [n for n in body if isinstance(n, ast.FunctionDef)]
+    return [n for n in out if n.name.startswith("test_")]
+
+
+def cases(root: Path, folder: Path = CASES) -> list[Case]:
+    """The cases of the checkout, read from the decorators ``LEVELS`` of the files of a folder and, for the regression
+    cases, from the marks ``case`` of the computer's tests."""
+    found = []
+    for file in sorted((root / folder).glob("test_*.py")):
+        tree = ast.parse(file.read_text(encoding="utf-8"))
+        names = {
+            t.id: n.value
+            for n in tree.body
+            if isinstance(n, ast.Assign)
+            for t in n.targets
+            if isinstance(t, ast.Name)
+        }
+
+        def value(node: ast.expr, names: dict[str, ast.expr] = names) -> Any:
+            """A literal, or the literal that a name of the module stands for."""
+            return ast.literal_eval(
+                names[node.id] if isinstance(node, ast.Name) else node
+            )
+
+        for node in _functions(tree):
+            for mark in node.decorator_list:
+                if not isinstance(mark, ast.Call) or not isinstance(
+                    mark.func, ast.Name
+                ):
+                    continue
+                if mark.func.id in LEVELS:
+                    more = {
+                        k.arg: value(k.value)
+                        for k in mark.keywords
+                        if k.arg in ("seconds", "uses", "shares")
+                    }
+                    found.append(
+                        Case(
+                            value(mark.args[0]),
+                            node.name.removeprefix("test_"),
+                            " ".join(
+                                (ast.get_docstring(node) or "").split("\n\n")[0].split()
+                            ),
+                            LEVELS[mark.func.id],
+                            more.get("seconds", 0),
+                            more.get("shares", ""),
+                            tuple(more.get("uses", ())),
+                            file,
+                        )
+                    )
+    return found + (_computer_cases(root) if folder == CASES else [])
+
+
+def _computer_cases(root: Path) -> list[Case]:
+    """The tests with ``@pytest.mark.case(FEATURE, SENTENCE)``."""
+    found = []
+    for file in sorted(f for d in COMPUTER for f in (root / d).glob("test_*.py")):
+        text = file.read_text(encoding="utf-8")
+        if "mark.case(" not in text:
+            continue
+        for node in _functions(ast.parse(text)):
+            for mark in node.decorator_list:
+                if (
+                    isinstance(mark, ast.Call)
+                    and isinstance(mark.func, ast.Attribute)
+                    and mark.func.attr == "case"
+                ):
+                    feature, sentence = (ast.literal_eval(a) for a in mark.args)
+                    name = node.name.removeprefix("test_")
+                    found.append(
+                        Case(feature, name, sentence, "computer", 0, "", (), file)
+                    )
+    return found
+
+
+def reached(code: codedeps.Code, case: Case) -> dict[str, str]:
+    """Each definition and data file that a camera case can use: {``FILE:NAME`` or file: hash}."""
+    tests = code.root / "cli" / "tests"
+    return codedeps.reach(
+        code,
+        [
+            (case.file, f"test_{case.name}"),
+            (tests / "envs.py", "CameraEnv"),
+            *(
+                (tests / "featurecases.py", name)
+                for name in ("CameraCase", "Body", "run_camera")
+            ),
+            (tests / "cameralab.py", "CameraLab"),
+        ],
+    )
+
+
+def depends(code: codedeps.Code, case: Case) -> dict[str, str]:
+    """The code that a camera case runs, as its record keeps it: {file: one hash of what the case uses of it}."""
+    files: dict[str, list[str]] = {}
+    for name, value in reached(code, case).items():
+        files.setdefault(name.split(":")[0], []).append(f"{name} {value}")
+    return {
+        file: hashlib.sha256("\n".join(used).encode()).hexdigest()[:12]
+        for file, used in sorted(files.items())
+    }
+
+
+def _features(root: Path) -> Record:
+    """The features and their specs."""
+    doc: Record = json.loads((root / FEATURES).read_text(encoding="utf-8"))
+    return doc
+
+
+def specs(root: Path, build: str) -> dict[str, str]:
+    """{spec: hash of its patches} of a build's Disable IBIS image, with the parts of the description that make bytes."""
+    description = json.loads(
+        (root / "data" / "builds" / f"{build}.json").read_text(encoding="utf-8")
+    )
+    out = {"stock": str(description["stock"])}
+    if description.get("first_code"):
+        out["first_code"] = "true"
+    for path in [
+        *description["specs"],
+        *description.get("no_stabilizer", {}).get("specs", []),
+    ]:
+        spec = json.loads((root / path).read_text(encoding="utf-8"))
+        # what makes bytes of the image: a key with "_" is a note
+        ops = [
+            {k: v for k, v in op.items() if not k.startswith("_")} for op in spec["ops"]
+        ]
+        out[Path(path).stem] = hashlib.sha256(
+            json.dumps(ops, sort_keys=True).encode()
+        ).hexdigest()[:12]
+    return out
+
+
+def owners(root: Path) -> dict[str, str]:
+    """{spec: the one feature it belongs to} from features.json; a spec that is not there is every feature's."""
+    return {
+        spec: name
+        for name, feature in _features(root)["features"].items()
+        for spec in feature.get("specs", [])
+    }
+
+
+def changed_for(case: Case, before: Record, now: Record, of: dict[str, str]) -> str:
+    """The specs that differ between two builds and that the case uses, or that no feature owns; "" when none."""
+    differ = sorted(
+        k for k in before.keys() | now.keys() if before.get(k) != now.get(k)
+    )
+    return ", ".join(
+        k
+        for k in differ
+        if of.get(k) is None or of[k] in (case.feature, *case.uses, LOG)
+    )
+
+
+def record_path(root: Path, case_id: str) -> Path:
+    """The file of a camera case's attempts."""
+    return root / "docs" / "camera-runs" / "cases" / f"{case_id.replace(' ', '-')}.json"
+
+
+def load(root: Path, case_id: str) -> Record:
+    """A camera case's file: its ``attempts``, oldest first, and ``fixes`` ({attempt's sha256: cause and fix})."""
+    path = record_path(root, case_id)
+    if not path.is_file():
+        return {"case": case_id, "attempts": [], "fixes": {}}
+    doc: Record = json.loads(path.read_text(encoding="utf-8"))
+    return doc
+
+
+def add(root: Path, attempt: Record) -> Path:
+    """Seal an attempt and add it to its case's file; return the file."""
+    doc = load(root, attempt["case"])
+    doc["attempts"].append(seal({"schema": SCHEMA, **attempt}))
+    path = record_path(root, attempt["case"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(doc, indent=1, default=str) + "\n", encoding="utf-8")
+    return path
+
+
+def passed(attempt: Record) -> bool:
+    """The verdict of an attempt from its measures: each as expected, at least one, and no failure's reason."""
+    measures = attempt["measures"]
+    return bool(measures) and not (
+        attempt["reason"] or any(m["measured"] != m["expected"] for m in measures)
+    )
+
+
+def explained(failure: Record, later: Record, fix: Record | None) -> bool:
+    """A failure has its cause written down, and the ``later`` attempt ran with what fixed it."""
+    if not fix or not fix.get("cause"):
+        return False
+    if fix.get("precondition"):
+        return (
+            fix["precondition"] in later["preconditions"]
+            and fix["precondition"] not in failure["preconditions"]
+        )
+    return bool(fix.get("commit")) and (
+        failure["code"] != later["code"] or failure["specs"] != later["specs"]
+    )
+
+
+def record_problems(doc: Record) -> list[str]:
+    """What is wrong with a case's file: an edited attempt, or a ``fixes`` entry for none of its failures."""
+    out = [
+        f"attempt {n + 1}: the seal does not match, it was edited after the run"
+        for n, a in enumerate(doc["attempts"])
+        if a.get("schema") != SCHEMA or a.get("sha256") != digest(a)
+    ]
+    failures = {a.get("sha256") for a in doc["attempts"] if not passed(a)}
+    out += [
+        f"fixes: {sha[:12]} is no failed attempt"
+        for sha in doc["fixes"]
+        if sha not in failures
+    ]
+    return out
+
+
+def state(
+    case: Case,
+    doc: Record,
+    image: dict[str, str],
+    code: dict[str, str],
+    of: dict[str, str],
+) -> tuple[str, str]:
+    """(state, why) of a camera case for a build: passed, due, failed or flaky.
+
+    Args:
+        case: the case.
+        doc: its file (``load``).
+        image: the build's ``specs``.
+        code: the case's ``depends`` now.
+        of: ``owners``.
+    """
+    if bad := record_problems(doc):
+        return "failed", "; ".join(bad)
+    attempts = doc["attempts"]
+    if not attempts:
+        return "due", "it never ran"
+    last = attempts[-1]
+    if not passed(last):
+        wrong = [
+            f"{m['field']}: {m['measured']!r}, expected {m['expected']!r}"
+            for m in last["measures"]
+            if m["measured"] != m["expected"]
+        ]
+        why = "; ".join(wrong) or last["reason"] or "it measured nothing"
+        return "failed", f"{last['day']} on {last['build']}: {why}"
+    unexplained = [
+        a
+        for n, a in enumerate(attempts)
+        if not passed(a)
+        and not explained(
+            a,
+            next(b for b in attempts[n + 1 :] if passed(b)),
+            doc["fixes"].get(a["sha256"]),
+        )
+    ]
+    if unexplained:
+        days = ", ".join(f"{a['day']} ({a['build']})" for a in unexplained)
+        return "flaky", f"it failed on {days} and passed later, with no cause and fix"
+    if specs_changed := changed_for(case, last["specs"], image, of):
+        return "due", f"firmware changed since {last['build']}: {specs_changed}"
+    if last["code"] != code:
+        names = sorted(
+            k
+            for k in last["code"].keys() | code.keys()
+            if last["code"].get(k) != code.get(k)
+        )
+        more = f" and {len(names) - 3} more" if len(names) > 3 else ""
+        return "due", f"code that it uses changed: {', '.join(names[:3])}{more}"
+    return GOOD, f"{last['day']} on {last['build']}, {last['seconds']:.0f} s"
+
+
+@dataclass(frozen=True)
+class Row:
+    """A case and its state for a build."""
+
+    case: Case
+    state: str
+    why: str
+
+
+def rows(root: Path, build: str) -> list[Row]:
+    """Each case with its state for the build: a camera case by its attempts, an emulator case by its recorded run."""
+    code, image, of = codedeps.Code(root), specs(root, build), owners(root)
+    path = root / "docs" / "release-tests" / f"{build}.json"
+    ran: Record = (
+        json.loads(path.read_text(encoding="utf-8")).get("emulator_cases", {})
+        if path.is_file()
+        else {}
+    )
+    out = []
+    for case in cases(root):
+        if case.level == "computer":
+            out.append(Row(case, GOOD, "CI runs it on each commit"))
+            continue
+        if case.level == "camera":
+            doc = load(root, case.id)
+            out.append(Row(case, *state(case, doc, image, depends(code, case), of)))
+            continue
+        done = ran.get("cases", {}).get(case.id)
+        if done is None:
+            out.append(Row(case, "due", "no recorded run on this build"))
+        elif ran["specs"] != image:
+            out.append(Row(case, "due", "the build changed since its run"))
+        elif done["code"] != emulator_code(code, case):
+            out.append(Row(case, "due", "its code changed since its run"))
+        else:
+            out.append(Row(case, GOOD, f"{done['starts']} start settings"))
+    return out
+
+
+def changed_features(root: Path, build: str, before: str) -> set[str]:
+    """The features whose specs differ between two builds: their emulator cases run from every start before a release. All
+    of them when a spec that no feature owns differs, unless features.json says that it concerns USB only.
+    """
+    of, doc = owners(root), _features(root)
+    new, old = specs(root, build), specs(root, before)
+    differ = {k for k in new.keys() | old.keys() if new.get(k) != old.get(k)}
+    shared = {k for k in differ if k not in of} - set(doc["usb only"])
+    return set(doc["features"]) if shared else {of[k] for k in differ if k in of}
+
+
+def absent_features(root: Path, build: str) -> set[str]:
+    """The features with specs of which the build has none, in any version (``usb-screen-6`` is ``usb-screen``)."""
+
+    def family(spec: str) -> str:
+        """A spec's name without its version."""
+        return re.sub(r"-\d+$", "", spec)
+
+    have = {family(s) for s in specs(root, build)}
+    return {
+        name
+        for name, feature in _features(root)["features"].items()
+        if feature["specs"] and not have & {family(s) for s in feature["specs"]}
+    }
+
+
+def record_emulator(
+    root: Path, build: str, passed_starts: dict[str, int], minutes: float
+) -> Path:
+    """Keep the emulator cases that passed from every start, as ``emulator_cases`` of docs/release-tests/BUILD.json: each
+    with its number of start settings and the code it ran, and how long the session took. Earlier ones of the same build
+    stay."""
+    path = root / "docs" / "release-tests" / f"{build}.json"
+    doc: Record = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    code, image = codedeps.Code(root), specs(root, build)
+    old = doc.get("emulator_cases", {})
+    same = old.get("specs") == image
+    done = dict(old["cases"]) if same else {}
+    by_id = {c.id: c for c in cases(root) if c.level == "emulator"}
+    for name, starts in passed_starts.items():
+        if name in by_id:
+            done[name] = {"starts": starts, "code": emulator_code(code, by_id[name])}
+    doc["emulator_cases"] = {
+        "minutes": max(minutes, old.get("minutes", 0) if same else 0),
+        "specs": image,
+        "cases": dict(sorted(done.items())),
+    }
+    path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def emulator_code(code: codedeps.Code, case: Case) -> str:
+    """One hash of the code that an emulator case runs."""
+    tests = code.root / "cli" / "tests"
+    judges = [(tests / "featurecases.py", n) for n in ("Bench", "emulator", "probe")]
+    found = codedeps.reach(code, [(case.file, f"test_{case.name}"), *judges])
+    lab = (code.root / "emulator" / "boot" / "lab-serve.mjs").read_bytes()
+    text = json.dumps(found, sort_keys=True).encode() + lab
+    return hashlib.sha256(text).hexdigest()[:12]
+
+
+def uncovered(root: Path, build: str) -> list[str]:
+    """What has no case: each feature without a case below the camera (level ``emulator``: on the firmware or on the
+    computer) or without a camera case, and each spec of the build that no feature lists. An ``accepted`` entry of the
+    feature ({level: why}) allows a missing level.
+    """
+    doc = _features(root)
+    have = {
+        (c.feature, "camera" if c.level == "camera" else "emulator")
+        for c in cases(root)
+    }
+    out = [
+        f"{name}: no {level} case"
+        for name, feature in doc["features"].items()
+        for level in ("emulator", "camera")
+        if (name, level) not in have and level not in feature.get("accepted", {})
+    ]
+    known = owners(root).keys() | doc.get("shared", {}).keys()
+    return out + [
+        f"{spec}: this spec is in no feature of {FEATURES.name}"
+        for spec in specs(root, build)
+        if spec not in known and spec not in ("stock", "first_code")
+    ]
+
+
+def problems(root: Path, build: str) -> list[str]:
+    """Why the cases do not let the build be pinned or released; empty when they do."""
+    return [
+        f"{r.case.id} ({r.case.level}): {r.state}, {r.why}"
+        for r in rows(root, build)
+        if r.state != GOOD
+    ] + uncovered(root, build)
+
+
+def table(root: Path, build: str) -> list[str]:
+    """The coverage table: a line for each feature, its cases with their state, what has no case, and the total."""
+    found = rows(root, build)
+    doc = _features(root)
+    out = []
+    for name, feature in doc["features"].items():
+        out.append(name.upper())
+        for r in found:
+            if r.case.feature == name:
+                out.append(
+                    f"  {r.state:<7} {r.case.level:<8} {r.case.name}: {r.case.sentence}"
+                )
+                if r.state != GOOD:
+                    out.append(f"  {'':<16} {r.why}")
+        out += [
+            f"  accepted: no {level} case, {why}"
+            for level, why in feature.get("accepted", {}).items()
+        ]
+    out += [f"NOT COVERED  {x}" for x in uncovered(root, build)]
+    left = [r.case for r in found if r.state != GOOD and r.case.level == "camera"]
+    good = sum(r.state == GOOD for r in found)
+    out.append(
+        f"{good} of {len(found)} cases count for {build}. The camera needs {camera_seconds(root, left) / 60:.1f} min for "
+        f"{len(left)} cases, and nobody beside it."
+    )
+    return out
+
+
+def camera_seconds(root: Path, some: list[Case]) -> int:
+    """How long camera cases take together (s): those that share something, the time of the one that does it."""
+    every = cases(root)
+    shared = {c.shares for c in some if c.shares}
+    alone = sum(c.seconds for c in some if not c.shares)
+    return alone + sum(c.seconds for c in every if c.shares in shared)

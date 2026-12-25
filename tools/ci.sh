@@ -117,7 +117,7 @@ if [ "$part" = cli ]; then
   mkdir -p build/test-reports
   tier() { quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --junitxml="../build/test-reports/$1.xml" "${@:2}"; }
   bg tier unit-component tests/unit tests/component
-  LAB=(tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_settings_fanout.py tests/integration/test_camera_restore.py tests/integration/test_emulator_scripts.py tests/integration/test_hookcheck.py)
+  LAB=(tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_camera_cases.py tests/integration/test_camera_restore.py tests/integration/test_hookcheck.py)
   bg tier integration -m "not slow" tests/integration "${LAB[@]/#/--ignore=}"
   join
   echo
@@ -169,7 +169,7 @@ tier() { quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --ju
 bg tier unit-component tests/unit tests/component
 # The release test's emulator checks of the pinned build: they make its Disable IBIS image, and a make writes the
 # card folder build/DCOLYMP, so they run after the builds.
-LAB=(tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_settings_fanout.py tests/integration/test_camera_restore.py tests/integration/test_emulator_scripts.py)
+LAB=(tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_camera_cases.py tests/integration/test_camera_restore.py)
 bg tier integration -m "not slow" tests/integration "${LAB[@]/#/--ignore=}"
 bg all_builds
 join

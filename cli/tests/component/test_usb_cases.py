@@ -1,0 +1,400 @@
+"""The camera cases that need USB (webcam, tethering, the screen, card files) on the made-up camera: each runs to its end and
+passes when the shipped code does what it should, and fails when it does not. The emulator has no USB, so this is their
+rehearsal before a camera runs them."""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+import envs
+import featurecases
+import webcamlab
+from cameralab import CameraLab
+from fakecam import FakeCamera
+from featurecases import Body, CameraCase, run_camera
+
+from epm2mod import (
+    cammovie, camprim, camrecipes, camrun, camtether, camwebcam, codedeps, macptp, regression,
+)  # fmt: skip
+
+sys.path.insert(0, str(envs.ROOT / "cli" / "tests" / "regression"))
+import test_card_over_usb as card  # noqa: E402
+import test_screen_over_usb as screen  # noqa: E402
+import test_tethering as tethering  # noqa: E402
+import test_webcam as webcam  # noqa: E402
+
+pytestmark = pytest.mark.filterwarnings("ignore")
+
+
+def good_report() -> dict[str, Any]:
+    """The report of a session as the camera gave it in run 064: 29.97 frames a second, no gap, ended as asked."""
+    frames = [(n, n * 1001 / 30000 - 0.02, n * 1001 / 30000) for n in range(900)]
+    return {
+        "product": 0x012F, "width": 1920, "height": 1080, "frames": frames, "missed": 0, "restarts": [], "skipped": 9,
+        "free_before": 5, "free_after": 5, "switch_after": 0, "clients": {"viewer": 900}, "cuts": {}, "ended": "stopped",
+        "lines": [(0.0, "start: x"), (30.0, "end: y")], "photos": [],
+    }  # fmt: skip
+
+
+class World:
+    """The made-up camera, and what the shipped commands do to it."""
+
+    def __init__(self, tmp_path: Path, patch: pytest.MonkeyPatch) -> None:
+        self.camera = camera = FakeCamera({"P1010001.JPG": b"old"})
+        camera.usb, camera.gui = "mtp", 0x5100
+        camera.settings |= {i: [0, 0] for i in featurecases.START}
+        camera.settings |= {i: [0, 0] for i in (25, 43, 45, 48, 82, 161, 405, *featurecases.MODE)}
+        camera.settings[82] = [4, 4]
+        self.kept: dict[str, Any] = {}
+        self.report = good_report()
+        self.commands: list[list[str]] = []
+        self.journal = tmp_path / "camera-restore.json"
+        patch.setattr(envs, "REPORTS", tmp_path)
+        for module in (featurecases, webcam):
+            patch.setattr(module, "REPORTS", tmp_path)
+        patch.setattr(macptp, "JOURNAL", self.journal)
+        patch.setattr(macptp, "open_mtp", lambda allow: camera.open("mtp"))
+        patch.setattr(envs.CameraEnv, "opener", lambda _, mode: camera.open(mode))
+        patch.setattr(webcamlab, "empty_movies", lambda link: [])
+        patch.setattr(CameraLab, "mode", lambda *_: None)  # the made-up camera has no mode screen
+        patch.setattr(webcam.subprocess, "run", self.run)
+        self.env = envs.CameraEnv("webcam-17", link=camera.link())
+        self.env.words = SimpleNamespace(build_id=bytes(8))
+
+    def run(self, args: list[str], **_: Any) -> Any:
+        """``epm2mod camera webcam``: write the report."""
+        self.commands.append(args)
+        if "--report" in args:
+            Path(args[args.index("--report") + 1]).write_text(json.dumps(self.report))
+        return subprocess.CompletedProcess(args, 0, "", "start\nend")
+
+    def case(self, test: Any) -> tuple[str, str, CameraCase]:
+        """Run a camera case; its outcome, the reason with the measures that differ, and the run."""
+        c = CameraCase(Body(self.env, self.kept), CameraLab(self.env.link, lambda s: time.sleep(min(s, 0.01))), test.shutter)
+        outcome, reason = run_camera(test.check, c, test.shares)
+        wrong = {m["field"]: m["measured"] for m in c.measures if m["measured"] != m["expected"]}
+        return outcome, f"{reason} {wrong}", c
+
+
+@pytest.fixture
+def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+    return World(tmp_path, monkeypatch)
+
+
+STREAM = [webcam.test_full_hd, webcam.test_no_gap, webcam.test_no_delay, webcam.test_nothing_on_the_card, webcam.test_ends_when_asked]
+
+
+def verdicts(world: World, tests: list[Any]) -> dict[str, str]:
+    """The outcome of each camera case of a session, by name."""
+    found = {t.__name__: world.case(t)[:2] for t in tests}
+    print(found)
+    return {name: outcome for name, (outcome, _) in found.items()}
+
+
+def test_the_stream(world: World) -> None:
+    assert set(verdicts(world, STREAM).values()) == {"passed"}
+    assert len(world.commands) == 1  # one session for all of them
+
+
+@pytest.mark.parametrize(
+    ("fault", "named"),
+    [
+        ({"missed": 90}, "test_full_hd"),
+        ({"product": 0x012E}, "test_full_hd"),
+        ({"restarts": [[1.0, 3.0]]}, "test_no_gap"),
+        ({"frames": [(n, n / 30 - 0.2, n / 30) for n in range(900)]}, "test_no_delay"),
+        ({"free_after": 4}, "test_nothing_on_the_card"),
+        ({"ended": "too hot"}, "test_ends_when_asked"),
+    ],
+)
+def test_a_fault_of_the_stream_fails_its_own_case(world: World, fault: dict[str, Any], named: str) -> None:
+    world.report |= fault
+    found = verdicts(world, STREAM)
+    assert [name for name, outcome in found.items() if outcome != "passed"] == [named]
+
+
+def test_no_stream_at_all(world: World) -> None:
+    """The first case fails with what the command said; the others say that there is nothing to judge."""
+    world.report["frames"] = []
+    found = verdicts(world, STREAM)
+    assert found.pop("test_full_hd") == "failed" and set(found.values()) == {"not run"}
+
+
+@pytest.mark.parametrize(("test", "setting"), [(webcam.test_movie_button_on_magnify, 48), (webcam.test_motion_jpeg, 45)])
+def test_my_own_settings(world: World, test: Any, setting: int) -> None:
+    outcome, why, _ = world.case(test)
+    assert outcome == "passed", why
+    assert world.camera.settings[setting] == [0, 0]  # put back after the case
+
+
+def test_a_restart_in_the_stream(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    rebooted: list[Any] = []
+
+    def session(open_recorder: Any, *_: Any, session: Any, **__: Any) -> None:
+        """A session that connects again after the restart."""
+        report, stop = _[2], _[3]
+        session.recorder = open_recorder()
+        report.frames = [(1, 0.9, 1.0)]
+        while not rebooted and not stop.wait(0.01):
+            pass
+        session.recorder = open_recorder()
+        report.reconnects.append([2.0, 12.0])
+        report.frames.append((2, 12.9, 13.0))
+        stop.wait(20)
+
+    monkeypatch.setattr(camprim, "file_reboot", rebooted.append)
+    monkeypatch.setattr(threading.Event, "wait", quick(threading.Event.wait))
+    monkeypatch.setattr(camwebcam, "run", session)
+    monkeypatch.setattr(camwebcam, "Decoder", lambda width: None)
+    monkeypatch.setattr(cammovie, "open_recorder", lambda open_link, *a, **k: open_link())
+    outcome, why, _ = world.case(webcam.test_back_after_the_camera_left)
+    assert outcome == "passed" and len(rebooted) == 1, why
+
+
+def quick(wait: Any) -> Any:
+    """``Event.wait`` that waits at most 0.05 s."""
+    return lambda self, timeout=None: wait(self, None if timeout is None else min(timeout, 0.05))
+
+
+class Tether:
+    """Tethered shooting that writes each photo of the made-up camera. ``camera`` and ``link`` are the class's, set by
+    ``tethers``."""
+
+    camera: FakeCamera
+
+    def __init__(self, open_link: Callable[[], Any], folder: Path, say: Any, stream: Any = None) -> None:
+        self.open_link, self.stream, self.status, self.error = open_link, stream, camtether.WAITING, None
+        self.report, self.ended, self.first = camtether.Report(0.0), threading.Event(), self.camera.number
+
+    def shoot(self) -> None:
+        self.stream.photo()
+        self.report.shots.append({"latency_s": 2.0})
+
+    def run(self, count: int) -> None:
+        link = self.open_link()
+        self.status = camtether.CONNECTED
+        while len(self.report.completed) < count and not self.ended.wait(0.01):
+            new = self.camera.number - self.first
+            if new > len(self.report.completed) and not camprim.media_writing(link):
+                name = f"P101{self.camera.number:04d}"
+                self.report.files += [{"name": f"{name}.{x}", "size": 1, "written": 1} for x in ("JPG", "ORF")]
+                self.report.completed.append(name)
+
+    def stop(self) -> None:
+        self.ended.set()
+
+
+@pytest.fixture
+def tethers(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(Tether, "camera", world.camera, raising=False)
+    monkeypatch.setattr(camtether, "Tether", Tether)
+
+
+def test_card_files(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(card.camcard, "can_write", lambda peek: True)
+    assert set(verdicts(world, [card.test_write, card.test_remove]).values()) == {"passed"}
+
+
+def test_a_script_on_the_card_is_not_touched(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(card.camcard, "can_write", lambda peek: True)
+    world.camera.card[card.FILE] = b"the user's"
+    outcome, why, _ = world.case(card.test_write)
+    assert outcome == "not run" and card.FILE in why
+    assert world.camera.card[card.FILE] == b"the user's"
+
+
+class Backlight:
+    """The screen of the made-up camera: a press lights it for ``LIT`` s, and each change is a Debug Log record."""
+
+    LIT = 0.3
+
+    def __init__(self, world: World, patch: pytest.MonkeyPatch) -> None:
+        self.until, self.live, self.began = 0.0, 0, time.monotonic()
+        self.pending: list[tuple[float, int, int]] = []
+        self.log: list[dict[str, Any]] = []
+        self.dead = False
+        press = camprim.ui_key
+
+        def key(link: Any, k: camprim.Key, level: Any) -> str:
+            if k == camprim.Key.SHUTTER_HALF and level == 0 and not self.dead:
+                self.light(11 if self.live == 2 else 2)
+            return press(link, k, level)
+
+        patch.setattr(camprim, "ui_key", key)
+        patch.setattr(webcamlab.camscreen, "read_light", lambda link: (int(not self.lit()), int(self.lit())))
+        idle = SimpleNamespace(poll=lambda: [], lost=0)  # the case's own reader, which has a dictionary
+        patch.setattr(camrun, "Rings", lambda link, words: idle if words else self)
+        patch.setattr(webcamlab.ScreenWatch, "EVERY", 0.02)
+        patch.setattr(webcamlab.ScreenWatch, "LOG_EVERY", 0.05)
+        patch.setattr(webcamlab, "SCREEN_START", 0.1)
+        self.seen, self.lost, self.taken = [0, 0], 0, 0
+        self.record(1)
+
+    def record(self, action: int) -> None:
+        """A usb_screen record now. Its time runs 25 times as fast, so ``LIT`` reads as 7.5 s."""
+        at = round((time.monotonic() - self.began) * 25e6)
+        what = {"action": action, "live_on": int(self.live > 0)}
+        self.log.append({"event": "usb_screen", "time_us": at, "args": {"what": what}})
+
+    def lit(self) -> bool:
+        """Whether it is lit; the first look after its time writes the record of the off."""
+        now = time.monotonic()
+        if self.until and now >= self.until:
+            self.until = 0.0
+            self.record(3 if self.live == 2 else 1)
+        return bool(self.until)
+
+    def light(self, action: int) -> None:
+        self.record(action)
+        self.until = time.monotonic() + self.LIT
+
+    def poll(self) -> list[dict[str, Any]]:
+        """The records since the last poll (camrun.Rings)."""
+        new, self.taken = self.log[self.taken :], len(self.log)
+        return new
+
+
+@pytest.fixture
+def backlight(world: World, monkeypatch: pytest.MonkeyPatch) -> Iterator[Backlight]:
+    for module in (screen, webcamlab):
+        monkeypatch.setattr(module, "event_words", lambda build: None)
+    yield Backlight(world, monkeypatch)
+    assert not [t for t in threading.enumerate() if "ScreenWatch" in repr(t)]
+
+
+NO_SESSION = [screen.test_dark_after_my_time, screen.test_a_press_lights_it, screen.test_the_backlight_follows]
+
+
+def test_the_screen_with_no_session(world: World, backlight: Backlight) -> None:
+    assert set(verdicts(world, NO_SESSION).values()) == {"passed"}
+
+
+def test_a_screen_that_a_press_does_not_light_fails(world: World, backlight: Backlight) -> None:
+    backlight.dead = True
+    found = verdicts(world, NO_SESSION)
+    assert found["test_a_press_lights_it"] == "failed"
+
+
+def test_the_screen_while_tethering(world: World, backlight: Backlight, tethers: None) -> None:
+    """Tethering's session feeds four cases; the photos leave the card."""
+
+    def run(self: Tether, count: int, real: Any = Tether.run) -> None:
+        backlight.live = 1
+        backlight.log.append({"event": "usb_live_start", "time_us": 0, "args": {"what": {"parameter": 1}}})
+        backlight.light(9)
+        real(self, count)
+        backlight.live = 0
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(Tether, "run", run)
+        tests = [
+            tethering.test_photos_land, screen.test_tethering_starts_lit, screen.test_a_press_while_tethering,
+            screen.test_the_backlight_follows_while_tethering,
+        ]  # fmt: skip
+        found = verdicts(world, tests)
+    assert set(found.values()) == {"passed"}, found
+    assert sorted(world.camera.card) == ["P1010001.JPG"]
+
+
+def test_a_photo_in_a_webcam_session(
+    world: World, backlight: Backlight, tethers: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def session(open_recorder: Any, *_: Any, session: Any, **__: Any) -> None:
+        """A session that streams until it is stopped and takes the photo it is asked for."""
+        report, stop = _[2], _[3]
+        session.recorder = SimpleNamespace(link=open_recorder())
+        backlight.live = 2
+        backlight.until = 0.0
+        backlight.record(3)
+        while not stop.wait(0.01):
+            if session.asked.is_set():
+                backlight.light(11)
+                camrecipes.take_photo(camrecipes.Cam(session.recorder.link, say=lambda _: None))
+                report.photos.append((1.0, 6.2, True))
+                session.asked.clear()
+        backlight.record(4)
+        backlight.live = 0
+
+    monkeypatch.setattr(camwebcam, "run", session)
+    monkeypatch.setattr(camwebcam, "Decoder", lambda width: None)
+    monkeypatch.setattr(cammovie, "open_recorder", lambda open_link, *a, **k: open_link())
+    first, why, _ = world.case(webcam.test_photo_lands)
+    # the made-up photo may turn the shutter counter or not; the files and the session decide
+    assert first == "passed" or set(why.split("'")[1:2]) == {"shutter count"}, why
+    _, _, back = world.case(webcam.test_picture_back_after_a_photo)
+    assert back.notes["known issue W13, the picture back within 5 s: seconds"] == [5.2]
+    tests = [
+        webcam.test_picture_back_after_a_photo, screen.test_dark_in_a_webcam_session,
+        screen.test_the_backlight_is_off_in_a_webcam_session, screen.test_no_timer_in_a_webcam_session,
+    ]  # fmt: skip
+    found = verdicts(world, tests)
+    assert set(found.values()) == {"passed"}, found
+    assert sorted(world.camera.card) == ["P1010001.JPG"]
+
+
+def test_a_low_battery_is_no_failure(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run 072: the level word said 50 while the raw reading was 113, and the camera left USB."""
+    power = camrecipes.read_power(world.env.cam)
+    monkeypatch.setattr(camrecipes, "read_power", lambda cam: dataclasses.replace(power, level=50, ch13=113))
+    outcome, why, _ = world.case(webcam.test_full_hd)
+    assert outcome == "not run" and "raw 113" in why and not world.commands
+
+
+def test_the_run_writes_a_record_that_counts(world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """From the fixture of a camera case to its state: a pass counts, a failure is kept, and what did not run leaves none."""
+    import conftest
+
+    add, case = regression.add, next(c for c in regression.cases(envs.ROOT) if c.id == "webcam.full_hd")
+    monkeypatch.setattr(regression, "add", lambda _, attempt: add(tmp_path, attempt))
+    monkeypatch.setattr(featurecases, "CameraCase", lambda body, lab, n: CameraCase(body, fast(lab), n))
+    options = SimpleNamespace(getoption=lambda name: {"--sha256": "ab" * 32}.get(name, ""), stash={})
+    run = conftest.camera_case._get_wrapped_function()(options, {"camera": world.env}, lambda *_: None)
+
+    def state() -> tuple[str, str]:
+        doc, code = regression.load(tmp_path, case.id), codedeps.Code(envs.ROOT)
+        assert regression.record_problems(doc) == []
+        image = regression.specs(envs.ROOT, "webcam-17")
+        return regression.state(case, doc, image, regression.depends(code, case), regression.owners(envs.ROOT))
+
+    check = webcam.test_full_hd.check
+    monkeypatch.setattr(camrecipes, "read_power", low := lambda cam: dataclasses.replace(power(cam), ch13=100))
+    with pytest.raises(pytest.skip.Exception, match="battery voltage"):
+        run(case.id, check, 0, case.shares)
+    options.stash.clear()  # another session
+    assert low and state()[0] == "due"
+    monkeypatch.setattr(camrecipes, "read_power", power)
+    run(case.id, check, 0, case.shares)
+    options.stash.clear()  # another session
+    assert state()[0] == "passed"
+    world.report |= {"missed": 90}
+    with pytest.raises(AssertionError, match="the stream"):
+        run(case.id, check, 0, case.shares)
+    options.stash.clear()  # another session
+    options.stash.clear()
+    assert state()[0] == "failed"
+    (attempt, bad) = regression.load(tmp_path, case.id)["attempts"]
+    assert attempt["image"] == "ab" * 32 and bad["measures"][-1]["field"] == "card" and bad["measures"][-1]["other"]
+    world.report = good_report()
+    run(case.id, check, 0, case.shares)
+    options.stash.clear()  # another session
+    assert state()[0] == "flaky"  # nothing changed between the failure and this pass
+
+
+power = camrecipes.read_power
+
+
+def fast(lab: CameraLab) -> CameraLab:
+    """The same camera with short waits."""
+    lab.wait = lambda s: time.sleep(min(s, 0.01))
+    return lab

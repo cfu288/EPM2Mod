@@ -1,0 +1,249 @@
+"""Whether a camera case's result counts (epm2mod.regression), and what code a case depends on (epm2mod.codedeps)."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from epm2mod import codedeps, regression
+from epm2mod.regression import Case
+
+CASE = Case("mysets", "fn", "Fn loads my Myset.", "camera", 30, "", ("film simulations",), Path("x.py"))
+SPECS = {"myset": "1", "snap": "1", "menu": "1"}
+OWNERS = {"myset": "mysets", "snap": "snap focus", "log": "Debug Log"}
+CODE = {"a.py:f": "1"}
+
+
+def attempt(ok: bool = True, **changes: Any) -> dict[str, Any]:
+    """One run of ``CASE``."""
+    return {
+        "case": CASE.id,
+        "day": "2026-12-25 10:00",
+        "build": "b1",
+        "specs": SPECS,
+        "code": CODE,
+        "reason": "",
+        "seconds": 20.0,
+        "preconditions": {"clock": "set"},
+        "measures": [{"field": "dial", "measured": 53 if ok else 1, "expected": 53}],
+        **changes,
+    }
+
+
+def judged(tmp_path: Path, *attempts: dict[str, Any], fixes: Any = None, specs: Any = SPECS, code: Any = CODE) -> tuple[str, str]:
+    """The case's state after these runs. ``fixes`` explains the first one."""
+    for a in attempts:
+        file = regression.add(tmp_path, a)
+    doc = json.loads(file.read_text())
+    if fixes:
+        doc["fixes"] = {doc["attempts"][0]["sha256"]: fixes}
+    return regression.state(CASE, doc, specs, code, OWNERS)
+
+
+def test_a_pass_counts(tmp_path: Path) -> None:
+    assert judged(tmp_path, attempt())[0] == "passed"
+
+
+def test_a_case_that_never_ran_is_due(tmp_path: Path) -> None:
+    assert regression.state(CASE, regression.load(tmp_path, CASE.id), SPECS, CODE, OWNERS)[0] == "due"
+
+
+@pytest.mark.parametrize(
+    ("specs", "state"),
+    [
+        ({**SPECS, "snap": "2"}, "passed"),  # another feature's
+        ({**SPECS, "myset": "2"}, "due"),
+        ({**SPECS, "menu": "2"}, "due"),  # no feature's own: in doubt, due
+        ({**SPECS, "log": "1"}, "due"),  # every camera case reads the log
+        ({"snap": "1", "menu": "1"}, "due"),
+    ],
+)
+def test_another_image(tmp_path: Path, specs: dict[str, str], state: str) -> None:
+    assert judged(tmp_path, attempt(), specs=specs)[0] == state
+
+
+def test_changed_code_makes_it_due_and_is_named(tmp_path: Path) -> None:
+    state, why = judged(tmp_path, attempt(), code={"a.py:f": "2"})
+    assert state == "due" and "a.py:f" in why
+
+
+def test_a_failure_stays_and_a_lucky_pass_is_flaky(tmp_path: Path) -> None:
+    assert judged(tmp_path, attempt(ok=False))[0] == "failed"
+    assert judged(tmp_path, attempt())[0] == "flaky"
+    assert judged(tmp_path, attempt())[0] == "flaky"  # one more pass explains nothing
+
+
+def test_a_fix_needs_a_cause_and_a_change(tmp_path: Path) -> None:
+    fix = {"cause": "a fixed wait", "commit": "abc"}
+    failed = attempt(ok=False, code={"a.py:f": "0"})
+    assert judged(tmp_path / "1", failed, attempt(), fixes=fix)[0] == "passed"
+    assert judged(tmp_path / "2", attempt(ok=False), attempt(), fixes=fix)[0] == "flaky"  # nothing changed
+    assert judged(tmp_path / "3", failed, attempt(), fixes={"commit": "abc"})[0] == "flaky"  # no cause
+
+
+def test_a_precondition_that_the_case_now_checks(tmp_path: Path) -> None:
+    fix = {"cause": "a dark room", "precondition": "light"}
+    lit = attempt(preconditions={"clock": "set", "light": "LV 8"})
+    assert judged(tmp_path / "1", attempt(ok=False), lit, fixes=fix)[0] == "passed"
+    assert judged(tmp_path / "2", attempt(ok=False), attempt(), fixes=fix)[0] == "flaky"
+
+
+def test_an_edited_attempt_does_not_count(tmp_path: Path) -> None:
+    doc = json.loads(regression.add(tmp_path, attempt(ok=False)).read_text())
+    doc["attempts"][0]["measures"][0]["measured"] = 53
+    state, why = regression.state(CASE, doc, SPECS, CODE, OWNERS)
+    assert state == "failed" and "seal" in why
+
+
+def test_an_attempt_that_measured_nothing_is_no_pass(tmp_path: Path) -> None:
+    assert judged(tmp_path, attempt(measures=[]))[0] == "failed"
+
+
+FILES = {
+    "epm2mod.json": '{"cam_allow": "data/cam/allow.json"}',
+    "data/cam/allow.json": "{}",
+    "data/logdict/events.json": "{}",
+    "cli/src/epm2mod/cli.py": 'from . import cam\nHANDLERS = {"camera webcam": _webcam, "lut fit": _fit}\n'
+    "def _webcam():\n    cam.stream()\ndef _fit():\n    pass\n",
+    "cli/src/epm2mod/cam.py": "WAIT = 3\ndef stream():\n    return WAIT\ndef other():\n    pass\n"
+    "class Link:\n    def read(self):\n        return helper()\n    def close(self):\n        pass\ndef helper():\n    pass\n",
+    "cli/tests/regression/test_x.py": "from epm2mod import cam\nfrom epm2mod.cam import Link\n"
+    'def test_a():\n    """Doc."""\n    Link().read()  # note\n    open("allow.json")\n'
+    'def test_b():\n    run(["uv", "epm2mod", "camera", "webcam"])\n',
+}
+
+
+def reached(root: Path, name: str, **changed: str) -> dict[str, str]:
+    """What a test of the small checkout ``FILES`` depends on; ``changed`` replaces text in a file (by its stem)."""
+    for file, text in FILES.items():
+        path = root / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        old, _, new = changed.get(path.stem, "").partition("=>")
+        path.write_text(text.replace(old, new) if old else text)
+    return codedeps.reach(codedeps.Code(root), [(root / "cli/tests/regression/test_x.py", name)])
+
+
+def test_the_code_of_a_case(tmp_path: Path) -> None:
+    """Its calls into epm2mod, the method it uses of a class and what that calls; not the rest of the module."""
+    names = {k.rsplit("/", 1)[-1] for k in reached(tmp_path, "test_a")}
+    assert names == {"test_x.py:test_a", "cam.py:Link", "cam.py:Link.read", "cam.py:helper", "allow.json"}
+
+
+def test_a_command_line_leads_to_its_handler(tmp_path: Path) -> None:
+    names = {k.rsplit("/", 1)[-1] for k in reached(tmp_path, "test_b")}
+    assert {"cli.py:_webcam", "cam.py:stream", "cam.py:WAIT"} <= names and "cli.py:_fit" not in names
+
+
+def test_what_changes_a_hash(tmp_path: Path) -> None:
+    before = reached(tmp_path, "test_a")
+    assert reached(tmp_path, "test_a", test_x="# note=># other") == before
+    assert reached(tmp_path, "test_a", test_x="Doc.=>Other.") == before
+    assert reached(tmp_path, "test_a", cam="WAIT = 3=>WAIT = 4") == before  # test_a does not reach it
+    assert reached(tmp_path, "test_a", cam="return helper()=>return 1") != before
+    assert reached(tmp_path, "test_a", allow="{}=>[]") != before
+
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def test_every_spec_of_the_newest_build_has_a_place() -> None:
+    """A spec that features.json does not list would leave a change without a case."""
+    assert [x for x in regression.uncovered(ROOT, "webcam-17") if "this spec" in x] == []
+
+
+def test_the_cases_have_names_and_sentences() -> None:
+    found = regression.cases(ROOT)
+    features = json.loads((ROOT / regression.FEATURES).read_text())["features"]
+    assert len({c.id for c in found}) == len(found)
+    for c in found:
+        assert c.sentence.endswith(".") and c.feature in features, c.id
+
+
+def test_a_case_on_the_computer_has_one_verdict() -> None:
+    """A failed ``subTest`` is no failure of its test in the report, so a case has none."""
+    for c in regression.cases(ROOT):
+        body = re.search(rf"def test_{c.name}\(.*?(?=\n    def |\ndef |\Z)", c.file.read_text(), re.S)
+        assert body and "subTest" not in body[0], c.id
+
+
+CAMERA = [c for c in regression.cases(ROOT) if c.level == "camera"]
+
+
+def test_the_camera_cases_of_a_release_take_15_minutes_at_most() -> None:
+    assert regression.camera_seconds(ROOT, CAMERA) <= regression.CAMERA_LIMIT
+
+
+def test_each_shared_part_has_its_time_once() -> None:
+    """The first case of a shared part has its seconds, and a case that shares nothing has its own."""
+    for c in CAMERA:
+        with_it = [x for x in CAMERA if c.shares and x.shares == c.shares]
+        assert sum(x.seconds > 0 for x in with_it or [c]) == 1, c.id
+        assert c.seconds <= 90, c.id
+
+
+def test_the_time_that_the_camera_cases_took() -> None:
+    """A case that took longer than it says would break the limit unseen."""
+    for c in CAMERA:
+        for run in regression.load(ROOT, c.id)["attempts"][-1:]:
+            assert not c.seconds or run["seconds"] <= c.seconds, f"{c.id} took {run['seconds']} s"
+
+
+def test_the_emulator_cases_of_a_release_take_10_minutes_at_most() -> None:
+    """The time that --record-cases kept for each build."""
+    for file in (ROOT / "docs" / "release-tests").glob("*.json"):
+        ran = json.loads(file.read_text()).get("emulator_cases")
+        assert not ran or ran["minutes"] <= regression.EMULATOR_LIMIT, file.name
+
+
+def test_what_a_camera_case_depends_on() -> None:
+    """Its own steps, the code that takes and reads its photo and puts the camera back, and no other feature's case."""
+    case = next(c for c in regression.cases(ROOT) if c.id == "mysets.photo_in_a_myset")
+    code = codedeps.Code(ROOT)
+    found = regression.reached(code, case)
+    for name in (
+        "cli/tests/regression/test_mysets.py:test_photo_in_a_myset",
+        "cli/tests/featurecases.py:Body.collect",
+        "cli/tests/featurecases.py:exif",
+        "cli/tests/featurecases.py:CameraCase.finish",
+        "cli/tests/cameralab.py:CameraLab.select",
+        "cli/src/epm2mod/camrecipes.py:take_photo",
+        "cli/src/epm2mod/camrestore.py:restore",
+        "data/cam/allow.json",
+    ):
+        assert name in found, name
+    assert not [k for k in found if "camwebcam" in k or "test_webcam" in k or "/regression.py:rows" in k]
+    files = regression.depends(code, case)
+    assert set(files) == {k.split(":")[0] for k in found} and not [f for f in files if f.startswith("build/")]
+
+
+def test_a_difference_needs_a_changed_spec() -> None:
+    """docs/release-tests/webcam-17.json declares what card-runner-end-6 changed since v2026.12.11."""
+    import featurecases
+
+    rows = featurecases.declared("webcam-17", "myset-panel-14")
+    assert {row["spec"] for row in rows} == {"card-runner-end-6"}
+    assert featurecases.declared("webcam-17", "webcam-17") == []
+
+
+def test_what_else_changed() -> None:
+    from featurecases import Outcome, differences
+
+    def end(**settings: list[int]) -> dict[str, Any]:
+        return {"dial": 1, "gui": 0x5100, "settings": {k[1:]: v for k, v in settings.items()}}
+
+    old = {"measured": ["dial: 53"], "end": end(s2=[5, 0], s1034=[1, 1])}
+    assert differences(old, Outcome("passed", "", ["dial: 53"], end(s2=[5, 0], s1034=[2, 2]))) == []
+    assert differences(old, Outcome("passed", "", ["dial: 53"], end(s9=[1, 1]))) == [
+        "setting 2 as after the set-up, before [5, 0]",
+        "setting 9 [1, 1], before as after the set-up",
+    ]
+
+
+def test_which_features_run_from_every_start() -> None:
+    """The features whose specs changed since the last release; USB's own changes concern no other."""
+    changed = regression.changed_features(ROOT, "webcam-17", "myset-panel-14")
+    assert {"film simulations", "Run Custom Script", "webcam"} <= changed and "mysets" not in changed

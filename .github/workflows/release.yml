@@ -95,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false # A part that fails does not stop the others, so one run shows every failure.
       matrix:
-        part: [web, lab, emulator-scripts]
+        part: [web, lab, cases]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -116,7 +116,7 @@ jobs:
           case "$PART" in
             web) tools/ci.sh web ;;
             lab) uv run --locked --directory cli pytest -q -p no:cacheprovider -m "not slow" -n auto --dist loadgroup tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py ;;
-            emulator-scripts) uv run --locked --directory cli pytest -q -p no:cacheprovider -m "not slow" -n auto --dist loadgroup tests/integration/test_emulator_scripts.py ;;
+            cases) uv run --locked --directory cli pytest -q -p no:cacheprovider -m "not slow" -n auto --dist loadgroup tests/regression tests/integration/test_camera_cases.py --starts one ;;
           esac
 
   package:

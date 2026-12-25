@@ -32,11 +32,10 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import camruns, readme, testplan
+from . import readme, regression, testplan
 from .builds import pinned_description
 from .errors import BuildError, Epm2ModError
 from .fileio import read_text, write_bytes
-from .hashing import sha256_bytes
 from .paths import RepoPaths
 from .pipeline import check_free_space, check_in_emulator, no_stabilizer_image
 from .release import check_only_the_label_differs, check_version, stamp
@@ -257,28 +256,11 @@ def plan(
         problems.append("HEAD is not origin/main: push, or check out main")
     if rc is not None and commit != _git(paths, "rev-parse", f"{rc}^{{commit}}"):
         problems.append(f"HEAD is not {rc}: check it out")
-    # the plan is read from main: a final release is made from the rc's commit, and the run's result comes after it
-    plan_file = paths.relative(testplan.plan_path(paths, chosen.name))
-    try:
-        plan_text: str | None = _git(paths, "show", f"origin/main:{plan_file}")
-    except BuildError:
-        plan_text = None
-    # A release of the pinned build needs the sealed records of its camera runs. A final release promotes an rc that
-    # this gated: it needs the same record, of the build or of the rc's firmware, and no new camera run.
-    if build is None:
-        shas = [str(chosen.sha256)] + ([rc_sha256] if rc_sha256 else [])
-        if chosen.no_stabilizer is not None and chosen.no_stabilizer.sha256:
-            shas.append(chosen.no_stabilizer.sha256)
-        problems += camruns.release_problems(
-            paths.location("camera_runs"),
-            chosen.name,
-            shas,
-            testplan.covered_elsewhere(plan_text or ""),
-        )
-    # the plan of the build of the last final release was checked for that release: no change since
-    if not testplan.released_in(paths, chosen.name):
+    # every regression case counts for the build; the build of the last final release was checked for that release
+    if build is None and not testplan.released_in(paths, chosen.name):
         problems += [
-            f"test plan: {p}" for p in testplan.problems(paths, chosen, plan_text, None)
+            f"regression case: {p}"
+            for p in regression.problems(paths.root, chosen.name)
         ]
     try:
         menus: str | None = _git(
@@ -300,9 +282,6 @@ def plan(
     except BuildError as error:
         return None, problems + [str(error)]
     released, tested = chosen, None
-    firmware: set[str] = (
-        set()
-    )  # the sha256 of the released image and of its Disable IBIS variant
     if not problems:
         # the image that is released, with the label of the day or as tested: checked here, on this computer
         try:
@@ -316,17 +295,14 @@ def plan(
                     variant = released.with_no_stabilizer()
                     check_free_space(paths, variant)
                     variant_image = no_stabilizer_image(paths, released)[0]
-                    firmware.add(sha256_bytes(variant_image))
                     write_bytes(path, variant_image, BuildError)
                     check_in_emulator(paths, path, variant.boot_differs)
             if released.sha256 != chosen.sha256:
                 tested = (chosen.sha256, chosen.label)
                 # When the rc only relabels the tested build, count the camera run of the tested build (stamp checked it).
-                firmware.add(str(chosen.sha256))
                 if released.no_stabilizer is not None:
                     tested_variant = no_stabilizer_image(paths, chosen)[0]
                     check_only_the_label_differs(paths, tested_variant, variant_image)
-                    firmware.add(sha256_bytes(tested_variant))
         except Epm2ModError as error:
             problems.append(f"the build with the label {day}: {error}")
         else:
@@ -334,12 +310,6 @@ def plan(
                 problems.append(
                     f"the firmware {released.sha256} is not the firmware of {rc} ({rc_sha256})"
                 )
-            if rc is not None and plan_text is not None and released.sha256 is not None:
-                firmware.add(released.sha256)
-                problems += [
-                    f"test plan: {p}"
-                    for p in testplan.result_problems(plan_text, firmware)
-                ]
     if problems or released.sha256 is None or released.label is None:
         return None, problems
     previous: str | None = rc

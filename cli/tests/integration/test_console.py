@@ -1,4 +1,4 @@
-"""The console as on stock (criterion CON): each of the 1,546 inventory lines (tools/release-test/console-lines.txt)
+"""The console as on stock (criterion CON): each of the 1,546 inventory lines (emulator/boot/console-lines.txt)
 and the sequence ``exp still on``, a shot, ``exp still info`` answer on the build's Disable IBIS image as on stock 1.6.
 
 Each boot runs ``:`` and then one chunk: 12 inventory lines in file order, or the shot sequence. The chunks and the
@@ -20,8 +20,8 @@ from typing import Any
 
 import pytest
 
-from checks import Measure
-from envs import ROOT, SCRIPTS, Env
+from envs import Measure
+from envs import ROOT, Env
 
 sys.path.insert(0, str(ROOT / "emulator"))
 import emuenv  # type: ignore[import-not-found]  # noqa: E402
@@ -29,6 +29,7 @@ import emuenv  # type: ignore[import-not-found]  # noqa: E402
 #: The whole module on the lab's one worker: it uses the lab's shared files (conftest.ungrouped).
 pytestmark = pytest.mark.xdist_group("emulator")
 
+SCRIPTS = ROOT / "emulator" / "boot"
 RUNNER = SCRIPTS / "console_run.mjs"
 CHUNK = 12
 SHOT = [

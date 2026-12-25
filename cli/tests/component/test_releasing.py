@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
-import hashlib
 import io
 import json
 import sys
@@ -18,9 +17,9 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from support import ROOT, write_camera_run, write_manifest  # noqa: E402
+from support import ROOT, write_manifest  # noqa: E402
 
-from epm2mod import builds, cli, readme, releasing, stock, testplan  # noqa: E402
+from epm2mod import builds, cli, readme, regression, releasing, stock, testplan  # noqa: E402
 from epm2mod.errors import BuildError  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
 from epm2mod.releasing import next_version, release_notes  # noqa: E402
@@ -63,17 +62,14 @@ class FakedRepository(unittest.TestCase):
                 name, f"The {name} build", ("data/specs/a.json", label_spec), sha, date,
                 label="2026.11.20", stock=stock.EPM2_V16.file_name,
             ))  # fmt: skip
-        write_camera_run(self.paths.location("camera_runs"), "probe", "ab" * 32)
         self.answers = {
             "status": "", "fetch": "", "rev-parse": "c0ffee", "describe": "v2026.11.20-rc.5",
             "tag": "v2026.11.20-rc.5 v2026.11.20-probe.9 v2026.11.25-probe.1", "log": "feat: a probe\nchore: x",
             "show": "the test plan",
         }  # fmt: skip
-        self.coverage: list[str] = []  # what the faked test plan check finds
-        self.result: list[str] = []
+        self.cases: list[str] = []  # the regression cases that do not count
         self.menus: list[str] = []  # what the faked menu comparison check finds
         self.released: str | None = None  # the final release that pinned the build, if any
-        self.firmware: set[str] = set()  # the firmware the result check was given
         for fake in (
             mock.patch.object(releasing, "_git", lambda paths, *args: self.answers[args[0]]),
             mock.patch.object(releasing, "stamp", self.stamp),
@@ -81,24 +77,12 @@ class FakedRepository(unittest.TestCase):
             mock.patch.object(releasing, "check_in_emulator", lambda paths, image, *differs: self.checked.append(image.name)),
             mock.patch.object(readme, "is_current", return_value=True),
             mock.patch.object(readme, "feature_problems", return_value=[]),
-            mock.patch.object(testplan, "problems", self.plan_problems),
-            mock.patch.object(testplan, "result_problems", self.result_problems),
+            mock.patch.object(regression, "problems", lambda root, build: self.cases),
             mock.patch.object(testplan, "menu_problems", lambda paths, build, text: self.menus),
             mock.patch.object(testplan, "released_in", lambda paths, name: self.released),
         ):
             fake.start()
             self.addCleanup(fake.stop)
-
-    def plan_problems(
-        self, paths: RepoPaths, build: builds.BuildDescription, text: str | None, firmware: set[str] | None
-    ) -> list[str]:
-        """The faked coverage check of the test plan."""
-        return self.coverage if text == "the test plan" else ["no test plan"]
-
-    def result_problems(self, text: str, firmware: set[str]) -> list[str]:
-        """The faked result check of the test plan."""
-        self.firmware = firmware
-        return self.result
 
     def stamp(self, paths: RepoPaths, build: builds.BuildDescription, day: str) -> tuple[builds.BuildDescription, bytes]:
         """Stand in for ``release.stamp``: the build with the label ``day`` and another sha256."""
@@ -123,15 +107,13 @@ class PlanTests(FakedRepository):
         self.assertIn("- a probe\n", release.notes)
         self.assertTrue(release.notes.endswith("\n**Install**\n"))  # release/NOTES.md comes last
 
-    def test_the_pinned_build_needs_a_record_of_its_camera_run(self) -> None:
+    def test_the_pinned_build_needs_every_regression_case(self) -> None:
         self.checked = []
+        self.cases = ["mysets.fn (camera): due, it never ran"]
         self.paths.pinned.write_text('{"build": "data/builds/probe.json"}', encoding="utf-8")
-        for path in self.paths.location("camera_runs").glob("*.json"):
-            path.unlink()
         release, problems = releasing.plan(self.paths, day="2026.11.25")
         self.assertIsNone(release)
-        self.assertEqual(len(problems), 1)
-        self.assertIn("no record in camera-runs/ of a camera run of probe", problems[0])
+        self.assertEqual(problems, ["regression case: mysets.fn (camera): due, it never ran"])
         release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")  # a named build needs none
         self.assertEqual(problems, [])
 
@@ -139,7 +121,6 @@ class PlanTests(FakedRepository):
         self.checked = []
         tool = dataclasses.replace(self.paths.build("probe"), name="tool", developer_tool=True)
         builds.save_description(self.paths, tool)
-        write_camera_run(self.paths.location("camera_runs"), "tool", "ab" * 32)
         for build in (None, "tool"):  # as the pinned build, and named
             self.paths.pinned.write_text('{"build": "data/builds/tool.json"}', encoding="utf-8")
             release, problems = releasing.plan(self.paths, build=build, day="2026.11.25")
@@ -212,15 +193,10 @@ class PlanTests(FakedRepository):
             self.assertEqual(cli.main(argv), 0)
         self.assertTrue(out.getvalue().startswith(document["title"] + "\n\n"))
 
-    def test_a_release_whose_test_plan_does_not_cover_its_changes_is_refused(self) -> None:
-        self.coverage = ["the change iso-low has no row"]
-        release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
-        self.assertIsNone(release)
-        self.assertEqual(problems, ["test plan: the change iso-low has no row"])
-
-    def test_an_rc_of_the_build_of_the_last_final_release_skips_the_coverage_check(self) -> None:
-        self.coverage, self.released, self.checked = ["the row a is not a change since v2026.11.20"], "v2026.11.20", []
-        release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
+    def test_the_build_of_the_last_final_release_was_checked_for_it(self) -> None:
+        self.cases, self.released, self.checked = ["mysets.fn (camera): due"], "v2026.11.20", []
+        self.paths.pinned.write_text('{"build": "data/builds/probe.json"}', encoding="utf-8")
+        release, problems = releasing.plan(self.paths, day="2026.11.25")
         self.assertEqual(problems, [])
 
     def test_a_release_whose_menu_comparison_since_the_last_release_has_not_passed_is_refused(self) -> None:
@@ -228,11 +204,6 @@ class PlanTests(FakedRepository):
         release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
         self.assertIsNone(release)
         self.assertEqual(problems, ["menus: the menu comparison has not passed"])
-
-    def test_a_test_release_needs_no_result_of_the_camera_run(self) -> None:
-        self.result, self.checked = ["the plan has no result"], []
-        release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
-        self.assertEqual(problems, [])
 
     def test_an_untested_build_is_not_released(self) -> None:
         self.assertEqual(
@@ -284,26 +255,11 @@ class PromoteTests(FakedRepository):
         self.assertNotIn("Changes", release.notes)
         self.assertTrue(release.notes.endswith("\n**Install**\n"))
 
-    def test_a_final_release_needs_the_sealed_record_of_its_rc_build(self) -> None:
-        runs = self.paths.location("camera_runs")
-        for path in runs.glob("*.json"):
-            path.unlink()
+    def test_a_final_release_needs_every_regression_case(self) -> None:
+        self.cases = ["mysets.fn (camera): flaky"]
         release, problems = self.promote()
         self.assertIsNone(release)
-        self.assertEqual(len(problems), 1)
-        self.assertIn("no record in camera-runs/ of a camera run of probe", problems[0])
-        write_camera_run(runs, "probe", "ef" * 32)  # another firmware: does not count
-        self.assertIsNone(self.promote()[0])
-        write_camera_run(runs, "probe", RC_SHA, name="rc")  # the rc's own firmware counts, as the build's does
-        release, problems = self.promote()
-        self.assertEqual(problems, [])
-
-    def test_a_final_release_needs_a_passed_camera_run_on_the_rc_firmware(self) -> None:
-        self.result = ["the criterion ISO: FAIL"]
-        release, problems = self.promote()
-        self.assertIsNone(release)
-        self.assertEqual(problems, ["test plan: the criterion ISO: FAIL"])
-        self.assertIn(RC_SHA, self.firmware)
+        self.assertEqual(problems, ["regression case: mysets.fn (camera): flaky"])
 
     def with_variant(self, label_differs: bool) -> None:
         """Make the pinned build one with a Disable IBIS variant, whose tested and relabelled images are faked."""
@@ -326,8 +282,6 @@ class PromoteTests(FakedRepository):
         self.with_variant(label_differs=True)
         release, problems = self.promote()
         self.assertEqual(problems, [])
-        tested_variant = hashlib.sha256(b"tested variant").hexdigest()
-        self.assertTrue({"ab" * 32, tested_variant, RC_SHA} <= self.firmware, self.firmware)
 
     def test_a_tested_variant_that_differs_outside_the_date_is_refused(self) -> None:
         self.with_variant(label_differs=False)

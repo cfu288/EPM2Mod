@@ -1,0 +1,137 @@
+"""Time Lapse Settings (docs/guide/interval-shooting.md)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from fanout import Profile
+from feature_checks import (
+    INTERVAL_WAIT,
+    TIME_LAPSE,
+    alive,
+    in_pasm,
+    left,
+    ready,
+    show_custom_menu,
+)
+from featurecases import CameraCase, camera, emulator
+from featurelab import GRAY, Lab
+
+
+def can_wait(p: Profile) -> bool:
+    """The start settings from which interval shooting can start: P, A, S or M, with the clock set."""
+    return in_pasm(p) and p.clock
+
+
+def off(lab: Lab, p: Profile) -> None:
+    """Time Lapse Settings Off."""
+    ready(lab, p)
+    lab.ask("put", values={482: 0})
+
+
+def on(lab: Lab, p: Profile) -> None:
+    """Time Lapse Settings On: the camera waits for the shutter button."""
+    off(lab, p)
+    lab.menu(*TIME_LAPSE, choose="On")
+    assert lab.ask("gui") >> 8 == INTERVAL_WAIT, "the camera does not wait"
+
+
+def gray(lab: Lab) -> bool:
+    """Whether the row Time Lapse Settings is gray or absent."""
+    lab.open_menu("Shooting Menu 2")
+    rows = [s for i, s, _ in lab.rows() if lab.texts[i] == "Time Lapse Settings"]
+    lab.live_view()
+    lab.saw("the row's state", rows)
+    return not [s for s in rows if s != GRAY]
+
+
+@emulator("interval shooting", given=off, when=can_wait)
+def test_on_waits_for_the_shutter_button(lab: Lab, p: Profile) -> None:
+    """With Time Lapse Settings On, the camera waits for the shutter button."""
+    lab.menu(*TIME_LAPSE, choose="On")
+    lab.saw("GUI state", hex(lab.ask("gui")))
+    assert lab.ask("gui") == 0x5B00, f"GUI state 0x{lab.ask('gui'):04X}"
+
+
+@emulator("interval shooting", given=off, when=can_wait)
+def test_off_brings_my_settings_back(lab: Lab, p: Profile) -> None:
+    """Time Lapse Settings Off brings back what On had changed, such as the drive mode."""
+    dial, before = lab.dial(), lab.table()
+    lab.menu(*TIME_LAPSE, choose="On")
+    lab.menu(*TIME_LAPSE, choose="Off")
+    left(lab, dial, before)
+
+
+@emulator("interval shooting", given=on, when=can_wait)
+def test_another_mode_ends_it(lab: Lab, p: Profile) -> None:
+    """A change to iAUTO ends the wait."""
+    lab.ask("put", values={442: 0})
+    lab.mode("iAUTO")
+    lab.saw("Time Lapse Settings", lab.ask("get", id=482))
+    assert lab.ask("gui") >> 8 != INTERVAL_WAIT, "the camera still waits"
+
+
+@emulator("interval shooting", given=show_custom_menu, when=lambda p: not in_pasm(p))
+def test_not_in_other_modes(lab: Lab, p: Profile) -> None:
+    """Time Lapse Settings cannot be set in iAUTO, ART, SCN and movie mode."""
+    assert gray(lab), "the row can be set"
+
+
+@emulator(
+    "interval shooting",
+    given=show_custom_menu,
+    when=lambda p: in_pasm(p) and not p.clock,
+)
+def test_not_without_the_clock(lab: Lab, p: Profile) -> None:
+    """Time Lapse Settings cannot be set while the camera's clock is not set."""
+    assert gray(lab), "the row can be set"
+
+
+@emulator("interval shooting", only_known=True)
+def test_lost_clock(lab: Lab, p: Profile) -> None:
+    """With Time Lapse Settings On and the clock lost, the camera starts in my shooting mode."""
+    lab.live_view()
+    in_use, mode = lab.ask("get", id=24), lab.ask("get", id=43)
+    lab.saw("shooting mode, in use", (mode, in_use))
+    assert in_use == mode, f"the dial is P, the shooting mode in use {in_use}"
+    lab.mode("A")
+    alive(lab)
+
+
+FRAMES = 3
+
+
+def sequence(c: CameraCase) -> list[dict[str, Any]]:
+    """Set 3 frames at 1 s and press the shutter button once; the photos. The cases of the sequence share it."""
+    c.start({483: FRAMES, 484: 0, 485: 1, 486: 0})
+    c.wrote |= {482, 487, 489}
+    c.lab.menu(*TIME_LAPSE, choose="On")
+    c.require(
+        "the wait for the shutter button",
+        c.lab.ask("gui") == 0x5B00,
+        hex(c.lab.ask("gui")),
+    )
+    made = c.take(FRAMES)
+    # by its row: only then does the camera take back what it changed for the sequence, such as Rec View
+    c.lab.menu(*TIME_LAPSE, choose="Off")
+    return made
+
+
+@camera("interval shooting", seconds=40, shutter=FRAMES, shares="sequence")
+def test_takes_my_number_of_frames(c: CameraCase) -> None:
+    """I set 3 frames, press the shutter button once, and get 3 photos."""
+    made = c.once("sequence", sequence)
+    c.measure("photos", len(made), FRAMES)
+
+
+@camera("interval shooting", seconds=0, shutter=FRAMES, shares="sequence")
+def test_keeps_my_interval(c: CameraCase) -> None:
+    """The photos of a sequence are at least my interval of 1 s apart."""
+    made = c.once("sequence", sequence)
+    c.require("the photos of the sequence", len(made) == FRAMES, len(made))
+    form = "%Y:%m:%d %H:%M:%S"
+    times = [datetime.strptime(p["taken"], form) for p in made if p.get("taken")]
+    gaps = [(b - a).total_seconds() for a, b in zip(times, times[1:])]
+    c.notes["seconds between the photos"] = gaps
+    c.measure("photos less than 1 s apart", [g for g in gaps if g < 1], [])

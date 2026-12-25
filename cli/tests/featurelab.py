@@ -12,7 +12,7 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from types import TracebackType
 from typing import Any
@@ -20,9 +20,9 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "emulator"))
 import emuenv  # type: ignore[import-not-found]  # noqa: E402
 
-from epm2mod import camlink, camrun, camscript, camshell, scriptlab  # noqa: E402
+from epm2mod import camlink, camshell, scriptlab  # noqa: E402
 from epm2mod.errors import UnavailableError  # noqa: E402
-from epm2mod.eventlog import load_dictionary  # noqa: E402
+from epm2mod.eventlog import Dictionary, load_dictionary  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
 from support import ROOT  # noqa: E402
 from fakecam import ALLOW, device_info  # noqa: E402
@@ -74,6 +74,8 @@ class Lab:
             env=env,
         )
         self.texts = texts or []
+        #: what a check read and judged, for its report and for the comparison with the last release
+        self.measured: list[str] = []
         self.start = {"bin": str(image), **boot}
         self.start_ms = start_ms
         self.ask("boot", **self.start)
@@ -104,12 +106,24 @@ class Lab:
             raise LabStopped(f"{op}: {answer['error']}")
         return answer["ok"]
 
+    def saw(self, what: str, value: object) -> None:
+        """Keep a value that a check judged (``measured``)."""
+        self.measured.append(f"{what}: {value}")
+
     def restart(self, state: Path, **changes: Any) -> None:
         """Switch the camera off and on; ``changes`` replace parts of the start (a card, the clock)."""
         self.ask("off", file=str(state))
         self.start |= {"state": str(state), **changes}
         self.ask("boot", **self.start)
         self.ask("run", ms=self.start_ms)
+
+    def until(self, done: Callable[[], bool], timeout: float = 3.0) -> bool:
+        """Let the camera run until ``done`` holds; False after ``timeout`` s of its time."""
+        for _ in range(round(timeout / 0.2)):
+            if done():
+                return True
+            self.ask("run", ms=200)
+        return done()
 
     def key(self, names: str, after: int = 400) -> None:
         """Press and release each key of the space-separated ``names``."""
@@ -282,29 +296,10 @@ class LabLink:
         """Nothing to give back."""
 
 
-class Halfway(Exception):
-    """A script stops here, as when the cable comes out."""
-
-
-def run_script(link: LabLink, build: str, name: str, stop: int | None = None) -> str:
-    """Run tools/release-test/NAME.src by the cable runner, to ``stop`` percent of its steps when given; '' when it ran
-    as asked, else why not. Its photo checks need a real camera, so no verdict is read here.
-    """
+def event_words(build: str) -> Dictionary:
+    """The Debug Log's dictionary of a build."""
     repo = RepoPaths(ROOT)
-    form = camscript.Format.load(json.loads(repo.location("script_tables").read_text()))
-    source = ROOT / "tools" / "release-test" / f"{name}.src"
-    test = camscript.parse(source.read_text(), form)
-    words = load_dictionary(scriptlab.build_events(repo, repo.build(build)))
-
-    def on_op(i: int) -> None:
-        if stop is not None and i >= len(test.ops) * stop // 100:
-            raise Halfway
-
-    try:
-        run, notes = camrun.run(link, test, form, words, wait=link.wait, on_op=on_op)
-    except Halfway:
-        return ""
-    return "" if run.status == 0 else str(notes.stopped)
+    return load_dictionary(scriptlab.build_events(repo, repo.build(build)))
 
 
 def row(value: int) -> list[int]:

@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from checks import Measure
+from envs import Measure
 from envs import ROOT, Env
 
 pytestmark = pytest.mark.xdist_group(

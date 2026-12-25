@@ -1,4 +1,4 @@
-"""``camrestore`` on the firmware itself: after a release script, a script that stopped halfway, a wrong menu or another
+"""``camrestore`` on the firmware itself: after use, use that stopped halfway, a wrong menu or another
 shooting mode, the camera has the second camera's settings again, also after it was switched off and on.
 
     uv run pytest tests/integration/test_camera_restore.py                               # the quick part, as in CI
@@ -7,7 +7,6 @@ shooting mode, the camera has the second camera's settings again, also after it 
 
 from __future__ import annotations
 
-import json
 import shutil
 import subprocess
 import sys
@@ -19,23 +18,18 @@ import pytest
 
 import fanout
 from envs import ROOT
-from featurelab import DIALS, Lab, LabLink, run_script
-from test_settings_fanout import Bench, bench  # noqa: F401  (the fixture that builds the image)
+from feature_checks import FN, FN_ROW, UTILITY, show_custom_menu
+from featurelab import DIALS, Lab, LabLink
+from featurecases import Bench, bench  # noqa: F401  (the fixture that builds the image)
 
 from epm2mod import camrecipes, camrestore
 from epm2mod.errors import UnavailableError
 
+sys.path.insert(0, str(ROOT / "cli" / "tests" / "regression"))
+import test_mysets  # noqa: E402
+
 STATES = camrestore.state_ids(ROOT / "data" / "cam" / "restore.tsv")
-NAMES = [
-    "release-1",
-    "release-2",
-    "release-3",
-    "regression-shipped",
-    "regression-lss",
-    "stress-1",
-    "stress-2",
-]
-#: The film simulations that the scripts expect in the look pack.
+#: The film simulations of the card's look pack.
 FILMS = ("ART6=nostalgic-neg", "ART7=classic-neg", "ART8=bleach-bypass")
 
 
@@ -98,13 +92,28 @@ class Camera:
         assert not self.differ()
         assert self.look() == self.screens
 
-    def run_script(self, build: str, name: str, stop: int | None) -> None:
-        """Run a release script by the cable runner from mode P, to ``stop`` percent of its steps or to its end."""
-        if self.lab.dial() != DIALS["P"]:
-            self.lab.mode("P")
-        for info, value in ((48, 44), (447, 1)):  # the movie button records; Debug Log
-            self.lab.ask("put", values={str(info): value})
-        assert run_script(self.link, build, name, stop) == ""
+    def use(self, halfway: bool) -> None:
+        """What test cases do to a camera, in one go: other settings, two Mysets saved over the ones there, another shooting
+        mode and its aperture, film simulations loaded, Fn on a Myset. ``halfway`` stops with the Myset on and the menu open.
+        """
+        lab = self.lab
+        lab.mode("P")
+        lab.ask("put", values={111: 101, 363: 0, 9: 1, 2: 170, 406: 1, 447: 1, 458: 3})
+        show_custom_menu(lab)
+        for n in (1, 2):
+            lab.ask("put", values={i: v for i, v in test_mysets.SAVED[n].items() if i != 43})
+            lab.menu("Shooting Menu 1", "Reset/Myset", f"Myset{n}", choose="Set")
+        lab.menu("Custom Menu", "Button/Dial", "Button Function", FN_ROW, choose="Myset1")
+        lab.menu("Custom Menu", UTILITY, "Load Looks", choose="Load")
+        lab.ask("run", ms=2500)
+        lab.mode("A")
+        lab.key("UP RIGHT RIGHT OK")
+        lab.live_view()
+        lab.key(FN, 1500)
+        if halfway:
+            lab.key("MENU RIGHT OK")
+        else:
+            lab.key(FN, 1500)
 
 
 @pytest.fixture
@@ -119,45 +128,29 @@ def camera(
         yield made
 
 
-@pytest.fixture
-def build(request: pytest.FixtureRequest) -> str:
-    """The build's name, for the scripts' log events."""
-    pinned = json.loads((ROOT / "data" / "pinned-build.json").read_text())
-    return str(request.config.getoption("--build") or Path(pinned["build"]).stem)
-
-
-#: The one script run that CI makes: it stops with a Myset on and the menu open.
-QUICK = ("release-2", 50, "second-camera")
-
-
 @pytest.mark.parametrize(
-    ("camera", "name", "stop"),
+    ("camera", "halfway"),
     [
-        pytest.param(
-            camera,
-            name,
-            stop,
-            id=f"{name}-{stop or 'whole'}-{camera}",
-            marks=[] if (name, stop, camera) == QUICK else [pytest.mark.slow],
-        )
-        for camera in ("second-camera", "test-camera")
-        for name in NAMES
-        for stop in (None, 50)
+        ("second-camera", True),
+        *(
+            pytest.param(*x, marks=pytest.mark.slow)
+            for x in (("second-camera", False), ("test-camera", True), ("test-camera", False))
+        ),
     ],
     indirect=["camera"],
 )
-def test_after_a_script(camera: Camera, build: str, name: str, stop: int | None) -> None:
-    """A release script changes settings, the shooting mode and the Mysets; the restore takes all of it back. The test
-    camera has four saved Mysets, whose settings the scripts overwrite."""
-    camera.run_script(build, name, stop)
+def test_after_use(camera: Camera, halfway: bool) -> None:
+    """The restore takes back settings, the shooting mode and the Mysets. The test camera has four saved Mysets, whose
+    settings the use overwrites."""
+    camera.use(halfway)
     camera.check()
 
 
 @pytest.mark.slow
-def test_the_ordinary_lines_and_keys(camera: Camera, build: str) -> None:
+def test_the_ordinary_lines_and_keys(camera: Camera) -> None:
     """With only the lines that ran on a camera before, every value in use goes back, and the mode by keys. The rest are
     copies for other shooting modes, each named with its line."""
-    camera.run_script(build, "stress-1", None)  # it changes the aperture of A
+    camera.use(False)  # it changes the aperture of A
     result = camrestore.restore(camera.cam, camera.saved, "mtp", STATES, ordinary=True)
     assert not result.left and camera.lab.dial() == DIALS["S"]
     now = camrestore.read(camera.link, "mtp")
