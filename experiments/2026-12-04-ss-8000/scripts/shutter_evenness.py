@@ -13,6 +13,7 @@ Writes OUT_DIR/shutter-wall.png (a grey wall as each speed renders it), OUT_DIR/
 as curves, in stops) and OUT_DIR/shutter-evenness.csv.
 """
 
+import os
 import csv
 import json
 import subprocess
@@ -31,7 +32,9 @@ SPEEDS = (2000, 4000, 8000)
 COLOURS = {2000: "#86b6ef", 4000: "#2a78d6", 8000: "#0d366b"}  # one hue, light to dark = slower to faster
 INK, MUTED, GRID, SURFACE = "#1f1f1e", "#6b6b68", "#e4e3df", "#fcfcfb"
 # The first body's four-speed run only (the earlier sets on that card have no 1/1000 s frames).
-RUNS = {"BGC508243": ("PC030032", "PC030078"), "BG5512246": ("PC040079", "PC040137")}
+# the two bodies' serial numbers, as EXIF gives them
+BODY_1, BODY_2 = os.environ["BODY_1_SERIAL"], os.environ["BODY_2_SERIAL"]
+RUNS = {BODY_1: ("PC030032", "PC030078"), BODY_2: ("PC040079", "PC040137")}
 
 
 def profiles(frames_dir):
@@ -63,7 +66,7 @@ def srgb(linear):
 
 def tiles(prof, out):
     """Draw what a plain mid-grey wall looks like at each speed on each body, with the speed it really got."""
-    bodies = (("BGC508243", "Body 1"), ("BG5512246", "Body 2"))
+    bodies = ((BODY_1, "Body 1"), (BODY_2, "Body 2"))
     fig, axes = plt.subplots(2, 4, figsize=(11, 6.3), facecolor=SURFACE)
     for r, (serial, name) in enumerate(bodies):
         ref = prof[(serial, 1000)][0]
@@ -71,7 +74,7 @@ def tiles(prof, out):
             ax = axes[r][c]
             ratio = prof[(serial, speed)][0] / ref          # light against the 1/1000 s frames, per band
             got = ratio * 1000                              # microseconds, if 1/1000 s is exact
-            if serial == "BGC508243":                       # the scene changed in body 1's top eighth
+            if serial == BODY_1:                       # the scene changed in body 1's top eighth
                 got[:2] = got[2]
             want = 1e6 / speed
             grey = srgb(0.18 * got / want)                  # 18 % grey when the exposure is right
@@ -110,8 +113,8 @@ def main():
     x = (np.arange(BANDS) + 0.5) * 100 / BANDS
     fig, axes = plt.subplots(1, 2, figsize=(11, 5.2), sharey=True, facecolor=SURFACE)
     rows_out = []
-    for ax, (serial, title) in zip(axes, (("BGC508243", "Body 1 (serial BGC5…), ISO 200"),
-                                          ("BG5512246", "Body 2 (serial BG55…), ISO 1600"))):
+    for ax, (serial, title) in zip(axes, ((BODY_1, "Body 1, ISO 200"),
+                                          (BODY_2, "Body 2, ISO 1600"))):
         ref, n_ref = prof[(serial, 1000)]
         ax.set_facecolor(SURFACE)
         ax.axhspan(-1 / 3, 1 / 3, color="#eeeeea", zorder=0)
@@ -121,7 +124,7 @@ def main():
             p, n = prof[(serial, speed)]
             err = np.log2((p / ref) / (1000 / speed))
             # body 1: the scene changed in the top eighth between the two passes, so that part is left out
-            keep = x > 12.5 if serial == "BGC508243" else np.ones(BANDS, bool)
+            keep = x > 12.5 if serial == BODY_1 else np.ones(BANDS, bool)
             ax.plot(x[keep], err[keep], color=COLOURS[speed], lw=2, solid_capstyle="round", zorder=3)
             ax.text(101.5, err[-1], f"1/{speed} s", color=INK, fontsize=10, va="center")
             for xi, e, k in zip(x, err, keep):
