@@ -99,6 +99,10 @@ def test_soak(c: CameraCase) -> None:
 | `SLOW` | It takes long in the emulator |
 | `PERSON` | It needs a person at the camera |
 
+For what each feature does in every state, and at every event such as a mode change or a pulled cable, see its [state
+chart](../../cli/tests/features/states). To name the transitions that a case checks, list their IDs from the chart, as in
+`covers=["snap_focus/fn-back"]`. A case without `covers` is allowed, and so is a transition that no case checks.
+
 To choose tests, use these options from `cli/`. They work together, and with a file name:
 
 | Command | What runs |
