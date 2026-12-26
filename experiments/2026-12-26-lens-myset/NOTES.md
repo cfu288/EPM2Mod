@@ -1,8 +1,8 @@
 # Link a Myset to a lens (GitHub issue 187)
 
 Date: 2026-12-26. Base build: `data/builds/webcam-17.json`. Status: built as
-`data/builds/myset-lens-2.json` and tested in the emulator. No camera has run it. It replaces myset-lens-1, in which a
-review found faults (section 8). Do not flash myset-lens-1.
+`data/builds/myset-lens-3.json` and tested in the emulator. No camera has run it. It replaces myset-lens-1 and myset-lens-2, in
+which two reviews found faults (section 8). Do not flash either of them.
 Each claim is marked V (verified, with the place), I (inferred) or U (unknown).
 
 ## 1. User stories
@@ -62,7 +62,8 @@ Taking a lens off changes nothing by itself (issue: only attaching selects).
 | `lens_mysets/start-other-unlinked` | Start with another lens that has no link | nothing changes | issue; owner |
 | `lens_mysets/start-no-lens-then-same` | Start with no lens, then attach the lens from power-off | nothing changes | coordinator, Q6 |
 | `lens_mysets/start-no-lens-then-other` | Start with no lens, then attach another linked lens | select | issue |
-| `lens_mysets/reattach-while-off` | The lens is taken off, the camera is switched off, and the same lens is put back before the start | nothing changes, as at `start-same-lens` | provisional: the camera may also report "no lens" while it switches off |
+| `lens_mysets/reattach-while-off` | The lens is taken off, the camera is switched off, and the same lens is put back before the start | nothing changes, as at `start-same-lens`: a lens that only goes changes nothing in the memory of the links, because a power-off can take it away too | provisional: the camera may also report "no lens" while it switches off |
+| `lens_mysets/off-in-playback` | The lens is taken off and put back, or another lens is attached, in playback, and the camera is switched off there | the wait goes on after the start, as at `off-while-waiting` | second review, C |
 | `lens_mysets/start-after-row-on` | Mysets by Lens is set to On, and the camera is switched off before live view returns | select at the start | review, finding 1 |
 | `lens_mysets/wake-same-lens` | Sleep and wake with the same lens | nothing changes | coordinator, Q7 |
 | `lens_mysets/wake-other-lens` | Lens changed during sleep | select, as at a start | coordinator, Q7 |
@@ -82,6 +83,7 @@ Taking a lens off changes nothing by itself (issue: only attaching selects).
 | `lens_mysets/row-on-attached-lens` | Mysets by Lens set to On with a linked lens attached, in P, A, S or M | select when live view returns, also when I left that lens's Myset by hand, and also after Off and On in one visit to the menu | owner, Q9 |
 | `lens_mysets/swap-on-page` | The lens changed after the page of a Myset opened, and then OK on Link Lens or Unlink Lens | no link changes, and the log has a record | review, finding 4 |
 | `lens_mysets/store-not-signed` | The memory of the links holds something else, for example on a camera that never had the feature | no lens is linked, and no Myset counts as chosen by a lens | review, finding 5 |
+| `lens_mysets/no-links-yet` | Mysets by Lens is On, and no link was ever made | the feature writes nothing to the settings memory until the first Link Lens | second review, 8 |
 | `lens_mysets/link-moves` | Link a lens that another Myset has | the link moves | issue |
 | `lens_mysets/link-replaces` | Link another lens to a linked Myset | the old link is replaced | issue |
 | `lens_mysets/unlink-while-on` | Unlink Lens while that Myset is on | the Myset stays on until I leave it | coordinator, Q10 |
@@ -99,8 +101,8 @@ Taking a lens off changes nothing by itself (issue: only attaching selects).
 **The lens data** (V, code). The lens driver keeps the id at 0x604F67B0 (6 bytes), then the name, and the focal lengths at 0x604F67DC.
 One packet handler (0x7E5213EC or 0x7E522A61, both called from 0x7E52E711) writes all three. The word 0x604F651E gets the value
 1 at one place, 0x7E51CBE7, which is the last step of the lens's start. So the data is complete when the word is 1. When the
-lens goes, the driver clears the word first and the data after it. The rule therefore reads the word, the model, and the word
-again. A lens with no contacts never gets the 1 (I).
+lens goes, the driver clears the word first and the data after it. The code therefore reads the word, the model, the focal
+lengths, and the word again, in one routine. A lens with no contacts never gets the 1 (I).
 
 **The lens event** (V, code and emulator). The driver runs 0x7E520C91 right after the word is 1 (0x7E51CBF4) and when the
 lens goes (0x7E51C779). That posts the app event 0x04060060, which becomes OLY_TROUBLE_LENS, and the mode handler runs with
@@ -119,6 +121,18 @@ reason 3.
 Because it can run between two shots, the rule waits in 0x5B01 to 0x5B04. A second hook, in the app event task at 0x7E96DD79,
 sees the lens event in every state. It keeps "the lens was off" for the cases where the handler does not run.
 
+**Sleep** (V, 17 sleeps in three of the camera's own logs, 13 of them with a wake). After one minute the GUI state goes 0x0002, 0x2000, 0x2002, and
+stays at 0x2002 while the camera sleeps. On waking it goes 0x0002, 0x1000 to 0x1003, 0x0002, 0x5000 and 0x5100, in the same
+session of the log and with no boot record. A power-off ends in 0x2001, and the next record is a boot. So a lens that goes
+in any GUI state below 0x3000 goes because of a power-off, a sleep or a wake, and the wake then works as a start.
+
+**A recording** (V, the same logs) is GUI state 0x5301. The next state, 0x5302, is its end.
+
+**The event does not say what happened** (V, code). The driver posts it with the value zero, and the hook reads the lens as it is
+when the app takes the event. If a lens goes and comes back before that, both events show the lens attached, and the same lens
+put back then selects nothing. The driver's own code is in segment 1, so the log has no record from there. The script of
+section 7 reads the attached word and the model about three times a second during each change instead.
+
 **The model** is the first four of the id's six bytes: maker, an unknown byte, model and variant. ExifTool's table of Olympus
 lenses uses only maker, model and variant to name a lens. It lists byte 5 as 0 or 2, and says that the same lenses have both
 (V, Olympus.pm, LensType). The lens tables of the firmware read only the first four (V, code: 0x7E521681, 0x7E521BDA, 0x7E5233DA,
@@ -129,8 +143,9 @@ lenses uses only maker, model and variant to name a lens. It lists byte 5 as 0 o
 - How soon after a start the lens reports its model. A late report looks like `start-no-lens-then-same`.
 - Whether the lens event comes at each removal, also in playback and while a movie records.
 - Whether taking the lens off ends a movie or wakes the camera.
-- Whether the lens goes and comes back during sleep, and whether the GUI state is 0x2xxx then. If the lens goes in that
-  state, the wake works as a start.
+- Whether the lens goes and comes back during sleep, and in which GUI state the camera reports it.
+- Whether the last shot of an interval makes the mode handler run, so that a Myset that waits switches on without another key.
+  The run of section 7 does not test this: it needs one more lens change.
 
 ## 3. Questions
 
@@ -190,7 +205,7 @@ What can change the links:
   refuse the reset (V, emulator). The console command that resets the settings calls the settings routine directly
   (0x7E6FDEE3), so it leaves the links (V, code).
 - Anything else in that memory: without the signature the feature reads the store as empty, and with the row Off it does not
-  write to it. Link Lens, or the first run with the row On, writes an empty store with the signature.
+  write to it. The first Link Lens writes an empty store with the signature. Until then a copy in RAM stands for it.
 - `epm2mod camera snapshot` does not save the links, and `camera restore` does not write them. Restoring a snapshot puts the
   row and the Mysets back and leaves the links as they are on the camera. Both commands say so when the row is On in the
   snapshot. A computer can read the store over the cable. A restore writes only by parameter tag (`prm setval`). No tag
@@ -208,16 +223,16 @@ are right.
 Pass: each case passes from every start setting, the cases of `test_mysets.py` pass on the build, and `hookcheck.py`,
 `boot-test` and `update-path-test` exit 0 on both variants.
 
-Result on 2026-12-26 (myset-lens-2, sha256 c1003c41..., Disable IBIS variant 6f285dee...): 582 of 582 runs of the lens cases
+Result on 2026-12-26 (myset-lens-3, sha256 be3ea503..., Disable IBIS variant d2db69af...): 657 of 657 runs of the lens cases
 and 847 of 847 runs of the Myset cases passed on the standard build. `hookcheck.py`, `boot-test` and `update-path-test`
-passed on both variants. On myset-lens-1, the cases for the findings 1 to 5 and 8 of section 8 failed.
+passed on both variants. The cases for the findings of section 8 failed on the build that had the fault: six on
+myset-lens-1 and six on myset-lens-2.
 
 These transitions have no emulator case:
 
 - `lens_mysets/attach-while-recording`: the lab does not record. Camera, step 6.
 - `lens_mysets/wake-same-lens` and `lens_mysets/wake-other-lens`: the lab does not sleep. A case runs the lens event with
   the GUI state of sleep. Camera, step 9.
-- `lens_mysets/reattach-while-off`: the same start as `start-same-lens` for the rule.
 - `lens_mysets/myset-cycle`: the feature is on another branch.
 
 ## 7. In-camera test plan
@@ -227,36 +242,60 @@ reads the log and the settings over the cable, and judges each step. A person on
 switches the camera off and on, when the terminal says so. That is 4 changes to the other lens and 1 time the same lens off and on.
 
 Before the run: save the settings with `epm2mod camera snapshot`, attach the first lens, set Debug Log to On and Sleep to 1min,
-have two Mysets with no data, and leave no lens linked. The script saves its own settings in the two Mysets, and at the
-end it takes them and the links away.
+have two Mysets with no data, and leave no lens linked. If a lens is linked, or a Myset counts as switched on by a lens, the script
+stops before it changes anything in the menus, and names what it found.
 
-In the table, "Myset A is on" means all of these: the log has `myset_lens` with "Myset asked for", then `myset_mode` with
-that Myset's mode dial state. The mode dial state, the exposure compensation and the ISO read over the cable are the
-Myset's, and the badge in the live view's data is the Myset's.
+**A Myset is on** when the log of the step has these records in this order:
 
-| Step | The person | The script | Pass |
-|---|---|---|---|
-| 1 | | Link Lens on Myset A | Myset A is on |
-| 2 | | leaves for P, sets Mysets by Lens to Off, then On | Myset A is on |
-| 3 | takes the lens off and attaches the same one | leaves for P before it | Myset A is on |
-| 4 | attaches the second lens in live view | | `myset_lens` with "no link"; Myset A stays on |
-| 5 | | Link Lens on Myset B | Myset B is on |
-| 6 | attaches the first lens while a movie records | leaves for P, starts and ends the movie | nothing asked for before the end; then Myset A is on |
-| 7 | | leaves for P, restarts the camera 3 times | mode P each time, and nothing asked for |
-| 8 | attaches the second lens with the camera off | | Myset B is on after the start |
-| 9 | pulls the cable out, lets the camera sleep and wakes it, lets it sleep again, attaches the first lens, wakes it, and plugs the cable in | leaves for P before it, reads the log from the card | two sleeps; nothing asked for after the first; Myset A asked for and the mode changed after the second |
+1. what the step begins with (see the table)
+2. the request of the lens rule, with the model of the expected lens and the number of its Myset
+3. a mode change to that Myset, with no other mode change before it
 
-A lens without contacts is not in the run, because it is not known that the owner has one. The report keeps every
-`lens_report` (model, last two id bytes, attached), `myset_lens`, `myset_mode` and `gui_state` record of each step with its time.
-These records answer the open points of section 2.4: step 7 shows how late a lens reports, step 6 whether the movie ended,
-and step 9 what sleep looks like.
+No other Myset may be asked for in the step. After that, the mode, the exposure compensation, the ISO and the badge read over
+the cable must be the Myset's.
 
-The emulator rehearsal is `cli/tests/integration/test_lens_swaps_lab.py`. It runs steps 1 to 5, 7 and 8 on the firmware, runs step
-6 in playback, and gives the judge of step 9 logs made by hand. No camera has run the script.
+| Step | The person | The script | The order begins with | Also needed |
+|---|---|---|---|---|
+| 1 | | Link Lens on Myset A | one `myset_link` record with this lens and Myset A | the row reads On, and A is the only link in memory |
+| 2 | | leaves for P, sets Mysets by Lens to Off, then On | the menu | after Off: the row reads Off, mode P, nothing asked for. After On: the row reads On, and the link is still there |
+| 3 | takes the lens off and attaches the same one | leaves for P before it | the report "no lens", then the report of this lens | |
+| 4 | attaches the second lens in live view | changes the exposure compensation in Myset A before it | the same two reports, then "no link" for the second lens | nothing asked for, no mode change, and the changed value still there, so that A was not loaded again |
+| 5 | | Link Lens on Myset B | one `myset_link` record with the second lens and Myset B | both links in memory |
+| 6 | attaches the first lens while a movie records | leaves for P, starts and ends the movie | the recording's first state, the two reports, and the recording's end | nothing asked for before the end, and one movie file |
+| 7 | | leaves for P, restarts the camera 3 times | a new boot record | the first lens that the rule saw is the first one, "same lens as at power-off". Mode P, nothing asked for |
+| 8 | attaches the second lens with the camera off | | a new boot record | the first lens that the rule saw is the second one, and no menu was open before |
+| 9 | pulls the cable out, lets the camera sleep and wakes it, lets it sleep again, attaches the first lens, wakes it, and plugs the cable in | leaves for P before it, reads the log from the card | a sleep (0x2002) and a wake, a run of the rule with the second lens and nothing asked for, then another sleep and wake | Myset A asked for and on before the camera is switched off |
 
-## 8. Review of myset-lens-1
+For steps 8 and 9 the order holds no report of the lens, because it is not known whether the camera sends one before the rule
+runs at a start (U). The request itself names the lens.
 
-A blind review found nine points. The first five are faults that a case shows on myset-lens-1.
+**No verdict.** When the log lost a record during a step, or a start left no boot record, the step has no verdict. The run then goes
+on, and its result is "not run", never "passed".
+
+**The end.** The script takes the two links and Mysets away with Reset. It does so also after an error or Ctrl-C. When the cable is
+lost, it asks for the camera and tries once more. Then it compares the 44 bytes of the store with those from before, and the
+terminal names what is left and the menu path that removes it. After a good run that is the last lens: it does nothing without a link, and
+only Reset, Full removes it.
+
+**Not in the run:**
+
+- A lens without contacts, because it is not known that the owner has one.
+- A lens change between two shots of an interval, and the same lens off and on in playback before a power-off. Each needs one more lens
+  change than the run has.
+
+The report keeps the log records of each step with their times, and for each lens change what the script read in the camera's memory
+meanwhile. These answer the open points of section 2.4: step 7 shows how late a lens reports, step 6 whether the lens
+change ended the movie, and step 9 what the lens does in sleep. If the memory shows "no lens" and the log has no report of
+it, the camera took the event only after the next lens was on.
+
+**Tests of the script.** `cli/tests/unit/test_lensjudge.py` gives each judge a good log and broken logs made by hand. Every broken log
+fails, and each thing that a judge asks for is missing from at least one of them. `cli/tests/integration/test_lens_swaps_lab.py` runs
+steps 1 to 5, 7 and 8 on the firmware, with step 6 in playback. It also stops the run after the first link with an error, Ctrl-C and
+a lost cable, and starts it with a link on the camera. No camera has run the script.
+
+## 8. Reviews
+
+A blind review of myset-lens-1 found nine points.
 
 | Finding | Result |
 |---|---|
@@ -265,7 +304,23 @@ A blind review found nine points. The first five are faults that a case shows on
 | 3. Lens changes during a wait can be lost | fixed: `swaps-while-waiting`, `unlinked-while-waiting`, `off-while-waiting` |
 | 4. The page can link or unlink a lens that it did not show | fixed: `swap-on-page` |
 | 5. The store has no signature | fixed: `store-not-signed` |
-| 6. The lens data may be incomplete | refuted for the order of the writes, and the rule now reads the attached word twice; times are open (section 2.4) |
+| 6. The lens data may be incomplete | refuted for the order of the writes, and the code now reads the attached word twice; times are open (section 2.4) |
 | 7. When the handler runs was not known | settled by the state tables; fixed for interval shooting: `attach-in-interval` |
 | 8. Off is not neutral | fixed: `row-off-neutral` |
 | 9. Four bytes may not name one model | refuted (section 2.4); the log keeps the other two |
+
+A second blind review, of myset-lens-2, found no fault that can stop a start or an update. Its points:
+
+| Finding | Result |
+|---|---|
+| A. A camera run that stops halfway leaves links | fixed in the script (section 7, "The end") |
+| B. The lens event does not say whether a lens went or came | open: only a camera shows whether it matters. The script records it (section 2.4) |
+| C. A lens change in playback is lost at a power-off there | fixed: `off-in-playback` |
+| D. The end of an interval may not run the mode handler | open (section 2.4) |
+| E. A signed store is trusted | kept: nothing but the feature writes there |
+| F. The focal lengths were read outside the checked look at the lens | fixed |
+| 8. On with no link writes to the settings memory | fixed: `no-links-yet` |
+| The camera script passes broken results | fixed (section 7) |
+
+One more fault came up on the way. If the camera reports in 0x0002 or 0x1000 to 0x1003 that the lens is gone, myset-lens-2 takes it
+as removed by hand. The wake then switches its Myset on again. Fixed: `wake-same-lens`.
