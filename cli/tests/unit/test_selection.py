@@ -5,12 +5,14 @@ from __future__ import annotations
 import functools
 import subprocess
 import sys
+from collections.abc import Collection
 
 import pytest
 
 from epm2mod import macptp, testcases
 from epm2mod.testcases import CAMERA, COMPUTER, EMULATOR, PERSON, RELEASE, SOAK
 
+from envs import pinned
 from support import ROOT
 
 CASES = testcases.cases(ROOT)
@@ -25,9 +27,9 @@ def taken(*options: str) -> frozenset[str]:
     return frozenset(line for line in out.stdout.splitlines() if "::" in line)
 
 
-def nodes(on: str, when: tuple[str, ...]) -> set[str]:
-    """The cases that say they can run there, each as FILE::NAME."""
-    found = [c for c in CASES if on in c.on and c.when in when]
+def nodes(on: str, when: tuple[str, ...], without: Collection[str] = ()) -> set[str]:
+    """The cases that say they can run there, each as FILE::NAME; not those of the features ``without``."""
+    found = [c for c in CASES if on in c.on and c.when in when and c.feature not in without]
     return {f"{c.file.relative_to(ROOT / 'cli').as_posix()}::test_{c.name}" for c in found}
 
 
@@ -45,7 +47,8 @@ def test_the_default_run_needs_only_this_computer() -> None:
 
 def test_an_emulator_run_takes_no_camera_test() -> None:
     found = taken("--on", EMULATOR, "--starts", "all")
-    assert nodes(EMULATOR, ("",)) <= functions(found)
+    absent = testcases.absent_features(ROOT, pinned())  # a feature that the build lacks runs from no start settings
+    assert len(functions(found)) > 50 and nodes(EMULATOR, ("",), absent) <= functions(found)
     only_camera = {n for n in nodes(CAMERA, ("", RELEASE, SOAK, PERSON))} - nodes(EMULATOR, ("",))
     assert only_camera and not functions(found) & only_camera
     assert not [t for t in found if t.endswith("[camera]")]
