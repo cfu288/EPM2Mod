@@ -1788,6 +1788,28 @@ epm2mod release status
 epm2mod release status NAME
 ```
 
+### epm2mod release report
+
+Print a test report of a build for photographers.
+
+```
+epm2mod release report [-h] [NAME]
+```
+
+- Output: a Markdown page on stdout: what was tested of each feature in the emulator and on a camera, the known bugs, and what was not tested.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `NAME` | the build (default: the pinned build) |  |
+
+Examples:
+
+```sh
+epm2mod release report
+epm2mod release report NAME
+```
+
 ### epm2mod release package
 
 Write the release zip.

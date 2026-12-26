@@ -38,6 +38,20 @@ MYSETS
 
 The last line gives the camera minutes that are left. The command exits with status 1 while a case does not count or a feature has no case. For the meaning of each state, see [Results before a release](testing.md#results-before-a-release).
 
+## release report
+
+Use `release report` to write a page about the tests of a build for photographers: what was tested in the emulator and on a camera, with result and date, the known bugs, and what was not tested. The command prints Markdown and publishes nothing.
+
+```sh
+uv run epm2mod release report webcam-17 > /tmp/report.md
+```
+
+```text
+# Test report: webcam-17
+```
+
+The page says that something passed only when `release status` counts it.
+
 ## release plan
 
 `release check` does not read a test plan any more. These two commands still work on the plans in `docs/release-tests/`.

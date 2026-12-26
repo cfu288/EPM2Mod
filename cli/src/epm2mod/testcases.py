@@ -32,6 +32,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -62,6 +63,8 @@ LOG = "Debug Log"
 GOOD, IN_CI = "passed", "in CI"
 #: What the last release did in each emulator case, and which build that was.
 BASELINE = Path("docs/release-tests/baseline.json")
+#: The document that lists what the suite cannot know, for the test report.
+LIMITS = Path("docs/dev/testing.md")
 
 
 @dataclass(frozen=True)
@@ -586,9 +589,9 @@ def record_emulator(
     both: list[str],
 ) -> Path:
     """Keep the emulator cases that passed from every start that a release needs, as ``emulator_cases`` of
-    docs/release-tests/BUILD.json: each with the names of its start settings and the code it ran, and how long the session
-    took. An earlier pass of the same build stays, unless the case failed now. The file gets the sha256 of the build's images
-    too (``images``).
+    docs/release-tests/BUILD.json: each with the names of its start settings, the day and the code it ran, and how long
+    the session took. An earlier pass of the same build stays, unless the case failed now. The file gets the sha256 of the
+    build's images too (``images``).
 
     Args:
         root: the checkout.
@@ -612,6 +615,7 @@ def record_emulator(
         elif name in by_id and starts and all(starts.values()):
             done[name] = {
                 "starts": sorted(starts),
+                "day": time.strftime("%Y-%m-%d", time.gmtime()),
                 "code": emulator_code(code, by_id[name]),
             }
     doc["emulator_cases"] = {

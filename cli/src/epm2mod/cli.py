@@ -1294,6 +1294,16 @@ COMMANDS: dict[str, Command] = {
             },
             {1: "a case does not count, or something has no case"},
         ),
+        Command(
+            "release report",
+            RELEASES,
+            "Print a test report of a build for photographers.",
+            "a Markdown page on stdout: what was tested of each feature in the emulator and on a camera, the known bugs, and "
+            "what was not tested",
+            True,
+            "",
+            ("epm2mod release report", "epm2mod release report NAME"),
+        ),
     )
 }
 
@@ -3088,6 +3098,15 @@ def _release_status(args: argparse.Namespace, ctx: Context) -> int:
     return 0 if good and not uncovered else DIFFERS
 
 
+def _release_report(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod release report``: the test report of a build."""
+    from . import testreport
+
+    checkout, build, _ = _plan_build(args, ctx)
+    print(testreport.page(checkout.root, build.name), end="")
+    return 0
+
+
 def _plan_build(
     args: argparse.Namespace, ctx: Context
 ) -> tuple[RepoPaths, BuildDescription, Path]:
@@ -3261,6 +3280,7 @@ HANDLERS: dict[str, Handler] = {
     "release record": _release_record,
     "release check": _release,
     "release status": _release_status,
+    "release report": _release_report,
     "release package": _package,
 }
 #: The first word of each command, in the order ``--help`` and the reference show them.
@@ -4061,14 +4081,15 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
                 help="the firmware file that the carried-over runs of the tested build BUILD ran; once per build",
             )
         _add_json(parser)
-    elif command == "release status":
+    elif command in ("release status", "release report"):
         parser.add_argument(
             "build",
             nargs="?",
             metavar="NAME",
             help="the build (default: the pinned build)",
         )
-        _add_json(parser)
+        if command == "release status":
+            _add_json(parser)
     elif command == "release check":
         parser.add_argument(
             "--final",
