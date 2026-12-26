@@ -30,7 +30,8 @@ flowchart TD
 |---|---|---|---|---|
 | `webcam/offered` | A released version, on a Mac | Open EPM2Mod | It offers the webcam | [Guide] |
 | `webcam/video-app-opens` | Stopped, camera in MTP | A video app opens the webcam | The picture comes by itself | [Guide] |
-| `webcam/start-from-shot-screen` | The camera shows the review of a photo, or focuses | Start | The Mac presses the key that leaves it, and the webcam starts | [Start tests] |
+| `webcam/start-from-shot-screen` | The camera shows the review of a photo | Start | The Mac presses the key that leaves it, and the webcam starts | [Start tests] |
+| `webcam/start-while-focusing` | The camera focuses | Start | The Mac releases the shutter key, and the webcam starts (from the code, not run) | [Code] |
 | `webcam/picture` | Live, Full HD chosen in Picture Size | Wait | Full HD at 30 frames a second, without a gap over half a second and with little delay | [Guide], [tests] |
 | `webcam/long-session` | Live | An hour and more passes | The picture goes on until the camera's heat stays level | [Tests] |
 | `webcam/smaller-size` | Stopped, HD or Small chosen in Picture Size | Start | The picture has that size | [Guide], [app tests] |
@@ -42,9 +43,10 @@ flowchart TD
 | `webcam/stop` | Live | Stop | The camera ends its recording and gets its settings back | [Guide] |
 | `webcam/stop-with-app-open` | Live, a video app open | Stop | It stays stopped until the video app is opened again or I select Start | [Guide], [menu bar design] |
 | `webcam/stop-while-starting` | Starting | Stop | The start is given up | [Menu bar design] |
-| `webcam/photo` | Live | Take a photo | The picture stops for about 5 s and comes back | [Guide], [tests] |
+| `webcam/photo` | Live | Take a photo | The picture stops and comes back by itself. How long that takes is measured (about 5 s), and no test judges it | [Guide], [tests] |
 | `webcam/photo-lands` | Live, a folder for the photos | Take a photo from the Mac | The photo is in my folder, whole and once | [Tests] |
-| `webcam/cable-out` | Live | Pull the cable, then plug it in again | The menu says No camera connected, the webcam waits, and the picture comes back by itself | [Menu bar design] |
+| `webcam/cable-out` | Live | Pull the cable, then plug it in again | The webcam waits, and the picture comes back by itself | [App tests] |
+| `webcam/cable-out-menu` | Live | Pull the cable | The menu says No camera connected | [Menu checks] |
 | `webcam/camera-off` | Live | Switch the camera off and on | The picture comes back by itself | [Tests] |
 | `webcam/app-closes-while-waiting` | The webcam waits for the camera | The last video app closes, or Stop | The webcam stops, after 10 s for the video app (from the code, not run) | [Webcam code] |
 | `webcam/no-camera` | No camera connected | Open a video app | No picture. The menu says what to do | [Guide], [app tests] |
@@ -77,6 +79,8 @@ For a video app that opens while you tether, see the [tethering chart].
 [code]: ../../../src/epm2mod/cammovie.py
 
 [guide]: ../../../../docs/guide/webcam.md
+
+[menu checks]: ../../../../release/mac/camera-extension/checks/menubar/main.swift
 
 [menu bar design]: ../../../../experiments/2026-12-16-menubar/DESIGN.md
 

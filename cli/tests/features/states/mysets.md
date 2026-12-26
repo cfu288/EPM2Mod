@@ -25,7 +25,8 @@ flowchart TD
 | `mysets/save` | No Myset on | Reset/Myset, Myset n, Set | The Myset holds my settings and my shooting mode | [Guide], [tests] |
 | `mysets/added-rows` | No Myset on | Save a Myset, then load it | The rows that EPM2Mod adds come back with it: Peaking, Preset MF distance, Lowest S/S Setting and Spot Metering | [Guide], [tests] |
 | `mysets/interval-settings` | No Myset on | Save a Myset, change the Time Lapse Settings, load the Myset | Frame, the two times and Time Lapse Movie stay as I changed them. The Myset does not hold them ([to do]) | [Probe] |
-| `mysets/fn-on` | No Myset on | Press Fn | The Myset loads, and live view shows its name, such as My1 | [Guide] |
+| `mysets/fn-on` | No Myset on | Press Fn | The Myset loads | [Guide] |
+| `mysets/name-shown` | No Myset on | Press Fn | Live view shows the name of the Myset, such as My1 | [Guide] |
 | `mysets/fn-off` | Myset on | Press Fn again | My settings and my shooting mode come back | [Guide] |
 | `mysets/movie-button-on` | No Myset on | Press the movie button | The Myset loads. The button no longer records | [Guide], [button notes] |
 | `mysets/movie-button-off` | Myset on | Press the movie button again | My settings come back | [Guide] |

@@ -37,6 +37,8 @@ SAVED: dict[int, dict[int, int]] = {
 MYSETS_FOR_IAUTO, ON = 442, 1
 #: The mode that the mode screen's place of iAUTO offers: 16 to 19 for Myset1 to Myset4.
 OFFERED = 0x7F00E0DC
+#: The GUI state of live view; a recording has another one.
+LIVE_VIEW = 0x5100
 #: The mode dial's state with Myset1 on; the others follow it.
 MYSET1_DIAL = 53
 #: The rows that EPM2Mod adds to a Myset: setting and saved value.
@@ -92,12 +94,10 @@ def fn_pressed(lab: Lab, p: Profile) -> None:
     is_on(lab, 1)
 
 
-def chosen(lab: Lab, p: Profile) -> None:
-    """Myset1 on, by the mode screen, with Fn on it too."""
+def on_screen_and_fn(lab: Lab, p: Profile) -> None:
+    """Myset1 and Myset2 saved, on the mode screen, and Fn on Myset1."""
     ready(lab, p)
     give(lab, 1, 2, fn=1, screen=True)
-    choose(lab, 1)
-    is_on(lab, 1)
 
 
 # ---- what the photographer does and sees
@@ -131,6 +131,13 @@ def nothing_happens(lab: Lab, key: str) -> None:
     assert after == (dial, ""), f"mode dial {dial} -> {after[0]}; {after[1]}"
 
 
+def leaves(lab: Lab, key: str) -> None:
+    """A press of the button leaves the Myset."""
+    lab.key(key, 1500)
+    lab.saw("mode dial after the press", lab.dial())
+    assert lab.dial() in PASM_DIALS, f"the Myset is still on: mode dial {lab.dial()}"
+
+
 def there_and_back(lab: Lab, key: str) -> None:
     """One press switches to Myset1, and the next brings everything back."""
     dial, before = lab.dial(), lab.table()
@@ -155,18 +162,23 @@ def test_fn(lab: Lab, p: Profile) -> None:
 def test_movie_button(lab: Lab, p: Profile) -> None:
     """The movie button loads the Myset I chose, and pressing it again brings my settings back."""
     there_and_back(lab, MOVIE_BUTTON)
+    lab.saw("GUI state", lab.ask("gui"))
+    assert (
+        lab.ask("gui") == LIVE_VIEW
+    ), f"not in live view: GUI state {lab.ask('gui'):#x}"
 
 
 @case("mysets", on=EMULATOR, given=ready, covers=["mysets/save"])
 def test_save(lab: Lab, p: Profile) -> None:
-    """Reset/Myset, Set saves my settings in the Myset."""
+    """Reset/Myset, Set saves my settings and my shooting mode in the Myset."""
+    lab.mode("A")
     lab.ask("put", values={i: v for i, v in SAVED[1].items() if i != 43})
     lab.menu("Shooting Menu 1", "Reset/Myset", "Myset1", choose="Set")
+    lab.live_view()
+    lab.mode("P")
     lab.ask("put", values={2: 0, 9: 0, 85: 17, 384: 0, FN_FUNCTION: MYSET1})
     lab.key(FN, 1500)
-    got = {i: lab.ask("get", id=i) for i in SAVED[1] if i != 43}
-    lab.saw("the Myset's settings", got)
-    assert got == {i: v for i, v in SAVED[1].items() if i != 43}, f"loaded {got}"
+    is_on(lab, 1)
 
 
 @case("mysets", on=EMULATOR, given=on_screen, covers=["mysets/screen-on"])
@@ -191,12 +203,14 @@ def test_leave_on_the_mode_screen(lab: Lab, p: Profile) -> None:
     left(lab, dial, before)
 
 
-@case("mysets", on=EMULATOR, given=chosen, covers=["mysets/screen-on-fn-off"])
+@case("mysets", on=EMULATOR, given=on_screen_and_fn, covers=["mysets/screen-on-fn-off"])
 def test_fn_leaves_a_myset_from_the_mode_screen(lab: Lab, p: Profile) -> None:
-    """Fn leaves a Myset that I chose on the mode screen."""
+    """Fn leaves a Myset that I chose on the mode screen, and brings my settings back."""
+    dial, before = lab.dial(), lab.table()
+    choose(lab, 1)
+    is_on(lab, 1)
     lab.key(FN, 1500)
-    lab.saw("mode dial", lab.dial())
-    assert lab.dial() in PASM_DIALS, f"Myset1 is still on: mode dial {lab.dial()}"
+    left(lab, dial, before)
 
 
 @case("mysets", on=EMULATOR, given=on_screen, covers=["mysets/touch-on"])
@@ -243,11 +257,17 @@ def test_iauto_is_there_without_a_myset(lab: Lab, p: Profile) -> None:
 
 
 def added_saved(lab: Lab, p: Profile) -> None:
-    """The added rows saved in Myset1 with other values than outside it, and Fn on it."""
+    """The added rows saved in Myset1 by Reset/Myset, with other values after it, and Fn on it."""
     ready(lab, p)
-    give(lab, 1, fn=1)
-    lab.ask("myset", n=1, values=dict(ADDED.values()))
-    lab.ask("put", values={i: 2 if i == 458 else 0 for i, _ in ADDED.values()})
+    give(lab)
+    lab.ask("put", values=dict(ADDED.values()))
+    lab.menu("Shooting Menu 1", "Reset/Myset", "Myset1", choose="Set")
+    lab.live_view()
+    lab.ask(
+        "put",
+        values={i: 2 if i == 458 else 0 for i, _ in ADDED.values()}
+        | {FN_FUNCTION: MYSET1},
+    )
 
 
 @case("mysets", on=EMULATOR, given=added_saved, covers=["mysets/added-rows"])
@@ -294,20 +314,23 @@ def on_both_buttons(lab: Lab, p: Profile) -> None:
     covers=["mysets/fn-reassigned-other-button"],
 )
 def test_the_myset_stays_while_a_button_has_it(lab: Lab, p: Profile) -> None:
-    """Giving Fn another function keeps the Myset on while the movie button still has it."""
+    """Giving Fn another function keeps the Myset on while the movie button still has it, and that button leaves it."""
     lab.menu(
         "Custom Menu", "Button/Dial", "Button Function", FN_ROW, choose="Preset MF"
     )
     lab.ask("run", ms=1500)
     is_on(lab, 1)
+    lab.live_view()
+    leaves(lab, MOVIE_BUTTON)
 
 
 @case("mysets", on=EMULATOR, given=fn_pressed, covers=["mysets/off-on"])
 def test_the_myset_stays_after_a_restart(lab: Lab, p: Profile) -> None:
-    """When I switch the camera off and on, the Myset is still on."""
+    """When I switch the camera off and on, the Myset is still on, and Fn leaves it."""
     with tempfile.TemporaryDirectory() as folder:
         lab.restart(Path(folder) / "state.json")
     is_on(lab, 1)
+    leaves(lab, FN)
 
 
 # ---- refusals

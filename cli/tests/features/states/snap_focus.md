@@ -20,7 +20,8 @@ flowchart TD
 
 | ID | From | Event | To | Source |
 |---|---|---|---|---|
-| `snap_focus/fn-moves-lens` | Preset MF off, a lens that accepts the distance | Press Fn | The lens goes to my distance, and live view shows the distance and the sharp zone | [Guide] |
+| `snap_focus/fn-moves-lens` | Preset MF off, a lens that accepts the distance | Press Fn | The lens goes to my distance | [Guide], [tests] |
+| `snap_focus/fn-shows-distance` | Preset MF off, a lens that accepts the distance | Press Fn | Live view shows the distance and the sharp zone | [Guide] |
 | `snap_focus/fn-mf` | Preset MF off, a lens that accepts the distance | Press Fn | The camera is in MF | [Guide] |
 | `snap_focus/fn-back` | Preset MF on, I was in autofocus before | Press Fn again | My AF mode comes back | [Guide] |
 | `snap_focus/fn-back-from-mf` | Preset MF on, I was in MF before | Press Fn again | The camera goes to autofocus, as with Olympus's own MF function | [Design] |
