@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import os
 import re
 import signal
 import subprocess
@@ -281,6 +282,10 @@ def pytest_collection_modifyitems(
         raise pytest.UsageError("this option needs --on emulator and --build NAME")
     if option("record_cases") and (when != RELEASE or option("starts") == "one"):
         raise pytest.UsageError("--record-cases needs --when release, from its starts")
+    if option("record_cases") and os.environ.get("FANOUT_IMAGE") == "standard":
+        raise pytest.UsageError(
+            "--record-cases records the Disable IBIS image: the report says so"
+        )
     bad = ungrouped(items)
     if bad:
         raise pytest.UsageError(

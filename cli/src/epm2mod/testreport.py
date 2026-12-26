@@ -109,7 +109,8 @@ def page(root: Path, build: str) -> str:
         f"# Test report: {build}",
         "",
         f"This report says how EPM2Mod {description.get('label', '')} was tested. The emulator runs the camera's firmware on "
-        "a computer, without the camera's parts. The camera tests ran on a real E-PM2.",
+        "a computer, without the camera's parts. The emulator tests ran the Disable IBIS file. The camera tests ran on a real "
+        "E-PM2.",
         "",
         (
             f"**{len(missing)} of the {len(count)} tests that a release needs do not count yet.**"

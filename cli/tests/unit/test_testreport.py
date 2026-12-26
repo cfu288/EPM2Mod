@@ -72,8 +72,9 @@ def test_a_known_bug_is_no_pass(report: Any) -> None:
     assert "- **Mysets**: It starts without the clock. (clock unset)" in text
 
 
-def test_each_image_says_whether_it_ran_on_a_camera(report: Any) -> None:
+def test_each_image_says_where_it_ran(report: Any) -> None:
     text = report()
+    assert "The emulator tests ran the Disable IBIS file." in text
     assert f"| Standard | no | `{'a' * 64}` |" in text and f"| Disable IBIS | yes | `{'b' * 64}` |" in text
 
 
