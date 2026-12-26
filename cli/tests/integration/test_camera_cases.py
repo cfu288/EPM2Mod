@@ -31,7 +31,7 @@ pytestmark = pytest.mark.on("emulator")
 FOLDER = ROOT / "cli" / "tests" / "features"
 sys.path.insert(0, str(FOLDER))
 from test_raw_art_bkt import ART_ENTRIES, CURSOR, CUSTOM1, CUSTOM1_MODE  # noqa: E402
-from test_spot_metering import METERING, TARGETS  # noqa: E402
+from test_spot_metering import METERING, MIDDLE  # noqa: E402
 
 #: The cases that can run on a camera, by id, without those that need a Mac or a movie.
 CASES: dict[str, Any] = {
@@ -121,7 +121,7 @@ class Rehearsal(Body):
     def card(self) -> dict[str, int]:
         return {}
 
-    def shutter_count(self) -> int:
+    def shutter_count(self, link: Any) -> int:
         return self.shots
 
     def collect(
@@ -187,9 +187,8 @@ class Rehearsal(Body):
         def get(number: int) -> int:
             return int(case.lab.ask("get", id=number))
 
-        limit, right = 0 if get(6) else get(653), get(METERING) == 1 and get(85) != min(
-            TARGETS
-        )
+        limit = 0 if get(6) else get(653)
+        right = get(METERING) == 1 and get(85) != MIDDLE
         seconds = 0.1 / 4 if right else 0.1
         at_limit = min(seconds, 60 / 2 ** ((limit - 1) / 3)) if limit else seconds
         modes = [

@@ -74,6 +74,8 @@ SHARED = pytest.StashKey[dict[str, Any]]()
 SOURCES = pytest.StashKey[Any]()
 #: Why no other camera case of this session may run.
 STOPPED = pytest.StashKey[str]()
+#: The reason of each camera case of this session that did not run, "" for one that ran.
+REASONS = pytest.StashKey[list[str]]()
 #: What the owner should know of the camera session, and the cases whose attempts count only after a good end of it.
 TOLD = pytest.StashKey[list[str]]()
 OPEN = pytest.StashKey[list[str]]()
@@ -493,6 +495,20 @@ def camera_case(
         started = time.monotonic()
         body = Body(env, pytestconfig.stash.setdefault(SHARED, {}))
         case = CameraCase(body, CameraLab(env.link), shutter)
+        why_not = pytestconfig.stash.setdefault(REASONS, [])
+
+        def reset(why: str, what: str) -> None:
+            """A full reset, or the end of the session when it does not put the camera back."""
+            if again := env.reset():
+                pytestconfig.stash[STOPPED] = (
+                    f"{why}, and the full reset did not put it back: {again}"
+                )
+            else:
+                body.kept.pop(HOME, None)
+                pytestconfig.stash[TOLD].append(
+                    f"{why}; a full reset put it back{what}"
+                )
+
         outcome = run_camera(check, case, shares)
         seconds = time.monotonic() - started
         for m in case.measures:
@@ -500,7 +516,12 @@ def camera_case(
         if outcome[0] == "not run":
             if outcome[1].startswith("battery"):
                 pytestconfig.stash[STOPPED] = outcome[1]
+            elif why_not.count(outcome[1]) == 1 and why_not[-1] == outcome[1]:
+                # twice in a row: the camera may be stuck, so the next case gets it after a restart. Once for each reason
+                reset(f"two cases did not run: {outcome[1]}", "")
+            why_not.append(outcome[1])
             pytest.skip(f"not run: {outcome[1]}")
+        why_not.append("")
         head = ["git", "-C", str(ROOT), "rev-parse", "HEAD"]
         ran = env.installs.name if env.installs else env.build
         about = {
@@ -523,15 +544,7 @@ def camera_case(
         if "at the end: " in outcome[1]:
             left.append(outcome[1])
         if left and env.alive():
-            if again := env.reset():
-                pytestconfig.stash[STOPPED] = (
-                    f"{case_id} left the camera changed, and the full reset did not put it back: {again}"
-                )
-            else:
-                body.kept.pop(HOME, None)
-                pytestconfig.stash[TOLD].append(
-                    f"{case_id} left the camera changed; a full reset put it back: {left}"
-                )
+            reset(f"{case_id} left the camera changed", f": {left}")
         wrong = [m for m in case.measures if m["measured"] != m["expected"]]
         other = [f"{m['field']}: {m['measured']}" for m in wrong if m.get("other")]
         behaves = not outcome[1] and all(m.get("other") for m in wrong)

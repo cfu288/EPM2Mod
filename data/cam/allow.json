@@ -758,7 +758,7 @@
     }
    ],
    "why": "Opens playback, the way to RAW Data Edit, for the over-the-cable LUT check",
-   "use": "Send 0 then 1. Not in the emulator: playback faults its shell",
+   "use": "Send 0 then 1. With the cable in, the camera's print screen covers playback, and INFO does nothing there (camera, webcam-17, 2026-12-26). Not in the emulator: playback faults its shell",
    "output": "`event =` the key's event word, `state =` the level",
    "returns": [
     {"field": "event =", "type": "8 hex digits", "meaning": "the key code posted"},
@@ -780,7 +780,7 @@
     }
    ],
    "why": "Leaves playback for live view, the way the camera's manual does it, in the over-the-cable LUT check",
-   "use": "Send 0 then 1",
+   "use": "Send 0 then 1. It does nothing on the print screen that covers playback with the cable in (camera, webcam-17, 2026-12-26): send live 1 there",
    "output": "nothing (an empty answer, as for the other shutter key lines)",
    "returns": [],
    "example": "> ui key skey 256 0",
@@ -1657,7 +1657,7 @@
    "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
   },
   "337": {
-   "name": "setting 337: the last place touched on the top menu; written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
+   "name": "setting 337: the place of live view's Magnify frame, across in the high half and down in the low half, 0 is the center (V code: read at 0x7EA1EE49, written at 0x7EA20033); written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
   "18": {

@@ -431,6 +431,58 @@ def test_a_full_reset_puts_the_camera_back(session: Session, world: World, monke
     assert "a full reset put it back" in " ".join(session.config.stash[conftest.TOLD])
 
 
+def restarts(world: World, patch: pytest.MonkeyPatch) -> list[int]:
+    """The restarts of the made-up camera from now on."""
+    seen, restart = [], FakeCamera.restart
+    patch.setattr(FakeCamera, "restart", lambda self: (seen.append(self.gui), restart(self)))
+    return seen
+
+
+def test_a_screen_that_only_a_restart_leaves(session: Session, world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """LEFT on the print screen: the case that ends there gets the reset at once, and the next case runs (074)."""
+    before, seen = mine(world.camera), restarts(world, monkeypatch)
+
+    def cancel(c: CameraCase) -> None:
+        c.lab.key("PLAY", 500)
+        c.lab.key("LEFT", 500)
+        c.measure("GUI state", world.camera.gui, 0x600B)
+
+    began = time.monotonic()
+    assert session.run(BUTTON, case_of(cancel, 0)) == "failed"
+    assert seen == [0x600B] and world.camera.gui == 0x5100
+    assert time.monotonic() - began < 60  # no wait of LIVE_WAIT on a screen that no key leaves
+    assert "screen at the end" in " ".join(session.config.stash[conftest.TOLD])
+    assert session.run(JPEG, case_of(lambda c: c.measure("x", 1, 1), 0)) == "passed"
+    assert seen == [0x600B] and session.end() == [] and mine(world.camera) == before
+
+
+def test_two_cases_that_do_not_run_for_one_reason(session: Session, world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The second one resets the camera, so the third one runs. A reason that stays does not reset it again."""
+    before, seen = mine(world.camera), restarts(world, monkeypatch)
+    runs = case_of(lambda c: c.measure("x", 1, 1), 0)
+    assert session.run(BUTTON, runs) == "passed"
+    world.camera.gui = 0x600B
+    assert "0x600B" in session.run(BUTTON, runs) and seen == []
+    assert "0x600B" in session.run(JPEG, runs) and seen == [0x600B]
+    assert session.run(JPEG, runs) == "passed"
+    never = case_of(lambda c: c.require("two photos", False, 0), 0)
+    assert ["two photos" in session.run(BUTTON, never) for _ in range(4)] == [True] * 4
+    assert len(seen) == 2
+    assert session.end() == [] and mine(world.camera) == before
+
+
+def test_the_end_of_a_session_on_the_usb_screen(session: Session, world: World) -> None:
+    """The menu is opened only after live view has started: a MENU press before it left the menu open (081)."""
+    before, sent = mine(world.camera), world.env.link.log
+    assert session.run(BUTTON, case_of(lambda c: c.measure("x", 1, 1), 0)) == "passed"
+    world.camera.gui, world.camera.start_reads = 0x6005, 6
+    began = len(sent)
+    assert session.end() == [] and mine(world.camera) == before
+    at = [i for i, x in enumerate(sent) if i >= began and x[0] == "gui"]
+    menu = next(i for i, x in enumerate(sent) if i >= began and x == ("shell", "ui key skey 137 0"))
+    assert sent[[i for i in at if i < menu][-1]] == ("gui", 0x5100)
+
+
 @pytest.mark.parametrize("stays", [True, False])
 def test_ready_that_breaks_after_a_write(session: Session, world: World, monkeypatch: pytest.MonkeyPatch, stays: bool) -> None:
     """The start settings of a case are half written: they go back, and when they do not, the case failed."""
@@ -857,17 +909,35 @@ def test_a_value_that_the_restore_does_not_send(tmp_path: Path, monkeypatch: pyt
     assert env.state_file.exists()
 
 
-def test_a_setting_that_changes_after_the_restore(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The session's end reads the camera once more, whatever its steps said."""
+def test_the_menu_step_moves_the_magnify_frame(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The half press that leaves the menu can focus and move the Magnify frame: it goes back too."""
+    first = made(tmp_path / "a", monkeypatch)
+    assert first.env.close() == []
+    first.camera.settings[337] = [3932220, 3932220]
+    env = envs.CameraEnv("webcam-17", link=first.camera.open("mtp"))
     place = camrecipes.to_menu_place
 
-    def and_a_setting(*args: Any) -> None:
+    def and_focus(*args: Any) -> None:
         place(*args)
-        world.camera.settings[2] = [170, 170]
+        first.camera.settings[337] = [0, 0]
 
-    monkeypatch.setattr(camrecipes, "to_menu_place", and_a_setting)
+    monkeypatch.setattr(camrecipes, "to_menu_place", and_focus)
+    assert env.close() == []
+    assert first.camera.settings[337] == [3932220, 3932220]
+
+
+def test_a_setting_that_changes_after_the_restore(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The session's end reads the camera once more, whatever its steps said."""
+    restore, ends = world.env.restore, []
+
+    def and_a_setting(before: dict[str, Any]) -> list[str]:
+        ends.append(restore(before))
+        world.camera.settings[2] = [170, 170]
+        return ends[-1]
+
+    monkeypatch.setattr(world.env, "restore", and_a_setting)
     left = world.env.close()
-    assert any("setting 2 85 -> 170" in x for x in left) and world.env.state_file.exists()
+    assert len(ends) == 2 and any("setting 2 85 -> 170" in x for x in left) and world.env.state_file.exists()
 
 
 @case("camera restore", "A test session that could not put my camera back proves nothing.", covers=["put_back/fails"])

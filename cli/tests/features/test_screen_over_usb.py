@@ -19,7 +19,7 @@ BACKLIT = web.SCREEN_BACKLIT
 def judge(c: CameraCase, found: web.ScreenSession, criterion: str) -> None:
     """Judge one criterion of camscreen on a session's records, or ``SCR8`` on the readings of the backlight."""
     watch, r = found.watch, found.watch.records
-    names = ("webcam start", "webcam", "photo", "after")
+    names = ("webcam start", "webcam", "photo", "after the photo", "after")
     webcam = [x for name in names for x in r.get(name, [])]
     phases = {name: r.get(name, []) for name in ("plug", "tether", "idle")}
     phases["webcam"] = webcam
@@ -156,7 +156,7 @@ WITH = ("webcam", "tethering")
     FEATURE,
     on=CAMERA,
     when=RELEASE,
-    seconds=85,
+    seconds=90,
     shutter=1,
     shares=WEBCAM,
     uses=WITH,
@@ -198,7 +198,11 @@ def test_the_backlight_is_off_in_a_webcam_session(c: CameraCase) -> None:
 def test_no_timer_in_a_webcam_session(c: CameraCase) -> None:
     """While the webcam streams, the camera does not start its own Backlit LCD time."""
     r = c.once(WEBCAM, web.photo_in_a_webcam_session).watch.records
-    session = [x for n in ("webcam start", "webcam", "photo") for x in r.get(n, [])]
+    session = [
+        x
+        for n in ("webcam start", "webcam", "photo", "after the photo")
+        for x in r.get(n, [])
+    ]
     during = [a for a, live in camscreen.actions(session) if live == 1]
     bright = [a for a in during if a not in (camscreen.STOPPED, camscreen.NO_TIMER)]
     c.require("records of the session", bool(session), len(session))

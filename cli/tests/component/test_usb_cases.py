@@ -27,6 +27,7 @@ from featurecases import Body, CameraCase, run_camera
 from epm2mod import (
     camlink, cammovie, camprim, camrecipes, camrun, camtether, camwebcam, codedeps, macptp, testcases,
 )  # fmt: skip
+from epm2mod.errors import UnavailableError
 
 sys.path.insert(0, str(envs.ROOT / "cli" / "tests" / "features"))
 import test_card_over_usb as card  # noqa: E402
@@ -152,6 +153,7 @@ def test_no_stream_at_all(world: World) -> None:
 
 @pytest.mark.parametrize(("test", "setting"), [(webcam.test_movie_button_on_magnify, 48), (webcam.test_motion_jpeg, 45)])
 def test_my_own_settings(world: World, test: Any, setting: int) -> None:
+    world.camera.count, world.camera.unsaved = 100, 2  # the restart before the session loses two shots of the count
     outcome, why, _ = world.case(test)
     assert outcome == "passed", why
     assert world.camera.settings[setting] == [0, 0]  # put back after the case
@@ -180,14 +182,19 @@ def test_the_button_after_the_webcam(world: World, monkeypatch: pytest.MonkeyPat
     assert sorted(world.camera.card) == ["P1010001.JPG"]  # the movie is off the card
 
 
-def test_a_restart_in_the_stream(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("shot", ["none", "before the restart", "after it"])
+def test_a_restart_in_the_stream(world: World, monkeypatch: pytest.MonkeyPatch, shot: str) -> None:
+    """The restart loses 11 shots of the count that no power-off saved; a shot that the case did not ask for still fails it."""
     rebooted: list[Any] = []
+    camera = world.camera
+    camera.count, camera.unsaved = 100, 11
 
     def session(open_recorder: Any, *_: Any, session: Any, **__: Any) -> None:
         """A session that connects again after the restart."""
         report, stop = _[2], _[3]
         session.recorder = open_recorder()
         report.frames = [(1, 0.9, 1.0)]
+        camera.count += shot == "before the restart"
         while not rebooted and not stop.wait(0.01):
             pass
         session.recorder = open_recorder()
@@ -198,6 +205,7 @@ def test_a_restart_in_the_stream(world: World, monkeypatch: pytest.MonkeyPatch) 
     def reboot(link: Any) -> None:
         """The camera restarts in place of an answer (camera, 2026-12-26)."""
         rebooted.append(link)
+        camera.count, camera.unsaved = camera.count - camera.unsaved, 0
         raise UnavailableError("the camera's shell got no answer")
 
     monkeypatch.setattr(camprim, "file_reboot", reboot)
@@ -205,8 +213,19 @@ def test_a_restart_in_the_stream(world: World, monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(camwebcam, "run", session)
     monkeypatch.setattr(camwebcam, "Decoder", lambda width: None)
     monkeypatch.setattr(cammovie, "open_recorder", lambda open_link, *a, **k: open_link())
-    outcome, why, _ = world.case(webcam.test_back_after_the_camera_left)
-    assert outcome == "passed" and len(rebooted) == 1, why
+    count = Body.shutter_count
+
+    def counted(self: Body, link: Any) -> int:
+        """The count; the camera takes a photo right after the first one that follows the restart."""
+        now = count(self, link)
+        camera.count += shot == "after it" and len(rebooted) == 1 and not rebooted.append(link)
+        return now
+
+    monkeypatch.setattr(Body, "shutter_count", counted)
+    outcome, why, c = world.case(webcam.test_back_after_the_camera_left)
+    assert not [x for x in c.notes["the last lines"] if "webcam steps" in x], c.notes
+    assert rebooted and outcome == ("passed" if shot == "none" else "failed"), why
+    assert ("'shutter count': 1" in why) == (shot != "none"), why
 
 
 def quick(wait: Any) -> Any:
@@ -366,8 +385,9 @@ def test_a_photo_in_a_webcam_session(
         backlight.record(3)
         while not stop.wait(0.01):
             if session.asked.is_set():
-                backlight.light(11)
+                backlight.dead = True  # the computer's photo lights nothing (the camera, 2026-12-26)
                 camrecipes.take_photo(camrecipes.Cam(session.recorder.link, say=lambda _: None))
+                backlight.dead = False
                 report.photos.append((1.0, 6.2, True))
                 session.asked.clear()
         backlight.record(4)

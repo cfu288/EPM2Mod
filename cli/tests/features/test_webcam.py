@@ -51,7 +51,7 @@ def session(
     )
     with c.released():
         if switched_on:
-            web.to_usb_screen(c.env.env, c.env.env.said.append)
+            web.to_usb_screen(c.env.env, c.env.env.said.append, c)
         viewer.start()
         try:
             done = subprocess.run(
@@ -335,12 +335,20 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
     def steps(session: Any, links: list[Any], stop: threading.Event) -> None:
         """A restart over the cable stands in for a pulled one."""
         stop.wait(4)
-        first = len(links)
-        with contextlib.suppress(UnavailableError):  # it restarts and gives no answer
-            camprim.file_reboot(links[-1])
-        end = time.monotonic() + 60
-        while time.monotonic() < end and (len(links) == first or session.quiet()):
-            time.sleep(0.2)
+
+        def restart() -> Any:
+            """Restart, and wait for the picture; the link of the stream after it."""
+            first = len(links)
+            with contextlib.suppress(
+                UnavailableError
+            ):  # it restarts and gives no answer
+                camprim.file_reboot(links[-1])
+            end = time.monotonic() + 60
+            while time.monotonic() < end and (len(links) == first or session.quiet()):
+                time.sleep(0.2)
+            return links[-1]
+
+        c.restarts(links[-1], restart)
         stop.wait(4)
 
     with c.released():

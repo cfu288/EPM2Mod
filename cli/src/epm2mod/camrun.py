@@ -19,10 +19,12 @@ A screen grab (``file memdump EPM2S...``) is written over MTP as on the card (th
 The camera's MTP object list holds no file of the card's root, not even after objsync (e2e camera run 2, 2026-12-14:
 the free bytes dropped by the grabs' size, the list kept its 29 objects, and EPM2LOOK.BIN, which Load Looks applied,
 was never in it), so the runner reads each grab's range with peek after its memdump (``Transcript.grabs``).
-The playback key (``ui key skey 135``) opens playback over the cable as on the card. Pressed in playback it left the
-camera in playback over the cable (lut camera-check run 2, 2026-12-14), and so did a half press after INFO there (the
-Mac, 018 and 028, 2026-12-15: one by the script's press and then 127 s of them by the runner's end, GUI 0x3000
-throughout); ``live 1`` went from playback to still live view both times. So every playback press that a line sends
+The playback key (``ui key skey 135``) opens playback over the cable, but the camera puts its print screen ("Cannot
+Print", Cancel, PC/Custom Print) over it: the screen copies of webcam-7, webcam-15 and webcam-17 show it at every
+playback stop, and stock 1.6 does the same in the emulator. The GUI state stays 0x3000. INFO, a playback press and a half
+press do nothing there (lut camera-check run 2; the Mac, 018 and 028, 2026-12-15: 127 s of half presses), LEFT opens
+``REMOVE_CABLE`` and OK the USB screen. So a script cannot see playback's displays over the cable; the card runner, with
+no cable in, can. ``live 1`` goes to still live view. So every playback press that a line sends
 while the camera is in playback is sent as ``live 1`` instead. When our session drops to the USB screen (0x6005),
 ``live 1`` gives it back (2026-12-14): the runner does that after any operation that lands there. When the operation started on
 another screen than still live view and was not that leave (e2e run 2: OK in playback), the script's screen is
@@ -81,6 +83,12 @@ PLAYBACK = re.compile(r"ui key skey 135 [01]")
 #: Playback's GUI state on every playback screen (lab, webcam-5; camera 2026-12-14 over the cable), and the USB
 #: screen, where our session has dropped (camera 2026-12-14, after INFO in playback and a half press).
 PLAYBACK_STATE, USB_SCREEN = 0x3000, 0x6005
+#: The GUI states while the camera starts live view (081 on the Mac, 2026-12-26: 0x0002 or 0x5000, within 1 s of ``live 1``).
+#: A MENU press then opens a menu that nobody expects.
+STARTING = (0x0002, 0x5000)
+#: The screen that says to remove the USB cable (Cancel on the print screen). In the firmware only the cable's removal
+#: leaves it; over the cable only a restart does (074, 2026-12-26: ``prm psave 8`` and ``file reboot``).
+REMOVE_CABLE = 0x600B
 
 
 class Rings:
@@ -205,21 +213,24 @@ def to_live_view(
     link: Transport, wait: Callable[[float], None], pace: float
 ) -> tuple[int, int]:
     """Bring the camera to still live view (0x5100) as the card runner's start and end do: wait while a shot is under
-    way (0x51xx), leave playback (``leave_playback``), give our session back on the USB screen (``live 1``), press MENU
-    from any other screen (at most ``MENU_PRESSES``), for at most ``LIVE_WAIT`` s of waits.
+    way (0x51xx) or live view starts (``STARTING``), leave playback and the USB screen (``leave_playback``), press MENU
+    from any other screen (at most ``MENU_PRESSES``), for at most ``LIVE_WAIT`` s of waits. From ``REMOVE_CABLE`` it
+    returns at once: only a restart (``camrecipes.restart_camera``) leaves that screen.
 
     Returns:
         The GUI state at the end and the MENU presses sent.
     """
     waited, presses = 0.0, 0
     while (state := camprim.gui_state(link)) != STILL_LIVE_VIEW and waited < LIVE_WAIT:
-        if in_playback(state):
+        if state == REMOVE_CABLE:
+            break
+        if in_playback(state) or state == USB_SCREEN:
             waited += leave_playback(link, wait)
-        elif state == USB_SCREEN:
-            camprim.live(link, 1)
-            wait(POLL)
-            waited += POLL
-        elif state >> 8 != STILL_LIVE_VIEW >> 8 and presses < MENU_PRESSES:
+        elif (
+            state >> 8 != STILL_LIVE_VIEW >> 8
+            and state not in STARTING
+            and presses < MENU_PRESSES
+        ):
             _press(link, camprim.Key.MENU, wait)
             presses += 1
             wait(pace)
@@ -236,11 +247,12 @@ def in_playback(state: int) -> bool:
 
 
 def leave_playback(link: Transport, wait: Callable[[float], None]) -> float:
-    """Leave playback for still live view: ``live 1``, then wait until still live view shows (at most ``LEAVE_WAIT``);
-    return the seconds waited.
+    """Leave playback or the USB screen for still live view: ``live 1``, then wait until still live view shows (at most
+    ``LEAVE_WAIT``); return the seconds waited.
 
-    Neither a playback press nor a half press after INFO left playback over the cable (018 and 028 on the Mac);
-    ``live 1`` did (018, and 028's next script: 0x5000 at once, 0x5100 within 6 s)."""
+    With the cable in, playback is under the camera's print screen, where a playback press, INFO and a half press do
+    nothing (018 and 028 on the Mac; the reason: emulator, 2026-12-26); ``live 1`` leaves it (018, and 028's next
+    script: 0x5000 at once, 0x5100 within 6 s)."""
     camprim.live(link, 1)
     waited = 0.0
     while waited < LEAVE_WAIT:

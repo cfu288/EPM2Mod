@@ -336,7 +336,7 @@ id	class	store	evidence	why
 334	restorable	MODE	V lab	
 335	restorable	MODE	V lab	
 336	restorable	MODE	V lab	
-337	state	MODE	V lab	the last place touched on the top menu (allow.json)
+337	restorable	MODE	V lab	
 338	restorable	MODE	V lab	
 339	restorable	MODE	V lab	
 340	restorable	MODE	V lab	

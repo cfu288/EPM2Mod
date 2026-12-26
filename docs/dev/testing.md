@@ -368,9 +368,10 @@ The suite has these limits:
 
 The cable runner (`camrun`) runs a [camera script](camera-scripts.md) over USB and keeps the card runner's conditions. It
 starts and ends in still live view and presses MENU from any other screen. The playback key opens playback over the cable.
-When the script presses it in playback, the cable runner sends `live 1` instead, which leaves playback. When the session
-drops to the USB screen (0x6005), it sends `live 1` too. After each shutter release, it waits until the shot is recorded, for
-at most 150 s, enough for a 60" exposure and its noise reduction.
+There, the camera's print screen covers playback, and INFO does nothing, so a cable test can't reach the Light Box or another
+playback display. When the script presses the playback key in playback, the cable runner sends `live 1` instead, which leaves
+playback. When the session drops to the USB screen (0x6005), it sends `live 1` too. After each shutter release, it waits
+until the shot is recorded, for at most 150 s, enough for a 60" exposure and its noise reduction.
 
 The sealed records of whole sessions in `docs/camera-runs/*.json` are from before the cases. `epm2mod.camruns` checks their
 seal, verdicts and wear, and CI checks each record that a change adds or edits.

@@ -149,6 +149,10 @@ def sequence(c: CameraCase) -> list[dict[str, Any]]:
         hex(c.lab.ask("gui")),
     )
 
+    # two errors belong to that change (featurecases.screen_change). Stock was not seen to write them; its code for them is
+    # the same, byte for byte
+    c.leaves_for_usb_screen = True
+
     def press() -> None:
         """One press, and the wait for the end of the sequence. To ask for new files in it (objsync) throws the camera to its
         USB screen (camera, 2026-12-25)."""

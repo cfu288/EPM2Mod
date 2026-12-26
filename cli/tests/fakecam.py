@@ -102,11 +102,12 @@ class FakeCamera:
         self.capture_reads = self.capturing = 0
         self.gui = 0x5300
         self.under_menu = 0  # the screen MENU (or a half press in playback) goes back to
-        self.info = False  # INFO was pressed in playback
         self.start_reads = 0  # GUI reads of 0x0002 after live 1, as the camera before live view
         self.starting = 0
         self.free = 1 << 30
         self.number = 100
+        #: The shutter count, and its part that only a normal power-off saves: a restart loses it.
+        self.count = self.unsaved = 0
         self.frozen = False
         self.pending: list[str] = []  # files of a photo being saved
         self.writing_left = 0
@@ -217,6 +218,7 @@ class FakeCamera:
     def restart(self) -> None:
         """A restart with the cable in: no power-off save; the class of the stored USB Mode."""
         self.unplug()
+        self.count, self.unsaved = self.count - self.unsaved, 0
         for info, value in self.flash.items():
             self.settings[info] = [value, value]
         self.usb = "mtp" if self.flash.get(82) == 4 else "storage"
@@ -253,6 +255,8 @@ class FakeCamera:
     def shoot(self) -> list[str]:
         """A press of the camera's own shutter button: the save starts."""
         self.number += 1
+        self.count += 1
+        self.unsaved += 1
         kinds = self.quality
         if not kinds:  # by the settings: RAW with the JPEG, and the image quality
             both, raw = self.settings[22][0] == 1, self.settings[10][0] == 4
@@ -361,15 +365,14 @@ class FakeLink:
             self.camera.shoot()
         if line.startswith("ui key skey 257 "):
             self.camera.shutter = line[-1] == "0"
-        # playback (0x3000): the playback key's down line opens it (e2e run 2, 018: 0x3000 before the release line)
-        # and, pressed there, leaves it open (lut camera-check run 2); a half press leaves it for live view (run 3),
-        # but after INFO there it leaves it open (the Mac, 018 and 028, 2026-12-15: 127 s of half presses, 0x3000)
+        # playback (0x3000): the playback key's down line opens it (e2e run 2, 018: 0x3000 before the release line),
+        # with the print screen over it, as the cable is in: another playback press, INFO and a half press do nothing
+        # there (lut camera-check run 2; the Mac, 018 and 028, 2026-12-15: 127 s of half presses, 0x3000), and LEFT
+        # (Cancel) opens the screen that only a restart leaves (074, 2026-12-26)
         if line == "ui key skey 135 0" and self.camera.gui != 0x3000:
-            self.camera.gui, self.camera.under_menu, self.camera.info = 0x3000, self.camera.gui, False
-        elif line == "ui key skey 4613 1" and self.camera.gui == 0x3000:
-            self.camera.info = True
-        elif line == "ui key skey 256 1" and self.camera.gui == 0x3000 and not self.camera.info:
-            self.camera.gui = self.camera.under_menu
+            self.camera.gui, self.camera.under_menu = 0x3000, self.camera.gui
+        elif line == "ui key skey 7 1" and self.camera.gui == 0x3000:
+            self.camera.gui = 0x600B
         elif line == "ui key skey 4 1" and self.camera.gui == 0x3000:  # OK there (e2e run 2, release-3)
             self.camera.gui = 0x6005
         if line.startswith("ui key skey ") and line.endswith(" 1"):
@@ -384,7 +387,7 @@ class FakeLink:
             "pwr level": f"Level : {self.camera.battery_level:08X}\n",
             "pwr vbat": f"vbat16 : {self.camera.vbat8 * 4 + 3:08X}\nvbat8  : {self.camera.vbat8:08X}\n",
             "sc heapshow": "small_bm[00]  : 0xffffffc6 0x00000000\nlarge_bm[00]  : 0x0000000f\nmiddle_bm[00] : 0x00000001 0x80000000\n",
-            "sdk api l06": f"API_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE   0x{self.camera.number - 100:08X}\n"
+            "sdk api l06": f"API_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE   0x{self.camera.count:08X}\n"
             "API_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_STROBE    0x00000000\nAPI_SUCCESS",
         }
         if line in temperatures:

@@ -130,24 +130,45 @@ def test_gray_in_automatic_modes(lab: Lab, p: Profile) -> None:
     raise AssertionError(f"the row is not gray in {p.dial}")
 
 
-#: Two AF targets, the middle one and one to its right (setting 85), each (across, down) as a part of the picture.
-TARGETS = {17: (0.53, 0.62), 31: (0.89, 0.44)}
+#: The first AF target of the case (setting 85), the middle one, and how many the setting names.
+MIDDLE, TARGETS = 17, 35
 #: How much the light at the two targets must differ (EV), and the least change of the exposure that follows it.
 CONTRAST, FOLLOWED = 1.0, 0.33
+#: A part of the picture is black or white below and above these levels; the most of it at a target.
+BLACK, WHITE, LOST = 8, 250, 0.1
 
 
 def light(photo: Path) -> dict[int, float]:
-    """The light at each target in a JPEG, in EV: the mean of a patch, with the JPEG's gamma taken as 2.2."""
-    from PIL import Image, ImageStat
+    """The light at each AF target in a JPEG, in EV, with the JPEG's gamma taken as 2.2; no target in a black or a white
+    part, where the picture says nothing. The places are the camera's own (gen/spot-core/spot.s): five targets to a column,
+    72 pixels apart in a frame of 640 x 480, each with a window of 4 x 4 cells of 33.3 x 25 pixels.
+    """
+    from PIL import Image
 
     picture = Image.open(photo).convert("L")
-    w, h = picture.size
+    w, h = picture.size[0] / 640, picture.size[1] / 480
     out = {}
-    for target, (x, y) in TARGETS.items():
-        box = (x - 0.03) * w, (y - 0.04) * h, (x + 0.03) * w, (y + 0.04) * h
-        patch = picture.crop((int(box[0]), int(box[1]), int(box[2]), int(box[3])))
-        out[target] = 2.2 * math.log2(max(1.0, ImageStat.Stat(patch).mean[0]) / 255)
+    for target in range(TARGETS):
+        x, y = 103 + 72 * (target // 5), 95 + 72 * (target % 5)
+        box = int((x - 66) * w), int((y - 50) * h), int((x + 66) * w), int((y + 50) * h)
+        levels = picture.crop(box).histogram()
+        all_of_it = sum(levels)
+        if sum(levels[: BLACK + 1]) + sum(levels[WHITE:]) > LOST * all_of_it:
+            continue
+        mean = sum(n * (v / 255) ** 2.2 for v, n in enumerate(levels)) / all_of_it
+        out[target] = math.log2(mean)
     return out
+
+
+def second_target(at: dict[int, float], first: int) -> int:
+    """The target to compare ``first`` with: the brightest one, as its photo is the shortest, or the darkest one when no
+    target is brighter by ``CONTRAST``."""
+    brightest = max(at, key=lambda t: at[t])
+    return (
+        brightest
+        if at[brightest] - at[first] >= CONTRAST
+        else min(at, key=lambda t: at[t])
+    )
 
 
 @case(
@@ -160,14 +181,13 @@ def light(photo: Path) -> dict[int, float]:
 )
 def test_exposure_follows_the_af_target(c: CameraCase) -> None:
     """With Spot On, the exposure of my photo follows the AF target."""
-    first, second = TARGETS
     c.start(
         {
             593: 1,
             METERING: 1,
             SPOT_KIND: 0,
             40: 0,
-            85: first,
+            85: MIDDLE,
             6: 1536,
             2: 0,
             111: 2,
@@ -178,7 +198,11 @@ def test_exposure_follows_the_af_target(c: CameraCase) -> None:
     if not one or "path" not in one[0]:
         raise NotRun("no photo at the first target")
     at = light(Path(one[0]["path"]))
-    brighter = at[second] - at[first]
+    c.notes["light at the targets (EV)"] = {t: round(ev, 1) for t, ev in at.items()}
+    c.require("light at the middle target", MIDDLE in at, "black or white")
+    second = second_target(at, MIDDLE)
+    c.notes["second target"] = second
+    brighter = at[second] - at[MIDDLE]
     c.notes["light at the second target against the first (EV)"] = round(brighter, 2)
     found = f"{brighter:.2f} EV"
     c.require(

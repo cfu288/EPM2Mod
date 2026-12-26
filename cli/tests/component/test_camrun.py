@@ -199,14 +199,14 @@ def test_release_3_line_107_leaves_playback_after_info() -> None:
     assert run.status == 0, notes.stopped
     assert camscript.verdicts(test, run)[1] == {"A": camscript.PASS}, notes.lines
     states = [hex(run.results[i].state) for i in sorted(run.results)]
-    assert states[4:12] == ["0x3000"] * 8  # INFO in playback, as on the camera
+    assert states[4:12] == ["0x3000"] * 8  # INFO on the print screen, as on the camera
     sent = [x[1] for x in link.log if x[0] == "shell" and "skey" in x[1]]
     assert "ui key skey 256 0" not in sent and sent.count("ui key skey 135 0") == 1
 
 
-def test_a_half_press_after_info_does_not_leave_the_fake_playback() -> None:
-    """The fake keeps the camera's state: after INFO in playback a half press leaves the GUI at 0x3000 (028), so a
-    runner that went back to the half press fails here."""
+def test_a_half_press_does_not_leave_the_fake_playback() -> None:
+    """The fake keeps the camera's state: on the print screen over playback a half press leaves the GUI at 0x3000 (028),
+    so a runner that went back to the half press fails here."""
     camera = still()
     link = camera.link()
     for line in ("ui key skey 135 0", "ui key skey 135 1", "ui key skey 4613 0", "ui key skey 4613 1"):
@@ -216,6 +216,22 @@ def test_a_half_press_after_info_does_not_leave_the_fake_playback() -> None:
     assert camera.gui == camrun.PLAYBACK_STATE
     state, presses = camrun.to_live_view(link, lambda _: None, camrun.PACE)
     assert (state, presses) == (camrun.STILL_LIVE_VIEW, 0)
+
+
+def test_live_view_that_starts_gets_no_menu_press() -> None:
+    """081 on the Mac: MENU within 1 s of live 1 (0x0002, 0x5000) opened a menu that the caller did not expect."""
+    camera = still()
+    camera.gui, camera.start_reads = camrun.USB_SCREEN, 30  # longer than the wait after live 1
+    link = camera.link()
+    assert camrun.to_live_view(link, lambda _: None, camrun.PACE) == (camrun.STILL_LIVE_VIEW, 0)
+    assert link.lived == [1]
+
+
+def test_the_screen_that_only_a_restart_leaves_costs_no_wait() -> None:
+    camera, waits = still(), []
+    camera.gui = camrun.REMOVE_CABLE
+    assert camrun.to_live_view(camera.link(), waits.append, camrun.PACE) == (camrun.REMOVE_CABLE, 0)
+    assert waits == []
 
 
 def test_the_usb_screen_from_playback_ends_the_run() -> None:

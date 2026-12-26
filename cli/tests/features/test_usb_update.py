@@ -75,7 +75,7 @@ def test_install(c: CameraCase) -> None:
     flash = ["uv", "run", "epm2mod", "camera", "flash", "--disable-ibis", build.name]
     flash += ["--image-on-stdin", build.label]
     with c.released():
-        web.to_usb_screen(c.env.env, tell)
+        web.to_usb_screen(c.env.env, tell, c)
         with image.open("rb") as stdin:
             done = subprocess.run(
                 flash, cwd=ROOT, stdin=stdin, timeout=2 * camflash.BACK_WAIT

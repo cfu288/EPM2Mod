@@ -447,7 +447,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 78 | Unknown; changes with mode changes in the emulator's replay | unknown | u8, 0 | 3 | unknown |
 | 80 | Unknown; read by the focus packet builder | Firmware list: 0, 1. A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 82 | USB Mode | 0 = Storage (mounts as a disk immediately), 255 = Auto (camera prompts) | u8, 255 | none | camera (arm scripts) |
-| 85 | AF target position | Position code; 17 and 31 are values written by key presses | u16, 0 | 3 (4 when info 109 = 2) | lab |
+| 85 | AF target position | 0 to 34, five to a column from the top left; 17 = the middle | u16, 0 | 3 (4 when info 109 = 2) | lab |
 | 105 | Gradation's key: MENU → Shooting Menu 1 → Picture Mode → Natural → ▶ → Gradation | 0 = Normal, 1 = High Key, -1 = Low Key; the menu writes 314 with it | unknown | unknown | lab (menu diff and develop, webcam-5, 2026-12-14) |
 | 108 | Unknown; follows the shooting mode | Same as 43 | u8, 0 | none | lab (2026-12-11) |
 | 111 | Picture Mode | 2 = Natural, 100 = ART1, 101 = ART2, 105 = ART6 | u8, 0 | 3 (4 when info 109 = 1 or 2) | camera (release-2), lab |
@@ -461,7 +461,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 295 | Live Control's cursor (inferred: a Live Control ISO change writes it) | 10 before, 45 after RAW Data Edit's keys landed in live view; columns 1 and 2 only | unknown | unknown | lab (sdk-api), camera (e2e run 2, release-3) |
 | 314 | Gradation's key, second store | Same as 105 | unknown | unknown | lab (menu diff and develop, webcam-5, 2026-12-14) |
 | 318 | Unknown | Firmware list: 0, 2, 1. A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |
-| 337 | Last place touched on the mode screen (low half) | 0 after Reset/Myset; 4, then 42 after touching the iAUTO position | u32, 0 | none | camera (myset-panel-12, 13) |
+| 337 | Place of live view's Magnify frame | Across in the high half, down in the low half, each signed; 0 = the center, 3932220 = 60, 60. Read 0 after Reset/Myset, and 4, then 42 after touches on the mode screen | u32, 0 | none | code (read at 0x7EA1EE49, written at 0x7EA20033, as in stock); camera (myset-panel-12, 13) for the values |
 | 363 | Picture Mode's ART companion | Menu writes 1 with ART1 and 0 with ART2; meaning unknown | u8, 0 | none | lab |
 | 384 | Highlight (tone curve) | 0; 2 is +2 | s8, 0 | 3 (4 when info 109 = 2) | lab |
 | 385 | Shadow (tone curve) | 0; 1 is +1 | s8, 0 | 3 (4 when info 109 = 2) | lab |

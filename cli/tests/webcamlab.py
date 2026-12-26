@@ -96,11 +96,12 @@ def stray_movies(link: Any, before: list[camempty.Movie]) -> list[str]:
     return [m[0] for m in empty_movies(link) if m not in known]
 
 
-def to_usb_screen(env: Env, say: Any) -> int:
+def to_usb_screen(env: Env, say: Any, case: Any = None) -> int:
     """Restart the camera with the cable in (``camrecipes.restart_camera``): with USB Mode MTP it comes back at its
     USB screen, the only screens the flash uploads from (``camrecipes.PC_SCREENS``). Live 0x200 alone leaves live
     view up after a webcam session (camera tasks 054-056). Our session is not opened again after the restart: live 1
-    leaves the USB screen (``camrun``), and the flash reads the screen without it.
+    leaves the USB screen (``camrun``), and the flash reads the screen without it. ``case`` counts its shots across the
+    restart (``CameraCase.restarts``).
 
     Returns:
         The GUI state after the restart.
@@ -116,7 +117,15 @@ def to_usb_screen(env: Env, say: Any) -> int:
         """The new link, kept here: a None answer stops ``restart_camera`` from opening our session on it."""
         back.append(env.opener(mode))  # type: ignore[attr-defined]
 
-    camrecipes.restart_camera(cam, "mtp", reopen)
+    def restart() -> Any:
+        """The restart; the new link."""
+        camrecipes.restart_camera(cam, "mtp", reopen)
+        return back[-1]
+
+    if case is None:
+        restart()
+    else:
+        case.restarts(cam.link, restart)
     link = back[-1]
     state = camprim.gui_state(link)
     link.close()
@@ -351,8 +360,8 @@ def webcam(
 def webcam_screen(
     env: Env, watch: ScreenWatch, lines: list[str], folder: Path
 ) -> tuple[camwebcam.Report, camtether.Report]:
-    """A webcam session with a quiet start, a half press and the computer's photo into ``folder``, each after the screen is
-    dark; the reports of the stream and of the photo."""
+    """A webcam session with a quiet start, a half press, the computer's photo into ``folder`` and another half press, each
+    after the screen is dark; the reports of the stream and of the photo."""
     photos: list[camtether.Report] = []
 
     def steps(
@@ -377,6 +386,8 @@ def webcam_screen(
             ):
                 time.sleep(0.2)
             watch.until(0, SCREEN_DARK)
+            watch.use(watch.link, "after the photo")
+            watch.press(links[-1], "after the photo")
         finally:
             run.stop()
             runner.join(30)
@@ -446,7 +457,7 @@ class ScreenSession:
 
 
 def photo_in_a_webcam_session(c: Any) -> ScreenSession:
-    """A webcam session with a press and a photo from the Mac, and the time after it, with the screen watched."""
+    """A webcam session with a press, a photo from the Mac and a press after it, and the time after it, with the screen watched."""
     c.start({camscreen.BACKLIT_LCD: SCREEN_BACKLIT})
     c.env.expect(1)
     watch = ScreenWatch(event_words(c.env.env.build))

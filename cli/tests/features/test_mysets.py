@@ -444,10 +444,14 @@ def test_photo_in_a_myset(c: CameraCase) -> None:
             lab.until(lambda: lab.dial() != MYSET1_DIAL + n - 1)
 
     c.ways_back.append(leave)
+    before = lab.ask("get", id=337)
     lab.key(FN, 1000)
     lab.until(lambda: lab.dial() == MYSET1_DIAL + n - 1)
     c.require("Fn loads the Myset", lab.dial() == MYSET1_DIAL + n - 1, lab.dial())
+    # it went to 0 in this case on two camera runs (2026-12-26), and no step of it does that in the emulator
+    c.notes["Magnify frame (337)"] = frame = [before, lab.ask("get", id=337)]
     if camrecipes.picture_quality(c.env.cam) == "raw":
         c.put({10: 1})  # the film and the exposure are read in a JPEG
     want = {"film": c.film(values[111]), "bias": round(values[2] / 256, 1)}
     c.photo("the photo in the Myset", [want])
+    frame.append(lab.ask("get", id=337))

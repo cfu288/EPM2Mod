@@ -607,6 +607,9 @@ class CameraCase:
 
     def __init__(self, env: Any, lab: CameraLab, shutter: int = 0) -> None:
         self.env, self.lab, self.shutter = env, lab, shutter
+        self.counted = 0  #: the shots before a restart
+        #: whether the case ends in the change to the USB screen that ``screen_change`` describes
+        self.leaves_for_usb_screen = False
         self.preconditions: dict[str, str] = {}
         self.measures: list[dict[str, Any]] = []
         #: values that explain the measures and decide nothing
@@ -676,7 +679,7 @@ class CameraCase:
         self.require(
             "live view", state == camrun.STILL_LIVE_VIEW, f"GUI state 0x{state:04X}"
         )
-        self.card, self.shots = self.env.card(), self.env.shutter_count()
+        self.card, self.shots = self.env.card(), self.env.shutter_count(self.env.link)
         self.env.begin()
         if (
             HOME not in self.env.kept
@@ -739,11 +742,15 @@ class CameraCase:
         Raises:
             NotRun: the autofocus found nothing to focus on, so the camera took no photo.
         """
-        before = self.env.shutter_count()
+        before = self.env.shutter_count(self.env.link)
         act = press or (lambda: camrecipes.take_photo(self.env.cam))
         made: list[dict[str, Any]] = self.env.collect(self, count, act, keep, kinds)
         autofocus = self.lab.ask("get", id=25) != MF
-        if press is None and autofocus and self.env.shutter_count() == before:
+        if (
+            press is None
+            and autofocus
+            and self.env.shutter_count(self.env.link) == before
+        ):
             raise NotRun("light: the autofocus found nothing to focus on")
         return made
 
@@ -795,6 +802,11 @@ class CameraCase:
             try:
                 left = self.put_back(now or self.env.state())
                 self.measure(NOT_BACK[0], left, [], True)
+                state, _ = camrun.to_live_view(
+                    self.env.link, self.lab.wait, camrun.PACE
+                )
+                live_view = hex(camrun.STILL_LIVE_VIEW)
+                self.measure(NOT_BACK[3], hex(state), live_view, True)
             finally:
                 self.notes["taken off the card at the end"], stay = self.env.clear()
                 self.measure(NOT_BACK[1], stay, [], True)
@@ -802,6 +814,14 @@ class CameraCase:
                 self.measure(NOT_BACK[2], self.env.card(), self.card, True)
                 if not stay:
                     self.env.end()
+
+    def restarts(self, before: Any, restart: Callable[[], Any]) -> None:
+        """Do ``restart``, which answers the new link, and count the shots on both sides of it. ``before``: the link until
+        then. ``file reboot`` leaves out the power-off save, and ``prm psave 8`` saves the settings only: the count (0x8344,
+        in the EEROM bank) goes back to its last saved value."""
+        self.counted += self.env.shutter_count(before) - self.shots
+        self.shots = 0  # a camera that stays away gives no count, and a whole count as the rise fails the case
+        self.shots = self.env.shutter_count(restart())
 
     def rest(self, now: dict[str, Any]) -> None:
         """Measure what else changed: the settings that the case did not write, the shutter count, and errors."""
@@ -814,10 +834,13 @@ class CameraCase:
             if int(i) not in allowed and row[:2] != now["settings"][i][:2]
         }
         self.measure("other settings changed", other, {}, True)
-        rise = self.env.shutter_count() - self.shots
+        rise = self.counted + self.env.shutter_count(self.env.link) - self.shots
         self.measure("shutter count", rise, self.shutter, True)
+        stock_change = screen_change(self.records) if self.leaves_for_usb_screen else []
         errors = [
-            r["args"].get("code") for r in self.records if r["event"] == "fw_error"
+            r["args"].get("code")
+            for r in self.records
+            if r["event"] == "fw_error" and r not in stock_change
         ]
         stock = [e for e in errors if int(str(e), 0) in STOCK_ERRORS]
         self.measure(
@@ -887,7 +910,12 @@ def run_camera(
 
 
 #: The measures of a camera that is not as it was before the case. No other case may run on it.
-NOT_BACK = ("settings not put back", "files left on the card", "card")
+NOT_BACK = (
+    "settings not put back",
+    "files left on the card",
+    "card",
+    "screen at the end",
+)
 
 
 def not_put_back(measures: list[dict[str, Any]]) -> list[str]:
@@ -1008,9 +1036,9 @@ class Body:
             "free bytes": camprim.free_bytes(self.link),
         }
 
-    def shutter_count(self) -> int:
+    def shutter_count(self, link: Any) -> int:
         """The shutter count."""
-        answer = camprim.sdk_api(self.link, "l06")
+        answer = camprim.sdk_api(link, "l06")
         found = re.search(r"API_MAINTENANCE_RELEASE\s+0x([0-9A-Fa-f]+)", answer)
         assert found, f"no shutter count: {answer[:120]}"
         return int(found[1], 16)
@@ -1061,15 +1089,54 @@ class Body:
         ]
 
     def halves(self) -> list[bool]:
-        """For the left and the right half of the camera's video page: whether it shows a picture and no flat color."""
-        page = camrun.read_ram(self.link, VIDEO_PAGE, VIDEO_ROW * 480)
+        """For the left and the right half of the picture that the display shows: whether it is a picture and no flat color."""
+        page = int.from_bytes(camrun.read_ram(self.link, SHOWN, 4), "little")
+        row, width = ROWS.get(page, OTHER_ROW)
+        if not camlink.peek_allowed(page, 2):
+            return [False, False]
+        lines = [
+            camrun.read_ram(self.link, page + y * row, width)
+            for y in range(120, 360, 8)
+        ]
         out = []
-        for at in (0, VIDEO_ROW // 2):
-            rows = [
-                page[y * VIDEO_ROW + at :][: VIDEO_ROW // 2] for y in range(120, 360, 8)
-            ]
+        for at in (0, width // 2):
+            rows = [line[at : at + width // 2] for line in lines]
             out.append(len(set(b"".join(rows))) > 16)
         return out
+
+
+#: Olympus's live view task writes these when a stop (0x7E599C38) or a start (0x7E5998AC) comes in the wrong state, and
+#: does nothing else; both functions are stock 1.6's.
+STOP_REFUSED, START_REFUSED = 0x25000A24, 0x25000A23
+
+
+def screen_change(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The two errors of one way: with the cable in, the end of an interval sequence goes to the USB screen, which stops a
+    live view that has ended (at most 1 s after ``iv_end``), and our live 1 then starts it from there (at most 0.5 s after).
+    One of each at most; an error at any other time is not one of them."""
+
+    def near(event: str, first: int, last: int, **args: Any) -> bool:
+        """Whether this event came from ``first`` to ``last`` us after the error."""
+        return any(
+            r["event"] == event
+            and first <= r["time_us"] - at <= last
+            and args.items() <= {**r["args"], **r["args"].get("what", {})}.items()
+            for r in records
+            if isinstance(r["args"].get("what", {}), dict)
+        )
+
+    found: list[dict[str, Any]] = []
+    for r in sorted(records, key=lambda r: int(r["time_us"])):
+        if r["event"] != "fw_error" or len(found) == 2:
+            continue
+        at, code = r["time_us"], int(str(r["args"].get("code")), 0)
+        if not found:
+            to_usb = near("usb_lcd", 0, 500_000, gui="0x6005")
+            stop = code == STOP_REFUSED and near("iv_end", -1_000_000, 0) and to_usb
+            found += [r] if stop else []
+        elif code == START_REFUSED and near("usb_live_start", -500_000, 0, parameter=1):
+            found.append(r)
+    return found
 
 
 def one_a_shot(names: Iterable[str]) -> list[str]:
@@ -1079,8 +1146,12 @@ def one_a_shot(names: Iterable[str]) -> list[str]:
     )[::-1]
 
 
-#: The video page that playback draws (release-3's screen copies, stop E), and the bytes of a row of it.
-VIDEO_PAGE, VIDEO_ROW = 0xBD73E000, 1440
+#: The word that holds the address of the picture that the display shows (the display's registers as the firmware keeps
+#: them; screen copies of webcam-17, 081 and 083, 2026-12-26).
+SHOWN = 0x60505F40
+#: The bytes from a row to the next one, and those that show, of the video page that playback draws (1024 pixels of 2 bytes,
+#: 720 of them on the screen), and of any other picture (640 pixels, as 0xA2753200, which 083 found on the display).
+ROWS, OTHER_ROW = {0xBD73E000: (2048, 1440)}, (1280, 1280)
 
 
 def exif(path: Path) -> dict[str, Any]:

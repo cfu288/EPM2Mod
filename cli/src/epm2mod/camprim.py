@@ -351,7 +351,8 @@ def ui_key_playback(link: Transport, level: Literal[0, 1]) -> str:
 
     Camera:
         The card runner sent these lines and the camera opened playback (regression-shipped.src step ABK, camera
-        2026-12-10). Over the cable in the shooting session: not run yet. Playback faults the emulator.
+        2026-12-10). Over the cable it opens playback with the camera's print screen over it (webcam-7, webcam-15 and
+        webcam-17, screen copies of 2026-12-14 to 2026-12-26), or the USB screen (080 and 081, 2026-12-26).
     """
     return shell(link, f"ui key skey 135 {level}")
 

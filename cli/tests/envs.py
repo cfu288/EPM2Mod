@@ -590,12 +590,12 @@ class CameraEnv(Env):
         return self.back()
 
     def reset(self) -> list[str]:
-        """A case left the camera changed: restart it over USB from live view, and put back what the session found; what did
-        not go back. The files that stay are in ``strays``."""
+        """A case left the camera changed: restart it over USB, and put back what the session found; what did not go back. The
+        files that stay are in ``strays``. The restart comes first, from any screen: one screen ends only with it
+        (``camrun.REMOVE_CABLE``)."""
         try:
             with self.lock:
                 let_go(self.link)
-                camrun.to_live_view(self.link, self.cam.wait, camrun.PACE)  # type: ignore[union-attr]
                 self.link = camrecipes.restart_camera(self.cam, "mtp", self.opener)  # type: ignore[arg-type]
                 self.cam = camrecipes.Cam(self.link, say=self.said.append)
                 camrecipes.start_shooting(self.cam)
@@ -923,7 +923,8 @@ class CameraEnv(Env):
                 self.cam.wait(camrun.POLL)  # type: ignore[union-attr]
                 waited += camrun.POLL
                 quiet = 0.0 if camrun.recording(self.link) else quiet + camrun.POLL
-            if camprim.gui_state(self.link) not in camrecipes.LIVE_VIEW_STATES:
+            # live view of the movie mode is at rest too
+            if camprim.gui_state(self.link) >> 8 != camrestore.MOVIE_LIVE_VIEW >> 8:
                 camrun.to_live_view(self.link, self.cam.wait, camrun.PACE)  # type: ignore[union-attr]
             return []
 
@@ -944,11 +945,13 @@ class CameraEnv(Env):
             return done + [f"on the card: {x}" for x in left]
 
         def menu() -> list[str]:
-            """The full menu's remembered place."""
+            """The full menu's remembered place. It leaves the menu by a half press, and in the user's S-AF that can move
+            the Magnify frame (setting 337), so the settings go back once more."""
             with self.lock:
                 camrecipes.to_menu_place(self.cam, *self.menu_place)  # type: ignore[arg-type]
             tab, row = self.menu_place
-            return [f"menu place: back to tab {tab}, row {row}"]
+            again = [x for x in self.restore(self.start_state) if x not in lines]
+            return [f"menu place: back to tab {tab}, row {row}", *again]
 
         def compare() -> list[str]:
             """What the owner would find changed, whatever the steps before it said."""
