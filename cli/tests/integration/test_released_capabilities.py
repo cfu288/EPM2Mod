@@ -91,14 +91,14 @@ class ReleasedBuildTests(unittest.TestCase):
         self.assertEqual(cammovie.firmware_label(self.link().peek), RELEASED)
         self.assertNotIn(RELEASED, [d.label for d in all_descriptions(PATHS)])
 
-    @case("webcam", "A released version offers the webcam.")
+    @case("webcam", "A released version offers the webcam.", covers=["webcam/offered"])
     def test_the_webcam_is_offered(self) -> None:
         webcam = camwebcam.Controller(self.link, lambda width: None, port=0)  # type: ignore[arg-type, return-value]
         webcam.check()
         self.wait(lambda: webcam.checked["status"] != "checking")
         self.assertEqual(webcam.checked, {"status": "ok", "error": "", "problem": ""})
 
-    @case("tethering", "A released version offers tethered shooting.")
+    @case("tethering", "A released version offers tethered shooting.", covers=["tethering/offered"])
     def test_tethering_is_offered(self) -> None:
         app = serve.App(PATHS, static=Path(tempfile.gettempdir()), open_camera=self.link, on_usb=lambda: True)
         with mock.patch.object(serve, "TETHER_AVAILABLE", True):

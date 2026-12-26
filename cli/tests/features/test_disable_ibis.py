@@ -9,7 +9,7 @@ from featurelab import GRAY, Lab
 from epm2mod.testcases import CAMERA, EMULATOR
 
 
-@case("Disable IBIS", on=(EMULATOR, CAMERA))
+@case("Disable IBIS", on=(EMULATOR, CAMERA), covers=["disable_ibis/menu"])
 def test_image_stabilizer_is_gray(lab: Lab, p: Profile) -> None:
     """With Disable IBIS, Image Stabilizer is gray in the menu."""
     lab.open_menu("Shooting Menu 2")

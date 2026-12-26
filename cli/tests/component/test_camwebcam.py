@@ -997,7 +997,7 @@ class Stream(unittest.TestCase):
         self.assertEqual(report.ended, "stopped")
         self.assertEqual(calls.count("finish"), 1)
 
-    @case("webcam", "When the camera gets too hot, the webcam ends the session before the camera switches itself off.")
+    @case("webcam", "When the camera gets too hot, the webcam ends the session before the camera switches itself off.", covers=["webcam/too-hot"])
     def test_near_lock_the_session_ends_cleanly_first(self) -> None:
         report, calls, error = self.heat([0x200, 0xC0, 0xB0 + W.LOCK_MARGIN])
         self.assertIsInstance(error, W.TooHot)

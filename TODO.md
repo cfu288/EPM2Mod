@@ -31,7 +31,7 @@ The first two are in v2026.12.11 and webcam-17. Each has a check that is expecte
    - Smallest fix, not tried: at the start of `T_PMF` (`gen/snap-focus/snap.s`), return when 482 is 1.
 
 The next bugs are for the release after webcam-17. Each is seen in the emulator only (2026-12-26), and none has a test yet.
-The ID is the row in the state charts (`cli/tests/regression/states/`).
+The ID is the row in the state charts (`cli/tests/features/states/`).
 
 3. **Preset MF is half on after an off and on** (`snap_focus/off-on`). Also in v2026.12.11.
    - Reproduce: press Fn with Preset MF, then switch the camera off and on.

@@ -34,6 +34,7 @@ def lab(bench: Bench) -> list[str]:
     on=EMULATOR,
     tool="usb-card-write",
     lines=(f"/{LAB_FILE} on the card reads back equal",),
+    covers=["card_over_usb/write"],
 )
 def test_written_whole(bench: Bench) -> list[str]:
     """A look pack that my computer sends in parts is on the card byte for byte."""
@@ -45,6 +46,7 @@ def test_written_whole(bench: Bench) -> list[str]:
     on=EMULATOR,
     tool="usb-card-write",
     lines=(f"a new open of {LAB_FILE} replaces it",),
+    covers=["card_over_usb/replace"],
 )
 def test_replaced(bench: Bench) -> list[str]:
     """A new look pack replaces the one on the card."""
@@ -63,6 +65,7 @@ def test_replaced(bench: Bench) -> list[str]:
         "a longer name than the list",
         "a path of 101 B",
     ),
+    covers=["card_over_usb/unknown-file"],
 )
 def test_refuses_other_files(bench: Bench) -> list[str]:
     """The camera writes no file that it does not know."""
@@ -74,6 +77,7 @@ def test_refuses_other_files(bench: Bench) -> list[str]:
     on=EMULATOR,
     tool="usb-card-write",
     lines=("remove an unlisted path",),
+    covers=["card_over_usb/remove-photo"],
 )
 def test_does_not_remove_a_photo(bench: Bench) -> list[str]:
     """The camera does not remove a photo for the computer."""
@@ -85,6 +89,7 @@ def test_does_not_remove_a_photo(bench: Bench) -> list[str]:
     on=EMULATOR,
     tool="usb-card-write",
     lines=("the refusals left the card as it was",),
+    covers=["card_over_usb/unknown-file"],
 )
 def test_a_refusal_changes_nothing(bench: Bench) -> list[str]:
     """After a file that the camera refused, my card is as it was."""
@@ -110,7 +115,13 @@ def write_and_remove(c: CameraCase) -> dict[str, Any]:
 
 
 @case(
-    "card over USB", on=CAMERA, when=RELEASE, seconds=35, shares="card file", mac=True
+    "card over USB",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=35,
+    shares="card file",
+    mac=True,
+    covers=["card_over_usb/write"],
 )
 def test_write(c: CameraCase) -> None:
     """My computer puts a file on the card through the camera, byte for byte."""
@@ -118,7 +129,15 @@ def test_write(c: CameraCase) -> None:
     c.measure("the bytes read back are those written", found["same"], True)
 
 
-@case("card over USB", on=CAMERA, when=RELEASE, seconds=0, shares="card file", mac=True)
+@case(
+    "card over USB",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=0,
+    shares="card file",
+    mac=True,
+    covers=["card_over_usb/remove"],
+)
 def test_remove(c: CameraCase) -> None:
     """My computer takes that file off the card again, and no other."""
     found = c.once("card file", write_and_remove)

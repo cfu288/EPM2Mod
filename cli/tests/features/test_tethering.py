@@ -18,6 +18,7 @@ from epm2mod.testcases import CAMERA, RELEASE
     shares="tethered photos",
     uses=("screen over USB",),
     mac=True,
+    covers=["tethering/photo"],
 )
 def test_photos_land(c: CameraCase) -> None:
     """Each photo that I take with the shutter button lands in my folder on the Mac, whole and once."""

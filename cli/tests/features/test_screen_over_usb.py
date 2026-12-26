@@ -55,19 +55,43 @@ def no_session(c: CameraCase) -> web.ScreenSession:
     return web.ScreenSession(watch)
 
 
-@case(FEATURE, on=CAMERA, when=RELEASE, seconds=65, shares="no session", mac=True)
+@case(
+    FEATURE,
+    on=CAMERA,
+    when=RELEASE,
+    seconds=65,
+    shares="no session",
+    mac=True,
+    covers=["screen_over_usb/time-passes"],
+)
 def test_dark_after_my_time(c: CameraCase) -> None:
     """Plugged in, my camera's screen goes dark after my Backlit LCD time."""
     judge(c, c.once("no session", no_session), "SCR1")
 
 
-@case(FEATURE, on=CAMERA, when=RELEASE, seconds=0, shares="no session", mac=True)
+@case(
+    FEATURE,
+    on=CAMERA,
+    when=RELEASE,
+    seconds=0,
+    shares="no session",
+    mac=True,
+    covers=["screen_over_usb/key"],
+)
 def test_a_press_lights_it(c: CameraCase) -> None:
     """A button press lights the dark screen."""
     judge(c, c.once("no session", no_session), "SCR2")
 
 
-@case(FEATURE, on=CAMERA, when=RELEASE, seconds=0, shares="no session", mac=True)
+@case(
+    FEATURE,
+    on=CAMERA,
+    when=RELEASE,
+    seconds=0,
+    shares="no session",
+    mac=True,
+    covers=["screen_over_usb/time-passes"],
+)
 def test_the_backlight_follows(c: CameraCase) -> None:
     """The backlight itself is on and off when the firmware says so."""
     judge(c, c.once("no session", no_session), "SCR8")
@@ -85,6 +109,7 @@ TETHER = "tethered photos"
     shares=TETHER,
     uses=("tethering",),
     mac=True,
+    covers=["screen_over_usb/tethering-starts"],
 )
 def test_tethering_starts_lit(c: CameraCase) -> None:
     """When I start to tether, the dark screen lights, and it goes dark after my Backlit LCD time."""
@@ -100,6 +125,7 @@ def test_tethering_starts_lit(c: CameraCase) -> None:
     shares=TETHER,
     uses=("tethering",),
     mac=True,
+    covers=["screen_over_usb/tethering-key"],
 )
 def test_a_press_while_tethering(c: CameraCase) -> None:
     """While I tether, a button press lights the dark screen."""
@@ -115,6 +141,7 @@ def test_a_press_while_tethering(c: CameraCase) -> None:
     shares=TETHER,
     uses=("tethering",),
     mac=True,
+    covers=["screen_over_usb/tethering-starts"],
 )
 def test_the_backlight_follows_while_tethering(c: CameraCase) -> None:
     """While I tether, the backlight itself is on and off when the firmware says so."""
@@ -134,6 +161,7 @@ WITH = ("webcam", "tethering")
     shares=WEBCAM,
     uses=WITH,
     mac=True,
+    covers=["screen_over_usb/webcam-starts"],
 )
 def test_dark_in_a_webcam_session(c: CameraCase) -> None:
     """While the webcam streams, the screen is dark, also after a photo, and a press lights it for my Backlit LCD time only."""
@@ -149,6 +177,7 @@ def test_dark_in_a_webcam_session(c: CameraCase) -> None:
     shares=WEBCAM,
     uses=WITH,
     mac=True,
+    covers=["screen_over_usb/webcam-starts"],
 )
 def test_the_backlight_is_off_in_a_webcam_session(c: CameraCase) -> None:
     """While the webcam streams, the backlight itself is off."""
@@ -164,6 +193,7 @@ def test_the_backlight_is_off_in_a_webcam_session(c: CameraCase) -> None:
     shares=WEBCAM,
     uses=WITH,
     mac=True,
+    covers=["screen_over_usb/webcam-starts"],
 )
 def test_no_timer_in_a_webcam_session(c: CameraCase) -> None:
     """While the webcam streams, the camera does not start its own Backlit LCD time."""
@@ -181,7 +211,13 @@ def lab(bench: Bench) -> list[str]:
     return boot_lab(bench, "usb-screen", str(bench.image), start, out)
 
 
-@case(FEATURE, on=EMULATOR, tool="usb-screen", lines=("O1 ",))
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="usb-screen",
+    lines=("O1 ",),
+    covers=["screen_over_usb/time-passes"],
+)
 def test_rule_dark(bench: Bench) -> list[str]:
     """Plugged in with no session, the firmware switches the screen off after the Backlit LCD time."""
     return lab(bench)
@@ -197,6 +233,7 @@ def test_rule_dark(bench: Bench) -> list[str]:
         "KC2 ",
     ),
     needs=("O1 ",),
+    covers=["screen_over_usb/key"],
 )
 def test_rule_key(bench: Bench) -> list[str]:
     """A key lights the dark screen, whether I press it or the computer does."""
@@ -211,13 +248,20 @@ def test_rule_key(bench: Bench) -> list[str]:
         "S1 ",
         "S3 ",
     ),
+    covers=["screen_over_usb/webcam-starts"],
 )
 def test_rule_webcam_dark(bench: Bench) -> list[str]:
     """A webcam session keeps the screen dark, also when it was dark before."""
     return lab(bench)
 
 
-@case(FEATURE, on=EMULATOR, tool="usb-screen", lines=("S2 ",))
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="usb-screen",
+    lines=("S2 ",),
+    covers=["screen_over_usb/webcam-ends"],
+)
 def test_rule_webcam_end(bench: Bench) -> list[str]:
     """The end of a webcam session lights the screen."""
     return lab(bench)
@@ -233,19 +277,32 @@ def test_rule_webcam_end(bench: Bench) -> list[str]:
         "K4 ",
         "K6 ",
     ),
+    covers=["screen_over_usb/webcam-key"],
 )
 def test_rule_webcam_key(bench: Bench) -> list[str]:
     """In a webcam session a key lights the screen for the Backlit LCD time, at most for a minute."""
     return lab(bench)
 
 
-@case(FEATURE, on=EMULATOR, tool="usb-screen", lines=("K1 ",))
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="usb-screen",
+    lines=("K1 ",),
+    covers=["screen_over_usb/webcam-movie-button"],
+)
 def test_rule_computer_key(bench: Bench) -> list[str]:
     """The key with which the computer starts the recording does not light the screen."""
     return lab(bench)
 
 
-@case(FEATURE, on=EMULATOR, tool="usb-screen", lines=("K5 ",))
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="usb-screen",
+    lines=("K5 ",),
+    covers=["screen_over_usb/webcam-key-then-ends"],
+)
 def test_rule_key_then_end(bench: Bench) -> list[str]:
     """After a key, the end of the webcam session leaves the screen lit."""
     return lab(bench)
@@ -261,6 +318,7 @@ def test_rule_key_then_end(bench: Bench) -> list[str]:
         "TE3 ",
         "TE4 ",
     ),
+    covers=["screen_over_usb/tethering-starts", "screen_over_usb/tethering-key"],
 )
 def test_rule_tethering(bench: Bench) -> list[str]:
     """While I tether, the screen follows the Backlit LCD time and my keys, as in normal use."""
@@ -276,25 +334,45 @@ def test_rule_tethering(bench: Bench) -> list[str]:
         "TE5 ",
     ),
     needs=("O1 ",),
+    covers=["screen_over_usb/tethering-starts"],
 )
 def test_rule_wake(bench: Bench) -> list[str]:
     """When tethering starts, the computer lights the dark screen."""
     return lab(bench)
 
 
-@case(FEATURE, on=EMULATOR, tool="usb-screen", lines=("W2 ",))
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="usb-screen",
+    lines=("W2 ",),
+    covers=["screen_over_usb/webcam-wake"],
+)
 def test_rule_wake_in_a_session(bench: Bench) -> list[str]:
     """When the computer lights the screen in a webcam session, it goes dark again after the Backlit LCD time."""
     return lab(bench)
 
 
-@case(FEATURE, on=EMULATOR, tool="usb-screen", lines=("TE6 ",))
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="usb-screen",
+    lines=("TE6 ",),
+    covers=["screen_over_usb/webcam-after-tethering"],
+)
 def test_rule_webcam_after_tethering(bench: Bench) -> list[str]:
     """A webcam session after tethering is dark, and tethering after it is lit."""
     return lab(bench)
 
 
-@case(FEATURE, on=EMULATOR, tool="usb-screen", lines=("L1 ",), needs=("O1 ",))
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="usb-screen",
+    lines=("L1 ",),
+    needs=("O1 ",),
+    covers=["screen_over_usb/cable-out"],
+)
 def test_rule_unplug(bench: Bench) -> list[str]:
     """When I pull the cable while the screen is dark, it lights."""
     return lab(bench)
@@ -309,37 +387,68 @@ def test_rule_unplug(bench: Bench) -> list[str]:
         "FL1 ",
     ),
     needs=("O1 ",),
+    covers=["screen_over_usb/update-starts"],
 )
 def test_rule_update(bench: Bench) -> list[str]:
     """From the first step of a firmware update to its end, the screen is lit."""
     return lab(bench)
 
 
-@case(FEATURE, on=EMULATOR, tool="usb-screen", lines=("T1 ",))
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="usb-screen",
+    lines=("T1 ",),
+    covers=["screen_over_usb/task-busy"],
+)
 def test_rule_busy_start(bench: Bench) -> list[str]:
     """When the camera cannot start the screen's task at once, it starts it with the next key."""
     return lab(bench)
 
 
-@case(FEATURE, on=EMULATOR, tool="usb-screen", lines=("R1 ",))
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="usb-screen",
+    lines=("R1 ",),
+    covers=["screen_over_usb/task-taken"],
+)
 def test_rule_refused(bench: Bench) -> list[str]:
     """When the camera uses that task for something else, the screen stays as Olympus has it."""
     return lab(bench)
 
 
-@case(FEATURE, on=EMULATOR, tool="usb-screen", lines=("N1 ",))
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="usb-screen",
+    lines=("N1 ",),
+    covers=["screen_over_usb/storage"],
+)
 def test_rule_storage(bench: Bench) -> list[str]:
     """In USB mode Storage, the screen is as Olympus has it."""
     return lab(bench)
 
 
-@case(FEATURE, on=EMULATOR, tool="usb-screen", lines=("N2 ",))
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="usb-screen",
+    lines=("N2 ",),
+    covers=["screen_over_usb/hold"],
+)
 def test_rule_hold(bench: Bench) -> list[str]:
     """With Backlit LCD on Hold and no session, the screen stays lit."""
     return lab(bench)
 
 
-@case(FEATURE, on=EMULATOR, tool="usb-screen", lines=("F1 ",))
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="usb-screen",
+    lines=("F1 ",),
+    covers=["screen_over_usb/any-order"],
+)
 def test_rule_no_freeze(bench: Bench) -> list[str]:
     """In none of these orders does the camera freeze."""
     return lab(bench)

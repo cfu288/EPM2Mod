@@ -49,7 +49,13 @@ def gray(lab: Lab) -> bool:
     return not [s for s in rows if s != GRAY]
 
 
-@case("interval shooting", on=(EMULATOR, CAMERA), given=off, starts=can_wait)
+@case(
+    "interval shooting",
+    on=(EMULATOR, CAMERA),
+    given=off,
+    starts=can_wait,
+    covers=["interval_shooting/on"],
+)
 def test_on_waits_for_the_shutter_button(lab: Lab, p: Profile) -> None:
     """With Time Lapse Settings On, the camera waits for the shutter button."""
     lab.menu(*TIME_LAPSE, choose="On")
@@ -57,7 +63,13 @@ def test_on_waits_for_the_shutter_button(lab: Lab, p: Profile) -> None:
     assert lab.ask("gui") == 0x5B00, f"GUI state 0x{lab.ask('gui'):04X}"
 
 
-@case("interval shooting", on=(EMULATOR, CAMERA), given=off, starts=can_wait)
+@case(
+    "interval shooting",
+    on=(EMULATOR, CAMERA),
+    given=off,
+    starts=can_wait,
+    covers=["interval_shooting/off"],
+)
 def test_off_brings_my_settings_back(lab: Lab, p: Profile) -> None:
     """Time Lapse Settings Off brings back what On had changed, such as the drive mode."""
     dial, before = lab.dial(), lab.table()
@@ -66,7 +78,13 @@ def test_off_brings_my_settings_back(lab: Lab, p: Profile) -> None:
     left(lab, dial, before)
 
 
-@case("interval shooting", on=(EMULATOR, CAMERA), given=on, starts=can_wait)
+@case(
+    "interval shooting",
+    on=(EMULATOR, CAMERA),
+    given=on,
+    starts=can_wait,
+    covers=["interval_shooting/mode-ends"],
+)
 def test_another_mode_ends_it(lab: Lab, p: Profile) -> None:
     """A change to iAUTO ends the wait."""
     lab.ask("put", values={442: 0})
@@ -80,6 +98,7 @@ def test_another_mode_ends_it(lab: Lab, p: Profile) -> None:
     on=EMULATOR,
     given=show_custom_menu,
     starts=lambda p: not in_pasm(p),
+    covers=["interval_shooting/other-modes"],
 )
 def test_not_in_other_modes(lab: Lab, p: Profile) -> None:
     """Time Lapse Settings cannot be set in iAUTO, ART, SCN and movie mode."""
@@ -91,13 +110,19 @@ def test_not_in_other_modes(lab: Lab, p: Profile) -> None:
     on=EMULATOR,
     given=show_custom_menu,
     starts=lambda p: in_pasm(p) and not p.clock,
+    covers=["interval_shooting/no-clock"],
 )
 def test_not_without_the_clock(lab: Lab, p: Profile) -> None:
     """Time Lapse Settings cannot be set while the camera's clock is not set."""
     assert gray(lab), "the row can be set"
 
 
-@case("interval shooting", on=EMULATOR, only_known=True)
+@case(
+    "interval shooting",
+    on=EMULATOR,
+    only_known=True,
+    covers=["interval_shooting/lost-clock"],
+)
 def test_lost_clock(lab: Lab, p: Profile) -> None:
     """With Time Lapse Settings On and the clock lost, the camera starts in my shooting mode."""
     lab.live_view()
@@ -142,6 +167,7 @@ def sequence(c: CameraCase) -> list[dict[str, Any]]:
     seconds=40,
     shutter=FRAMES,
     shares="sequence",
+    covers=["interval_shooting/start"],
 )
 def test_takes_my_number_of_frames(c: CameraCase) -> None:
     """I set 3 frames, press the shutter button once, and get 3 photos."""
@@ -156,6 +182,7 @@ def test_takes_my_number_of_frames(c: CameraCase) -> None:
     seconds=0,
     shutter=FRAMES,
     shares="sequence",
+    covers=["interval_shooting/interval"],
 )
 def test_keeps_my_interval(c: CameraCase) -> None:
     """The photos of a sequence are at least my interval of 1 s apart."""

@@ -43,7 +43,7 @@ flowchart TD
 | `usb_update/older-firmware` | An older EPM2Mod version that cannot write files to the card over USB | Start the update | The command switches the camera to Storage, puts the file on the card, and says what to press on the camera | [Command tests] |
 | `usb_update/older-firmware-card` | An older EPM2Mod version that can write files to the card over USB | Start the update | The camera writes the file to its card, and the command says what to press on the camera | [Command tests] |
 | `usb_update/settings-kept` | Written | The new version starts | Unknown | None |
-| `usb_update/whole-update` | USB screen, MTP | The whole update on a real camera | The camera runs the new version (seen on the camera) | [Camera log] |
+| `usb_update/whole-update` | USB screen, MTP | The whole update on a real camera | The camera runs the new version (seen on the camera) | [Camera log], [tests] |
 
 [command]: ../../../../docs/dev/camera-shell.md#camera-flash
 

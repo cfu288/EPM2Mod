@@ -35,6 +35,7 @@ def update_lab(bench: Bench) -> list[str]:
         "the write after a passed check",
         "no backlight-off call on the way",
     ),
+    covers=["usb_update/write"],
 )
 def test_lit_before_the_write(bench: Bench) -> list[str]:
     """The camera lights its screen before it writes the new firmware."""
@@ -46,6 +47,7 @@ def test_lit_before_the_write(bench: Bench) -> list[str]:
     on=EMULATOR,
     tool="usb-flash-screen",
     lines=("the write before a check",),
+    covers=["usb_update/write-without-check"],
 )
 def test_no_write_before_the_check(bench: Bench) -> list[str]:
     """The camera refuses to write a firmware that it did not check."""
@@ -59,6 +61,7 @@ def test_no_write_before_the_check(bench: Bench) -> list[str]:
     seconds=90,
     uses=("screen over USB",),
     mac=True,
+    covers=["usb_update/whole-update"],
 )
 def test_install(c: CameraCase) -> None:
     """I update the camera over USB with its screen lit, and then it runs the new version."""

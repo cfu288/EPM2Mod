@@ -108,7 +108,7 @@ class Card(unittest.TestCase):
         rec.finish()
         self.assertEqual(link.settings[447], 0)
 
-    @case("webcam", "With a firmware that has no webcam, it says so and changes nothing.")
+    @case("webcam", "With a firmware that has no webcam, it says so and changes nothing.", covers=["webcam/wrong-firmware"])
     def test_wrong_firmware(self) -> None:
         """A firmware without nolimit (before usb-tools-9): no live session; the sentence names the build to flash."""
         for label, named in (("2027.01.23", "EPM2Mod 2027.01.23"), ("\x00" * 10, "Olympus's firmware")):
@@ -157,7 +157,7 @@ class Card(unittest.TestCase):
         self.assertIn("mode at the end: in use 76 (movie)", modes[2])
         self.assertIn("3 at the first start", modes[2])
 
-    @case("webcam", "When the webcam dies in the middle of a stream, its next start puts my settings back.")
+    @case("webcam", "When the webcam dies in the middle of a stream, its next start puts my settings back.", covers=["webcam/program-dies"])
     def test_a_killed_session_is_restored_at_the_next_start(self) -> None:
         """A session that never reached its end leaves its journal; the next start writes the user's values back
         first, with a line each, and its own end removes the journal."""
@@ -325,12 +325,12 @@ class OwnerSettings(Sessions):
             self.assertEqual((link.settings, link.other_function), (before, 0), owner)
             self.assertFalse(self.journal.exists(), owner)
 
-    @case("webcam", "With another function on my movie button, the webcam records, and the button is as I set it after.")
+    @case("webcam", "With another function on my movie button, the webcam records, and the button is as I set it after.", covers=["webcam/movie-button-function"])
     def test_a_reassigned_button_records_and_comes_back(self) -> None:
         """◉ Function Magnify (camera 2026-12-25), and Off."""
         self.records_and_comes_back({48: 2267}, {48: 0})
 
-    @case("webcam", "With a Motion JPEG movie quality, the webcam records, and the quality is as I set it after.")
+    @case("webcam", "With a Motion JPEG movie quality, the webcam records, and the quality is as I set it after.", covers=["webcam/motion-jpeg"])
     def test_a_motion_jpeg_quality_records_and_comes_back(self) -> None:
         self.records_and_comes_back({45: 4, 405: 1}, {45: 3})
 
@@ -363,7 +363,7 @@ class OwnerSettings(Sessions):
                 self.assertEqual((link.settings[48], link.other_function), (button, 0))
                 self.assertFalse(self.journal.exists())
 
-    @case("webcam", "The settings of one camera are never written to another one.")
+    @case("webcam", "The settings of one camera are never written to another one.", covers=["webcam/program-dies"])
     def test_a_journal_is_never_written_to_another_camera(self) -> None:
         """A session killed on one camera waits in the file while another camera has its own sessions, a killed one
         too; each camera gets its own values (2026-12-25: the second camera got the first one's brightness)."""
@@ -401,7 +401,7 @@ class OwnerSettings(Sessions):
             rec.finish()
             self.assertEqual(link.settings, before)
 
-    @case("tethering", "What a killed tethering run changed goes back when I start the webcam next.")
+    @case("tethering", "What a killed tethering run changed goes back when I start the webcam next.", covers=["tethering/program-dies"])
     def test_what_a_killed_tethering_run_left_goes_back(self) -> None:
         """The restore file is one for both: a webcam start writes back the image quality that tethering changed."""
         link, _, _ = camera()
@@ -454,7 +454,7 @@ class OwnerSettings(Sessions):
         rec.finish()
         self.assertEqual(self.journal.read_text(), waiting)
 
-    @case("webcam", "When the camera does not start to record, the webcam says what to change on it.")
+    @case("webcam", "When the camera does not start to record, the webcam says what to change on it.", covers=["webcam/no-recording"])
     def test_no_recording_says_what_to_change_on_the_camera(self) -> None:
         """A camera that takes every press and records nothing (Panorama): the sentence names the mode to choose."""
         link, _, _ = camera()
@@ -482,7 +482,7 @@ class EmptyMovies(Sessions):
             rec.finish()
         return said
 
-    @case("webcam", "No empty movie of a webcam session stays on my card after the next connection.")
+    @case("webcam", "No empty movie of a webcam session stays on my card after the next connection.", covers=["webcam/empty-movie-removed"])
     def test_the_card_holds_no_file_of_a_session_after_the_next_connection(self) -> None:
         """Two sessions on one connection (their files are in no list: camera 2026-12-25), then a new connection."""
         link, _, _ = camera()
@@ -519,7 +519,7 @@ class EmptyMovies(Sessions):
                 self.assertEqual(link.files()[:3], self.BEFORE)
                 self.assertEqual(len(link.files()), 4)
 
-    @case("webcam", "The webcam never deletes a movie of mine that has the name of an empty one.")
+    @case("webcam", "The webcam never deletes a movie of mine that has the name of an empty one.", covers=["webcam/empty-movie-removed"])
     def test_a_noted_name_is_deleted_only_when_it_is_that_empty_file(self) -> None:
         """Another card: a movie of the noted name with bytes, two files of that name, or other times stay."""
         for case in ("bytes", "twice", "times"):
@@ -621,7 +621,7 @@ class Refusals(unittest.TestCase):
         """True if the movie key was sent."""
         return any(line.startswith("ui key skey 4617") for _, line in link.log)
 
-    @case("webcam", "When the camera does not get to live view, the webcam says so and presses no button.")
+    @case("webcam", "When the camera does not get to live view, the webcam says so and presses no button.", covers=["webcam/no-live-view"])
     def test_not_live_view(self) -> None:
         """A camera that stays on its USB screen: NotInLiveView."""
         link, rec, _ = camera()
@@ -630,7 +630,7 @@ class Refusals(unittest.TestCase):
             rec.start()
         self.assertFalse(self.pressed(link))
 
-    @case("webcam", "With no card in the camera, the webcam says so and does not start.")
+    @case("webcam", "With no card in the camera, the webcam says so and does not start.", covers=["webcam/no-card"])
     def test_no_card(self) -> None:
         """Media state 0x1001: CardNotReady."""
         link, rec, _ = camera()
@@ -639,7 +639,7 @@ class Refusals(unittest.TestCase):
             rec.start()
         self.assertFalse(self.pressed(link))
 
-    @case("webcam", "With a low battery, the webcam says so and does not start.")
+    @case("webcam", "With a low battery, the webcam says so and does not start.", covers=["webcam/battery-low-start"])
     def test_low_battery(self) -> None:
         """Battery 5 %: LowBattery."""
         link, rec, _ = camera()
@@ -775,7 +775,7 @@ class Live(unittest.TestCase):
         self.assertEqual(len(presses), 3)
         self.assertTrue(rec.running())
 
-    @case("webcam", "The webcam starts from the photo review screen.")
+    @case("webcam", "The webcam starts from the photo review screen.", covers=["webcam/start-from-shot-screen"])
     def test_start_on_the_shot_screen(self) -> None:
         """A start on the shot screen 0x5302 (left by a killed session, camera run 062) leaves it with one movie
         press and records; it does not refuse with "no shooting live view"."""

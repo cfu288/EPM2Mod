@@ -32,6 +32,7 @@ flowchart TD
 | `webcam/video-app-opens` | Stopped, camera in MTP | A video app opens the webcam | The picture comes by itself | [Guide] |
 | `webcam/start-from-shot-screen` | The camera shows the review of a photo, or focuses | Start | The Mac presses the key that leaves it, and the webcam starts | [Start tests] |
 | `webcam/picture` | Live, Full HD chosen in Picture Size | Wait | Full HD at 30 frames a second, without a gap over half a second and with little delay | [Guide], [tests] |
+| `webcam/long-session` | Live | An hour and more passes | The picture goes on until the camera's heat stays level | [Tests] |
 | `webcam/smaller-size` | Stopped, HD or Small chosen in Picture Size | Start | The picture has that size | [Guide], [app tests] |
 | `webcam/every-frame` | Live | Wait | The Mac gets each frame once and whole | [Rebuild notes], [tests] |
 | `webcam/card-untouched` | Live | Wait | Nothing goes to the card | [Guide], [tests] |

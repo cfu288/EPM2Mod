@@ -33,6 +33,7 @@ def load(lab: Lab) -> list[str]:
     card="looks",
     given=show_custom_menu,
     starts=with_card,
+    covers=["film_simulations/load"],
 )
 def test_load_looks(lab: Lab, p: Profile) -> None:
     """Load Looks puts the film simulations of my look pack in the ART menu."""
@@ -47,7 +48,12 @@ def loaded_pack(lab: Lab, p: Profile) -> None:
 
 
 @case(
-    "film simulations", on=EMULATOR, card="looks", given=loaded_pack, starts=with_card
+    "film simulations",
+    on=EMULATOR,
+    card="looks",
+    given=loaded_pack,
+    starts=with_card,
+    covers=["film_simulations/card-out", "film_simulations/off-on"],
 )
 def test_they_stay_without_the_card(lab: Lab, p: Profile) -> None:
     """The film simulations are still there when I start the camera without the card."""
@@ -65,7 +71,12 @@ def unchanged(lab: Lab) -> None:
     alive(lab)
 
 
-@case("film simulations", on=EMULATOR, given=show_custom_menu)
+@case(
+    "film simulations",
+    on=EMULATOR,
+    given=show_custom_menu,
+    covers=["film_simulations/no-file"],
+)
 def test_no_look_pack(lab: Lab, p: Profile) -> None:
     """Without a look pack, Load Looks changes no film simulation."""
     unchanged(lab)
@@ -77,6 +88,7 @@ def test_no_look_pack(lab: Lab, p: Profile) -> None:
     card="damaged looks",
     given=show_custom_menu,
     starts=with_card,
+    covers=["film_simulations/damaged"],
 )
 def test_damaged_look_pack(lab: Lab, p: Profile) -> None:
     """With a damaged look pack, Load Looks changes no film simulation."""
@@ -123,6 +135,7 @@ def bracket(c: CameraCase) -> tuple[dict[int, str], list[dict[str, Any]]]:
     shares="bracket",
     uses=("ART BKT in RAW Data Edit",),
     card="looks",
+    covers=["film_simulations/art-bkt-shot"],
 )
 def test_bracket_names(c: CameraCase) -> None:
     """Each JPEG of an ART BKT shot has the name of its film simulation."""
@@ -140,6 +153,7 @@ def test_bracket_names(c: CameraCase) -> None:
     shares="bracket",
     uses=("ART BKT in RAW Data Edit",),
     card="looks",
+    covers=["film_simulations/art6"],
 )
 def test_pin_hole_white_balance(c: CameraCase) -> None:
     """A film simulation in ART 6, Pin Hole's place, has the same white balance as in another place."""

@@ -75,7 +75,7 @@ class Controller(unittest.TestCase):
         webcam.stop()
         self.assertEqual(webcam.state()["status"], "stopped")
 
-    @case("webcam", "When I pull the cable and plug it in again, the app streams again by itself.")
+    @case("webcam", "When I pull the cable and plug it in again, the app streams again by itself.", covers=["webcam/cable-out"])
     def test_unplugged_then_back(self) -> None:
         """The camera leaves: waiting; it comes back: streaming again."""
         webcam, ram = controller()
@@ -87,7 +87,7 @@ class Controller(unittest.TestCase):
         until(lambda: webcam.state()["status"] == "streaming")
         webcam.stop()
 
-    @case("webcam", "With no camera plugged in, the app says what to do.")
+    @case("webcam", "With no camera plugged in, the app says what to do.", covers=["webcam/no-camera"])
     def test_no_camera_says_what_to_do(self) -> None:
         """No camera at the start: error, with the sentence."""
         webcam, _ = controller(missing=True)
@@ -135,7 +135,7 @@ class Controller(unittest.TestCase):
         self.assertEqual(made, [1280])
         webcam.stop()
 
-    @case("webcam", "When another EPM2Mod already streams, the app says so.")
+    @case("webcam", "When another EPM2Mod already streams, the app says so.", covers=["webcam/address-in-use"])
     def test_port_in_use_says_so(self) -> None:
         """Another program on the port: error, naming it, and no session starts."""
         import socket
@@ -752,7 +752,7 @@ class CameraLifecycle(unittest.TestCase):
                 self.request(path)
                 self.assertEqual(send.call_count, 2)
 
-    @case("tethering", "While I tether from the app, the webcam does not take the camera.")
+    @case("tethering", "While I tether from the app, the webcam does not take the camera.", covers=["tethering/video-app"])
     def test_tether_excludes_explicit_and_automatic_start_and_setup(self) -> None:
         self.app.tether = mock.Mock(status="connected")
         for action in ("start", "check"):

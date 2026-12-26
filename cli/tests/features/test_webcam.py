@@ -65,37 +65,85 @@ def judge(c: CameraCase, report: dict[str, Any], *ids: str) -> None:
     c.check("the stream", [v for v in judged if v[0] in ids])
 
 
-@case("webcam", on=CAMERA, when=RELEASE, seconds=65, shares="stream", mac=True)
+@case(
+    "webcam",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=65,
+    shares="stream",
+    mac=True,
+    covers=["webcam/picture"],
+)
 def test_full_hd(c: CameraCase) -> None:
     """My Mac shows the camera in Full HD at 30 frames a second."""
     judge(c, c.once("stream", stream), "W2", "W3", "W7")
 
 
-@case("webcam", on=CAMERA, when=RELEASE, seconds=0, shares="stream", mac=True)
+@case(
+    "webcam",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=0,
+    shares="stream",
+    mac=True,
+    covers=["webcam/picture"],
+)
 def test_no_gap(c: CameraCase) -> None:
     """The picture never stands still for more than half a second."""
     judge(c, c.once("stream", stream), "W4")
 
 
-@case("webcam", on=CAMERA, when=RELEASE, seconds=0, shares="stream", mac=True)
+@case(
+    "webcam",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=0,
+    shares="stream",
+    mac=True,
+    covers=["webcam/picture"],
+)
 def test_no_delay(c: CameraCase) -> None:
     """The Mac has each picture at once: half of them within 50 ms."""
     judge(c, c.once("stream", stream), "W9")
 
 
-@case("webcam", on=CAMERA, when=RELEASE, seconds=0, shares="stream", mac=True)
+@case(
+    "webcam",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=0,
+    shares="stream",
+    mac=True,
+    covers=["webcam/card-untouched"],
+)
 def test_nothing_on_the_card(c: CameraCase) -> None:
     """The webcam writes nothing to my card."""
     judge(c, c.once("stream", stream), "W5")
 
 
-@case("webcam", on=CAMERA, when=RELEASE, seconds=0, shares="stream", mac=True)
+@case(
+    "webcam",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=0,
+    shares="stream",
+    mac=True,
+    covers=["webcam/stop"],
+)
 def test_ends_when_asked(c: CameraCase) -> None:
     """When I stop the webcam, the camera ends its recording and says so."""
     judge(c, c.once("stream", stream), "W8", "W14")
 
 
-@case("webcam", on=CAMERA, when=RELEASE, seconds=0, shares="stream", mac=True)
+@case(
+    "webcam",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=0,
+    shares="stream",
+    mac=True,
+    covers=["webcam/every-frame"],
+)
 def test_every_frame_whole(c: CameraCase) -> None:
     """The Mac gets each frame once and whole, by the camera's own list of frames."""
     report = c.once("stream", stream)
@@ -114,13 +162,27 @@ def streams_with(c: CameraCase, mine: dict[int, int]) -> None:
     c.measure("my settings after the session", now, mine, True)
 
 
-@case("webcam", on=CAMERA, when=RELEASE, seconds=40, mac=True)
+@case(
+    "webcam",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=40,
+    mac=True,
+    covers=["webcam/movie-button-function"],
+)
 def test_movie_button_on_magnify(c: CameraCase) -> None:
     """The webcam starts when my movie button has another function, such as Magnify."""
     streams_with(c, {48: 2267})
 
 
-@case("webcam", on=CAMERA, when=RELEASE, seconds=40, mac=True)
+@case(
+    "webcam",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=40,
+    mac=True,
+    covers=["webcam/motion-jpeg"],
+)
 def test_motion_jpeg(c: CameraCase) -> None:
     """The webcam starts when my movie quality is Motion JPEG."""
     streams_with(c, {45: 3, 405: 1})
@@ -135,6 +197,7 @@ def test_motion_jpeg(c: CameraCase) -> None:
     shares="webcam photo",
     uses=("tethering", "screen over USB"),
     mac=True,
+    covers=["webcam/photo-lands"],
 )
 def test_photo_lands(c: CameraCase) -> None:
     """A photo that I take from the Mac during the stream lands in my folder, whole and once."""
@@ -152,6 +215,7 @@ def test_photo_lands(c: CameraCase) -> None:
     shares="webcam photo",
     uses=("tethering", "screen over USB"),
     mac=True,
+    covers=["webcam/photo"],
 )
 def test_picture_back_after_a_photo(c: CameraCase) -> None:
     """After a photo, the webcam's picture comes back."""
@@ -162,7 +226,14 @@ def test_picture_back_after_a_photo(c: CameraCase) -> None:
     c.notes["known issue W13, the picture back within 5 s: seconds"] = back
 
 
-@case("webcam", on=CAMERA, when=RELEASE, seconds=60, mac=True)
+@case(
+    "webcam",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=60,
+    mac=True,
+    covers=["webcam/camera-off"],
+)
 def test_back_after_the_camera_left(c: CameraCase) -> None:
     """When the camera goes off in the middle of the stream and comes back, the picture comes back by itself."""
     lines: list[str] = []
@@ -187,7 +258,14 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
     c.measure("frames after it", any(f[2] > up for f in report.frames), True)
 
 
-@case("webcam", on=CAMERA, when=RELEASE, seconds=40, movie=True)
+@case(
+    "webcam",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=40,
+    movie=True,
+    covers=["webcam/normal-movie"],
+)
 def test_normal_movie(c: CameraCase) -> None:
     """A movie that I record with the movie button, with the cable in, is saved whole on the card."""
     link, cam = c.env.link, c.env.cam
@@ -211,14 +289,23 @@ def test_normal_movie(c: CameraCase) -> None:
         c.check("the movie", cammovie.movie_verdicts(size, took, copy.read_bytes()))
 
 
-@case("webcam", on=EMULATOR, tool="frame-list", lines=("",))
+@case(
+    "webcam", on=EMULATOR, tool="frame-list", lines=("",), covers=["webcam/every-frame"]
+)
 def test_nothing_else_writes_the_frame_list(bench: Bench) -> list[str]:
     """No other part of the firmware writes where the camera keeps its list of frames."""
     out, start = str(bench.folder / "frame-list"), bench.state(Profile("stock"))
     return boot_lab(bench, "frame-list", str(bench.image), start, out)
 
 
-@case("webcam", on=CAMERA, when=SOAK, seconds=7500, mac=True)
+@case(
+    "webcam",
+    on=CAMERA,
+    when=SOAK,
+    seconds=7500,
+    mac=True,
+    covers=["webcam/long-session"],
+)
 def test_soak(c: CameraCase) -> None:
     """The webcam streams for an hour and more, past two resets of the movie's tables, until the camera's heat stays level."""
     from epm2mod import macptp

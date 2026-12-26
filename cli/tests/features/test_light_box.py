@@ -33,14 +33,28 @@ def displays(lab: Lab) -> set[int]:
     return shown
 
 
-@case("Light Box", on=EMULATOR, card="raws", given=show_custom_menu, starts=with_card)
+@case(
+    "Light Box",
+    on=EMULATOR,
+    card="raws",
+    given=show_custom_menu,
+    starts=with_card,
+    covers=["light_box/info-reaches-box"],
+)
 def test_info_reaches_the_light_box(lab: Lab, p: Profile) -> None:
     """With its row On, INFO in playback reaches the Light Box."""
     lab.menu(*INFO_SETTINGS, "@A011@ Info", "Light Box", choose="On")
     assert LIGHT_BOX in displays(lab), "INFO never shows the Light Box"
 
 
-@case("Light Box", on=EMULATOR, card="raws", given=show_custom_menu, starts=with_card)
+@case(
+    "Light Box",
+    on=EMULATOR,
+    card="raws",
+    given=show_custom_menu,
+    starts=with_card,
+    covers=["light_box/info-skips-box"],
+)
 def test_info_skips_the_light_box_when_off(lab: Lab, p: Profile) -> None:
     """With its row Off, INFO in playback does not show the Light Box."""
     lab.menu(*INFO_SETTINGS, "@A011@ Info", "Light Box", choose="Off")
@@ -50,7 +64,14 @@ def test_info_skips_the_light_box_when_off(lab: Lab, p: Profile) -> None:
 PLAYBACK = 0x3000
 
 
-@case("Light Box", on=CAMERA, when=RELEASE, seconds=25, card="raws")
+@case(
+    "Light Box",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=25,
+    card="raws",
+    covers=["light_box/two-photos"],
+)
 def test_two_photos(c: CameraCase) -> None:
     """The Light Box shows two of my photos side by side."""
     files = c.env.card().get("files", 2)

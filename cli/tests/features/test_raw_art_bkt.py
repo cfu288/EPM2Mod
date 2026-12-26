@@ -64,6 +64,7 @@ def develop(lab: Lab) -> int:
     card="raw",
     given=with_entries(414, 415),
     starts=with_card,
+    covers=["raw_art_bkt/yes"],
 )
 def test_a_jpeg_for_each_film(lab: Lab, p: Profile) -> None:
     """ART BKT turns one RAW into a JPEG in my Picture Mode and one for each film simulation that is On."""
@@ -77,6 +78,7 @@ def test_a_jpeg_for_each_film(lab: Lab, p: Profile) -> None:
     card="raw",
     given=with_entries(),
     starts=with_card,
+    covers=["raw_art_bkt/no-entry"],
 )
 def test_no_film_on(lab: Lab, p: Profile) -> None:
     """With no film simulation On, ART BKT makes the one JPEG in my Picture Mode."""
@@ -108,6 +110,7 @@ def developed(c: CameraCase, row: int, films: list[str]) -> None:
     shutter=1,
     uses=("film simulations",),
     card="raw",
+    covers=["raw_art_bkt/names"],
 )
 def test_bracket_names(c: CameraCase) -> None:
     """Each JPEG of ART BKT has the name of its film simulation."""
@@ -125,6 +128,7 @@ def test_bracket_names(c: CameraCase) -> None:
     shutter=1,
     uses=("film simulations",),
     card="raw",
+    covers=["raw_art_bkt/custom1"],
 )
 def test_custom1_name(c: CameraCase) -> None:
     """A RAW that I develop with Custom1 becomes a JPEG with the name of Custom1's film simulation."""

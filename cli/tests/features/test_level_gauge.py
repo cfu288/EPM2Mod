@@ -26,14 +26,24 @@ def screens(lab: Lab) -> set[int]:
     return shown
 
 
-@case("level gauge", on=(EMULATOR, CAMERA), given=show_custom_menu)
+@case(
+    "level gauge",
+    on=(EMULATOR, CAMERA),
+    given=show_custom_menu,
+    covers=["level_gauge/info-reaches-gauge"],
+)
 def test_info_reaches_the_gauge(lab: Lab, p: Profile) -> None:
     """With its row On, INFO reaches the Level Gauge in live view."""
     lab.menu(*INFO_SETTINGS, "LV-Info", "Level Gauge", choose="On")
     assert GAUGE in screens(lab), "INFO never shows the gauge"
 
 
-@case("level gauge", on=(EMULATOR, CAMERA), given=show_custom_menu)
+@case(
+    "level gauge",
+    on=(EMULATOR, CAMERA),
+    given=show_custom_menu,
+    covers=["level_gauge/info-skips-gauge"],
+)
 def test_info_skips_the_gauge_when_off(lab: Lab, p: Profile) -> None:
     """With its row Off, INFO does not show the Level Gauge."""
     lab.menu(*INFO_SETTINGS, "LV-Info", "Level Gauge", choose="Off")
@@ -52,7 +62,14 @@ def readings(c: CameraCase) -> list[tuple[int, ...]]:
     return list(zip(words[:COUNT], words[COUNT : 2 * COUNT], words[2 * COUNT :]))
 
 
-@case("level gauge", on=CAMERA, when=RELEASE, seconds=25, camera_only=("new readings",))
+@case(
+    "level gauge",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=25,
+    camera_only=("new readings",),
+    covers=["level_gauge/tilt"],
+)
 def test_follows_the_tilt_sensor(c: CameraCase) -> None:
     """The Level Gauge follows the camera's own tilt sensor."""
     c.start({273: 1})

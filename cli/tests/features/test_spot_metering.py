@@ -43,25 +43,35 @@ def moved(lab: Lab, kind: tuple[int, int], on: bool) -> int:
     return int(cells)
 
 
-@case("spot metering", on=EMULATOR, given=at_a_target)
+@case("spot metering", on=EMULATOR, given=at_a_target, covers=["spot_metering/spot"])
 def test_spot(lab: Lab, p: Profile) -> None:
     """With its row On, Spot meters at my AF target."""
     assert moved(lab, SPOT, True) == AWAY, "the spot is not at the target"
 
 
-@case("spot metering", on=EMULATOR, given=at_a_target)
+@case(
+    "spot metering",
+    on=EMULATOR,
+    given=at_a_target,
+    covers=["spot_metering/spot-hilight"],
+)
 def test_spot_hilight(lab: Lab, p: Profile) -> None:
     """With its row On, Spot Hilight meters at my AF target."""
     assert moved(lab, HILIGHT, True) == AWAY, "the spot is not at the target"
 
 
-@case("spot metering", on=EMULATOR, given=at_a_target)
+@case(
+    "spot metering",
+    on=EMULATOR,
+    given=at_a_target,
+    covers=["spot_metering/spot-shadow"],
+)
 def test_spot_shadow(lab: Lab, p: Profile) -> None:
     """With its row On, Spot Shadow meters at my AF target."""
     assert moved(lab, SHADOW, True) == AWAY, "the spot is not at the target"
 
 
-@case("spot metering", on=EMULATOR, given=at_a_target)
+@case("spot metering", on=EMULATOR, given=at_a_target, covers=["spot_metering/row-off"])
 def test_center_when_off(lab: Lab, p: Profile) -> None:
     """With its row Off, Spot meters in the center, as Olympus's own."""
     assert moved(lab, SPOT, False) == 0, "the spot is not in the center"
@@ -73,7 +83,12 @@ def all_targets(lab: Lab, p: Profile) -> None:
     lab.ask("put", values={40: 2})
 
 
-@case("spot metering", on=EMULATOR, given=all_targets)
+@case(
+    "spot metering",
+    on=EMULATOR,
+    given=all_targets,
+    covers=["spot_metering/all-targets"],
+)
 def test_center_with_all_targets(lab: Lab, p: Profile) -> None:
     """With All Targets, Spot meters in the center."""
     assert moved(lab, SPOT, True) == 0, "the spot is not in the center"
@@ -89,6 +104,7 @@ def grayed(p: Profile) -> bool:
     on=(EMULATOR, CAMERA),
     given=show_custom_menu,
     starts=lambda p: not grayed(p),
+    covers=["spot_metering/row-stores"],
 )
 def test_the_row_stores_on(lab: Lab, p: Profile) -> None:
     """The row Spot of Spot Metering keeps On."""
@@ -98,7 +114,13 @@ def test_the_row_stores_on(lab: Lab, p: Profile) -> None:
     assert lab.ask("get", id=SPOT[1]) == 1, "the row did not store On"
 
 
-@case("spot metering", on=EMULATOR, given=show_custom_menu, starts=grayed)
+@case(
+    "spot metering",
+    on=EMULATOR,
+    given=show_custom_menu,
+    starts=grayed,
+    covers=["spot_metering/gray"],
+)
 def test_gray_in_automatic_modes(lab: Lab, p: Profile) -> None:
     """The row Spot Metering is gray in iAUTO, SCN and movie mode, as Olympus's own Metering row."""
     try:
@@ -128,7 +150,14 @@ def light(photo: Path) -> dict[int, float]:
     return out
 
 
-@case("spot metering", on=CAMERA, when=RELEASE, seconds=35, shutter=2)
+@case(
+    "spot metering",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=35,
+    shutter=2,
+    covers=["spot_metering/spot"],
+)
 def test_exposure_follows_the_af_target(c: CameraCase) -> None:
     """With Spot On, the exposure of my photo follows the AF target."""
     first, second = TARGETS
