@@ -1,29 +1,40 @@
 # Link a Myset to a lens (GitHub issue 187). The comments name the transitions of section 2 of
 # experiments/2026-12-26-lens-myset/NOTES.md by their IDs, without the prefix lens_mysets/. mkspec_lens.py places the
-# sections and gives EV_LENS, EV_LINK, OLDFIX (what the base build calls at the mode handler's FIX site), OLDFIXE (what
+# sections and gives EV_LENS, EV_LINK, EV_REPORT, OLDFIX (what the base build calls at the mode handler's FIX site), OLDFIXE (what
 # FIXA jumps to when no button holds the Myset), log_put and the texts' ids.
 # Frame rule: `call X,[regs],N` keeps the return address at the caller's (0,sp); a routine that calls another needs
 # N = 4 x registers + 4 or more.
 
 .equ LOGON,    0xbe4fd042      # u8: 2 = the Debug Log row is Off (gen/log-menu/mkspec_log.py)
+.equ GUISTATE, 0xbe4fd096      # u16: the GUI state (gen/card-runner/runner.s, LAST)
 .equ REASON,   0x602b4ad4      # why the mode handler runs: 1 start, 3 the lens event
-.equ PRESENT,  0x604f651e      # u16: a lens is attached and answers
-.equ LENSID,   0x604f67b0      # the lens model: maker, sub-type and model bytes, as exiftool's LensType
+# The lens driver writes the model and the focal lengths from one packet, and sets PRESENT to 1 at the end of the lens's
+# start (0x7E51CBE7, the only place). When the lens goes it clears PRESENT before it clears the rest.
+.equ PRESENT,  0x604f651e      # u16: a lens is attached and its start is done
+.equ LENSID,   0x604f67b0      # the lens model: maker (2 bytes), model, sub-model. The firmware's own lens tables use these four
 .equ FOCAL,    0x604f67dc      # u16 widest, u16 longest focal length in mm
+.equ LENS_EVT, 0x04060060      # the app event that the lens driver sends when a lens comes or goes
 .equ LANGTAB,  0xbff3d000      # the loaded language: address of its text pointers
 .equ ROW,      37              # Mysets by Lens (u8, default 0, in the full reset list): 1 = On
 .equ SAVED,    1004            # settings 1004-1007: 1 when Myset1-4 holds settings
 .equ T_SET,    610             # "Set"
 
 # The store, in the settings memory's unused tail, after the look pack's areas. The camera saves it with the settings.
-# Zeros mean: no link, no last lens.
+# Without the signature its bytes mean nothing: no link, no last lens, no Myset held.
 .equ ST,       0x60404400      # 4 links of 8 B {u32 lens model, u16 widest, u16 longest}
-.equ LAST,     32              # u32: the last lens; 0 also while a lens waits for P, A, S or M
+.equ LAST,     32              # u32: the last lens the rule acted on; 0 none; WAITS = the next lens counts as just attached
 .equ HELD,     36              # u32: the Myset (16-19) that a lens switched on and that is still on, else 0
+.equ SIGN,     40              # u32: MAGIC
+.equ MAGIC,    0x314e4c4d      # "MLN1", the layout above
+.equ WAITS,    -1
+.equ UNKNOWN,  -1              # SEEN: no lens since the start
+.equ OFF,      -2              # SEEN: the row was Off; the next lens counts as just attached
 
 .section .x,"ax"
-SEEN:                            # the lens acted on in this session: 1 = none since the start, 0 = none now or not yet
-    .long 1
+SEEN:                            # the lens the rule acted on in this session; 0 = the next lens counts as just attached
+    .long UNKNOWN
+SHOWN:                           # the lens for which the page of a Myset shows Link Lens or Unlink Lens
+    .long 0
 
 # LENS: in place of the base build's check in the mode handler 0x7ECD5270, which runs at the start, at each return to
 # live view and at the lens event. The lens rule first, then the check.
@@ -39,41 +50,43 @@ TICK:
     calls (a1)                   # getModeDialState
     mov d0,d3
     mov ST,a2
+    mov (SIGN,a2),d0
+    cmp MAGIC,d0
+    bne 1f
     mov (HELD,a2),d0
+    cmp 0,d0
+    beq 1f
     cmp d3,d0
     beq 1f
     clr d0                       # I left the lens's Myset (leave-on-mode-screen, leave-by-button, choose-other-myset)
     mov d0,(HELD,a2)
-1:  call LENSNOW,[],4
+1:  mov ROW,d0
+    call s_7e67f822,[],4         # GetInfo
+    cmp 1,d0
+    beq 2f
+    mov OFF,d0                   # Off: nothing is written to the store or the log (attach-row-off, row-off-neutral)
+    mov d0,(SEEN)
+    bra 9f
+2:  mov (SIGN,a2),d0
+    cmp MAGIC,d0
+    beq 3f
+    call OPEN,[],4               # (store-not-signed)
+3:  call LENSNOW,[],4
     mov d0,d2
     mov (SEEN),d1
     cmp 0,d2
-    bne 3f
-    mov 8,d0                     # no lens yet since the start (start-no-lens-then-same, start-no-lens-then-other follow)
-    cmp 1,d1
+    bne 4f
+    mov 8,d0                     # no lens since the start (start-no-lens-then-same, start-no-lens-then-other follow)
+    cmp UNKNOWN,d1
     beq 8f
-    cmp 0,d1
-    beq 9f
     clr d0
     mov d0,(SEEN)
-    mov 7,d0                     # the lens was taken off
+    mov 7,d0                     # no lens now
     bra 8f
-3:  cmp d1,d2
-    beq 9f
-    mov ROW,d0
-    call s_7e67f822,[],4         # GetInfo
-    cmp 1,d0
-    beq 4f
-    clr d0                       # Off (attach-row-off). Switched On later, the lens counts as just attached (row-on-attached-lens)
-    mov d0,(SEEN)
-    mov (LAST,a2),d0
-    cmp d2,d0
-    beq 9f
-    mov d2,(LAST,a2)
-    mov 6,d0
-    bra 8f
-4:  mov (SEEN),d1
-    cmp 1,d1
+4:  clr d0                       # nothing new
+    cmp d1,d2
+    beq 8f
+    cmp UNKNOWN,d1
     bne 5f
     mov (LAST,a2),d0
     cmp d2,d0
@@ -81,19 +94,19 @@ TICK:
     mov d2,(SEEN)                # the lens from power-off (start-same-lens, start-no-lens-then-same)
     mov 1,d0
     bra 8f
-5:  mov d3,d0                    # only P, A, S, M, or a Myset that is on (attach-in-other-mode, attach-in-movie-mode)
+5:  movhu (GUISTATE),d0          # not between two shots of an interval shooting (attach-in-interval)
+    add -0x5b01,d0
+    cmp 3,d0
+    bls 51f
+    mov d3,d0                    # only P, A, S, M, or a Myset that is on (attach-in-other-mode, attach-in-movie-mode)
     add -9,d0
     cmp 3,d0
     bls 6f
     add -7,d0
     cmp 3,d0
     bls 6f
-    mov (LAST,a2),d0
-    cmp 0,d0
-    beq 9f
-    clr d0
-    mov d0,(LAST,a2)
-    mov 5,d0                     # waits
+51: call FORGET,[],4             # waits: the lens that is on at the next run counts (swaps-while-waiting, off-while-waiting)
+    mov 5,d0
     bra 8f
 6:  mov d2,(SEEN)
     mov d2,(LAST,a2)
@@ -143,23 +156,116 @@ TICK:
     call log_put,[],0
 9:  ret [d2,d3,a2,a3],24
 
-# LENSNOW: d0 = the attached lens's model, 0 for none (or one with no contacts).
+# LENSNOW: d0 = the attached lens's model, 0 for none (or one with no contacts). Changes d0 and d1 only.
 LENSNOW:
     movhu (PRESENT),d0
     cmp 0,d0
     beq 1f
-    mov (LENSID),d0
+    mov (LENSID),d1
+    movhu (PRESENT),d0           # still there: the model read is the lens's
+    cmp 0,d0
+    beq 1f
+    mov d1,d0
 1:  ret [],4
 
 # FIXL: FIXA found no button set to the Myset that is on (d3 = its mode dial state + 2247; frame [d2,d3],12). A Myset
-# that a lens switched on stays.
+# that a lens switched on stays, also with the row Off (row-off-while-on).
 FIXL:
-    mov (ST+HELD),d0
+    mov ST,a0
+    mov (SIGN,a0),d0
+    cmp MAGIC,d0
+    bne 1f
+    mov (HELD,a0),d0
     add 2247,d0
     cmp d3,d0
     bne 1f
     ret [d2,d3],12
 1:  jmp OLDFIXE
+
+# OPEN: an empty, signed store.
+OPEN:
+    call WIPE,[],4
+    mov MAGIC,d0
+    mov d0,(ST+SIGN)
+    ret [],4
+
+# WIPE: the store's bytes are 0. The signature goes first.
+WIPE:
+    mov ST+SIGN,a0
+    mov 11,d1
+    clr d0
+1:  mov d0,(a0)
+    add -4,a0
+    add -1,d1
+    bne 1b
+    ret [],4
+
+# FORGET: the lens that is on counts as just attached at the next run of the rule, also after a restart.
+FORGET:
+    clr d0
+    mov d0,(SEEN)
+    mov ST,a0
+    mov (SIGN,a0),d0
+    cmp MAGIC,d0
+    bne 1f
+    mov WAITS,d0
+    mov d0,(LAST,a0)
+1:  ret [],4
+
+.section .z,"ax"
+# RESET: in the app's Reset, Full (0x7E9E7C53), in place of its call of the settings reset 0x7E6FCF87, which answers 1
+# when it did nothing. After a reset the store is empty (reset-full).
+RESET:
+    call s_7e6fcf87,[d2],8
+    cmp 0,d0
+    bne 1f
+    call WIPE,[],4
+    clr d0
+1:  ret [d2],8
+
+# REPORT: in the app event task (0x7E96DD58), in place of its call of the filter 0x7E96DB39 with a0 = a3 and
+# a1 = d3 = the event {code, value}.
+# A lens that goes while a menu, a movie or playback is open counts too: the mode handler does not run there
+# (reattach-outside-live-view). When it goes because the camera sleeps, the wake works as a start (wake-same-lens,
+# wake-other-lens). With the row On each report goes to the log.
+REPORT:
+    mov a3,a0
+    mov d3,a1
+    call s_7e96db39,[a2],8
+    mov d0,a2
+    mov d3,a0
+    mov (a0),d0
+    cmp LENS_EVT,d0
+    bne 9f
+    call LENSNOW,[],4
+    cmp 0,d0
+    bne 1f
+    mov (SEEN),d1
+    cmp UNKNOWN,d1
+    beq 1f
+    movhu (GUISTATE),d1
+    lsr 12,d1
+    cmp 2,d1                     # 0x2xxx: power off and sleep
+    bne 11f
+    mov UNKNOWN,d0
+11: mov d0,(SEEN)
+1:  movbu (LOGON),d1
+    cmp 2,d1
+    beq 9f
+    mov ROW,d0
+    call s_7e67f822,[],4
+    cmp 1,d0
+    bne 9f
+    movhu (PRESENT),d0
+    asl 16,d0
+    movhu (LENSID+4),d1
+    or d1,d0
+    mov d0,a0
+    mov (LENSID),d1
+    mov EV_REPORT,d0
+    call log_put,[],0
+9:  mov a2,d0
+    ret [a2],8
 
 # ACT: OK on the Set / Reset / Link Lens page (d2 = the Myset 0-3, d1 = the entry; frame [d2],8).
 ACT:
@@ -180,54 +286,59 @@ LINKS:
     asl 3,d0
     add ST,d0
     mov d0,a3
-    cmp 0,d3
-    bne 1f
-    mov d2,d0                    # Set: a saved Myset keeps its link (set-keeps-link). A link left by Reset, Full goes (reset-full)
+    cmp 2,d3
+    beq 2f
+    mov (ST+SIGN),d0
+    cmp MAGIC,d0
+    bne 9f
+    mov (a3),d1
+    cmp 0,d1
+    beq 9f
+    mov 3,a2                     # Reset removes the link (reset-removes-link)
+    cmp 1,d3
+    beq 5f
+    mov d2,d0                    # Set: a saved Myset keeps its link (set-keeps-link), and one with no data has none
     add SAVED,d0
     call s_7e67f822,[],4
     cmp 1,d0
     beq 9f
-    clr d0
-    mov d0,(a3)
-    bra 9f
-1:  call LENSNOW,[],4
-    mov (a3),d1
-    cmp 1,d3
-    beq 5f                       # Reset removes the link (reset-removes-link)
-    cmp 0,d0
-    mov 4,a2                     # refused: the lens was taken off while the page was open
-    beq 8f
+    bra 5f
+2:  mov (FOCAL),a2
+    call LENSNOW,[],4
+    mov (SHOWN),d1
     cmp d1,d0
-    beq 5f
-    mov ST,a0                    # Link Lens: a link of this lens elsewhere moves (link-moves)
+    beq 21f
+    mov 4,a2                     # refused: another lens, or none, since the page opened (swap-on-page)
+    bra 8f
+21: movhu (ITEM3+4),d1
+    cmp T_UNLINK,d1
+    bne 22f
+    mov 2,a2                     # Unlink Lens (unlink-while-on)
+5:  clr d0
+    mov d0,(a3)
+    bra 8f
+22: mov (ST+SIGN),d1
+    cmp MAGIC,d1
+    beq 23f
+    call OPEN,[],4
+    mov (SHOWN),d0
+23: mov ST,a0                    # Link Lens: a link of this lens elsewhere moves (link-moves)
     mov 4,d1
-2:  mov (a0),a1
+3:  mov (a0),a1
     cmp a1,d0
-    bne 3f
+    bne 4f
     mov 0,a1
     mov a1,(a0)
-3:  add 8,a0
+4:  add 8,a0
     add -1,d1
-    bne 2b
+    bne 3b
     mov d0,(a3)                  # (link-replaces)
-    mov (FOCAL),d1
-    mov d1,(4,a3)
-    clr d0                       # the lens counts as just attached: its Myset switches on in live view (link-attached-lens)
-    mov d0,(SEEN)
-    mov d0,(ST+LAST)
+    mov a2,(4,a3)
+    call FORGET,[],4             # its Myset switches on in live view (link-attached-lens)
     mov ROW,d0
     mov 1,d1
     call s_7ee01d4e,[d2,d3,a2],32   # the GUI's setting setter: Mysets by Lens On (link)
     mov 1,a2
-    bra 8f
-5:  clr d0
-    mov d0,(a3)
-    mov 2,a2                     # Unlink Lens (unlink-while-on)
-    cmp 1,d3
-    bne 8f
-    cmp 0,d1
-    beq 9f
-    mov 3,a2                     # Reset
 8:  movbu (LOGON),d0
     cmp 2,d0
     beq 9f
@@ -244,7 +355,8 @@ LINKS:
 
 .section .y,"ax"
 # ITEMS: in place of 0x7EDC8F19 (which entries can be chosen) for the pages of Myset1-4, lists 96-99; a0 = the page:
-# (92) = the third entry's state, 0 = left out; (168) = the list. Link Lens needs a saved Myset and a lens.
+# (92) = the third entry's state, 0 = left out; (168) = the list. It runs once, when the page opens. Link Lens needs a
+# saved Myset and a lens.
 ITEMS:
     movm [d2,d3,a2,a3],(sp)
     add -4,sp
@@ -258,6 +370,7 @@ ITEMS:
     cmp 1,d0
     bne 2f
     call LENSNOW,[],4
+    mov d0,(SHOWN)
     cmp 0,d0
     beq 2f
     mov 1,d3
@@ -266,6 +379,9 @@ ITEMS:
     mov (ST,a0),d1
     mov T_LINK,d2
     cmp d1,d0
+    bne 1f
+    mov (ST+SIGN),d0
+    cmp MAGIC,d0
     bne 1f
     mov T_UNLINK,d2
 1:  mov ITEM3,a0
@@ -278,6 +394,8 @@ ITEMS:
 
 # VALUE: in place of the sub-item page's `call 0x7EE01D38,[d2,a2],12`, the read of a row's setting (d0 = its id, a0 =
 # where the value goes). For the rows Myset1-4 it first writes the row's value text: "Set", or "Set 17mm" with a link.
+# It draws the row Mysets by Lens before and after I change it: at On after Off the attached lens counts as just
+# attached (row-on-attached-lens), also when I switch the camera off in the menu (start-after-row-on).
 VALUE:
     mov d0,d2
     mov a0,a2
@@ -286,7 +404,20 @@ VALUE:
     cmp 3,d3
     bhi 1f
     call SETTEXT,[d2,d3,a2,a3],24
-1:  mov d2,d0
+1:  cmp ROW,d2
+    bne 2f
+    mov ROW,d0
+    call s_7e67f822,[],4
+    cmp 1,d0
+    beq 3f
+    mov OFF,d0
+    mov d0,(SEEN)
+    bra 2f
+3:  mov (SEEN),d0
+    cmp OFF,d0
+    bne 2f
+    call FORGET,[],4
+2:  mov d2,d0
     mov a2,a0
     call s_7ee01d38,[d2,a2],12
     ret [d2,d3,a2,a3],24
@@ -311,7 +442,10 @@ SETTEXT:
     add 2,a2
     add -1,d1
     bne 1b
-2:  asl 3,d3
+2:  mov (ST+SIGN),d0
+    cmp MAGIC,d0
+    bne 9f
+    asl 3,d3
     mov ST,a3
     add d3,a3
     mov (a3),d0
@@ -390,5 +524,10 @@ ROWNO:
     jmp ACT
 .section .svalue,"ax"
     call VALUE,[d2,d3,a2,a3],24
+.section .sreset,"ax"
+    call RESET,[d2],8
+.section .sreport,"ax"
+    call REPORT,[a2],8
+    nop
 .section .srowno,"ax"
     jmp ROWNO

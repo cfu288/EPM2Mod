@@ -1,41 +1,57 @@
 {
  "name": "myset-lens",
- "description": "Mysets by Lens (GitHub issue 187; experiments/2026-12-26-lens-myset/NOTES.md): attaching a linked lens in P, A, S or M switches its Myset on. Shooting Menu 1 > Reset/Myset has a sixth row, Mysets by Lens (setting 37, Off by default); the page of a saved Myset has Link Lens, or Unlink Lens, below Set and Reset; the row of a linked Myset shows the lens's focal length. The links and the last lens are in the settings memory's unused tail (0x60404400, 40 B). With Debug Log On the log records what the lens rule did (myset_lens, 2835) and each change of a link (myset_link, 2836). 1501 B of code and data in three string pools of segment 2; five call sites; nine text pointers in every language; the build id bc2e39aaac59a4e7 of data/logdict/events-bc2e39aaac59a4e7.json in the log's block header. Needs the specs of data/builds/webcam-17.json before it.",
+ "description": "Mysets by Lens (GitHub issue 187; experiments/2026-12-26-lens-myset/NOTES.md): attaching a linked lens in P, A, S or M switches its Myset on. Shooting Menu 1 > Reset/Myset has a sixth row, Mysets by Lens (setting 37, Off by default); the page of a saved Myset has Link Lens, or Unlink Lens, below Set and Reset; the row of a linked Myset shows the lens's focal length. The links and the last lens are in the settings memory's unused tail (0x60404400, 44 B, signed). With Debug Log On the log records what the lens rule did (myset_lens, 2835), each change of a link (myset_link, 2836) and each lens that comes or goes (lens_report, 2837). 1892 B of code and data in four string pools of segment 2; seven call sites; nine text pointers in every language; the build id 8736ad399678668e of data/logdict/events-8736ad399678668e.json in the log's block header. Needs the specs of data/builds/webcam-17.json before it.",
  "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
  "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
- "_build_id": "bc2e39aaac59a4e7",
+ "_build_id": "8736ad399678668e",
  "_symbols": {
   "SEEN": "0x7EC1067C",
-  "LENS": "0x7EC10680",
-  "TICK": "0x7EC1068A",
-  "LENSNOW": "0x7EC107BC",
-  "FIXL": "0x7EC107CF",
-  "ACT": "0x7EC107E4",
-  "LINKS": "0x7EC10801",
+  "SHOWN": "0x7EC10680",
+  "LENS": "0x7EC10684",
+  "TICK": "0x7EC1068E",
+  "LENSNOW": "0x7EC107CB",
+  "FIXL": "0x7EC107E9",
+  "OPEN": "0x7EC1080C",
+  "WIPE": "0x7EC10820",
+  "FORGET": "0x7EC10833",
+  "RESET": "0x7EC12810",
+  "REPORT": "0x7EC12826",
+  "ACT": "0x7EC128A6",
+  "LINKS": "0x7EC128C3",
   "ITEMS": "0x7EC11FFC",
-  "VALUE": "0x7EC1204E",
-  "SETTEXT": "0x7EC1206A",
-  "NUM": "0x7EC120E0",
-  "ROWNO": "0x7EC1210D"
+  "VALUE": "0x7EC12062",
+  "SETTEXT": "0x7EC120AA",
+  "NUM": "0x7EC1212E",
+  "ROWNO": "0x7EC1215B",
+  "log_put": "0x7E4C9531"
  },
  "ops": [
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7EF65C",
-   "expect": "404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e7423004040404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e7420706f736974696f6e49445b25645d004040404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e7420704d6f7665526573756c745b25645d004040404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e74206368616e6765506167655b25645d004040404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e74004040404040404040404040404f6c794866774f70654564744274793a3a67657450616765496e666f23004040404040404040404040404f6c794866774f70654564744274793a3a67657450616765496e666f004040404040404040404040404f6c794866774f70654564744274793a3a67657443757272656e74496e666f23004040404040404040404040404f6c794866774f70654564744274793a3a67657443757272656e74496e666f004040404040404040404040404f6c794866774f70654564744274793a3a6d616b65436c656172536b696e5072657669657723004040404040404040404040404f6c794866774f70654564744274793a3a6d616b65436c656172536b696e50726576696577004040404040404040404040404f6c794866774f70654564744274793a3a73656c656374436c656172536b",
-   "new": "01000000cd0a00f018dced85bcffdd53ccd8ff0004f004f82544f0f183fcde00444060f80224acc80600f81224cd1301000482fca57c06c17eaa00c91e8008a501c905cccb00a500c905ccf30000fc817c06c17e8007ccb800a6c905cce1008025dd45f1a6ff0004a001c81a00fc817c06c17ef80220a8c905ccc400f81a208006cc8d00fca57c06c17ea501c912f80220a8c90cfc897c06c17e8001ca728c28f7a003c71a28f9a003c714f80220a000c905cc8b0000f812208005ca53fc897c06c17ef81a20989f0070a8c80d20084dbf04c9f78002ca38f1dcfac0ec03ddc8f0a6ff0004a001c9ed2310f1dcac8004c81ef83e24ddcc2e0c000000dd65cbd8ff0004f004f1dcf82574f0f18003fca942d04fbea502c827f8c308f21cf80624f8c110f214fca9d44a2b60f8c118f214f1e0892c130bdd7f8d8bff0000dff018fcac1e654f60a000c808fca4b0674f60df0004fca424444060fac0c708acc905dfc00cdce636b8ff84cd1c00f018a000c907dc89cb1d00a001c907dc8fcb1d00dc99cb1d008388f8c003fcc000444060f1e3af00c91a88fac0ec03dd0bf0a6ff0004a001c905cc8b000063cc8600cd92ff000477af01c849a0009a04c851a4c840fcdc004440608504f004f194c9069500f014200829ffc9f263fca5dc674f60f8170400fc817c06c17efc812044406080258501ddde141f00e0209a01ca1000639a02af01c908a500c8289a03fca842d04fbea002c81c89f8c108f1d8f211f1e4fca5b0674f602c140bdd8b8c8bff00008cdff018",
+   "expect": "404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e7423004040404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e7420706f736974696f6e49445b25645d004040404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e7420704d6f7665526573756c745b25645d004040404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e74206368616e6765506167655b25645d004040404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e74004040404040404040404040404f6c794866774f70654564744274793a3a67657450616765496e666f23004040404040404040404040404f6c794866774f70654564744274793a3a67657450616765496e666f004040404040404040404040404f6c794866774f70654564744274793a3a67657443757272656e74496e666f23004040404040404040404040404f6c794866774f70654564744274793a3a67657443757272656e74496e666f004040404040404040404040404f6c794866774f70654564744274793a3a6d616b65436c656172536b696e50726576696577",
+   "new": "ffffffff00000000cd0a00f018dce985bcffdd4fccd8ff0004f004f82544f0f183fcde00444060f80228fcc84d4c4e31c910f80224a000c809acc80600f812248025dd64f1a6ff0004a001c80d80fefc817c06c17eccf700f80228fcc84d4c4e31c807cd2d010004cde700000482fca57c06c17eaa00c9178008a5ffc905cc9f0000fc817c06c17e8007cc930000a6c905cc8c00a5ffc912f80220a8c90cfc897c06c17e8001ca77fcac96d04fbefac0ffa4a003c70f8c28f7a003c71128f9a003c70bcdf40000048005ca53fc897c06c17ef81a20989f0070a8c80d20084dbf04c9f78002ca38f1dcfac0ec03ddb9f0a6ff0004a001c9ed2310f1dcac8004c81ef83e24ddbd2e0c000000dd56cbd8ff0004f004f1dcf82574f0f18003fca942d04fbea502c827f8c308f21cf80624f8c110f214fca9d44a2b60f8c118f214f1e0892c130bdd708d8bff0000dff018fcac1e654f60a000c813fca5b0674f60fcac1e654f60a000c80384df0004fcdc00444060f80028fcc84d4c4e31c90ff80024fac0c708acc905dfc00cdcbe36b8ffcd14000004fccc4d4c4e31fc8128444060df0004fcdc28444060850b006020fc29ffc9fbdf000400fc817c06c17efcdc00444060f80028fcc84d4c4e31c90780fff81020df0004",
    "_addr": "0x7EC1067C",
-   "_note": "LENS, TICK, LENSNOW, FIXL, ACT, LINKS: the lens rule and the links; in a string pool that nothing reads (0x7EC1067C-0x7EC108F0, 63 B left)"
+   "_note": "LENS, TICK, LENSNOW, FIXL, OPEN, WIPE, FORGET: the lens rule and its store; in a string pool that nothing reads (0x7EC1067C-0x7EC108F0, 157 B left)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7F0FDC",
-   "expect": "40404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e7423004040404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e7420706f736974696f6e49445b25645d004040404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e7420704d6f7665526573756c745b25645d004040404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e74206368616e6765506167655b25645d004040404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e74004040404040404040404040404f6c794866774f70654564745265793a3a6765745061676549",
-   "new": "cff0f8fefc920cfa6aa8002aa088fac0ec03dd14d8a6ff0004a001c930dda3e7ffff0004a000c8258f01f8c203f1e8fc04004440602e1107a4c9052e1207fcdcb896c37ef878042a02f0788cf8725cdff014829283fac318fcaf03c507cd1100f0188898ddd8fc1e00a00cdff0188c8534f254fcde4094c37ef162f1dafca000d0f3bffa208809850ef060a000c80cf0722002220229ffc9f2f8c303fcdf00444060f16f73a000c837f86f04af00c830a50ac206f1eaca088020f07222028ccd2500c00cf86306acc80d852df0762202cd1400c00c806df072f87202220400f072dff018856408f2d0f264a000c90aaa00c906a501c90a8a012830f0722202f2e384f2d0850af264818ca500c9dbdfc00cf063a005c70628faf073dc72ff1c00",
+   "expect": "40404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e7423004040404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e7420706f736974696f6e49445b25645d004040404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e7420704d6f7665526573756c745b25645d004040404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e74206368616e6765506167655b25645d004040404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e74004040404040404040404040404f6c794866774f70654564745265793a3a67657450616765496e666f23004040404040404040404040404f6c794866774f70654564745265793a3a67657450616765496e666f004040404040404040404040404f6c794866774f70654564745265793a3a676574",
+   "new": "cff0f8fefc920cfa6aa8002aa088fac0ec03dd14d8a6ff0004a001c944ddb2e7ffff0004fc818006c17ea000c8338f01f8c203f1e8fc04004440602e1107a4c913fca428444060fcc84d4c4e31c9052e1207fcdcb896c37ef878042a02f0788cf8725cdff014829283fac318fcaf03c507cd3d00f018aa25c92a8025ddaad7a6ff0004a001c80c80fefc817c06c17eca13fca47c06c17ea0fec909dd9ce7ffff00048898dd98fc1e00a00cdff0188c8534f254fcde4094c37ef162f1dafca000d0f3bffa208809850ef060a000c80cf0722002220229ffc9f2fca428444060fcc84d4c4e31c947f8c303fcdf00444060f16f73a000c837f86f04af00c830a50ac206f1eaca088020f07222028ccd2500c00cf86306acc80d852df0762202cd1400c00c806df072f87202220400f072dff018856408f2d0f264a000c90aaa00c906a501c90a8a012830f0722202f2e384f2d0850af264818ca500c9dbdfc00cf063a005c70628faf073dc24ff1c00",
    "_addr": "0x7EC11FFC",
-   "_note": "ITEMS, VALUE, SETTEXT, NUM, ROWNO: the menu; in a string pool that nothing reads (0x7EC11FFC-0x7EC121A3, 135 B left)"
+   "_note": "ITEMS, VALUE, SETTEXT, NUM, ROWNO: the menu; in a string pool that nothing reads (0x7EC11FFC-0x7EC121A3, 57 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7F17F0",
+   "expect": "404040404040404040404f6c794866774f70654564745364773a3a6d6f766543757272656e7423004040404040404040404040404f6c794866774f70654564745364773a3a6d6f766543757272656e7420706f736974696f6e49445b25645d004040404040404040404040404f6c794866774f70654564745364773a3a6d6f766543757272656e7420704d6f7665526573756c745b25645d004040404040404040404040404f6c794866774f70654564745364773a3a6d6f766543757272656e74206368616e6765506167655b25645d004040404040404040404040404f6c794866774f70654564745364773a3a6d6f766543757272656e74004040404040404040404040404f6c794866774f70654564745364773a3a67657450616765496e666f23004040404040404040404040404f6c794866774f70654564745364773a3a67657450616765496e666f004040404040404040404040404f6c794866774f70654564745364773a3a67657443757272656e74496e666f23004040404040404040404040404f6c794866774f70654564745364773a3a",
+   "new": "dd77a7aeff8008a000c90add05e0ffff000400df80089cf1eddd10b3d5ff2008f1e2f1ec70fcc860000604c966dd8edfffff0004a000c921fca57c06c17ea5ffc817fcad96d04fbef8c50ca502c90480fffc817c06c17efca942d04fbea502c8328025ddafcfa6ff0004a001c925fcac1e654f60f8c010fcadb4674f60f214f1e0fca5b0674f602c150bdd976c8bff0000f1d8df200884cd1c00f018a000c907dcc7aa1d00a001c907dccdaa1d00dcd7aa1d008388f8c003fcc000444060f1e3af02c836fca428444060fcc84d4c4e31c805ccc10077a500c905ccb9009a03af01c83f88fac0ec03dd2acfa6ff0004a001c905cca000ca2afca2dc674f60ddbddeffff0004fca58006c17ea4c8069a04ca5ffcadbc96c37efac91207c9089a020063ca4dfca528444060fcc94d4c4e31c80fddcadeffff0004fca48006c17efcdc004440608504f004f194c9069500f014200829ffc9f263f83b04ddc8deffff000480258501ddd8f31e00e0209a01fca842d04fbea002c81c89f8c108f1d8f211f1e4fca5b0674f602c140bdd956b8bff00008cdff018",
+   "_addr": "0x7EC12810",
+   "_note": "RESET, REPORT, ACT, LINKS: the links, Reset, Full and the lens event; in a string pool that nothing reads (0x7EC12810-0x7EC129B6, 15 B left)"
   },
   {
    "type": "bytes",
@@ -51,7 +67,7 @@
    "block": 0,
    "offset": "0x8B4314",
    "expect": "dd3e39b0ffc00c",
-   "new": "dd4cb3f3ffc00c",
+   "new": "dd50b3f3ffc00c",
    "_addr": "0x7ECD5334",
    "_note": "the mode handler 0x7ECD5270: the call of the check \"no button holds this Myset\" -> `call LENS,[d2,d3],12` (the lens rule, then the same check)"
   },
@@ -60,7 +76,7 @@
    "block": 0,
    "offset": "0x7D1F3D",
    "expect": "690fba",
-   "new": "73d801",
+   "new": "8dd801",
    "_addr": "0x7EBF2F5D",
    "_note": "FIXA (myset-button-2), no button holds the Myset that is on: `jmp FIXE` -> `jmp FIXL` (a Myset that a lens switched on stays; else FIXE)"
   },
@@ -78,7 +94,7 @@
    "block": 0,
    "offset": "0x9CC34D",
    "expect": "a500c808a501c813ca20",
-   "new": "dc7734e2ffcbcbcbcbcb",
+   "new": "dc3955e2ffcbcbcbcbcb",
    "_addr": "0x7EDED36D",
    "_note": "OK on the Set / Reset page of a Myset: `cmp 0,d1; beq Set; cmp 1,d1; beq Reset; bra end` -> `jmp ACT` and nops"
   },
@@ -87,16 +103,34 @@
    "block": 0,
    "offset": "0x9C128E",
    "expect": "dd8afa0100a00c",
-   "new": "dda0fde2fff018",
+   "new": "ddb4fde2fff018",
    "_addr": "0x7EDE22AE",
    "_note": "the sub-item page's read of a row's setting: `call 0x7EE01D38,[d2,a2],12` -> `call VALUE,[d2,d3,a2,a3],24` (writes the texts of the rows Myset1-4, then the same read)"
   },
   {
    "type": "bytes",
    "block": 0,
+   "offset": "0x5C6CB3",
+   "expect": "ddb452d1ff8008",
+   "new": "dd3dab22008008",
+   "_addr": "0x7E9E7CD3",
+   "_note": "the app's Reset, Full: `call 0x7E6FCF87,[d2],8` (the settings reset) -> `call RESET,[d2],8` (the same, then an empty store)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x54CD59",
+   "expect": "9cf1edcdbdfd2008",
+   "new": "ddad4a2a002008cb",
+   "_addr": "0x7E96DD79",
+   "_note": "the app event task: `mov a3,a0; mov d3,a1; call 0x7E96DB39,[a2],8` (the filter) -> `call REPORT,[a2],8` (the same, then the lens event)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
    "offset": "0x9C1038",
    "expect": "18a004c32e",
-   "new": "dcb500e3ff",
+   "new": "dc0301e3ff",
    "_addr": "0x7EDE2058",
    "_note": "the opening of the page Reset/Myset: `exth d0; cmp 4,d0; ble` -> `jmp ROWNO` (six rows, not five)"
   },
@@ -539,72 +573,72 @@
    "block": 0,
    "offset": "0x7D1CEA",
    "expect": "56",
-   "new": "bc",
+   "new": "87",
    "_addr": "0x7EBF2D0A",
-   "_note": "flush task, block header: build id byte 0 56 -> bc (data/logdict/events-bc2e39aaac59a4e7.json)"
+   "_note": "flush task, block header: build id byte 0 56 -> 87 (data/logdict/events-8736ad399678668e.json)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CEB",
    "expect": "41",
-   "new": "2e",
+   "new": "36",
    "_addr": "0x7EBF2D0B",
-   "_note": "flush task, block header: build id byte 1 41 -> 2e (data/logdict/events-bc2e39aaac59a4e7.json)"
+   "_note": "flush task, block header: build id byte 1 41 -> 36 (data/logdict/events-8736ad399678668e.json)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CEC",
    "expect": "80",
-   "new": "39",
+   "new": "ad",
    "_addr": "0x7EBF2D0C",
-   "_note": "flush task, block header: build id byte 2 80 -> 39 (data/logdict/events-bc2e39aaac59a4e7.json)"
+   "_note": "flush task, block header: build id byte 2 80 -> ad (data/logdict/events-8736ad399678668e.json)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CED",
    "expect": "ee",
-   "new": "aa",
+   "new": "39",
    "_addr": "0x7EBF2D0D",
-   "_note": "flush task, block header: build id byte 3 ee -> aa (data/logdict/events-bc2e39aaac59a4e7.json)"
+   "_note": "flush task, block header: build id byte 3 ee -> 39 (data/logdict/events-8736ad399678668e.json)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CF3",
    "expect": "b5",
-   "new": "ac",
+   "new": "96",
    "_addr": "0x7EBF2D13",
-   "_note": "flush task, block header: build id byte 4 b5 -> ac (data/logdict/events-bc2e39aaac59a4e7.json)"
+   "_note": "flush task, block header: build id byte 4 b5 -> 96 (data/logdict/events-8736ad399678668e.json)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CF4",
    "expect": "02",
-   "new": "59",
+   "new": "78",
    "_addr": "0x7EBF2D14",
-   "_note": "flush task, block header: build id byte 5 02 -> 59 (data/logdict/events-bc2e39aaac59a4e7.json)"
+   "_note": "flush task, block header: build id byte 5 02 -> 78 (data/logdict/events-8736ad399678668e.json)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CF5",
    "expect": "9d",
-   "new": "a4",
+   "new": "66",
    "_addr": "0x7EBF2D15",
-   "_note": "flush task, block header: build id byte 6 9d -> a4 (data/logdict/events-bc2e39aaac59a4e7.json)"
+   "_note": "flush task, block header: build id byte 6 9d -> 66 (data/logdict/events-8736ad399678668e.json)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1CF6",
    "expect": "93",
-   "new": "e7",
+   "new": "8e",
    "_addr": "0x7EBF2D16",
-   "_note": "flush task, block header: build id byte 7 93 -> e7 (data/logdict/events-bc2e39aaac59a4e7.json)"
+   "_note": "flush task, block header: build id byte 7 93 -> 8e (data/logdict/events-8736ad399678668e.json)"
   }
  ]
 }

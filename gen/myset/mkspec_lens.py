@@ -1,4 +1,4 @@
-"""Write data/specs/myset-lens.json, its log dictionary and data/builds/myset-lens-1.json: a Myset that a lens switches
+"""Write data/specs/myset-lens.json, its log dictionary and data/builds/myset-lens-2.json: a Myset that a lens switches
 on (GitHub issue 187; experiments/2026-12-26-lens-myset/NOTES.md).
 
     uv run python gen/myset/mkspec_lens.py WORKDIR
@@ -7,7 +7,7 @@ on (GitHub issue 187; experiments/2026-12-26-lens-myset/NOTES.md).
 The code is lens.s, in string pools of segment 2 that nothing reads. The page Reset/Myset gets a third entry on the
 pages of Myset1-4 (Link Lens or Unlink Lens), the lens in its value texts ("Set 17mm") and a sixth row, Mysets by Lens
 (setting 37). The texts are new ones: nine text ids that no menu shows point at them in every language.
-The build myset-lens-1 is webcam-17 with this spec last.
+The build myset-lens-2 is webcam-17 with this spec last.
 """
 
 import json
@@ -24,12 +24,13 @@ import common as C  # noqa: E402
 import mkspec_log as L  # noqa: E402
 from blob import Blob  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "myset-lens", "webcam-17", "myset-lens-1", "2027.03.10"
+NAME, BASE_BUILD, BUILD, LABEL = "myset-lens", "webcam-17", "myset-lens-2", "2027.03.11"
 NOTES = "experiments/2026-12-26-lens-myset/NOTES.md"
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
 # String pools of segment 2: no pointer at any alignment and no read in the emulator (tools/space-ledger)
 CODE = (0x7EC1067C, 0x7EC108F0)
 MENU = (0x7EC11FFC, 0x7EC121A3)
+MORE = (0x7EC12810, 0x7EC129B6)
 DATA = (0x7EC39440, 0x7EC396D2)
 ROW, PANEL, LIST = 37, 9, 653                    # the row's setting, the page Reset/Myset, the row's Off / On picker
 # The Anti-Shock texts for 20 to 28 seconds: the menu offers 1, 2, 4, 8, 15 and 30 seconds only
@@ -51,16 +52,20 @@ SITES = {   # section -> (address, the base build's bytes; "" = a call or jump w
               "beq Reset; bra end` -> `jmp ACT` and nops"),
     ".svalue": (0x7EDE22AE, "dd8afa0100a00c", "the sub-item page's read of a row's setting: `call 0x7EE01D38,[d2,a2],12` "
                 "-> `call VALUE,[d2,d3,a2,a3],24` (writes the texts of the rows Myset1-4, then the same read)"),
+    ".sreset": (0x7E9E7CD3, "ddb452d1ff8008", "the app's Reset, Full: `call 0x7E6FCF87,[d2],8` (the settings reset) -> "
+                "`call RESET,[d2],8` (the same, then an empty store)"),
+    ".sreport": (0x7E96DD79, "9cf1edcdbdfd2008", "the app event task: `mov a3,a0; mov d3,a1; call 0x7E96DB39,[a2],8` (the filter) -> `call REPORT,[a2],8` "
+                 "(the same, then the lens event)"),
     ".srowno": (0x7EDE2058, "18a004c32e", "the opening of the page Reset/Myset: `exth d0; cmp 4,d0; ble` -> `jmp ROWNO` "
                 "(six rows, not five)"),
 }
-CASES = {"1": "same lens as at power-off", "2": "no link", "3": "Myset switched on", "4": "its Myset is already on",
-         "5": "waits for P, A, S or M", "6": "Mysets by Lens is Off", "7": "lens taken off",
+CASES = {"0": "nothing new", "1": "same lens as at power-off", "2": "no link", "3": "Myset asked for",
+         "4": "its Myset is already on", "5": "waits for P, A, S or M, or the end of interval shooting", "7": "no lens now",
          "8": "no lens since the start"}
 EVENTS = [
     {"id": 2835, "name": "myset_lens", "level": "info",
-     "doc": "The lens rule of Mysets by Lens, written when the lens or its state changes, and at each run while no lens "
-     "was seen since the start. lens: the lens model, the first four bytes of its id (0 = none). at.what: what the rule "
+     "doc": "The lens rule of Mysets by Lens ran, written at each run of the shooting state's handler with the row On. "
+     "Myset asked for: the handler changes the mode next, and myset_mode follows when it is done. lens: the lens model, the first four bytes of its id (0 = none). at.what: what the rule "
      "did; at.mode: the mode before it (9-12 = P, A, S, M; 16-19 = Myset1-4); at.held: the Myset that a lens switched "
      "on and that is still on, 0 = none; at.reason: why the mode handler ran (1 start, 3 the lens event)",
      "names": {"at.mode": "api_mode", "at.held": "api_mode"},
@@ -75,8 +80,18 @@ EVENTS = [
      "args": [{"name": "lens", "format": "hex"},
               {"name": "to", "format": "hex", "fields": [
                   {"name": "what", "shift": 0, "bits": 8, "enum": {
-                      "1": "linked", "2": "unlinked", "3": "removed by Reset", "4": "refused: no lens"}},
+                      "1": "linked", "2": "unlinked", "3": "removed by Reset", "4": "refused: another lens, or none, "
+                      "since the page opened"}},
                   {"name": "myset", "shift": 8, "bits": 8, "format": "dec"}]}]},
+    {"id": 2837, "name": "lens_report", "level": "info",
+     "doc": "The lens driver said that a lens came or went (app event 0x04060060), in any GUI state, with the row Mysets by "
+     "Lens On. lens: the first four bytes of the lens's id, which are its model; state.id4 and state.id5: the last two "
+     "bytes of the id; state.attached: 1 when the lens's start is done",
+     "args": [{"name": "lens", "format": "hex"},
+              {"name": "state", "format": "hex", "fields": [
+                  {"name": "id4", "shift": 0, "bits": 8, "format": "dec"},
+                  {"name": "id5", "shift": 8, "bits": 8, "format": "dec"},
+                  {"name": "attached", "shift": 16, "bits": 8, "format": "dec"}]}]},
 ]
 
 
@@ -97,7 +112,7 @@ def main():
     old_id, bid = C.extend_dictionary(
         desc["specs"], EVENTS,
         lambda old, prev: ("The dictionary of data/builds/%s.json: the events of data/logdict/events-%s.json (%s), "
-                           "myset_lens and myset_link of data/specs/%s.json (%s). Written by gen/myset/mkspec_lens.py."
+                           "myset_lens, myset_link and lens_report of data/specs/%s.json (%s). Written by gen/myset/mkspec_lens.py."
                            % (BUILD, old, prev, NAME, NOTES)),
         NAME, "myset",
     )
@@ -124,16 +139,17 @@ def main():
     data += entries + struct.pack("<HBBHHII", T_LINK + 2, 1, 2, T_LINK, 0, 0, 2000)
 
     asm = open(os.path.join(HERE, "lens.s")).read()
-    asm = "".join(".equ %s, %d\n" % v for v in (("EV_LENS", 2835), ("EV_LINK", 2836), ("T_LINK", T_LINK),
+    asm = "".join(".equ %s, %d\n" % v for v in (("EV_LENS", 2835), ("EV_LINK", 2836), ("EV_REPORT", 2837), ("T_LINK", T_LINK),
                                                  ("T_UNLINK", T_UNLINK), ("BUF", DATA[0]), ("ITEM3", items + 32))) + asm
     defsyms = [("s_" + t, int(t, 16)) for t in sorted(set(re.findall(r"s_([0-9a-f]{8})", asm)))]
     defsyms += [("log_put", C.find_log_put(o)), ("OLDFIX", target(o, SITES[".slens"][0])),
                 ("OLDFIXE", target(o, SITES[".sfixl"][0]))]
-    sections = [(".x", CODE[0]), (".y", MENU[0])] + [(k, v[0]) for k, v in SITES.items()]
+    sections = [(".x", CODE[0]), (".y", MENU[0]), (".z", MORE[0])] + [(k, v[0]) for k, v in SITES.items()]
     syms, section = C.link_asm(work, "lens", asm, sections, CODE[0], defsyms)
-    code, menu = section(".x"), section(".y")
-    for (lo, hi), new, what in ((CODE, code, "LENS, TICK, LENSNOW, FIXL, ACT, LINKS: the lens rule and the links"),
+    code, menu, more = section(".x"), section(".y"), section(".z")
+    for (lo, hi), new, what in ((CODE, code, "LENS, TICK, LENSNOW, FIXL, OPEN, WIPE, FORGET: the lens rule and its store"),
                                 (MENU, menu, "ITEMS, VALUE, SETTEXT, NUM, ROWNO: the menu"),
+                                (MORE, more, "RESET, REPORT, ACT, LINKS: the links, Reset, Full and the lens event"),
                                 (DATA, bytes(data), "the four value texts, the five new texts, the child list of the page "
                                  "Reset/Myset, the entries of its Myset pages")):
         left = hi - lo - len(new)
@@ -143,7 +159,7 @@ def main():
     for nm, (site, was, note) in SITES.items():
         hook = section(nm)
         if was:
-            assert o.get(site, len(was) // 2) == bytes.fromhex(was), nm
+            assert o.get(site, len(was) // 2) == bytes.fromhex(was) and len(hook) <= len(was) // 2, nm
             hook = hook.ljust(len(was) // 2, b"\xcb")
         if nm == ".sfixl":   # in the pieces that console-restore cut, so that tools/freespace.py can follow the edits
             assert o.get(site, 1) == hook[:1]
@@ -197,14 +213,15 @@ def main():
     C.spec(NAME, "Mysets by Lens (GitHub issue 187; %s): attaching a linked lens in P, A, S or M switches its Myset on. "
            "Shooting Menu 1 > Reset/Myset has a sixth row, Mysets by Lens (setting %d, Off by default); the page of a "
            "saved Myset has Link Lens, or Unlink Lens, below Set and Reset; the row of a linked Myset shows the lens's "
-           "focal length. The links and the last lens are in the settings memory's unused tail (0x60404400, 40 B). With "
-           "Debug Log On the log records what the lens rule did (myset_lens, 2835) and each change of a link (myset_link, "
-           "2836). %d B of code and data in three string pools of segment 2; five call sites; nine text pointers in every "
-           "language; the build id %s of data/logdict/events-%s.json in the log's block header. Needs the specs of "
-           "data/builds/%s.json before it." % (NOTES, ROW, len(code) + len(menu) + len(data), bid.hex(), bid.hex(), BASE_BUILD), o.ops,
+           "focal length. The links and the last lens are in the settings memory's unused tail (0x60404400, 44 B, signed). With "
+           "Debug Log On the log records what the lens rule did (myset_lens, 2835), each change of a link (myset_link, "
+           "2836) and each lens that comes or goes (lens_report, 2837). %d B of code and data in four string pools of "
+           "segment 2; seven call sites; nine text pointers in every language; the build id %s of data/logdict/events-%s.json in the log's block header. Needs the specs of "
+           "data/builds/%s.json before it." % (NOTES, ROW, len(code) + len(menu) + len(more) + len(data), bid.hex(), bid.hex(), BASE_BUILD), o.ops,
            _build_id=bid.hex(),
-           _symbols={k: "0x%08X" % syms[k] for k in ("SEEN", "LENS", "TICK", "LENSNOW", "FIXL", "ACT", "LINKS", "ITEMS",
-                                                       "VALUE", "SETTEXT", "NUM", "ROWNO")})
+           _symbols={k: "0x%08X" % syms[k] for k in ("SEEN", "SHOWN", "LENS", "TICK", "LENSNOW", "FIXL", "OPEN", "WIPE", "FORGET",
+                                                       "RESET", "REPORT", "ACT", "LINKS", "ITEMS", "VALUE", "SETTEXT", "NUM",
+                                                       "ROWNO", "log_put")})
 
     desc["what"] = desc["what"].replace(desc["label"], LABEL) + (
         "; Mysets by Lens: a lens linked to a Myset switches that Myset on when it is attached in P, A, S or M; Shooting "
