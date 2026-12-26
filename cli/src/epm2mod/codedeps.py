@@ -256,15 +256,33 @@ def _uses(code: Code, node: ast.AST, module: Module) -> Uses:
     return found
 
 
+def near(code: Code, start: Node) -> list[Node]:
+    """The definition ``start``, and each function and value that it names itself, no class."""
+    module = code.module(start[0])
+    out = [start]
+    for path, name in _uses(code, module.defs[start[1]], module).nodes:
+        there = code.module(path)
+        path, name = there.imports.get(name, (path, name))
+        there = code.module(path)
+        if name in there.defs and name not in there.methods:
+            out.append((path, name))
+    return out
+
+
 def reach(
-    code: Code, starts: Iterable[Node], without: frozenset[str] = frozenset()
+    code: Code,
+    starts: Iterable[Node],
+    without: frozenset[str] = frozenset(),
+    outside: Path | None = None,
 ) -> dict[str, str]:
     """{definition or file: hash} of all that the start definitions can use; a definition reads ``FILE:NAME``. The methods
-    ``without`` (``CLASS.METHOD``) are not followed."""
+    ``without`` (``CLASS.METHOD``) are not followed, nor is a definition in the folder ``outside`` that is no start.
+    """
     out: dict[str, str] = {}
     names: set[str] = set()  # attributes used on values whose class is not known
     classes: set[Node] = set()
     todo = list(starts)
+    first = frozenset(todo)
     done: set[Node] = set()
 
     def add(node: ast.AST, module: Module, key: str) -> None:
@@ -296,6 +314,8 @@ def reach(
         if not todo:  # the last known use: what the methods add comes next
             methods()
         if (path, name) in done or name in NEVER or name == PINNED_LABEL:
+            continue
+        if outside and path.is_relative_to(outside) and (path, name) not in first:
             continue
         done.add((path, name))
         module = code.module(path)

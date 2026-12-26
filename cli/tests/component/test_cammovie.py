@@ -13,6 +13,7 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 from epm2mod import cammovie as M
@@ -129,10 +130,10 @@ class Card(unittest.TestCase):
 
     def test_a_session_asks_for_the_dark_screen(self) -> None:
         """live 0x101 (no movie on the card) is what keeps the camera's screen off (gen/usb-screen/scrn.s): the webcam
-        sends no other start, and no wake request of its own."""
+        sends no other start (live 3 only opens our session), and no wake request of its own."""
         link, rec, _ = camera()
         rec.start()
-        self.assertEqual({p for kind, p in link.log if kind == "live"}, {"0x101"})
+        self.assertEqual({p for kind, p in link.log if kind == "live"}, {"0x3", "0x101"})
         self.assertNotIn(("read", hex(camprim.SCREEN_WAKE)), link.log)
         rec.finish()
 
@@ -329,6 +330,44 @@ class OwnerSettings(Sessions):
     def test_a_reassigned_button_records_and_comes_back(self) -> None:
         """◉ Function Magnify (camera 2026-12-25), and Off."""
         self.records_and_comes_back({48: 2267}, {48: 0})
+
+    def test_the_button_is_rec_before_live_view_opens(self) -> None:
+        """The first press records: the camera asks about the button only as live view opens (camera 2026-12-26)."""
+        link, _, _ = camera()
+        link.settings[48] = 2267
+        rec, said = self.session(link)
+        rec.start()
+        self.assertFalse(any("again" in line for line in said))
+
+    def test_live_view_that_was_open_with_the_button_on_magnify(self) -> None:
+        """As after tethered shooting: a live in live view makes the camera ask again."""
+        link, _, _ = camera()
+        link.settings[48] = 2267
+        link.live(1)
+        rec, _ = self.session(link)
+        rec.start()
+        self.assertTrue(rec.running())
+
+    def test_a_press_that_records_nothing_asks_again_before_the_second(self) -> None:
+        link, rec, said = camera()
+        with mock.patch.object(link, "_ask"):  # the camera has not asked since the button was another one
+            link.armed = False
+            with self.assertRaises(camlink.StartError):
+                rec.start()
+        self.assertEqual(sum("asks again" in line for line in said), 1)
+        rec.start()
+        self.assertTrue(rec.running())
+
+    @case("webcam", "After the webcam, my movie button does again what I set, with the cable still in.", covers=["webcam/movie-button-function"])
+    def test_the_button_after_a_session(self) -> None:
+        """A press on Magnify records no movie on the card."""
+        link, _, _ = camera()
+        link.settings[48] = 2267
+        rec, _ = self.session(link)
+        rec.start()
+        rec.finish()
+        link.shell("ui key skey 4617 0")
+        self.assertEqual((link.ram.recording, link.other_function, link.switch), (False, 1, 0))
 
     @case("webcam", "With a Motion JPEG movie quality, the webcam records, and the quality is as I set it after.", covers=["webcam/motion-jpeg"])
     def test_a_motion_jpeg_quality_records_and_comes_back(self) -> None:

@@ -6,23 +6,11 @@
   ],
   [
    "live",
-   "0x101"
+   "0x3"
   ],
   [
    "read",
    "0x1001"
-  ],
-  [
-   "shell",
-   "app Get_CameraUserInfo 24"
-  ],
-  [
-   "shell",
-   "app Get_CameraInfo 24"
-  ],
-  [
-   "shell",
-   "app Get_CameraUserInfo 43"
   ],
   [
    "shell",
@@ -119,6 +107,22 @@
   [
    "shell",
    "app Get_CameraInfo 19"
+  ],
+  [
+   "live",
+   "0x101"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 24"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 24"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 43"
   ],
   [
    "read",

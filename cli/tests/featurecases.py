@@ -572,11 +572,11 @@ HOME = "the state between the cases"
 #: use (16, and 540, which the flash code reads beside it). From S, 16 and 540 change in P alone, only their current value,
 #: and come back with S (camera and lab, 2026-12-25).
 MODE = frozenset({3, 4, 16, 24, 26, 43, 108, 540})
-#: The battery's raw reading (channel 13) below which no case starts, and its level word (percent), which the camera's own
-#: refusals follow. The word says little: in run 072 (2026-12-25, a real battery) the raw reading fell from 137 to 112 in
-#: 36 minutes, the word still said 50, and then the camera left USB at a webcam start. 118 was 10 to 15 minutes before
-#: that. The dummy battery reads 126 to 128.
-BATTERY_RAW, BATTERY = 118, 25
+#: At this battery level (percent) or a lower one no case starts. The firmware knows only 100, 75, 50 and 1. It refuses a
+#: photo and a movie at 1, and in run 072 (2026-12-25, a real battery) the camera left USB at 50. A raw floor of 118 stood
+#: here until 2026-12-26. It read A/D channel 13, which is a temperature (``pwr tmp``), and not channel 4, the battery
+#: (``pwr vbat``), so it guarded nothing.
+BATTERY = 50
 #: The file that camera cases write into the card's root: a camera script's place, which no photographer uses, and its
 #: bytes, by which it is known (envs.CameraEnv.clear).
 WRITTEN = ("EPM2CMD.BIN", b"".join(n.to_bytes(4, "big") for n in range(1000)))
@@ -666,8 +666,8 @@ class CameraCase:
     def ready(self) -> None:
         """Check what every case needs, and remember the camera as it is."""
         power = camrecipes.read_power(self.env.cam)
-        self.require("battery level", power.level >= BATTERY, f"{power.level} %")
-        self.require("battery voltage", power.ch13 >= BATTERY_RAW, f"raw {power.ch13}")
+        self.require("battery level", power.level > BATTERY, f"{power.level} %")
+        self.preconditions["temperature (raw)"] = str(power.ch13)
         answer = camprim.sdk_api(self.env.link, "E01")
         self.require("clock", not (why := clock_unset(answer)), why or "set")
         dial = self.lab.dial()

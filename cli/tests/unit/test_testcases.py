@@ -108,6 +108,16 @@ def test_an_edited_attempt_does_not_count(tmp_path: Path) -> None:
     assert state == "failed" and "seal" in why
 
 
+def test_a_record_names_no_home_folder(tmp_path: Path) -> None:
+    """The records are public, and a path of the Mac holds its owner's name."""
+    home = f"{Path.home()}/reports/P1010001.JPG"
+    file = testcases.add(tmp_path, {**attempt(), "notes": {"copy": home}}, home)
+    testcases.hold(tmp_path, attempt()["case"], home)
+    doc = json.loads(file.read_text())
+    assert str(Path.home()) not in file.read_text() and doc["attempts"][0]["notes"]["copy"] == "~/reports/P1010001.JPG"
+    assert testcases.record_problems(doc) == []
+
+
 def test_a_seal_holds_for_settings_by_number(tmp_path: Path) -> None:
     """Run 2 of 2026-12-25: {45: 3, 405: 1} came back from the file with its keys as text, in another order."""
     settings = [{"field": "my settings", "measured": {45: 3, 405: 1}, "expected": {45: 3, 405: 1}}]
@@ -241,6 +251,42 @@ def test_a_pin_makes_no_result_due_and_any_other_change_does(tmp_path: Path) -> 
     change("cli/src/epm2mod/cammovie.py", r"^LABEL, LABEL_BYTES = .*", "LABEL, LABEL_BYTES = 0xBEBB300A, 22")
     now = every_hash(tmp_path)
     assert now["camera webcam.normal_movie"] != before["camera webcam.normal_movie"]
+
+
+def test_the_soak_counts_until_the_streaming_code_changes(tmp_path: Path) -> None:
+    """The owner's rule of 2026-12-25; a change of the rest of the suite makes the other cases due, not the soak."""
+    for name in ("cli/src", "cli/tests", "data/cam", "data/logdict"):
+        shutil.copytree(ROOT / name, tmp_path / name, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(ROOT / "epm2mod.json", tmp_path)
+
+    cases = [next(c for c in testcases.cases(tmp_path) if c.id == f"webcam.{n}") for n in ("soak", "normal_movie")]
+
+    def after(file: str, old: str, new: str) -> tuple[dict[str, str], dict[str, str]]:
+        path = tmp_path / "cli" / file
+        text = path.read_text()
+        assert old in text, (file, old)
+        path.write_text(text.replace(old, new, 1))
+        code = codedeps.Code(tmp_path)
+        found = testcases.depends(code, cases[0]), testcases.depends(code, cases[1])
+        path.write_text(text)
+        return found
+
+    soak, movie = after("tests/envs.py", "class", "class")
+    for file, old, new in (
+        ("tests/features/test_webcam.py", '"start (a normal movie)"', '"start"'),
+        ("tests/envs.py", "MOVIE_OPEN = (5", "MOVIE_OPEN = (4, 5"),
+        ("tests/featurecases.py", "BATTERY = 50", "BATTERY = 49"),
+    ):
+        now = after(file, old, new)
+        assert now[0] == soak and now[1] != movie, file
+    for file, old, new in (
+        ("src/epm2mod/cammovie.py", "def _rearm(self)", "def _rearm(self, *_: object)"),
+        ("src/epm2mod/camwebcam.py", "FLAT_SLOPE, STOP_CAP = 2, 15, 0.1", "FLAT_SLOPE, STOP_CAP = 2, 15, 0.2"),
+        ("src/epm2mod/camprim.py", "MOVIE = 4617", "MOVIE = 4618"),
+        ("tests/features/test_webcam.py", "camwebcam.STOP_CAP + 120", "camwebcam.STOP_CAP + 60"),
+        ("tests/webcamlab.py", 'if v[0] != "W13"', 'if v[0] != "W12"'),
+    ):
+        assert after(file, old, new)[0] != soak, file
 
 
 def test_every_spec_of_the_newest_build_has_a_place() -> None:
@@ -425,8 +471,10 @@ def recorded(root: Path, runs: dict[str, dict[str, bool | None]]) -> dict[str, A
 @pytest.fixture
 def checkout(tmp_path: Path) -> Path:
     """The files of this checkout, with its own docs/release-tests."""
-    for name in ("cli", "data", "emulator", "gen", "epm2mod.json"):
+    (tmp_path / "data").mkdir()
+    for name in ("cli", "emulator", "gen", "epm2mod.json", *(f"data/{x.name}" for x in (ROOT / "data").iterdir() if x.name != "builds")):
         (tmp_path / name).symlink_to(ROOT / name)
+    shutil.copytree(ROOT / "data" / "builds", tmp_path / "data" / "builds")  # a test changes one
     (tmp_path / "docs" / "release-tests").mkdir(parents=True)
     (tmp_path / testcases.BASELINE).write_text('{"build": "myset-panel-14"}')
     return tmp_path
@@ -440,6 +488,11 @@ def test_the_record_of_the_emulator_cases(checkout: Path, monkeypatch: pytest.Mo
         (row,) = testcases.emulator_rows(checkout, "webcam-17", [case])
         return row.state
 
+    build = checkout / "data/builds/webcam-17.json"
+    doc = json.loads(build.read_text())
+    for image in (doc, doc.get("no_stabilizer", {})):
+        image.pop("sha256", None)  # as before its pin
+    build.write_text(json.dumps(doc))
     case = next(c for c in testcases.cases(checkout) if c.id == "mysets.fn")
     every: dict[str, bool | None] = {"stock": True, "second-camera": True}
     needed = {"tests/features/test_mysets.py::test_fn": {"stock", "second-camera"}}

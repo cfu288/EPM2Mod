@@ -10,6 +10,7 @@ sizes and the ring size are smaller than the camera's so the tests stay fast; th
 
 from __future__ import annotations
 
+import math
 import random
 import struct
 import zlib
@@ -352,6 +353,9 @@ class FakeLink:
         self.serial = "ABC000001"
         #: Presses of the movie button while it had another function than REC.
         self.other_function = 0
+        #: Whether the movie button records, and when the camera asks again: as live view opens (0x7ECD4979), and 1 s
+        #: after a live in live view (I: from 0.2 to 2.5 s, camera 2026-12-26). Each time the button's function decides.
+        self.armed, self.asks_at = True, math.inf
         self.backlight = 1
         self.label = "2027.02.04"  # webcam-2's build label
         #: True: a firmware without nolimit (before usb-tools-9), whatever its label.
@@ -399,6 +403,7 @@ class FakeLink:
         self.log.append(("live", hex(parameter)))
         if parameter & 0xFF in (1, 2):
             if not (self.live_keeps_shot_screen and self.gui == 0x5302):
+                self.asks_at = self.clock() + (1 if self.gui >> 12 == 5 else 0)
                 self.gui = 0x5300
             self.switch = 1 if parameter & 0x100 else 0
             self.backlight = 1
@@ -408,6 +413,7 @@ class FakeLink:
 
     def shell(self, line: str) -> str:
         """``pwr level`` and the keys."""
+        self._ask()
         self.log.append(("shell", line))
         if line.startswith("sdk api A11 "):
             self.backlight = int(line.split()[-1])
@@ -445,13 +451,13 @@ class FakeLink:
             self.ram.recording = False
             self.saved_at = self.clock() + self.save_time
         if line == "ui key skey 4617 0":
-            if self.settings[48] != 44:  # another function answers the press; nothing records (camera 2026-12-25)
+            if self.settings[48] != 44 and not self.armed:  # another function answers the press; nothing records (camera 2026-12-25)
                 self.other_function += 1
             elif self.ignore_presses:
                 self.ignore_presses -= 1
             elif self.gui == 0x5302:
                 self.gui = 0x5300
-            elif self.gui in (0x5100, 0x5300):
+            elif self.gui in (0x5100, 0x5300) and self.armed:
                 if self.ram.recording:
                     self.ram.recording = False
                 elif self.settings[405] == 3:  # Motion JPEG makes no H.264 samples (V code)
@@ -491,6 +497,11 @@ class FakeLink:
         if code == 0x948A:  # nolimit with no session of ours: nothing stored; a firmware without it: 0x2005
             return (0x2005 if self.old_firmware else 0x2019), b""
         return 0x2005, b""
+
+    def _ask(self) -> None:
+        """The camera asks which button records, once its time has come."""
+        if self.clock() >= self.asks_at:
+            self.armed, self.asks_at = self.settings[48] == 44, math.inf
 
     def _list(self, files: list[tuple[str, int]]) -> None:
         """Give each of the unlisted ``files`` a handle."""

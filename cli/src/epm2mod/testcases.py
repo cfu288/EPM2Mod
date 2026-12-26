@@ -177,8 +177,13 @@ PUT_BACK = "camera restore"
 
 
 def reached(code: codedeps.Code, case: Case) -> dict[str, str]:
-    """Each definition and data file that a camera case can use: {``FILE:NAME`` or file: hash}."""
+    """Each definition and data file that a camera case can use: {``FILE:NAME`` or file: hash}. The soak costs two
+    hours of camera, so it counts until the product code that it runs changes, its own function or what that names (its
+    limits)."""
     tests = code.root / "cli" / "tests"
+    if case.when == SOAK:
+        own = codedeps.near(code, (case.file, f"test_{case.name}"))
+        return codedeps.reach(code, own, outside=tests)
     return codedeps.reach(
         code,
         [
@@ -282,15 +287,21 @@ def _write(path: Path, doc: Record) -> None:
     new.replace(path)
 
 
+def _no_home(text: str) -> str:
+    """The text without the name of the home folder: the records are public."""
+    return text.replace(str(Path.home()), "~")
+
+
 def add(root: Path, attempt: Record, why: str = "") -> Path:
     """Seal an attempt and add it to its case's file; return the file. ``why`` it does not count yet (``hold``) goes into the
     file with it, so a killed session leaves no pass."""
     doc = load(root, attempt["case"])
     # as a file gives it back: a number that is a key becomes text there, and the seal must still match
-    plain = json.loads(json.dumps({"schema": SCHEMA, **attempt}, default=str))
+    text = json.dumps({"schema": SCHEMA, **attempt}, default=str)
+    plain = json.loads(_no_home(text))
     doc["attempts"].append(seal(plain))
     if why:
-        doc.setdefault("open", {})[doc["attempts"][-1]["sha256"]] = why
+        doc.setdefault("open", {})[doc["attempts"][-1]["sha256"]] = _no_home(why)
     path = record_path(root, attempt["case"])
     _write(path, doc)
     return path
@@ -302,7 +313,7 @@ def hold(root: Path, case_id: str, why: str) -> None:
     doc = load(root, case_id)
     held, sha = doc.setdefault("open", {}), doc["attempts"][-1]["sha256"]
     if why:
-        held[sha] = why
+        held[sha] = _no_home(why)
     else:
         held.pop(sha, None)
     if not held:

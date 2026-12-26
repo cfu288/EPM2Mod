@@ -529,6 +529,8 @@ def test_the_movie_of_a_case(world: World, monkeypatch: pytest.MonkeyPatch, owne
 
         def _wait_state(self, *_: Any) -> None: ...
 
+        def _rearm(self) -> None: ...
+
         def _press_start(self, _: str) -> None: ...
 
         def _press(self, _: str) -> None:
@@ -546,6 +548,47 @@ def test_the_movie_of_a_case(world: World, monkeypatch: pytest.MonkeyPatch, owne
         assert any("PC140023.MOV" in x for x in left)
     else:
         assert outcome == "passed" and sorted(world.camera.card) == ["P1010001.JPG"] and not left, why
+
+
+def test_a_movie_that_the_camera_still_closes(session: Session, world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Camera 2026-12-26: right after the stop the refresh answers "done" and the list lacks the movie (MOV_TASK in state 10)."""
+    states = [10] * 5 + [11]
+    real = FakeLink.peek
+
+    def peek(link: Any, address: int, length: int) -> bytes:
+        if address != cammovie.MOV_STATE or not states:
+            return real(link, address, length)
+        if len(states) == 1:
+            world.camera.card["PC140022.MOV"] = b"m" * 900
+            world.camera.free -= 900
+        return states.pop(0).to_bytes(4, "little")
+
+    def check(c: CameraCase) -> None:
+        c.env.expect(1, ("MOV",))
+        monkeypatch.setattr(FakeLink, "peek", peek)
+
+    session.run(BUTTON, case_of(check))
+    assert session.end() == [] and not states
+    assert "PC140022.MOV" in world.env.moved and sorted(world.camera.card) == ["P1010001.JPG"]
+
+
+@case("camera restore", "A file that my camera lists late is named at the end of a test, not missed.", covers=["put_back/not-sure"])
+@pytest.mark.parametrize("listed", [True, False])
+def test_a_file_that_comes_late(session: Session, world: World, monkeypatch: pytest.MonkeyPatch, listed: bool) -> None:
+    """After the last case: the camera lists it with a later refresh, or never and only the free space tells."""
+    assert session.run(JPEG, case_of(a_photo)) == "passed"
+    real, asked = camrecipes.sync_objects, []
+
+    def refresh(cam: Any) -> int:
+        asked.append(1)
+        if len(asked) == 2 and listed:
+            world.camera.card["LATE.MOV"] = b"m" * 900
+        return real(cam)
+
+    monkeypatch.setattr(camrecipes, "sync_objects", refresh)
+    world.camera.free -= 900
+    left = session.end()
+    assert len(left) == 1 and ("LATE.MOV" if listed else "900 bytes less are free") in left[0], left
 
 
 def test_the_end_names_the_photos_that_it_takes(session: Session, world: World) -> None:

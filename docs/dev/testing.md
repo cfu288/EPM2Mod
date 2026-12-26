@@ -194,7 +194,7 @@ log.
 
 You can stop the run at any time with Ctrl-C: the cases that already ran keep their result. Each case does this:
 
-1. It checks what it needs, such as the battery's voltage, the clock, light or a lens. When something is missing, it
+1. It checks what it needs, such as the battery's level, the clock, light or a lens. When something is missing, it
    reports `not run` with what it found.
 2. It sets its own start state, so the cases run alone and in any order.
 3. It does what the photographer does, and measures a setting, a Debug Log record, a photo's EXIF or a file.
@@ -205,7 +205,8 @@ Cases that look at the same photos or the same stream share them, so the camera 
 Each case then adds a sealed attempt to its file in `docs/camera-runs/cases`. Commit that file, whether the case passed or
 not. The attempt names the image's sha256, the specs of the build, and a hash of the code and data that the case uses
 (`epm2mod.codedeps`). It stays valid while those are unchanged. A change of what `@case` says about the test makes no result
-due. A change of what runs only at the end of a session makes one result due, that of the case for it
+due. The result of the soak stays valid until the code of the webcam or its own test changes. Other changes of the test suite
+do not make it due. A change of what runs only at the end of a session makes one result due, that of the case for it
 (`cli/tests/features/test_put_back.py`). On another build a result counts only when every spec that differs belongs to a
 feature that the case does not use.
 

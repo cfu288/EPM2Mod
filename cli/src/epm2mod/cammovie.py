@@ -10,6 +10,7 @@ the usb-live-view experiment notes (section 10 and the camera results of 2026-12
 
 from __future__ import annotations
 
+import contextlib
 import re
 import struct
 from dataclasses import dataclass
@@ -21,6 +22,7 @@ from . import camempty, camjournal, camprim, camrecipes
 from .camlink import (
     END_SESSION,
     NOT_SUPPORTED,
+    OPEN_ONLY,
     PEEK_MAX,
     REPLUG,
     WRITES_OFF,
@@ -312,6 +314,8 @@ LIVE_WAIT = 10.0
 #: How long the movie key is held, as a hand does, and the time the camera ignores it after a stop (Mark One on the
 #: E-M5; the restarts of the camera-log usb-tools-5 runseg took 1.50 to 1.53 s with it).
 HOLD, REC_READY = 0.5, 1.5
+#: From live view that opens again to the first press (s): 2.5 s passed in the session that recorded (camera 2026-12-26).
+REARM = 2.5
 #: How long the encoder gets to show a new frame after a start press, and to stay still after a stop press (s).
 START_WATCH, STOP_WATCH = 3.0, 1.0
 
@@ -427,21 +431,19 @@ class MovieRecorder:
             UnavailableError: the link failed.
         """
         check_firmware(self.peek, self.nolimit, self.firmware)
-        answer = camprim.live(self.link, 1 | WRITES_OFF)
-        if answer != 0x2001:
-            raise StartError(
-                f"live answered 0x{answer:04X}: flash the usb-tools-6 build and plug the camera in again"
-            )
-        self._say(
-            "live 0x101: our session, shooting with the cable in, card writes off"
-        )
+        self._live(OPEN_ONLY, "our session, the screen as it is")
         # first, so a start the camera refuses below still gives back what a killed session left
         self.serial = camprim.camera_serial(self.link)
         self.kept = camjournal.restore(self.cam, self.journal, self.serial, self._say)
         check_battery(self.cam)
-        self._mode("after live 0x101")
         self._keep_user_values()
+        # before live view: the camera asks only as live view opens whether a button records (0x7ECD4979; with 48 = 2267 at
+        # that moment 3 of 3 sessions recorded nothing, and with 44 written first 2 of 2 recorded, camera 2026-12-26)
         self._set_session_values()
+        self._live(
+            1 | WRITES_OFF, "our session, shooting with the cable in, card writes off"
+        )
+        self._mode("after live 0x101")
         self.empty = camempty.EmptyMovies(self.cam, self.journal, self.serial)
         self._say(self.empty.start())
         # a session killed mid-recording, or a photo, leaves the shot screen 0x5302 until a movie press (camera 062)
@@ -701,6 +703,10 @@ class MovieRecorder:
             self._say(self.empty.finish())
             self.empty = None
         skipped = max(0, write_switch(self.peek) - 1)
+        if "movie button" in self._changed():
+            # else a press of the user's button records a movie until the cable comes out
+            with contextlib.suppress(StartError):  # the session ends in any case
+                self._rearm()
         camprim.live(self.link, END_SESSION)
         after = write_switch(self.peek)
         self._say(
@@ -721,6 +727,38 @@ class MovieRecorder:
         self.link.close()
 
     # the steps
+
+    def _live(self, parameter: int, what: str) -> None:
+        """Send live.
+
+        Raises:
+            StartError: the camera did not take it.
+            UnavailableError: the link failed.
+        """
+        answer = camprim.live(self.link, parameter)
+        if answer != 0x2001:
+            raise StartError(
+                f"live answered 0x{answer:04X}: flash the usb-tools-6 build and plug the camera in again"
+            )
+        self._say(f"live 0x{parameter:X}: {what}")
+
+    def _rearm(self) -> bool:
+        """In live view, open live view again, so that the camera asks again whether a button records: it asked before
+        ``movie button`` changed. The card writes stay as they are; the count of skipped ones starts again.
+
+        Returns:
+            False when the camera is not in live view: nothing was sent, because a recording may run.
+
+        Raises:
+            StartError: the camera did not take it.
+            UnavailableError: the link failed.
+        """
+        if camprim.gui_state(self.link) not in RECORD_STATES:
+            return False
+        writes = WRITES_OFF if write_switch(self.peek) else 0
+        self._live(1 | writes, "the camera asks again which button records")
+        self.cam.wait(REARM)
+        return True
 
     def _keep_user_values(self) -> None:
         """Read the user's values of ``SESSION_SETTINGS`` and write them to ``journal`` before the session changes any
@@ -819,7 +857,8 @@ class MovieRecorder:
             self.cam.wait(camrecipes.POLL)
 
     def _press_start(self, why: str) -> None:
-        """Check the card, press the movie key, and wait for the encoder; one more press if it did not start.
+        """Check the card, press the movie key, and wait for the encoder; if it did not start, re-arm (``_rearm``)
+        and press once more.
 
         Raises:
             CardNotReady: the media state is not ``MEDIA_READY``.
@@ -840,6 +879,8 @@ class MovieRecorder:
             )
         self.tracks = {}  # a new recording makes new track objects
         for attempt in range(2):
+            if attempt and self._rearm():
+                self._wait_state(RECORD_STATES, LIVE_WAIT)
             before = self._entries()
             self._press(why if not attempt else f"{why}, again")
             end = self.cam.clock() + START_WATCH

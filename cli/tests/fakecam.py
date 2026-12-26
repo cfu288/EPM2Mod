@@ -137,6 +137,7 @@ class FakeCamera:
         #: Sel. Image, the RAW menu and RAW Data Edit's list (V lab, webcam-5, 2026-12-14); the full menu's
         #: remembered tab and row (camrecipes.MENU_TAB and MENU_ROW; row 255 the tab column)
         self.menu_depth, self.menu_entry, self.tab, self.row = 0, 0, 0, 3
+        self.magnify = False  # Magnify's frame is on the picture
         #: the firmware update: whether MTP has the operations, whether the camera's check passes an image, the
         #: upload (size and bytes), the flags, and the image the write put in the flash (None before)
         self.firmup_mtp = False
@@ -170,6 +171,14 @@ class FakeCamera:
         arrows move the tab and row bytes, and OK on the Playback Menu's Edit goes on to RAW Data Edit's list. A half
         press leaves the menu."""
         menu = self.gui == 0x5701
+        if self.gui == 0x5100 and code == 4617:
+            self.magnify = self.settings.get(48, [0])[0] == 2267
+        elif self.gui == 0x5100 and code == 4 and not self.magnify:
+            self.gui, self.under_menu = 0x5705, self.gui  # the Live Control (emulator, 2026-12-26)
+        elif self.gui == 0x5705 and code == 256:
+            self.gui = self.under_menu
+        if code in (137, 256):
+            self.magnify = False
         if code == 137:
             if not menu:
                 self.gui, self.under_menu, self.menu_depth, self.menu_entry = 0x5701, self.gui, 0, 0
@@ -213,6 +222,7 @@ class FakeCamera:
         self.usb = "mtp" if self.flash.get(82) == 4 else "storage"
         self.down = max(self.down, 3)
         self.battery_level = 0x64
+        self.gui = 0x6005  # the USB screen, as a camera on the cable shows it
 
     def open(self, mode: str) -> FakeLink:
         """A connection in USB class ``mode``, as ``camlink.connect`` makes one.
@@ -335,7 +345,7 @@ class FakeLink:
         self._alive()
         self.log.append(("live", parameter))
         self.lived.append(parameter)
-        if parameter & 1:
+        if parameter & 3 == 1:  # live 3 leaves the screen as it is
             self.camera.starting = self.camera.start_reads
             # live 1 gave the session back from the USB screen (camera 2026-12-14) and left playback for still live
             # view (the Mac, 018 and 028 on 2026-12-15: 0x3000 to 0x5100)

@@ -306,9 +306,24 @@ class AnotherCamera(Epm2ModError):
 FILES_OF = {"both": ("JPG", "ORF"), "raw": ("ORF",), "jpeg": ("JPG",)}
 
 
+#: MOV_TASK's states (cammovie.MOV_STATE) in which a movie is not whole on the card yet: 5 starts, 6 records, 10 and 11
+#: close the file. In 10 the card is idle and the refresh answers "done", without the movie (camera 2026-12-26, 5 of 8).
+MOVIE_OPEN = (5, 6, 10, 11)
+
+
 def sync(cam: camrecipes.Cam) -> None:
-    """Bring the camera's list up to the card. An old list says nothing about which files are new. 0x2019 is "not now, ask
-    again", which the camera answers for some seconds after a movie."""
+    """Bring the camera's list up to the card, once a movie is closed. An old list says nothing about which files are new.
+    0x2019 is "not now, ask again", which the camera answers for some seconds after a movie.
+    """
+    from epm2mod import cammovie
+
+    for _ in range(30):
+        state = camprim.peek(cam.link, cammovie.MOV_STATE, 4)
+        if int.from_bytes(state, "little") not in MOVIE_OPEN:
+            break
+        cam.wait(0.5)
+    else:
+        raise RuntimeError("the camera is still recording or closing a movie")
     for _ in range(10):
         answer = camrecipes.sync_objects(cam)
         if answer == camlink.OK:
@@ -398,6 +413,8 @@ class CameraEnv(Env):
         #: the files that stay on the card, because nobody knows whose they are or the camera kept them. The later cases
         #: count them as there before
         self.strays: list[str] = []
+        #: ``whole_card`` at the session's start
+        self.start_card: tuple[Counter[str], int] | None = None
         #: the file with what the session must put back. It is there before the first change and until all is back, so
         #: ``epm2mod camera restore FILE`` puts the camera back after a session that was killed
         self.state_file: Path | None = None
@@ -432,6 +449,7 @@ class CameraEnv(Env):
                 pytest.exit(f"camera: {why}", returncode=2)
             # in live view, and with the Mysets, which Storage does not read
             self.start_state = self.state()
+            self.start_card = self.whole_card()
             self.save()
         except BaseException:
             for line in self.close():
@@ -691,6 +709,45 @@ class CameraEnv(Env):
             out[handle] = known.get(handle) or (info.name, info.size)
         return out
 
+    def whole_card(self) -> tuple[Counter[str], int]:
+        """(the names of the files with bytes in them, the free bytes), once two readings 2 s apart are the same: a file can
+        come into the camera's list late.
+
+        Raises:
+            RuntimeError: they still differ after 20 s.
+        """
+        last = None
+        for _ in range(10):
+            sync(self.cam)  # type: ignore[arg-type]
+            self.listed, self.listed_on = self.files(), self.link
+            now = (
+                Counter(name for name, size in self.listed.values() if size),
+                camprim.free_bytes(self.link),
+            )
+            if now == last:
+                return now
+            last = now
+            self.cam.wait(2.0)  # type: ignore[union-attr]
+        raise RuntimeError("the card still changes")
+
+    def card_differs(self) -> list[str]:
+        """What is on the card now and was not at the session's start, or is gone; ``strays`` that are named already do not
+        come again."""
+        if self.start_card is None:  # the session stopped before it changed the camera
+            return []
+        (was, had), (now, free) = self.start_card, self.whole_card()
+        out = []
+        if new := sorted((now - was).elements()):
+            out.append(f"new since the session's start: {some(new)}")
+        if gone := sorted((was - now).elements()):
+            out.append(f"gone since the session's start: {some(gone)}")
+        if not out and free < had and not self.strays:
+            out.append(
+                f"{had - free} bytes less are free than at the session's start, and the camera lists no new file"
+            )
+        known = " ".join(self.strays)
+        return [x for x in out if x not in known]
+
     def begin(self) -> None:
         """A case begins. ``made`` is what it may have on the card, until ``end``: the files that were there ``before`` it,
         in the picture folders and in the ``root_before``; ``to_come``, how many shots or movies it makes now and has not
@@ -879,9 +936,11 @@ class CameraEnv(Env):
                     f"the session's end took these off the card, {copies}: {', '.join(taken)}"
                 )
             done = [f"off the card, {copies}: {x}" for x in taken]
-            self.strays += left
             if self.made is not None:
                 self.end()
+            if not left:
+                left = self.card_differs()
+            self.strays += left
             return done + [f"on the card: {x}" for x in left]
 
         def menu() -> list[str]:

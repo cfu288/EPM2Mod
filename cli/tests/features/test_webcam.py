@@ -7,25 +7,39 @@ import json
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from typing import Any
 
 import support
 import webcamlab as web
+from cameralab import CameraLab
 from envs import REPORTS, ROOT
 from fanout import Profile
 from featurecases import Bench, CameraCase, NotRun, boot_lab, case
 
-from epm2mod import cammovie, camprim, camrecipes, camtether, camwebcam
+from epm2mod import cammovie, camprim, camrecipes, camrun, camtether, camwebcam
 from epm2mod.errors import UnavailableError
 from epm2mod.testcases import CAMERA, EMULATOR, RELEASE, SOAK
 
 #: How long the stream case runs (s), of which the start took 11 s on 2026-12-25, and the least time between its first and its last frame.
 STREAM_S, SPAN = 42, 25.0
+#: Another function of the movie button (48; Magnify) and a Motion JPEG movie quality (45, 405), which a webcam cannot record with,
+#: and the GUI's states in a recording.
+MINE, RECORDING = {48: 2267, 45: 3, 405: 1}, (0x5301, 0x5302)
+AS_MINE = "with Magnify on the movie button and Motion JPEG as the movie quality"
 WEBCAM = ["uv", "run", "epm2mod", "camera", "webcam", "--port", str(web.PORT)]
 
 
-def session(c: CameraCase, seconds: int, *more: str) -> dict[str, Any]:
-    """Run ``epm2mod camera webcam`` for ``seconds`` with a viewer on its stream; its report, or {}."""
+def session(
+    c: CameraCase,
+    seconds: int,
+    *more: str,
+    switched_on: bool = False,
+    then: Callable[[Any, Any], None] | None = None,
+) -> dict[str, Any]:
+    """Run ``epm2mod camera webcam`` for ``seconds`` with a viewer on its stream; its report, or {}. ``switched_on``: the
+    camera restarts before it, so the webcam opens the first live view, as after the cable goes in.
+    """
     report = REPORTS / "cases" / "webcam-session.json"
     report.parent.mkdir(parents=True, exist_ok=True)
     report.unlink(missing_ok=True)
@@ -36,6 +50,8 @@ def session(c: CameraCase, seconds: int, *more: str) -> dict[str, Any]:
         target=support.read_stream, args=(url, stop, counts), daemon=True
     )
     with c.released():
+        if switched_on:
+            web.to_usb_screen(c.env.env, c.env.env.said.append)
         viewer.start()
         try:
             done = subprocess.run(
@@ -47,6 +63,8 @@ def session(c: CameraCase, seconds: int, *more: str) -> dict[str, Any]:
             )
         finally:
             stop.set()
+        if then:
+            then(c.env.env, c.env.env.said.append)
     c.notes["the command's last lines"] = done.stderr.splitlines()[-4:]
     stray = web.stray_movies(c.env.link, empty)
     c.measure("empty movies that no later start deletes", stray, [], True)
@@ -171,39 +189,97 @@ def test_every_frame_whole(c: CameraCase) -> None:
     c.check("the frame list", [v for v in frames if v[0] in ("FL1", "FL2", "FL3")])
 
 
-def streams_with(c: CameraCase, mine: dict[int, int]) -> None:
-    """The webcam streams from a camera with these settings, and leaves them as they were."""
-    c.put(mine)
-    report = session(c, 24)
-    c.measure("the webcam streams", len(report["frames"]) > 100, True)
-    now = {i: c.lab.ask("get", id=i) for i in mine}
-    c.measure("my settings after the session", now, mine, True)
+def button(env: Any, say: Any) -> str:
+    """What a press of the movie button does after a session, over a link that leaves the camera as the session did: no live
+    1, which makes it ask again which button records. Magnify leaves the GUI in live view, and there OK enlarges the picture
+    instead of opening a menu (seen in the emulator, 2026-12-26)."""
+    link = env.opener("mtp")
+    cam = camrecipes.Cam(link, say=say)
+    lab, live = CameraLab(link, cam.wait), camrun.STILL_LIVE_VIEW
+    try:
+        camrecipes.open_session(cam)
+        if not lab.until(lambda: camprim.gui_state(link) == live, 10):
+            return f"no live view: GUI state 0x{camprim.gui_state(link):04X}"
+        lab.key("CUSTOM1")
+        if (state := camprim.gui_state(link)) != live:
+            if state in RECORDING:
+                lab.key("CUSTOM1")  # end the movie, which is on the card now
+            return f"GUI state 0x{state:04X}"
+        lab.key("OK")
+        enlarged = camprim.gui_state(link) == live
+        # MENU closes Magnify, and a half press leaves any menu
+        for key in (camprim.Key.MENU,) * enlarged + (camprim.Key.SHUTTER_HALF,):
+            for level in (0, 1):
+                camprim.ui_key(link, key, level)
+                cam.wait(camrun.PACE)
+        lab.until(lambda: camprim.gui_state(link) == live)
+        return "magnifies" if enlarged else "does nothing"
+    finally:
+        with contextlib.suppress(UnavailableError):
+            camprim.live(link, 0x200)
+        link.close()
+
+
+def with_my_settings(c: CameraCase) -> tuple[dict[str, Any], dict[int, int], str]:
+    """A session on a camera that I switched on with ``MINE``: its report, those settings after it, and what the movie button
+    then does."""
+    c.put(MINE)
+    pressed: list[str] = []
+    try:
+        report = session(
+            c,
+            24,
+            switched_on=True,
+            then=lambda env, say: pressed.append(button(env, say)),
+        )
+    except AssertionError as error:
+        raise AssertionError(f"{AS_MINE}: {error}") from error
+    if "GUI state" in pressed[0]:
+        c.env.expect(1, ("MOV",))  # the end takes the movie off the card
+    return report, {i: c.lab.ask("get", id=i) for i in MINE}, pressed[0]
+
+
+def streams_with(c: CameraCase, *ids: int) -> str:
+    """The webcam streams from that camera, and leaves these settings as they were; what the movie button does after it."""
+    report, now, pressed = c.once("my settings", with_my_settings)
+    c.measure(f"the webcam streams {AS_MINE}", len(report["frames"]) > 100, True)
+    c.measure(
+        "my settings after the session",
+        {i: now[i] for i in ids},
+        {i: MINE[i] for i in ids},
+        True,
+    )
+    return str(pressed)
 
 
 @case(
     "webcam",
     on=CAMERA,
     when=RELEASE,
-    seconds=40,
+    seconds=75,
+    shares="my settings",
     mac=True,
     covers=["webcam/movie-button-function"],
 )
 def test_movie_button_on_magnify(c: CameraCase) -> None:
-    """The webcam starts when my movie button has another function, such as Magnify."""
-    streams_with(c, {48: 2267})
+    """The webcam starts on a camera that I switched on with another function, such as Magnify, on my movie button, and the
+    button magnifies after it, with the cable still in."""
+    pressed = streams_with(c, 48)
+    c.measure("the button after the session", pressed, "magnifies")
 
 
 @case(
     "webcam",
     on=CAMERA,
     when=RELEASE,
-    seconds=40,
+    seconds=0,
+    shares="my settings",
     mac=True,
     covers=["webcam/motion-jpeg"],
 )
 def test_motion_jpeg(c: CameraCase) -> None:
     """The webcam starts when my movie quality is Motion JPEG."""
-    streams_with(c, {45: 3, 405: 1})
+    streams_with(c, 45, 405)
 
 
 @case(
@@ -286,12 +362,14 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
     covers=["webcam/normal-movie"],
 )
 def test_normal_movie(c: CameraCase) -> None:
-    """A movie that I record with the movie button, with the cable in, is saved whole on the card."""
+    """A movie that I record with the movie button, with the cable in, is saved whole on the card (the test itself gives the
+    button this function)."""
     link, cam = c.env.link, c.env.cam
     before = web.movies(link)
     recorder = cammovie.MovieRecorder(link, cam)
     c.start(cammovie.RECORD_SETTINGS)
     recorder._wait_state(cammovie.RECORD_STATES, cammovie.LIVE_WAIT)
+    recorder._rearm()  # live view was open before the button got this function
     c.env.expect(1, ("MOV",))
     recorder._press_start("start (a normal movie)")
     began = time.monotonic()
@@ -335,7 +413,7 @@ def test_soak(c: CameraCase) -> None:
     decision: dict[str, Any] = {}
     env = c.env.env
 
-    def judge(began: float) -> None:
+    def decide(began: float) -> None:
         """Ask the stop rule once a minute, and keep the decision with the samples it read."""
         while not stop.wait(60):
             samples, elapsed = list(report.samples), time.monotonic() - began
@@ -361,7 +439,7 @@ def test_soak(c: CameraCase) -> None:
             {},
         )
         threading.Thread(target=support.read_stream, args=viewer, daemon=True).start()
-        threading.Thread(target=judge, args=(time.monotonic(),), daemon=True).start()
+        threading.Thread(target=decide, args=(time.monotonic(),), daemon=True).start()
         try:
             camwebcam.run(
                 lambda: cammovie.open_recorder(

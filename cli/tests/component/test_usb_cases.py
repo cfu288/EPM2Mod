@@ -76,6 +76,8 @@ class World:
     def run(self, args: list[str], **_: Any) -> Any:
         """``epm2mod camera webcam``: write the report."""
         self.commands.append(args)
+        if "webcam" in args:
+            self.camera.gui = 0x5100  # the session ends, and live view stays
         if "--report" in args:
             Path(args[args.index("--report") + 1]).write_text(json.dumps(self.report))
         return subprocess.CompletedProcess(args, 0, "", "start\nend")
@@ -153,6 +155,29 @@ def test_my_own_settings(world: World, test: Any, setting: int) -> None:
     outcome, why, _ = world.case(test)
     assert outcome == "passed", why
     assert world.camera.settings[setting] == [0, 0]  # put back after the case
+
+
+@pytest.mark.parametrize("fault", ["a movie", "nothing"])
+def test_the_button_after_the_webcam(world: World, monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
+    """The camera restarts before the session; a press after it that records a movie, or does nothing, fails the case."""
+    restarts, restart, act = [], world.camera.restart, world.camera.menu_key
+    monkeypatch.setattr(world.camera, "restart", lambda: restarts.append(len(world.commands)) or restart())
+
+    def press(code: int) -> None:
+        if code != 4617:
+            act(code)
+        elif fault == "a movie":
+            recording = world.camera.gui == 0x5301
+            world.camera.gui = 0x5100 if recording else 0x5301
+            if recording:
+                world.camera.card["PC140022.MOV"] = b"m" * 900
+                world.camera.free -= 900
+
+    monkeypatch.setattr(world.camera, "menu_key", press)
+    outcome, why, _ = world.case(webcam.test_movie_button_on_magnify)
+    assert outcome == "failed" and restarts == [0], why
+    assert ("GUI state 0x5301" if fault == "a movie" else "does nothing") in why
+    assert sorted(world.camera.card) == ["P1010001.JPG"]  # the movie is off the card
 
 
 def test_a_restart_in_the_stream(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -366,11 +391,19 @@ def test_a_photo_in_a_webcam_session(
 
 
 def test_a_low_battery_is_no_failure(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Run 072: the level word said 50 while the raw reading was 113, and the camera left USB."""
     power = camrecipes.read_power(world.env.cam)
-    monkeypatch.setattr(camrecipes, "read_power", lambda cam: dataclasses.replace(power, level=50, ch13=113))
+    monkeypatch.setattr(camrecipes, "read_power", lambda cam: dataclasses.replace(power, level=50))
     outcome, why, _ = world.case(webcam.test_full_hd)
-    assert outcome == "not run" and "raw 113" in why and not world.commands
+    assert outcome == "not run" and "battery level: 50 %" in why and not world.commands
+
+
+def test_a_warm_camera_is_not_a_low_battery(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """2026-12-25: a floor on the temperature reading stopped a session at 117 with the battery level at 100."""
+    power = camrecipes.read_power(world.env.cam)
+    monkeypatch.setattr(camrecipes, "read_power", lambda cam: dataclasses.replace(power, level=75, ch13=90))
+    outcome, why, c = world.case(webcam.test_full_hd)
+    assert outcome == "passed", why
+    assert c.preconditions["temperature (raw)"] == "90"
 
 
 def test_the_run_writes_a_record_that_counts(world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -391,8 +424,8 @@ def test_the_run_writes_a_record_that_counts(world: World, tmp_path: Path, monke
         return testcases.state(case, doc, image, testcases.depends(code, case), testcases.owners(envs.ROOT), lambda a: a["image"] == "ab" * 32)
 
     check = webcam.test_full_hd.check
-    monkeypatch.setattr(camrecipes, "read_power", low := lambda cam: dataclasses.replace(power(cam), ch13=100))
-    with pytest.raises(pytest.skip.Exception, match="battery voltage"):
+    monkeypatch.setattr(camrecipes, "read_power", low := lambda cam: dataclasses.replace(power(cam), level=1))
+    with pytest.raises(pytest.skip.Exception, match="battery level"):
         run(case.id, check, 0, case.shares)
     options.stash.clear()  # another session
     assert low and state()[0] == "due"
