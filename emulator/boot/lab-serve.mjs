@@ -173,8 +173,9 @@ const ops = {
     return out;
   },
   // report each time the firmware reaches an address: [name, d0, d1, a0, a1]; set {register index: value} there
-  watch({ at, name, set = null }) {
-    e.hook(at, name, () => { events.push([name, R[D0] >>> 0, R[D1] >>> 0, R[A0] >>> 0, R[A1] >>> 0]); for (const [r, v] of Object.entries(set ?? {})) R[Number(r)] = v; });
+  // each time, and write {address: bytes} the first time. A second watch at the address replaces the first
+  watch({ at, name, set = null, write = null }) {
+    e.hook(at, name, () => { events.push([name, R[D0] >>> 0, R[D1] >>> 0, R[A0] >>> 0, R[A1] >>> 0]); for (const [r, v] of Object.entries(set ?? {})) R[Number(r)] = v; for (const [to, bytes] of Object.entries(write ?? {})) e.wr(Number(to), bytes); write = null; });
   },
   events() { const x = events; events = []; return x; },
   shot({ file }) { host.writePng(file, compose(e)); },
