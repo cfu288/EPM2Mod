@@ -45,7 +45,10 @@ INFO_HANDLER, POST, MODE_HANDLER, PC = 0x7ECE325E, 0x7E520C91, 0x7ECD5270, 9
 #: The app event task has taken an event {code, value}, and has looked at it: a1 is its address.
 EVENT_TAKEN, EVENT_READ, LENS_EVENT = 0x7E96DD79, 0x7E96DD81, 0x04060060
 #: The GUI state (u16) that the mode handler returns from; in 0x5B02 the camera waits for the next shot of an interval.
-GUI_STATE, INTERVAL, LIVE_VIEW, SLEEP = 0xBE4FD096, 0x5B02, 0x5100, 0x2000
+GUI_STATE, INTERVAL, LIVE_VIEW = 0xBE4FD096, 0x5B02, 0x5100
+#: The GUI states of a real sleep, in the camera's own log: asleep, and three on the way back to live view
+#: (experiments/2026-12-26-lens-myset/NOTES.md, 2.4).
+SLEEP = (0x2002, 0x0002, 0x1000, 0x1003)
 #: What the lens rule calls to have the mode handler change the mode.
 ASK_MODE = 0x7ECD363D
 #: The Myset badge of live view: data-model block 37, byte 6 (0 none, 2 to 5 = My1 to My4).
@@ -238,10 +241,10 @@ def set_row(lab: Lab, *values: str) -> None:
         lab.key("OK", 600)
 
 
-def log_put() -> int:
-    """The address of the routine that writes a log record."""
+def symbol(name: str) -> int:
+    """The address of a routine of the feature."""
     spec = json.loads((ROOT / "data/specs/myset-lens.json").read_text())
-    return int(spec["_symbols"]["log_put"], 16)
+    return int(spec["_symbols"][name], 16)
 
 
 def row(lab: Lab, *values: str) -> None:
@@ -395,6 +398,47 @@ def test_off_and_on_again_in_playback(lab: Lab, p: Profile) -> None:
     is_on(lab, 1)
 
 
+def in_playback(lab: Lab, *lenses: Lens) -> None:
+    """In playback, each lens in turn, with its event."""
+    lab.key("PLAY", 1500)
+    assert lab.ask("gui") >> 12 == 3, "no playback"
+    for lens in lenses:
+        put_on(lab, lens)
+        lens_event_elsewhere(lab)
+
+
+# covers: lens_mysets/off-in-playback
+@emulator("Mysets by Lens", given=with_17, when=in_pasm, new=True)
+def test_off_in_playback_after_the_lens_came_back(lab: Lab, p: Profile) -> None:
+    """I leave the Myset, take the 17mm off and put it back in playback, and switch off there. The camera starts in its
+    Myset."""
+    leave(lab)
+    in_playback(lab, NO_LENS, L17)
+    start(lab, L17)
+    is_on(lab, 1)
+
+
+# covers: lens_mysets/reattach-while-off
+@emulator("Mysets by Lens", given=with_17, when=in_pasm, new=True)
+def test_off_with_no_lens_and_on_with_the_same(lab: Lab, p: Profile) -> None:
+    """I leave the Myset, take the 17mm off in playback, switch off, and put it back before the start: the mode stays."""
+    dial = leave(lab)
+    in_playback(lab, NO_LENS)
+    start(lab, L17)
+    still(lab, dial)
+
+
+# covers: lens_mysets/swaps-while-waiting
+@emulator("Mysets by Lens", given=with_17, when=in_pasm, new=True)
+def test_swaps_in_playback_with_no_removal_seen(lab: Lab, p: Profile) -> None:
+    """In playback I attach the 45mm and then the 17mm again, and the camera does not say that a lens was off. In live view
+    the 17mm's Myset switches on."""
+    leave(lab)
+    in_playback(lab, L45, L17)
+    lab.key("PLAY", 1500)
+    is_on(lab, 1)
+
+
 # covers: lens_mysets/wake-same-lens, lens_mysets/wake-other-lens
 @emulator("Mysets by Lens", given=with_17, when=in_pasm, new=True)
 def test_a_lens_that_goes_in_sleep(lab: Lab, p: Profile) -> None:
@@ -402,14 +446,15 @@ def test_a_lens_that_goes_in_sleep(lab: Lab, p: Profile) -> None:
     its Myset."""
     # the lab does not sleep: in playback, the lens event finds the GUI state of sleep
     dial = leave(lab)
-    for lens in (L17, L45):
+    for lens, gui in (*((L17, state) for state in SLEEP), (L45, SLEEP[0])):
         lab.key("PLAY", 1500)
         put_on(lab, NO_LENS)
-        lens_event_elsewhere(lab, SLEEP)
+        lens_event_elsewhere(lab, gui)
         lab.key("PLAY", 1500)
         put_on(lab, lens)
         lens_event(lab)
         if lens is L17:
+            lab.saw("GUI state of the event", hex(gui))
             still(lab, dial)
     is_on(lab, 2)
 
@@ -572,7 +617,7 @@ def test_off_writes_nothing(lab: Lab, p: Profile) -> None:
     leave(lab)
     lab.live_view()
     before = stored(lab)
-    lab.ask("watch", at=log_put(), name="record")
+    lab.ask("watch", at=symbol("log_put"), name="record")
     lab.ask("events")
     attach(lab, L45)
     page(lab, 1)
@@ -790,7 +835,39 @@ def test_reset_basic(lab: Lab, p: Profile) -> None:
     assert lab.ask("get", id=ROW) == ON
 
 
+# covers: lens_mysets/link
+@emulator("Mysets by Lens", given=unlinked, when=in_pasm, new=True)
+def test_the_focal_length_belongs_to_the_lens(lab: Lab, p: Profile) -> None:
+    """Link Lens takes the focal lengths and the model in one look at the lens."""
+    page(lab, 1)
+    lab.select("Link Lens")
+    late = {FOCAL: [*struct.pack("<HH", 17, 42)]}  # written just before that look
+    lab.ask("watch", at=symbol("LENSNOW"), name="look", write=late)
+    lab.key("OK", 1500)
+    link_1 = struct.unpack_from("<IHH", stored(lab))
+    lab.saw("the link of Myset1", link_1)
+    assert link_1 == (L17[0], 17, 42)
+
+
 # ---- a store that this firmware did not write
+
+
+# covers: lens_mysets/no-links-yet
+@emulator("Mysets by Lens", given=unlinked, when=in_pasm, new=True)
+def test_on_with_no_link_writes_nothing(lab: Lab, p: Profile) -> None:
+    """With Mysets by Lens On and no link made yet, lens changes, a menu and a restart change no byte of the store. The
+    first link then works."""
+    lab.ask("put", values={ROW: ON})
+    for lens in (L45, L17):
+        attach(lab, lens)
+        lab.open_menu("Shooting Menu 1")
+        lab.live_view()
+    start(lab, L45)
+    lens_event(lab)
+    lab.saw("store", stored(lab).hex())
+    assert stored(lab) == bytes(SIZE)
+    pick(lab, 2, "Link Lens")
+    is_on(lab, 2)
 
 
 #: What the store's bytes can be on a camera that never had the feature. The Myset that is on is Myset1 (16).
@@ -828,4 +905,4 @@ def test_a_store_that_is_not_signed(lab: Lab, p: Profile) -> None:
         dial = lab.dial()
         attach(lab, L17)
         still(lab, dial)
-        assert links(lab) == [0] * 4, name
+        assert stored(lab) == data, f"{name}: the store changed with no link made"
