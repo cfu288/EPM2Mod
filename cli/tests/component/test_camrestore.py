@@ -186,6 +186,17 @@ def test_the_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None
         assert main(["camera", "restore", file]) == 7
 
 
+def test_the_links_to_lenses_are_named_as_left_out(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """With Mysets by Lens On, snapshot and restore say that the links are not in the file; with Off they do not."""
+    camera, file = camera_with(s37=[1, 1]), str(tmp_path / "links.json")
+    with mock.patch.object(camconnect, "open_link", lambda *_: ("mtp", camera.link())):
+        for said in (True, False):
+            for command in (["snapshot", file], ["restore", file]):
+                assert main(["camera", *command]) == 0
+                assert (camrestore.LINKS_LEFT_OUT in capsys.readouterr().err) is said
+            camera.settings[37] = [0, 0]
+
+
 def test_the_ordinary_restore_holds_the_other_lines() -> None:
     """``ordinary`` sends only the lines that ran on a camera before; a bank copy is named with its line, not as left."""
     camera = camera_with(s13=[1, 2])

@@ -74,6 +74,8 @@ uv run epm2mod camera snapshot /path/to/before.json
 
 A snapshot runs nine commands: `pwr vbat`, `pwr level`, `pwr tmp`, `sdk api l06`, `lens confdata lens`, `lens confdata adapter`, `app tool getmodeinfo`, `prm getval 9954` (the shooting mode the camera starts in), and `sdk api E01` (the clock). It also holds the camera's serial number. In USB mode MTP it holds the build label and the settings inside the Mysets too. If `getmodeinfo` is truncated (missing `@E`), no file is written and the exit status is 6.
 
+A snapshot doesn't hold which lens is linked to which Myset (**Mysets by Lens**), and `camera restore` leaves those links as they are on the camera. When the row is **On** in the snapshot, both commands print a line that says so.
+
 ### camera diff
 
 Use `camera diff` to compare two snapshots and see every changed value with its setting name. It exits 1 when differences exist, and `--json` gives machine-readable output:

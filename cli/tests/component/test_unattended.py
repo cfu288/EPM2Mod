@@ -106,4 +106,4 @@ def test_the_camera_cases_need_nobody() -> None:
 def test_a_test_that_needs_a_person_is_found() -> None:
     """The search finds the test that does ask, so an empty answer above means something."""
     apart = regression.cases(HERE.parents[1], regression.ON_REQUEST)
-    assert [c.id for c in apart if asks(c)] == ["USB update.install"]
+    assert {c.id for c in apart if asks(c)} == {"USB update.install", "Mysets by Lens.two_lenses"}

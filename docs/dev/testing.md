@@ -169,11 +169,12 @@ precondition that the case checks now.
 
 ### Tests that are no regression case
 
-Two camera tests in `cli/tests/on_request` run only when you ask for them. No release waits for them.
+Three camera tests in `cli/tests/on_request` run only when you ask for them. No release waits for them.
 
 - `test_soak.py` streams the webcam for up to two hours. Run it after a change of the streaming code.
 - `test_install_update.py` updates the firmware over USB. It needs a person who sees that the screen is lit, so run it when
   you install a build.
+- `test_lens_swaps.py` checks Mysets by Lens with two lenses. It needs a person who changes the lens when the terminal says so.
 
 ### Before a case runs on a camera
 

@@ -35,6 +35,13 @@ TAGS = 0xA03A0E38
 MYSETS, MYSET_VALUES = 0x85D4, 12618
 #: The settings that say whether bank 1 to 8 holds a saved Myset (Myset n: banks n and n + 4).
 FLAGS = range(1000, 1008)
+#: Mysets by Lens (1 = On), and what to say about its links: they are at 0x60404400, which no tag of the parameter store
+#: covers (V lab 2026-12-26), so no shell line that a restore may send writes them.
+MYSETS_BY_LENS = 37
+LINKS_LEFT_OUT = (
+    "a snapshot does not hold which lens is linked to which Myset, and a restore does not change it: check the links in "
+    "Shooting Menu 1, Reset/Myset"
+)
 #: The last setting with a stored value and bank copies.
 LAST_STORED = 700
 #: The mode dial's states of P, A, S and M, one column of the mode screen from top to bottom, and how many presses of
@@ -153,6 +160,11 @@ def saved_mysets(snapshot: Mapping[str, Any]) -> list[int]:
         for n in range(1, 5)
         if any(table.get(str(i), [0])[0] for i in (999 + n, 1003 + n))
     ]
+
+
+def by_lens(snapshot: Mapping[str, Any]) -> bool:
+    """Return whether Mysets by Lens is On in the snapshot."""
+    return bool(snapshot["settings"].get(str(MYSETS_BY_LENS), [0])[0] == 1)
 
 
 def kept_blocks(snapshot: Mapping[str, Any]) -> set[int]:

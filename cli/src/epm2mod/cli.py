@@ -2830,6 +2830,8 @@ def _cam_restore(args: argparse.Namespace, ctx: Context) -> int:
     saved = read_json(Path(args.snapshot))
     if not isinstance(saved, dict) or not isinstance(saved.get("settings"), dict):
         raise UsageError(f"{args.snapshot}: not a snapshot")
+    if camrestore.by_lens(saved):
+        _hint(camrestore.LINKS_LEFT_OUT)
     mode, link = camconnect.open_link(checkout, "auto")
     cam = camrecipes.Cam(link, say=_hint)
     try:
@@ -2899,6 +2901,8 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
             _hint(
                 "the settings inside your Mysets are not in this file: take it in USB mode MTP to keep them too"
             )
+        if camrestore.by_lens(document):
+            _hint(camrestore.LINKS_LEFT_OUT)
         return 0
     script = Path(args.script)
     steps = camshell.parse_script(read_text(script))
