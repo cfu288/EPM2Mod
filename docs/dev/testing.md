@@ -348,7 +348,20 @@ case it adds the list of the card's files. That file stays the truth until the c
 - When a file from before the case is missing on the card, the suite takes the card for another one and removes nothing.
 - When a session was killed, the file is still there. The next session on that camera doesn't start while a setting differs
   or a test's script is on the card. It says what to do: run `epm2mod camera restore FILE`, and delete the script from the
-  card. New photos don't stop it, because they may be yours. It names them.
+  card. When only the menu opens at another place, delete the file. New photos don't stop it, because they may be yours. It
+  names them.
+- The webcam leaves empty movies on the card. The camera lists them only after the next plug-in, and the webcam's next start
+  deletes them. At its end, the session names each one that is still there.
+
+The suite has these limits:
+
+- When a photo of a test fails and exactly one other photo is new, the suite takes that one for the test's. It keeps a copy
+  and names the photo.
+- When the first card was empty, or the new card has all of its file names, the suite does not see that the card changed.
+- The webcam cases start a command of their own. The suite doesn't check which camera that command opens.
+- Two sessions at the same time can remove each other's saved state. Run one session at a time.
+- A build's label doesn't identify its image. A result counts for the sha256 that you give with `--sha256`, so check it
+  against the camera log.
 
 The cable runner (`camrun`) runs a [camera script](camera-scripts.md) over USB and keeps the card runner's conditions. It
 starts and ends in still live view and presses MENU from any other screen. The playback key opens playback over the cable.
