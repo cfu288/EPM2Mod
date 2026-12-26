@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -167,6 +168,79 @@ def test_what_changes_a_hash(tmp_path: Path) -> None:
     assert reached(tmp_path, "test_a", allow="{}=>[]") != before
 
 
+
+
+#: Who can read the pinned build among what the camera cases reach. No case runs the installer or its server, so none of them
+#: runs in a case. A new name here needs that proof again, or the pin has to count.
+READ_THE_PIN = {
+    "cli/src/epm2mod/builds.py:pinned_description",
+    "cli/src/epm2mod/builds.py:pinned_path",
+    "cli/src/epm2mod/paths.py:RepoPaths.pinned",
+    "cli/src/epm2mod/paths.py:RepoPaths.pinned_build",
+    "cli/src/epm2mod/catalogue.py:Locator",
+    "cli/src/epm2mod/catalogue.py:build_to_install",
+    "cli/src/epm2mod/pipeline.py:restore",
+    "cli/src/epm2mod/serve.py:App",
+    "cli/src/epm2mod/serve.py:make_webcam",
+}
+#: Who uses the firmware date: the error text that names it, and the server.
+READ_THE_LABEL = {"cli/src/epm2mod/cammovie.py:Firmware", "cli/src/epm2mod/serve.py:webcam_firmware"}
+
+
+def test_what_reads_the_pin() -> None:
+    """No case gains a reader of the pinned build, or of the firmware date that the pin sets, without a look at it."""
+    code = codedeps.Code(ROOT)
+    found = set().union(*(testcases.reached(code, c) for c in CAMERA))
+    pins, labels = set(), set()
+    for (file, name), uses in code.uses.items():
+        where = f"{file.relative_to(ROOT).as_posix()}:{name}"
+        named = uses.names | {n for _, n in uses.nodes}
+        if where in found and (
+            named & {"pinned", "pinned_build", "pinned_path", "pinned_description"}
+            or ROOT / codedeps.PINNED_FILE in uses.files
+        ):
+            pins.add(where)
+        if where in found and codedeps.PINNED_LABEL in named:
+            labels.add(where)
+    assert pins <= READ_THE_PIN, pins - READ_THE_PIN
+    assert labels <= READ_THE_LABEL, labels - READ_THE_LABEL
+
+
+def every_hash(root: Path) -> dict[str, object]:
+    """The code of each case that a release needs, on the camera and in the emulator."""
+    code, found = codedeps.Code(root), testcases.cases(root)
+    out: dict[str, object] = {f"camera {c.id}": testcases.depends(code, c) for c in found if c.when == testcases.RELEASE}
+    return out | {f"emulator {c.id}": testcases.emulator_code(code, c) for c in found if "emulator" in c.on}
+
+
+def test_a_pin_makes_no_result_due_and_any_other_change_does(tmp_path: Path) -> None:
+    """What the pin of a build changes, in a copy of this checkout, and then one other change to each of the same files."""
+    for name in ("cli/src", "cli/tests", "data", "tools", "emulator/boot"):
+        shutil.copytree(ROOT / name, tmp_path / name, ignore=shutil.ignore_patterns("__pycache__", "node_modules"))
+    shutil.copy(ROOT / "epm2mod.json", tmp_path)
+
+    def change(file: str, pattern: str, new: str) -> None:
+        text, count = re.subn(pattern, new, (tmp_path / file).read_text(), flags=re.M)
+        assert count, f"{file} has no {pattern}"
+        (tmp_path / file).write_text(text)
+
+    before, build = every_hash(tmp_path), "data/builds/webcam-17.json"
+    assert len([k for k in before if k.startswith("camera ")]) == len(CAMERA)
+    pinned = Path(json.loads((ROOT / codedeps.PINNED_FILE).read_text())["build"]).stem
+    change(codedeps.PINNED_FILE, pinned, "webcam-17-pinned")
+    change("cli/src/epm2mod/cammovie.py", r'^WEBCAM_LABEL = .*', 'WEBCAM_LABEL = "2099.01.01"')
+    change("cli/src/epm2mod/cli.py", rf'(^ *"epm2mod camera .*){pinned}', r"\1webcam-17-pinned")
+    change("data/cam/script-arm.txt", pinned, "webcam-17-pinned")
+    change(build, r"\A\{", '{"camera_tested": "2099-01-01", "sha256": "0",')
+    (tmp_path / "data/builds/README.md").write_text("generated")
+    assert every_hash(tmp_path) == before
+
+    specs = testcases.specs(tmp_path, "webcam-17")
+    change("data/specs/frame-list.json", '"new": "f81060', '"new": "f81061')
+    assert testcases.specs(tmp_path, "webcam-17") != specs
+    change("cli/src/epm2mod/cammovie.py", r"^LABEL, LABEL_BYTES = .*", "LABEL, LABEL_BYTES = 0xBEBB300A, 22")
+    now = every_hash(tmp_path)
+    assert now["camera webcam.normal_movie"] != before["camera webcam.normal_movie"]
 
 
 def test_every_spec_of_the_newest_build_has_a_place() -> None:

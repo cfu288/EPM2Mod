@@ -99,7 +99,7 @@ def developed(c: CameraCase, row: int, films: list[str]) -> None:
         c.lab.key("OK", 1500)
         c.lab.key("OK", 1500)
 
-    c.photo("the film of each JPEG", [{"film": n} for n in films], press)
+    c.photo("the film of each JPEG", [{"film": n} for n in films], press, ("JPG",))
 
 
 @case(

@@ -65,6 +65,8 @@ MAIN = pytest.StashKey[pytest.TestReport]()
 SECONDS = pytest.StashKey[float]()
 #: What the session left changed on the camera, one line each.
 LEFT = pytest.StashKey[list[str]]()
+#: The files that stay on the card, one line each (envs.CameraEnv.strays).
+STRAYS = pytest.StashKey[list[str]]()
 #: What the camera cases of this session share (featurecases.CameraCase.once).
 SHARED = pytest.StashKey[dict[str, Any]]()
 #: The source files of the checkout, which the records' hashes come from (epm2mod.codedeps.Code).
@@ -190,6 +192,7 @@ def pytest_configure(config: pytest.Config) -> None:
     config.stash[RESULTS] = []
     config.stash[LEFT] = []
     config.stash[TOLD] = []
+    config.stash[STRAYS] = []
     config.stash[OPEN] = []
     config.stash[TOOK] = {}
     if CAMERA not in config.getoption("on"):
@@ -409,6 +412,7 @@ def _envs(pytestconfig: pytest.Config) -> Iterator[dict[str, Env]]:
         stash[LEFT] += left
         if name == CAMERA:
             stash.setdefault(TOOK, {})["end"] = time.monotonic() - started
+            stash[STRAYS] += e.strays  # type: ignore[attr-defined]
             stash[TOLD] += e.told + webcam_movies(e.serial)  # type: ignore[attr-defined]
             why = f"its session's end failed: {'; '.join(left)}" if left else ""
             for case_id in stash[OPEN]:
@@ -418,7 +422,8 @@ def _envs(pytestconfig: pytest.Config) -> Iterator[dict[str, Env]]:
 @pytest.hookimpl(trylast=True)
 def pytest_sessionfinish(session: pytest.Session) -> None:
     """A session that left something on a camera failed, whatever its cases say."""
-    if session.config.stash[LEFT] and session.exitstatus == pytest.ExitCode.OK:
+    left = session.config.stash[LEFT] + session.config.stash[STRAYS]
+    if left and session.exitstatus == pytest.ExitCode.OK:
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
@@ -443,7 +448,14 @@ def camera_case(
 
     def run(case_id: str, check: Any, shutter: int, shares: str = "") -> None:
         from cameralab import CameraLab
-        from featurecases import Body, CameraCase, attempt, not_put_back, run_camera
+        from featurecases import (
+            HOME,
+            Body,
+            CameraCase,
+            attempt,
+            not_put_back,
+            run_camera,
+        )
 
         from epm2mod import codedeps
         from epm2mod.paths import RepoPaths
@@ -480,13 +492,6 @@ def camera_case(
         seconds = time.monotonic() - started
         for m in case.measures:
             record_property("measured", f"{m['field']}={m['measured']!r}")
-        # the later cases must not run on a camera that is not as it was. A lost link stops nothing: the next case gets the
-        # camera back first (CameraEnv.recover)
-        left = not_put_back(case.measures)
-        if "at the end: " in outcome[1]:
-            left.append(outcome[1])
-        if left and env.alive():
-            pytestconfig.stash[STOPPED] = f"{case_id} left the camera changed: {left}"
         if outcome[0] == "not run":
             if outcome[1].startswith("battery"):
                 pytestconfig.stash[STOPPED] = outcome[1]
@@ -507,6 +512,21 @@ def camera_case(
         done = attempt(case_id, case, outcome, seconds, about)
         file = testcases.add(ROOT, done, "its session did not end")
         pytestconfig.stash.setdefault(OPEN, []).append(case_id)
+        # the later cases must not run on a camera that is not as it was. After a lost link the next case gets the camera
+        # back first (CameraEnv.recover)
+        left = not_put_back(case.measures)
+        if "at the end: " in outcome[1]:
+            left.append(outcome[1])
+        if left and env.alive():
+            if again := env.reset():
+                pytestconfig.stash[STOPPED] = (
+                    f"{case_id} left the camera changed, and the full reset did not put it back: {again}"
+                )
+            else:
+                body.kept.pop(HOME, None)
+                pytestconfig.stash[TOLD].append(
+                    f"{case_id} left the camera changed; a full reset put it back: {left}"
+                )
         wrong = [m for m in case.measures if m["measured"] != m["expected"]]
         other = [f"{m['field']}: {m['measured']}" for m in wrong if m.get("other")]
         behaves = not outcome[1] and all(m.get("other") for m in wrong)
@@ -650,6 +670,10 @@ def pytest_terminal_summary(
     if left := config.stash[LEFT]:
         terminalreporter.section("THE CAMERA IS NOT AS IT WAS")
         for line in left:
+            terminalreporter.line(line)
+    if strays := config.stash[STRAYS]:
+        terminalreporter.section("FILES THAT STAY ON THE CARD")
+        for line in strays:
             terminalreporter.line(line)
     for line in config.stash[TOLD]:
         terminalreporter.line(line)

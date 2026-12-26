@@ -25,6 +25,7 @@ from feature_checks import (
 from featurecases import CameraCase, NotRun, case
 from featurelab import DIALS, Lab
 
+from epm2mod import camrecipes
 from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
 
 #: What the cases save in each Myset: exposure compensation, WB, AF target, highlight, shooting mode (3 P, 4 A, 5 S).
@@ -435,11 +436,18 @@ def test_photo_in_a_myset(c: CameraCase) -> None:
         lab.menu("Shooting Menu 1", "Reset/Myset", f"Myset{n}", choose="Set")
     values: Mapping[int, int] = c.myset(n)
     c.put({111: 2, 363: 0, 2: 0 if values[2] else 170, FN_FUNCTION: MYSET1 + n - 1})
-    before = lab.dial()
+
+    def leave() -> None:
+        """Fn again, when the Myset is still on."""
+        if lab.dial() == MYSET1_DIAL + n - 1:
+            lab.key(FN, 1000)
+            lab.until(lambda: lab.dial() != MYSET1_DIAL + n - 1)
+
+    c.ways_back.append(leave)
     lab.key(FN, 1000)
     lab.until(lambda: lab.dial() == MYSET1_DIAL + n - 1)
     c.require("Fn loads the Myset", lab.dial() == MYSET1_DIAL + n - 1, lab.dial())
+    if camrecipes.picture_quality(c.env.cam) == "raw":
+        c.put({10: 1})  # the film and the exposure are read in a JPEG
     want = {"film": c.film(values[111]), "bias": round(values[2] / 256, 1)}
     c.photo("the photo in the Myset", [want])
-    lab.key(FN, 1000)
-    lab.until(lambda: lab.dial() == before)

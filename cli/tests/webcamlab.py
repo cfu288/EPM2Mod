@@ -21,7 +21,6 @@ from featurelab import event_words
 
 from epm2mod import (
     camempty,
-    camlink,
     cammovie,
     camprim,
     camrecipes,
@@ -72,18 +71,13 @@ def soak_checks(
     ]
 
 
-def sync(link: Any) -> None:
-    """Trust an inventory only after an idle card and a successful refresh."""
-    answer = camrecipes.sync_objects(camrecipes.Cam(link))
-    if answer != camlink.OK:
-        raise RuntimeError(f"cannot refresh the card inventory: {answer:#06x}")
-
-
 def empty_movies(link: Any) -> list[camempty.Movie]:
     """The 0-byte MOV files on the card, from objsync's own scan of it. The MTP list, which this read before, leaves
     out every file of size 0 that came since the camera was plugged in, so it passed with such files on the card
     (camera 2026-12-25)."""
-    found = camempty.scan(camrecipes.Cam(link))
+    cam = camrecipes.Cam(link)
+    envs.sync(cam)  # until it answers: the scan asks once
+    found = camempty.scan(cam)
     if found is None:
         raise RuntimeError("the camera did not scan its card")
     return found
@@ -164,7 +158,7 @@ def list_ram_check(before: bytes, after: bytes) -> tuple[str, bool, str]:
 
 def movies(link: Any) -> dict[str, tuple[int, int]]:
     """The card's MOV files over MTP: name -> (handle, size)."""
-    sync(link)
+    envs.sync(camrecipes.Cam(link))
     out = {}
     for handle in camprim.object_handles(link):
         info = camprim.object_info(link, handle)
@@ -261,6 +255,22 @@ class ScreenWatch:
                 return round(time.monotonic() - start, 1)
             time.sleep(self.EVERY / 2)
         return None
+
+    def wrote(self, action: int, timeout: float) -> bool:
+        """Wait until the Debug Log of this phase has the ``usb_screen`` record ``action``. The backlight cannot show the end
+        of a session: usb-screen looks every 0.5 s, and until then the screen is as dark as in the session.
+        """
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            with self.lock:
+                if self.link is None:
+                    return False
+                self.logged = 0.0  # the thread reads the log with its next reading
+                found = camscreen.screen_records(self.records.get(self.phase, []))
+            if action in [a for a, _, _ in found]:
+                return True
+            time.sleep(self.EVERY)
+        return False
 
     def press(self, link: Any, name: str, lit: Any = lambda: None) -> None:
         """Press the shutter button halfway over the cable, and time the light and the dark after it; ``lit`` runs
@@ -447,6 +457,7 @@ def photo_in_a_webcam_session(c: Any) -> ScreenSession:
         with c.released():
             done.stream, done.photos = webcam_screen(c.env.env, watch, lines, folder)
             link = watch.use(c.env.env.opener("mtp"), "after")
+            watch.wrote(camscreen.ON_END, SCREEN_START)
             watch.until(0, SCREEN_DARK)
             watch.use(None)
             link.close()

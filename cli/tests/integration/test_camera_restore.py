@@ -147,6 +147,47 @@ def test_after_use(camera: Camera, halfway: bool) -> None:
     camera.check()
 
 
+@pytest.mark.parametrize("on_the_screen", [0, 1], ids=["Mysets for iAUTO Off", "Mysets for iAUTO On"])
+def test_the_shooting_mode_by_keys(camera: Camera, on_the_screen: int) -> None:
+    """From a Myset that Fn put on in P, A, S or M, and from every other mode, the keys of the mode screen choose the wanted
+    mode. With Mysets for iAUTO On, the place of iAUTO has the Mysets, and OK there puts the Myset on again (camera run 074,
+    2026-12-26)."""
+    lab, wrong = camera.lab, []
+    lab.ask("put", values={442: on_the_screen})
+    lab.menu("Shooting Menu 1", "Reset/Myset", "Myset1", choose="Set")
+    lab.menu("Custom Menu", "Button/Dial", "Button Function", FN_ROW, choose="Myset1")
+    for before, wanted in ("PM", "AP", "SA", "MS", "PP"):
+        lab.mode(before)
+        kept = lab.ask("get", id=108)
+        lab.key(FN, 1500)
+        assert lab.dial() == 53, f"no Myset from {before}: mode dial {lab.dial()}"
+        camrestore.choose_mode(camera.cam, DIALS[wanted])
+        found = lab.dial(), lab.ask("get", id=108) == kept
+        if found != (DIALS[wanted], before == wanted):
+            wrong.append(f"Myset from {before}, {wanted} wanted: {found}")
+    for before in ("ART", "SCN", "movie", *(() if on_the_screen else ("iAUTO",))):
+        lab.mode(before)
+        camrestore.choose_mode(camera.cam, DIALS["S"])
+        if lab.dial() != DIALS["S"]:
+            wrong.append(f"{before}: {lab.dial()}")
+    assert not wrong, wrong
+
+
+@pytest.mark.parametrize("on_the_screen", [0, 1], ids=["Mysets for iAUTO Off", "Mysets for iAUTO On"])
+def test_a_restore_with_a_myset_on(camera: Camera, on_the_screen: int) -> None:
+    """The restore by keys leaves a Myset that is on, whichever way my camera offers Mysets."""
+    lab = camera.lab
+    lab.ask("put", values={442: on_the_screen})
+    lab.menu("Shooting Menu 1", "Reset/Myset", "Myset1", choose="Set")
+    lab.menu("Custom Menu", "Button/Dial", "Button Function", FN_ROW, choose="Myset1")
+    camera.saved = camrestore.take(camera.link, "mtp")
+    lab.ask("put", values={442: 1 - on_the_screen})
+    lab.key(FN, 1500)
+    assert lab.dial() == 53
+    result = camrestore.restore(camera.cam, camera.saved, "mtp", STATES, ordinary=True)
+    assert not result.left and lab.dial() == camera.saved["dial"]
+
+
 @pytest.mark.starts("all")
 def test_the_ordinary_lines_and_keys(camera: Camera) -> None:
     """With only the lines that ran on a camera before, every value in use goes back, and the mode by keys. The rest are

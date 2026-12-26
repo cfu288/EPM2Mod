@@ -16,7 +16,7 @@ import tempfile
 import threading
 import time
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -302,6 +302,21 @@ class AnotherCamera(Epm2ModError):
     """The camera on the cable is not the one of this session. Nothing was written on it."""
 
 
+#: The files of one shot, by what ``camrecipes.picture_quality`` says of the camera's image quality.
+FILES_OF = {"both": ("JPG", "ORF"), "raw": ("ORF",), "jpeg": ("JPG",)}
+
+
+def sync(cam: camrecipes.Cam) -> None:
+    """Bring the camera's list up to the card. An old list says nothing about which files are new. 0x2019 is "not now, ask
+    again", which the camera answers for some seconds after a movie."""
+    for _ in range(10):
+        answer = camrecipes.sync_objects(cam)
+        if answer == camlink.OK:
+            return
+        cam.wait(1.0)
+    raise RuntimeError(f"cannot refresh the camera's list of files: 0x{answer:04X}")
+
+
 class CameraEnv(Env):
     """The E-PM2 over the cable, on the machine it is plugged into: the cable runner, with our session in USB mode MTP
     shooting from the computer (live 1) so the camera shows still live view, keys and the shell answer. The camera is
@@ -380,6 +395,9 @@ class CameraEnv(Env):
         self.moved: list[str] = []
         #: what the owner should know although it stops nothing, for the session's report
         self.told: list[str] = []
+        #: the files that stay on the card, because nobody knows whose they are or the camera kept them. The later cases
+        #: count them as there before
+        self.strays: list[str] = []
         #: the file with what the session must put back. It is there before the first change and until all is back, so
         #: ``epm2mod camera restore FILE`` puts the camera back after a session that was killed
         self.state_file: Path | None = None
@@ -553,6 +571,21 @@ class CameraEnv(Env):
         self.mark("link back after it was lost")
         return self.back()
 
+    def reset(self) -> list[str]:
+        """A case left the camera changed: restart it over USB from live view, and put back what the session found; what did
+        not go back. The files that stay are in ``strays``."""
+        try:
+            with self.lock:
+                let_go(self.link)
+                camrun.to_live_view(self.link, self.cam.wait, camrun.PACE)  # type: ignore[union-attr]
+                self.link = camrecipes.restart_camera(self.cam, "mtp", self.opener)  # type: ignore[arg-type]
+                self.cam = camrecipes.Cam(self.link, say=self.said.append)
+                camrecipes.start_shooting(self.cam)
+        except Exception as error:
+            return [f"the camera did not restart: {error}"]
+        self.mark("full reset")
+        return self.back()
+
     def opener(self, mode: str) -> Any:
         """A new link in USB mode ``mode`` (``camlink.connect``) to the camera of this session (``same``). Every link after
         the first one comes from here: after a restart, a released link and a lost one.
@@ -658,35 +691,31 @@ class CameraEnv(Env):
             out[handle] = known.get(handle) or (info.name, info.size)
         return out
 
-    def _sync(self) -> None:
-        """Bring the camera's list up to the card. An old list says nothing about which files are new."""
-        for _ in range(5):
-            answer = camrecipes.sync_objects(self.cam)  # type: ignore[arg-type]
-            if answer == camlink.OK:
-                return
-            self.cam.wait(1.0)  # type: ignore[union-attr]
-        raise RuntimeError(f"cannot refresh the camera's list of files: 0x{answer:04X}")
-
     def begin(self) -> None:
         """A case begins. ``made`` is what it may have on the card, until ``end``: the files that were there ``before`` it,
-        in the picture folders and in the ``root_before``; ``to_come``, how many photos or movies it makes now and has not
-        found yet; ``found``, those that are its own by that number; ``root``, what it writes there by name.
+        in the picture folders and in the ``root_before``; ``to_come``, how many shots or movies it makes now and has not
+        found yet, each with a file of each of the ``kinds``; ``found``, those that are its own by that number; ``root``, what it writes there by name.
         """
-        self._sync()
+        sync(self.cam)  # type: ignore[arg-type]
         self.listed, self.listed_on = self.files(), self.link
         self.made = {
             "before": sorted([n, s] for n, s in self.listed.values()),
             "root_before": sorted(root_files(self.link)),
             "to_come": 0,
+            "kinds": [],
             "found": [],
             "root": {},
         }
         self.save()
 
-    def expect(self, files: int) -> None:
-        """The case makes this many photos or movies now. Only that number tells them from the owner's."""
+    def expect(self, shots: int, kinds: Sequence[str] = ()) -> None:
+        """The case makes this many shots or movies now. Only that number tells them from the owner's. The files of one shot
+        have one name, and an ending for each of ``kinds``: as the camera's image quality is now, when a case names none.
+        """
         assert self.made is not None, "no case runs"
-        self.made["to_come"] = files
+        quality = "" if kinds else camrecipes.picture_quality(self.cam)  # type: ignore[arg-type]
+        self.made["to_come"] = shots
+        self.made["kinds"] = sorted(kinds or FILES_OF[quality])
         self.save()
 
     def write_card_file(self, name: str, data: bytes) -> None:
@@ -706,7 +735,7 @@ class CameraEnv(Env):
         self.save()
 
     def own(self, new: dict[int, tuple[str, int]]) -> None:
-        """Take these new files for the case's own: they must be as many as it makes.
+        """Take these new files for the case's own: they must be as many shots as it makes, each with all of its files.
 
         Raises:
             AssertionError: they are not, or one has the name of a file from before the case. None of them may be removed.
@@ -714,10 +743,15 @@ class CameraEnv(Env):
         assert self.made is not None, "no case runs"
         unknown = [f for f in new.values() if list(f) not in self.made["found"]]
         names = some(sorted(name for name, _ in new.values()))
-        if unknown and len(unknown) != self.made["to_come"]:
+        shots: dict[str, list[str]] = {}
+        for name, _ in unknown:
+            stem, _, kind = name.rpartition(".")
+            shots.setdefault(stem, []).append(kind.upper())
+        whole = all(sorted(found) == self.made["kinds"] for found in shots.values())
+        if unknown and (len(shots) != self.made["to_come"] or not whole):
             raise AssertionError(
-                f"the test made {self.made['to_come']} photos or movies and {len(unknown)} are new, so nobody knows whose they "
-                f"are and none was removed: {names}"
+                f"the test made {self.made['to_come']} shots or movies ({'+'.join(self.made['kinds'])}) and other files are "
+                f"new, so nobody knows whose they are and none was removed: {names}"
             )
         if twice := {n for n, _ in new.values()} & {n for n, _ in self.made["before"]}:
             raise AssertionError(
@@ -775,7 +809,7 @@ class CameraEnv(Env):
         left: list[str] = []
         first = len(self.moved)
         try:
-            self._sync()
+            sync(self.cam)  # type: ignore[arg-type]
             if self.made["root"] and (why := self.other_card()):
                 return [], [why]
             for name in list(self.made["root"]):
@@ -837,7 +871,7 @@ class CameraEnv(Env):
             return []
 
         def card() -> list[str]:
-            """The files of the case that was stopped."""
+            """The files of the case that was stopped or failed. One that stays is named and no longer the case's."""
             taken, left = self.clear()
             copies = f"with a copy in {REPORTS / 'cases'}"
             if taken:
@@ -845,9 +879,10 @@ class CameraEnv(Env):
                     f"the session's end took these off the card, {copies}: {', '.join(taken)}"
                 )
             done = [f"off the card, {copies}: {x}" for x in taken]
-            if not left and self.made is not None:
+            self.strays += left
+            if self.made is not None:
                 self.end()
-            return done + [f"{camrestore.LEFT}: {x}" for x in left]
+            return done + [f"on the card: {x}" for x in left]
 
         def menu() -> list[str]:
             """The full menu's remembered place."""

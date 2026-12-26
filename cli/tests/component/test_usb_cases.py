@@ -50,12 +50,13 @@ def good_report() -> dict[str, Any]:
 class World:
     """The made-up camera, and what the shipped commands do to it."""
 
-    def __init__(self, tmp_path: Path, patch: pytest.MonkeyPatch) -> None:
+    def __init__(self, tmp_path: Path, patch: pytest.MonkeyPatch, mine: dict[int, int] | None = None) -> None:
+        """``mine``: the owner's own settings."""
         self.camera = camera = FakeCamera({"P1010001.JPG": b"old"})
-        camera.usb, camera.gui, camera.quality = "mtp", 0x5100, ("JPG",)  # as START has it
+        camera.usb, camera.gui, camera.quality = "mtp", 0x5100, ()
         camera.settings |= {i: [0, 0] for i in featurecases.START}
         camera.settings |= {i: [0, 0] for i in (25, 43, 45, 48, 82, 161, 405, *featurecases.MODE)}
-        camera.settings[82] = [4, 4]
+        camera.settings |= {82: [4, 4]} | {i: [v, v] for i, v in (mine or {}).items()}
         self.kept: dict[str, Any] = {}
         self.report = good_report()
         self.commands: list[list[str]] = []
@@ -112,7 +113,7 @@ def test_the_stream(world: World) -> None:
 @pytest.mark.parametrize(
     ("fault", "named"),
     [
-        ({"missed": 90}, "test_full_hd"),
+        ({"frames": [f for f in good_report()["frames"] if f[0] % 50]}, "test_full_hd test_every_frame_whole"),  # each 50th is lost
         ({"product": 0x012E}, "test_full_hd"),
         ({"restarts": [[1.0, 3.0]]}, "test_no_gap"),
         ({"frames": [(n, n / 30 - 0.2, n / 30) for n in range(900)]}, "test_no_delay"),
@@ -124,7 +125,20 @@ def test_the_stream(world: World) -> None:
 def test_a_fault_of_the_stream_fails_its_own_case(world: World, fault: dict[str, Any], named: str) -> None:
     world.report |= fault
     found = verdicts(world, STREAM)
-    assert [name for name, outcome in found.items() if outcome != "passed"] == [named]
+    assert [name for name, outcome in found.items() if outcome != "passed"] == named.split()
+
+
+#: A real session, as ``epm2mod camera webcam --report`` wrote it.
+SESSION = Path(__file__).parents[1] / "golden" / "webcam-session.json"
+
+
+@pytest.mark.parametrize("lost", [0, 20], ids=["whole", "with a hole"])
+def test_a_real_session(world: World, lost: int) -> None:
+    """The frames that were lost before the first read are no fault; the same number in the stream is."""
+    world.report = json.loads(SESSION.read_text())
+    del world.report["frames"][500 : 500 + lost]
+    failed = {name for name, outcome in verdicts(world, STREAM).items() if outcome != "passed"}
+    assert ("test_full_hd" in failed) == bool(lost) and (lost or not failed)
 
 
 def test_no_stream_at_all(world: World) -> None:
@@ -156,7 +170,12 @@ def test_a_restart_in_the_stream(world: World, monkeypatch: pytest.MonkeyPatch) 
         report.frames.append((2, 12.9, 13.0))
         stop.wait(20)
 
-    monkeypatch.setattr(camprim, "file_reboot", rebooted.append)
+    def reboot(link: Any) -> None:
+        """The camera restarts in place of an answer (camera, 2026-12-26)."""
+        rebooted.append(link)
+        raise UnavailableError("the camera's shell got no answer")
+
+    monkeypatch.setattr(camprim, "file_reboot", reboot)
     monkeypatch.setattr(threading.Event, "wait", quick(threading.Event.wait))
     monkeypatch.setattr(camwebcam, "run", session)
     monkeypatch.setattr(camwebcam, "Decoder", lambda width: None)
@@ -385,7 +404,7 @@ def test_the_run_writes_a_record_that_counts(world: World, tmp_path: Path, monke
     assert state() == ("due", "its last pass does not count: its session did not end")
     hold(tmp_path, case.id, "")
     assert state()[0] == "passed" and "open" not in testcases.load(tmp_path, case.id)
-    world.report |= {"missed": 90}
+    world.report["frames"] = [f for f in good_report()["frames"] if f[0] % 50]
     with pytest.raises(AssertionError, match="the stream"):
         run(case.id, check, 0, case.shares)
     options.stash.clear()  # another session

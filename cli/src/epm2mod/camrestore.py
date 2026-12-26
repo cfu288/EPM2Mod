@@ -38,9 +38,13 @@ FLAGS = range(1000, 1008)
 #: The last setting with a stored value and bank copies.
 LAST_STORED = 700
 #: The mode dial's states of P, A, S and M, one column of the mode screen from top to bottom, and how many presses of
-#: right lead to that column from the other places: ART, iAUTO (and a Myset, which has its place), SCN, movie.
+#: right lead to that column from the other places: ART, iAUTO, SCN, movie.
 P, M = 1, 4
-TO_COLUMN = {51: 4, 49: 3, **dict.fromkeys(range(53, 57), 3), 42: 2, 10: 1}
+TO_COLUMN = {51: 4, 49: 3, 42: 2, 10: 1}
+#: The mode dial's states with Myset1 to Myset4 on. MENU and OK alone leave one, for the shooting mode from before it.
+IN_A_MYSET = range(53, 57)
+#: The GUI state of live view in movie mode. MENU opens the mode screen there too.
+MOVIE_LIVE_VIEW = 0x5300
 #: The wait after MENU and after OK on the mode screen (s), as the release scripts have it.
 MODE_WAIT = 2.0
 #: How the line of a setting that is not back starts.
@@ -282,10 +286,11 @@ def choose_mode(cam: Cam, dial: int) -> None:
 
     def press(*keys: camprim.Key) -> None:
         """Press the keys from live view, and wait for the camera to be in live view again."""
-        state, _ = camrun.to_live_view(cam.link, cam.wait, camrun.PACE)
-        if state != camrun.STILL_LIVE_VIEW:
+        if (state := camprim.gui_state(cam.link)) != MOVIE_LIVE_VIEW:
+            state, _ = camrun.to_live_view(cam.link, cam.wait, camrun.PACE)
+        if state not in (camrun.STILL_LIVE_VIEW, MOVIE_LIVE_VIEW):
             raise camrecipes.NotInLiveView(
-                f"no still live view for the mode screen's keys (GUI state 0x{state:04X})",
+                f"no live view for the mode screen's keys (GUI state 0x{state:04X})",
                 {"gui": state},
                 "choose the shooting mode on the camera",
             )
@@ -303,13 +308,16 @@ def choose_mode(cam: Cam, dial: int) -> None:
         cam.wait(MODE_WAIT)
         camrun.to_live_view(cam.link, cam.wait, camrun.PACE)
 
-    for _ in range(3):
+    # out of a Myset, to P, to the wanted mode, and one more try
+    for _ in range(4):
         now = dial_now()
         if now == dial:
             return
         if P <= now <= M:
             arrow = key.DOWN if now < dial else key.UP
             press(key.MENU, *[arrow] * abs(dial - now), key.OK)
+        elif now in IN_A_MYSET:
+            press(key.MENU, key.OK)
         else:
             press(key.MENU, *[key.RIGHT] * TO_COLUMN.get(now, 0), key.OK)
     if dial_now() != dial:

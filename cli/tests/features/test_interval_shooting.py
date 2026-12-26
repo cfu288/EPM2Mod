@@ -140,6 +140,8 @@ def sequence(c: CameraCase) -> list[dict[str, Any]]:
     """Set 3 frames at 1 s and press the shutter button once; the photos. The cases of the sequence share it."""
     c.start({483: FRAMES, 484: 0, 485: 1, 486: 0})
     c.wrote |= {482, 487, 489}
+    # by its row: only then does the camera take back what it changed for the sequence, such as Rec View
+    c.ways_back.append(lambda: c.lab.menu(*TIME_LAPSE, choose="Off"))
     c.lab.menu(*TIME_LAPSE, choose="On")
     c.require(
         "the wait for the shutter button",
@@ -154,10 +156,7 @@ def sequence(c: CameraCase) -> list[dict[str, Any]]:
         ended = c.lab.until(lambda: bool(c.log("iv_end")), 30)
         c.notes["the sequence ended"] = ended
 
-    made = c.take(FRAMES, press)
-    # by its row: only then does the camera take back what it changed for the sequence, such as Rec View
-    c.lab.menu(*TIME_LAPSE, choose="Off")
-    return made
+    return c.take(FRAMES, press)
 
 
 @case(

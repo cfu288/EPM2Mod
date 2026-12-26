@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import subprocess
 import threading
@@ -15,6 +16,7 @@ from fanout import Profile
 from featurecases import Bench, CameraCase, NotRun, boot_lab, case
 
 from epm2mod import cammovie, camprim, camrecipes, camtether, camwebcam
+from epm2mod.errors import UnavailableError
 from epm2mod.testcases import CAMERA, EMULATOR, RELEASE, SOAK
 
 #: How long the stream case runs (s), of which the start took 11 s on 2026-12-25, and the least time between its first and its last frame.
@@ -59,9 +61,25 @@ def stream(c: CameraCase) -> dict[str, Any]:
     return session(c, STREAM_S)
 
 
+def full_hd(c: CameraCase, report: dict[str, Any]) -> tuple[str, bool, str]:
+    """W3 without the session's start. The first read finds the 60 frames that the camera recorded before it: the oldest are
+    overwritten and count in ``missed``, and the others leave at once. In a short session both weigh too much. So a missed
+    frame is a hole in the numbers of the frames that came, and the rate counts from 1 s after the first one.
+    """
+    rows = report["frames"]
+    steps = [b[0] - a[0] - 1 for a, b in zip(rows, rows[1:])]
+    holes = sum(n for n in steps if n > 0)  # below 0: a recording that starts again
+    c.notes["frames lost before the first read"] = report["missed"] - holes
+    steady = [r for r in rows if r[1] > rows[0][1] + 1]
+    late = {**report, "frames": steady, "missed": holes}
+    return next(v for v in camwebcam.verdicts(late, SPAN) if v[0] == "W3")
+
+
 def judge(c: CameraCase, report: dict[str, Any], *ids: str) -> None:
     """Judge criteria of camwebcam.verdicts on a session's report."""
     judged = camwebcam.verdicts(report, SPAN)
+    if "W3" in ids:
+        judged = [v for v in judged if v[0] != "W3"] + [full_hd(c, report)]
     c.check("the stream", [v for v in judged if v[0] in ids])
 
 
@@ -242,7 +260,8 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
         """A restart over the cable stands in for a pulled one."""
         stop.wait(4)
         first = len(links)
-        camprim.file_reboot(links[-1])
+        with contextlib.suppress(UnavailableError):  # it restarts and gives no answer
+            camprim.file_reboot(links[-1])
         end = time.monotonic() + 60
         while time.monotonic() < end and (len(links) == first or session.quiet()):
             time.sleep(0.2)
@@ -254,8 +273,8 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
     if not report.frames:
         raise NotRun(f"no stream: {lines[-3:]}")
     c.measure("the camera left and came back", len(report.reconnects), 1)
-    up = report.reconnects[0][1] if report.reconnects else 0.0
-    c.measure("frames after it", any(f[2] > up for f in report.frames), True)
+    after = [f for f in report.frames for _, up in report.reconnects if f[2] > up]
+    c.measure("frames after it", bool(after), True)
 
 
 @case(
@@ -273,7 +292,7 @@ def test_normal_movie(c: CameraCase) -> None:
     recorder = cammovie.MovieRecorder(link, cam)
     c.start(cammovie.RECORD_SETTINGS)
     recorder._wait_state(cammovie.RECORD_STATES, cammovie.LIVE_WAIT)
-    c.env.expect(1)
+    c.env.expect(1, ("MOV",))
     recorder._press_start("start (a normal movie)")
     began = time.monotonic()
     c.lab.wait(10)

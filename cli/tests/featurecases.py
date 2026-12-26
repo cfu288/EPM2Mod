@@ -25,7 +25,7 @@ import struct
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -33,6 +33,7 @@ from typing import Any
 import pytest
 
 import fanout
+import webcamlab
 from cameralab import CameraLab
 from envs import (
     REPORTS,
@@ -124,6 +125,10 @@ def differences(old: Mapping[str, Any], new: Outcome) -> list[str]:
     return out
 
 
+#: The least that a movie file has: its type, and no frames.
+MOVIE = b"\0\0\0\x14ftypqt  \0\0\0\0qt  " + b"\0\0\0\x08mdat\0\0\0\x08moov"
+
+
 class Bench:
     """One image, and a lab of it that writes the start state of any profile."""
 
@@ -151,8 +156,8 @@ class Bench:
         self._cards: dict[str, Path] = {}
 
     def card(self, kind: str) -> Path:
-        """A card of a kind: empty, looks (a look pack) or damaged looks, raw (one RAW), raws (two), script (a camera script)
-        or unstamped script."""
+        """A card of a kind: empty, looks (a look pack) or damaged looks, raw (one RAW), raws (two), raws and a
+        movie (the newest file), script (a camera script) or unstamped script."""
         if kind in self._cards:
             return self._cards[kind]
         card = self._cards[kind] = self.folder / f"card-{kind.replace(' ', '-')}"
@@ -181,12 +186,14 @@ class Bench:
                 data = data[:-1] + bytes([data[-1] ^ 1])
             (card / scriptlab.SCRIPT_FILE).write_bytes(data)
         raw = ROOT / "emulator" / "testraw" / "PB130001.ORF"
-        for name in {"raw": [raw.name], "raws": [raw.name, "PB130002.ORF"]}.get(
-            kind, []
-        ):
-            photos = card / "DCIM" / "100OLYMP"
-            photos.mkdir(parents=True, exist_ok=True)
-            shutil.copy(raw, photos / name)
+        photos = card / "DCIM" / "100OLYMP"
+        if kind.startswith("raw"):
+            photos.mkdir(parents=True)
+            shutil.copy(raw, photos)
+        if kind.startswith("raws"):
+            shutil.copy(raw, photos / "PB130002.ORF")
+        if kind == "raws and a movie":
+            (photos / "PB130003.MOV").write_bytes(MOVIE)
         return card
 
     def state(self, profile: Profile) -> str:
@@ -612,6 +619,8 @@ class CameraCase:
         #: the state from which nothing else may change, when it is another one than ``state``
         self.after_set_up: dict[str, Any] | None = None
         self.rings = camrun.Rings(env.link, env.words)
+        #: the case's own ways back, such as out of a Myset: ``finish`` takes them, also when the case failed
+        self.ways_back: list[Callable[[], None]] = []
 
     def require(self, name: str, ok: bool, found: object) -> None:
         """A precondition, checked before the case does anything with it.
@@ -721,16 +730,18 @@ class CameraCase:
         count: int,
         press: Callable[[], None] | None = None,
         keep: bool = False,
+        kinds: Sequence[str] = (),
     ) -> list[dict[str, Any]]:
-        """Press the shutter once (or do what ``press`` does) and wait until the camera has saved ``count`` files; the
-        photos with their EXIF. ``keep``: they stay on the card until the case ends, for the camera to use.
+        """Press the shutter once (or do what ``press`` does) and wait until the camera has saved ``count`` shots; each with
+        the EXIF of its JPEG. ``keep``: they stay on the card until the case ends, for the camera to use. ``kinds``: the
+        files of each, when they do not follow the image quality.
 
         Raises:
             NotRun: the autofocus found nothing to focus on, so the camera took no photo.
         """
         before = self.env.shutter_count()
         act = press or (lambda: camrecipes.take_photo(self.env.cam))
-        made: list[dict[str, Any]] = self.env.collect(self, count, act, keep)
+        made: list[dict[str, Any]] = self.env.collect(self, count, act, keep, kinds)
         autofocus = self.lab.ask("get", id=25) != MF
         if press is None and autofocus and self.env.shutter_count() == before:
             raise NotRun("light: the autofocus found nothing to focus on")
@@ -741,9 +752,10 @@ class CameraCase:
         field: str,
         expected: list[Mapping[str, Any]],
         press: Callable[[], None] | None = None,
+        kinds: Sequence[str] = (),
     ) -> None:
         """``take`` a photo for each of ``expected``, and measure the values that each must have, as one measure."""
-        made = self.take(len(expected), press)
+        made = self.take(len(expected), press, kinds=kinds)
         got = [
             {k: photo.get(k) for k in want} for photo, want in zip(made, expected)
         ] + [{"more": p["name"]} for p in made[len(expected) :]]
@@ -773,7 +785,9 @@ class CameraCase:
         """Measure what else changed, put the camera back, and measure that too, whatever breaks on the way."""
         now: dict[str, Any] = {}
         try:
-            camrun.to_live_view(self.env.link, self.lab.wait, camrun.PACE)
+            for way in (lambda: None, *reversed(self.ways_back)):
+                camrun.to_live_view(self.env.link, self.lab.wait, camrun.PACE)
+                way()
             self.log("")
             now = self.env.state()
             self.rest(now)
@@ -950,9 +964,9 @@ class Body:
         """Write a file into the card's root, which ``clear`` removes."""
         self.env.write_card_file(name, data)
 
-    def expect(self, files: int) -> None:
-        """The case makes this many photos or movies now, by another way than ``collect``."""
-        self.env.expect(files)
+    def expect(self, shots: int, kinds: Sequence[str] = ()) -> None:
+        """The case makes this many shots or movies now, by another way than ``collect``."""
+        self.env.expect(shots, kinds)
 
     def move(self, new: dict[int, tuple[str, int]]) -> dict[str, Path]:
         """Move the case's own photos and movies, object -> (name, size), into the reports folder."""
@@ -982,6 +996,11 @@ class Body:
         left: list[str] = self.env.back()
         return left
 
+    def names(self) -> list[str]:
+        """The names of the photos and movies on the card, also of the empty movies that the camera's list leaves out."""
+        listed = [name for name, _ in self.env.files().values()]
+        return listed + [m[0] for m in webcamlab.empty_movies(self.link)]
+
     def card(self) -> dict[str, int]:
         """The files in the camera's list and the free bytes."""
         return {
@@ -1002,16 +1021,18 @@ class Body:
         count: int,
         act: Callable[[], None],
         keep: bool = False,
+        kinds: Sequence[str] = (),
     ) -> list[dict[str, Any]]:
-        """Do ``act`` and wait for its files: until there are ``count`` and the camera is idle, or for ``SAVED`` s without
-        a new one. A verified copy goes into the reports folder and then the file off the card, at once or, with
-        ``keep``, at the case's end; each JPEG's EXIF comes back.
+        """Do ``act`` and wait for its files: until ``count`` shots are whole and the camera is idle, or for ``SAVED`` s
+        without a new file. A verified copy goes into the reports folder and then the file off the card, at once or, with
+        ``keep``, at the case's end. Each shot comes back once, with its JPEG's EXIF when it has one.
 
         Raises:
-            AssertionError: there are more files than ``count`` or fewer, so one may be the owner's: none was removed.
+            AssertionError: there are more shots than ``count`` or fewer, so one may be the owner's: none was removed.
         """
         before = camprim.object_handles(self.link)
-        self.env.expect(count)
+        self.env.expect(count, kinds)
+        files_to_come = count * len(self.env.made["kinds"])
         act()
         new: set[int] = set()
         start = time.monotonic()
@@ -1026,15 +1047,18 @@ class Body:
             found = camprim.object_handles(self.link) - before
             if found != new:
                 new, start = found, time.monotonic()
-            if len(new) >= count:
+            if len(new) >= files_to_come:
                 break
         infos = {h: camprim.object_info(self.link, h) for h in sorted(new)}
         files = {h: (i.name, i.size) for h, i in infos.items() if not i.folder}
         if keep:
             self.env.own(files)
-            return [{"name": name} for name in sorted(n for n, _ in files.values())]
-        moved = sorted(self.move(files).items())
-        return [{"name": n, "path": str(copy), **exif(copy)} for n, copy in moved]
+            return [{"name": n} for n in one_a_shot(n for n, _ in files.values())]
+        moved = self.move(files)
+        return [
+            {"name": n, "path": str(moved[n]), **exif(moved[n])}
+            for n in one_a_shot(moved)
+        ]
 
     def halves(self) -> list[bool]:
         """For the left and the right half of the camera's video page: whether it shows a picture and no flat color."""
@@ -1046,6 +1070,13 @@ class Body:
             ]
             out.append(len(set(b"".join(rows))) > 16)
         return out
+
+
+def one_a_shot(names: Iterable[str]) -> list[str]:
+    """One file of each shot, its JPEG when it has one: the files of a shot differ only in their ending."""
+    return list(
+        {n.rpartition(".")[0]: n for n in sorted(names, reverse=True)}.values()
+    )[::-1]
 
 
 #: The video page that playback draws (release-3's screen copies, stop E), and the bytes of a row of it.

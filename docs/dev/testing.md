@@ -209,11 +209,13 @@ due. A change of what runs only at the end of a session makes one result due, th
 (`cli/tests/features/test_put_back.py`). On another build a result counts only when every spec that differs belongs to a
 feature that the case does not use.
 
-When the camera cannot be put back, the case has failed, whatever it measured, and no other case runs. The run ends with a
-list of what is left and exits with a failure, and the passes of that run do not count.
+When a case leaves the camera changed, it has failed, whatever it measured. The suite then restarts the camera over USB, puts
+everything back, and goes on with the next case. When that does not work either, no other case runs. The run ends with a list
+of what is left and exits with a failure, and the passes of that run do not count.
 
-Don't take photos or change the card while the cases run. A new file on the card counts as a test's only when there are
-exactly as many as the test makes. When there is one more, the suite removes none of them, names them, and stops.
+Don't take photos or change the card while the cases run. A new photo on the card counts as a test's only when there are
+exactly as many as the test makes. When there is one more, the suite removes none of them, goes on, and names them at the end.
+The run then exits with a failure, but its passes count.
 
 When a case fails, find the cause before you run it again. Add it to `fixes` in the case's file, under the `sha256` of the
 failed attempt:

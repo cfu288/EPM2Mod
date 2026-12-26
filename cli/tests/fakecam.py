@@ -152,7 +152,9 @@ class FakeCamera:
         self.backlight_answer = "CameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS"
         self.lit_at_write: int | None = None
         #: the shutter button is down; what a press of it saves
-        self.shutter, self.quality = False, ("JPG", "ORF")
+        self.shutter = False
+        #: the files of a shot; empty: as the settings of the image quality say
+        self.quality: tuple[str, ...] = ("JPG", "ORF")
         self.serial = "ABC000001"  # the body's serial (GetDeviceInfo)
         #: the answer to the wake request 0x948C: 0x2005 on a firmware before webcam-10
         self.wake_answer = camlink.OK
@@ -241,7 +243,11 @@ class FakeCamera:
     def shoot(self) -> list[str]:
         """A press of the camera's own shutter button: the save starts."""
         self.number += 1
-        names = [f"P101{self.number:04d}.{kind}" for kind in self.quality]
+        kinds = self.quality
+        if not kinds:  # by the settings: RAW with the JPEG, and the image quality
+            both, raw = self.settings[22][0] == 1, self.settings[10][0] == 4
+            kinds = ("JPG", "ORF") if both else ("ORF",) if raw else ("JPG",)
+        names = [f"P101{self.number:04d}.{kind}" for kind in kinds]
         self.pending += names
         self.capturing = self.capture_reads
         self.writing_left = self.writing_reads

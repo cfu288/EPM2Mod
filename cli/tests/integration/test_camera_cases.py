@@ -12,7 +12,7 @@ import itertools
 import random
 import sys
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +20,7 @@ import fanout
 import pytest
 from PIL import Image
 from cameralab import TEXT_IDS, CameraLab
-from envs import ROOT, Recorded, held_is_left, let_go
+from envs import FILES_OF, ROOT, Recorded, held_is_left, let_go
 from feature_checks import UTILITY, spec
 from featurecases import Bench, Body, CameraCase, run_camera
 from featurelab import Lab, LabLink, event_words
@@ -100,9 +100,10 @@ class SlowLink(LabLink):
 
 
 class Rehearsal(Body):
-    """The open camera of a case, in the emulator: no card list, and photos as the case expects them."""
+    """The open camera of a case, in the emulator: photos as the case expects them, in the image quality that the camera has."""
 
-    def __init__(self, link: Any, words: Any) -> None:
+    def __init__(self, link: Any, words: Any, card: Path) -> None:
+        self.folder = card
         self.link, self.words, self.taken = link, words, 0
         self.shots = 0
         self.kept: dict[str, Any] = {}
@@ -124,7 +125,12 @@ class Rehearsal(Body):
         return self.shots
 
     def collect(
-        self, case: CameraCase, count: int, act: Callable[[], None], keep: bool = False
+        self,
+        case: CameraCase,
+        count: int,
+        act: Callable[[], None],
+        keep: bool = False,
+        kinds: Sequence[str] = (),
     ) -> list[dict[str, Any]]:
         """The keys go to the firmware; its shot or development runs with no picture. The photos have what ``PHOTOS`` gives."""
         if "take_photo" in act.__code__.co_names:
@@ -139,12 +145,16 @@ class Rehearsal(Body):
             act()
             self.link.wait(20.0)
         self.taken += 1
-        if keep:
-            return [{"name": f"P{self.taken}.ORF"}]
+        kinds = kinds or FILES_OF[camrecipes.picture_quality(self.cam)]
+        if keep or "JPG" not in kinds:  # a RAW has no EXIF that the cases read
+            return [{"name": f"P{self.taken}{n}.ORF"} for n in range(count)]
         return [
             {"name": f"P{self.taken}{n}.JPG", **p}
             for n, p in enumerate(self.photos(case, count))
         ]
+
+    def names(self) -> list[str]:
+        return [f.name for f in self.folder.rglob("DCIM/*/*.*")]
 
     def begin(self) -> None:
         self.start = getattr(self, "start", None) or self.state()
@@ -221,13 +231,17 @@ def run(
     timing: str,
     seed: int,
     stop: int | None = None,
+    quality: Mapping[int, int] | None = None,
 ) -> tuple[CameraCase, str, str]:
-    """Run a camera case in the emulator; the run, its outcome and the reason."""
+    """Run a camera case in the emulator; the run, its outcome and the reason. ``quality``: the camera and its Mysets have
+    these values of the image quality."""
     words, test = event_words(bench.build), CASES[name]
     folder = Path(tempfile.mkdtemp(dir=bench.folder))
-    card = str(bench.card(test.card))
-    if (
-        test.card == "raws"
+    card = bench.card(test.card)
+    for info, value in (quality or {}).items():
+        profile.settings[info][:] = [value] * 4  # type: ignore[index]
+    if test.card.startswith(
+        "raws"
     ):  # displays that wait for a picture, which the lab does not decode
         profile = dataclasses.replace(
             profile,
@@ -235,9 +249,9 @@ def run(
         )
     start: dict[str, Any] = {
         "state": bench.state(profile),
-        "card": card,
+        "card": str(card),
         "tilt": TILT,
-        "noPictures": test.card == "raws",
+        "noPictures": test.card.startswith("raws"),
     }
     with Lab(bench.image, texts=bench.texts, **start) as lab:
         lens = spec("snap-focus")
@@ -249,8 +263,12 @@ def run(
             lab.ask("engine")
         lab.live_view()
         link: Any = Recorded(SlowLink(lab, folder, *TIMING[timing], seed))
+        for info, value in (quality or {}).items():
+            for n in range(1, 9):
+                at = 2 * (camrestore.LAST_STORED + 1) * n + info
+                link.shell(f"prm setval {at:04x}85d4 {value:x}")
         case = CameraCase(
-            Rehearsal(link, words),
+            Rehearsal(link, words, card),
             CameraLab(link, link.wait, lambda: link.now),
             test.shutter,
         )
@@ -270,10 +288,15 @@ def run(
 
 
 def rehearse(
-    bench: Bench, name: str, profile: fanout.Profile, timing: str, seed: int
+    bench: Bench,
+    name: str,
+    profile: fanout.Profile,
+    timing: str,
+    seed: int,
+    quality: Mapping[int, int] | None = None,
 ) -> None:
     """Run a camera case; what the emulator can give must pass."""
-    case, outcome, reason = run(bench, name, profile, timing, seed)
+    case, outcome, reason = run(bench, name, profile, timing, seed, quality=quality)
     skip = CASES[name].camera_only or ("-",)
     wrong = [
         m
@@ -318,6 +341,30 @@ def test_a_case_passes_and_puts_the_camera_back(
 ) -> None:
     """Each camera case passes on the firmware from both cameras' settings, whatever the timing."""
     rehearse(bench, name, fanout.camera(start), timing, seed)
+
+
+@pytest.mark.parametrize(
+    "quality",
+    [{10: 1, 22: 1}, {10: 4, 22: 0}, {10: 1, 22: 0}],
+    ids=["RAW and JPEG", "RAW", "JPEG"],
+)
+@pytest.mark.parametrize(
+    "name",
+    [
+        (
+            n
+            if n.startswith("mysets")
+            else pytest.param(n, marks=pytest.mark.starts("all"))
+        )
+        for n, f in CASES.items()
+        if f.shutter and f.seconds
+    ],
+)
+def test_a_case_in_each_image_quality(
+    bench: Bench, name: str, quality: Mapping[int, int]
+) -> None:
+    """A case that takes photos passes, whichever files the camera and its Mysets save."""
+    rehearse(bench, name, fanout.camera("test-camera"), "quick", 0, quality)
 
 
 @pytest.mark.parametrize(

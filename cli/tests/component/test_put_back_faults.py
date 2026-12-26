@@ -52,32 +52,43 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(envs, "RECONNECT", 0.2, raising=False)
 
 
+#: The image quality (10) and RAW with the JPEG (22), by the files that a shot has.
+RAW_AND_JPEG, RAW, JPEG_ONLY = {10: 1, 22: 1}, {10: 4, 22: 0}, {10: 1, 22: 0}
+
+
 def made(folder: Path, patch: pytest.MonkeyPatch) -> World:
     """A camera with the owner's settings, and an open session."""
     folder.mkdir(exist_ok=True)
-    first = FakeCamera.__init__
-
-    def init(self: FakeCamera, *args: Any, **kwargs: Any) -> None:
-        first(self, *args, **kwargs)
-        self.settings |= {i: [v, v] for i, v in MINE.items()}
-
-    with pytest.MonkeyPatch.context() as inner:
-        inner.setattr(FakeCamera, "__init__", init)
-        world = World(folder, patch)
-    world.camera.quality = ("JPG", "ORF")  # two files a press
-    return world
+    return World(folder, patch, MINE)
 
 
 def a_photo(c: CameraCase) -> None:
     """A case that changes a setting and takes a photo, which the camera saves as two files."""
-    c.put({2: 170})
-    c.measure("files", len(c.take(2)), 2)
+    c.put({2: 170} | RAW_AND_JPEG)
+    c.measure("shots", len(c.take(1)), 1)
 
 
 def a_raw_to_use(c: CameraCase) -> None:
     """A case whose photo stays on the card until its end."""
-    c.put({2: 170})
-    c.measure("files", len(c.take(2, keep=True)), 2)
+    c.put({2: 170} | RAW_AND_JPEG)
+    c.measure("shots", len(c.take(1, keep=True)), 1)
+
+
+@pytest.mark.parametrize("quality", [RAW_AND_JPEG, RAW, JPEG_ONLY], ids=["both", "raw", "jpeg"])
+@pytest.mark.parametrize("keep", [False, True])
+def test_a_shot_in_each_image_quality(world: World, quality: dict[int, int], keep: bool) -> None:
+    """A Myset can have another image quality than the case began with. One press gives one or two files, and all of them
+    leave the card."""
+
+    def check(c: CameraCase) -> None:
+        c.put(quality)
+        c.measure("shots", len(c.take(1, keep=keep)), 1)
+
+    before = mine(world.camera)
+    outcome, why, _ = world.case(case_of(check))
+    assert outcome == "passed", why
+    assert len(world.env.moved) == (2 if quality[22] else 1)
+    assert world.env.close() == [] and mine(world.camera) == before
 
 
 def case_of(check: Callable[[CameraCase], None], shutter: int = 1) -> Any:
@@ -118,7 +129,7 @@ def test_ctrl_c_at_every_step(tmp_path: Path, test: Any) -> None:
             calls[0] = step  # no other one
             left = world.env.close()
             after = mine(world.camera)
-            if after != before or left or list(world.env.state_file.parent.glob("camera-state-*")):
+            if after != before or left or world.env.strays or list(world.env.state_file.parent.glob("camera-state-*")):
                 settings = {i: v for i, v in after[0].items() if v != before[0][i]}
                 wrong.append((step, settings, after[1], sorted(after[2]), after[3:], left))
         if not stopped:
@@ -176,7 +187,7 @@ class Session:
         patch.setattr(testcases, "hold", lambda _, *what: hold and hold(folder, *what), raising=False)
         patch.setattr(featurecases, "CameraCase", lambda body, lab, n: CameraCase(body, fast(lab), n))
         patch.setattr(conftest, "CameraEnv", self.open)
-        names = [getattr(conftest, n) for n in ("LEFT", "TOLD", "OPEN") if hasattr(conftest, n)]
+        names = [getattr(conftest, n) for n in ("LEFT", "TOLD", "OPEN", "STRAYS") if hasattr(conftest, n)]
         stash: dict[Any, Any] = {name: [] for name in names}
         self.config = SimpleNamespace(getoption=lambda name: {"--sha256": "ab" * 32}.get(name, ""), stash=stash)
         self.fixture = conftest._envs._get_wrapped_function()(self.config)
@@ -208,9 +219,9 @@ class Session:
         return str(doc.get("open", {}).get(doc["attempts"][-1]["sha256"], ""))
 
     def end(self) -> list[str]:
-        """The session's end; what it says is left on the camera."""
+        """The session's end; what it says is left on the camera, its card included."""
         next(self.fixture, None)
-        return self.config.stash.get(getattr(conftest, "LEFT", None), [])
+        return self.config.stash[conftest.LEFT] + self.config.stash[conftest.STRAYS]
 
 
 @pytest.fixture
@@ -255,7 +266,7 @@ def test_a_lost_link(session: Session, world: World) -> None:
 def test_a_lost_link_drops_what_the_cases_shared(session: Session, world: World) -> None:
     assert session.run(STREAM, webcam.test_full_hd) == "passed"
     assert session.run(BUTTON, lost(world)) == "failed"
-    world.report = good_report() | {"missed": 90}
+    world.report["frames"] = [f for f in good_report()["frames"] if f[0] % 10]  # each tenth frame is lost
     assert session.run(STREAM, webcam.test_full_hd) == "failed"  # this camera's own stream
     assert len([c for c in world.commands if "webcam" in c]) == 2
 
@@ -310,6 +321,7 @@ def test_a_killed_session_that_left_files(world: World) -> None:
     """The session names the photos and the file of a test that are still on the card."""
 
     def killed(c: CameraCase) -> None:
+        c.put(RAW_AND_JPEG)
         c.env.write_card_file(card.FILE, card.DATA)
         world.camera.shoot()
         raise KeyboardInterrupt
@@ -343,19 +355,20 @@ def test_my_own_file_stays(world: World) -> None:
     before = mine(world.camera)
     outcome, why, _ = world.case(case_of(check, 0))
     assert outcome == "failed" and "other bytes" in why
-    assert any(card.FILE in x for x in world.env.close())
+    assert world.env.close() == [] and any(card.FILE in x for x in world.env.strays)
     assert mine(world.camera) == before
 
 
 def test_a_photo_that_cannot_be_removed(session: Session, world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The case fails, no other case runs, and the end names the file."""
+    """The case fails and names the file, the next case runs, and so does the end."""
     for module in (envs, featurecases):
         monkeypatch.setattr(module, "keep_and_delete", lambda *_: 0x200F, raising=False)
     assert session.run(BUTTON, case_of(a_photo)) == "failed"
     reason = testcases.load(session.folder, BUTTON)["attempts"][-1]["reason"]
     assert "P1010101.JPG: it is still on the card (answer 0x200F)" in reason  # not a photo to judge
-    assert "stopped" in session.run(JPEG, case_of(a_photo))
+    assert session.run(JPEG, case_of(lambda c: c.measure("x", 1, 1), 0)) == "passed"
     assert any("P1010101.JPG" in x for x in session.end())
+    assert conftest.STOPPED not in session.config.stash
     ended = SimpleNamespace(config=session.config, exitstatus=pytest.ExitCode.OK)
     conftest.pytest_sessionfinish(ended)
     assert ended.exitstatus == pytest.ExitCode.TESTS_FAILED
@@ -375,7 +388,8 @@ def test_what_did_not_run_and_is_put_back_leaves_no_attempt(session: Session, wo
 
 @case("camera restore", "When a test cannot put my camera back, it fails and says what is left.", covers=["put_back/fails"])
 def test_a_failed_put_back_is_a_failure(session: Session, world: World) -> None:
-    """Whatever the case said before: it is recorded, and an earlier pass no longer counts."""
+    """Whatever the case said before: it is recorded, and an earlier pass no longer counts. The full reset fails too, so the
+    session stops."""
 
     def stuck(c: CameraCase) -> None:
         c.put({2: 170})
@@ -387,6 +401,34 @@ def test_a_failed_put_back_is_a_failure(session: Session, world: World) -> None:
     assert session.attempts(BUTTON) == ["passed", "failed"]
     assert "stopped" in session.run(JPEG, case_of(a_photo))
     assert any("setting 2" in x for x in session.end())
+
+
+@case(
+    "camera restore",
+    "When a test leaves my camera changed, the session puts it back with a restart and goes on.",
+    covers=["put_back/reset"],
+)
+def test_a_full_reset_puts_the_camera_back(session: Session, world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The case failed, one restart puts all back, and the next case starts from the owner's settings."""
+    before, restart, restarts = mine(world.camera), FakeCamera.restart, []
+
+    def and_works_again(self: FakeCamera) -> None:
+        restarts.append(1)
+        self.stuck.clear()
+        restart(self)
+
+    def stuck(c: CameraCase) -> None:
+        c.put({2: 170})
+        world.camera.stuck.add(2)
+
+    monkeypatch.setattr(FakeCamera, "restart", and_works_again)
+    assert session.run(BUTTON, case_of(stuck, 0)) == "failed" and session.attempts(BUTTON) == ["failed"]
+    seen: list[Any] = []
+    look = case_of(lambda c: seen.append(c.state["settings"]["2"][:2]) or c.measure("x", 1, 1), 0)
+    assert session.run(JPEG, look) == "passed" and seen == [[85, 85]]
+    assert restarts == [1]  # one, and only for the case that needed it
+    assert session.end() == [] and mine(world.camera) == before and session.held(JPEG) == ""
+    assert "a full reset put it back" in " ".join(session.config.stash[conftest.TOLD])
 
 
 @pytest.mark.parametrize("stays", [True, False])
@@ -437,7 +479,7 @@ def beside_a_photo(world: World) -> Any:
         camrecipes.take_photo(c.env.cam)
         owner_shoots(world)
 
-    return case_of(lambda c: c.measure("files", len(c.take(2, lambda: press(c))), 2))
+    return case_of(lambda c: c.measure("shots", len(c.take(1, lambda: press(c))), 1))
 
 
 def after_a_photo(world: World) -> Any:
@@ -467,10 +509,14 @@ def beside_a_raw(world: World) -> Any:
 @case("camera restore", "A photo that I take while a test runs stays on my card.", covers=["put_back/not-sure"])
 @pytest.mark.parametrize("how", [beside_a_photo, after_a_photo, in_a_case_without_photos, beside_a_raw])
 def test_an_owners_photo_in_a_case(session: Session, world: World, how: Callable[[World], Any]) -> None:
-    """The case fails and names it, no other case runs, and neither the case nor the session's end removes it."""
+    """The case fails and names it, the next case takes its photo beside it, and nothing removes it."""
     assert session.run(BUTTON, how(world)) == "failed"
-    assert "stopped" in session.run(JPEG, case_of(a_photo))
+    assert session.run(JPEG, case_of(a_photo)) == "passed"
     assert any("OWNER.JPG" in x for x in session.end())
+    ended = SimpleNamespace(config=session.config, exitstatus=pytest.ExitCode.OK)
+    conftest.pytest_sessionfinish(ended)
+    assert ended.exitstatus == pytest.ExitCode.TESTS_FAILED
+    assert session.held(JPEG) == ""
     assert world.camera.card["OWNER.JPG"] == b"the owner's" and world.camera.card["P1010001.JPG"] == b"old"
 
 
@@ -494,7 +540,7 @@ def test_the_movie_of_a_case(world: World, monkeypatch: pytest.MonkeyPatch, owne
     monkeypatch.setattr(cammovie, "MovieRecorder", Recorder)
     monkeypatch.setattr(cammovie, "movie_verdicts", lambda *_: [("M", True, "")])
     outcome, why, _ = world.case(webcam.test_normal_movie)
-    left = world.env.close()
+    left = world.env.close() + world.env.strays
     if owners:
         assert outcome == "failed" and {"PC140022.MOV", "PC140023.MOV"} <= world.camera.card.keys(), why
         assert any("PC140023.MOV" in x for x in left)
@@ -575,7 +621,7 @@ def test_a_script_that_reads_back_other_bytes_stays(world: World, monkeypatch: p
     monkeypatch.setattr(camcard, "write_file", then_swapped)
     outcome, why, _ = world.case(card.test_write)
     assert outcome == "failed" and "other bytes" in why
-    assert any(card.FILE in x for x in world.env.close())
+    assert world.env.close() == [] and any(card.FILE in x for x in world.env.strays)
     assert world.camera.card[card.FILE] == found
 
 

@@ -9,7 +9,8 @@ too much, so a result is measured again rather than kept wrongly:
   method's name counts as such a use (``getattr``).
 - A command line for ``epm2mod`` in a list of strings goes to that command's handler (``cli.HANDLERS``).
 - A string that ends in the name of a data file, or a location of epm2mod.json that the code asks for, adds that file.
-  A spec does not count here, because the build's image has its own hash, nor does a file that this computer made.
+  A spec does not count here, because the build's image has its own hash, nor does a file that this computer made, nor
+  what a pin changes (``PINNED_FILE``, ``PINNED_LABEL``).
 
 Comments, docstrings and layout do not change a hash, nor does what ``@case`` says about a test and not to it
 (``ABOUT``). The module needs only the standard library.
@@ -31,6 +32,10 @@ from pathlib import Path
 NEVER = frozenset(
     {"FakeEnv", "EmulatorEnv", "FakeCamera", "FakeLink", "HANDLERS", "COMMANDS"}
 )
+#: What a pin changes and no case runs: which build the installer and its server offer, and the firmware date that an error
+#: text and the page name. An attempt keeps its own build and image, so a pin leaves every result valid.
+#: ``test_what_reads_the_pin`` holds the readers.
+PINNED_FILE, PINNED_LABEL = "data/pinned-build.json", "WEBCAM_LABEL"
 #: The arguments of ``@case`` that change nothing in what the test does.
 ABOUT = frozenset({"on", "when", "seconds", "uses", "covers"})
 Node = tuple[Path, str]
@@ -272,7 +277,9 @@ def reach(
         todo.extend(found.nodes)
         names.update(found.names)
         for path in found.files:
-            out[path.relative_to(code.root).as_posix()] = code.hashed(path)
+            file = path.relative_to(code.root).as_posix()
+            if file != PINNED_FILE:
+                out[file] = code.hashed(path)
 
     def methods() -> None:
         """Follow each method of a reached class whose name the reached code uses."""
@@ -288,7 +295,7 @@ def reach(
         path, name = todo.pop()
         if not todo:  # the last known use: what the methods add comes next
             methods()
-        if (path, name) in done or name in NEVER:
+        if (path, name) in done or name in NEVER or name == PINNED_LABEL:
             continue
         done.add((path, name))
         module = code.module(path)

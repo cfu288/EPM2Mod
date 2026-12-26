@@ -69,31 +69,33 @@ PLAYBACK = 0x3000
     on=CAMERA,
     when=RELEASE,
     seconds=52,
-    card="raws",
+    card="raws and a movie",
     covers=["light_box/two-photos"],
 )
 def test_two_photos(c: CameraCase) -> None:
     """The Light Box shows two of my photos side by side."""
-    files = c.env.card().get("files", 2)
-    c.require("two photos on the card", files >= 2, f"{files} files")
+    names = [name.upper() for name in c.env.names()]
+    photos = {n[:-4] for n in names if n.endswith((".JPG", ".ORF"))}
+    c.require("two photos on the card", len(photos) >= 2, len(photos))
+    movies = sum(n.endswith(".MOV") for n in names)
     c.start({257: 1})
     c.wrote |= {27}
     c.lab.key("PLAY", 1500)
     c.lab.until(lambda: bool(c.lab.ask("gui") == PLAYBACK))
     c.require("playback", c.lab.ask("gui") == PLAYBACK, hex(c.lab.ask("gui")))
     c.lab.until(lambda: any(c.env.halves()))  # a picture of 15 MB takes its time
-    seen = [c.lab.ask("get", id=27)]
-    for _ in range(DISPLAYS):
+    # a movie has no Light Box, only two displays that take turns: go back to the newest photo
+    c.notes["displays"] = files = []
+    for _ in range(movies + 1):
+        seen = [c.lab.ask("get", id=27)]
+        files.append(seen)
+        while seen[-1] != LIGHT_BOX and seen[-1] not in seen[:-1]:
+            c.lab.key("INFO", 900)
+            c.lab.until(lambda: bool(c.lab.ask("get", id=27) != seen[-1]), 4)
+            seen.append(c.lab.ask("get", id=27))
         if seen[-1] == LIGHT_BOX:
             break
-        c.lab.key("INFO", 900)
-        c.lab.until(lambda: bool(c.lab.ask("get", id=27) != seen[-1]), 4)
-        seen.append(c.lab.ask("get", id=27))
-    c.notes["displays"] = seen
-    c.require(
-        "the Light Box display",
-        c.lab.ask("get", id=27) == LIGHT_BOX,
-        c.lab.ask("get", id=27),
-    )
+        c.lab.key("LEFT", 1500)
+    c.measure("INFO shows the Light Box", files[-1][-1] == LIGHT_BOX, True)
     c.lab.until(lambda: all(c.env.halves()))
     c.measure("a picture on the left and on the right", c.env.halves(), [True, True])
