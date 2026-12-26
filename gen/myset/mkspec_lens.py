@@ -1,4 +1,4 @@
-"""Write data/specs/myset-lens.json, its log dictionary and data/builds/myset-lens-2.json: a Myset that a lens switches
+"""Write data/specs/myset-lens.json, its log dictionary and data/builds/myset-lens-3.json: a Myset that a lens switches
 on (GitHub issue 187; experiments/2026-12-26-lens-myset/NOTES.md).
 
     uv run python gen/myset/mkspec_lens.py WORKDIR
@@ -7,7 +7,7 @@ on (GitHub issue 187; experiments/2026-12-26-lens-myset/NOTES.md).
 The code is lens.s, in string pools of segment 2 that nothing reads. The page Reset/Myset gets a third entry on the
 pages of Myset1-4 (Link Lens or Unlink Lens), the lens in its value texts ("Set 17mm") and a sixth row, Mysets by Lens
 (setting 37). The texts are new ones: nine text ids that no menu shows point at them in every language.
-The build myset-lens-2 is webcam-17 with this spec last.
+The build myset-lens-3 is webcam-17 with this spec last.
 """
 
 import json
@@ -24,7 +24,7 @@ import common as C  # noqa: E402
 import mkspec_log as L  # noqa: E402
 from blob import Blob  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "myset-lens", "webcam-17", "myset-lens-2", "2027.03.11"
+NAME, BASE_BUILD, BUILD, LABEL = "myset-lens", "webcam-17", "myset-lens-3", "2027.03.12"
 NOTES = "experiments/2026-12-26-lens-myset/NOTES.md"
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
 # String pools of segment 2: no pointer at any alignment and no read in the emulator (tools/space-ledger)
@@ -147,7 +147,7 @@ def main():
     sections = [(".x", CODE[0]), (".y", MENU[0]), (".z", MORE[0])] + [(k, v[0]) for k, v in SITES.items()]
     syms, section = C.link_asm(work, "lens", asm, sections, CODE[0], defsyms)
     code, menu, more = section(".x"), section(".y"), section(".z")
-    for (lo, hi), new, what in ((CODE, code, "LENS, TICK, LENSNOW, FIXL, OPEN, WIPE, FORGET: the lens rule and its store"),
+    for (lo, hi), new, what in ((CODE, code, "LENS, TICK, LENSNOW, FIXL, OPEN, WIPE, FORGET, CAME: the lens rule and its store"),
                                 (MENU, menu, "ITEMS, VALUE, SETTEXT, NUM, ROWNO: the menu"),
                                 (MORE, more, "RESET, REPORT, ACT, LINKS: the links, Reset, Full and the lens event"),
                                 (DATA, bytes(data), "the four value texts, the five new texts, the child list of the page "
@@ -219,7 +219,7 @@ def main():
            "segment 2; seven call sites; nine text pointers in every language; the build id %s of data/logdict/events-%s.json in the log's block header. Needs the specs of "
            "data/builds/%s.json before it." % (NOTES, ROW, len(code) + len(menu) + len(more) + len(data), bid.hex(), bid.hex(), BASE_BUILD), o.ops,
            _build_id=bid.hex(),
-           _symbols={k: "0x%08X" % syms[k] for k in ("SEEN", "SHOWN", "LENS", "TICK", "LENSNOW", "FIXL", "OPEN", "WIPE", "FORGET",
+           _symbols={k: "0x%08X" % syms[k] for k in ("SEEN", "SHOWN", "LENS", "TICK", "LENSNOW", "FIXL", "OPEN", "WIPE", "FORGET", "CAME",
                                                        "RESET", "REPORT", "ACT", "LINKS", "ITEMS", "VALUE", "SETTEXT", "NUM",
                                                        "ROWNO", "log_put")})
 

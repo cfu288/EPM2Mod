@@ -35,6 +35,8 @@ SEEN:                            # the lens the rule acted on in this session; 0
     .long UNKNOWN
 SHOWN:                           # the lens for which the page of a Myset shows Link Lens or Unlink Lens
     .long 0
+SPARE:                           # stands for the store while it has no signature: no link was ever made (store-not-signed)
+    .space SIGN
 
 # LENS: in place of the base build's check in the mode handler 0x7ECD5270, which runs at the start, at each return to
 # live view and at the lens event. The lens rule first, then the check.
@@ -52,8 +54,9 @@ TICK:
     mov ST,a2
     mov (SIGN,a2),d0
     cmp MAGIC,d0
-    bne 1f
-    mov (HELD,a2),d0
+    beq 0f
+    mov SPARE,a2
+0:  mov (HELD,a2),d0
     cmp 0,d0
     beq 1f
     cmp d3,d0
@@ -67,11 +70,7 @@ TICK:
     mov OFF,d0                   # Off: nothing is written to the store or the log (attach-row-off, row-off-neutral)
     mov d0,(SEEN)
     bra 9f
-2:  mov (SIGN,a2),d0
-    cmp MAGIC,d0
-    beq 3f
-    call OPEN,[],4               # (store-not-signed)
-3:  call LENSNOW,[],4
+2:  call LENSNOW,[],4
     mov d0,d2
     mov (SEEN),d1
     cmp 0,d2
@@ -156,13 +155,15 @@ TICK:
     call log_put,[],0
 9:  ret [d2,d3,a2,a3],24
 
-# LENSNOW: d0 = the attached lens's model, 0 for none (or one with no contacts). Changes d0 and d1 only.
+# LENSNOW: d0 = the attached lens's model, 0 for none (or one with no contacts), and then a0 = its focal lengths. Changes
+# d0, d1 and a0 only.
 LENSNOW:
     movhu (PRESENT),d0
     cmp 0,d0
     beq 1f
     mov (LENSID),d1
-    movhu (PRESENT),d0           # still there: the model read is the lens's
+    mov (FOCAL),a0
+    movhu (PRESENT),d0           # still there: what was read is this lens's
     cmp 0,d0
     beq 1f
     mov d1,d0
@@ -212,6 +213,34 @@ FORGET:
     mov d0,(LAST,a0)
 1:  ret [],4
 
+# CAME: a lens came or went (REPORT, with the row On). The mode handler does not run in a menu, a movie or playback, so a
+# lens that goes, or another one that comes, is kept here (reattach-outside-live-view). One that comes counts as just
+# attached also when I switch the camera off there (off-in-playback). One that only goes changes nothing in the
+# store: a power-off can take the lens away too, and the next start must find the same lens (start-same-lens).
+# GUI states below 0x3000 are power off, sleep (0x2002) and the way back (0x0002, 0x100x): when the lens goes there,
+# the wake works as a start (wake-same-lens, wake-other-lens).
+CAME:
+    call LENSNOW,[],4
+    movhu (GUISTATE),d1
+    lsr 12,d1
+    cmp 2,d1
+    bhi 1f
+    cmp 0,d0
+    bne 9f
+    mov UNKNOWN,d0
+    bra 2f
+1:  mov (SEEN),d1
+    cmp UNKNOWN,d1
+    beq 9f
+    cmp d1,d0
+    beq 9f
+    cmp 0,d0
+    beq 2f
+    call FORGET,[],4
+    bra 9f
+2:  mov d0,(SEEN)
+9:  ret [],4
+
 .section .z,"ax"
 # RESET: in the app's Reset, Full (0x7E9E7C53), in place of its call of the settings reset 0x7E6FCF87, which answers 1
 # when it did nothing. After a reset the store is empty (reset-full).
@@ -225,9 +254,7 @@ RESET:
 
 # REPORT: in the app event task (0x7E96DD58), in place of its call of the filter 0x7E96DB39 with a0 = a3 and
 # a1 = d3 = the event {code, value}.
-# A lens that goes while a menu, a movie or playback is open counts too: the mode handler does not run there
-# (reattach-outside-live-view). When it goes because the camera sleeps, the wake works as a start (wake-same-lens,
-# wake-other-lens). With the row On each report goes to the log.
+# With the row On the lens event goes to CAME and to the log.
 REPORT:
     mov a3,a0
     mov d3,a1
@@ -237,25 +264,14 @@ REPORT:
     mov (a0),d0
     cmp LENS_EVT,d0
     bne 9f
-    call LENSNOW,[],4
-    cmp 0,d0
-    bne 1f
-    mov (SEEN),d1
-    cmp UNKNOWN,d1
-    beq 1f
-    movhu (GUISTATE),d1
-    lsr 12,d1
-    cmp 2,d1                     # 0x2xxx: power off and sleep
-    bne 11f
-    mov UNKNOWN,d0
-11: mov d0,(SEEN)
-1:  movbu (LOGON),d1
-    cmp 2,d1
-    beq 9f
     mov ROW,d0
     call s_7e67f822,[],4
     cmp 1,d0
     bne 9f
+    call CAME,[],4
+    movbu (LOGON),d1
+    cmp 2,d1
+    beq 9f
     movhu (PRESENT),d0
     asl 16,d0
     movhu (LENSID+4),d1
@@ -303,8 +319,8 @@ LINKS:
     cmp 1,d0
     beq 9f
     bra 5f
-2:  mov (FOCAL),a2
-    call LENSNOW,[],4
+2:  call LENSNOW,[],4
+    mov a0,a2
     mov (SHOWN),d1
     cmp d1,d0
     beq 21f

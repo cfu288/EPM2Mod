@@ -120,7 +120,7 @@ uv run python gen/usb-card-write/mkspec.py --build
 # session keeps the screen off)
 uv run python gen/usb-screen/mkspec.py --build
 # then myset-lens on webcam-17: a lens linked to a Myset switches it on (GitHub issue 187); it writes its log dictionary
-# and the build myset-lens-2
+# and the build myset-lens-3
 uv run python gen/myset/mkspec_lens.py "$work/myset-lens"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }

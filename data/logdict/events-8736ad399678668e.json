@@ -8,7 +8,7 @@
   "warn",
   "error"
  ],
- "note": "The dictionary of data/builds/myset-lens-2.json: the events of data/logdict/events-564180eeb5029d93.json (data/specs/usb-screen-7.json), myset_lens, myset_link and lens_report of data/specs/myset-lens.json (experiments/2026-12-26-lens-myset/NOTES.md). Written by gen/myset/mkspec_lens.py.",
+ "note": "The dictionary of data/builds/myset-lens-3.json: the events of data/logdict/events-564180eeb5029d93.json (data/specs/usb-screen-7.json), myset_lens, myset_link and lens_report of data/specs/myset-lens.json (experiments/2026-12-26-lens-myset/NOTES.md). Written by gen/myset/mkspec_lens.py.",
  "tables": {
   "bank_status": "bank_status-0adbad04",
   "card_status": "card_status-e0d07863",
