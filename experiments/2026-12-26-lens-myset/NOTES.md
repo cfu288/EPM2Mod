@@ -77,9 +77,9 @@ Taking a lens off changes nothing by itself (issue: only attaching selects).
 
 ### 2.4 Facts that only a camera can settle
 
-- Whether the mode-change handler (0x7ECD5270) runs when a lens is attached: U. Its lens entry is V in the firmware.
+- Whether the handler that applies a new shooting mode (0x7ECD5270) runs when a lens is attached: U. Its lens entry is V in the firmware.
 - How soon after a start the lens reports its model: U. A late report looks like B4, so B4 must not select.
-- Whether the lens state goes to "no lens" during sleep: U. It decides whether B6 needs a guard against A9.
+- Whether the lens state goes to "no lens" during sleep: U. If it does, B6 needs a guard against A9.
 
 ## 3. Questions
 
@@ -102,7 +102,7 @@ With the owner. No code is written for these, and each gets one place in the cod
 | Q8 (C3): Fn is set to another Myset | switch to it, or do nothing as shipped | switch | switch, only when a lens chose the Myset that is on |
 | Q9 (C8): linking, or the row set to On, with the linked lens attached | at once, or at the next attach | next attach | at once: My1 in live view confirms the link |
 
-Q8 limited to a lens-chosen Myset needs the mark `by lens`, which Q10 needs too. The limit itself is one comparison (I).
+With the limit "a lens chose the Myset", Q8 needs the mark `by lens`, which Q10 needs too. The limit itself is one comparison (I).
 
 ## 4. Menu: the Set/Reset page takes a third entry
 
