@@ -25,7 +25,7 @@ from fakecam import FakeCamera
 from featurecases import Body, CameraCase, run_camera
 
 from epm2mod import (
-    cammovie, camprim, camrecipes, camrun, camtether, camwebcam, codedeps, macptp, testcases,
+    camlink, cammovie, camprim, camrecipes, camrun, camtether, camwebcam, codedeps, macptp, testcases,
 )  # fmt: skip
 
 sys.path.insert(0, str(envs.ROOT / "cli" / "tests" / "features"))
@@ -42,7 +42,7 @@ def good_report() -> dict[str, Any]:
     frames = [(n, n * 1001 / 30000 - 0.02, n * 1001 / 30000) for n in range(900)]
     return {
         "product": 0x012F, "width": 1920, "height": 1080, "frames": frames, "missed": 0, "restarts": [], "skipped": 9,
-        "free_before": 5, "free_after": 5, "switch_after": 0, "clients": {"viewer": 900}, "cuts": {}, "ended": "stopped",
+        "free_before": 5, "free_after": 5, "switch_after": 0, "clients": {"viewer": 900}, "cuts": {"listed": 899}, "ended": "stopped",
         "lines": [(0.0, "start: x"), (30.0, "end: y")], "photos": [],
     }  # fmt: skip
 
@@ -65,7 +65,7 @@ class World:
             patch.setattr(module, "REPORTS", tmp_path)
         patch.setattr(macptp, "JOURNAL", self.journal)
         patch.setattr(macptp, "open_mtp", lambda allow: camera.open("mtp"))
-        patch.setattr(envs.CameraEnv, "opener", lambda _, mode: camera.open(mode))
+        patch.setattr(camlink, "connect", lambda allow, mode: camera.open(mode))
         patch.setattr(webcamlab, "empty_movies", lambda link: [])
         patch.setattr(CameraLab, "mode", lambda *_: None)  # the made-up camera has no mode screen
         patch.setattr(webcam.subprocess, "run", self.run)
@@ -92,7 +92,8 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     return World(tmp_path, monkeypatch)
 
 
-STREAM = [webcam.test_full_hd, webcam.test_no_gap, webcam.test_no_delay, webcam.test_nothing_on_the_card, webcam.test_ends_when_asked]
+#: The cases that look at the one stream, in the order of the file.
+STREAM = [t for t in vars(webcam).values() if getattr(t, "shares", "") == "stream"]
 
 
 def verdicts(world: World, tests: list[Any]) -> dict[str, str]:
@@ -103,6 +104,7 @@ def verdicts(world: World, tests: list[Any]) -> dict[str, str]:
 
 
 def test_the_stream(world: World) -> None:
+    assert len(STREAM) == len([c for c in testcases.cases(envs.ROOT) if c.shares == "stream"])
     assert set(verdicts(world, STREAM).values()) == {"passed"}
     assert len(world.commands) == 1  # one session for all of them
 
@@ -116,6 +118,7 @@ def test_the_stream(world: World) -> None:
         ({"frames": [(n, n / 30 - 0.2, n / 30) for n in range(900)]}, "test_no_delay"),
         ({"free_after": 4}, "test_nothing_on_the_card"),
         ({"ended": "too hot"}, "test_ends_when_asked"),
+        ({"decode_errors": 3}, "test_every_frame_whole"),
     ],
 )
 def test_a_fault_of_the_stream_fails_its_own_case(world: World, fault: dict[str, Any], named: str) -> None:
@@ -365,7 +368,7 @@ def test_the_run_writes_a_record_that_counts(world: World, tmp_path: Path, monke
         doc, code = testcases.load(tmp_path, case.id), codedeps.Code(envs.ROOT)
         assert testcases.record_problems(doc) == []
         image = testcases.specs(envs.ROOT, "webcam-17")
-        return testcases.state(case, doc, image, testcases.depends(code, case), testcases.owners(envs.ROOT))
+        return testcases.state(case, doc, image, testcases.depends(code, case), testcases.owners(envs.ROOT), lambda a: a["image"] == "ab" * 32)
 
     check = webcam.test_full_hd.check
     monkeypatch.setattr(camrecipes, "read_power", low := lambda cam: dataclasses.replace(power(cam), ch13=100))

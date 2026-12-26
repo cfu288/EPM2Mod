@@ -434,6 +434,15 @@ def _inode(path: Path) -> int | None:
         return None
 
 
+def start_helper() -> subprocess.Popen[bytes]:
+    """Start a helper of this process on the camera, for when no agent runs."""
+    return subprocess.Popen(
+        [str(helper_binary()[0]), "stdio"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    )
+
+
 def _open_mtp(allow: camshell.AllowList, sock: Path) -> PtpTransport:
     """``open_mtp`` without the agent's restart.
 
@@ -477,11 +486,7 @@ def _open_mtp(allow: camshell.AllowList, sock: Path) -> PtpTransport:
         link.settimeout(None)
         return transport
     else:
-        proc = subprocess.Popen(
-            [str(helper_binary()[0]), "stdio"],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-        )
+        proc = start_helper()
         assert proc.stdin is not None and proc.stdout is not None
         reader, writer = proc.stdout, proc.stdin
 

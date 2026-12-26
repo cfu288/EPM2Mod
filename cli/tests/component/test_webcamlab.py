@@ -98,33 +98,6 @@ class Soak(unittest.TestCase):
 
 
 
-class ClearNewFiles(unittest.TestCase):
-    """021 to 027 left their tether photos on the card (60 files to 87): a webcam check's end deletes its new files."""
-
-    def test_refused_refresh_cannot_authorize_deletion(self) -> None:
-        with mock.patch.object(T.camrecipes, "sync_objects", return_value=0x2019), mock.patch.object(
-            T.camprim, "object_handles"
-        ) as handles, self.assertRaisesRegex(RuntimeError, "0x2019"):
-            T.clear_new_files(mock.Mock(), set(), Path("."))
-        handles.assert_not_called()
-
-    def test_new_files_go_once_copied_and_older_files_stay(self) -> None:
-        from fakecam import FakeCamera
-
-        camera = FakeCamera({"P1010001.JPG": b"old"})
-        link = camera.link()
-        before = set(T.card_files(link))
-        camera.card.update({"P1010002.JPG": b"jpeg", "P1010002.ORF": b"raw!"})
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp)
-            (folder / "P1010002.JPG").write_bytes(b"jpeg")  # the tether's copy; the ORF has none and is copied
-            self.assertEqual(T.clear_new_files(link, before, folder), [])
-            self.assertEqual((folder / "P1010002.ORF").read_bytes(), b"raw!")
-        self.assertEqual(sorted(camera.card), ["P1010001.JPG"])
-
-
-
-
 class ToUsbScreen(unittest.TestCase):
     """Before the USB update the camera restarts with the cable in and must come back at its USB screen."""
 

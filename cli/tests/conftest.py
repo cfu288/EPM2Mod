@@ -6,7 +6,7 @@ without them runs on the computer. The options select by them:
 
     uv run pytest                                                # on the computer
     uv run pytest --on emulator --build NAME -n auto             # what can run on the firmware in the emulator
-    uv run pytest --on camera --when release --due --build NAME  # what the camera still has to run for a release
+    uv run pytest --on camera --when release --due --build NAME --sha256 HEX  # what the camera still has to run
     uv run pytest --on emulator --feature mysets                 # one feature
 
 Only ``--on camera`` opens the camera's USB link; any other session fails when a test tries.
@@ -26,7 +26,6 @@ import signal
 import subprocess
 import sys
 import time
-from collections import Counter
 from collections.abc import Callable, Collection, Generator, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -56,8 +55,8 @@ RESULTS = pytest.StashKey[list[dict[str, Any]]]()
 MAIN = pytest.StashKey[pytest.TestReport]()
 #: The seconds of a test's setup, call and teardown so far.
 SECONDS = pytest.StashKey[float]()
-#: {node id: passed, failed, skipped or xfailed} of each test that ran.
-RAN = pytest.StashKey[dict[str, str]]()
+#: What the session left changed on the camera, one line each.
+LEFT = pytest.StashKey[list[str]]()
 #: What the camera cases of this session share (featurecases.CameraCase.once).
 SHARED = pytest.StashKey[dict[str, Any]]()
 #: The source files of the checkout, which the records' hashes come from (epm2mod.codedeps.Code).
@@ -120,13 +119,14 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group.addoption(
         "--build",
         default="",
-        help="the build under test; default: on the camera the build it reports, elsewhere the pinned build",
+        help="the build under test; default: the pinned build. The camera cases need it",
     )
     group.addoption(
         "--sha256",
         default="",
         metavar="HEX",
-        help="the sha256 of the file that was flashed, as the camera log names it (camera cases)",
+        help="the sha256 of the file that was flashed, as the camera log names it. The camera cases need it and --build: a "
+        "result counts for the image it ran on",
     )
     group.addoption(
         "--write-baseline",
@@ -136,7 +136,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group.addoption(
         "--record-cases",
         action="store_true",
-        help="keep in docs/release-tests/BUILD.json which emulator cases passed from every start",
+        help="keep in docs/release-tests/BUILD.json which emulator cases passed from every start of --when release",
     )
     group.addoption(
         "--checks-json",
@@ -155,9 +155,15 @@ def no_usb(*_: object, **__: object) -> Any:
 
 def stop_on_signals() -> None:
     """SIGTERM stops a camera session as Ctrl-C does, and SIGINT also when a shell started it in the background with SIGINT
-    ignored (camera run 1, 2026-12-14): the camera is put back then too."""
+    ignored (camera run 1, 2026-12-14): the camera is put back then too. Another signal after the first one changes nothing,
+    because the session is putting the camera back."""
+
+    def again(*_: object) -> None:
+        print("the session ends: it puts the camera back first", file=sys.__stderr__)
 
     def interrupt(number: int, _: object) -> None:
+        for each in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(each, again)
         raise KeyboardInterrupt(signal.Signals(number).name)
 
     for number in (signal.SIGINT, signal.SIGTERM):
@@ -169,14 +175,24 @@ def pytest_configure(config: pytest.Config) -> None:
     global _CONFIG
     _CONFIG = config
     config.stash[RESULTS] = []
-    config.stash[RAN] = {}
+    config.stash[LEFT] = []
     if CAMERA not in config.getoption("on"):
-        # the two ways to a real camera: pyusb, and macptp.open_mtp on a Mac (a test's own agent has another socket)
+        # the ways to a real camera: pyusb, and on a Mac the agent (a test's own has another socket) and the helper that
+        # macptp starts when no agent answers
         with contextlib.suppress(ImportError):
             import usb.core
 
             usb.core.find = no_usb
-        opened = macptp._open_mtp
+        opened, start, helper = (
+            macptp._open_mtp,
+            macptp.start_helper,
+            macptp.helper_binary,
+        )
+        macptp.start_helper = (
+            lambda: (  # a test that puts another helper in its place is no camera
+                no_usb() if macptp.helper_binary is helper else start()
+            )
+        )
         macptp._open_mtp = lambda allow, sock: (
             no_usb() if sock == macptp.SOCKET else opened(allow, sock)
         )
@@ -244,6 +260,8 @@ def pytest_collection_modifyitems(
     build, when, base = option("build"), option("when"), option("write_baseline")
     if (base or option("record_cases")) and not (EMULATOR in option("on") and build):
         raise pytest.UsageError("this option needs --on emulator and --build NAME")
+    if option("record_cases") and (when != RELEASE or option("starts") == "one"):
+        raise pytest.UsageError("--record-cases needs --when release, from its starts")
     bad = ungrouped(items)
     if bad:
         raise pytest.UsageError(
@@ -275,11 +293,17 @@ def pytest_collection_modifyitems(
         return not kind or kind in kinds or feature in whole
 
     keep = [i for i in keep if starts(i)]
-    counts = Counter(case_id(i) for i in keep)
-    for item in keep:
-        item.user_properties.append(("starts", counts[case_id(item)]))
+    if when == RELEASE:
+        for item in keep:
+            if where(item) == (EMULATOR,) and case_id(item):
+                every = mark(item, "case") in whole
+                needed = {n for n, k in all_starts(item) if every or k in kinds}
+                item.user_properties.append(("starts", sorted(needed)))
     if option("due"):
         keep = in_turn(keep, build)
+    if not config.option.collectonly and any(where(i) == (CAMERA,) for i in keep):
+        if why := image_problem(build, option("sha256")):
+            raise pytest.UsageError(why)
     left = set(items) - set(keep)
     if left:
         config.hook.pytest_deselected(items=[i for i in items if i in left])
@@ -290,6 +314,35 @@ def case_id(item: pytest.Item) -> str:
     """The case id of a test (``testcases.Case.id``), or ""."""
     name = getattr(item, "originalname", item.name).removeprefix("test_")
     return f"{mark(item, 'case')}.{name}" if mark(item, "case") else ""
+
+
+def all_starts(item: pytest.Item) -> list[tuple[str, str]]:
+    """Every start setting of an emulator case with the ``--starts`` that takes it, also those that the command line leaves
+    out. A case of a boot lab has one."""
+    given = item.get_closest_marker("parametrize")
+    if given is None:
+        return [("", "one")]
+    return [
+        (str(p.id), str(m.args[0]))
+        for p in given.args[1]
+        for m in p.marks
+        if m.name == "starts"
+    ]
+
+
+def image_problem(build: str, sha256: str) -> str:
+    """Why a result of the camera would not say which firmware it is of, or ""."""
+    if not build or not sha256:
+        return "the camera cases need --build NAME and --sha256 HEX: the file that was flashed, as the camera log names it"
+    known = testcases.images(ROOT, build)
+    if not known:
+        return (
+            f"docs/release-tests/{build}.json does not have the images of {build} as it is now: run the emulator cases first "
+            f"(--on emulator --when release --build {build} --record-cases)"
+        )
+    if sha256 not in known:
+        return f"--sha256 {sha256[:12]} is no image of {build}: {', '.join(x[:12] for x in known)}"
+    return ""
 
 
 def in_turn(items: list[pytest.Item], build: str) -> list[pytest.Item]:
@@ -334,7 +387,14 @@ def _envs(pytestconfig: pytest.Config) -> Iterator[dict[str, Env]]:
     made: dict[str, Env] = {}
     yield made
     for e in made.values():
-        e.close()
+        pytestconfig.stash[LEFT] += e.close()
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    """A session that left something on a camera failed, whatever its cases say."""
+    if session.config.stash[LEFT] and session.exitstatus == pytest.ExitCode.OK:
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
 @pytest.fixture
@@ -358,21 +418,26 @@ def camera_case(
 
     def run(case_id: str, check: Any, shutter: int, shares: str = "") -> None:
         from cameralab import CameraLab
-        from featurecases import Body, CameraCase, attempt, run_camera
+        from featurecases import Body, CameraCase, attempt, not_put_back, run_camera
 
-        from epm2mod import camprim, codedeps
+        from epm2mod import codedeps
         from epm2mod.paths import RepoPaths
 
         found = next(c for c in testcases.cases(ROOT) if c.id == case_id)
         env = _envs.get(CAMERA)
-        if env is None or not env.alive():  # a link that an earlier case lost
-            if env is not None:
-                env.abandon()
+        if env is None:
             # shortcut: the one test that needs a person installs --build, so the camera runs another one now; when a second
             # such test does not, @case needs an argument for it
             installs, build = found.when == PERSON, options("--build")
             env = _envs[CAMERA] = CameraEnv("" if installs else build)
             env.installs = RepoPaths(ROOT).build(build) if installs else None
+        elif (
+            not env.alive()
+        ):  # an earlier case lost the link, with what it had measured
+            pytestconfig.stash[SHARED].clear()
+            if left := env.recover():
+                pytestconfig.stash[STOPPED] = "; ".join(left)
+                pytest.skip(f"not run: {pytestconfig.stash[STOPPED]}")
         # reading the sources takes seconds: once for the session, and before the camera waits
         sources = pytestconfig.stash.setdefault(SOURCES, codedeps.Code(ROOT))
         started = time.monotonic()
@@ -382,14 +447,12 @@ def camera_case(
         seconds = time.monotonic() - started
         for m in case.measures:
             record_property("measured", f"{m['field']}={m['measured']!r}")
-        # the later cases must not run on a camera that is not as it was, or that may switch off
-        left = [
-            f"{m['field']}: {m['measured']}, was {m['expected']}"
-            for m in case.measures
-            if m["field"] in ("settings not put back", "card")
-            and m["measured"] != m["expected"]
-        ]
-        if left:
+        # the later cases must not run on a camera that is not as it was. A lost link stops nothing: the next case gets the
+        # camera back first (CameraEnv.recover)
+        left = not_put_back(case.measures)
+        if "at the end: " in outcome[1]:
+            left.append(outcome[1])
+        if left and env.alive():
             pytestconfig.stash[STOPPED] = f"{case_id} left the camera changed: {left}"
         if outcome[0] == "not run":
             if outcome[1].startswith("battery"):
@@ -401,7 +464,7 @@ def camera_case(
             "build": ran,
             "image": options("--sha256"),
             # the end of the serial number tells the two test cameras apart
-            "camera": camprim.camera_serial(env.link)[-3:],
+            "camera": env.serial[-3:],
             "commit": subprocess.run(
                 head, capture_output=True, text=True
             ).stdout.strip(),
@@ -471,7 +534,9 @@ def pytest_runtest_makereport(
         reason = str(main.longrepr[2])
     result = {
         "feature": feature,
-        "starts": props.get("starts", 1),
+        "on": where(item)[0],
+        # the names of all the start settings that a release needs
+        "starts": props.get("starts", []),
         # what else changed: a result of its own, beside the one of the case's behavior
         "something else": props.get("something else", ""),
         "baseline": props.get("baseline", ""),
@@ -490,11 +555,7 @@ def pytest_runtest_makereport(
 
 
 def pytest_runtest_logreport(report: pytest.TestReport) -> None:
-    """Keep each check's result and each test's outcome, in the process that writes the report."""
-    if _CONFIG is not None and (report.when == "call" or not report.passed):
-        outcome = "xfailed" if hasattr(report, "wasxfail") else report.outcome
-        if _CONFIG.stash[RAN].get(report.nodeid) in (None, "passed", "xfailed"):
-            _CONFIG.stash[RAN][report.nodeid] = outcome
+    """Keep each check's result, in the process that writes the report."""
     for key, value in report.user_properties:
         if key == "check" and _CONFIG is not None:
             _CONFIG.stash[RESULTS].append(json.loads(str(value)))
@@ -522,6 +583,8 @@ def report_lines(results: list[dict[str, Any]]) -> list[str]:
     cases: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for r in results:
         name = r["id"].split("[")[0] if r["feature"] else r["id"]
+        if r["feature"] and r["on"] == CAMERA:  # its own result, beside the emulator's
+            name += " on the camera"
         cases.setdefault(r["feature"], {}).setdefault(name, []).append(r)
     for feature, found in sorted(cases.items(), key=lambda x: (not x[0], x[0])):
         out.append(feature or "other checks")
@@ -549,6 +612,10 @@ def pytest_terminal_summary(
     terminalreporter: Any, exitstatus: int, config: pytest.Config
 ) -> None:
     """The report of the checks, then the files that were asked for."""
+    if left := config.stash[LEFT]:
+        terminalreporter.section("THE CAMERA IS NOT AS IT WAS")
+        for line in left:
+            terminalreporter.line(line)
     results = config.stash[RESULTS]
     if not results:
         return
@@ -557,28 +624,47 @@ def pytest_terminal_summary(
         terminalreporter.line(line)
     runs: dict[str, list[dict[str, Any]]] = {}
     for r in results:
-        if r["feature"]:
+        if r["feature"] and r["on"] == EMULATOR:
             runs.setdefault(f"{r['feature']}.{r['id'].split('[')[0]}", []).append(r)
     if config.getoption("write_baseline"):
         terminalreporter.line(write_baseline(runs, config.getoption("build")))
     if config.getoption("record_cases"):
-        whole = {
-            name: len(got)
-            for name, got in runs.items()
-            if len(got) == got[0]["starts"]
-            and all(
-                r["outcome"] == "passed" or r["reason"].startswith("xfail") for r in got
-            )
-        }
+        starts = {name: passed_starts(got) for name, got in runs.items()}
         minutes = (time.time() - terminalreporter._session_start.time) / 60
+        build = config.getoption("build")
         path = testcases.record_emulator(
-            HERE.parents[1], config.getoption("build"), whole, round(minutes, 1)
+            HERE.parents[1], build, starts, round(minutes, 1), both_images(build)
         )
-        terminalreporter.line(f"recorded {len(whole)} of {len(runs)} cases in {path}")
+        whole = sum(all(x.values()) for x in starts.values())
+        terminalreporter.line(f"recorded {whole} of {len(runs)} cases in {path}")
     if config.getoption("checks_json"):
         Path(config.getoption("checks_json")).write_text(
             json.dumps(results, indent=1, default=str)
         )
+
+
+def passed_starts(got: list[dict[str, Any]]) -> dict[str, bool | None]:
+    """{start: whether a case passed from it, or None when it did not run}, for each start that a release needs."""
+    ran: dict[str, bool | None] = {n: None for n in got[0]["starts"]}
+    for r in got:
+        start = r["id"].partition("[")[2].rstrip("]")
+        good = r["outcome"] == "passed" or r["reason"].startswith("xfail")
+        ran[start] = good and ran.get(start) is not False
+    return ran
+
+
+def both_images(build: str) -> list[str]:
+    """The sha256 of the build's images: the standard one, and the one for a broken image stabilizer."""
+    from epm2mod.paths import RepoPaths
+    from epm2mod.pipeline import build_image, load_specs
+    from epm2mod.stock import read_stock
+
+    paths = RepoPaths(ROOT)
+    both = [paths.build(build)]
+    if both[0].no_stabilizer is not None:
+        both.append(both[0].with_no_stabilizer())
+    stock = read_stock(paths, both[0].stock_firmware)
+    return [build_image(b, load_specs(paths, b), stock)[1] for b in both]
 
 
 def write_baseline(runs: dict[str, list[dict[str, Any]]], build: str) -> str:

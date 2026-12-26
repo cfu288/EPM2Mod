@@ -25,7 +25,7 @@ from feature_checks import UTILITY, spec
 from featurecases import Bench, Body, CameraCase, run_camera
 from featurelab import Lab, LabLink, event_words
 
-from epm2mod import camprim, camrecipes, camrestore
+from epm2mod import camprim, camrecipes, camrestore, camrun
 
 pytestmark = pytest.mark.on("emulator")
 FOLDER = ROOT / "cli" / "tests" / "features"
@@ -106,6 +106,7 @@ class Rehearsal(Body):
         self.link, self.words, self.taken = link, words, 0
         self.shots = 0
         self.kept: dict[str, Any] = {}
+        self.expected: set[str] = set()
         self.cam = camrecipes.Cam(
             link, say=lambda _: None, wait=link.wait, clock=lambda: link.now
         )
@@ -143,8 +144,27 @@ class Rehearsal(Body):
             for n, p in enumerate(self.photos(case, count))
         ]
 
-    def clear_kept_files(self) -> None:
+    def begin(self) -> None:
+        self.start = getattr(self, "start", None) or self.state()
+
+    def write_card_file(self, name: str, data: bytes) -> None:
         pass
+
+    def clear(self) -> tuple[list[str], list[str]]:
+        return [], []
+
+    def end(self) -> None:
+        pass
+
+    def root(self) -> list[str]:
+        return []
+
+    def found(self) -> dict[str, Any]:
+        return self.start
+
+    def back(self) -> list[str]:
+        camrun.to_live_view(self.link, self.link.wait, camrun.PACE)
+        return [x for x in self.restore(self.start) if x.startswith(camrestore.LEFT)]
 
     def photos(self, case: CameraCase, count: int) -> list[dict[str, Any]]:
         """What a camera would save with the settings that the firmware has now, in a room where 1/10 s at ISO 200 is right
@@ -238,6 +258,9 @@ def run(
 
         case.ready = then_stop  # type: ignore[method-assign]
         outcome, reason = run_camera(test.check, case, test.shares)
+        # a step can fail in the put-back of the case itself: the session's end does it again
+        left = case.env.back() if stop else []
+        assert not left, f"{outcome}: {reason}: {left}"
         print(f"{name}: {link.now:.0f} s of the camera's time")
     return case, outcome, reason
 
@@ -316,6 +339,11 @@ def test_a_case_that_stops_halfway_puts_the_camera_back(
     bench: Bench, name: str, lines: int
 ) -> None:
     """Whatever step of a case fails, the camera has the second camera's settings again."""
-    case = run(bench, name, fanout.camera("second-camera"), "quick", 0, lines)[0]
+    case, outcome, _ = run(
+        bench, name, fanout.camera("second-camera"), "quick", 0, lines
+    )
     back = {m["field"]: m["measured"] for m in case.measures}
-    assert back["settings not put back"] == []
+    if "settings not put back" in back:
+        assert back["settings not put back"] == []
+    else:  # the step was one of the put-back: the session's end did it, and no result says "passed"
+        assert outcome == "failed"

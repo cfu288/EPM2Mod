@@ -3,14 +3,15 @@
 A case is one behavior of one feature: a test function of ``cli/tests`` with the decorator ``@case(FEATURE, on=...)``
 (featurecases.py). ``cases`` reads the files, so the tests are the only list. A result belongs to one environment:
 
-- computer: CI runs all of them on each commit, so they always count.
+- computer: no result is kept. CI runs all of them on each commit, and the release workflow on the commit it releases.
 - emulator: a release needs each of them on its build (``record_emulator``).
 - camera: a release needs those with ``when=RELEASE``. Each run adds a sealed attempt to the case's own file in
   ``docs/camera-runs/cases/``. A failed attempt stays there.
 
 ``state`` decides whether a camera case counts for a build:
 
-- Its last attempt passed, on an image of the build. An attempt on another build counts when every spec that differs
+- Its last attempt passed, on an image of the build: the session names the image's sha256, and it is one of the build's
+  two. Nothing proves that these bytes were in the camera, which gives only its label. An attempt on another build counts when every spec that differs
   between the two belongs to a feature that the case does not use (features.json); a spec that belongs to no single
   feature counts as used by all.
 - The code it ran is unchanged (``codedeps.reach``).
@@ -27,6 +28,7 @@ import ast
 import hashlib
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeGuard
@@ -48,8 +50,10 @@ ASKED = (SOAK, SLOW, PERSON)
 CAMERA_LIMIT, EMULATOR_LIMIT = 15 * 60, 10
 #: The feature that every camera case uses: it reads the log.
 LOG = "Debug Log"
-#: The state of a case that lets a release go on.
-GOOD = "passed"
+#: The states of a case that let a release go on: its recorded result counts, or the release workflow runs it.
+GOOD, IN_CI = "passed", "in CI"
+#: What the last release did in each emulator case, and which build that was.
+BASELINE = Path("docs/release-tests/baseline.json")
 
 
 @dataclass(frozen=True)
@@ -155,9 +159,10 @@ def cases(root: Path) -> list[Case]:
     return found
 
 
-#: What puts the camera back after a case has measured its behavior and what else changed. A change there cannot change
-#: those, so it makes no result due; test_camera_restore.py and test_camera_cases.py check it in the emulator.
-AFTER = frozenset({"CameraCase.put_back", "CameraEnv.close"})
+#: What puts the camera back after a case has measured its behavior and what else changed. The cases of ``PUT_BACK`` depend on
+#: it, and a release needs them. To the others a change there is none: what they measured came before it.
+AFTER = frozenset({"CameraCase.put_back", "CameraEnv.close", "CameraEnv.back"})
+PUT_BACK = "camera restore"
 
 
 def reached(code: codedeps.Code, case: Case) -> dict[str, str]:
@@ -180,7 +185,7 @@ def reached(code: codedeps.Code, case: Case) -> dict[str, str]:
             ),
             (tests / "cameralab.py", "CameraLab"),
         ],
-        AFTER,
+        frozenset() if case.feature == PUT_BACK else AFTER,
     )
 
 
@@ -309,12 +314,45 @@ def record_problems(doc: Record) -> list[str]:
     return out
 
 
+def images(root: Path, build: str) -> tuple[str, ...]:
+    """The sha256 of the build's two images, the standard one and the one for a broken image stabilizer: as the build's
+    description records them once it is pinned, before that as ``--record-cases`` kept them. None when neither has them,
+    or the build changed since.
+    """
+    of_build = json.loads(
+        (root / "data" / "builds" / f"{build}.json").read_text(encoding="utf-8")
+    )
+    both = of_build.get("sha256"), of_build.get("no_stabilizer", {}).get("sha256")
+    if both[0]:
+        return tuple(x for x in both if x)
+    path = root / "docs" / "release-tests" / f"{build}.json"
+    kept: Record = (
+        json.loads(path.read_text(encoding="utf-8")).get("images", {})
+        if path.is_file()
+        else {}
+    )
+    if not kept or kept["specs"] != specs(root, build):
+        return ()
+    return tuple(kept["sha256"])
+
+
+def ran_on_its_build(root: Path, attempt: Record) -> bool:
+    """Whether the image that the attempt names is one of the build that it names, as that build is now."""
+    build = str(attempt["build"])
+    if not (root / "data" / "builds" / f"{build}.json").is_file():
+        return False
+    return attempt["specs"] == specs(root, build) and attempt.get("image") in images(
+        root, build
+    )
+
+
 def state(
     case: Case,
     doc: Record,
     image: dict[str, str],
     code: dict[str, str],
     of: dict[str, str],
+    known: Callable[[Record], bool],
 ) -> tuple[str, str]:
     """(state, why) of a camera case for a build: passed, due, failed or flaky.
 
@@ -324,6 +362,7 @@ def state(
         image: the build's ``specs``.
         code: the case's ``depends`` now.
         of: ``owners``.
+        known: whether an attempt's image is one of its build (``ran_on_its_build``).
     """
     if bad := record_problems(doc):
         return "failed", "; ".join(bad)
@@ -362,6 +401,11 @@ def state(
         )
         more = f" and {len(names) - 3} more" if len(names) > 3 else ""
         return "due", f"code that it uses changed: {', '.join(names[:3])}{more}"
+    if not known(last):
+        return (
+            "due",
+            f"the image {str(last.get('image'))[:12] or '(none)'} of its run is not one of {last['build']}",
+        )
     return GOOD, f"{last['day']} on {last['build']}, {last['seconds']:.0f} s"
 
 
@@ -374,12 +418,28 @@ class Row:
     state: str
     why: str
 
+    @property
+    def missing(self) -> bool:
+        """Whether a release waits for it."""
+        return self.state not in (GOOD, IN_CI)
+
 
 def camera_rows(root: Path, build: str, some: list[Case]) -> list[Row]:
     """These cases on the camera, each with its state by its attempts."""
     code, image, of = codedeps.Code(root), specs(root, build), owners(root)
     return [
-        Row(c, CAMERA, *state(c, load(root, c.id), image, depends(code, c), of))
+        Row(
+            c,
+            CAMERA,
+            *state(
+                c,
+                load(root, c.id),
+                image,
+                depends(code, c),
+                of,
+                lambda attempt: ran_on_its_build(root, attempt),
+            ),
+        )
         for c in some
     ]
 
@@ -393,27 +453,32 @@ def emulator_rows(root: Path, build: str, some: list[Case]) -> list[Row]:
         if path.is_file()
         else {}
     )
+    base = json.loads((root / BASELINE).read_text(encoding="utf-8"))["build"]
     out = []
     for case in some:
         done = ran.get("cases", {}).get(case.id)
         if done is None:
-            found = "due", "no recorded run on this build"
+            found = "due", "no recorded run from every start of a release"
+        elif ran.get("against") != base:
+            found = "due", f"its starts were not chosen against {base}"
         elif ran["specs"] != image:
             found = "due", "the build changed since its run"
         elif done["code"] != emulator_code(code, case):
             found = "due", "its code changed since its run"
         else:
-            found = GOOD, f"{done['starts']} start settings"
+            found = GOOD, f"{len(done['starts'])} start settings"
         out.append(Row(case, EMULATOR, *found))
     return out
 
 
 def rows(root: Path, build: str) -> list[Row]:
-    """What a release of the build needs: each case with its state in each environment where it must pass."""
+    """What a release of the build needs: each case with its state in each environment where it must pass. Nothing here looks
+    at a run on the computer: the release workflow runs those cases itself, on the commit that it releases.
+    """
     every = [c for c in cases(root) if c.when not in ASKED]
     return [
         *(
-            Row(c, COMPUTER, GOOD, "CI runs it on each commit")
+            Row(c, COMPUTER, IN_CI, "not looked at here: the release workflow runs it")
             for c in every
             if COMPUTER in c.on
         ),
@@ -449,23 +514,44 @@ def absent_features(root: Path, build: str) -> set[str]:
 
 
 def record_emulator(
-    root: Path, build: str, passed_starts: dict[str, int], minutes: float
+    root: Path,
+    build: str,
+    runs: dict[str, dict[str, bool | None]],
+    minutes: float,
+    both: list[str],
 ) -> Path:
-    """Keep the emulator cases that passed from every start, as ``emulator_cases`` of docs/release-tests/BUILD.json: each
-    with its number of start settings and the code it ran, and how long the session took. Earlier ones of the same build
-    stay."""
+    """Keep the emulator cases that passed from every start that a release needs, as ``emulator_cases`` of
+    docs/release-tests/BUILD.json: each with the names of its start settings and the code it ran, and how long the session
+    took. An earlier pass of the same build stays, unless the case failed now. The file gets the sha256 of the build's images
+    too (``images``).
+
+    Args:
+        root: the checkout.
+        build: the build that ran.
+        runs: {case id: {start: whether it passed}}, with None for a start that a release needs and that did not run.
+        minutes: how long the session took.
+        both: the sha256 of the build's images.
+    """
     path = root / "docs" / "release-tests" / f"{build}.json"
     doc: Record = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     code, image = codedeps.Code(root), specs(root, build)
+    doc["images"] = {"specs": image, "sha256": both}
+    base = json.loads((root / BASELINE).read_text(encoding="utf-8"))["build"]
     old = doc.get("emulator_cases", {})
-    same = old.get("specs") == image
+    same = old.get("specs") == image and old.get("against") == base
     done = dict(old["cases"]) if same else {}
     by_id = {c.id: c for c in cases(root) if EMULATOR in c.on}
-    for name, starts in passed_starts.items():
-        if name in by_id:
-            done[name] = {"starts": starts, "code": emulator_code(code, by_id[name])}
+    for name, starts in runs.items():
+        if False in starts.values():
+            done.pop(name, None)
+        elif name in by_id and all(starts.values()):
+            done[name] = {
+                "starts": sorted(starts),
+                "code": emulator_code(code, by_id[name]),
+            }
     doc["emulator_cases"] = {
         "minutes": max(minutes, old.get("minutes", 0) if same else 0),
+        "against": base,
         "specs": image,
         "cases": dict(sorted(done.items())),
     }
@@ -511,7 +597,7 @@ def problems(root: Path, build: str) -> list[str]:
     """Why the cases do not let the build be pinned or released; empty when they do."""
     found = rows(root, build)
     return [
-        f"{r.case.id} ({r.on}): {r.state}, {r.why}" for r in found if r.state != GOOD
+        f"{r.case.id} ({r.on}): {r.state}, {r.why}" for r in found if r.missing
     ] + uncovered(root, build, found)
 
 
@@ -525,17 +611,18 @@ def table(root: Path, build: str) -> list[str]:
         for r in found:
             if r.case.feature == name:
                 out.append(f"  {r.state:<7} {r.on:<8} {r.case.name}: {r.case.sentence}")
-                if r.state != GOOD:
+                if r.missing:
                     out.append(f"  {'':<16} {r.why}")
         out += [
             f"  accepted: no {place} case, {why}"
             for place, why in feature.get("accepted", {}).items()
         ]
     out += [f"NOT COVERED  {x}" for x in uncovered(root, build, found)]
-    left = [r.case for r in found if r.state != GOOD and r.on == CAMERA]
+    left = [r.case for r in found if r.missing and r.on == CAMERA]
     good = sum(r.state == GOOD for r in found)
+    ci = sum(r.state == IN_CI for r in found)
     out.append(
-        f"{good} of {len(found)} cases count for {build}. The camera needs {camera_seconds(root, left) / 60:.1f} min for "
+        f"{good} of {len(found) - ci} cases count for {build}, and CI runs {ci} more on the computer. The camera needs {camera_seconds(root, left) / 60:.1f} min for "
         f"{len(left)} cases, and nobody beside it."
     )
     return out

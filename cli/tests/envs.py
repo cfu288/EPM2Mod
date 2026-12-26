@@ -14,13 +14,26 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections import Counter
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import pytest
 
-from epm2mod import camprim, camrecipes, camrestore, camshell
+from epm2mod import (
+    camcard,
+    camempty,
+    camlink,
+    camprim,
+    camrecipes,
+    camrestore,
+    camrun,
+    camshell,
+    macptp,
+)
+from epm2mod.errors import Epm2ModError
+from epm2mod.fileio import write_json
 
 ROOT = Path(__file__).resolve().parents[2]
 #: The ``measure`` fixture: (what, measured, expected).
@@ -71,6 +84,13 @@ def build_check(build: str, label: str | None) -> str:
 
 #: Where the camera cases save their files: photos, reports, the flight log.
 REPORTS = ROOT / "build" / "test-reports" / "camera"
+#: The settings that a session found, until they are back on the camera, and where a session before 2026-12-26 kept them.
+STATE_FILES = "camera-state-*.json"
+OLD_REPORTS = ROOT / "build" / "test-reports" / "e2e"
+#: The longest wait for a camera whose link was lost (s).
+RECONNECT = 60.0
+#: How long a camera that was stopped in a case must write nothing before its card is looked at (s).
+QUIET = 2.0
 
 
 class Env:
@@ -93,8 +113,9 @@ class Env:
                 pytest.skip(f"{self.name}: {why}")
         return self.cam  # type: ignore[return-value]
 
-    def close(self) -> None:
-        """End the environment's link."""
+    def close(self) -> list[str]:
+        """End the environment's link; what the tests left changed, one line each."""
+        return []
 
 
 class EmulatorEnv(Env):
@@ -125,6 +146,8 @@ class Recorded:
         """Wrap ``inner``, a ``camlink.Transport``."""
         object.__setattr__(self, "inner", inner)
         object.__setattr__(self, "last", {})
+        #: the keys that are down, in the order of their presses
+        object.__setattr__(self, "down", [])
 
     def __getattr__(self, name: str) -> Any:
         """The inner link's attribute; its commands record themselves in ``last`` first."""
@@ -135,6 +158,11 @@ class Recorded:
         def sent(*args: Any) -> Any:
             last = {"op": name, "args": args, "sent": round(time.time(), 3)}
             object.__setattr__(self, "last", last)
+            key = re.fullmatch(r"ui key (.*) ([01])", str(args[0]) if args else "")
+            if name == "shell" and key and key[2] == "0":
+                self.down.append(key[1])  # before it is sent: a stop may come after
+            elif name == "shell" and key and key[1] in self.down:
+                self.down.remove(key[1])
             try:
                 return value(*args)
             finally:
@@ -270,7 +298,7 @@ class CameraEnv(Env):
 
     def __init__(self, build: str, link: Any = None) -> None:
         """Open the link (or use ``link``: the self-check's fake camera), start our session, refuse another build."""
-        from epm2mod import camlink, camshell, cammovie
+        from epm2mod import cammovie
 
         super().__init__(build)
         self.allow = camshell.AllowList.load(
@@ -326,29 +354,72 @@ class CameraEnv(Env):
             )
         self.found = self.mode  # the USB mode the session gives back at its end
         self.switch("mtp")
+        #: the names of the files that were in the camera's list when a case began, by object, and the link they came from
+        self.listed: dict[int, tuple[str, int]] = {}
+        self.listed_on: Any = None
+        self.serial = camprim.camera_serial(self.link)
+        if why := self.unfinished():
+            self._refuse(why)
         self.recover_battery()
         camrecipes.start_shooting(self.cam)
         if not link and (why := clock_unset(camprim.sdk_api(self.link, "E01"))):
-            self.flight.stop()  # type: ignore[union-attr]
-            with contextlib.suppress(Exception):
-                camprim.live(self.link, 0x200)
-            self.link.close()
-            pytest.exit(f"camera: {why}", returncode=2)
+            self._refuse(why)
         #: the full menu's remembered place at the session's start: close() puts it back (the walks and the
         #: menu-home step before each script move it)
         self.menu_place = camrecipes.menu_cursor(self.cam)
-        #: the settings at the session's start: close() puts every difference back (SIGINT included). The file is there
-        #: until then, so ``epm2mod camera restore FILE`` puts the camera back after a session that was killed
+        #: the settings at the session's start, which stay the truth until they are back, also after a lost link: close() puts
+        #: every difference back (SIGINT included). The file is there until then, so ``epm2mod camera restore FILE`` puts
+        #: the camera back after a session that was killed
         self.start_state = self.state()
-        REPORTS.mkdir(parents=True, exist_ok=True)
-        if left := sorted(REPORTS.glob("camera-state-*.json")):
-            print(
-                f"An earlier session did not put the camera back: epm2mod camera restore {left[-1]}",
-                file=sys.__stderr__,
-            )
+        #: what the case that runs may leave on the card: the names of the files before it, and each file it writes by name
+        #: with its bytes; None between the cases
+        self.made: dict[str, Any] | None = None
         stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
         self.state_file = REPORTS / f"camera-state-{stamp}.json"
-        self.state_file.write_text(json.dumps(self.start_state))
+        self.save()
+
+    def _refuse(self, why: str) -> NoReturn:
+        """End the session before its first case, with nothing written."""
+        if self.flight is not None:
+            self.flight.stop()
+        with contextlib.suppress(Exception):
+            self._end()
+        pytest.exit(f"camera: {why}", returncode=2)
+
+    def save(self) -> None:
+        """Keep on the disk what the session must put back."""
+        self.state_file.parent.mkdir(parents=True, exist_ok=True)
+        write_json(self.state_file, {**self.start_state, "made": self.made})
+
+    def unfinished(self) -> str:
+        """Why an earlier session on this camera did not put it back, or "". A new snapshot would take what that session
+        left for the owner's settings. The file of a session whose camera is as it was is removed.
+        """
+        files = [*OLD_REPORTS.glob(STATE_FILES), *REPORTS.glob(STATE_FILES)]
+        for file in sorted(files, key=lambda f: f.name):
+            try:
+                saved = json.loads(file.read_text())
+                if saved.get("serial") not in (None, "", self.serial):
+                    continue  # another camera
+                now = self.state()
+                camrestore.check_same(saved, now)
+                made = saved.get("made") or {"before": [], "root": {}}
+                left = differs(saved, now)
+                left += [n for n in made["root"] if n in root_files(self.link)]
+                if made["before"]:
+                    names = Counter(name for name, _ in self.files().values())
+                    left += sorted((names - Counter(made["before"])).elements())
+            except (Epm2ModError, ValueError, KeyError) as error:
+                left = [str(error)]
+            if left:
+                more = f" and {len(left) - 5} more" if len(left) > 5 else ""
+                return (
+                    f"an earlier session did not put this camera back: {', '.join(left[:5])}{more}. Put the settings back "
+                    f"with: epm2mod camera restore {file}. Remove its files from the card. If all is as you want it, "
+                    f"delete {file}"
+                )
+            file.unlink()
+        return ""
 
     def mark(self, event: str) -> None:
         """Note an event with its time."""
@@ -389,14 +460,38 @@ class CameraEnv(Env):
             return False
         return True
 
-    def abandon(self) -> None:
-        """Give up a session whose link is lost: nothing can be put back over it. Its state file stays, and the message
-        at the next session's start names it."""
-        if self.flight is not None:
-            self.flight.stop()
-        with contextlib.suppress(Exception):
-            self.link.close()
-        self.link = None
+    def recover(self) -> list[str]:
+        """The link was lost: open it again, to the same camera only, and put back what the session found; what did not
+        go back. The settings read at the session's start stay the truth: a case may have changed the camera since.
+        """
+        with self.lock:
+            if self.link is not None:
+                with contextlib.suppress(Exception):
+                    self.link.close()
+                self.link = None
+            end = time.monotonic() + RECONNECT
+            while True:
+                try:
+                    link = self.opener("mtp")
+                    break
+                except Exception as error:
+                    if time.monotonic() > end:
+                        return [f"the camera did not come back: {error}"]
+                time.sleep(min(1.0, RECONNECT))
+            try:
+                serial = camprim.camera_serial(link)
+                if serial != self.serial:
+                    link.close()
+                    return [
+                        "another camera came back, and nothing was written on it: plug in the first one"
+                    ]
+                self.link = link
+                self.cam = camrecipes.Cam(link, say=self.said.append)
+                camrecipes.start_shooting(self.cam)
+            except Exception as error:
+                return [f"the camera did not come back: {error}"]
+        self.mark("link back after it was lost")
+        return self.back()
 
     def opener(self, mode: str) -> Any:
         """A new link in USB mode ``mode`` (``camlink.connect``)."""
@@ -473,49 +568,191 @@ class CameraEnv(Env):
             camrecipes.start_shooting(self.cam)
         return result.lines()
 
-    def close(self) -> None:
-        """Write back the session's start table (``restore.txt`` in REPORTS lists what was done), end our session and
-        the link, and give the camera back in the USB mode it was found in. A Ctrl-C during it waits until it ends:
-        run 065 got two, seconds apart."""
-        with camshell.deferred_signals():
-            self._close()
+    def files(self) -> dict[int, tuple[str, int]]:
+        """The files in the camera's list: object -> (name, size). Those of before the case are read once."""
+        known = self.listed if self.listed_on is self.link else {}
+        out = {}
+        for handle in camprim.object_handles(self.link):
+            if handle not in known:
+                info = camprim.object_info(self.link, handle)
+                if info.folder:
+                    continue
+            out[handle] = known.get(handle) or (info.name, info.size)
+        return out
 
-    def _close(self) -> None:
-        """``close``, with the signals as they come."""
-        if self.flight is not None:
-            self.flight.stop()
-        if self.link is None:
-            return
-        if self.mode == "mtp":
-            lines = self.restore(self.start_state)
-            if not any(line.startswith(camrestore.LEFT) for line in lines):
-                self.state_file.unlink(missing_ok=True)
+    def _sync(self) -> None:
+        """Bring the camera's list up to the card. An old list says nothing about which files are new."""
+        for _ in range(5):
+            answer = camrecipes.sync_objects(self.cam)  # type: ignore[arg-type]
+            if answer == camlink.OK:
+                return
+            self.cam.wait(1.0)  # type: ignore[union-attr]
+        raise RuntimeError(f"cannot refresh the camera's list of files: 0x{answer:04X}")
+
+    def begin(self) -> None:
+        """A case begins: a file that is new on the card from now on is the tests', until ``clear`` took it off."""
+        self._sync()
+        self.listed, self.listed_on = self.files(), self.link
+        self.made = {"before": [n for n, _ in self.listed.values()], "root": {}}
+        self.save()
+
+    def write_card_file(self, name: str, data: bytes) -> None:
+        """Write a file into the card's root; ``clear`` removes it, also when the write stops halfway.
+
+        Raises:
+            FileExistsError: the card has one of that name, which is the owner's.
+        """
+        assert self.made is not None, "no case runs"
+        if name in root_files(self.link):
+            raise FileExistsError(name)
+        self.made["root"][name] = data.hex()
+        self.save()
+        camcard.write_file(self.link.wrap, name, data)
+
+    def clear(self) -> tuple[list[str], list[str]]:
+        """Take the files that came since ``begin`` off the card, each photo or movie after a verified copy in the reports
+        folder: (the names taken, those that stay with the reason). A file that may be the owner's stays.
+        """
+        if self.made is None:
+            return [], []
+        taken, left = [], []
+        for name, data in list(self.made["root"].items()):
             try:
-                with self.lock:
-                    camrecipes.to_menu_place(self.cam, *self.menu_place)  # type: ignore[arg-type]
-                lines.append(
-                    f"menu place: back to tab {self.menu_place[0]}, row {self.menu_place[1]}"
+                if why := self._remove_root(name, bytes.fromhex(data)):
+                    left.append(f"{name}: {why}")
+                else:
+                    del self.made["root"][name]
+            except Exception as error:
+                left.append(f"{name}: {error}")
+        try:
+            self._sync()
+            files, before = self.files(), Counter(self.made["before"])
+            # the empty movies of webcam sessions go at the next start of the webcam
+            webcam = {m[0] for m in camempty.noted(macptp.JOURNAL, self.serial)}
+            names = Counter(name for name, _ in files.values())
+            for handle, (name, size) in sorted(files.items()):
+                if names[name] <= before[name] or (not size and name in webcam):
+                    continue
+                if before[name]:
+                    left.append(f"{name}: a file of before the case has this name too")
+                    continue
+                copy = evidence_path(REPORTS / "cases", name)
+                try:
+                    answer = keep_and_delete(self.link, handle, size, copy)
+                    why = "" if answer == camlink.OK else f"answer 0x{answer:04X}"
+                except Exception as error:
+                    why = str(error) or type(error).__name__
+                if why:
+                    left.append(f"{name}: {why}")
+                else:
+                    taken.append(name)
+        except Exception as error:
+            left.append(f"the files that the last case made: {error}")
+        return taken, left
+
+    def end(self) -> None:
+        """The case is over, and nothing of it is on the card."""
+        self.made = None
+        self.save()
+
+    def _remove_root(self, name: str, data: bytes) -> str:
+        """Remove a file that ``write_card_file`` wrote, whole or in part, from the card's root; why not, or ""."""
+        if name not in root_files(self.link):
+            return ""
+        if not data.startswith(card_file(self.link, name)):
+            return "it holds other bytes than the test wrote"
+        camcard.remove(self.link.wrap, name)
+        return "it is still there" if name in root_files(self.link) else ""
+
+    def back(self) -> list[str]:
+        """Put the camera back as the session found it: the settings, the card and the menu's place. What did not go back,
+        one line each; ``restore.txt`` in REPORTS lists what was done."""
+        lines: list[str] = []
+
+        def rest() -> list[str]:
+            """The camera at rest in live view: a case that was stopped may hold a key, or a photo may be under way."""
+            for key in reversed(list(self.link.down)):
+                camprim.shell(self.link, f"ui key {key} 1")
+            quiet = waited = 0.0
+            while self.made is not None and quiet < QUIET and waited < camrun.SHOT_WAIT:
+                self.cam.wait(camrun.POLL)  # type: ignore[union-attr]
+                waited += camrun.POLL
+                quiet = 0.0 if camrun.recording(self.link) else quiet + camrun.POLL
+            if camprim.gui_state(self.link) not in camrecipes.LIVE_VIEW_STATES:
+                camrun.to_live_view(self.link, self.cam.wait, camrun.PACE)  # type: ignore[union-attr]
+            return []
+
+        def card() -> list[str]:
+            """The files of the case that was stopped."""
+            if left := self.clear()[1]:
+                return [f"{camrestore.LEFT}: {x}" for x in left]
+            if self.made is not None:
+                self.end()
+            return []
+
+        def menu() -> list[str]:
+            """The full menu's remembered place."""
+            with self.lock:
+                camrecipes.to_menu_place(self.cam, *self.menu_place)  # type: ignore[arg-type]
+            tab, row = self.menu_place
+            return [f"menu place: back to tab {tab}, row {row}"]
+
+        for what, step in (
+            ("live view", rest),
+            ("the settings", lambda: self.restore(self.start_state)),
+            ("card", card),
+            ("menu place", menu),
+        ):
+            try:
+                lines += step()
+            except Exception as error:
+                lines.append(f"{camrestore.LEFT}: {what} ({error})")
+        REPORTS.mkdir(parents=True, exist_ok=True)
+        (REPORTS / "restore.txt").write_text("".join(f"{x}\n" for x in lines))
+        return [x for x in lines if x.startswith(camrestore.LEFT)]
+
+    def close(self) -> list[str]:
+        """Put the camera back (``back``), end our session and the link, and give the camera back in the USB mode it was
+        found in; what did not go back. A Ctrl-C during it waits until it ends: run 065 got two, seconds apart.
+        """
+        with camshell.deferred_signals():
+            if self.flight is not None:
+                self.flight.stop()
+            left = self.back() if self.alive() else self.recover()
+            if left:
+                left.append(
+                    f"to put the settings back: epm2mod camera restore {self.state_file}"
                 )
-            except camrecipes.WalkError as error:
-                lines.append(
-                    f"menu place: {camrestore.LEFT} ({error}): open MENU and leave it where you want it"
+            else:
+                self.state_file.unlink(missing_ok=True)
+                print(
+                    "camera settings at the end: as at the start", file=sys.__stderr__
                 )
-            REPORTS.mkdir(parents=True, exist_ok=True)
-            (REPORTS / "restore.txt").write_text("".join(f"{x}\n" for x in lines))
-            print(
-                "camera settings at the end: "
-                + ("\n  ".join(["", *lines]) if lines else "as at the start"),
-                file=sys.__stderr__,
-            )
-        if self.found != self.mode:
-            self.switch(self.found)  # the restart ends our session
+            if self.link is not None:
+                self._end()
+            return left
+
+    def _end(self) -> None:
+        """End our session and the link, in the USB mode that the camera was found in."""
+        try:
+            if self.found != self.mode:
+                self.switch(self.found)  # the restart ends our session
+            else:
+                camprim.live(self.link, 0x200)
+        finally:
             if self.link is not None:
                 self.link.close()
-            return
-        try:
-            camprim.live(self.link, 0x200)
-        finally:
-            self.link.close()
+
+
+def differs(saved: Mapping[str, Any], now: Mapping[str, Any]) -> list[str]:
+    """The settings, Mysets and shooting mode that are not as in ``saved``. Not the camera's own copies for other shooting
+    modes, and not what it changes by itself (data/cam/restore.tsv)."""
+    own = camrestore.state_ids(ROOT / "data" / "cam" / "restore.tsv")
+    return [
+        f"{c.what} {c.want} -> {c.now}"
+        for c in camrestore.changes(saved, now, {})
+        if c.info not in own and not c.line.startswith("mcon ")
+    ]
 
 
 #: Firmware errors that stock code logs on a working camera: the two every start logs (DMA copies with a cached
@@ -601,6 +838,8 @@ def card_file(link: Any, file: str) -> bytes:
     first, size = files[file.upper()]
     cluster = next(int(size) for _, size, name in rows if name.endswith("/"))
     # shortcut: one cluster only (no FAT chain read); EPM2LOOK.BIN is 11988 bytes, a cluster 131072 on the camera
+    if not size:
+        return b""
     assert size <= cluster, f"{file}: {size} bytes span clusters, and only one is read"
     found = re.search(r"LBA:\s*(\d+)", camprim.file_rawread_c(link, first, 0))
     assert found, f"{file}: the camera gave no LBA for cluster {first}"

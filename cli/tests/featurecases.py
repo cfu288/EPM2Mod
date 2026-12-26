@@ -41,7 +41,7 @@ from envs import (
     clock_unset,
     evidence_path,
     keep_and_delete,
-    pinned,
+    root_files,
 )
 from fanout import Profile
 from featurelab import DIALS, Lab
@@ -238,14 +238,6 @@ class Bench:
     def close(self) -> None:
         """End the lab."""
         self.writer.__exit__(None, None, None)
-
-
-def open_bench(config: pytest.Config, factory: pytest.TempPathFactory) -> Bench:
-    """The image of the build under test (--build, else the pinned build)."""
-    build = config.getoption("--build")
-    if not build:
-        build = pinned()
-    return Bench(build, factory.mktemp("bench"))
 
 
 def baseline() -> dict[str, Any]:
@@ -580,6 +572,9 @@ MODE = frozenset({3, 4, 16, 24, 26, 43, 108, 540})
 #: 36 minutes, the word still said 50, and then the camera left USB at a webcam start. 118 was 10 to 15 minutes before
 #: that. The dummy battery reads 126 to 128.
 BATTERY_RAW, BATTERY = 118, 25
+#: The file that camera cases write into the card's root: a camera script's place, which no photographer uses, and its
+#: bytes, by which it is known (envs.CameraEnv.clear).
+WRITTEN = ("EPM2CMD.BIN", b"".join(n.to_bytes(4, "big") for n in range(1000)))
 #: The longest wait for a photo's bytes on the card (s): a 60" exposure and its noise reduction (camrun.SHOT_WAIT).
 SAVED = camrun.SHOT_WAIT
 
@@ -613,6 +608,8 @@ class CameraCase:
         self.notes: dict[str, Any] = {}
         self.records: list[dict[str, Any]] = []
         self.wrote: set[int] = set()
+        #: the settings to put back at its end; None while it has written nothing
+        self.state: dict[str, Any] | None = None
         self.changed_mode = False
         #: the state from which nothing else may change, when it is another one than ``state``
         self.after_set_up: dict[str, Any] | None = None
@@ -669,14 +666,15 @@ class CameraCase:
         self.require(
             "live view", state == camrun.STILL_LIVE_VIEW, f"GUI state 0x{state:04X}"
         )
-        self.card = self.env.card()
+        self.card, self.shots = self.env.card(), self.env.shutter_count()
+        self.env.begin()
         if (
             HOME not in self.env.kept
         ):  # the session's first case: every case starts from here, and the session ends with
+            self.state = self.env.state()  # until the start state is whole
             self.start({})  # the camera as its owner left it (envs.CameraEnv.close)
             self.env.kept[HOME] = self.env.state()
         self.state = self.env.kept[HOME]
-        self.shots = self.env.shutter_count()
 
     def start(self, values: Mapping[int, int]) -> None:
         """Put the camera in the case's start state: mode P, ``START`` and ``values``. The AF mode takes effect at a
@@ -771,19 +769,37 @@ class CameraCase:
         return kept[name]
 
     def finish(self) -> None:
-        """Measure what else changed, put the camera back, and measure that too."""
-        camrun.to_live_view(self.env.link, self.lab.wait, camrun.PACE)
-        self.log("")
+        """Measure what else changed, put the camera back, and measure that too, whatever breaks on the way."""
+        now: dict[str, Any] = {}
+        try:
+            camrun.to_live_view(self.env.link, self.lab.wait, camrun.PACE)
+            self.log("")
+            now = self.env.state()
+            self.rest(now)
+        finally:
+            try:
+                left = self.put_back(now or self.env.state())
+                self.measure(NOT_BACK[0], left, [], True)
+            finally:
+                taken, stay = self.env.clear()
+                more = [n for n in taken if n not in self.env.expected]
+                self.measure(NOT_BACK[1], more + stay, [], True)
+                self.lab.until(lambda: self.env.card() == self.card)
+                self.measure(NOT_BACK[2], self.env.card(), self.card, True)
+                if not stay:
+                    self.env.end()
+
+    def rest(self, now: dict[str, Any]) -> None:
+        """Measure what else changed: the settings that the case did not write, the shutter count, and errors."""
         allowed = self.wrote | DERIVED | (MODE if self.changed_mode else set())
-        now = self.env.state()
         was = self.after_set_up or self.state
+        assert was is not None
         other = {
             i: [row[:2], now["settings"][i][:2]]
             for i, row in was["settings"].items()
             if int(i) not in allowed and row[:2] != now["settings"][i][:2]
         }
         self.measure("other settings changed", other, {}, True)
-        self.env.clear_kept_files()
         rise = self.env.shutter_count() - self.shots
         self.measure("shutter count", rise, self.shutter, True)
         errors = [
@@ -796,22 +812,22 @@ class CameraCase:
             [],
             True,
         )
-        self.measure("settings not put back", self.put_back(now), [], True)
-        self.lab.until(lambda: self.env.card() == self.card)
-        self.measure("card", self.env.card(), self.card, True)
 
     def put_back(self, now: dict[str, Any]) -> list[str]:
         """Give the camera its settings from before the case; what is left different. Writing what changed and one reading are
         enough for most cases: a reading takes 3 s, and the full restore reads three times and goes through the modes.
         """
 
+        home = self.state
+        assert home is not None
+
         def todo(state: dict[str, Any]) -> list[camrestore.Change]:
-            found = camrestore.changes(self.state, state, {})
+            found = camrestore.changes(home, state, {})
             return [c for c in found if c.info not in DERIVED]
 
         if not (changed := todo(now)):
             return []
-        if now["dial"] == self.state["dial"]:
+        if now["dial"] == home["dial"]:
             guard = self.env.link.guard
             lines = {c.line for c in changed if c.line.startswith(camrestore.ORDINARY)}
             guard.granted = frozenset(lines)  # each value is one that this camera had
@@ -822,7 +838,7 @@ class CameraCase:
                 guard.granted = frozenset()
             if not todo(self.env.state()):
                 return []
-        said = self.env.restore(self.state)
+        said = self.env.restore(home)
         return [x for x in said if x.startswith(camrestore.LEFT)]
 
 
@@ -831,32 +847,42 @@ def run_camera(
 ) -> tuple[str, str]:
     """Run a camera case; return its outcome (passed, failed or not run) and the reason when it did not pass.
 
-    The camera is put back in every case, also when the case stops halfway. A case whose shared part (``shares``) is there
-    already does not touch the camera.
+    The camera is put back in every case that wrote something, also when the case stops halfway. When that fails, the case
+    failed, whatever it was before. A case whose shared part (``shares``) is there already does not touch the camera.
     """
-    reason, touches = "", shares not in case.env.kept
+    reason, began, stopped, broken = "", False, False, False
     try:
-        if touches:
+        if shares not in case.env.kept:
             case.ready()
-    except Exception as error:
-        why = str(error) if isinstance(error, NotRun) else repr(error)
-        return "not run", why
-    broken = False
-    try:
+        began = True
         check(case)
     except NotRun as why_not:
-        reason, broken = str(why_not), True
+        reason, stopped = str(why_not), True
     except Exception as error:
-        reason = f"{type(error).__name__}: {error}"
+        reason, stopped = f"{type(error).__name__}: {error}", not began
     try:
-        if touches:
+        if case.state is not None:
             case.finish()
     except Exception as error:
         reason = "; ".join(filter(None, (reason, f"at the end: {error!r}")))
-    if broken:
+        broken = True
+    if stopped and not broken and not not_put_back(case.measures):
         return "not run", reason
     ok = testcases.passed({"measures": case.measures, "reason": reason})
     return "passed" if ok else "failed", reason
+
+
+#: The measures of a camera that is not as it was before the case. No other case may run on it.
+NOT_BACK = ("settings not put back", "files left on the card", "card")
+
+
+def not_put_back(measures: list[dict[str, Any]]) -> list[str]:
+    """What a case left changed on the camera, one line each."""
+    return [
+        f"{m['field']}: {m['measured']}, was {m['expected']}"
+        for m in measures
+        if m["field"] in NOT_BACK and m["measured"] != m["expected"]
+    ]
 
 
 #: The start settings of a case for both environments on the camera: ``CameraCase.start`` makes them.
@@ -897,8 +923,8 @@ class Body:
         """Use an open envs.CameraEnv; ``kept`` holds what the cases of the session share (``CameraCase.once``)."""
         self.env, self.link, self.cam, self.words = env, env.link, env.cam, env.words
         self.kept = {} if kept is None else kept
-        #: the files that stay on the card until the case ends: (object, name, size)
-        self.on_card: list[tuple[int, str, int]] = []
+        #: the names of the files that the case leaves on the card on purpose, until its end
+        self.expected: set[str] = set()
 
     @contextlib.contextmanager
     def released(self) -> Iterator[None]:
@@ -917,6 +943,37 @@ class Body:
         """Put them back; one line for each that differed."""
         lines: list[str] = self.env.restore(state)
         return lines
+
+    def begin(self) -> None:
+        """A new file on the card is the case's from now on, until ``end``."""
+        self.env.begin()
+
+    def write_card_file(self, name: str, data: bytes) -> None:
+        """Write a file into the card's root, which ``clear`` removes."""
+        self.env.write_card_file(name, data)
+
+    def clear(self) -> tuple[list[str], list[str]]:
+        """Take the case's files off the card: (the names taken, those that stay)."""
+        found: tuple[list[str], list[str]] = self.env.clear()
+        return found
+
+    def end(self) -> None:
+        """Nothing of the case is on the card."""
+        self.env.end()
+
+    def root(self) -> list[str]:
+        """The names of the files in the card's root."""
+        return root_files(self.link)
+
+    def found(self) -> dict[str, Any]:
+        """The state in which the session found the camera."""
+        state: dict[str, Any] = self.env.start_state
+        return state
+
+    def back(self) -> list[str]:
+        """Put the camera back as the session found it; what did not go back."""
+        left: list[str] = self.env.back()
+        return left
 
     def card(self) -> dict[str, int]:
         """The files in the camera's list and the free bytes."""
@@ -966,7 +1023,7 @@ class Body:
             if info.folder:
                 continue
             if keep:
-                self.on_card.append((handle, info.name, info.size))
+                self.expected.add(info.name)
                 out.append({"name": info.name})
                 continue
             copy = self._take(handle, info.name, info.size)
@@ -978,11 +1035,6 @@ class Body:
         copy = evidence_path(REPORTS / "cases", name)
         keep_and_delete(self.link, handle, size, copy)
         return copy
-
-    def clear_kept_files(self) -> None:
-        """Move the files off the card that stayed there for the case."""
-        while self.on_card:
-            self._take(*self.on_card.pop())
 
     def halves(self) -> list[bool]:
         """For the left and the right half of the camera's video page: whether it shows a picture and no flat color."""

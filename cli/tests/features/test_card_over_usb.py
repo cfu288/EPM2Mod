@@ -2,19 +2,17 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 from typing import Any
 
 from envs import ROOT, card_file, root_files
-from featurecases import Bench, CameraCase, boot_lab, case
+from featurecases import WRITTEN, Bench, CameraCase, boot_lab, case
 
 from epm2mod import camcard, camrecipes
 from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
 
-#: The file that the camera cases write: a camera script's place, which no photographer uses, and its bytes.
-FILE, DATA = "EPM2CMD.BIN", os.urandom(4000)
+FILE, DATA = WRITTEN
 #: The lab writes this one file: after a second one its card fails, not the firmware
 #: (experiments/2026-12-19-usb-card-write/NOTES.md section 4).
 LAB_FILE = "EPM2LOOK.BIN"
@@ -104,7 +102,7 @@ def write_and_remove(c: CameraCase) -> dict[str, Any]:
     c.require("a firmware that writes card files", can, can)
     names = root_files(link)
     c.require(f"no {FILE} on the card", FILE not in names, names)
-    camcard.write_file(link.wrap, FILE, DATA)
+    c.env.write_card_file(FILE, DATA)
     c.lab.until(lambda: FILE in root_files(link))
     camrecipes.wait_card_idle(c.env.cam)
     c.lab.until(lambda: card_file(link, FILE) == DATA)
@@ -118,7 +116,7 @@ def write_and_remove(c: CameraCase) -> dict[str, Any]:
     "card over USB",
     on=CAMERA,
     when=RELEASE,
-    seconds=35,
+    seconds=30,
     shares="card file",
     mac=True,
     covers=["card_over_usb/write"],

@@ -3084,7 +3084,7 @@ def _release_status(args: argparse.Namespace, ctx: Context) -> int:
         )
     else:
         print("\n".join(testcases.table(checkout.root, build.name)))
-    good = all(r.state == testcases.GOOD for r in found)
+    good = not any(r.missing for r in found)
     return 0 if good and not uncovered else DIFFERS
 
 

@@ -9,7 +9,7 @@ import socket
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -159,52 +159,6 @@ def list_ram_check(before: bytes, after: bytes) -> tuple[str, bool, str]:
         "FL6",
         not outside and magic == cammovie.FRAME_LIST_MAGIC,
         f"words changed outside the list: {len(outside)} {outside[:4]}; magic 0x{magic:08X}",
-    )
-
-
-def card_files(link: Any) -> dict[str, tuple[int, int]]:
-    """The card's files over MTP, folders left out: name -> (handle, size)."""
-    sync(link)
-    out = {}
-    for handle in camprim.object_handles(link):
-        info = camprim.object_info(link, handle)
-        if not info.folder:
-            out[info.name] = (handle, info.size)
-    return out
-
-
-def clear_new_files(link: Any, before: set[str], folder: Path) -> list[str]:
-    """Keep a verified copy of each new file before deleting it. Return any names left."""
-    left = []
-    for name, (handle, size) in sorted(card_files(link).items()):
-        if name in before:
-            continue
-        copy = envs.evidence_path(folder, name)
-        answer = envs.keep_and_delete(link, handle, size, copy)
-        if answer != camlink.OK:
-            left.append(name)
-    return left
-
-
-def card_changes(
-    before: dict[str, tuple[int, int]], after: dict[str, tuple[int, int]]
-) -> list[str]:
-    """What a test left different on the card: each file added, gone or of another size. An empty movie of an earlier
-    session may go: the webcam removes those at its start."""
-    was = {name: size for name, (_, size) in before.items()}
-    now = {name: size for name, (_, size) in after.items()}
-    return sorted(
-        [f"{n}: added, {now[n]} B" for n in now.keys() - was.keys()]
-        + [
-            f"{n}: gone"
-            for n in was.keys() - now.keys()
-            if was[n] or not n.upper().endswith(".MOV")
-        ]
-        + [
-            f"{n}: {was[n]} B, now {now[n]} B"
-            for n in was.keys() & now.keys()
-            if was[n] != now[n]
-        ]
     )
 
 
@@ -479,14 +433,13 @@ class ScreenSession:
     watch: ScreenWatch
     stream: camwebcam.Report | None = None
     photos: camtether.Report | None = None
-    left: list[str] = field(default_factory=list)
 
 
 def photo_in_a_webcam_session(c: Any) -> ScreenSession:
     """A webcam session with a press and a photo from the Mac, and the time after it, with the screen watched."""
     c.start({camscreen.BACKLIT_LCD: SCREEN_BACKLIT})
     watch = ScreenWatch(event_words(c.env.env.build))
-    folder, before = envs.REPORTS / "cases" / "webcam-photo", card_files(c.env.link)
+    folder = envs.REPORTS / "cases" / "webcam-photo"
     lines: list[str] = []
     done = ScreenSession(watch)
     try:
@@ -499,7 +452,8 @@ def photo_in_a_webcam_session(c: Any) -> ScreenSession:
     finally:
         watch.stop()
     c.notes["the last lines"] = lines[-3:]
-    done.left = clear_new_files(c.env.link, set(before), folder / "card")
+    if done.photos:
+        c.env.expected |= {f["name"] for f in done.photos.files}
     return done
 
 
@@ -507,7 +461,7 @@ def two_tethered_photos(c: Any) -> ScreenSession:
     """Tethered shooting that starts with a dark screen, a press, and two photos with the shutter button."""
     c.start({camscreen.BACKLIT_LCD: SCREEN_BACKLIT})
     watch = ScreenWatch(event_words(c.env.env.build))
-    folder, before = envs.REPORTS / "cases" / "tethering", card_files(c.env.link)
+    folder = envs.REPORTS / "cases" / "tethering"
     lines: list[str] = []
     done = ScreenSession(watch)
 
@@ -534,5 +488,6 @@ def two_tethered_photos(c: Any) -> ScreenSession:
     finally:
         watch.stop()
     c.notes["the last lines"] = lines[-3:]
-    done.left = clear_new_files(c.env.link, set(before), folder / "card")
+    if done.photos:
+        c.env.expected |= {f["name"] for f in done.photos.files}
     return done

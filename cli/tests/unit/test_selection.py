@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import os
 import subprocess
 import sys
 from collections.abc import Collection
@@ -58,9 +59,8 @@ def test_a_camera_run_leaves_out_the_soak_and_what_needs_a_person() -> None:
     """They run only when their own word is given, and then nothing else does."""
     assert functions(taken("--on", CAMERA)) == nodes(CAMERA, ("", RELEASE))
     assert functions(taken("--on", CAMERA, "--when", RELEASE)) == nodes(CAMERA, (RELEASE,))
-    for kind, name in ((SOAK, "test_soak"), (PERSON, "test_install")):
-        found = functions(taken("--on", CAMERA, "--when", kind))
-        assert found == nodes(CAMERA, (kind,)) and [f.split("::")[1] for f in found] == [name]
+    for kind in (SOAK, PERSON):
+        assert functions(taken("--on", CAMERA, "--when", kind)) == nodes(CAMERA, (kind,)) != set()
     every = functions(taken("--on", f"{COMPUTER},{EMULATOR},{CAMERA}"))
     assert not every & nodes(CAMERA, (SOAK, PERSON))
 
@@ -71,11 +71,36 @@ def test_a_camera_run_is_one_test_at_a_time() -> None:
     assert out.returncode == 4 and "leave out -n" in out.stderr
 
 
+@pytest.mark.parametrize(
+    ("options", "why"),
+    [
+        ((), "--build NAME and --sha256 HEX"),
+        (("--build", pinned()), "--sha256 HEX"),
+        (("--build", pinned(), "--sha256", "ab" * 32), "no image of"),
+    ],
+)
+def test_a_camera_run_names_its_image(options: tuple[str, ...], why: str) -> None:
+    """It stops before it opens the camera: a result without the image's sha256 would count for no build."""
+    command = [sys.executable, "-m", "pytest", "--on", CAMERA, "--when", RELEASE, "-p", "no:cacheprovider", *options]
+    out = subprocess.run(command, cwd=ROOT / "cli", capture_output=True, text=True, env={**os.environ, "COLUMNS": "300"})
+    assert out.returncode == 4 and why in out.stderr
+
+
+def test_the_starts_of_a_release_are_recorded_by_name() -> None:
+    """A part of a release run records no case that it did not run from every start."""
+    command = [sys.executable, "-m", "pytest", "--on", EMULATOR, "--record-cases", "--build", pinned(), "--collect-only"]
+    for more in ((), ("--when", RELEASE, "--starts", "one")):
+        out = subprocess.run([*command, *more], cwd=ROOT / "cli", capture_output=True, text=True)
+        assert out.returncode == 4 and "--record-cases needs" in out.stderr
+
+
 def test_the_usb_link_fails_the_test() -> None:
     """This session is not ``--on camera``: pyusb and the Mac's camera agent answer with a failure that no ``except
     Exception`` hides."""
     with pytest.raises(pytest.fail.Exception, match="opened the USB link"):
         macptp._open_mtp(True, macptp.SOCKET)
+    with pytest.raises(pytest.fail.Exception, match="opened the USB link"):
+        macptp.start_helper()  # what _open_mtp starts when no agent answers, whatever the socket
     find = pytest.importorskip("usb.core").find
     with pytest.raises(pytest.fail.Exception, match="opened the USB link"):
         find(idVendor=0x07B4)

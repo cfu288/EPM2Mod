@@ -68,14 +68,6 @@ class Camera:
 
 
 
-def test_what_counts_as_a_change_to_the_card() -> None:
-    before = {"A.JPG": (1, 5), "B.JPG": (2, 6), "EMPTY.MOV": (3, 0), "M.MOV": (4, 9)}
-    assert webcamlab.card_changes(before, {"A.JPG": (9, 5), "B.JPG": (2, 6), "M.MOV": (4, 9)}) == []
-    assert webcamlab.card_changes(before, {"A.JPG": (1, 4), "N.ORF": (5, 1)}) == [
-        "A.JPG: 5 B, now 4 B", "B.JPG: gone", "M.MOV: gone", "N.ORF: added, 1 B",
-    ]
-
-
 def test_only_records_overwritten_during_the_test_are_lost(monkeypatch: pytest.MonkeyPatch) -> None:
     """Runs 069 and 070 counted 909 and 42 lost: records of the work before the test, which the rings had overwritten."""
     monkeypatch.setattr(camrun, "decode", lambda blocks, words: [])

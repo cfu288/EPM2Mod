@@ -3,17 +3,23 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from epm2mod import codedeps, testcases
+import support
+
+from epm2mod import codedeps, stock, testcases
+from epm2mod.paths import RepoPaths
 from epm2mod.testcases import Case
 
 CASE = Case("mysets", "fn", "Fn loads my Myset.", ("camera",), "release", 30, "", ("film simulations",), (), Path("x.py"))
 SPECS = {"myset": "1", "snap": "1", "menu": "1"}
+ROOT = Path(__file__).resolve().parents[3]
+HAVE_STOCK = stock.stock_path(RepoPaths(ROOT), stock.EPM2_V16).is_file()
 OWNERS = {"myset": "mysets", "snap": "snap focus", "log": "Debug Log"}
 CODE = {"a.py:f": "1"}
 
@@ -34,14 +40,16 @@ def attempt(ok: bool = True, **changes: Any) -> dict[str, Any]:
     }
 
 
-def judged(tmp_path: Path, *attempts: dict[str, Any], fixes: Any = None, specs: Any = SPECS, code: Any = CODE) -> tuple[str, str]:
+def judged(
+    tmp_path: Path, *attempts: dict[str, Any], fixes: Any = None, specs: Any = SPECS, code: Any = CODE, known: Any = lambda a: True
+) -> tuple[str, str]:
     """The case's state after these runs. ``fixes`` explains the first one."""
     for a in attempts:
         file = testcases.add(tmp_path, a)
     doc = json.loads(file.read_text())
     if fixes:
         doc["fixes"] = {doc["attempts"][0]["sha256"]: fixes}
-    return testcases.state(CASE, doc, specs, code, OWNERS)
+    return testcases.state(CASE, doc, specs, code, OWNERS, known)
 
 
 def test_a_pass_counts(tmp_path: Path) -> None:
@@ -49,7 +57,7 @@ def test_a_pass_counts(tmp_path: Path) -> None:
 
 
 def test_a_case_that_never_ran_is_due(tmp_path: Path) -> None:
-    assert testcases.state(CASE, testcases.load(tmp_path, CASE.id), SPECS, CODE, OWNERS)[0] == "due"
+    assert testcases.state(CASE, testcases.load(tmp_path, CASE.id), SPECS, CODE, OWNERS, lambda a: True)[0] == "due"
 
 
 @pytest.mark.parametrize(
@@ -95,7 +103,7 @@ def test_a_precondition_that_the_case_now_checks(tmp_path: Path) -> None:
 def test_an_edited_attempt_does_not_count(tmp_path: Path) -> None:
     doc = json.loads(testcases.add(tmp_path, attempt(ok=False)).read_text())
     doc["attempts"][0]["measures"][0]["measured"] = 53
-    state, why = testcases.state(CASE, doc, SPECS, CODE, OWNERS)
+    state, why = testcases.state(CASE, doc, SPECS, CODE, OWNERS, lambda a: True)
     assert state == "failed" and "seal" in why
 
 
@@ -104,6 +112,11 @@ def test_a_seal_holds_for_settings_by_number(tmp_path: Path) -> None:
     settings = [{"field": "my settings", "measured": {45: 3, 405: 1}, "expected": {45: 3, 405: 1}}]
     attempt_ = attempt(measures=settings)
     assert testcases.record_problems(json.loads(testcases.add(tmp_path, attempt_).read_text())) == []
+
+
+def test_an_image_that_is_none_of_the_build_does_not_count(tmp_path: Path) -> None:
+    state, why = judged(tmp_path, attempt(image="ab" * 32), known=lambda a: False)
+    assert state == "due" and "abababababab" in why
 
 
 def test_an_attempt_that_measured_nothing_is_no_pass(tmp_path: Path) -> None:
@@ -154,7 +167,6 @@ def test_what_changes_a_hash(tmp_path: Path) -> None:
     assert reached(tmp_path, "test_a", allow="{}=>[]") != before
 
 
-ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_every_spec_of_the_newest_build_has_a_place() -> None:
@@ -211,6 +223,16 @@ def test_the_emulator_cases_of_a_release_take_10_minutes_at_most() -> None:
         assert not ran or ran["minutes"] <= testcases.EMULATOR_LIMIT, file.name
 
 
+#: What puts the camera back.
+BACK = (
+    "tests/featurecases.py:CameraCase.put_back",
+    "tests/envs.py:CameraEnv.close",
+    "tests/envs.py:CameraEnv.back",
+    "tests/envs.py:CameraEnv.restore",
+    "src/epm2mod/camrestore.py:restore",
+)
+
+
 def test_what_a_camera_case_depends_on() -> None:
     """Its own steps, the code that takes and reads its photo, and no other feature's case."""
     case = next(c for c in testcases.cases(ROOT) if c.id == "mysets.photo_in_a_myset")
@@ -227,8 +249,11 @@ def test_what_a_camera_case_depends_on() -> None:
     ):
         assert name in found, name
     assert not [k for k in found if "camwebcam" in k or "test_webcam" in k or "/testcases.py:rows" in k]
-    # what puts the camera back after it
-    assert not found.keys() & {f"cli/{x}" for x in ("tests/featurecases.py:CameraCase.put_back", "tests/envs.py:CameraEnv.close", "src/epm2mod/camrestore.py:restore")}
+    # what puts the camera back after it is what the case of the put-back depends on, and a release needs that one
+    back = {f"cli/{x}" for x in BACK}
+    assert not found.keys() & back
+    of_back = [c for c in CAMERA if c.feature == testcases.PUT_BACK]
+    assert of_back and all(back <= testcases.reached(code, c).keys() for c in of_back)
     files = testcases.depends(code, case)
     assert set(files) == {k.split(":")[0] for k in found} and not [f for f in files if f.startswith("build/")]
 
@@ -275,8 +300,9 @@ def test_a_pass_in_the_emulator_is_none_on_the_camera(monkeypatch: pytest.Monkey
     """A case that can run at both places has a result for each."""
     both = [c for c in testcases.cases(ROOT) if {testcases.EMULATOR, testcases.CAMERA} <= set(c.on)]
     monkeypatch.setattr(testcases, "emulator_code", lambda *_: "same")
-    passed = {c.id: {"code": "same", "starts": 1} for c in both}
-    record = {"emulator_cases": {"specs": testcases.specs(ROOT, "webcam-17"), "cases": passed}}
+    passed = {c.id: {"code": "same", "starts": ["stock"]} for c in both}
+    base = json.loads((ROOT / testcases.BASELINE).read_text())["build"]
+    record = {"emulator_cases": {"against": base, "specs": testcases.specs(ROOT, "webcam-17"), "cases": passed}}
     monkeypatch.setattr(testcases, "load", lambda *_: {"attempts": [], "fixes": {}})
     monkeypatch.setattr(json, "loads", lambda text, real=json.loads: record if '"emulator_cases"' in text else real(text))
     assert both and {r.state for r in testcases.emulator_rows(ROOT, "webcam-17", both)} == {testcases.GOOD}
@@ -310,3 +336,102 @@ def test_which_features_run_from_every_start() -> None:
     """The features whose specs changed since the last release; USB's own changes concern no other."""
     changed = testcases.changed_features(ROOT, "webcam-17", "myset-panel-14")
     assert {"film simulations", "Run Custom Script", "webcam"} <= changed and "mysets" not in changed
+
+
+def recorded(root: Path, runs: dict[str, dict[str, bool | None]]) -> dict[str, Any]:
+    """What docs/release-tests/BUILD.json of a small checkout holds after a session with these runs."""
+    file = testcases.record_emulator(root, "webcam-17", runs, 1.0, ["a", "b"])
+    found: dict[str, Any] = json.loads(file.read_text())
+    return found
+
+
+@pytest.fixture
+def checkout(tmp_path: Path) -> Path:
+    """The files of this checkout, with its own docs/release-tests."""
+    for name in ("cli", "data", "emulator", "gen", "epm2mod.json"):
+        (tmp_path / name).symlink_to(ROOT / name)
+    (tmp_path / "docs" / "release-tests").mkdir(parents=True)
+    (tmp_path / testcases.BASELINE).write_text('{"build": "myset-panel-14"}')
+    return tmp_path
+
+
+def test_the_record_of_the_emulator_cases(checkout: Path) -> None:
+    """A case counts from every start that a release needs, by name; a later failure takes it out, and a part of a run does
+    not."""
+
+    def state() -> str:
+        (row,) = testcases.emulator_rows(checkout, "webcam-17", [case])
+        return row.state
+
+    case = next(c for c in testcases.cases(checkout) if c.id == "mysets.fn")
+    every: dict[str, bool | None] = {"stock": True, "second-camera": True}
+    assert "mysets.fn" not in recorded(checkout, {case.id: {"stock": True, "second-camera": None}})["emulator_cases"]["cases"]
+    assert state() == "due"
+    doc = recorded(checkout, {case.id: every})
+    assert doc["emulator_cases"]["cases"][case.id]["starts"] == ["second-camera", "stock"]
+    assert doc["images"]["sha256"] == ["a", "b"] and testcases.images(checkout, "webcam-17") == ("a", "b")
+    assert state() == "passed"
+    recorded(checkout, {case.id: {"stock": True, "second-camera": None}})
+    assert state() == "passed"
+    recorded(checkout, {case.id: {"stock": False, "second-camera": None}})
+    assert state() == "due"
+    recorded(checkout, {case.id: every})
+    (checkout / testcases.BASELINE).write_text('{"build": "webcam-16"}')  # another last release: other starts
+    assert state() == "due"
+
+
+def result(name: str, on: str, outcome: str = "passed", starts: tuple[str, ...] = ("stock",)) -> dict[str, Any]:
+    """One check's result, as the report has it."""
+    return {
+        "feature": "level gauge", "id": name, "on": on, "outcome": outcome, "starts": list(starts), "reason": "", "scenario": "x",
+        "something else": "", "seconds": 1.0, "measured": [],
+    }  # fmt: skip
+
+
+def test_each_environment_has_its_own_result() -> None:
+    """A run in both: the emulator's record holds the emulator's starts alone, and the report has a line for each."""
+    import conftest
+
+    here = [result("info[stock]", testcases.EMULATOR, starts=("stock", "test-camera"))]
+    assert conftest.passed_starts(here) == {"stock": True, "test-camera": None}
+    lines = conftest.report_lines([*here, result("info[camera]", testcases.CAMERA, "failed")])
+    assert ["PASS" in x for x in lines if ": x (" in x] == [True, False] and "on the camera" in lines[-2]
+
+
+def test_a_case_on_the_computer_is_no_recorded_pass() -> None:
+    """Nothing here looked at it, so the table does not count it as passed; it does not hold a release either."""
+    found = [r for r in testcases.rows(ROOT, "webcam-17") if r.on == testcases.COMPUTER]
+    assert found and {(r.state, r.missing) for r in found} == {(testcases.IN_CI, False)}
+
+
+@pytest.mark.skipif(not (HAVE_STOCK or os.environ.get("CI")), reason=support.STOCK_NEEDED)
+def test_the_images_kept_for_a_build_are_its_images() -> None:
+    """The camera's results count only for these (docs/release-tests/BUILD.json, ``images``)."""
+    import conftest
+
+    for file in (ROOT / "docs" / "release-tests").glob("*.json"):
+        kept = json.loads(file.read_text()).get("images")
+        if kept and kept["specs"] == testcases.specs(ROOT, file.stem):
+            assert kept["sha256"] == conftest.both_images(file.stem), file.name
+
+
+def test_the_recorded_starts_are_those_of_a_release() -> None:
+    """Each recorded case has the starts that --when release takes, by name."""
+    import subprocess
+    import sys
+
+    for file in (ROOT / "docs" / "release-tests").glob("*.json"):
+        ran = json.loads(file.read_text()).get("emulator_cases", {})
+        if ran.get("against") != json.loads((ROOT / testcases.BASELINE).read_text())["build"]:
+            continue
+        command = [sys.executable, "-m", "pytest", "--collect-only", "-q", "--on", "emulator", "--when", "release", "--build", file.stem]
+        out = subprocess.run([*command, "-p", "no:cacheprovider"], cwd=ROOT / "cli", capture_output=True, text=True)
+        taken: dict[str, set[str]] = {}
+        for line in out.stdout.splitlines():
+            if "::test_" in line:
+                name, _, start = line.partition("[")
+                taken.setdefault(name, set()).add(start.rstrip("]"))
+        for c in testcases.cases(ROOT):
+            if c.id in ran["cases"]:
+                node = f"{c.file.relative_to(ROOT / 'cli').as_posix()}::test_{c.name}"
+                assert set(ran["cases"][c.id]["starts"]) == taken[node], f"{file.name}: {c.id}"

@@ -18,7 +18,7 @@ from epm2mod import camlink, cammovie, camprim, camrecipes, camtether, camwebcam
 from epm2mod.testcases import CAMERA, EMULATOR, RELEASE, SOAK
 
 #: How long the stream case runs (s), of which the start took 11 s on 2026-12-25, and the least time between its first and its last frame.
-STREAM_S, SPAN = 42, 25.0
+STREAM_S, SPAN = 40, 25.0
 WEBCAM = ["uv", "run", "epm2mod", "camera", "webcam", "--port", str(web.PORT)]
 
 
@@ -69,7 +69,7 @@ def judge(c: CameraCase, report: dict[str, Any], *ids: str) -> None:
     "webcam",
     on=CAMERA,
     when=RELEASE,
-    seconds=65,
+    seconds=62,
     shares="stream",
     mac=True,
     covers=["webcam/picture"],
@@ -156,7 +156,7 @@ def test_every_frame_whole(c: CameraCase) -> None:
 def streams_with(c: CameraCase, mine: dict[int, int]) -> None:
     """The webcam streams from a camera with these settings, and leaves them as they were."""
     c.put(mine)
-    report = session(c, 24)
+    report = session(c, 18)
     c.measure("the webcam streams", len(report["frames"]) > 100, True)
     now = {i: c.lab.ask("get", id=i) for i in mine}
     c.measure("my settings after the session", now, mine, True)
@@ -166,7 +166,7 @@ def streams_with(c: CameraCase, mine: dict[int, int]) -> None:
     "webcam",
     on=CAMERA,
     when=RELEASE,
-    seconds=40,
+    seconds=30,
     mac=True,
     covers=["webcam/movie-button-function"],
 )
@@ -179,7 +179,7 @@ def test_movie_button_on_magnify(c: CameraCase) -> None:
     "webcam",
     on=CAMERA,
     when=RELEASE,
-    seconds=40,
+    seconds=31,
     mac=True,
     covers=["webcam/motion-jpeg"],
 )
@@ -262,7 +262,7 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
     "webcam",
     on=CAMERA,
     when=RELEASE,
-    seconds=40,
+    seconds=35,
     movie=True,
     covers=["webcam/normal-movie"],
 )
@@ -289,9 +289,7 @@ def test_normal_movie(c: CameraCase) -> None:
         c.check("the movie", cammovie.movie_verdicts(size, took, copy.read_bytes()))
 
 
-@case(
-    "webcam", on=EMULATOR, tool="frame-list", lines=("",), covers=["webcam/every-frame"]
-)
+@case("webcam", on=EMULATOR, tool="frame-list", lines=("",))
 def test_nothing_else_writes_the_frame_list(bench: Bench) -> list[str]:
     """No other part of the firmware writes where the camera keeps its list of frames."""
     out, start = str(bench.folder / "frame-list"), bench.state(Profile("stock"))

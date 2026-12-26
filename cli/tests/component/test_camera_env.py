@@ -15,7 +15,7 @@ from fakecam import FakeCamera
 
 import envs
 from conftest import stop_on_signals
-from epm2mod import cammovie, camprim, camrestore
+from epm2mod import camlink, cammovie, camprim, camrestore
 
 pytestmark = pytest.mark.filterwarnings("ignore")
 
@@ -60,7 +60,7 @@ def test_the_shooting_mode_goes_back_by_a_restart(tmp_path: Path, monkeypatch: p
     """The camera reads the mode dial at its start only: the restore restarts it and the session goes on."""
     camera = camera_with(s43=(5, 5), s82=(4, 4))
     camera.dial, camera.usb = 3, "mtp"
-    monkeypatch.setattr(envs.CameraEnv, "opener", lambda self, mode: camera.open(mode))
+    monkeypatch.setattr(camlink, "connect", lambda allow, mode: camera.open(mode))
     monkeypatch.setenv("EPM2_RESTORE", "all")
     env = _env(camera, tmp_path, monkeypatch)
     before, link = env.state(), env.link
@@ -126,7 +126,7 @@ def test_a_latched_battery_level_is_cleared_by_a_restart(tmp_path: Path, monkeyp
     camera = camera_with(s82=(4, 4))
     camera.flash[82], camera.usb = 4, "mtp"
     camera.battery_level, camera.vbat8 = 1, 0xD6
-    monkeypatch.setattr(envs.CameraEnv, "opener", lambda self, mode: camera.open(mode))
+    monkeypatch.setattr(camlink, "connect", lambda allow, mode: camera.open(mode))
     env = _env(camera, tmp_path, monkeypatch)
     assert camera.battery_level == 0x64
     events = [mark["event"] for mark in env.marks]
@@ -143,7 +143,7 @@ def test_a_setting_set_around_a_released_link_goes_back_over_the_new_link(
 
     camera = FakeCamera()
     camera.usb = "mtp"
-    monkeypatch.setattr(envs.CameraEnv, "opener", lambda self, mode: camera.open(mode))
+    monkeypatch.setattr(camlink, "connect", lambda allow, mode: camera.open(mode))
     env = _env(camera, tmp_path, monkeypatch)
     with camrecipes.settings_for(env.cam, {camrecipes.DEBUG_LOG: 1}) as restored:  # type: ignore[arg-type]
         assert camera.settings[camrecipes.DEBUG_LOG] == [1, 1]
