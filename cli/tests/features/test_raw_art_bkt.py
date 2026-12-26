@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from fanout import Profile
 from feature_checks import with_card
@@ -86,9 +88,12 @@ def test_no_film_on(lab: Lab, p: Profile) -> None:
 
 
 def developed(c: CameraCase, row: int, films: list[str]) -> None:
-    """Take a RAW, develop it with a row of RAW Data Edit, and measure the film of each JPEG."""
+    """Take a RAW, develop it with a row of RAW Data Edit, and measure the film of each JPEG and that it is of this RAW."""
     raw = c.take(1, keep=True)
     c.require("a RAW", bool(raw) and raw[0]["name"].endswith(".ORF"), raw)
+    # a JPEG that the camera develops keeps the time of its RAW (camera, 2026-12-15 to 2026-12-25)
+    time = raw[0]["taken"]
+    c.require("the time in the RAW", bool(time), raw)
     c.wrote |= {CURSOR, 159, 681}
 
     def press() -> None:
@@ -99,7 +104,8 @@ def developed(c: CameraCase, row: int, films: list[str]) -> None:
         c.lab.key("OK", 1500)
         c.lab.key("OK", 1500)
 
-    c.photo("the film of each JPEG", [{"film": n} for n in films], press, ("JPG",))
+    want: list[Mapping[str, Any]] = [{"film": n, "taken": time} for n in films]
+    c.photo("the film of each JPEG, and the time of my RAW", want, press, ("JPG",))
 
 
 @case(

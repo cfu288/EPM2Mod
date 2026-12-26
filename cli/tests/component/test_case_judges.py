@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import pytest
 from features import test_spot_metering as spot
@@ -88,3 +90,27 @@ def test_the_picture_that_the_display_names(monkeypatch: pytest.MonkeyPatch, pag
     body = object.__new__(featurecases.Body)
     body.link = None
     assert body.halves() == [True, False]
+
+
+@pytest.mark.parametrize(
+    ("info", "column", "restores"),
+    [
+        (10, 2, False),  # the camera's copy for another shooting mode, which no restore sends
+        (4, 3, True),  # the shutter time that the user finds in S
+        (10, 1, True),  # the stored value did not hold
+    ],
+)
+def test_the_full_restore_runs_only_for_what_it_can_write(info: int, column: int, restores: bool) -> None:
+    """Its readings took 7 s at the end of nearly every case (camera run 084)."""
+    home: dict[str, Any] = {"settings": {"4": [9] * 4, "10": [5] * 4, "111": [2] * 4}, "dial": 1, "mysets": None}
+    changed, after = copy.deepcopy(home), copy.deepcopy(home)
+    changed["settings"]["111"][:2] = [3, 3]
+    after["settings"][str(info)][column] = 1
+    changed["settings"][str(info)][column] = 1
+    env = mock.MagicMock()
+    env.link.guard.check.return_value = None
+    env.state.return_value, env.restore.return_value = after, []
+    case = featurecases.CameraCase.__new__(featurecases.CameraCase)
+    case.env, case.state = env, home
+    assert case.put_back(changed) == []
+    assert env.restore.called == restores

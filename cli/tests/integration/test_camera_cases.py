@@ -106,6 +106,7 @@ class Rehearsal(Body):
         self.folder = card
         self.link, self.words, self.taken = link, words, 0
         self.shots = 0
+        self.raw = ""  #: the time in the RAW that the case keeps on the card, which the camera then develops
         self.kept: dict[str, Any] = {}
         self.expected: set[str] = set()
         self.cam = camrecipes.Cam(
@@ -147,7 +148,11 @@ class Rehearsal(Body):
         self.taken += 1
         kinds = kinds or FILES_OF[camrecipes.picture_quality(self.cam)]
         if keep or "JPG" not in kinds:  # a RAW has no EXIF that the cases read
-            return [{"name": f"P{self.taken}{n}.ORF"} for n in range(count)]
+            time = f"2026:12:25 11:00:{self.taken:02d}"
+            self.raw = time if keep else ""
+            return [
+                {"name": f"P{self.taken}{n}.ORF", "taken": time} for n in range(count)
+            ]
         return [
             {"name": f"P{self.taken}{n}.JPG", **p}
             for n, p in enumerate(self.photos(case, count))
@@ -214,7 +219,7 @@ class Rehearsal(Body):
                 "iso": round(200 * seconds / at_limit),
                 "seconds": at_limit,
                 "white balance": [532, 492],
-                "taken": f"2026:12:25 12:00:{self.taken + n:02d}",
+                "taken": self.raw or f"2026:12:25 12:00:{self.taken + n:02d}",
             }
             for n in range(count)
         ]

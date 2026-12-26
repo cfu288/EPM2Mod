@@ -873,7 +873,11 @@ class CameraCase:
                     camprim.shell(self.env.link, line)
             finally:
                 guard.granted = frozenset()
-            if not todo(self.env.state()):
+            # the camera's own copies for other shooting modes (mcon) stay as they are, as in envs.differs. Not the aperture
+            # and the shutter time: the user finds those in the other modes, and the full restore writes them there
+            rest = todo(self.env.state())
+            own = camrestore.OWN_MODES
+            if all(c.line.startswith("mcon ") and c.info not in own for c in rest):
                 return []
         said = self.env.restore(home)
         return [x for x in said if x.startswith(camrestore.LEFT)]
@@ -1081,7 +1085,15 @@ class Body:
         files = {h: (i.name, i.size) for h, i in infos.items() if not i.folder}
         if keep:
             self.env.own(files)
-            return [{"name": n} for n in one_a_shot(n for n, _ in files.values())]
+            handles = {n: h for h, (n, _) in files.items()}
+            # one piece of the file is enough: its time is in the first 4 KB
+            return [
+                {
+                    "name": n,
+                    "taken": taken(camprim.read_object(self.link, handles[n], 1)),
+                }
+                for n in one_a_shot(handles)
+            ]
         moved = self.move(files)
         return [
             {"name": n, "path": str(moved[n]), **exif(moved[n])}
@@ -1152,6 +1164,12 @@ SHOWN = 0x60505F40
 #: The bytes from a row to the next one, and those that show, of the video page that playback draws (1024 pixels of 2 bytes,
 #: 720 of them on the screen), and of any other picture (640 pixels, as 0xA2753200, which 083 found on the display).
 ROWS, OTHER_ROW = {0xBD73E000: (2048, 1440)}, (1280, 1280)
+
+
+def taken(head: bytes) -> str:
+    """The time of the shot (DateTimeOriginal, to the second) from the first bytes of a RAW or a JPEG, "" without one."""
+    found = re.search(rb"(\d{4}:\d\d:\d\d \d\d:\d\d:\d\d)\0", head)
+    return found[1].decode() if found else ""
 
 
 def exif(path: Path) -> dict[str, Any]:

@@ -188,7 +188,7 @@ def test_exposure_follows_the_af_target(c: CameraCase) -> None:
             SPOT_KIND: 0,
             40: 0,
             85: MIDDLE,
-            6: 1536,
+            6: 2048,  # ISO 800: in a dim room each photo takes a quarter of the time at ISO 200
             2: 0,
             111: 2,
             363: 0,

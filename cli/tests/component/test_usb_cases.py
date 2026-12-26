@@ -31,6 +31,7 @@ from epm2mod.errors import UnavailableError
 
 sys.path.insert(0, str(envs.ROOT / "cli" / "tests" / "features"))
 import test_card_over_usb as card  # noqa: E402
+import test_raw_art_bkt as raw_edit  # noqa: E402
 import test_screen_over_usb as screen  # noqa: E402
 import test_tethering as tethering  # noqa: E402
 import test_webcam as webcam  # noqa: E402
@@ -478,3 +479,56 @@ def fast(lab: CameraLab) -> CameraLab:
     """The same camera with short waits."""
     lab.wait = lambda s: time.sleep(min(s, 0.01))
     return lab
+
+
+@pytest.mark.parametrize(
+    ("time", "outcome"),
+    [
+        ("2026:12:26 10:00:05", "passed"),  # the RAW that the case took
+        ("2026:12:20 09:00:00", "failed"),  # another RAW on the card, with the same films
+    ],
+)
+@pytest.mark.parametrize("test", [raw_edit.test_bracket_names, raw_edit.test_custom1_name])
+def test_the_raw_that_the_camera_develops(world: World, monkeypatch: pytest.MonkeyPatch, test: Any, time: str, outcome: str) -> None:
+    """The films are right in both, and only the time says of which RAW the JPEGs are."""
+    camera, step = world.camera, world.camera.step
+    camera.settings |= {i: [0, 0] for i in (6, 111, 363, 509, 511, 527, *raw_edit.ART_ENTRIES)}
+    names = [featurecases.NO_FILM, "One", "Two"]
+    monkeypatch.setattr(CameraCase, "film", lambda self, mode: {raw_edit.PIN_HOLE: names[1], 100: names[1], 101: names[2]}[mode])
+
+    def step_with_time() -> None:
+        """A RAW on the card has the time of its shot, as the camera writes it."""
+        step()
+        for name, data in camera.card.items():
+            if name.endswith(".ORF") and b"2026:" not in data:
+                camera.card[name] = b"2026:12:26 10:00:05\0" + data[20:]
+
+    def oks(lab: CameraLab, keys: str, after: int = 400) -> None:
+        """DOWN moves the cursor; the second OK, Yes, makes the JPEGs."""
+        if keys == "DOWN":
+            camera.settings[527] = [camera.settings[527][0] + 1] * 2
+            return
+        pressed.append(keys)
+        if len(pressed) == 2:
+            for n in range(3 if camera.settings[527][0] == raw_edit.ART_BKT else 1):
+                camera.number += 1
+                film = names[n if test is raw_edit.test_bracket_names else 1]
+                data = f"{time}\0{film}\0".encode().ljust(3000)
+                camera.card[f"P101{camera.number:04d}.JPG"] = data
+                camera.free -= len(data)
+
+    def exif(path: Path) -> dict[str, Any]:
+        """The two values of the made-up JPEG that this case reads."""
+        when, film, _ = path.read_bytes().split(b"\0")
+        return {"taken": when.decode(), "film": film.decode()}
+
+    pressed: list[str] = []
+    monkeypatch.setattr(camera, "step", step_with_time)
+    monkeypatch.setattr(camrecipes, "to_raw_data_edit", lambda cam: None)
+    monkeypatch.setattr(CameraLab, "key", oks)
+    monkeypatch.setattr(featurecases, "exif", exif)
+    found, why, case = world.case(test)
+    assert found == outcome, why
+    film, *others = [m for m in case.measures if m["measured"] != m["expected"]] or [None]
+    assert not others and (film is None or "the time of my RAW" in film["field"]), why
+    assert sorted(camera.card) == ["P1010001.JPG"]
