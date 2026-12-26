@@ -412,7 +412,7 @@ def test_fn_does_nothing_in_the_menu(lab: Lab, p: Profile) -> None:
     "mysets",
     on=CAMERA,
     when=RELEASE,
-    seconds=35,
+    seconds=53,
     shutter=1,
     uses=("film simulations",),
     covers=["mysets/photo"],

@@ -37,7 +37,7 @@ sys.path.insert(0, str(HERE))
 
 from envs import ROOT, CameraEnv, EmulatorEnv, Env, pinned  # noqa: E402
 
-from epm2mod import macptp, testcases  # noqa: E402
+from epm2mod import camshell, macptp, testcases  # noqa: E402
 from epm2mod.testcases import (  # noqa: E402
     ASKED,
     CAMERA,
@@ -63,6 +63,11 @@ SHARED = pytest.StashKey[dict[str, Any]]()
 SOURCES = pytest.StashKey[Any]()
 #: Why no other camera case of this session may run.
 STOPPED = pytest.StashKey[str]()
+#: What the owner should know of the camera session, and the cases whose attempts count only after a good end of it.
+TOLD = pytest.StashKey[list[str]]()
+OPEN = pytest.StashKey[list[str]]()
+#: How long the start and the end of the camera session took (s).
+TOOK = pytest.StashKey[dict[str, float]]()
 #: The build under test, as the session's environment resolved it.
 BUILD = pytest.StashKey[str]()
 
@@ -176,6 +181,9 @@ def pytest_configure(config: pytest.Config) -> None:
     _CONFIG = config
     config.stash[RESULTS] = []
     config.stash[LEFT] = []
+    config.stash[TOLD] = []
+    config.stash[OPEN] = []
+    config.stash[TOOK] = {}
     if CAMERA not in config.getoption("on"):
         # the ways to a real camera: pyusb, and on a Mac the agent (a test's own has another socket) and the helper that
         # macptp starts when no agent answers
@@ -386,8 +394,17 @@ def _envs(pytestconfig: pytest.Config) -> Iterator[dict[str, Env]]:
     """The open environments of this session, by name."""
     made: dict[str, Env] = {}
     yield made
-    for e in made.values():
-        pytestconfig.stash[LEFT] += e.close()
+    stash = pytestconfig.stash
+    for name, e in made.items():
+        started = time.monotonic()
+        left = e.close()
+        stash[LEFT] += left
+        if name == CAMERA:
+            stash.setdefault(TOOK, {})["end"] = time.monotonic() - started
+            stash[TOLD] += e.told  # type: ignore[attr-defined]
+            why = f"its session's end failed: {'; '.join(left)}" if left else ""
+            for case_id in stash[OPEN]:
+                testcases.hold(ROOT, case_id, why)
 
 
 @pytest.hookimpl(trylast=True)
@@ -429,7 +446,13 @@ def camera_case(
             # shortcut: the one test that needs a person installs --build, so the camera runs another one now; when a second
             # such test does not, @case needs an argument for it
             installs, build = found.when == PERSON, options("--build")
-            env = _envs[CAMERA] = CameraEnv("" if installs else build)
+            started = time.monotonic()
+            # Ctrl-C waits until the fixture that ends the session knows it
+            with camshell.deferred_signals():
+                env = _envs[CAMERA] = CameraEnv("" if installs else build)
+            pytestconfig.stash.setdefault(TOOK, {})["start"] = (
+                time.monotonic() - started
+            )
             env.installs = RepoPaths(ROOT).build(build) if installs else None
         elif (
             not env.alive()
@@ -472,6 +495,8 @@ def camera_case(
             "code": testcases.depends(sources, found),
         }
         file = testcases.add(ROOT, attempt(case_id, case, outcome, seconds, about))
+        testcases.hold(ROOT, case_id, "its session did not end")
+        pytestconfig.stash.setdefault(OPEN, []).append(case_id)
         wrong = [m for m in case.measures if m["measured"] != m["expected"]]
         other = [f"{m['field']}: {m['measured']}" for m in wrong if m.get("other")]
         behaves = not outcome[1] and all(m.get("other") for m in wrong)
@@ -616,6 +641,14 @@ def pytest_terminal_summary(
         terminalreporter.section("THE CAMERA IS NOT AS IT WAS")
         for line in left:
             terminalreporter.line(line)
+    for line in config.stash[TOLD]:
+        terminalreporter.line(line)
+    if took := config.stash[TOOK]:
+        terminalreporter.line(
+            "the camera session's "
+            + " and ".join(f"{what}: {s:.0f} s" for what, s in took.items())
+            + f" (planned together: {testcases.SESSION} s)"
+        )
     results = config.stash[RESULTS]
     if not results:
         return

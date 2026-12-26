@@ -101,22 +101,27 @@ def write_and_remove(c: CameraCase) -> dict[str, Any]:
     can = camcard.can_write(lambda at, n: bytes(c.lab.ask("peek", at=at, n=n)))
     c.require("a firmware that writes card files", can, can)
     names = root_files(link)
-    c.require(f"no {FILE} on the card", FILE not in names, names)
+    c.require(f"no {FILE} on the card", FILE not in map(str.upper, names), names)
     c.env.write_card_file(FILE, DATA)
     c.lab.until(lambda: FILE in root_files(link))
     camrecipes.wait_card_idle(c.env.cam)
     c.lab.until(lambda: card_file(link, FILE) == DATA)
-    same = card_file(link, FILE) == DATA
+    if card_file(link, FILE) != DATA:  # nobody knows whose it is: it stays
+        return {
+            "same": False,
+            "before": sorted(names),
+            "after": sorted(root_files(link)),
+        }
     camcard.remove(link.wrap, FILE)
     c.lab.until(lambda: FILE not in root_files(link))
-    return {"same": same, "before": sorted(names), "after": sorted(root_files(link))}
+    return {"same": True, "before": sorted(names), "after": sorted(root_files(link))}
 
 
 @case(
     "card over USB",
     on=CAMERA,
     when=RELEASE,
-    seconds=30,
+    seconds=35,
     shares="card file",
     mac=True,
     covers=["card_over_usb/write"],

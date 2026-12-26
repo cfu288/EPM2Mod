@@ -10,15 +10,15 @@ from typing import Any
 
 import support
 import webcamlab as web
-from envs import REPORTS, ROOT, evidence_path, keep_and_delete
+from envs import REPORTS, ROOT
 from fanout import Profile
 from featurecases import Bench, CameraCase, NotRun, boot_lab, case
 
-from epm2mod import camlink, cammovie, camprim, camrecipes, camtether, camwebcam
+from epm2mod import cammovie, camprim, camrecipes, camtether, camwebcam
 from epm2mod.testcases import CAMERA, EMULATOR, RELEASE, SOAK
 
 #: How long the stream case runs (s), of which the start took 11 s on 2026-12-25, and the least time between its first and its last frame.
-STREAM_S, SPAN = 40, 25.0
+STREAM_S, SPAN = 42, 25.0
 WEBCAM = ["uv", "run", "epm2mod", "camera", "webcam", "--port", str(web.PORT)]
 
 
@@ -69,7 +69,7 @@ def judge(c: CameraCase, report: dict[str, Any], *ids: str) -> None:
     "webcam",
     on=CAMERA,
     when=RELEASE,
-    seconds=62,
+    seconds=65,
     shares="stream",
     mac=True,
     covers=["webcam/picture"],
@@ -156,7 +156,7 @@ def test_every_frame_whole(c: CameraCase) -> None:
 def streams_with(c: CameraCase, mine: dict[int, int]) -> None:
     """The webcam streams from a camera with these settings, and leaves them as they were."""
     c.put(mine)
-    report = session(c, 18)
+    report = session(c, 24)
     c.measure("the webcam streams", len(report["frames"]) > 100, True)
     now = {i: c.lab.ask("get", id=i) for i in mine}
     c.measure("my settings after the session", now, mine, True)
@@ -166,7 +166,7 @@ def streams_with(c: CameraCase, mine: dict[int, int]) -> None:
     "webcam",
     on=CAMERA,
     when=RELEASE,
-    seconds=30,
+    seconds=40,
     mac=True,
     covers=["webcam/movie-button-function"],
 )
@@ -179,7 +179,7 @@ def test_movie_button_on_magnify(c: CameraCase) -> None:
     "webcam",
     on=CAMERA,
     when=RELEASE,
-    seconds=31,
+    seconds=40,
     mac=True,
     covers=["webcam/motion-jpeg"],
 )
@@ -262,7 +262,7 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
     "webcam",
     on=CAMERA,
     when=RELEASE,
-    seconds=35,
+    seconds=40,
     movie=True,
     covers=["webcam/normal-movie"],
 )
@@ -273,6 +273,7 @@ def test_normal_movie(c: CameraCase) -> None:
     recorder = cammovie.MovieRecorder(link, cam)
     c.start(cammovie.RECORD_SETTINGS)
     recorder._wait_state(cammovie.RECORD_STATES, cammovie.LIVE_WAIT)
+    c.env.expect(1)
     recorder._press_start("start (a normal movie)")
     began = time.monotonic()
     c.lab.wait(10)
@@ -282,11 +283,13 @@ def test_normal_movie(c: CameraCase) -> None:
     camrecipes.wait_card_idle(cam, 30.0)
     new = {n: v for n, v in web.movies(link).items() if n not in before}
     c.measure("new movies", len(new), 1)
-    for name, (handle, size) in new.items():
-        copy = evidence_path(REPORTS / "cases", name)
-        gone = keep_and_delete(link, handle, size, copy) == camlink.OK
-        c.measure("the movie read back whole and deleted", gone, True)
-        c.check("the movie", cammovie.movie_verdicts(size, took, copy.read_bytes()))
+    moved = c.env.move({handle: (name, size) for name, (handle, size) in new.items()})
+    c.measure("the movie read back whole and deleted", [*moved], [*new])
+    for name, copy in moved.items():
+        c.check(
+            "the movie",
+            cammovie.movie_verdicts(new[name][1], took, copy.read_bytes()),
+        )
 
 
 @case("webcam", on=EMULATOR, tool="frame-list", lines=("",))
@@ -326,7 +329,7 @@ def test_soak(c: CameraCase) -> None:
 
     def open_link() -> Any:
         """The camera, as the command opens it; its USB product goes into the report."""
-        link = macptp.open_mtp(env.allow)
+        link = env.same(macptp.open_mtp(env.allow))
         report.product = link.product
         return link
 

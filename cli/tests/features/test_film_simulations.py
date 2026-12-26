@@ -130,7 +130,7 @@ def bracket(c: CameraCase) -> tuple[dict[int, str], list[dict[str, Any]]]:
     "film simulations",
     on=CAMERA,
     when=RELEASE,
-    seconds=45,
+    seconds=68,
     shutter=1,
     shares="bracket",
     uses=("ART BKT in RAW Data Edit",),

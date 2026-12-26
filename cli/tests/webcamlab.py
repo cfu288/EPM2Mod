@@ -302,7 +302,7 @@ def webcam(
 
     def open_link() -> Any:
         """The session's own link."""
-        links.append(use(macptp.open_mtp(env.allow)))  # type: ignore[attr-defined]
+        links.append(use(env.same(macptp.open_mtp(env.allow))))  # type: ignore[attr-defined]
         return links[-1]
 
     def drive() -> None:
@@ -392,7 +392,7 @@ def tether(
 
     def open_link() -> Any:
         """The run's own link."""
-        links.append(use(macptp.open_mtp(env.allow)))  # type: ignore[attr-defined]
+        links.append(use(env.same(macptp.open_mtp(env.allow))))  # type: ignore[attr-defined]
         return links[-1]
 
     run = camtether.Tether(open_link, folder, say=say(lines))
@@ -438,6 +438,7 @@ class ScreenSession:
 def photo_in_a_webcam_session(c: Any) -> ScreenSession:
     """A webcam session with a press and a photo from the Mac, and the time after it, with the screen watched."""
     c.start({camscreen.BACKLIT_LCD: SCREEN_BACKLIT})
+    c.env.expect(1)
     watch = ScreenWatch(event_words(c.env.env.build))
     folder = envs.REPORTS / "cases" / "webcam-photo"
     lines: list[str] = []
@@ -452,14 +453,13 @@ def photo_in_a_webcam_session(c: Any) -> ScreenSession:
     finally:
         watch.stop()
     c.notes["the last lines"] = lines[-3:]
-    if done.photos:
-        c.env.expected |= {f["name"] for f in done.photos.files}
     return done
 
 
 def two_tethered_photos(c: Any) -> ScreenSession:
     """Tethered shooting that starts with a dark screen, a press, and two photos with the shutter button."""
     c.start({camscreen.BACKLIT_LCD: SCREEN_BACKLIT})
+    c.env.expect(2)
     watch = ScreenWatch(event_words(c.env.env.build))
     folder = envs.REPORTS / "cases" / "tethering"
     lines: list[str] = []
@@ -488,6 +488,4 @@ def two_tethered_photos(c: Any) -> ScreenSession:
     finally:
         watch.stop()
     c.notes["the last lines"] = lines[-3:]
-    if done.photos:
-        c.env.expected |= {f["name"] for f in done.photos.files}
     return done

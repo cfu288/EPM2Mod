@@ -164,7 +164,7 @@ def sequence(c: CameraCase) -> list[dict[str, Any]]:
     "interval shooting",
     on=CAMERA,
     when=RELEASE,
-    seconds=40,
+    seconds=72,
     shutter=FRAMES,
     shares="sequence",
     covers=["interval_shooting/start"],

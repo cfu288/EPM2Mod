@@ -15,6 +15,7 @@ A case is one behavior of one feature: a test function of ``cli/tests`` with the
   between the two belongs to a feature that the case does not use (features.json); a spec that belongs to no single
   feature counts as used by all.
 - The code it ran is unchanged (``codedeps.reach``).
+- Its session put the camera back at its end: else the file's ``open`` says why the attempt does not count (``hold``).
 - No failure in its history is unexplained. A pass after a failure counts only when the file's ``fixes`` give the cause,
   and either the code or the firmware that the case uses changed after the failure, or the later attempt checks the
   named precondition that was wrong. Else the case is flaky, and it does not count.
@@ -25,15 +26,19 @@ The module needs only the standard library, so CI can import it without the pack
 from __future__ import annotations
 
 import ast
+import functools
 import hashlib
 import json
 import re
+import subprocess
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeGuard
 
 from . import codedeps
+from .errors import Epm2ModError
 from .runchecks import digest, seal
 
 Record = dict[str, Any]
@@ -46,8 +51,11 @@ ENVIRONMENTS = COMPUTER, EMULATOR, CAMERA = "computer", "emulator", "camera"
 #: by name: hours on the camera, hours in the emulator, and a test that needs a person.
 RELEASE, SOAK, SLOW, PERSON = "release", "soak", "slow", "person"
 ASKED = (SOAK, SLOW, PERSON)
-#: How long the camera cases of a release may take together (s), and the emulator cases on the desktop (min).
-CAMERA_LIMIT, EMULATOR_LIMIT = 15 * 60, 10
+#: How long the camera cases of a release may take together, with the start and the end of their session (s), and the
+#: emulator cases on the desktop (min).
+CAMERA_LIMIT, EMULATOR_LIMIT = 20 * 60, 10
+#: The start and the end of a camera session (s): 4 and 12 on 2026-12-25, and the checks of the card and the settings since.
+SESSION = 30
 #: The feature that every camera case uses: it reads the log.
 LOG = "Debug Log"
 #: The states of a case that let a release go on: its recorded result counts, or the release workflow runs it.
@@ -159,15 +167,14 @@ def cases(root: Path) -> list[Case]:
     return found
 
 
-#: What puts the camera back after a case has measured its behavior and what else changed. The cases of ``PUT_BACK`` depend on
-#: it, and a release needs them. To the others a change there is none: what they measured came before it.
-AFTER = frozenset({"CameraCase.put_back", "CameraEnv.close", "CameraEnv.back"})
+#: The end of a session. No case's verdict comes from it: a case puts the camera back itself (``CameraCase.finish``), and that
+#: code counts for each case. The cases of ``PUT_BACK`` depend on the session's end too, and a release needs them.
+AFTER = frozenset({"CameraEnv.close", "CameraEnv.back"})
 PUT_BACK = "camera restore"
 
 
 def reached(code: codedeps.Code, case: Case) -> dict[str, str]:
-    """Each definition and data file that a camera case can use until it has measured its behavior:
-    {``FILE:NAME`` or file: hash}."""
+    """Each definition and data file that a camera case can use: {``FILE:NAME`` or file: hash}."""
     tests = code.root / "cli" / "tests"
     return codedeps.reach(
         code,
@@ -276,6 +283,22 @@ def add(root: Path, attempt: Record) -> Path:
     return path
 
 
+def hold(root: Path, case_id: str, why: str) -> None:
+    """Say why the last attempt of a case does not count (``open`` in its file); with "" it counts again. The session that
+    ran it has to put the camera back first, so an attempt starts held."""
+    doc = load(root, case_id)
+    held, sha = doc.setdefault("open", {}), doc["attempts"][-1]["sha256"]
+    if why:
+        held[sha] = why
+    else:
+        held.pop(sha, None)
+    if not held:
+        del doc["open"]
+    record_path(root, case_id).write_text(
+        json.dumps(doc, indent=1, default=str) + "\n", encoding="utf-8"
+    )
+
+
 def passed(attempt: Record) -> bool:
     """The verdict of an attempt from its measures: each as expected, at least one, and no failure's reason."""
     measures = attempt["measures"]
@@ -378,6 +401,8 @@ def state(
         ]
         why = "; ".join(wrong) or last["reason"] or "it measured nothing"
         return "failed", f"{last['day']} on {last['build']}: {why}"
+    if held := doc.get("open", {}).get(last["sha256"]):
+        return "due", f"its last pass does not count: {held}"
     unexplained = [
         a
         for n, a in enumerate(attempts)
@@ -444,6 +469,34 @@ def camera_rows(root: Path, build: str, some: list[Case]) -> list[Row]:
     ]
 
 
+@functools.cache
+def required_starts(root: Path, build: str) -> dict[str, frozenset[str]]:
+    """The names of the start settings from which each emulator case must pass for a release: {FILE::TEST: names}. The tests
+    say it, so pytest collects them.
+
+    Raises:
+        Epm2ModError: pytest did not collect them.
+    """
+    options = ["--collect-only", "-q", "--on", EMULATOR, "--when", RELEASE]
+    more = ["--build", build, "-p", "no:cacheprovider"]
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", *options, *more],
+        cwd=root / "cli",
+        capture_output=True,
+        text=True,
+    )
+    if done.returncode:
+        raise Epm2ModError(
+            f"the emulator cases do not collect: {(done.stdout + done.stderr)[-600:]}"
+        )
+    found: dict[str, set[str]] = {}
+    for line in done.stdout.splitlines():
+        if "::test_" in line:
+            name, _, start = line.partition("[")
+            found.setdefault(name, set()).add(start.rstrip("]"))
+    return {name: frozenset(starts) for name, starts in found.items()}
+
+
 def emulator_rows(root: Path, build: str, some: list[Case]) -> list[Row]:
     """These cases in the emulator, each with its state by its recorded run."""
     code, image = codedeps.Code(root), specs(root, build)
@@ -454,9 +507,11 @@ def emulator_rows(root: Path, build: str, some: list[Case]) -> list[Row]:
         else {}
     )
     base = json.loads((root / BASELINE).read_text(encoding="utf-8"))["build"]
+    needed = required_starts(root, build) if some else {}
     out = []
     for case in some:
         done = ran.get("cases", {}).get(case.id)
+        node = f"{case.file.relative_to(root / 'cli').as_posix()}::test_{case.name}"
         if done is None:
             found = "due", "no recorded run from every start of a release"
         elif ran.get("against") != base:
@@ -465,6 +520,8 @@ def emulator_rows(root: Path, build: str, some: list[Case]) -> list[Row]:
             found = "due", "the build changed since its run"
         elif done["code"] != emulator_code(code, case):
             found = "due", "its code changed since its run"
+        elif lacks := sorted(needed.get(node, {"a start"}) - set(done["starts"])):
+            found = "due", f"it did not run from {', '.join(lacks)}"
         else:
             found = GOOD, f"{len(done['starts'])} start settings"
         out.append(Row(case, EMULATOR, *found))
@@ -544,7 +601,7 @@ def record_emulator(
     for name, starts in runs.items():
         if False in starts.values():
             done.pop(name, None)
-        elif name in by_id and all(starts.values()):
+        elif name in by_id and starts and all(starts.values()):
             done[name] = {
                 "starts": sorted(starts),
                 "code": emulator_code(code, by_id[name]),
@@ -629,8 +686,9 @@ def table(root: Path, build: str) -> list[str]:
 
 
 def camera_seconds(root: Path, some: list[Case]) -> int:
-    """How long camera cases take together (s): those that share something, the time of the one that does it."""
+    """How long a session with these camera cases takes (s): those that share something, the time of the one that does it."""
     every = cases(root)
     shared = {c.shares for c in some if c.shares}
     alone = sum(c.seconds for c in some if not c.shares)
-    return alone + sum(c.seconds for c in every if c.shares in shared)
+    cost = alone + sum(c.seconds for c in every if c.shares in shared)
+    return cost + SESSION if some else 0

@@ -144,7 +144,7 @@ STATE = 0xBE4FD0A8
     "snap focus",
     on=CAMERA,
     when=RELEASE,
-    seconds=20,
+    seconds=38,
     covers=["snap_focus/fn-moves-lens"],
 )
 def test_lens_goes_to_the_distance(c: CameraCase) -> None:

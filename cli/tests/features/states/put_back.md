@@ -1,6 +1,6 @@
 # Putting the camera back
 
-After a test session, your camera has your settings, your shooting mode and your card again. `epm2mod camera restore` does
+After a test session, your camera has your settings and your shooting mode again, and the files of the tests are off its card. `epm2mod camera restore` does
 the same for the settings of a camera that a session left changed.
 
 ```mermaid
@@ -23,17 +23,22 @@ flowchart TD
 
 | ID | From | Event | To | Source |
 |---|---|---|---|---|
-| `put_back/session-end` | A session changed settings and the shooting mode | The session ends | Settings, shooting mode and the menu's place are mine again | [Tests] |
-| `put_back/file-of-a-test` | A test left a file on the card | The session ends | The file is gone, and each photo was first copied to the computer. My own files stay | [Tests], [session tests] |
-| `put_back/ctrl-c` | A case runs | Ctrl-C, also twice | The same as at the session's end | [Session tests] |
+| `put_back/session-end` | A session changed settings and the shooting mode | The session ends | My settings and my shooting mode are back | [Tests] |
+| `put_back/usb-mode` | The camera was in USB mode Storage | The session ends | It is in that mode again. With USB Mode on Auto, the camera asks at the next plug-in | [Session tests] |
+| `put_back/menu-place` | A session moved the cursor of the menu | The session ends | The menu opens where I left it | [Signal tests] |
+| `put_back/file-of-a-test` | A test left its file on the card | The session ends | The file is gone | [Tests], [session tests] |
+| `put_back/not-sure` | A test runs | I take a photo, or change the card | No new file is removed, the case fails and names them, and no other case runs | [Session tests] |
+| `put_back/ctrl-c` | A case runs | Ctrl-C, also twice | The same as at the session's end | [Session tests], [signal tests] |
 | `put_back/link-lost` | A case changed settings | The link is lost, and the same camera comes back | The settings from before the session are back before the next case | [Session tests] |
-| `put_back/other-camera` | The link is lost | Another camera comes back | Nothing is written on it, and the session stops | [Session tests] |
-| `put_back/session-killed` | An earlier session was killed | A new session starts | It does not start. It names what is left and the command that puts it back | [Session tests] |
-| `put_back/fails` | A case ran | Something cannot be put back | The case failed, no other case runs, and the session names what is left | [Session tests] |
+| `put_back/other-camera` | The link is lost, or a program had it | Another camera comes back | Nothing is written on it, and the session stops | [Session tests] |
+| `put_back/session-killed` | An earlier session was killed and left a setting or its script | A new session starts | It stops, and names what is left and the command that puts the settings back. It only names new photos, because they may be mine | [Session tests] |
+| `put_back/fails` | A case ran | Something cannot be put back | The case failed, no other case runs, the session names what is left, and its passes do not count | [Session tests] |
 | `put_back/restore-command` | The camera has other settings than the snapshot | `epm2mod camera restore FILE` | The settings, the shooting mode and the Mysets of the snapshot are back, also after a power-off | [Restore tests] |
 
 [tests]: ../test_put_back.py
 
 [session tests]: ../../component/test_put_back_faults.py
+
+[signal tests]: ../../component/test_camera_env.py
 
 [restore tests]: ../../integration/test_camera_restore.py

@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import functools
-import os
 import subprocess
 import sys
 from collections.abc import Collection
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -71,19 +72,19 @@ def test_a_camera_run_is_one_test_at_a_time() -> None:
     assert out.returncode == 4 and "leave out -n" in out.stderr
 
 
-@pytest.mark.parametrize(
-    ("options", "why"),
-    [
-        ((), "--build NAME and --sha256 HEX"),
-        (("--build", pinned()), "--sha256 HEX"),
-        (("--build", pinned(), "--sha256", "ab" * 32), "no image of"),
-    ],
-)
-def test_a_camera_run_names_its_image(options: tuple[str, ...], why: str) -> None:
-    """It stops before it opens the camera: a result without the image's sha256 would count for no build."""
-    command = [sys.executable, "-m", "pytest", "--on", CAMERA, "--when", RELEASE, "-p", "no:cacheprovider", *options]
-    out = subprocess.run(command, cwd=ROOT / "cli", capture_output=True, text=True, env={**os.environ, "COLUMNS": "300"})
-    assert out.returncode == 4 and why in out.stderr
+def test_a_camera_run_names_its_image() -> None:
+    """It stops at the selection of its tests, before a test can open the camera: a result without the image's sha256 would
+    count for no build. No session with ``--on camera`` starts here: one that did not stop would open a real camera."""
+    import conftest
+
+    given = {"on": [CAMERA], "starts": "few", "feature": [], "build": pinned(), "sha256": "ab" * 32}
+    config: Any = SimpleNamespace(getoption=lambda name: given.get(name, ""), option=SimpleNamespace(collectonly=False))
+    marks = {"on": (CAMERA,), "case": ("webcam",)}
+    mark = lambda name: SimpleNamespace(args=marks[name]) if name in marks else None  # noqa: E731
+    test: Any = SimpleNamespace(get_closest_marker=mark, fspath="test_webcam.py", fixturenames=[], name="test_full_hd")
+    with pytest.raises(pytest.UsageError, match="no image of"):
+        conftest.pytest_collection_modifyitems(config, [test])
+    # what is refused, and why: test_put_back_faults.py, test_the_image_of_a_result
 
 
 def test_the_starts_of_a_release_are_recorded_by_name() -> None:

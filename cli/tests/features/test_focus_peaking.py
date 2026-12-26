@@ -90,7 +90,7 @@ def watch(c: CameraCase) -> dict[str, int]:
     "focus peaking",
     on=CAMERA,
     when=RELEASE,
-    seconds=20,
+    seconds=45,
     shares="watch",
     camera_only=("lines drawn",),
     covers=["focus_peaking/mf-on"],

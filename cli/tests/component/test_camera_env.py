@@ -105,6 +105,19 @@ def test_a_second_ctrl_c_waits_for_the_restore(tmp_path: Path, monkeypatch: pyte
     assert ("live", 0x200) in link.log  # the session ended after the restore
 
 
+@pytest.mark.usefixtures("session_signals")
+def test_two_ctrl_cs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The first one stops a case, and the second comes while the session puts the camera back: it changes nothing."""
+    camera = camera_with(s78=(1, 1))
+    env = _env(camera, tmp_path, monkeypatch)
+    camera.settings[78] = [0, 0]
+    with pytest.raises(KeyboardInterrupt):
+        signal.raise_signal(signal.SIGINT)
+    restore = env.restore
+    monkeypatch.setattr(env, "restore", lambda table: signal.raise_signal(signal.SIGINT) or restore(table))
+    assert env.close() == [] and camera.settings[78] == [1, 1]
+
+
 def test_each_check_writes_back_what_it_changed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The env fixture's restore after a check: the state read before it comes back."""
     camera = camera_with(s25=(0, 0))

@@ -52,7 +52,7 @@ class World:
 
     def __init__(self, tmp_path: Path, patch: pytest.MonkeyPatch) -> None:
         self.camera = camera = FakeCamera({"P1010001.JPG": b"old"})
-        camera.usb, camera.gui = "mtp", 0x5100
+        camera.usb, camera.gui, camera.quality = "mtp", 0x5100, ("JPG",)  # as START has it
         camera.settings |= {i: [0, 0] for i in featurecases.START}
         camera.settings |= {i: [0, 0] for i in (25, 43, 45, 48, 82, 161, 405, *featurecases.MODE)}
         camera.settings[82] = [4, 4]
@@ -359,7 +359,9 @@ def test_the_run_writes_a_record_that_counts(world: World, tmp_path: Path, monke
     import conftest
 
     add, case = testcases.add, next(c for c in testcases.cases(envs.ROOT) if c.id == "webcam.full_hd")
+    hold = testcases.hold
     monkeypatch.setattr(testcases, "add", lambda _, attempt: add(tmp_path, attempt))
+    monkeypatch.setattr(testcases, "hold", lambda _, *what: None)  # the session's end: test_put_back_faults.py
     monkeypatch.setattr(featurecases, "CameraCase", lambda body, lab, n: CameraCase(body, fast(lab), n))
     options = SimpleNamespace(getoption=lambda name: {"--sha256": "ab" * 32}.get(name, ""), stash={})
     run = conftest.camera_case._get_wrapped_function()(options, {"camera": world.env}, lambda *_: None)
@@ -380,6 +382,10 @@ def test_the_run_writes_a_record_that_counts(world: World, tmp_path: Path, monke
     run(case.id, check, 0, case.shares)
     options.stash.clear()  # another session
     assert state()[0] == "passed"
+    hold(tmp_path, case.id, "its session did not end")
+    assert state() == ("due", "its last pass does not count: its session did not end")
+    hold(tmp_path, case.id, "")
+    assert state()[0] == "passed" and "open" not in testcases.load(tmp_path, case.id)
     world.report |= {"missed": 90}
     with pytest.raises(AssertionError, match="the stream"):
         run(case.id, check, 0, case.shares)

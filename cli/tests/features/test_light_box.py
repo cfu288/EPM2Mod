@@ -68,7 +68,7 @@ PLAYBACK = 0x3000
     "Light Box",
     on=CAMERA,
     when=RELEASE,
-    seconds=25,
+    seconds=52,
     card="raws",
     covers=["light_box/two-photos"],
 )

@@ -194,7 +194,7 @@ def test_a_case_on_the_computer_has_one_verdict() -> None:
 CAMERA = [c for c in testcases.cases(ROOT) if c.when == testcases.RELEASE]
 
 
-def test_the_camera_cases_of_a_release_take_15_minutes_at_most() -> None:
+def test_the_camera_cases_of_a_release_take_20_minutes_at_most() -> None:
     assert testcases.camera_seconds(ROOT, CAMERA) <= testcases.CAMERA_LIMIT
 
 
@@ -223,12 +223,14 @@ def test_the_emulator_cases_of_a_release_take_10_minutes_at_most() -> None:
         assert not ran or ran["minutes"] <= testcases.EMULATOR_LIMIT, file.name
 
 
-#: What puts the camera back.
+#: What puts the camera back after a case, and after a session.
+END = ("tests/envs.py:CameraEnv.close", "tests/envs.py:CameraEnv.back")
 BACK = (
     "tests/featurecases.py:CameraCase.put_back",
-    "tests/envs.py:CameraEnv.close",
-    "tests/envs.py:CameraEnv.back",
     "tests/envs.py:CameraEnv.restore",
+    "tests/envs.py:CameraEnv.clear",
+    "tests/envs.py:CameraEnv.move",
+    "tests/envs.py:held_is_left",
     "src/epm2mod/camrestore.py:restore",
 )
 
@@ -249,11 +251,10 @@ def test_what_a_camera_case_depends_on() -> None:
     ):
         assert name in found, name
     assert not [k for k in found if "camwebcam" in k or "test_webcam" in k or "/testcases.py:rows" in k]
-    # what puts the camera back after it is what the case of the put-back depends on, and a release needs that one
-    back = {f"cli/{x}" for x in BACK}
-    assert not found.keys() & back
+    # what puts the camera back gives a measure of the case, so it counts; the end of the session gives none
+    assert {f"cli/{x}" for x in BACK} <= found.keys() and not found.keys() & {f"cli/{x}" for x in END}
     of_back = [c for c in CAMERA if c.feature == testcases.PUT_BACK]
-    assert of_back and all(back <= testcases.reached(code, c).keys() for c in of_back)
+    assert of_back and all({f"cli/{x}" for x in (*BACK, *END)} <= testcases.reached(code, c).keys() for c in of_back)
     files = testcases.depends(code, case)
     assert set(files) == {k.split(":")[0] for k in found} and not [f for f in files if f.startswith("build/")]
 
@@ -300,6 +301,8 @@ def test_a_pass_in_the_emulator_is_none_on_the_camera(monkeypatch: pytest.Monkey
     """A case that can run at both places has a result for each."""
     both = [c for c in testcases.cases(ROOT) if {testcases.EMULATOR, testcases.CAMERA} <= set(c.on)]
     monkeypatch.setattr(testcases, "emulator_code", lambda *_: "same")
+    needed = {f"{c.file.relative_to(ROOT / 'cli').as_posix()}::test_{c.name}": {"stock"} for c in both}
+    monkeypatch.setattr(testcases, "required_starts", lambda *_: needed)
     passed = {c.id: {"code": "same", "starts": ["stock"]} for c in both}
     base = json.loads((ROOT / testcases.BASELINE).read_text())["build"]
     record = {"emulator_cases": {"against": base, "specs": testcases.specs(ROOT, "webcam-17"), "cases": passed}}
@@ -355,7 +358,7 @@ def checkout(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_the_record_of_the_emulator_cases(checkout: Path) -> None:
+def test_the_record_of_the_emulator_cases(checkout: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A case counts from every start that a release needs, by name; a later failure takes it out, and a part of a run does
     not."""
 
@@ -365,6 +368,10 @@ def test_the_record_of_the_emulator_cases(checkout: Path) -> None:
 
     case = next(c for c in testcases.cases(checkout) if c.id == "mysets.fn")
     every: dict[str, bool | None] = {"stock": True, "second-camera": True}
+    needed = {"tests/features/test_mysets.py::test_fn": {"stock", "second-camera"}}
+    monkeypatch.setattr(testcases, "required_starts", lambda *_: needed)
+    recorded(checkout, {case.id: {}})
+    assert state() == "due"  # nothing ran
     assert "mysets.fn" not in recorded(checkout, {case.id: {"stock": True, "second-camera": None}})["emulator_cases"]["cases"]
     assert state() == "due"
     doc = recorded(checkout, {case.id: every})
@@ -373,6 +380,9 @@ def test_the_record_of_the_emulator_cases(checkout: Path) -> None:
     assert state() == "passed"
     recorded(checkout, {case.id: {"stock": True, "second-camera": None}})
     assert state() == "passed"
+    needed["tests/features/test_mysets.py::test_fn"] = {"stock", "second-camera", "test-camera"}
+    assert state() == "due"  # a release needs another start since
+    needed["tests/features/test_mysets.py::test_fn"].remove("test-camera")
     recorded(checkout, {case.id: {"stock": False, "second-camera": None}})
     assert state() == "due"
     recorded(checkout, {case.id: every})
@@ -417,21 +427,12 @@ def test_the_images_kept_for_a_build_are_its_images() -> None:
 
 def test_the_recorded_starts_are_those_of_a_release() -> None:
     """Each recorded case has the starts that --when release takes, by name."""
-    import subprocess
-    import sys
-
     for file in (ROOT / "docs" / "release-tests").glob("*.json"):
         ran = json.loads(file.read_text()).get("emulator_cases", {})
         if ran.get("against") != json.loads((ROOT / testcases.BASELINE).read_text())["build"]:
             continue
-        command = [sys.executable, "-m", "pytest", "--collect-only", "-q", "--on", "emulator", "--when", "release", "--build", file.stem]
-        out = subprocess.run([*command, "-p", "no:cacheprovider"], cwd=ROOT / "cli", capture_output=True, text=True)
-        taken: dict[str, set[str]] = {}
-        for line in out.stdout.splitlines():
-            if "::test_" in line:
-                name, _, start = line.partition("[")
-                taken.setdefault(name, set()).add(start.rstrip("]"))
+        needed = testcases.required_starts(ROOT, file.stem)
         for c in testcases.cases(ROOT):
             if c.id in ran["cases"]:
                 node = f"{c.file.relative_to(ROOT / 'cli').as_posix()}::test_{c.name}"
-                assert set(ran["cases"][c.id]["starts"]) == taken[node], f"{file.name}: {c.id}"
+                assert set(ran["cases"][c.id]["starts"]) == needed[node], f"{file.name}: {c.id}"

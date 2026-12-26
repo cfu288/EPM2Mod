@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import copy
 import json
+import re
+import signal
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -22,7 +24,7 @@ from cameralab import CameraLab
 from fakecam import FakeCamera, FakeLink
 from featurecases import CameraCase, NotRun, case
 
-from epm2mod import camrecipes, testcases
+from epm2mod import camcard, camlink, cammovie, camprim, camrecipes, camrestore, testcases
 from epm2mod.errors import UnavailableError
 
 pytestmark = pytest.mark.filterwarnings("ignore")
@@ -61,7 +63,9 @@ def made(folder: Path, patch: pytest.MonkeyPatch) -> World:
 
     with pytest.MonkeyPatch.context() as inner:
         inner.setattr(FakeCamera, "__init__", init)
-        return World(folder, patch)
+        world = World(folder, patch)
+    world.camera.quality = ("JPG", "ORF")  # two files a press
+    return world
 
 
 def a_photo(c: CameraCase) -> None:
@@ -167,11 +171,13 @@ class Session:
 
     def __init__(self, world: World, folder: Path, patch: pytest.MonkeyPatch) -> None:
         self.world, self.folder = world, folder
-        add = testcases.add
+        add, hold = testcases.add, getattr(testcases, "hold", None)
         patch.setattr(testcases, "add", lambda _, attempt: add(folder, attempt))
+        patch.setattr(testcases, "hold", lambda _, *what: hold and hold(folder, *what), raising=False)
         patch.setattr(featurecases, "CameraCase", lambda body, lab, n: CameraCase(body, fast(lab), n))
         patch.setattr(conftest, "CameraEnv", self.open)
-        stash = {conftest.LEFT: []} if hasattr(conftest, "LEFT") else {}
+        names = [getattr(conftest, n) for n in ("LEFT", "TOLD", "OPEN") if hasattr(conftest, n)]
+        stash: dict[Any, Any] = {name: [] for name in names}
         self.config = SimpleNamespace(getoption=lambda name: {"--sha256": "ab" * 32}.get(name, ""), stash=stash)
         self.fixture = conftest._envs._get_wrapped_function()(self.config)
         self.envs = next(self.fixture)
@@ -195,6 +201,11 @@ class Session:
 
     def attempts(self, case_id: str) -> list[str]:
         return [a["outcome"] for a in testcases.load(self.folder, case_id)["attempts"]]
+
+    def held(self, case_id: str) -> str:
+        """Why the last attempt of a case does not count, or ""."""
+        doc = testcases.load(self.folder, case_id)
+        return str(doc.get("open", {}).get(doc["attempts"][-1]["sha256"], ""))
 
     def end(self) -> list[str]:
         """The session's end; what it says is left on the camera."""
@@ -310,9 +321,12 @@ def test_a_killed_session_that_left_files(world: World) -> None:
     world.camera.settings = {i: list(v) for i, v in world.camera.settings.items()}
     for i, row in world.env.start_state["settings"].items():
         world.camera.settings[int(i)] = [row[1], row[0]]
-    with pytest.raises(pytest.exit.Exception, match=f"{card.FILE}, P1010101.JPG, P1010101.ORF"):
+    with pytest.raises(pytest.exit.Exception, match=f"back: {card.FILE}\\..*New on the card.*: P1010101.JPG, P1010101.ORF"):
         envs.CameraEnv("webcam-17", link=world.camera.open("mtp"))
-    assert "P1010101.JPG" in world.camera.card  # nobody knows here whose it is
+    del world.camera.card[card.FILE]  # as the message says; the photos may be the owner's
+    env = envs.CameraEnv("webcam-17", link=world.camera.open("mtp"))
+    assert "P1010101.JPG, P1010101.ORF" in env.told[0]
+    assert "P1010101.JPG" in world.camera.card and not world.env.state_file.exists()
 
 
 @case("camera restore", "A test session never removes a file of mine.", covers=["put_back/file-of-a-test"])
@@ -322,7 +336,8 @@ def test_my_own_file_stays(world: World) -> None:
     def check(c: CameraCase) -> None:
         with pytest.raises(FileExistsError):
             c.env.write_card_file(card.FILE, card.DATA)
-        c.env.env.made["root"][card.FILE] = card.DATA.hex()  # as if it was swapped while the link was lost
+        # as if it was swapped after the test wrote its own
+        c.env.env.made["root"][card.FILE] = {"data": card.DATA.hex(), "whole": True}
 
     world.camera.card[card.FILE] = b"my script"
     before = mine(world.camera)
@@ -336,7 +351,9 @@ def test_a_photo_that_cannot_be_removed(session: Session, world: World, monkeypa
     """The case fails, no other case runs, and the end names the file."""
     for module in (envs, featurecases):
         monkeypatch.setattr(module, "keep_and_delete", lambda *_: 0x200F, raising=False)
-    assert session.run(BUTTON, case_of(a_raw_to_use)) == "failed"
+    assert session.run(BUTTON, case_of(a_photo)) == "failed"
+    reason = testcases.load(session.folder, BUTTON)["attempts"][-1]["reason"]
+    assert "P1010101.JPG: it is still on the card (answer 0x200F)" in reason  # not a photo to judge
     assert "stopped" in session.run(JPEG, case_of(a_photo))
     assert any("P1010101.JPG" in x for x in session.end())
     ended = SimpleNamespace(config=session.config, exitstatus=pytest.ExitCode.OK)
@@ -404,3 +421,373 @@ def test_the_image_of_a_result(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
     assert not testcases.ran_on_its_build(envs.ROOT, {**ran, "image": ""})
     assert not testcases.ran_on_its_build(envs.ROOT, {**ran, "image": "ab" * 32})
     assert not testcases.ran_on_its_build(envs.ROOT, {**ran, "build": "none"})
+
+
+# ---- whose a file is
+
+
+def owner_shoots(world: World, name: str = "OWNER.JPG") -> None:
+    world.camera.card[name] = b"the owner's"
+
+
+def beside_a_photo(world: World) -> Any:
+    """The owner takes a photo while the case waits for its own."""
+
+    def press(c: CameraCase) -> None:
+        camrecipes.take_photo(c.env.cam)
+        owner_shoots(world)
+
+    return case_of(lambda c: c.measure("files", len(c.take(2, lambda: press(c))), 2))
+
+
+def after_a_photo(world: World) -> Any:
+    """The owner takes one when the case has its own already."""
+
+    def check(c: CameraCase) -> None:
+        a_photo(c)
+        owner_shoots(world)
+
+    return case_of(check)
+
+
+def in_a_case_without_photos(world: World) -> Any:
+    return case_of(lambda c: owner_shoots(world), 0)
+
+
+def beside_a_raw(world: World) -> Any:
+    """The case's RAW is on the card until its end."""
+
+    def check(c: CameraCase) -> None:
+        a_raw_to_use(c)
+        owner_shoots(world)
+
+    return case_of(check)
+
+
+@case("camera restore", "A photo that I take while a test runs stays on my card.", covers=["put_back/not-sure"])
+@pytest.mark.parametrize("how", [beside_a_photo, after_a_photo, in_a_case_without_photos, beside_a_raw])
+def test_an_owners_photo_in_a_case(session: Session, world: World, how: Callable[[World], Any]) -> None:
+    """The case fails and names it, no other case runs, and neither the case nor the session's end removes it."""
+    assert session.run(BUTTON, how(world)) == "failed"
+    assert "stopped" in session.run(JPEG, case_of(a_photo))
+    assert any("OWNER.JPG" in x for x in session.end())
+    assert world.camera.card["OWNER.JPG"] == b"the owner's" and world.camera.card["P1010001.JPG"] == b"old"
+
+
+@pytest.mark.parametrize("owners", [True, False])
+def test_the_movie_of_a_case(world: World, monkeypatch: pytest.MonkeyPatch, owners: bool) -> None:
+    """The test takes its movie off the card, and none when there is another new one."""
+
+    class Recorder:
+        def __init__(self, *_: Any) -> None: ...
+
+        def _wait_state(self, *_: Any) -> None: ...
+
+        def _press_start(self, _: str) -> None: ...
+
+        def _press(self, _: str) -> None:
+            world.camera.card["PC140022.MOV"] = b"m" * 900
+            world.camera.free -= 900
+            if owners:
+                owner_shoots(world, "PC140023.MOV")
+
+    monkeypatch.setattr(cammovie, "MovieRecorder", Recorder)
+    monkeypatch.setattr(cammovie, "movie_verdicts", lambda *_: [("M", True, "")])
+    outcome, why, _ = world.case(webcam.test_normal_movie)
+    left = world.env.close()
+    if owners:
+        assert outcome == "failed" and {"PC140022.MOV", "PC140023.MOV"} <= world.camera.card.keys(), why
+        assert any("PC140023.MOV" in x for x in left)
+    else:
+        assert outcome == "passed" and sorted(world.camera.card) == ["P1010001.JPG"] and not left, why
+
+
+def test_the_end_names_the_photos_that_it_takes(session: Session, world: World) -> None:
+    """A case that was stopped left its photo: the session's report says that it is gone and where its copy is."""
+
+    def stopped(c: CameraCase) -> None:
+        a_raw_to_use(c)
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        session.run(BUTTON, case_of(stopped))
+    assert session.end() == []
+    told = " ".join(session.config.stash[conftest.TOLD])
+    assert "P1010101.JPG, P1010101.ORF" in told and str(envs.REPORTS / "cases") in told
+    assert sorted(world.camera.card) == ["P1010001.JPG"]
+
+
+def another_card(world: World, *names: str) -> dict[str, bytes]:
+    """The owner puts another card into the same camera."""
+    world.camera.card = {name: b"on the other card" for name in names}
+    return dict(world.camera.card)
+
+
+@case("camera restore", "When I change the card while a test runs, nothing is removed from the new one.", covers=["put_back/not-sure"])
+@pytest.mark.parametrize("count", [2, 3])
+def test_another_card(session: Session, world: World, count: int) -> None:
+    """Also when it has just as many files as the case makes."""
+    want: list[dict[str, bytes]] = []
+
+    def check(c: CameraCase) -> None:
+        c.env.expect(2)
+        want.append(another_card(world, *[f"PA01000{n}.JPG" for n in range(count)]))
+        world.camera.unplug()
+        c.lab.ask("get", id=2)
+
+    assert session.run(BUTTON, case_of(check)) == "failed"
+    session.run(JPEG, case_of(a_photo))
+    left = session.end()
+    assert any("another card" in x or "nobody knows" in x for x in left) and world.camera.card == want[0]
+    assert (count == 3) or any("another card" in x for x in left)
+
+
+def test_a_script_on_another_card(world: World) -> None:
+    """The same bytes as the test's, on a card that is not the one of the case."""
+
+    def check(c: CameraCase) -> None:
+        c.env.write_card_file(card.FILE, card.DATA)
+        world.camera.card = {card.FILE: card.DATA, "PA010001.JPG": b"x"}
+
+    outcome, why, _ = world.case(case_of(check, 0))
+    assert outcome == "failed" and "files left on the card" in why
+    assert card.FILE in world.camera.card
+
+
+def test_a_script_with_other_letters_is_mine(world: World) -> None:
+    """The card's names have no upper and lower case: an open would replace it."""
+    world.camera.card[card.FILE.lower()] = b"my script"
+    with pytest.MonkeyPatch.context() as patch:  # the made-up card has names of capitals only
+        patch.setattr(envs, "root_files", lambda link: [card.FILE.lower()])
+        outcome, why, _ = world.case(case_of(lambda c: c.env.write_card_file(card.FILE, card.DATA), 0))
+    assert outcome == "failed" and "FileExistsError" in why
+
+
+@pytest.mark.parametrize("found", [b"", b"my script"])
+def test_a_script_that_reads_back_other_bytes_stays(world: World, monkeypatch: pytest.MonkeyPatch, found: bytes) -> None:
+    """The write ended, so an empty file or another one is not the test's."""
+    write = camcard.write_file
+
+    def then_swapped(link: Any, name: str, data: bytes) -> None:
+        write(link, name, data)
+        world.camera.card[name] = found
+
+    monkeypatch.setattr(camcard, "write_file", then_swapped)
+    outcome, why, _ = world.case(card.test_write)
+    assert outcome == "failed" and "other bytes" in why
+    assert any(card.FILE in x for x in world.env.close())
+    assert world.camera.card[card.FILE] == found
+
+
+def test_ctrl_c_directly_before_the_close(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The file is closed before the signal stops the session, and it is off the card at the end."""
+    request, sent = FakeLink.request, []
+
+    def stopped(self: FakeLink, code: int, params: Any, send: bytes | None = None) -> Any:
+        if list(params) == [camcard.CLOSE] and not sent:
+            sent.append(1)
+            signal.raise_signal(signal.SIGINT)
+        return request(self, code, params, send)
+
+    monkeypatch.setattr(FakeLink, "request", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        world.case(card.test_write)
+    link = world.camera.connected
+    assert link is not None and link.writing is None
+    assert world.env.close() == [] and sorted(world.camera.card) == ["P1010001.JPG"]
+
+
+# ---- which camera it is
+
+
+@case(
+    "camera restore",
+    "When I plug in another camera while a program has the first one, nothing changes on it.",
+    covers=["put_back/other-camera"],
+)
+@pytest.mark.parametrize("serial", ["ABC000002", ""])
+def test_another_camera_after_a_released_link(session: Session, world: World, serial: str) -> None:
+    """No setting, no photo and no key; also when it does not say its serial number."""
+    was: list[Any] = []
+
+    def check(c: CameraCase) -> None:
+        a_raw_to_use(c)
+        with c.released():
+            world.camera.serial = serial
+            world.camera.card = {"PA010001.JPG": b"x", "PA010002.JPG": b"y"}
+            world.camera.settings = {i: [7, 7] for i in world.camera.settings}
+            was.append(mine(world.camera))
+
+    assert session.run(BUTTON, case_of(check)) == "failed"
+    link = world.camera.connected
+    assert link is not None and not [x for x in link.log if x[0] in ("live", "shell", "delete", "cardwrite")]
+    assert "not run" in session.run(JPEG, case_of(a_photo))
+    assert session.end() and mine(world.camera) == was[0]
+
+
+def test_a_camera_without_a_serial_starts_no_session(world: World) -> None:
+    """Without it nobody could tell this camera from another one."""
+    assert world.env.close() == []
+    world.camera.serial, was = "", mine(world.camera)
+    with pytest.raises(pytest.exit.Exception, match="serial number"):
+        envs.CameraEnv("webcam-17", link=world.camera.open("mtp"))
+    assert mine(world.camera) == was and not list(envs.REPORTS.glob("camera-state-*"))
+
+
+def test_each_session_has_its_own_file(world: World) -> None:
+    """Two sessions in the same second, also of two cameras, do not share it; its name has the end of the serial number."""
+    first = world.env.state_file
+    world.camera.serial = "ABC000002"
+    other = envs.CameraEnv("webcam-17", link=world.camera.open("mtp")).state_file
+    assert first != other and first.exists() and other.exists()
+    assert "-001-" in first.name and "-002-" in other.name
+
+
+def test_a_killed_session_on_an_empty_card(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No file before the case is not the same as no list: what is new is named."""
+    world = made(tmp_path, monkeypatch)
+    world.camera.card.clear()
+    world.env.link.inner.handles.clear()
+    world.env.begin()
+    owner_shoots(world)
+    env = envs.CameraEnv("webcam-17", link=world.camera.open("mtp"))
+    assert "OWNER.JPG" in " ".join(getattr(env, "told", []))
+
+
+# ---- the start and the end of a session
+
+
+def in_storage(world: World, monkeypatch: pytest.MonkeyPatch, usb_mode: int = 0) -> Callable[[], envs.CameraEnv]:
+    """A camera that is on USB as Storage, and how a session opens it."""
+    from epm2mod import eventlog, scriptlab
+
+    camera = world.camera
+    camera.usb, camera.settings[82] = "storage", [usb_mode, usb_mode]
+    camera.flash |= {i: v[0] for i, v in camera.settings.items()}
+    camera.tab, camera.row = 1, 4
+    label = json.loads((envs.BUILDS / "webcam-17.json").read_text())["label"]
+    camera.memory[cammovie.LABEL] = label.encode("utf-16-le")
+    monkeypatch.setattr(camlink, "connect_any", lambda allow: (camera.usb, camera.open(camera.usb)))
+    monkeypatch.setattr(scriptlab, "build_events", lambda *_: None)
+    monkeypatch.setattr(eventlog, "load_dictionary", lambda _: SimpleNamespace(build_id=bytes(8)))
+    monkeypatch.setattr(envs, "FlightRecorder", lambda *_: SimpleNamespace(stop=lambda: None))
+    return lambda: envs.CameraEnv("webcam-17")
+
+
+@case("camera restore", "The USB mode that my camera had is back after a test session.", covers=["put_back/usb-mode"])
+@pytest.mark.parametrize("usb_mode", [0, 255], ids=["Storage", "Auto"])
+def test_a_session_from_usb_mode_storage(world: World, monkeypatch: pytest.MonkeyPatch, usb_mode: int) -> None:
+    """The file has the mode and the menu's place that the camera had, not those of the session."""
+    assert world.env.close() == []
+    start = in_storage(world, monkeypatch, usb_mode)
+    before = mine(world.camera)
+    env = start()
+    assert world.camera.usb == "mtp"
+    saved = json.loads(env.state_file.read_text())
+    assert (saved["usb"], saved["menu"], saved["settings"]["82"][:2]) == ("storage", [1, 4], [usb_mode] * 2)
+    assert env.close() == [] and not env.state_file.exists()
+    assert mine(world.camera) == before and world.camera.flash[82] == usb_mode
+    assert world.camera.usb == ("mtp" if usb_mode else "storage")  # Auto asks at the next plug-in
+
+
+def test_ctrl_c_at_every_step_of_the_start(tmp_path: Path) -> None:
+    """The camera is as before, or the file is there, with what the camera had."""
+    step, wrong = 1, []
+    while True:
+        with pytest.MonkeyPatch.context() as patch:
+            world = made(tmp_path / str(step), patch)
+            world.env.close()
+            start = in_storage(world, patch)
+            before = mine(world.camera)
+            calls = stop_at(patch, step)
+            try:
+                env = start()
+                stopped = False
+            except KeyboardInterrupt:
+                stopped = True
+            calls[0] = step
+            files = list(envs.REPORTS.glob("camera-state-*"))
+            back = mine(world.camera) == before and world.camera.usb == "storage"
+            saved = [json.loads(f.read_text()) for f in files]
+            truth = [(x["settings"]["82"][:2], x.get("menu")) == ([0, 0], [1, 4]) for x in saved]
+            if stopped and not (back and not files or truth == [True]):
+                wrong.append((step, back, world.camera.usb, truth))
+            if not stopped:
+                env.close()
+        if not stopped:
+            break
+        step += 1
+    assert step > 20 and not wrong, f"{len(wrong)} of {step} steps: {wrong[:3]}"
+
+
+def test_the_last_usb_switch_fails(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The session says so and keeps the file, from which the USB mode can go back."""
+    assert world.env.close() == []
+    env = in_storage(world, monkeypatch)()
+    world.camera.restarts = False
+    try:
+        left = env.close()
+    except Exception as error:
+        left = [str(error)]
+    assert env.state_file.exists() and any("USB mode" in x for x in left)
+    world.camera.restarts = True
+    with pytest.raises(pytest.exit.Exception, match="setting 82|camera restore") if world.camera.settings[82] != [0, 0] else pytest.MonkeyPatch.context():
+        envs.CameraEnv("webcam-17").close()
+
+
+def test_a_key_that_was_down_when_the_link_was_lost(session: Session, world: World) -> None:
+    """It is released over the new link: a new link knows of no key."""
+
+    def check(c: CameraCase) -> None:
+        camprim.ui_key(c.env.link, camprim.Key.RIGHT, 0)
+        world.camera.unplug()
+        c.lab.ask("get", id=2)
+
+    assert session.run(BUTTON, case_of(check, 0)) == "failed"
+    assert session.run(JPEG, case_of(lambda c: c.measure("x", 1, 1), 0)) == "passed"
+    link = world.camera.connected
+    assert link is not None
+    keys = [x[1] for x in link.log if x[0] == "shell" and str(x[1]).startswith("ui key")]
+    assert keys[:1] == [f"ui key skey {int(camprim.Key.RIGHT)} 1"]
+    assert session.end() == []
+
+
+@case("camera restore", "When my saved Myset differs after a session, the session fails and says so.", covers=["put_back/fails"])
+def test_a_value_that_the_restore_does_not_send(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The ordinary restore only names a Myset's value: the session failed, and its file stays."""
+    first = made(tmp_path / "a", monkeypatch)
+    assert first.env.close() == []
+    first.camera.settings |= {i: [0, 0] for i in range(1000, 1008)}
+    first.camera.settings[1000] = [1, 1]
+    at = 2 * (camrestore.LAST_STORED + 1) + 6
+    first.camera.mysets[at] = 5
+    env = envs.CameraEnv("webcam-17", link=first.camera.open("mtp"))
+    first.camera.mysets[at] = 9
+    left = env.close()
+    assert any("Myset1" in x and re.search("prm setval", x) for x in left)
+    assert env.state_file.exists()
+
+
+def test_a_setting_that_changes_after_the_restore(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The session's end reads the camera once more, whatever its steps said."""
+    place = camrecipes.to_menu_place
+
+    def and_a_setting(*args: Any) -> None:
+        place(*args)
+        world.camera.settings[2] = [170, 170]
+
+    monkeypatch.setattr(camrecipes, "to_menu_place", and_a_setting)
+    left = world.env.close()
+    assert any("setting 2 85 -> 170" in x for x in left) and world.env.state_file.exists()
+
+
+@case("camera restore", "A test session that could not put my camera back proves nothing.", covers=["put_back/fails"])
+@pytest.mark.parametrize("fails", [True, False])
+def test_a_pass_counts_after_a_good_end(session: Session, world: World, monkeypatch: pytest.MonkeyPatch, fails: bool) -> None:
+    """Until then, and after a session whose end failed, the case is due."""
+    assert session.run(BUTTON, case_of(lambda c: c.measure("x", 1, 1), 0)) == "passed"
+    assert session.attempts(BUTTON) == ["passed"] and "did not end" in session.held(BUTTON)
+    if fails:
+        monkeypatch.setattr(camrecipes, "to_menu_place", lambda *_: (_ for _ in ()).throw(RuntimeError("no menu")))
+    assert bool(session.end()) == fails
+    assert ("no menu" in session.held(BUTTON)) == fails and bool(session.held(BUTTON)) == fails

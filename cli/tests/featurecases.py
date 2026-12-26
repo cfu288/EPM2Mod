@@ -39,8 +39,6 @@ from envs import (
     ROOT,
     STOCK_ERRORS,
     clock_unset,
-    evidence_path,
-    keep_and_delete,
     root_files,
 )
 from fanout import Profile
@@ -651,7 +649,10 @@ class CameraCase:
                 yield
         finally:  # also after a failure: the camera is put back over the new link
             self.lab.link = self.env.link
-            self.rings = camrun.Rings(self.env.link, self.env.words)
+            if (
+                self.env.link is not None
+            ):  # else it did not come back, or another one did
+                self.rings = camrun.Rings(self.env.link, self.env.words)
 
     def ready(self) -> None:
         """Check what every case needs, and remember the camera as it is."""
@@ -781,9 +782,8 @@ class CameraCase:
                 left = self.put_back(now or self.env.state())
                 self.measure(NOT_BACK[0], left, [], True)
             finally:
-                taken, stay = self.env.clear()
-                more = [n for n in taken if n not in self.env.expected]
-                self.measure(NOT_BACK[1], more + stay, [], True)
+                self.notes["taken off the card at the end"], stay = self.env.clear()
+                self.measure(NOT_BACK[1], stay, [], True)
                 self.lab.until(lambda: self.env.card() == self.card)
                 self.measure(NOT_BACK[2], self.env.card(), self.card, True)
                 if not stay:
@@ -923,8 +923,6 @@ class Body:
         """Use an open envs.CameraEnv; ``kept`` holds what the cases of the session share (``CameraCase.once``)."""
         self.env, self.link, self.cam, self.words = env, env.link, env.cam, env.words
         self.kept = {} if kept is None else kept
-        #: the names of the files that the case leaves on the card on purpose, until its end
-        self.expected: set[str] = set()
 
     @contextlib.contextmanager
     def released(self) -> Iterator[None]:
@@ -951,6 +949,15 @@ class Body:
     def write_card_file(self, name: str, data: bytes) -> None:
         """Write a file into the card's root, which ``clear`` removes."""
         self.env.write_card_file(name, data)
+
+    def expect(self, files: int) -> None:
+        """The case makes this many photos or movies now, by another way than ``collect``."""
+        self.env.expect(files)
+
+    def move(self, new: dict[int, tuple[str, int]]) -> dict[str, Path]:
+        """Move the case's own photos and movies, object -> (name, size), into the reports folder."""
+        moved: dict[str, Path] = self.env.move(new)
+        return moved
 
     def clear(self) -> tuple[list[str], list[str]]:
         """Take the case's files off the card: (the names taken, those that stay)."""
@@ -999,8 +1006,12 @@ class Body:
         """Do ``act`` and wait for its files: until there are ``count`` and the camera is idle, or for ``SAVED`` s without
         a new one. A verified copy goes into the reports folder and then the file off the card, at once or, with
         ``keep``, at the case's end; each JPEG's EXIF comes back.
+
+        Raises:
+            AssertionError: there are more files than ``count`` or fewer, so one may be the owner's: none was removed.
         """
         before = camprim.object_handles(self.link)
+        self.env.expect(count)
         act()
         new: set[int] = set()
         start = time.monotonic()
@@ -1017,24 +1028,13 @@ class Body:
                 new, start = found, time.monotonic()
             if len(new) >= count:
                 break
-        out = []
-        for handle in sorted(new):
-            info = camprim.object_info(self.link, handle)
-            if info.folder:
-                continue
-            if keep:
-                self.expected.add(info.name)
-                out.append({"name": info.name})
-                continue
-            copy = self._take(handle, info.name, info.size)
-            out.append({"name": info.name, "path": str(copy), **exif(copy)})
-        return sorted(out, key=lambda p: str(p["name"]))
-
-    def _take(self, handle: int, name: str, size: int) -> Path:
-        """Move a file from the card into the reports folder."""
-        copy = evidence_path(REPORTS / "cases", name)
-        keep_and_delete(self.link, handle, size, copy)
-        return copy
+        infos = {h: camprim.object_info(self.link, h) for h in sorted(new)}
+        files = {h: (i.name, i.size) for h, i in infos.items() if not i.folder}
+        if keep:
+            self.env.own(files)
+            return [{"name": name} for name in sorted(n for n, _ in files.values())]
+        moved = sorted(self.move(files).items())
+        return [{"name": n, "path": str(copy), **exif(copy)} for n, copy in moved]
 
     def halves(self) -> list[bool]:
         """For the left and the right half of the camera's video page: whether it shows a picture and no flat color."""

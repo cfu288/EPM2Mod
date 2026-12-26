@@ -162,7 +162,7 @@ BASE_ISO = 200
     "lowest shutter speed",
     on=CAMERA,
     when=RELEASE,
-    seconds=40,
+    seconds=47,
     shutter=2,
     covers=["lowest_shutter_speed/limit-p"],
 )

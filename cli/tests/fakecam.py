@@ -140,7 +140,7 @@ class FakeCamera:
         #: the firmware update: whether MTP has the operations, whether the camera's check passes an image, the
         #: upload (size and bytes), the flags, and the image the write put in the flash (None before)
         self.firmup_mtp = False
-        self.check_passes: Callable[[bytes], bool] = lambda image: True
+        self.check_passes: Callable[[bytes], object] = bytes  # any image that is not empty
         self.upload_size, self.upload = 0, bytearray()
         self.complete = self.passed = 0
         self.check_state = 0
@@ -151,6 +151,8 @@ class FakeCamera:
         self.backlight = 1
         self.backlight_answer = "CameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS"
         self.lit_at_write: int | None = None
+        #: the shutter button is down; what a press of it saves
+        self.shutter, self.quality = False, ("JPG", "ORF")
         self.serial = "ABC000001"  # the body's serial (GetDeviceInfo)
         #: the answer to the wake request 0x948C: 0x2005 on a firmware before webcam-10
         self.wake_answer = camlink.OK
@@ -239,7 +241,7 @@ class FakeCamera:
     def shoot(self) -> list[str]:
         """A press of the camera's own shutter button: the save starts."""
         self.number += 1
-        names = [f"P101{self.number:04d}.JPG", f"P101{self.number:04d}.ORF"]
+        names = [f"P101{self.number:04d}.{kind}" for kind in self.quality]
         self.pending += names
         self.capturing = self.capture_reads
         self.writing_left = self.writing_reads
@@ -339,8 +341,10 @@ class FakeLink:
         """The shutter keys: the full release takes a photo."""
         self._alive()
         self.log.append(("shell", line))
-        if line == "ui key skey 257 1":
+        if line == "ui key skey 257 1" and self.camera.shutter:
             self.camera.shoot()
+        if line.startswith("ui key skey 257 "):
+            self.camera.shutter = line[-1] == "0"
         # playback (0x3000): the playback key's down line opens it (e2e run 2, 018: 0x3000 before the release line)
         # and, pressed there, leaves it open (lut camera-check run 2); a half press leaves it for live view (run 3),
         # but after INFO there it leaves it open (the Mac, 018 and 028, 2026-12-15: 127 s of half presses, 0x3000)
@@ -552,7 +556,7 @@ class FakeLink:
         if code == camlink.FIRMUP_CHECK:
             if not camera.complete:
                 return 0x2019, []
-            ok = camera.check_passes(bytes(camera.upload))
+            ok = bool(camera.check_passes(bytes(camera.upload)))
             camera.passed, camera.check_state = int(ok), 0 if ok else 2
             return camlink.OK, []
         if code == camlink.FIRMUP_WRITE:

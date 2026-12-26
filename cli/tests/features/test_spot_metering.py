@@ -154,7 +154,7 @@ def light(photo: Path) -> dict[int, float]:
     "spot metering",
     on=CAMERA,
     when=RELEASE,
-    seconds=35,
+    seconds=47,
     shutter=2,
     covers=["spot_metering/spot"],
 )

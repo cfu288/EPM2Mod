@@ -20,7 +20,7 @@ import fanout
 import pytest
 from PIL import Image
 from cameralab import TEXT_IDS, CameraLab
-from envs import ROOT, Recorded, let_go
+from envs import ROOT, Recorded, held_is_left, let_go
 from feature_checks import UTILITY, spec
 from featurecases import Bench, Body, CameraCase, run_camera
 from featurelab import Lab, LabLink, event_words
@@ -113,7 +113,9 @@ class Rehearsal(Body):
 
     def restore(self, state: dict[str, Any]) -> list[str]:
         names = camrestore.state_ids(ROOT / "data" / "cam" / "restore.tsv")
-        return camrestore.restore(self.cam, state, "mtp", names, ordinary=True).lines()
+        result = camrestore.restore(self.cam, state, "mtp", names, ordinary=True)
+        held_is_left(result)
+        return result.lines()
 
     def card(self) -> dict[str, int]:
         return {}
