@@ -124,6 +124,25 @@ def test_ctrl_c_at_every_step(tmp_path: Path, test: Any) -> None:
     assert step > 100 and not wrong, f"{len(wrong)} of {step} steps: {wrong[:3]}"
 
 
+def test_a_key_whose_release_was_stopped_counts_as_down() -> None:
+    """The end of the session releases it: a held key makes the mode screen's keys go wrong."""
+    sent: list[str] = []
+
+    def shell(line: str) -> str:
+        sent.append(line)
+        if len(sent) == 2:
+            raise KeyboardInterrupt
+        return ""
+
+    link = envs.Recorded(SimpleNamespace(shell=shell))
+    link.shell("ui key skey 8 0")
+    with pytest.raises(KeyboardInterrupt):
+        link.shell("ui key skey 8 1")
+    assert link.down == ["skey 8"]
+    link.shell("ui key skey 8 1")
+    assert link.down == []
+
+
 def test_a_copy_that_fails_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The case fails, and its photo still leaves the card at its end, after a good copy."""
     world, real, failed = made(tmp_path, monkeypatch), envs.keep_and_delete, []

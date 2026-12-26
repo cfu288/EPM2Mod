@@ -20,7 +20,7 @@ import fanout
 import pytest
 from PIL import Image
 from cameralab import TEXT_IDS, CameraLab
-from envs import ROOT
+from envs import ROOT, Recorded, let_go
 from feature_checks import UTILITY, spec
 from featurecases import Bench, Body, CameraCase, run_camera
 from featurelab import Lab, LabLink, event_words
@@ -102,7 +102,7 @@ class SlowLink(LabLink):
 class Rehearsal(Body):
     """The open camera of a case, in the emulator: no card list, and photos as the case expects them."""
 
-    def __init__(self, link: SlowLink, words: Any) -> None:
+    def __init__(self, link: Any, words: Any) -> None:
         self.link, self.words, self.taken = link, words, 0
         self.shots = 0
         self.kept: dict[str, Any] = {}
@@ -163,6 +163,8 @@ class Rehearsal(Body):
         return self.start
 
     def back(self) -> list[str]:
+        self.link.stop_after = None
+        let_go(self.link)
         camrun.to_live_view(self.link, self.link.wait, camrun.PACE)
         return [x for x in self.restore(self.start) if x.startswith(camrestore.LEFT)]
 
@@ -244,7 +246,7 @@ def run(
         if test.card.startswith("raw"):
             lab.ask("engine")
         lab.live_view()
-        link = SlowLink(lab, folder, *TIMING[timing], seed)
+        link: Any = Recorded(SlowLink(lab, folder, *TIMING[timing], seed))
         case = CameraCase(
             Rehearsal(link, words),
             CameraLab(link, link.wait, lambda: link.now),

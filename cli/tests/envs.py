@@ -161,10 +161,13 @@ class Recorded:
             key = re.fullmatch(r"ui key (.*) ([01])", str(args[0]) if args else "")
             if name == "shell" and key and key[2] == "0":
                 self.down.append(key[1])  # before it is sent: a stop may come after
-            elif name == "shell" and key and key[1] in self.down:
-                self.down.remove(key[1])
             try:
-                return value(*args)
+                answer = value(*args)
+                if name == "shell" and key and key[2] == "1" and key[1] in self.down:
+                    self.down.remove(
+                        key[1]
+                    )  # a stop before the camera had it: the key is still down
+                return answer
             finally:
                 last["ended"] = round(time.time(), 3)
 
@@ -173,6 +176,12 @@ class Recorded:
     def __setattr__(self, name: str, value: Any) -> None:
         """Set it on the inner link (the layers set its state there)."""
         setattr(self.inner, name, value)
+
+
+def let_go(link: Any) -> None:
+    """Release the keys that a stopped step holds (``Recorded.down``)."""
+    for key in reversed(list(link.down)):
+        camprim.shell(link, f"ui key {key} 1")
 
 
 #: What the flight recorder peeks each second: name -> (uncached address, bytes). V = the firmware code that reads or
@@ -671,8 +680,7 @@ class CameraEnv(Env):
 
         def rest() -> list[str]:
             """The camera at rest in live view: a case that was stopped may hold a key, or a photo may be under way."""
-            for key in reversed(list(self.link.down)):
-                camprim.shell(self.link, f"ui key {key} 1")
+            let_go(self.link)
             quiet = waited = 0.0
             while self.made is not None and quiet < QUIET and waited < camrun.SHOT_WAIT:
                 self.cam.wait(camrun.POLL)  # type: ignore[union-attr]
