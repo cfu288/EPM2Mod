@@ -240,7 +240,7 @@ The Python test suite verifies everything from individual functions to real came
 | Integration | `tests/integration` | Subsystems together: the firmware image in the emulator, the stock firmware, the app server with the fake camera | Pull requests that touch Python; the emulator tests, pull requests that touch firmware |
 | Features | `tests/features` | The [cases of each feature](testing.md#the-test-suite), in the emulator and on the camera | The emulator cases, from one camera's settings, on pull requests that touch firmware; the camera cases never |
 
-`uv run pytest` in `cli/` runs every test that needs only your computer. To run the others, add `--on emulator` or `--on camera`; [the test suite](testing.md#the-test-suite) explains these options. To run the tests in parallel, add `-n auto`, as CI does. With `--on camera`, pytest refuses it, because there is one camera. The camera cases of a release must need nobody at the camera and fit in 15 minutes. `--build NAME` names the build under test (default: the pinned build). Coverage depends on available local artifacts:
+`uv run pytest` in `cli/` runs every test that needs only your computer. To run the others, add `--on emulator` or `--on camera`; [the test suite](testing.md#the-test-suite) explains these options. To run the tests in parallel, add `-n auto`, as CI does. With `--on camera`, pytest refuses it, because there is one camera. The camera cases of a release must need nobody at the camera and fit in 20 minutes. `--build NAME` names the build under test (default: the pinned build). Coverage depends on available local artifacts:
 
 | Prerequisite | What tests verify |
 |---|---|
