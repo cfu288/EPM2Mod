@@ -1,0 +1,610 @@
+{
+ "name": "myset-lens",
+ "description": "Mysets by Lens (GitHub issue 187; experiments/2026-12-26-lens-myset/NOTES.md): attaching a linked lens in P, A, S or M switches its Myset on. Shooting Menu 1 > Reset/Myset has a sixth row, Mysets by Lens (setting 37, Off by default); the page of a saved Myset has Link Lens, or Unlink Lens, below Set and Reset; the row of a linked Myset shows the lens's focal length. The links and the last lens are in the settings memory's unused tail (0x60404400, 40 B). With Debug Log On the log records what the lens rule did (myset_lens, 2835) and each change of a link (myset_link, 2836). 1501 B of code and data in three string pools of segment 2; five call sites; nine text pointers in every language; the build id bc2e39aaac59a4e7 of data/logdict/events-bc2e39aaac59a4e7.json in the log's block header. Needs the specs of data/builds/webcam-17.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "bc2e39aaac59a4e7",
+ "_symbols": {
+  "SEEN": "0x7EC1067C",
+  "LENS": "0x7EC10680",
+  "TICK": "0x7EC1068A",
+  "LENSNOW": "0x7EC107BC",
+  "FIXL": "0x7EC107CF",
+  "ACT": "0x7EC107E4",
+  "LINKS": "0x7EC10801",
+  "ITEMS": "0x7EC11FFC",
+  "VALUE": "0x7EC1204E",
+  "SETTEXT": "0x7EC1206A",
+  "NUM": "0x7EC120E0",
+  "ROWNO": "0x7EC1210D"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7EF65C",
+   "expect": "404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e7423004040404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e7420706f736974696f6e49445b25645d004040404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e7420704d6f7665526573756c745b25645d004040404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e74206368616e6765506167655b25645d004040404040404040404040404f6c794866774f70654564744274793a3a6d6f766543757272656e74004040404040404040404040404f6c794866774f70654564744274793a3a67657450616765496e666f23004040404040404040404040404f6c794866774f70654564744274793a3a67657450616765496e666f004040404040404040404040404f6c794866774f70654564744274793a3a67657443757272656e74496e666f23004040404040404040404040404f6c794866774f70654564744274793a3a67657443757272656e74496e666f004040404040404040404040404f6c794866774f70654564744274793a3a6d616b65436c656172536b696e5072657669657723004040404040404040404040404f6c794866774f70654564744274793a3a6d616b65436c656172536b696e50726576696577004040404040404040404040404f6c794866774f70654564744274793a3a73656c656374436c656172536b",
+   "new": "01000000cd0a00f018dced85bcffdd53ccd8ff0004f004f82544f0f183fcde00444060f80224acc80600f81224cd1301000482fca57c06c17eaa00c91e8008a501c905cccb00a500c905ccf30000fc817c06c17e8007ccb800a6c905cce1008025dd45f1a6ff0004a001c81a00fc817c06c17ef80220a8c905ccc400f81a208006cc8d00fca57c06c17ea501c912f80220a8c90cfc897c06c17e8001ca728c28f7a003c71a28f9a003c714f80220a000c905cc8b0000f812208005ca53fc897c06c17ef81a20989f0070a8c80d20084dbf04c9f78002ca38f1dcfac0ec03ddc8f0a6ff0004a001c9ed2310f1dcac8004c81ef83e24ddcc2e0c000000dd65cbd8ff0004f004f1dcf82574f0f18003fca942d04fbea502c827f8c308f21cf80624f8c110f214fca9d44a2b60f8c118f214f1e0892c130bdd7f8d8bff0000dff018fcac1e654f60a000c808fca4b0674f60df0004fca424444060fac0c708acc905dfc00cdce636b8ff84cd1c00f018a000c907dc89cb1d00a001c907dc8fcb1d00dc99cb1d008388f8c003fcc000444060f1e3af00c91a88fac0ec03dd0bf0a6ff0004a001c905cc8b000063cc8600cd92ff000477af01c849a0009a04c851a4c840fcdc004440608504f004f194c9069500f014200829ffc9f263fca5dc674f60f8170400fc817c06c17efc812044406080258501ddde141f00e0209a01ca1000639a02af01c908a500c8289a03fca842d04fbea002c81c89f8c108f1d8f211f1e4fca5b0674f602c140bdd8b8c8bff00008cdff018",
+   "_addr": "0x7EC1067C",
+   "_note": "LENS, TICK, LENSNOW, FIXL, ACT, LINKS: the lens rule and the links; in a string pool that nothing reads (0x7EC1067C-0x7EC108F0, 63 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7F0FDC",
+   "expect": "40404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e7423004040404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e7420706f736974696f6e49445b25645d004040404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e7420704d6f7665526573756c745b25645d004040404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e74206368616e6765506167655b25645d004040404040404040404040404f6c794866774f70654564745265793a3a6d6f766543757272656e74004040404040404040404040404f6c794866774f70654564745265793a3a6765745061676549",
+   "new": "cff0f8fefc920cfa6aa8002aa088fac0ec03dd14d8a6ff0004a001c930dda3e7ffff0004a000c8258f01f8c203f1e8fc04004440602e1107a4c9052e1207fcdcb896c37ef878042a02f0788cf8725cdff014829283fac318fcaf03c507cd1100f0188898ddd8fc1e00a00cdff0188c8534f254fcde4094c37ef162f1dafca000d0f3bffa208809850ef060a000c80cf0722002220229ffc9f2f8c303fcdf00444060f16f73a000c837f86f04af00c830a50ac206f1eaca088020f07222028ccd2500c00cf86306acc80d852df0762202cd1400c00c806df072f87202220400f072dff018856408f2d0f264a000c90aaa00c906a501c90a8a012830f0722202f2e384f2d0850af264818ca500c9dbdfc00cf063a005c70628faf073dc72ff1c00",
+   "_addr": "0x7EC11FFC",
+   "_note": "ITEMS, VALUE, SETTEXT, NUM, ROWNO: the menu; in a string pool that nothing reads (0x7EC11FFC-0x7EC121A3, 135 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x818420",
+   "expect": "202020746d705f772025640020202020746d705f6820256400436170506c745f506c61795472696d6d696e673a3a6368616e67655f656e6c617267652300656e6c617267655f666c616720256400202020206f75747075745f6d6f64652020202020202020256400202020205f63757272656e745f656e6c617267652e6d6f6465202020202020256400202020205f63757272656e745f656e6c617267652e6d6f64655f6964782020256400202020205f63757272656e745f656e6c617267652e726174655f6964782020256400202020205f63757272656e745f656e6c617267652e72617465202020202020256400202020205f63757272656e745f656e6c617267652e7069635f73697a652e77202020202020202020256400202020205f63757272656e745f656e6c617267652e7069635f73697a652e68202020202020202020256400202020205f63757272656e745f656e6c617267652e6f75747075745f73697a652e77202020202020202020256400202020205f63757272656e745f656e6c617267652e6f75747075745f73697a652e68202020202020202020256400436170506c745f506c61795472696d6d696e673a3a6368616e67655f656e6c6172676500436170506c745f506c61795472696d6d696e673a3a6765745f70696373697a655f746f5f6d6f64652829206d6f6465203d20256400202020204d4f44455f50535f4f544845525f484c53203d3d206d6f646500202020204d4f44455f554e534554203d3d206d6f646500202020206d6f646520256400202020205f63757272656e745f656e6c617267652e626173655f7069635f73697a652e7720202020256400202020205f63757272656e745f656e6c617267652e626173655f7069635f73697a",
+   "new": "530065007400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005300650074000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000053006500740000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000530065007400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004d007900730065007400730020006200790020004c0065006e00730000004c0069006e006b0020004c0065006e007300000055006e006c0069006e006b0020004c0065006e007300000041007400740061006300680069006e0067002000740068006900730020006c0065006e0073002000770069006c006c000d000a00730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e00000041007400740061006300680069006e0067002000740068006900730020006c0065006e0073002000770069006c006c0020006e006f000d000a006c006f006e006700650072002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e0000000000230200000608000024020000e803000025020000e903000026020000ea03000027020000eb0300008d02000025000000280200000608000029020000e80300002a020000e90300002b020000ea0300002c020000eb0300008d020000250000000000000000000000420201026202000000000000d00700001c020102b703000000000000d0070000130701021107000000000000d0070000",
+   "_addr": "0x7EC39440",
+   "_note": "the four value texts, the five new texts, the child list of the page Reset/Myset, the entries of its Myset pages; in a string pool that nothing reads (0x7EC39440-0x7EC396D2, 10 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8B4314",
+   "expect": "dd3e39b0ffc00c",
+   "new": "dd4cb3f3ffc00c",
+   "_addr": "0x7ECD5334",
+   "_note": "the mode handler 0x7ECD5270: the call of the check \"no button holds this Myset\" -> `call LENS,[d2,d3],12` (the lens rule, then the same check)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1F3D",
+   "expect": "690fba",
+   "new": "73d801",
+   "_addr": "0x7EBF2F5D",
+   "_note": "FIXA (myset-button-2), no button holds the Myset that is on: `jmp FIXE` -> `jmp FIXL` (a Myset that a lens switched on stays; else FIXE)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1F40",
+   "expect": "ff",
+   "new": "00",
+   "_addr": "0x7EBF2F60",
+   "_note": "FIXA (myset-button-2), no button holds the Myset that is on: `jmp FIXE` -> `jmp FIXL` (a Myset that a lens switched on stays; else FIXE)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9CC34D",
+   "expect": "a500c808a501c813ca20",
+   "new": "dc7734e2ffcbcbcbcbcb",
+   "_addr": "0x7EDED36D",
+   "_note": "OK on the Set / Reset page of a Myset: `cmp 0,d1; beq Set; cmp 1,d1; beq Reset; bra end` -> `jmp ACT` and nops"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C128E",
+   "expect": "dd8afa0100a00c",
+   "new": "dda0fde2fff018",
+   "_addr": "0x7EDE22AE",
+   "_note": "the sub-item page's read of a row's setting: `call 0x7EE01D38,[d2,a2],12` -> `call VALUE,[d2,d3,a2,a3],24` (writes the texts of the rows Myset1-4, then the same read)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C1038",
+   "expect": "18a004c32e",
+   "new": "dcb500e3ff",
+   "_addr": "0x7EDE2058",
+   "_note": "the opening of the page Reset/Myset: `exth d0; cmp 4,d0; ble` -> `jmp ROWNO` (six rows, not five)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE4E58",
+   "expect": "02000000bc58007f",
+   "new": "030000009896c37e",
+   "_addr": "0x7F005E78",
+   "_note": "list 96, the page of Myset1: 2 entries -> 3, in the pool above"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBEED88",
+   "expect": "198fdc7e",
+   "new": "fc1fc17e",
+   "_addr": "0x7F00FDA8",
+   "_note": "list 96, method +160 (which entries can be chosen): 0x7EDC8F19 -> ITEMS"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBCF46C",
+   "expect": "62020000",
+   "new": "0c070000",
+   "_addr": "0x7EFF048C",
+   "_note": "value display record of the row Myset1, a saved Myset: text 610 \"Set\" -> 1804 (SETTEXT writes it)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE4E64",
+   "expect": "02000000dc58007f",
+   "new": "030000009896c37e",
+   "_addr": "0x7F005E84",
+   "_note": "list 97, the page of Myset2: 2 entries -> 3, in the pool above"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBEEE2C",
+   "expect": "198fdc7e",
+   "new": "fc1fc17e",
+   "_addr": "0x7F00FE4C",
+   "_note": "list 97, method +160 (which entries can be chosen): 0x7EDC8F19 -> ITEMS"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBCF4AC",
+   "expect": "62020000",
+   "new": "0d070000",
+   "_addr": "0x7EFF04CC",
+   "_note": "value display record of the row Myset2, a saved Myset: text 610 \"Set\" -> 1805 (SETTEXT writes it)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE4E70",
+   "expect": "02000000fc58007f",
+   "new": "030000009896c37e",
+   "_addr": "0x7F005E90",
+   "_note": "list 98, the page of Myset3: 2 entries -> 3, in the pool above"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBEEED0",
+   "expect": "198fdc7e",
+   "new": "fc1fc17e",
+   "_addr": "0x7F00FEF0",
+   "_note": "list 98, method +160 (which entries can be chosen): 0x7EDC8F19 -> ITEMS"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBCF4EC",
+   "expect": "62020000",
+   "new": "0e070000",
+   "_addr": "0x7EFF050C",
+   "_note": "value display record of the row Myset3, a saved Myset: text 610 \"Set\" -> 1806 (SETTEXT writes it)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE4E7C",
+   "expect": "020000001c59007f",
+   "new": "030000009896c37e",
+   "_addr": "0x7F005E9C",
+   "_note": "list 99, the page of Myset4: 2 entries -> 3, in the pool above"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBEEF74",
+   "expect": "198fdc7e",
+   "new": "fc1fc17e",
+   "_addr": "0x7F00FF94",
+   "_note": "list 99, method +160 (which entries can be chosen): 0x7EDC8F19 -> ITEMS"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBCF52C",
+   "expect": "62020000",
+   "new": "0f070000",
+   "_addr": "0x7EFF054C",
+   "_note": "value display record of the row Myset4, a saved Myset: text 610 \"Set\" -> 1807 (SETTEXT writes it)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBCEDEC",
+   "expect": "8b024905ea01000002000000070001005c020000",
+   "new": "0900e10025000000020000000700010010070000",
+   "_addr": "0x7EFEFE0C",
+   "_note": "sub-item record 116: panel 651's Myset1 -> the sixth row of panel 9 (Reset/Myset): Mysets by Lens, setting 37"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9580",
+   "expect": "3494ff7e",
+   "new": "3096c37e",
+   "_addr": "0x7EFFA5A0",
+   "_note": "panel 9 (Reset/Myset), child list 0x7EFF9434 -> 0x7EC39630: its 5 + 5 entries, with (list 653, setting 37) after each five"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBEB74C",
+   "expect": "eb0109000000000001000000f0b8007f",
+   "new": "250002000000000001000000888c007f",
+   "_addr": "0x7F00C76C",
+   "_note": "list 653 (panel 651's Myset2 picker): setting 491 -> the stock Off / On entries of list 257 for setting 37"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD5120",
+   "expect": "eb01000000000000020000005b050000",
+   "new": "2500000000000000020000005b050000",
+   "_addr": "0x7EFF6140",
+   "_note": "value display record of setting 491 -> setting 37, value 0: Off"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD5020",
+   "expect": "eb01000001000000020000002b060000",
+   "new": "250000000100000002000000c6000000",
+   "_addr": "0x7EFF6040",
+   "_note": "value display record of setting 491 -> setting 37, value 1: On"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C1CAB",
+   "expect": "05",
+   "new": "06",
+   "_addr": "0x7EDE2CCB",
+   "_note": "OK on a row of the page Reset/Myset opens the entry 5 -> 6 places after the row's own"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308B14",
+   "expect": "600bf5bf940bf5bfc80bf5bffc0bf5bf300cf5bf640cf5bf980cf5bfcc0cf5bf000df5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language bgr: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x314254",
+   "expect": "445df4bf6c5df4bf945df4bfbc5df4bfe45df4bf0c5ef4bf345ef4bf5c5ef4bf845ef4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language chs: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F894",
+   "expect": "9c5df4bfc45df4bfec5df4bf145ef4bf3c5ef4bf645ef4bf8c5ef4bfb45ef4bfdc5ef4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language cht: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x334CB8",
+   "expect": "44f8f4bf80f8f4bfbcf8f4bff8f8f4bf34f9f4bf70f9f4bfacf9f4bfe8f9f4bf24faf4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language csy: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349FFC",
+   "expect": "1cf4f4bf54f4f4bf8cf4f4bfc4f4f4bffcf4f4bf34f5f4bf6cf5f4bfa4f5f4bfdcf5f4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language dan: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x36077C",
+   "expect": "a80bf5bfe20bf5bf1c0cf5bf560cf5bf900cf5bfca0cf5bf040df5bf3e0df5bf780df5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language deu: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x377DDC",
+   "expect": "ae1af5bfe81af5bf221bf5bf5c1bf5bf961bf5bfd01bf5bf0a1cf5bf441cf5bf7e1cf5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language ell: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38D388",
+   "expect": "f2faf4bf2afbf4bf62fbf4bf9afbf4bfd2fbf4bf0afcf4bf42fcf4bf7afcf4bfb2fcf4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language enu: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A2DAC",
+   "expect": "c4fef4bf04fff4bf44fff4bf84fff4bfc4fff4bf0400f5bf4400f5bf8400f5bfc400f5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language esp: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B80C0",
+   "expect": "20f5f4bf58f5f4bf90f5f4bfc8f5f4bf00f6f4bf38f6f4bf70f6f4bfa8f6f4bfe0f6f4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language eti: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD9D8",
+   "expect": "fcfbf4bf36fcf4bf70fcf4bfaafcf4bfe4fcf4bf1efdf4bf58fdf4bf92fdf4bfccfdf4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language fin: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E4200",
+   "expect": "420cf5bf820cf5bfc20cf5bf020df5bf420df5bf820df5bfc20df5bf020ef5bf420ef5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language fra: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FACF0",
+   "expect": "3610f5bf6a10f5bf9e10f5bfd210f5bf0611f5bf3a11f5bf6e11f5bfa211f5bfd611f5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language hrv: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4113A8",
+   "expect": "000bf5bf380bf5bf700bf5bfa80bf5bfe00bf5bf180cf5bf500cf5bf880cf5bfc00cf5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language hun: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4274D0",
+   "expect": "c205f5bffa05f5bf3206f5bf6a06f5bfa206f5bfda06f5bf1207f5bf4a07f5bf8207f5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language ind: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43DA1C",
+   "expect": "9809f5bfcc09f5bf000af5bf340af5bf680af5bf9c0af5bfd00af5bf040bf5bf380bf5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language ita: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44D354",
+   "expect": "ee9ef4bf1e9ff4bf4e9ff4bf7e9ff4bfae9ff4bfde9ff4bf0ea0f4bf3ea0f4bf6ea0f4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language jpn: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45CAD4",
+   "expect": "c89df4bff89df4bf289ef4bf589ef4bf889ef4bfb89ef4bfe89ef4bf189ff4bf489ff4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language kor: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x473630",
+   "expect": "440ff5bf7e0ff5bfb80ff5bff20ff5bf2c10f5bf6610f5bfa010f5bfda10f5bf1411f5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language lth: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x48A16C",
+   "expect": "4e11f5bf8211f5bfb611f5bfea11f5bf1e12f5bf5212f5bf8612f5bfba12f5bfee12f5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language lvi: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F7CC",
+   "expect": "e8faf4bf20fbf4bf58fbf4bf90fbf4bfc8fbf4bf00fcf4bf38fcf4bf70fcf4bfa8fcf4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language msl: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B5E9C",
+   "expect": "f80bf5bf300cf5bf680cf5bfa00cf5bfd80cf5bf100df5bf480df5bf800df5bfb80df5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language nld: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4CA4A4",
+   "expect": "62ecf4bf9aecf4bfd2ecf4bf0aedf4bf42edf4bf7aedf4bfb2edf4bfeaedf4bf22eef4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language nor: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E1140",
+   "expect": "a411f5bfdc11f5bf1412f5bf4c12f5bf8412f5bfbc12f5bff412f5bf2c13f5bf6413f5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language plk: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F8840",
+   "expect": "9816f5bfd216f5bf0c17f5bf4617f5bf8017f5bfba17f5bff417f5bf2e18f5bf6818f5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language ptg: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50F42C",
+   "expect": "da10f5bf0e11f5bf4211f5bf7611f5bfaa11f5bfde11f5bf1212f5bf4612f5bf7a12f5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language rom: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x523BCC",
+   "expect": "b0e9f4bfe4e9f4bf18eaf4bf4ceaf4bf80eaf4bfb4eaf4bfe8eaf4bf1cebf4bf50ebf4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language rus: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x538D78",
+   "expect": "5ef5f4bf96f5f4bfcef5f4bf06f6f4bf3ef6f4bf76f6f4bfaef6f4bfe6f6f4bf1ef7f4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language sky: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5507BC",
+   "expect": "aa17f5bfe017f5bf1618f5bf4c18f5bf8218f5bfb818f5bfee18f5bf2419f5bf5a19f5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language slv: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x566CA0",
+   "expect": "280af5bf5c0af5bf900af5bfc40af5bff80af5bf2c0bf5bf600bf5bf940bf5bfc80bf5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language srb: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57C0D0",
+   "expect": "32faf4bf6afaf4bfa2faf4bfdafaf4bf12fbf4bf4afbf4bf82fbf4bfbafbf4bff2fbf4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language sve: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58F25C",
+   "expect": "e4d1f4bf24d2f4bf64d2f4bfa4d2f4bfe4d2f4bf24d3f4bf64d3f4bfa4d3f4bfe4d3f4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language tha: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A4010",
+   "expect": "e2f3f4bf16f4f4bf4af4f4bf7ef4f4bfb2f4f4bfe6f4f4bf1af5f4bf4ef5f4bf82f5f4bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language trk: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5BA338",
+   "expect": "3e06f5bf7206f5bfa606f5bfda06f5bf0e07f5bf4207f5bf7607f5bfaa07f5bfde07f5bf",
+   "new": "4094c37e7494c37ea894c37edc94c37e1095c37e2e95c37e4295c37e5a95c37eba95c37e",
+   "_note": "language ukr: the pointers of the texts 1804-1812 (Anti-Shock 20 to 28 s, which no menu offers) -> the new texts in segment 2"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "56",
+   "new": "bc",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 56 -> bc (data/logdict/events-bc2e39aaac59a4e7.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "41",
+   "new": "2e",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 41 -> 2e (data/logdict/events-bc2e39aaac59a4e7.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "80",
+   "new": "39",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 80 -> 39 (data/logdict/events-bc2e39aaac59a4e7.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "ee",
+   "new": "aa",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 ee -> aa (data/logdict/events-bc2e39aaac59a4e7.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "b5",
+   "new": "ac",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 b5 -> ac (data/logdict/events-bc2e39aaac59a4e7.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "02",
+   "new": "59",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 02 -> 59 (data/logdict/events-bc2e39aaac59a4e7.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "9d",
+   "new": "a4",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 9d -> a4 (data/logdict/events-bc2e39aaac59a4e7.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "93",
+   "new": "e7",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 93 -> e7 (data/logdict/events-bc2e39aaac59a4e7.json)"
+  }
+ ]
+}
