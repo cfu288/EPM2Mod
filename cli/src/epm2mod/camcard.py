@@ -8,6 +8,7 @@ card's file system.
 
 from __future__ import annotations
 
+import contextlib
 import re
 from collections.abc import Callable
 
@@ -101,19 +102,22 @@ def write_file(
         }.get(code, f"answer 0x{code:04X}")
         raise CardWriteError(f"{name}: {what}: {cause}")
 
-    send(OPEN, path.encode("ascii"), "open")
+    opened = False
     try:
+        send(OPEN, path.encode("ascii"), "open")
+        opened = True
         for start in range(0, len(data), piece):
             written = send(DATA, data[start : start + piece], "write")
             if written and written[0] != min(start + piece, len(data)):
                 raise CardWriteError(
                     f"{name}: the camera wrote {written[0]} bytes, not {start + piece}"
                 )
-    except CardWriteError:
-        try:
-            send(CLOSE, CLOSE_DATA, "close")
-        except CardWriteError:
-            pass
+    except BaseException as error:  # Ctrl-C too: the camera would keep the file open
+        if opened or not isinstance(
+            error, CardWriteError
+        ):  # a refused open opened nothing
+            with contextlib.suppress(UnavailableError):
+                send(CLOSE, CLOSE_DATA, "close")
         raise
     done = send(CLOSE, CLOSE_DATA, "close")
     if done and done[0] != len(data):
