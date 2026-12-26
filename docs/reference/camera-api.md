@@ -33,7 +33,7 @@ Use this page as a lookup table for exact command spellings, arguments, answers,
 
 - [camera-shell.md](../dev/camera-shell.md) explains how to connect the camera, run `epm2mod camera`, and work within the safety rules, with sample answers.
 - [camera-scripts.md](../dev/camera-scripts.md) teaches how to write, compile, and run your own card script on the camera.
-- [testing.md#regression-cases](../dev/testing.md#regression-cases) covers the regression cases, which check every feature on the camera over the cable.
+- [testing.md#the-test-suite](../dev/testing.md#the-test-suite) covers the test cases, which check every feature on the camera over the cable.
 - [recipes.md](../dev/recipes.md) gives ready-made command lines for common tasks.
 
 ## How to read the entries
@@ -436,7 +436,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 27 | Playback display | Stock list is 0, 4, 7, 8, 10; 11 is the step before Light Box | u8, 0 | none | code (the list); camera (toggles 0 and 7 in release-3); meaning of each value unknown |
 | 28 | Live view display (cycled by INFO) | 0 = Image Only, 1 = shooting information (the start value), 11 = Level Gauge, 14 = histogram | u8, 5 | 3 | lab (screens, 2026-12-25) |
 | 35 | Unknown | Firmware list: 0, 1, 16 | u8, 0 | 3 (4 when info 109 = 1 or 2) | unknown |
-| 40 | AF target area | 0 = a single target, 2 = all targets | u8, 0 | unknown | lab (the regression cases) |
+| 40 | AF target area | 0 = a single target, 2 = all targets | u8, 0 | unknown | lab (the test cases) |
 | 43 | Shooting mode | 3 = P, 4 = A, 5 = S, 6 = M | u8, 0 | 3 | camera (3), lab (4, 5, 6: MENU from live view in P, then one, two, or three DOWN and OK) |
 | 45 | Movie quality, size (with 405 and 694) | 6 = 1920 × 1080, 3 = 1280 × 720, 4 = 640 × 480 | unknown | unknown | code ([movie notes](../../experiments/2026-11-08-feature-map/sections/10c-movie.md)); camera value 6 |
 | 46 | Unknown | A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |
@@ -490,7 +490,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 555 | Drive | 0 = Single, 2 = Sequential H. Write 549 and 625 along with it, as the live control does | u8, 0 | 3 (4 when info 109 = 1 or 2) | camera, lab |
 | 566 | Unknown | unknown | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 593 | Spot: MENU → SETUP → Custom Menu → E → Spot Metering → Spot | 0 = Off, 1 = On | u8, 0 | 3 (myset-coverage) | camera, lab |
-| 607 | The kind of spot metering in use | 0 = Spot, 1 = Spot Hilight, 2 = Spot Shadow | u8, 0 | unknown | lab (the regression cases) |
+| 607 | The kind of spot metering in use | 0 = Spot, 1 = Spot Hilight, 2 = Spot Shadow | u8, 0 | unknown | lab (the test cases) |
 | 616 | Unknown | Resetting Myset1 sets its Myset bank value to the default | u8, 0 | 3 (4 when info 109 = 2) | camera (the Reset effect); meaning unknown |
 | 621 | Spot Shadow: MENU → SETUP → Custom Menu → E → Spot Metering → Spot Shadow | 0 = Off, 1 = On | u8, 0 | 3 (myset-coverage) | lab (spot-menu) |
 | 625 | Drive companion | Same as 549 | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab |

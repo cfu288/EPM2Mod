@@ -49,7 +49,7 @@ from fast checks on a computer to the one expensive step: running on the camera.
    build. See [Checks](conventions.md#checks).
 6. **Feature tests in the emulator.** Area-specific scenario and lab tests confirm the feature works before involving
    the camera: `scen_guard.py`, `filmcheck.py`, `artbkt-test` or the tests in `cli/tests/integration`. Before you flash a
-   build, also run the [regression cases](#regression-cases) in the emulator.
+   build, also run the [feature tests in the emulator](#in-the-emulator).
 7. **Camera log before the flash.** A person adds a log entry with the sha256 and the status
    **Candidate, not flashed.** so the record exists even if the flash fails. See
    [camera testing rule](conventions.md#camera-testing-rule).
@@ -64,19 +64,58 @@ from fast checks on a computer to the one expensive step: running on the camera.
 
 The release test plan for a firmware change is handled during the release process. See [Release](#release).
 
-## Regression cases
+## The test suite
 
-A regression case checks one behavior of one feature, as in "Fn loads the Myset I chose, and Fn again brings my settings
-back". It has one reason to fail, so its name tells you what broke. The cases answer one question before a release: does
-everything that worked in the last release still work?
+All Python tests are one pytest suite in `cli/tests`. The tests of `web/` (Vitest and Playwright) and of the macOS app
+(Swift) keep their own tools.
 
-Each case runs at the cheapest level that shows its behavior:
+A test that says nothing about itself needs only a computer. The decorator `@case` marks a test as a **case**: a test that
+checks one behavior of one feature, as in "Fn loads the Myset I chose, and Fn again brings my settings back". A case has
+one reason to fail, so its name tells you what broke. The decorator also says where the test can run and when:
 
-| Level | What runs | Where the case is |
-|---|---|---|
-| computer | Our code with a made-up camera: a pulled cable, a full card, a low battery, another camera | Any test in `cli/tests` with the mark `case(FEATURE, SENTENCE)` |
-| emulator | The firmware, from several start settings | `cli/tests/regression` |
-| camera | A real camera over the cable: a photo's film simulation and exposure, the lens, live view, video | `cli/tests/regression` |
+```python
+@case("mysets", on=EMULATOR)
+def test_fn(lab: Lab, p: Profile) -> None:
+    """Fn loads the Myset I chose, and Fn again brings my settings back."""
+
+
+@case("webcam", on=CAMERA, when=SOAK)
+def test_soak(c: CameraCase) -> None:
+    """The webcam streams for an hour and more, until the camera's heat stays level."""
+```
+
+| `on` | What runs |
+|---|---|
+| `COMPUTER` (without `on`) | Our code with a made-up camera: a pulled cable, a full card, a low battery, another camera |
+| `EMULATOR` | The firmware, from several start settings |
+| `CAMERA` | A real camera over the cable: a photo's film simulation and exposure, the lens, live view, video |
+| `(EMULATOR, CAMERA)` | The same test in each |
+
+| `when` | Meaning |
+|---|---|
+| (without `when`) | It runs whenever you choose its place |
+| `RELEASE` | It must also pass on the camera before a release |
+| `SOAK` | It takes hours on the camera. Run it after a change of the streaming code |
+| `SLOW` | It takes long in the emulator |
+| `PERSON` | It needs a person at the camera |
+
+To choose tests, use these options from `cli/`. They work together, and with a file name:
+
+| Command | What runs |
+|---|---|
+| `uv run pytest` | Everything that needs only this computer |
+| `uv run pytest --on emulator -n auto` | Every emulator test, except those with `SLOW` |
+| `uv run pytest --on camera` | Every camera test, except those with `SOAK` or `PERSON` |
+| `uv run pytest --on camera --when release` | The camera tests that a release needs |
+| `uv run pytest --on camera --when soak` | Only the tests with `SOAK`. The same works for `slow` and `person` |
+| `uv run pytest --on emulator --feature mysets` | One feature |
+
+Only `--on camera` opens the camera's USB link. In any other run, a test that tries to open it fails.
+
+## Results before a release
+
+The cases answer one question before a release: does everything that worked in the last release still work? A result belongs
+to the place where the case ran, so a pass in the emulator never counts for the camera.
 
 To see each feature with its cases and what they last measured, run:
 
@@ -93,8 +132,8 @@ Each case has one of these states:
 | failed | Its last run failed. The line below it has the measured value |
 | flaky | It failed once and passed later, and nobody wrote down the cause and the fix. It does not count |
 
-`build pin` and `release check` refuse a build until every case counts, and until every feature has a camera case and a
-case at another level. When a feature goes without one, `cli/tests/settings/features.json` gives the reason in `accepted`.
+`build pin` and `release check` refuse a build until every case counts, and until every feature has a case with `RELEASE`
+and a case below the camera. When a feature goes without one, `cli/tests/settings/features.json` gives the reason in `accepted`.
 
 A case has two results. The first is its behavior. The second is whether something else changed, such as a setting that
 the case did not touch. When the set-up of a case breaks, the case reports `not run`, because it then says nothing about
@@ -105,7 +144,7 @@ the feature.
 To check a build before a release, run this command from `cli/`. It takes less than 10 minutes on a computer with 24 cores:
 
 ```sh
-uv run pytest tests/regression -n auto --build NAME --starts release --record-cases
+uv run pytest --on emulator --when release -n auto --build NAME --record-cases
 ```
 
 `--starts` chooses the camera settings that each case starts from. A feature can fail because of one setting, and other
@@ -115,8 +154,9 @@ people's cameras have other settings than the test camera.
 |---|---|---|
 | `one` | One real camera's | CI, on each firmware change |
 | `few` | Stock defaults, two real cameras' and one combination | While you work |
-| `release` | As `few`, and as `all` for each feature whose firmware changed since the last release | Before a release |
 | `all` | Combinations in which every pair of values that the feature depends on occurs. It takes about 20 minutes | Before you flash a build |
+
+`--when release` runs as `few`, and as `all` for each feature whose firmware changed since the last release.
 
 `--record-cases` keeps the cases that passed in `docs/release-tests/NAME.json`. Commit that file.
 
@@ -125,7 +165,7 @@ To find out what else changed, each case compares the camera's state at its end 
 `case_differs` in `docs/release-tests/NAME.json` with the spec that makes it. After a release, write the new baseline:
 
 ```sh
-uv run pytest tests/regression -n auto --build RELEASED_BUILD --write-baseline
+uv run pytest --on emulator -n auto --build RELEASED_BUILD --write-baseline
 ```
 
 When a case fails, set `FANOUT_SHRINK=1` to get the fewest settings with which it still fails. The Disable IBIS image runs
@@ -133,11 +173,11 @@ unless you set `FANOUT_IMAGE=standard`.
 
 ### On the camera
 
-The camera cases need nobody at the camera, and together they take at most 15 minutes. To run the ones that are due, run
-this command on the computer that the camera is plugged into:
+The cases with `RELEASE` need nobody at the camera, and together they take at most 15 minutes. To run the ones that are
+due, run this command on the computer that the camera is plugged into:
 
 ```sh
-uv run pytest tests/regression -m e2e --due --build NAME --sha256 HEX
+uv run pytest --on camera --when release --due --build NAME --sha256 HEX
 ```
 
 You can stop it at any time with Ctrl-C: the cases that already ran keep their result. Each case does this:
@@ -152,7 +192,8 @@ Cases that look at the same photos or the same stream share them, so the camera 
 
 Each case then adds a sealed attempt to its file in `docs/camera-runs/cases`. Commit that file, whether the case passed or
 not. The attempt names the image's sha256, the specs of the build, and a hash of the code and data that the case uses
-(`epm2mod.codedeps`). It stays valid while those are unchanged. On another build it counts only when every spec that
+(`epm2mod.codedeps`). It stays valid while those are unchanged. A change of what `@case` says about the test, or of the code
+that puts the camera back after the case, makes no result due. On another build it counts only when every spec that
 differs belongs to a feature that the case does not use.
 
 When a case fails, find the cause before you run it again. Add it to `fixes` in the case's file, under the `sha256` of the
@@ -167,19 +208,11 @@ failed attempt:
 When the camera or the room was wrong and not the code, give `"precondition"` in place of `"commit"`, with the name of the
 precondition that the case checks now.
 
-### Tests that are no regression case
-
-Two camera tests in `cli/tests/on_request` run only when you ask for them. No release waits for them.
-
-- `test_soak.py` streams the webcam for up to two hours. Run it after a change of the streaming code.
-- `test_install_update.py` updates the firmware over USB. It needs a person who sees that the screen is lit, so run it when
-  you install a build.
-
 ### Before a case runs on a camera
 
 A new or changed camera case first passes without one:
 
-- `uv run pytest tests/integration/test_camera_cases.py -n 8 --build NAME` runs the cases that need no USB feature on the
+- `uv run pytest --on emulator tests/integration/test_camera_cases.py -n 8 --build NAME` runs the cases that need no USB feature on the
   firmware in the emulator. They start from both cameras' settings, with slow answers and late keys, and stop halfway, and
   each time the camera must be put back. The emulator takes no photos, so this run makes them up.
 - `cli/tests/component/test_usb_cases.py` runs the webcam, tethering, screen and card cases on a made-up camera.
@@ -189,7 +222,8 @@ A new or changed camera case first passes without one:
 1. For a new feature, add its specs and what it depends on to `cli/tests/settings/features.json`. A spec that no feature
    lists shows as `NOT COVERED`.
 2. List what the photographer does with it, and what can go wrong: a refusal, a pulled cable, a full card. Write one case
-   for each, at the cheapest level that shows it.
+   for each, at the cheapest place that shows it: the computer, then the emulator, then the camera. Use
+   `on=(EMULATOR, CAMERA)` only when the set-up works on a camera without writing its memory.
 3. Put the set-up in `given` (`cli/tests/featurecases.py`), and judge one behavior in the test. The docstring is one
    sentence from the photographer's seat.
 4. Wait for a state, never for a fixed time. Find menu rows by their text.
@@ -201,7 +235,7 @@ These emulator tests use the camera from both cameras' settings, stop halfway, r
 everything, also after a power-off. CI runs a quick part of them. See [camera restore](camera-shell.md#camera-restore).
 
 ```sh
-uv run pytest tests/integration/test_camera_restore.py -n 8 --build NAME
+uv run pytest --on emulator tests/integration/test_camera_restore.py -n 8 --build NAME
 ```
 
 ## Command-line tool
@@ -209,7 +243,7 @@ uv run pytest tests/integration/test_camera_restore.py -n 8 --build NAME
 The command-line tool is the Python package in `cli/src/epm2mod/`. Because it writes to the user's SD card and
 communicates with the camera, its tests protect against writing bad files or sending wrong commands.
 
-1. **Unit and component tests.** Run `uv run pytest` in `cli/` ([test levels](conventions.md#tests)). Missing prerequisites skip their tests
+1. **Tests on the computer.** Run `uv run pytest` in `cli/` ([test folders](conventions.md#tests)). Missing prerequisites skip their tests
    locally but fail them in CI, so CI cannot pass by skipping. When the stock firmware is available, the suite also
    rebuilds every camera-tested build and verifies its recorded sha256, proving the shipped bytes match the tested
    bytes. See [Tests](conventions.md#tests).
@@ -262,7 +296,7 @@ passed.
 ## Camera runs
 
 Every camera run—whether a card script or a cabled session—adds wear to the camera and takes a person's time. The
-[regression cases](#regression-cases) hold the runs before a release. For any other run, such as a probe of a new feature,
+[camera cases](#on-the-camera) hold the runs before a release. For any other run, such as a probe of a new feature,
 write a plan first. It states:
 
 - **Requirements as first-person user stories,** such as "I use the camera as a webcam for an hour". Each story has
@@ -276,7 +310,7 @@ write a plan first. It states:
 - **Run length.** The rule that ends the run.
 
 While a cable session of the test suite is open, a flight recorder (`envs.FlightRecorder`) writes one line per second to
-`build/test-reports/e2e/flight-DATE-TIME.jsonl` and flushes each line to disk at once. This keeps the camera's last state on
+`build/test-reports/camera/flight-DATE-TIME.jsonl` and flushes each line to disk at once. This keeps the camera's last state on
 the computer if the camera leaves the USB bus. Each line has the GUI state; the power, sleep-timer, battery and
 shooting-task words; the new Debug Log records; and the last cable command. The recorder only peeks, and while the camera
 writes a photo it reads only the GUI state and the write flag.
@@ -294,19 +328,6 @@ at most 150 s, enough for a 60" exposure and its noise reduction.
 The sealed records of whole sessions in `docs/camera-runs/*.json` are from before the cases. `epm2mod.camruns` checks their
 seal, verdicts and wear, and CI checks each record that a change adds or edits.
 
-### Test levels
-
-The test suite is one pytest suite in `cli/tests`:
-
-- `unit`: one function, no camera.
-- `component`: one part with test doubles, such as the fake camera or a single hook in the emulator lab.
-- `integration`: the whole firmware in the emulator, or the app with the command-line tool and the packaging.
-- `regression`: the cases of each feature, in the emulator and on the camera.
-- `lint`: the document and writing checks that CI's lint step runs.
-
-From `cli/`, `uv run pytest` runs `unit` and `component`. Name a folder to run another level. `--checks-json FILE` and
-`--junitxml` write each check's result.
-
 ## Release
 
 Releases are triggered manually through `.github/workflows/release.yml`; merging to `main` publishes nothing. These
@@ -314,10 +335,10 @@ steps ensure that what ships to users matches what was tested.
 
 1. **Menus** (firmware). `tools/menu-check.sh release NAME` compares every menu screen in the emulator against the last
    final release. A passing result is recorded in `docs/release-tests/NAME.json`, which `release check` requires.
-2. **Regression cases** (firmware). Every [case](#regression-cases) of every feature counts for the build, in the emulator
+2. **Cases** (firmware). Every [case](#results-before-a-release) of every feature counts for the build, in the emulator
    and on the camera. `epm2mod release status` lists what is left.
 3. **Readiness** (firmware and command-line tool). `epm2mod release check --summary TEXT` verifies the camera-tested
-   pinned build, a clean `origin/main`, up-to-date generated documents, the menu comparison and every regression case. A
+   pinned build, a clean `origin/main`, up-to-date generated documents, the menu comparison and every case. A
    release of a named build (`--build`) does not check the cases. See
    [release check](commands-release.md#release-check).
 4. **Release candidate,** or rc (all three). Running the release workflow with `kind=rc` executes `tools/ci.sh`,

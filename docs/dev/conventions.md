@@ -230,17 +230,17 @@ Production tools and CI checks never import or read files under `experiments/`. 
 
 ## Tests
 
-The Python test suite verifies everything from individual functions to real camera behavior over USB. The tests live in `cli/tests`, with a folder and a marker for each level:
+The Python test suite verifies everything from individual functions to real camera behavior over USB. The tests live in `cli/tests`, with a folder for each kind:
 
-| Level | Folder | What it tests | When CI runs it |
+| Kind | Folder | What it tests | When CI runs it |
 |---|---|---|---|
 | Lint | `tests/lint` | The documents' links, the command list, the writing rules | Every pull request, beside black and mypy |
 | Unit | `tests/unit` | One function, no I/O | Every pull request |
 | Component | `tests/component` | One subsystem, with its dependencies replaced by the fake camera or by files | Every pull request |
-| Integration | `tests/integration` | Subsystems together: the firmware image in the emulator, the stock firmware, the app server with the fake camera | Pull requests that touch Python or firmware |
-| Regression | `tests/regression` | The [cases of each feature](testing.md#regression-cases), in the emulator and on the camera | The emulator cases from one camera's settings; the camera cases never: run them with the camera plugged in |
+| Integration | `tests/integration` | Subsystems together: the firmware image in the emulator, the stock firmware, the app server with the fake camera | Pull requests that touch Python; the emulator tests, pull requests that touch firmware |
+| Features | `tests/features` | The [cases of each feature](testing.md#the-test-suite), in the emulator and on the camera | The emulator cases, from one camera's settings, on pull requests that touch firmware; the camera cases never |
 
-`uv run pytest` in `cli/` runs the unit and component tests. Give a folder to run another level, for example `uv run pytest tests/integration`. CI adds `-n auto` to run the tests in parallel. Leave it out for the camera cases (`tests/regression -m e2e`), which have one camera. Without `-m e2e`, no camera case runs. The camera cases must need nobody at the camera and fit in 15 minutes ([regression cases](testing.md#regression-cases)). The webcam soak and the USB update are in `tests/on_request`, and run only when you ask for them. `--build NAME` names the build under test (default: the pinned build). Coverage depends on available local artifacts:
+`uv run pytest` in `cli/` runs every test that needs only your computer. To run the others, add `--on emulator` or `--on camera`; [the test suite](testing.md#the-test-suite) explains these options. To run the tests in parallel, add `-n auto`, as CI does. With `--on camera`, pytest refuses it, because there is one camera. The camera cases of a release must need nobody at the camera and fit in 15 minutes. `--build NAME` names the build under test (default: the pinned build). Coverage depends on available local artifacts:
 
 | Prerequisite | What tests verify |
 |---|---|

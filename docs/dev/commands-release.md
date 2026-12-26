@@ -1,12 +1,12 @@
 # Release commands
 
-A release goes into other people's cameras, so every firmware change since the last release must be tested on a real camera, and the shipped image must match the tested one. Use `uv run epm2mod release ACTION` on your computer to see which regression cases are left, check that everything needed is ready, and preview the release zip. These commands run locally and publish nothing. Only the GitHub Actions release workflow publishes a public release. It runs `release check` and `release package`, tests the zip, tags the commit, and publishes the release page.
+A release goes into other people's cameras, so every firmware change since the last release must be tested on a real camera, and the shipped image must match the tested one. Use `uv run epm2mod release ACTION` on your computer to see which test cases are left, check that everything needed is ready, and preview the release zip. These commands run locally and publish nothing. Only the GitHub Actions release workflow publishes a public release. It runs `release check` and `release package`, tests the zip, tags the commit, and publishes the release page.
 
 See [conventions.md](conventions.md#releases) for the full release process and versions, [testing.md](testing.md) for all test steps, [camera-scripts.md](camera-scripts.md) to write a camera script, and the [command-line reference](../reference/cli.md#epm2mod-release) for every option.
 
 ## Order of a release
 
-Before any release, every [regression case](testing.md#regression-cases) must count for the build. A regression case checks one behavior of one feature.
+Before any release, every [test case](testing.md#results-before-a-release) must count for the build. A case checks one behavior of one feature.
 
 1. Run the cases in the emulator, compared with the last release. See [In the emulator](testing.md#in-the-emulator).
 2. Declare any intentional menu screen changes in `docs/release-tests/NAME.json`.
@@ -23,7 +23,7 @@ The release candidate differs from the tested build only in its date label, so i
 
 ## release status
 
-Use `release status` to see each feature with its regression cases, and which of them count for the pinned build or a named build.
+Use `release status` to see each feature with its test cases, and which of them count for the pinned build or a named build.
 
 ```sh
 uv run epm2mod release status webcam-17
@@ -36,7 +36,7 @@ MYSETS
                    it never ran
 ```
 
-The last line gives the camera minutes that are left. The command exits with status 1 while a case does not count or a feature has no case. For the meaning of each state, see [Regression cases](testing.md#regression-cases).
+The last line gives the camera minutes that are left. The command exits with status 1 while a case does not count or a feature has no case. For the meaning of each state, see [Results before a release](testing.md#results-before-a-release).
 
 ## release plan
 
@@ -77,7 +77,7 @@ When the owner accepts a failing criterion as a known issue, add a row for it to
 
 ## release check
 
-Use `release check` to verify that the repository is ready for a release candidate or final release and to preview the release notes. It checks the regression cases, the menu comparison, git state, and build configuration before you trigger the GitHub workflow.
+Use `release check` to verify that the repository is ready for a release candidate or final release and to preview the release notes. It checks the test cases, the menu comparison, git state, and build configuration before you trigger the GitHub workflow.
 
 ```sh
 uv run epm2mod release check

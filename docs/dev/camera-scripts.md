@@ -35,7 +35,7 @@ You need a script for keys and pictures, because `epm2mod camera run` cannot sen
 - **[camera-shell.md](camera-shell.md):** Read or write settings and memory over the cable with `epm2mod camera run` when one-line commands are enough, such as checking the shutter count.
 - **[Camera API reference](../reference/camera-api.md):** Look up a step's arguments, Debug Log (EPM2Mod's event log, `EPM2LOG.BIN`) records, or a setting's numeric ID.
 - **[recipes.md](recipes.md):** Find ready-made sequences for common actions like opening a menu or taking a picture.
-- **[testing.md](testing.md#regression-cases):** The regression cases, which check every feature before a release. They do not use camera scripts.
+- **[testing.md](testing.md#the-test-suite):** The test cases, which check every feature before a release. They do not use camera scripts.
 
 ## Getting started
 
