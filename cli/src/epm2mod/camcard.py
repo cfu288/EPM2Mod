@@ -82,7 +82,8 @@ def write_file(
 ) -> None:
     """Write ``data`` as the card file ``name`` (a path of ``PATHS``): open, the data in pieces, close.
 
-    The caller checks ``can_write`` first. An open replaces a file of that name.
+    The caller checks ``can_write`` first. An open replaces a file of that name. Ctrl-C and SIGTERM wait until the file is
+    closed.
 
     Raises:
         CardWriteError: the path is not one the camera takes, or the camera answered an error (no card, a locked or
@@ -102,24 +103,26 @@ def write_file(
         }.get(code, f"answer 0x{code:04X}")
         raise CardWriteError(f"{name}: {what}: {cause}")
 
-    opened = False
-    try:
-        send(OPEN, path.encode("ascii"), "open")
-        opened = True
-        for start in range(0, len(data), piece):
-            written = send(DATA, data[start : start + piece], "write")
-            if written and written[0] != min(start + piece, len(data)):
-                raise CardWriteError(
-                    f"{name}: the camera wrote {written[0]} bytes, not {start + piece}"
-                )
-    except BaseException as error:  # Ctrl-C too: the camera would keep the file open
-        if opened or not isinstance(
-            error, CardWriteError
-        ):  # a refused open opened nothing
-            with contextlib.suppress(UnavailableError):
-                send(CLOSE, CLOSE_DATA, "close")
-        raise
-    done = send(CLOSE, CLOSE_DATA, "close")
+    # a signal waits until the file is closed: between two operations it would leave the file open on the camera
+    with camshell.deferred_signals():
+        opened = False
+        try:
+            send(OPEN, path.encode("ascii"), "open")
+            opened = True
+            for start in range(0, len(data), piece):
+                written = send(DATA, data[start : start + piece], "write")
+                if written and written[0] != min(start + piece, len(data)):
+                    raise CardWriteError(
+                        f"{name}: the camera wrote {written[0]} bytes, not {start + piece}"
+                    )
+        except BaseException as error:  # the camera would keep the file open
+            if opened or not isinstance(
+                error, CardWriteError
+            ):  # a refused open opened nothing
+                with contextlib.suppress(UnavailableError):
+                    send(CLOSE, CLOSE_DATA, "close")
+            raise
+        done = send(CLOSE, CLOSE_DATA, "close")
     if done and done[0] != len(data):
         raise CardWriteError(f"{name}: the camera wrote {done[0]} of {len(data)} bytes")
 
