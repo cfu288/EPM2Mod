@@ -1,16 +1,16 @@
 """The scope step of the firmware workflow sends every change to the tests that need it.
 
 ``tools/ci.sh cli`` runs no emulator test. The scope step of ``.github/workflows/firmware.yml`` picks ``cli`` unless a
-changed path matches its firmware pattern, so an emulator test that the pattern misses runs in no pull request check
-when only that test changed. ``tests/integration/test_hookcheck.py`` was missed until this check.
+changed path matches its firmware pattern or a changed test says that it runs in the emulator, so a test that both miss runs
+in no pull request check when only that test changed. ``tests/integration/test_hookcheck.py`` was missed until this check.
 """
 
 from __future__ import annotations
 
 import re
+import subprocess
+import sys
 import unittest
-
-from epm2mod import testcases
 
 from support import ROOT
 
@@ -26,13 +26,19 @@ def firmware_pattern() -> re.Pattern[str]:
     raise AssertionError(f"{WORKFLOW.name} has no firmware pattern in its scope step")
 
 
+def annotated(path: str) -> bool:
+    """Whether the workflow's second test sends a changed test file to the firmware checks: by what the file says."""
+    found = re.search(r"grep -E '([^']+)' \| xargs -r grep -lsE '([^']+)'", WORKFLOW.read_text())
+    assert found, f"{WORKFLOW.name} does not look for the emulator's mark in the changed tests"
+    return bool(re.search(found[1], path) and re.search(found[2], (ROOT / path).read_text()))
+
+
 def emulator_tests() -> set[str]:
-    """The test files with a test for the emulator, as paths from the top of the repository."""
-    files = {c.file for c in testcases.cases(ROOT) if testcases.EMULATOR in c.on}
-    for file in (ROOT / "cli" / "tests").glob("*/test_*.py"):
-        if re.search(r'^(pytestmark = |@).*mark\.on\("emulator"', file.read_text(), re.M):
-            files.add(file)
-    return {f.relative_to(ROOT).as_posix() for f in files}
+    """The test files with a test for the emulator, as pytest collects them, from the top of the repository."""
+    command = [sys.executable, "-m", "pytest", "--on", "emulator", "--starts", "all", "--collect-only", "-q"]
+    out = subprocess.run([*command, "-p", "no:cacheprovider"], cwd=ROOT / "cli", capture_output=True, text=True)
+    assert out.returncode == 0, out.stdout[-2000:] + out.stderr[-2000:]
+    return {f"cli/{line.split('::')[0]}" for line in out.stdout.splitlines() if "::" in line}
 
 
 class Scope(unittest.TestCase):
@@ -42,7 +48,8 @@ class Scope(unittest.TestCase):
         pattern, found = firmware_pattern(), emulator_tests()
         self.assertIn("cli/tests/integration/test_hookcheck.py", found)
         self.assertIn("cli/tests/features/test_mysets.py", found)
-        self.assertEqual([path for path in found if not pattern.match(path)], [])
+        self.assertIn("cli/tests/integration/test_firmware_gate.py", found)
+        self.assertEqual([path for path in found if not (pattern.match(path) or annotated(path))], [])
 
     def test_sample_paths(self) -> None:
         pattern = firmware_pattern()
@@ -58,7 +65,7 @@ class Scope(unittest.TestCase):
             ("cli/src/epm2mod/serve.py", False),
         ]:
             with self.subTest(path=path):
-                self.assertEqual(bool(pattern.match(path)), firmware)
+                self.assertEqual(bool(pattern.match(path) or path.startswith("cli/tests/") and annotated(path)), firmware)
 
 
 if __name__ == "__main__":

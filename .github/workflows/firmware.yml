@@ -65,7 +65,10 @@ jobs:
           other=$(printf '%s\n' "$changed" | grep -vE '\.(md|png|jpe?g|svg|gif)$' || true)
           if [ -z "$other" ]; then
             part=docs
-          elif printf '%s\n' "$changed" | grep -qE '^(data/builds/|data/specs/|data/pinned-build\.json|data/logdict/|gen/|emulator/|tools/freespace\.py|tools/ci\.sh|third_party/|\.github/workflows/firmware\.yml|cli/src/epm2mod/(asm|camrestore|build|disasm|elf|emu|firmware|hook|look|patch|release|script|spec|testcases|codedeps)|cli/tests/(conftest|envs|fanout|feature_checks|featurelab|featurecases|cameralab)\.py|cli/tests/features/|cli/tests/settings/|cli/tests/integration/(test_firmware_gate|test_myset_lab|test_camera_cases|test_camera_restore|test_hookcheck|test_console)\.py)'; then
+          elif printf '%s\n' "$changed" | grep -qE '^(data/builds/|data/specs/|data/pinned-build\.json|data/logdict/|gen/|emulator/|tools/freespace\.py|tools/ci\.sh|third_party/|\.github/workflows/firmware\.yml|cli/src/epm2mod/(asm|camrestore|build|disasm|elf|emu|firmware|hook|look|patch|release|script|spec|testcases|codedeps)|cli/tests/(conftest|envs|fanout|feature_checks|featurelab|featurecases|cameralab)\.py|cli/tests/features/|cli/tests/settings/)'; then
+            part=firmware
+          # a test that says it runs in the emulator: pytest.mark.on("emulator"), or @case with EMULATOR
+          elif printf '%s\n' "$changed" | grep -E '^cli/tests/.*/test_[^/]*\.py$' | xargs -r grep -lsE 'mark\.on\("emulator"|\bon=\(?(CAMERA, )?EMULATOR' | grep -q .; then
             part=firmware
           else
             part=cli
