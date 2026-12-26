@@ -19,8 +19,8 @@ The camera keeps four things. `last` is the last lens seen and survives power-of
 session, or none. `links` holds one lens for each Myset. `by lens` marks that the Myset that is on was chosen by a lens.
 
 Source of a cell: **issue** (issue 187), **owner** (2026-12-26), **existing** (shipped Myset behavior:
-`docs/guide/mysets.md`), **#99** (branch `feat/myset-cycle`), **coordinator** (settled on 2026-12-26 by the coordinating session from
-precedent or the issue, not by the owner), or **open** (with the owner, not built). Q is the number in section 3.
+`docs/guide/mysets.md`), **#99** (branch `feat/myset-cycle`), or **coordinator** (settled on 2026-12-26 by the coordinating
+session from precedent or the issue, not by the owner). Q is the number in section 3.
 
 "Select" means: switch the linked Myset on, with the shooting mode and settings saved in it.
 
@@ -32,8 +32,8 @@ precedent or the issue, not by the owner), or **open** (with the owner, not buil
 | A2 | Another Myset is on, chosen by a lens | select | that Myset stays on | issue; owner |
 | A3 | Another Myset is on, chosen by Fn, the movie button or the top menu | select | that Myset stays on | issue (17mm, 45mm example); owner |
 | A4 | The linked Myset is already on | stays on, changed settings are kept | stays on | coordinator, Q1 |
-| A5 | iAUTO, ART or SCN | open | nothing changes | open, Q2 |
-| A6 | Movie mode | nothing now, select on return to a still mode | nothing changes | coordinator, Q3 |
+| A5 | iAUTO, ART or SCN | nothing now, select on return to P, A, S or M | nothing changes | owner, Q2; the wait is the coordinator's reading |
+| A6 | Movie mode | nothing now, select on return to P, A, S or M | nothing changes | owner, Q2; the wait is the coordinator's reading, Q3 |
 | A7 | A movie records | nothing now, select after the movie | nothing changes | coordinator, Q4 |
 | A8 | Playback, a menu open, an exposure or interval shooting | nothing now, select on return to live view | nothing changes | coordinator, Q4 |
 | A9 | The same lens is taken off and put back in live view | select | nothing changes | coordinator, Q5 |
@@ -59,12 +59,12 @@ Taking a lens off changes nothing by itself (issue: only attaching selects).
 |---|---|---|---|
 | C1 | MENU, OK while a lens-selected Myset is on | back to the mode and settings from before the Myset | existing |
 | C2 | Fn or the movie button is set to the Myset that is on | one press leaves it, back to the mode and settings from before | existing |
-| C3 | Fn or the movie button is set to another Myset, and a lens chose the Myset that is on | open | open, Q8 (the shipped button does nothing here) |
+| C3 | Fn or the movie button is set to another Myset | nothing happens, as shipped | owner, Q8 |
 | C4 | Another Myset is chosen on the top menu | that Myset is on until a linked lens is attached | issue |
 | C5 | I left the lens-selected Myset by hand | it stays off until a linked lens is attached | issue |
 | C6 | Myset Cycle is pressed while a lens-selected Myset is on | the next saved Myset; after the last one, the mode from before | #99 |
 | C7 | Link Lens | the link is stored and Mysets by Lens turns On | issue |
-| C8 | Link Lens, or Mysets by Lens set to On, with the linked lens attached | open | open, Q9 |
+| C8 | Link Lens, or Mysets by Lens set to On, with the linked lens attached | select when live view returns, in P, A, S or M | owner, Q9 |
 | C9 | Link a lens that another Myset has | the link moves | issue |
 | C10 | Link another lens to a linked Myset | the old link is replaced | issue |
 | C11 | Unlink Lens, or Mysets by Lens set to Off, while that Myset is on | the Myset stays on until I leave it | coordinator, Q10 |
@@ -86,7 +86,7 @@ Taking a lens off changes nothing by itself (issue: only attaching selects).
 Settled by the coordinating session, not by the owner:
 
 - Q1 (A4): the changes made in the Myset are kept.
-- Q3 (A6): the Myset waits for a still mode.
+- Q3 (A6): the Myset waits for P, A, S or M.
 - Q4 (A7, A8): the Myset switches on when live view returns.
 - Q5 (A9): the same lens put back selects its Myset again.
 - Q6 (B4): the lens from power-off counts as the same lens. Provisional: a camera must show how late a lens reports.
@@ -94,15 +94,12 @@ Settled by the coordinating session, not by the owner:
 - Q10 (C11, C15): the Myset stays on until I leave it.
 - Q11 (C16, C17): Reset, Full removes the links and sets the row to Off. Reset, Basic keeps both.
 
-With the owner. No code is written for these, and each gets one place in the code:
+Decided by the owner on 2026-12-26:
 
-| Question | Options | Recommended by the author | Recommended by the coordinator |
-|---|---|---|---|
-| Q2 (A5): a linked lens is attached in iAUTO, ART or SCN | select, or wait for P, A, S or M | select | wait: leaving the Myset cannot return to iAUTO |
-| Q8 (C3): Fn is set to another Myset | switch to it, or do nothing as shipped | switch | switch, only when a lens chose the Myset that is on |
-| Q9 (C8): linking, or the row set to On, with the linked lens attached | at once, or at the next attach | next attach | at once: My1 in live view confirms the link |
-
-With the limit "a lens chose the Myset", Q8 needs the mark `by lens`, which Q10 needs too. The limit itself is one comparison (I).
+- Q2 (A5, A6): "Lens myset only applies to pasm." In iAUTO, ART, SCN and movie mode nothing happens at the attach. The
+  coordinating session reads this as a wait: the Myset switches on when the camera is back in P, A, S or M with that lens.
+- Q8 (C3): "why would you change fn behavior". Fn and the movie button stay as shipped.
+- Q9 (C8): yes, at once. The Myset switches on when live view returns.
 
 ## 4. Menu: the Set/Reset page takes a third entry
 
