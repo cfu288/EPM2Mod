@@ -30,7 +30,8 @@
     }
   ],
   "emulator_cases": {
-    "minutes": 7.3,
+    "minutes": 4.6,
+    "against": "myset-panel-14",
     "specs": {
       "stock": "OLY_E_101_1600_0000_0000.BIN",
       "first_code": "true",
@@ -93,369 +94,880 @@
     },
     "cases": {
       "ART BKT in RAW Data Edit.a_jpeg_for_each_film": {
-        "starts": 4,
-        "code": "a2f071ce956a"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "bac4970819c5"
       },
       "ART BKT in RAW Data Edit.no_film_on": {
-        "starts": 4,
-        "code": "9535539dccd4"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "952f7dcfb10a"
       },
       "Debug Log.no_card": {
-        "starts": 4,
-        "code": "01baefbc0c88"
+        "starts": [
+          "pair-01",
+          "pair-03",
+          "pair-05",
+          "pair-07"
+        ],
+        "code": "ce7b52ec94e5"
       },
       "Debug Log.no_file_when_off": {
-        "starts": 4,
-        "code": "de4e0312f0d3"
+        "starts": [
+          "pair-00",
+          "pair-04",
+          "second-camera",
+          "stock"
+        ],
+        "code": "7d4281016159"
       },
       "Debug Log.written_to_the_card": {
-        "starts": 4,
-        "code": "f349db4a180c"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "8acfa406b8bb"
       },
       "Disable IBIS.image_stabilizer_is_gray": {
-        "starts": 4,
-        "code": "32426c8a6943"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "98787d1fb788"
       },
       "Light Box.info_reaches_the_light_box": {
-        "starts": 4,
-        "code": "13fe2e939fa3"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "667a58eb3693"
       },
       "Light Box.info_skips_the_light_box_when_off": {
-        "starts": 4,
-        "code": "83d5fc6d5487"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "c8f2d07508e2"
       },
       "Run Custom Script.ends_on_the_firmware_screen": {
-        "starts": 3,
-        "code": "f28a672e22bb"
+        "starts": [
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "3da1e58fb3cc"
       },
       "Run Custom Script.no_script_on_the_card": {
-        "starts": 3,
-        "code": "310d34e0d026"
+        "starts": [
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "028f6c8b5f91"
       },
       "Run Custom Script.refuses_an_unchecked_script": {
-        "starts": 3,
-        "code": "23715f686c09"
+        "starts": [
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "819f9f6ace77"
       },
       "Run Custom Script.runs_the_script": {
-        "starts": 3,
-        "code": "f0d088db8363"
+        "starts": [
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "a9497d8a4571"
       },
       "USB update.lit_before_the_write": {
-        "starts": 1,
-        "code": "9cb7cc865e14"
+        "starts": [
+          ""
+        ],
+        "code": "cf31d581c14e"
       },
       "USB update.no_write_before_the_check": {
-        "starts": 1,
-        "code": "2534b8a7af73"
+        "starts": [
+          ""
+        ],
+        "code": "478d508bb142"
       },
       "card over USB.a_refusal_changes_nothing": {
-        "starts": 1,
-        "code": "123511bd1739"
+        "starts": [
+          ""
+        ],
+        "code": "63e14de49240"
       },
       "card over USB.does_not_remove_a_photo": {
-        "starts": 1,
-        "code": "285ddb256cb3"
+        "starts": [
+          ""
+        ],
+        "code": "a42bcd66df8f"
       },
       "card over USB.refuses_other_files": {
-        "starts": 1,
-        "code": "7486bbd8bd41"
+        "starts": [
+          ""
+        ],
+        "code": "a64d63e310f6"
       },
       "card over USB.replaced": {
-        "starts": 1,
-        "code": "ce14f4b92626"
+        "starts": [
+          ""
+        ],
+        "code": "a3acb77cee23"
       },
       "card over USB.written_whole": {
-        "starts": 1,
-        "code": "9ad7eae4b5d2"
+        "starts": [
+          ""
+        ],
+        "code": "e5a69db0ef92"
       },
       "film simulations.damaged_look_pack": {
-        "starts": 21,
-        "code": "d282e71097af"
+        "starts": [
+          "pair-00",
+          "pair-02",
+          "pair-04",
+          "pair-06",
+          "pair-08",
+          "pair-09",
+          "pair-11",
+          "pair-12",
+          "pair-14",
+          "pair-15",
+          "pair-17",
+          "pair-18",
+          "pair-20",
+          "pair-21",
+          "pair-23",
+          "pair-24",
+          "pair-25",
+          "pair-26",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "39ce6efaad43"
       },
       "film simulations.load_looks": {
-        "starts": 21,
-        "code": "0eaab10d7250"
+        "starts": [
+          "pair-00",
+          "pair-02",
+          "pair-04",
+          "pair-06",
+          "pair-08",
+          "pair-09",
+          "pair-11",
+          "pair-12",
+          "pair-14",
+          "pair-15",
+          "pair-17",
+          "pair-18",
+          "pair-20",
+          "pair-21",
+          "pair-23",
+          "pair-24",
+          "pair-25",
+          "pair-26",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "5ccccefe5b54"
       },
       "film simulations.no_look_pack": {
-        "starts": 30,
-        "code": "23cc8ec4ee48"
+        "starts": [
+          "pair-00",
+          "pair-01",
+          "pair-02",
+          "pair-03",
+          "pair-04",
+          "pair-05",
+          "pair-06",
+          "pair-07",
+          "pair-08",
+          "pair-09",
+          "pair-10",
+          "pair-11",
+          "pair-12",
+          "pair-13",
+          "pair-14",
+          "pair-15",
+          "pair-16",
+          "pair-17",
+          "pair-18",
+          "pair-19",
+          "pair-20",
+          "pair-21",
+          "pair-22",
+          "pair-23",
+          "pair-24",
+          "pair-25",
+          "pair-26",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "168bd588d40e"
       },
       "film simulations.they_stay_without_the_card": {
-        "starts": 21,
-        "code": "8167fa35732c"
+        "starts": [
+          "pair-00",
+          "pair-02",
+          "pair-04",
+          "pair-06",
+          "pair-08",
+          "pair-09",
+          "pair-11",
+          "pair-12",
+          "pair-14",
+          "pair-15",
+          "pair-17",
+          "pair-18",
+          "pair-20",
+          "pair-21",
+          "pair-23",
+          "pair-24",
+          "pair-25",
+          "pair-26",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "d34569d1cbf5"
       },
       "focus peaking.lines_after_a_menu": {
-        "starts": 4,
-        "code": "b84c227f0523"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "e2caf344dbc4"
       },
       "focus peaking.lines_in_mf": {
-        "starts": 4,
-        "code": "96f0bd2372f7"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "8288c2e5acfe"
       },
       "focus peaking.no_lines_in_autofocus": {
-        "starts": 4,
-        "code": "395767ab9135"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "54f7d020c43e"
       },
       "focus peaking.no_lines_when_off": {
-        "starts": 4,
-        "code": "7a0a884a10e9"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "c5d80d64871d"
       },
       "interval shooting.another_mode_ends_it": {
-        "starts": 4,
-        "code": "698335b572e8"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "20e7009c1f76"
       },
       "interval shooting.lost_clock": {
-        "starts": 1,
-        "code": "0d2020d380f6"
+        "starts": [
+          "lost_clock"
+        ],
+        "code": "5457396f0a7c"
       },
       "interval shooting.not_in_other_modes": {
-        "starts": 4,
-        "code": "819522a8dbbb"
+        "starts": [
+          "pair-20",
+          "pair-21",
+          "pair-22",
+          "pair-23"
+        ],
+        "code": "2b39902c9d69"
       },
       "interval shooting.not_without_the_clock": {
-        "starts": 4,
-        "code": "dec06b3defe3"
+        "starts": [
+          "pair-01",
+          "pair-05",
+          "pair-07",
+          "pair-08"
+        ],
+        "code": "b132ccef4bbf"
       },
       "interval shooting.off_brings_my_settings_back": {
-        "starts": 4,
-        "code": "f53575583509"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "84b0ccfffb5f"
       },
       "interval shooting.on_waits_for_the_shutter_button": {
-        "starts": 4,
-        "code": "aba31cef05af"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "99bf828dd545"
       },
       "level gauge.info_reaches_the_gauge": {
-        "starts": 4,
-        "code": "77e05f575ac5"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "8f83616d36d3"
       },
       "level gauge.info_skips_the_gauge_when_off": {
-        "starts": 4,
-        "code": "047e299c6378"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "29dc1cc649c9"
       },
       "lowest shutter speed.auto_is_as_olympus": {
-        "starts": 4,
-        "code": "ecd29210b438"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "7c8d9529c9f9"
       },
       "lowest shutter speed.limit_in_a": {
-        "starts": 4,
-        "code": "afcb80e79930"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "727bf28cdfb1"
       },
       "lowest shutter speed.limit_in_p": {
-        "starts": 4,
-        "code": "1c199fec5376"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "aeabd86897ae"
       },
       "lowest shutter speed.no_limit_with_a_fixed_iso": {
-        "starts": 4,
-        "code": "be0df0fca833"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "e3d24c4534d3"
       },
       "lowest shutter speed.the_row_stores_my_limit": {
-        "starts": 4,
-        "code": "01fb1e56d0f9"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "f706e7a978ea"
       },
       "mysets.added_rows_are_saved": {
-        "starts": 4,
-        "code": "e62e99bc6a60"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "1a72cce14f2f"
       },
       "mysets.another_fn_function_leaves_the_myset": {
-        "starts": 4,
-        "code": "8f839e90cdb5"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "021ae4e5a811"
       },
       "mysets.change_inside_a_myset_is_dropped": {
-        "starts": 4,
-        "code": "bfd7dfba1f66"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "fb75a524934e"
       },
       "mysets.fn": {
-        "starts": 4,
-        "code": "b8f045a4c577"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "98f35e949537"
       },
       "mysets.fn_does_not_replace_the_other_myset": {
-        "starts": 4,
-        "code": "80024b66886f"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "9f1886aaed44"
       },
       "mysets.fn_does_nothing_in_movie_mode": {
-        "starts": 4,
-        "code": "fa24ef904dd6"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "d02bf1c004cc"
       },
       "mysets.fn_does_nothing_in_the_menu": {
-        "starts": 4,
-        "code": "67c4457dd0f8"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "2f3dbb68383a"
       },
       "mysets.fn_does_nothing_while_interval_shooting_waits": {
-        "starts": 4,
-        "code": "ed28033bb829"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "8596ae804b80"
       },
       "mysets.fn_ignores_an_unsaved_myset": {
-        "starts": 4,
-        "code": "d06e3df06008"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "55f47f412c97"
       },
       "mysets.fn_leaves_a_myset_from_the_mode_screen": {
-        "starts": 4,
-        "code": "21ae63cb336c"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "a6ae0154c0ef"
       },
       "mysets.iauto_is_there_without_a_myset": {
-        "starts": 4,
-        "code": "a327874425df"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "d99084067e34"
       },
       "mysets.leave_on_the_mode_screen": {
-        "starts": 4,
-        "code": "ad7199de32f5"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "36ce4aaf4c0c"
       },
       "mysets.load_on_the_mode_screen": {
-        "starts": 4,
-        "code": "34202ba1de18"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "19a807cb7ccc"
       },
       "mysets.movie_button": {
-        "starts": 4,
-        "code": "340e4c2df475"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "bdcce707fa53"
       },
       "mysets.only_saved_mysets_are_offered": {
-        "starts": 4,
-        "code": "cf2aa86d32f0"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "d3f8bf9bbef1"
       },
       "mysets.save": {
-        "starts": 4,
-        "code": "aff94fd7d056"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "92ab5b78545f"
       },
       "mysets.the_myset_stays_after_a_restart": {
-        "starts": 4,
-        "code": "95154ceee037"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "1ec29fa6170a"
       },
       "mysets.the_myset_stays_while_a_button_has_it": {
-        "starts": 4,
-        "code": "f21e834693d3"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "75208cef6143"
       },
       "mysets.touch": {
-        "starts": 4,
-        "code": "2953a57e6731"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "530a633dc245"
       },
       "screen over USB.rule_busy_start": {
-        "starts": 1,
-        "code": "94b341956fe2"
+        "starts": [
+          ""
+        ],
+        "code": "e66b9a2c224d"
       },
       "screen over USB.rule_computer_key": {
-        "starts": 1,
-        "code": "4a25a5d76fb0"
+        "starts": [
+          ""
+        ],
+        "code": "a28e12cf3d58"
       },
       "screen over USB.rule_dark": {
-        "starts": 1,
-        "code": "b24bd5f38e5e"
+        "starts": [
+          ""
+        ],
+        "code": "3c4cd7fe3066"
       },
       "screen over USB.rule_hold": {
-        "starts": 1,
-        "code": "2d03b6a6335b"
+        "starts": [
+          ""
+        ],
+        "code": "c35fe0c7ebaf"
       },
       "screen over USB.rule_key": {
-        "starts": 1,
-        "code": "ff958aba94f5"
+        "starts": [
+          ""
+        ],
+        "code": "a23b515fcc4e"
       },
       "screen over USB.rule_key_then_end": {
-        "starts": 1,
-        "code": "55c301091446"
+        "starts": [
+          ""
+        ],
+        "code": "7de3e0bc9547"
       },
       "screen over USB.rule_no_freeze": {
-        "starts": 1,
-        "code": "8477d1931232"
+        "starts": [
+          ""
+        ],
+        "code": "b69cd5812a45"
       },
       "screen over USB.rule_refused": {
-        "starts": 1,
-        "code": "c822dd64d5a2"
+        "starts": [
+          ""
+        ],
+        "code": "4b412584d6ea"
       },
       "screen over USB.rule_storage": {
-        "starts": 1,
-        "code": "4ef119394cd0"
+        "starts": [
+          ""
+        ],
+        "code": "e91441da7397"
       },
       "screen over USB.rule_tethering": {
-        "starts": 1,
-        "code": "f5bc457130d5"
+        "starts": [
+          ""
+        ],
+        "code": "39bd94b067a9"
       },
       "screen over USB.rule_unplug": {
-        "starts": 1,
-        "code": "b1a02187d75f"
+        "starts": [
+          ""
+        ],
+        "code": "1e1f856866e0"
       },
       "screen over USB.rule_update": {
-        "starts": 1,
-        "code": "cfb59471a995"
+        "starts": [
+          ""
+        ],
+        "code": "d40ab3cf3823"
       },
       "screen over USB.rule_wake": {
-        "starts": 1,
-        "code": "1d170ad911ae"
+        "starts": [
+          ""
+        ],
+        "code": "d548cb813ec7"
       },
       "screen over USB.rule_wake_in_a_session": {
-        "starts": 1,
-        "code": "e3ce8cbf1f1f"
+        "starts": [
+          ""
+        ],
+        "code": "590617fbac2f"
       },
       "screen over USB.rule_webcam_after_tethering": {
-        "starts": 1,
-        "code": "851a2fad305a"
+        "starts": [
+          ""
+        ],
+        "code": "dc6d67745581"
       },
       "screen over USB.rule_webcam_dark": {
-        "starts": 1,
-        "code": "6ac87112af42"
+        "starts": [
+          ""
+        ],
+        "code": "dffd08092273"
       },
       "screen over USB.rule_webcam_end": {
-        "starts": 1,
-        "code": "0e17376e70d6"
+        "starts": [
+          ""
+        ],
+        "code": "a32c606ea19f"
       },
       "screen over USB.rule_webcam_key": {
-        "starts": 1,
-        "code": "54a279cc598d"
+        "starts": [
+          ""
+        ],
+        "code": "15f08a885177"
       },
       "snap focus.c_af_comes_back_after_interval_shooting": {
-        "starts": 2,
-        "code": "bd562dcf53c4"
+        "starts": [
+          "snap_focus_interval",
+          "snap_focus_interval_tr"
+        ],
+        "code": "dd113d8999d5"
       },
       "snap focus.fn_again_brings_my_autofocus_back": {
-        "starts": 4,
-        "code": "b8079b73db24"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "c9cdc140f328"
       },
       "snap focus.fn_switches_to_mf": {
-        "starts": 4,
-        "code": "98d51b869303"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "b214527d8e7e"
       },
       "snap focus.from_mf_it_goes_to_autofocus": {
-        "starts": 4,
-        "code": "11bca1b99f50"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "f2985bb09e5f"
       },
       "snap focus.nothing_in_movie_mode": {
-        "starts": 4,
-        "code": "e82ec7a1c333"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "ff5ef1abcaf1"
       },
       "snap focus.the_lens_is_sent_to_my_distance": {
-        "starts": 4,
-        "code": "59fbb42f543f"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "bb05473bcf0a"
       },
       "spot metering.center_when_off": {
-        "starts": 4,
-        "code": "2fdf3445c188"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "0ed805978855"
       },
       "spot metering.center_with_all_targets": {
-        "starts": 4,
-        "code": "2f30b749ad47"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "54685c867079"
       },
       "spot metering.gray_in_automatic_modes": {
-        "starts": 4,
-        "code": "72ce85d1f9a1"
+        "starts": [
+          "pair-08",
+          "pair-09",
+          "pair-12",
+          "pair-13"
+        ],
+        "code": "0122dd3b1417"
       },
       "spot metering.spot": {
-        "starts": 4,
-        "code": "61f2da410bdf"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "786a7ec359ff"
       },
       "spot metering.spot_hilight": {
-        "starts": 4,
-        "code": "1ac36d09ef64"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "22b0d3cc20bf"
       },
       "spot metering.spot_shadow": {
-        "starts": 4,
-        "code": "ee24b673aaef"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "34a71dca4a24"
       },
       "spot metering.the_row_stores_on": {
-        "starts": 4,
-        "code": "e38f87ebaec5"
+        "starts": [
+          "pair-00",
+          "second-camera",
+          "stock",
+          "test-camera"
+        ],
+        "code": "eb6404ca51ca"
       },
       "webcam.nothing_else_writes_the_frame_list": {
-        "starts": 1,
-        "code": "8e8a306f46ba"
+        "starts": [
+          ""
+        ],
+        "code": "2bd517820b3b"
       }
     }
+  },
+  "images": {
+    "specs": {
+      "stock": "OLY_E_101_1600_0000_0000.BIN",
+      "first_code": "true",
+      "interval-timelapse-v2": "0e72c177d429",
+      "interval-frames-240": "be848f035577",
+      "level-gauge-lvinfo-row": "19a90e7a3fff",
+      "level-adjust-row": "4ce977a97b4d",
+      "peaking-direct-4": "925b734dc6c1",
+      "peaking-gain-2x": "b915977fcbd1",
+      "custom-menu-rows-9": "1ca29b484e16",
+      "peaking-colours": "305c66dd895a",
+      "peaking-fast": "45a3a3199256",
+      "peaking-save-guard": "5c89502191f8",
+      "looks-menu-4": "940a84d0609d",
+      "stock-films-structure-4": "c525d4739d12",
+      "card-looks-11": "8f3ec30a93f4",
+      "log-menu-4": "d5e8ce82399e",
+      "lss-menu": "a922f9a5aad5",
+      "lss-core": "20898eaca818",
+      "build-label": "3c4f4442cc93",
+      "gauge-info": "3808abcb8d51",
+      "gauge-bar-left-2": "c8867284c09f",
+      "peaking-mf-2": "857b04f7a011",
+      "spot-core-2": "ba46f7c046f8",
+      "spot-menu": "f67e48f04ec1",
+      "light-box-row-2": "2893f65319b5",
+      "light-box-switch": "d794cae2e7bd",
+      "raw-edit-art-bkt-3": "b5ff2b5620bf",
+      "light-box-dial": "27345450d7f1",
+      "raw-edit-film-name": "ba3b35f3797b",
+      "snap-menu": "fcba46f88723",
+      "snap-focus": "b08105124f81",
+      "iso-low": "645a60f623dc",
+      "iso-low-play": "adfe5138059d",
+      "artbkt-names": "94534bfc5bf6",
+      "myset-button-2": "9f832bb55e42",
+      "myset-coverage": "77fe0f3ece40",
+      "myset-log-2": "2efe298144d1",
+      "myset-modescreen-3": "7f37aa26b5b4",
+      "myset-panel-4": "ff6a37a8dc7a",
+      "card-runner-10": "35cd78d2ccc4",
+      "lv-closeup-texts": "4e0995d107d8",
+      "console-restore": "c0ecb8c8cc66",
+      "iso-low-off": "0178df44ff63",
+      "log-pc-off": "35eb8acaef0b",
+      "log-flush-clamp": "67fb4c6d0e4c",
+      "myset-touch": "7a4c5086b414",
+      "myset-label": "16701edef8d7",
+      "myset-list": "a5d733322e72",
+      "usb-tools-12": "34767620cf0f",
+      "card-runner-end-6": "262ce52695fd",
+      "usb-lcd": "071915a23f11",
+      "frame-list": "57d9fa7a24ca",
+      "usb-flash-mtp": "c0884fe22167",
+      "usb-card-write-2": "95ac8ed3a717",
+      "usb-flash-screen": "0dc8e550889f",
+      "usb-screen-7": "40b49f494fee",
+      "no-ibis": "081aa3fadeee",
+      "no-ibis-menu": "c111960137a8"
+    },
+    "sha256": [
+      "0b94ae3d4a1d28549ce06e70e1e9cb4abbd97e6c28884914c5e069da06d98db3",
+      "8ab373f2a4319645ae99f8477bdfcc64440d8e2574e808f4753fa18a161076b8"
+    ]
   }
 }
