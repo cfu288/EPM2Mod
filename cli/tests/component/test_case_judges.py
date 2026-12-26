@@ -8,6 +8,8 @@ from typing import Any
 from unittest import mock
 
 import pytest
+from cameralab import CameraLab
+from fakecam import FakeCamera
 from features import test_spot_metering as spot
 from PIL import Image
 
@@ -67,6 +69,17 @@ def test_the_light_at_the_targets(tmp_path: Path) -> None:
 def test_a_darker_target_when_none_is_brighter(tmp_path: Path) -> None:
     at = scene(tmp_path, 160, dark=(60, (0, 0, 180, 480)))
     assert spot.second_target(at, spot.MIDDLE) in range(5)
+
+
+def test_the_allow_list_has_each_target_that_the_case_can_pick(tmp_path: Path) -> None:
+    """It refused target 30, which only a rehearsal of 30 minutes showed (2026-12-26)."""
+    camera = FakeCamera()
+    camera.settings[85] = [spot.MIDDLE, spot.MIDDLE]
+    lab = CameraLab(camera.link(), lambda _: None, lambda: 0.0)
+    can_pick = scene(tmp_path, 120)  # no part of it is black or white
+    assert len(can_pick) == spot.TARGETS
+    for target in can_pick:
+        lab.ask("put", values={85: target})  # raises when the allow-list refuses it
 
 
 def test_an_even_scene_has_no_contrast(tmp_path: Path) -> None:

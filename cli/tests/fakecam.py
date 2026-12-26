@@ -104,6 +104,8 @@ class FakeCamera:
         self.under_menu = 0  # the screen MENU (or a half press in playback) goes back to
         self.start_reads = 0  # GUI reads of 0x0002 after live 1, as the camera before live view
         self.starting = 0
+        self.menu_reads = 0  # GUI reads that still show the menu after MENU closed it (camera run 086, 2026-12-26)
+        self.closing = 0
         self.free = 1 << 30
         self.number = 100
         #: The shutter count, and its part that only a normal power-off saves: a restart loses it.
@@ -186,7 +188,7 @@ class FakeCamera:
             elif self.menu_depth:
                 self.menu_depth = 0
             else:
-                self.gui, self.under_menu = self.under_menu, 0
+                self.gui, self.under_menu, self.closing = self.under_menu, 0, self.menu_reads
         elif menu and code == 256:
             self.gui, self.under_menu, self.menu_depth = self.under_menu, 0, 0
         elif menu and self.menu_depth == 0:
@@ -332,7 +334,10 @@ class FakeLink:
             return bytes([self.camera.tab if address == camrecipes.MENU_TAB else self.camera.row])
         if address == camprim.GUI_STATE:
             gui = 0x0002 if self.camera.starting else 0x5101 if self.camera.capturing else self.camera.gui
+            if self.camera.closing and gui == 0x5100:
+                gui = 0x5701
             self.camera.starting = max(0, self.camera.starting - 1)
+            self.camera.closing = max(0, self.camera.closing - 1)
             self.log.append(("gui", gui))
             return struct.pack("<H", gui)
         if address == camrestore.TAGS + 8 * (camrestore.MYSETS >> 4):

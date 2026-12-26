@@ -72,6 +72,12 @@ class Change:
     want: int
     line: str
 
+    @property
+    def where(self) -> str:
+        """What a report adds to the values when they are not the ones that the user sees."""
+        copy = self.line.startswith("mcon ")
+        return " in the camera's copy for another shooting mode" if copy else ""
+
 
 @dataclass
 class Result:
@@ -484,7 +490,7 @@ def report(
     why = blocked(saved, after)
     left = {c.what: c for c in changes(saved, after, names)}
     for what, c in left.items():
-        text = f"{what}: {c.now}, was {c.want}"
+        text = f"{what}: {c.now}, was {c.want}{c.where}"
         if c.info is not None and c.info in states:
             result.moved.append(f"{text} ({states[c.info]})")
         else:
@@ -496,7 +502,7 @@ def report(
         if what not in left:
             parts = [c for c in first if c.what == what]
             values = (
-                f"{parts[-1].now} -> {parts[-1].want}"
+                f"{parts[-1].now} -> {parts[-1].want}{parts[-1].where}"
                 if parts[0].info is not None or len(parts) == 1
                 else ""
             )

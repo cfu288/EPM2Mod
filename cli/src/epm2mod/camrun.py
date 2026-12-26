@@ -69,6 +69,9 @@ LIVE_WAIT = 120.0
 #: The most MENU presses back to still live view (end.s), and still live view itself.
 MENU_PRESSES = 8
 STILL_LIVE_VIEW = 0x5100
+#: How long a menu that a MENU press closed can still show its GUI state, seconds (at most 1.33 s in 885 exits of the camera
+#: runs until 2026-12-26). Another press in that time opens the menu again.
+MENU_LAG = 1.5
 #: How often ``to_live_view`` reads the GUI state while a shot is under way, seconds.
 POLL = 0.5
 #: The longest wait for still live view after ``live 1`` leaves playback, seconds (028: within 6 s).
@@ -234,7 +237,11 @@ def to_live_view(
             _press(link, camprim.Key.MENU, wait)
             presses += 1
             wait(pace)
-            waited += pace + HOLD
+            lag = pace
+            while lag < MENU_LAG and camprim.gui_state(link) == state:
+                wait(POLL)
+                lag += POLL
+            waited += lag + HOLD
         else:
             wait(POLL)
             waited += POLL

@@ -5,9 +5,10 @@ from __future__ import annotations
 
 import struct
 
+import pytest
 from fakecam import FakeCamera
 
-from epm2mod import camrun, camscript, paths, scriptlab
+from epm2mod import camprim, camrun, camscript, paths, scriptlab
 from epm2mod.eventlog import load_dictionary
 from epm2mod.fileio import read_json
 
@@ -225,6 +226,18 @@ def test_live_view_that_starts_gets_no_menu_press() -> None:
     link = camera.link()
     assert camrun.to_live_view(link, lambda _: None, camrun.PACE) == (camrun.STILL_LIVE_VIEW, 0)
     assert link.lived == [1]
+
+
+@pytest.mark.parametrize("depth", [0, 5])
+def test_a_menu_that_closes_late_is_not_opened_again(depth: int) -> None:
+    """086 on the Mac: the state still said menu after MENU had closed it, and each second press opened the menu again. An even
+    number of them ended in the menu, for the rest of ``LIVE_WAIT``."""
+    camera, waits = still(), []
+    link = camera.link()
+    camera.menu_key(camprim.Key.MENU)
+    camera.menu_depth, camera.menu_reads = depth, 2
+    assert camrun.to_live_view(link, waits.append, camrun.PACE) == (camrun.STILL_LIVE_VIEW, 2 if depth else 1)
+    assert camera.gui == camrun.STILL_LIVE_VIEW and sum(waits) < 5
 
 
 def test_the_screen_that_only_a_restart_leaves_costs_no_wait() -> None:

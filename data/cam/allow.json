@@ -1936,11 +1936,8 @@
    ]
   },
   "85": {
-   "name": "AF target",
-   "values": [
-    17,
-    31
-   ]
+   "name": "AF target (five to a column from the top left; 17 is the middle one). V lab 2026-12-26 on webcam-17 (Disable IBIS), from the settings of two cameras: each value written to both stores by cable read back in both, and no other of the 736 settings changed",
+   "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]
   },
   "108": {
    "name": "setting 108, changes with the shooting mode: it follows 43 (lab 2026-12-11) (3: read from this camera before guide-shots run 2 (arm.log, 2026-12-11); the run's lost MENU changed it, and the restore writes it back)",

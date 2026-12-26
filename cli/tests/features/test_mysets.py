@@ -408,6 +408,9 @@ def test_fn_does_nothing_in_the_menu(lab: Lab, p: Profile) -> None:
 
 # ---- on the camera
 
+#: The middle one of the 35 AF targets (setting 85).
+MIDDLE_TARGET = 17
+
 
 @case(
     "mysets",
@@ -448,10 +451,20 @@ def test_photo_in_a_myset(c: CameraCase) -> None:
     lab.key(FN, 1000)
     lab.until(lambda: lab.dial() == MYSET1_DIAL + n - 1)
     c.require("Fn loads the Myset", lab.dial() == MYSET1_DIAL + n - 1, lab.dial())
-    # it went to 0 in this case on two camera runs (2026-12-26), and no step of it does that in the emulator
-    c.notes["Magnify frame (337)"] = frame = [before, lab.ask("get", id=337)]
+    loaded = lab.ask("get", id=337)
+    c.put({40: 0, 85: MIDDLE_TARGET})
+    c.wrote.add(337)
+    autofocus = lab.ask("get", id=25) != MF
     if camrecipes.picture_quality(c.env.cam) == "raw":
         c.put({10: 1})  # the film and the exposure are read in a JPEG
     want = {"film": c.film(values[111]), "bias": round(values[2] / 256, 1)}
     c.photo("the photo in the Myset", [want])
-    frame.append(lab.ask("get", id=337))
+    # An autofocus puts the Magnify frame at its target, 0 for the middle one: with and without a Myset on, a half press or a
+    # photo in S-AF did it, and a half press in MF or Fn alone did not (camera, webcam-17, probe 085, 2026-12-26). The code
+    # for it (0x7EA353AB) is the same in stock 1.6, which did not run on the camera. The user's place is back at the end
+    c.measure(
+        "the Magnify frame after Fn and after the photo",
+        [loaded, lab.ask("get", id=337)],
+        [before, 0 if autofocus else before],
+        True,
+    )

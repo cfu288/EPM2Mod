@@ -392,7 +392,7 @@ In USB mode MTP, keys and pictures work while a session holds live view. `epm2mo
 
 Guard state resets per run so a second run in the same session can write a second memory dump. Magnify (`key 10`), and playback through `app key q` or `app evstat`, are on the denylist because they stopped the emulator shell. The playback key's own lines, `ui key skey 135 0` and `ui key skey 135 1`, are allowed.
 
-The guard also refuses `ui key skey 1024 1`. Key code 1024 is the level of the USB cable. When this line was sent in playback with the cable in, the camera dropped off USB, and it stays off until a person unplugs the cable and plugs it in again (camera, webcam-17, 2026-12-26). The emulator doesn't show this.
+The guard also refuses `ui key skey 1024 1`. Key code 1024 is the level of the USB cable. When this line was sent in playback with the cable in, the camera dropped off USB and froze until its battery was taken out (camera, webcam-17, 2026-12-26). The emulator doesn't show this.
 
 The guard checks single lines rather than sequences, so a sequence of allowed keys can still walk camera menus and change any setting or write a card file. The card runner adds its own refusals on top of `epm2mod camera`. It refuses values read earlier in the run (allowing only values in `settings`), refuses `file memdump` (except screen captures), refuses keys other than shutter halves and Fn, and writes to its own flag.
 

@@ -65,6 +65,18 @@ def test_every_column_goes_back_and_is_saved() -> None:
     assert writes(link)[-1] == "prm psave 8"
 
 
+def test_a_copy_for_another_mode_is_no_change_of_the_setting() -> None:
+    """The line read as if the image quality had changed from 5 to 1 (camera, 2026-12-26)."""
+    camera = camera_with(s10=[5, 5])
+    camera.banks[10] = (1, 1)
+    link = camera.link()
+    saved = camrestore.take(link, "mtp")
+    camera.banks[10] = (5, 5)
+    (line,) = restore(link, saved).lines()
+    assert line.endswith("(setting 10): 5 -> 1 in the camera's copy for another shooting mode")
+    assert camera.settings[10] == [5, 5]
+
+
 def test_nothing_changed_writes_nothing() -> None:
     link = camera_with(s13=[1, 1]).link()
     assert restore(link, camrestore.take(link, "mtp")).lines() == []

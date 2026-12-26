@@ -22,7 +22,7 @@ from PIL import Image
 from cameralab import TEXT_IDS, CameraLab
 from envs import FILES_OF, ROOT, Recorded, held_is_left, let_go
 from feature_checks import UTILITY, spec
-from featurecases import Bench, Body, CameraCase, run_camera
+from featurecases import MF, Bench, Body, CameraCase, run_camera
 from featurelab import Lab, LabLink, event_words
 
 from epm2mod import camprim, camrecipes, camrestore, camrun
@@ -142,6 +142,10 @@ class Rehearsal(Body):
             self.shots += (
                 case.shutter if count > 1 else 1
             )  # one press can take several photos
+            if (
+                case.lab.ask("get", id=25) != MF
+            ):  # the emulator does not focus: the frame goes to the middle target
+                self.link.lab.ask("put", values={337: 0})
         else:
             act()
             self.link.wait(20.0)
