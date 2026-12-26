@@ -17,7 +17,7 @@ flowchart TD
 
 | ID | From | Event | To | Source |
 |---|---|---|---|---|
-| `run_custom_script/run` | Row On, a script on the card | MENU to live view | The camera does each step of the script | [Scripts] |
+| `run_custom_script/run` | Row On, P, A, S or M, a script on the card | MENU to live view | The camera does each step of the script | [Scripts] |
 | `run_custom_script/end` | The script runs | The last step is done | The camera shows its Firmware screen | [Scripts] |
 | `run_custom_script/unchecked` | Row On, a script for another build | MENU to live view | No step runs (status 9) | [Scripts] |
 | `run_custom_script/denied-line` | Row On, a script with a forbidden shell line | MENU to live view | No step runs (status 2) | [Scripts] |
@@ -27,7 +27,7 @@ flowchart TD
 | `run_custom_script/key` | The script runs | Press a key | The camera takes the key between the script's own, so a later step can land on another row | [Scripts] |
 | `run_custom_script/off-in-run` | The script runs | Switch the camera off | The run ends, and the camera starts normally after it | [Probe] |
 | `run_custom_script/freeze` | The script runs | The camera stops responding | Take the battery out. EPM2LOG.BIN shows the last step | [Scripts] |
-| `run_custom_script/other-mode` | Row On, iAUTO, ART or SCN | MENU to live view | The steps run. The keys with which the camera then opens the Firmware screen choose another shooting mode instead, such as iAUTO after ART | [Probe] |
+| `run_custom_script/other-mode` | Row On, iAUTO, ART or SCN | MENU to live view | A known bug ([to do]): the steps run. The keys with which the camera then opens the Firmware screen choose another shooting mode instead, such as iAUTO after ART | [Probe] |
 | `run_custom_script/in-myset` | Row On, a Myset is on | MENU to live view | The steps run, and the Myset stays on | [Probe] |
 | `run_custom_script/movie-mode` | Row On, movie mode | MENU to live view | Nothing runs until I leave movie mode. Then the script runs | [Probe] |
 | `run_custom_script/row-at-start` | Row On | Switch the camera on | No script starts at the start of the camera (from the code, not run) | [Scripts] |
@@ -41,3 +41,5 @@ probe read.
 [probe]: #probes
 
 [scripts]: ../../../../docs/dev/camera-scripts.md
+
+[to do]: ../../../../TODO.md#bugs-to-fix-in-the-next-release

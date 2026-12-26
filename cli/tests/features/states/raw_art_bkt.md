@@ -22,10 +22,10 @@ flowchart TD
 | `raw_art_bkt/names` | ART BKT is done | Look at a JPEG's EXIF | Image Description names its film simulation | [Guide] |
 | `raw_art_bkt/custom1` | RAW Data Edit | Custom1, Yes | One JPEG with the name of Custom1's film simulation | [Films guide] |
 | `raw_art_bkt/leave` | RAW Data Edit | MENU, or No | Playback, and nothing is saved | [Notes] |
-| `raw_art_bkt/jpeg-only` | A photo without a RAW | OK | RAW Data Edit cannot be chosen, as on Olympus's firmware (from the code, not run) | [Notes] |
+| `raw_art_bkt/jpeg-only` | A photo without a RAW | OK | Unknown | None |
 | `raw_art_bkt/olympus-filter` | Dramatic Tone, Key Line or Watercolor is On | ART BKT, Yes | That JPEG looks like Natural | [Guide] |
 | `raw_art_bkt/end-no` | The Reset or No screen | No | Playback | [Guide] |
-| `raw_art_bkt/end-reset` | The Reset or No screen | Reset | Unknown | None |
+| `raw_art_bkt/end-reset` | The Reset or No screen | Reset | The RAW Data Edit list comes back, as after Olympus's own entries (seen there in the emulator, not after ART BKT) | [Desk study] |
 | `raw_art_bkt/picture-mode-back` | ART BKT is done | Go back to live view | My Picture Mode is as before | [Probe] |
 | `raw_art_bkt/key-in-busy` | Busy | Press MENU or the playback button | The key does nothing, and all JPEGs are saved | [Probe] |
 | `raw_art_bkt/power-in-busy` | Busy | Switch the camera off | All JPEGs are saved, and then the camera switches off | [Probe] |
@@ -47,3 +47,5 @@ first JPEG was on the card, then counted the JPEGs and read the Picture Mode.
 [notes]: ../../../../experiments/2026-11-24-artbkt-production/NOTES.md
 
 [probe]: #probes
+
+[desk study]: ../../../../experiments/2026-11-20-raw-edit-art-bkt/NOTES.md

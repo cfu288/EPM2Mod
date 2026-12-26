@@ -21,7 +21,7 @@ flowchart TD
 | `film_simulations/no-card` | Any, no card | Load Looks, Load | Nothing changes, and the camera works on | [Probe] |
 | `film_simulations/damaged` | Any | Load Looks, Load, with a damaged look pack | The row reads "Bad file", and nothing changes | [Tests], [loader] |
 | `film_simulations/card-out` | Film simulations loaded | Start the camera without the card | They are still there | [Guide] |
-| `film_simulations/battery-out-after` | The row reads Loaded | Take the battery out without switching off | They are still there. The camera saves them at once | [Probe], [notes] |
+| `film_simulations/battery-out-after` | Film simulations loaded, the row reads Loaded | Take the battery out without switching off | They are still there. The camera saves them at once | [Probe], [notes] |
 | `film_simulations/battery-out-loading` | Loading | Take the battery out | The camera starts with all of the old ones or all of the new ones | [Probe], [notes] |
 | `film_simulations/entry-in-use` | A film simulation is the Picture Mode | Load another look pack | The entry stays chosen and has the new film simulation | [Probe] |
 | `film_simulations/in-myset` | A Myset is on | Load Looks, Load | They load, and the Myset stays on | [Probe] |

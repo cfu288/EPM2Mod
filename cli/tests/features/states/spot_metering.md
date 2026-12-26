@@ -15,17 +15,17 @@ flowchart TD
 | ID | From | Event | To | Source |
 |---|---|---|---|---|
 | `spot_metering/spot` | Spot, its row On, one AF target | Move the AF target | Spot meters at the target | [Guide] |
-| `spot_metering/spot-hilight` | Spot Hilight, its row On | Move the AF target | Spot Hilight meters at the target | [Guide] |
-| `spot_metering/spot-shadow` | Spot Shadow, its row On | Move the AF target | Spot Shadow meters at the target | [Guide] |
-| `spot_metering/touch` | Spot, its row On | Tap the subject | The camera meters at that point (seen on the camera) | [Guide], [notes] |
+| `spot_metering/spot-hilight` | Spot Hilight, its row On, one AF target | Move the AF target | Spot Hilight meters at the target | [Guide] |
+| `spot_metering/spot-shadow` | Spot Shadow, its row On, one AF target | Move the AF target | Spot Shadow meters at the target | [Guide] |
+| `spot_metering/touch` | Spot, its row On, any AF target | Tap the subject | The camera meters at that point (seen on the camera) | [Guide], [notes] |
 | `spot_metering/row-off` | Spot, its row Off | Move the AF target | Spot meters at the center | [Guide] |
-| `spot_metering/all-targets` | Spot, its row On | Choose All Targets | Spot meters at the center | [Guide] |
+| `spot_metering/all-targets` | Spot, its row On, no tapped point | Choose All Targets | Spot meters at the center | [Guide] |
 | `spot_metering/row-stores` | Any | Set the row Spot to On | The row keeps it | [Tests] |
 | `spot_metering/esp-center-weighted` | ESP or center-weighted, all rows On | Move the AF target | No change. The rows act only on the three spot modes | [Guide] |
 | `spot_metering/gray` | iAUTO, SCN or movie | Open the menu row Spot Metering | The row is gray | [Guide] |
 | `spot_metering/c-af-tr` | Spot, its row On | AF Mode C-AF+TR | Spot meters at the center | [Notes], [probe] |
 | `spot_metering/face-priority` | Spot, its row On, Face Priority on | A face is in the picture | The camera meters at the AF point, not at the face | [Guide], [probe] |
-| `spot_metering/magnified` | Spot, its row On | Magnify live view, or Digital Tele-converter On | Spot meters at the center (from the code, not run) | [Notes] |
+| `spot_metering/magnified` | Spot, its row On | Magnify live view, or Digital Tele-converter On | Unknown. The notes list it as open | [Notes] |
 | `spot_metering/target-after-mode` | Spot, its row On, target off the center | Change the shooting mode | The target stays where it was, also in A and back in P | [Probe] |
 | `spot_metering/movie-mode` | Spot, its row On | Change to movie mode | Movie mode has its own metering mode, and it is not moved | [Probe] |
 | `spot_metering/movie-records` | Spot, its row On, P | Record a movie with the movie button | Unknown | None |

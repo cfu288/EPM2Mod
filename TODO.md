@@ -9,7 +9,7 @@ Open work. When an item is done, move its result to the camera log or the README
 
 ## Bugs to fix in the next release
 
-Both are in v2026.12.11 and webcam-17. Each has a check that is expected to fail until the fix (`known` in
+The first two are in v2026.12.11 and webcam-17. Each has a check that is expected to fail until the fix (`known` in
 `cli/tests/settings/features.json`). To run both, run this command from `cli/`:
 `uv run pytest --on emulator tests/features -k "lost_clock or snap_focus_interval" --build NAME`.
 
@@ -29,6 +29,36 @@ Both are in v2026.12.11 and webcam-17. Each has a check that is expected to fail
    - Cause: the table of start checks for button functions (0x7EED0EE4) has no entry for Preset MF (621), so nothing
      refuses it. Olympus's MF (88) has one.
    - Smallest fix, not tried: at the start of `T_PMF` (`gen/snap-focus/snap.s`), return when 482 is 1.
+
+The next bugs are for the release after webcam-17. Each is seen in the emulator only (2026-12-26), and none has a test yet.
+The ID is the row in the state charts (`cli/tests/regression/states/`).
+
+3. **Preset MF is half on after an off and on** (`snap_focus/off-on`). Also in v2026.12.11.
+   - Reproduce: press Fn with Preset MF, then switch the camera off and on.
+   - Effect: the camera is in MF without the distance on the screen. The next Fn sends the lens there, and only the Fn
+     after that goes back to autofocus.
+   - Wanted: Preset MF comes back as it was left.
+4. **Preset MF is lost through a Myset** (`mysets/preset-mf`, `snap_focus/myset`). Also in v2026.12.11.
+   - Reproduce: Preset MF on with Fn, a Myset on the movie button. Press the movie button twice.
+   - Effect: after the Myset the camera is in autofocus.
+   - Wanted: leaving the Myset brings back the focus state from before.
+5. **Preset MF is half on after SCN** (`snap_focus/scn-and-back`). Also in v2026.12.11.
+   - Reproduce: Preset MF on in P, change to SCN, then back to P.
+   - Effect: the camera is in MF without the distance on the screen.
+   - Wanted: leaving SCN brings back the focus state from before.
+6. **Reset Basic with a Myset on does not give the defaults** (`mysets/reset-basic-row-off`,
+   `mysets/reset-basic-row-on`). Also in v2026.12.11.
+   - Reproduce: load a Myset with Fn, then Reset/Myset, Reset, Basic.
+   - Effect with Mysets for iAUTO Off: the camera leaves the Myset, but the settings from before the Myset come back
+     instead of the defaults. With Mysets for iAUTO On, the Myset stays on with default values, and after an off and on
+     it has its saved values again.
+   - Wanted: in both cases the camera leaves the Myset and has the default settings.
+7. **Run Custom Script changes the shooting mode in iAUTO, ART and SCN** (`run_custom_script/other-mode`). Not in
+   v2026.12.11, which does not open the Firmware screen after a script.
+   - Reproduce: Run Custom Script On in ART, then MENU to live view.
+   - Effect: the script's steps run. Then the keys that open the Firmware screen choose another shooting mode, such as
+     iAUTO after ART.
+   - Wanted: the camera stays in its shooting mode.
 
 ## Experiments after the release
 

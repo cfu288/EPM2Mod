@@ -18,8 +18,8 @@ flowchart TD
 | ID | From | Event | To | Source |
 |---|---|---|---|---|
 | `lowest_shutter_speed/row-stores` | Any | Choose a speed in Lowest S/S Setting | The row keeps it | [Guide] |
-| `lowest_shutter_speed/limit-p` | P, ISO Auto, a limit | The light gets less | The shutter speed stays at my limit, and the ISO rises | [Guide] |
-| `lowest_shutter_speed/limit-a` | A, ISO Auto, a limit | The light gets less | The shutter speed stays at my limit, and the ISO rises | [Guide] |
+| `lowest_shutter_speed/limit-p` | P, ISO Auto below its High Limit, a limit faster than Olympus's | The light gets less | The shutter speed stays at my limit, and the ISO rises | [Guide] |
+| `lowest_shutter_speed/limit-a` | A, ISO Auto below its High Limit, a limit faster than Olympus's | The light gets less | The shutter speed stays at my limit, and the ISO rises | [Guide] |
 | `lowest_shutter_speed/iso-at-high-limit` | P, ISO Auto, a limit | Darker, with the ISO at its High Limit | The shutter speed slows down below my limit | [Guide], [probe] |
 | `lowest_shutter_speed/bright` | P, ISO Auto, a limit | More light | The shutter speed gets faster, and the ISO stays low | [Probe] |
 | `lowest_shutter_speed/slow-limit` | P, ISO Auto, a limit slower than Olympus's | The light gets less | The shutter speed goes down to my limit first, and then the ISO rises | [Guide] |

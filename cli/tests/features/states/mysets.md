@@ -10,18 +10,20 @@ flowchart TD
     off["No Myset on<br/>P, A, S or M"]
     on["Myset on<br/>its settings and mode<br/>It stays after a menu,<br/>playback, and off and on"]
     other["iAUTO, ART, SCN or movie<br/>The button does nothing"]
-    off -->|"Button, or<br/>mode screen"| on
-    on -->|"Button again,<br/>or MENU, OK"| off
-    on -->|"Give Fn another function<br/>(Mysets for iAUTO Off)"| off
+    second["Another Myset on"]
+    off --->|"Button, or<br/>mode screen"| on
+    on -->|"Button, or<br/>P, A, S, M"| off
+    on -->|"No button has it,<br/>and Mysets for<br/>iAUTO is Off"| off
     off -->|"Mode screen"| other
+    on -->|"Mode screen:<br/>that Myset"| second
     other -->|"Mode screen"| off
     on -->|"Mode screen,<br/>or Reset Full"| other
 ```
 
 | ID | From | Event | To | Source |
 |---|---|---|---|---|
-| `mysets/save` | No Myset on | Reset/Myset, Myset n, Set | The Myset holds my settings and my shooting mode | [Guide] |
-| `mysets/added-rows` | No Myset on | Save a Myset, then load it | The rows that EPM2Mod adds come back with it: Peaking, Preset MF distance, Lowest S/S Setting and Spot Metering | [Guide] |
+| `mysets/save` | No Myset on | Reset/Myset, Myset n, Set | The Myset holds my settings and my shooting mode | [Guide], [tests] |
+| `mysets/added-rows` | No Myset on | Save a Myset, then load it | The rows that EPM2Mod adds come back with it: Peaking, Preset MF distance, Lowest S/S Setting and Spot Metering | [Guide], [tests] |
 | `mysets/interval-settings` | No Myset on | Save a Myset, change the Time Lapse Settings, load the Myset | Frame, the two times and Time Lapse Movie stay as I changed them. The Myset does not hold them ([to do]) | [Probe] |
 | `mysets/fn-on` | No Myset on | Press Fn | The Myset loads, and live view shows its name, such as My1 | [Guide] |
 | `mysets/fn-off` | Myset on | Press Fn again | My settings and my shooting mode come back | [Guide] |
@@ -51,8 +53,8 @@ flowchart TD
 | `mysets/photo` | Myset on | Take a photo | The photo has the film simulation and the exposure of the Myset | [Tests] |
 | `mysets/menu-playback` | Myset on | Open and close a menu, or playback | The Myset stays on | [Probe] |
 | `mysets/mode-chosen` | Myset on | Choose P, A, S, M, ART, SCN or movie on the mode screen | The Myset is left, and my settings are back | [Latch notes] |
-| `mysets/fn-reassigned` | Myset on, Mysets for iAUTO Off | Give Fn a function that is not a Myset | The Myset is left | [Guide] |
-| `mysets/fn-reassigned-other-button` | Myset on, both buttons have it | Give Fn another function | The Myset stays on. The movie button can still leave it | [Tests] |
+| `mysets/fn-reassigned` | Myset on, Mysets for iAUTO Off, no other button has the Myset | Give Fn a function that is not a Myset | The Myset is left | [Guide] |
+| `mysets/fn-reassigned-other-button` | Myset on, the movie button has it too | Give Fn another function | The Myset stays on. The movie button can still leave it | [Tests] |
 | `mysets/screen-row-off` | Myset on from the mode screen, no button has it | Set Mysets for iAUTO Off | The Myset is left | [Probe] |
 | `mysets/save-over` | Myset on | Reset/Myset, the same Myset, Set | The Myset holds the settings in use now, and they come back at its next load | [Probe] |
 | `mysets/recall` | No Myset on | Reset/Myset, Myset n, Yes | The settings come into use, my shooting mode stays, and live view shows no Myset name. Fn gets the function that it had when the Myset was saved | [Guide], [probe] |
@@ -61,10 +63,10 @@ flowchart TD
 | `mysets/off-on` | Myset on | Switch the camera off and on | The Myset is still on with its saved values. A press leaves it | [Guide] |
 | `mysets/sleep` | Myset on | The camera sleeps, then wakes | Unknown. The emulator did not go to sleep | None |
 | `mysets/battery-out` | Myset on | Take the battery out without switching off | The camera starts without the Myset, with my settings (emulator; the camera may save at other moments) | [Probe] |
-| `mysets/reset-basic-row-off` | Myset on by Fn, Mysets for iAUTO Off | Reset Basic | The Myset is left, and my settings from before it come back instead of the defaults. Fn Function is back at its default | [Probe] |
-| `mysets/reset-basic-row-on` | Myset on, Mysets for iAUTO On | Reset Basic | The Myset stays on with default values. After off and on it has its saved values again | [Probe] |
+| `mysets/reset-basic-row-off` | Myset on by Fn, Mysets for iAUTO Off | Reset Basic | A known bug ([to do][bugs]): the Myset is left, but my settings from before it come back instead of the defaults | [Probe] |
+| `mysets/reset-basic-row-on` | Myset on, Mysets for iAUTO On | Reset Basic | A known bug ([to do][bugs]): the Myset stays on with default values. After off and on it has its saved values again | [Probe] |
 | `mysets/reset-full` | Myset on | Reset Full | iAUTO. All Mysets are erased, and Mysets for iAUTO is Off | [Probe] |
-| `mysets/preset-mf` | Preset MF on by Fn, the movie button has a Myset | Load the Myset and leave it | The Myset switches Preset MF off. After the Myset the camera is in my autofocus mode, not at the preset distance | [Probe] |
+| `mysets/preset-mf` | Preset MF on by Fn, the movie button has a Myset | Load the Myset and leave it | A known bug ([to do][bugs]): after the Myset the camera is in my autofocus mode, not at the preset distance | [Probe] |
 
 ## Probes
 
@@ -87,3 +89,5 @@ saved Mysets.
 [tests]: ../test_mysets.py
 
 [to do]: ../../../../TODO.md#myset
+
+[bugs]: ../../../../TODO.md#bugs-to-fix-in-the-next-release

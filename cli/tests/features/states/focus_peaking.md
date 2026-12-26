@@ -18,11 +18,11 @@ flowchart TD
 |---|---|---|---|---|
 | `focus_peaking/mf-on` | Autofocus, Peaking on a color | Set AF Mode to MF | Live view has lines in that color | [Guide] |
 | `focus_peaking/default-color` | After Reset Full, or a new camera | Set AF Mode to MF | White lines. Peaking is White until I change it | [Probe] |
-| `focus_peaking/autofocus` | Lines in live view | Set AF Mode to S-AF, C-AF or C-AF+TR | No lines | [Guide] |
+| `focus_peaking/autofocus` | Lines in live view | Set AF Mode to S-AF, C-AF or C-AF+TR | No lines | [Guide], [MF notes] |
 | `focus_peaking/peaking-off` | Lines in live view | Set Peaking to Off | No lines | [Guide] |
-| `focus_peaking/s-af-mf-ring` | S-AF+MF, MF Assist On | Hold the shutter button halfway and turn the focus ring | The view zooms in, with lines | [Guide], [MF notes] |
+| `focus_peaking/s-af-mf-ring` | S-AF+MF, MF Assist On, Peaking on a color | Hold the shutter button halfway and turn the focus ring | The view zooms in, with lines | [Guide], [MF notes] |
 | `focus_peaking/s-af-mf-no-assist` | S-AF+MF, MF Assist Off | Turn the focus ring | No lines | [Guide] |
-| `focus_peaking/half-press` | Lines in live view | Press the shutter button halfway | The lines go while I hold it, and come back after | [Guide], [MF notes] |
+| `focus_peaking/half-press` | MF, lines in live view | Press the shutter button halfway | The lines go while I hold it, and come back after | [Guide], [MF notes] |
 | `focus_peaking/photo` | Lines in live view | Take a photo | No lines in the photo or its review. They come back in live view | [Guide], [MF notes] |
 | `focus_peaking/menu` | Lines in live view | Open and close a menu | The lines are there again | [Tests] |
 | `focus_peaking/playback` | Lines in live view | Open and close playback | The lines are there again | [Probe] |
