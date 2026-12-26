@@ -171,6 +171,10 @@ From the review of 2026-11-25. First decide if each check is worth having.
 - Untracked files under `cli/`, `tools/`, `emulator/` and `gen/` take part in local checks.
 - The build ID in the log identifies the dictionary rather than the firmware; add a firmware ID to the `boot` event.
 - A test in `cli/tests/test_hookcheck.py` fails on the development host but passes elsewhere. Next: identify what differs on that host (branch `fix/hookcheck-host-test`).
+- `epm2mod camera restore` writes the movie button's function while live view is open. The button may then not record
+  until a restart. The webcam had the same fault and its fix applies here: write the function before live view starts.
+- A restart over USB loses the shutter count since the last save. Try `prm psave 4` before the restart. Not tested on a
+  camera.
 
 ## Foundations
 
