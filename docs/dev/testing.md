@@ -114,7 +114,8 @@ To choose tests, use these options from `cli/`. They work together, and with a f
 | `uv run pytest --on camera --when soak` | Only the tests with `SOAK`. The same works for `slow` and `person` |
 | `uv run pytest --on emulator --feature mysets` | One feature |
 
-Only `--on camera` opens the camera's USB link. In any other run, a test that tries to open it fails.
+Only `--on camera` opens the camera's USB link. In any other run, a test that tries to open it fails. A run with
+`--on camera` also needs `--build` and `--sha256`, which name the firmware [on the camera](#on-the-camera).
 
 ## Results before a release
 
@@ -135,6 +136,7 @@ Each case has one of these states:
 | due | It never ran, or the firmware or the code it uses changed since |
 | failed | Its last run failed. The line below it has the measured value |
 | flaky | It failed once and passed later, and nobody wrote down the cause and the fix. It does not count |
+| in CI | It runs on a computer, and this command did not look at its result. CI runs it on every change |
 
 `build pin` and `release check` refuse a build until every case counts, and until every feature has a case with `RELEASE`
 and a case below the camera. When a feature goes without one, `cli/tests/settings/features.json` gives the reason in `accepted`.
@@ -162,7 +164,9 @@ people's cameras have other settings than the test camera.
 
 `--when release` runs as `few`, and as `all` for each feature whose firmware changed since the last release.
 
-`--record-cases` keeps the cases that passed in `docs/release-tests/NAME.json`. Commit that file.
+`--record-cases` keeps each case that passed from every start of a release, with the names of the starts, in
+`docs/release-tests/NAME.json`. A later failure takes the case out again. The file also keeps the sha256 of the build's two
+images, which the camera results need. Commit that file.
 
 To find out what else changed, each case compares the camera's state at its end with
 `docs/release-tests/baseline.json`, which holds what the last release did. When a change is intended, add it to
@@ -177,14 +181,18 @@ unless you set `FANOUT_IMAGE=standard`.
 
 ### On the camera
 
-The cases with `RELEASE` need nobody at the camera, and together they take at most 15 minutes. To run the ones that are
-due, run this command on the computer that the camera is plugged into:
+The cases with `RELEASE` need nobody at the camera, and the times that they state add up to at most 15 minutes. To run the
+ones that are due, run this command on the computer that the camera is plugged into:
 
 ```sh
 uv run pytest --on camera --when release --due --build NAME --sha256 HEX
 ```
 
-You can stop it at any time with Ctrl-C: the cases that already ran keep their result. Each case does this:
+`HEX` is the sha256 of the image that you flashed. When it belongs to neither image of the build (standard or Disable IBIS),
+the run stops before it opens the camera. The camera itself reports only the build's label, so check `HEX` against the camera
+log.
+
+You can stop the run at any time with Ctrl-C: the cases that already ran keep their result. Each case does this:
 
 1. It checks what it needs, such as the battery's voltage, the clock, light or a lens. When something is missing, it
    reports `not run` with what it found.
@@ -196,9 +204,13 @@ Cases that look at the same photos or the same stream share them, so the camera 
 
 Each case then adds a sealed attempt to its file in `docs/camera-runs/cases`. Commit that file, whether the case passed or
 not. The attempt names the image's sha256, the specs of the build, and a hash of the code and data that the case uses
-(`epm2mod.codedeps`). It stays valid while those are unchanged. A change of what `@case` says about the test, or of the code
-that puts the camera back after the case, makes no result due. On another build it counts only when every spec that
-differs belongs to a feature that the case does not use.
+(`epm2mod.codedeps`). It stays valid while those are unchanged. A change of what `@case` says about the test makes no result
+due. A change of the code that puts the camera back makes one result due, that of the case for it
+(`cli/tests/features/test_put_back.py`). On another build a result counts only when every spec that differs belongs to a
+feature that the case does not use.
+
+When the camera cannot be put back, the case has failed, whatever it measured, and no other case runs. The run ends with a
+list of what is left and exits with a failure.
 
 When a case fails, find the cause before you run it again. Add it to `fixes` in the case's file, under the `sha256` of the
 failed attempt:
@@ -216,10 +228,12 @@ precondition that the case checks now.
 
 A new or changed camera case first passes without one:
 
-- `uv run pytest --on emulator tests/integration/test_camera_cases.py -n 8 --build NAME` runs the cases that need no USB feature on the
-  firmware in the emulator. They start from both cameras' settings, with slow answers and late keys, and stop halfway, and
-  each time the camera must be put back. The emulator takes no photos, so this run makes them up.
+- `uv run pytest --on emulator --starts all tests/integration/test_camera_cases.py -n 8 --build NAME` runs the cases that need
+  no USB feature on the firmware in the emulator. They start from both cameras' settings, with slow answers and late keys,
+  and stop halfway, and each time the camera must be put back. The emulator takes no photos, so this run makes them up.
 - `cli/tests/component/test_usb_cases.py` runs the webcam, tethering, screen and card cases on a made-up camera.
+- `cli/tests/component/test_put_back_faults.py` stops a session at every step, pulls the cable, connects another camera, and
+  makes a copy or a setting fail. Each time the camera must be as before, or the session must say what is left.
 
 ### Adding a case
 
@@ -236,10 +250,10 @@ A new or changed camera case first passes without one:
 ### Putting the camera back
 
 These emulator tests use the camera from both cameras' settings, stop halfway, run `camera restore`, and compare
-everything, also after a power-off. CI runs a quick part of them. See [camera restore](camera-shell.md#camera-restore).
+everything, also after a power-off. Without `--starts all` a quick part of them runs, as in CI. See [camera restore](camera-shell.md#camera-restore).
 
 ```sh
-uv run pytest --on emulator tests/integration/test_camera_restore.py -n 8 --build NAME
+uv run pytest --on emulator --starts all tests/integration/test_camera_restore.py -n 8 --build NAME
 ```
 
 ## Command-line tool
@@ -319,9 +333,16 @@ the computer if the camera leaves the USB bus. Each line has the GUI state; the 
 shooting-task words; the new Debug Log records; and the last cable command. The recorder only peeks, and while the camera
 writes a photo it reads only the GUI state and the write flag.
 
-After the session, the suite puts back every setting that differs from the session's start and lists it in `restore.txt` in
-the same folder. SIGINT and SIGTERM stop a session the way Ctrl-C does, so the restore runs then too. When a session is
-killed, its start state stays in `camera-state-TIME.json` for `epm2mod camera restore`.
+Before the first case, the suite saves the camera's settings, shooting mode and list of card files in
+`camera-state-TIME.json` in the same folder. That file stays the truth until the camera is put back:
+
+- At the end, the suite puts back every setting that differs and lists it in `restore.txt`. It also removes the files that
+  the tests made, each photo after a copy to the computer. SIGINT and SIGTERM stop a session the way Ctrl-C does, so this
+  runs then too.
+- When the cable link is lost, the suite waits for the same camera and puts it back from that file before the next case.
+  When another camera comes back, it writes nothing and stops.
+- When a session was killed, the file is still there. The next session on that camera refuses to start while something
+  differs, and says what to do: run `epm2mod camera restore FILE`, and delete the named files from the card.
 
 The cable runner (`camrun`) runs a [camera script](camera-scripts.md) over USB and keeps the card runner's conditions. It
 starts and ends in still live view and presses MENU from any other screen. The playback key opens playback over the cable.
