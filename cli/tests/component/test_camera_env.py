@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import signal
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ import pytest
 from fakecam import FakeCamera
 
 import envs
+from conftest import stop_on_signals
 from epm2mod import cammovie, camprim, camrestore
 
 pytestmark = pytest.mark.filterwarnings("ignore")
@@ -69,6 +71,18 @@ def test_the_shooting_mode_goes_back_by_a_restart(tmp_path: Path, monkeypatch: p
     assert not [x for x in lines if camrestore.LEFT in x]
 
 
+@pytest.fixture(params=["shell", "background"])
+def session_signals(request: pytest.FixtureRequest) -> Iterator[None]:
+    """The signals as a ``--on camera`` session sets them, started from a shell or with ``&``, which ignores SIGINT."""
+    old = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
+    signal.signal(signal.SIGINT, signal.SIG_IGN if request.param == "background" else signal.default_int_handler)
+    stop_on_signals()
+    yield
+    for number, handler in old.items():
+        signal.signal(number, handler)
+
+
+@pytest.mark.usefixtures("session_signals")
 def test_a_second_ctrl_c_waits_for_the_restore(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Run 065 got two Ctrl-Cs seconds apart: one during close() waits until the table is back and the session ended,
     then stops the run."""

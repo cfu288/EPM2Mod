@@ -153,6 +153,17 @@ def no_usb(*_: object, **__: object) -> Any:
     pytest.fail("this session is not --on camera, and a test opened the USB link")
 
 
+def stop_on_signals() -> None:
+    """SIGTERM stops a camera session as Ctrl-C does, and SIGINT also when a shell started it in the background with SIGINT
+    ignored (camera run 1, 2026-12-14): the camera is put back then too."""
+
+    def interrupt(number: int, _: object) -> None:
+        raise KeyboardInterrupt(signal.Signals(number).name)
+
+    for number in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(number, interrupt)
+
+
 def pytest_configure(config: pytest.Config) -> None:
     """The store of check results; without ``--on camera`` no USB link, with it the signals that end a session."""
     global _CONFIG
@@ -172,14 +183,7 @@ def pytest_configure(config: pytest.Config) -> None:
         return
     if getattr(config.option, "numprocesses", None):
         raise pytest.UsageError("--on camera runs one test at a time: leave out -n")
-
-    def interrupt(number: int, _: object) -> None:
-        raise KeyboardInterrupt(signal.Signals(number).name)
-
-    # SIGTERM stops a camera session as Ctrl-C does, and SIGINT also when a shell started it in the background with SIGINT
-    # ignored (e2e run 1, 2026-12-14): the camera is put back then too
-    for number in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(number, interrupt)
+    stop_on_signals()
 
 
 #: A test module that uses the boot lab's shared files (the build's emulator image and states in build/emu).
