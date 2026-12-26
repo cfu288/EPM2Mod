@@ -8,8 +8,10 @@ from typing import Any
 
 from fanout import Profile
 from feature_checks import UTILITY, alive, show_custom_menu, with_card
-from featurecases import NO_FILM, CameraCase, camera, emulator
+from featurecases import NO_FILM, CameraCase, case
 from featurelab import Lab
+
+from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
 
 #: The film simulations of the card's look pack (``Bench.card``), by ART entry.
 PACK = ("Portra 400", "Gold 200", "Superia 400", "Kodachrome")
@@ -25,7 +27,13 @@ def load(lab: Lab) -> list[str]:
     return new
 
 
-@emulator("film simulations", card="looks", given=show_custom_menu, when=with_card)
+@case(
+    "film simulations",
+    on=EMULATOR,
+    card="looks",
+    given=show_custom_menu,
+    starts=with_card,
+)
 def test_load_looks(lab: Lab, p: Profile) -> None:
     """Load Looks puts the film simulations of my look pack in the ART menu."""
     new = load(lab)
@@ -38,7 +46,9 @@ def loaded_pack(lab: Lab, p: Profile) -> None:
     assert PACK[0] in load(lab), "the look pack did not load"
 
 
-@emulator("film simulations", card="looks", given=loaded_pack, when=with_card)
+@case(
+    "film simulations", on=EMULATOR, card="looks", given=loaded_pack, starts=with_card
+)
 def test_they_stay_without_the_card(lab: Lab, p: Profile) -> None:
     """The film simulations are still there when I start the camera without the card."""
     with tempfile.TemporaryDirectory() as folder:
@@ -55,14 +65,18 @@ def unchanged(lab: Lab) -> None:
     alive(lab)
 
 
-@emulator("film simulations", given=show_custom_menu)
+@case("film simulations", on=EMULATOR, given=show_custom_menu)
 def test_no_look_pack(lab: Lab, p: Profile) -> None:
     """Without a look pack, Load Looks changes no film simulation."""
     unchanged(lab)
 
 
-@emulator(
-    "film simulations", card="damaged looks", given=show_custom_menu, when=with_card
+@case(
+    "film simulations",
+    on=EMULATOR,
+    card="damaged looks",
+    given=show_custom_menu,
+    starts=with_card,
 )
 def test_damaged_look_pack(lab: Lab, p: Profile) -> None:
     """With a damaged look pack, Load Looks changes no film simulation."""
@@ -100,8 +114,10 @@ def bracket(c: CameraCase) -> tuple[dict[int, str], list[dict[str, Any]]]:
     return films, c.take(1 + len(films))
 
 
-@camera(
+@case(
     "film simulations",
+    on=CAMERA,
+    when=RELEASE,
     seconds=45,
     shutter=1,
     shares="bracket",
@@ -115,8 +131,10 @@ def test_bracket_names(c: CameraCase) -> None:
     c.measure("the film of each JPEG", got, [NO_FILM, *films.values()])
 
 
-@camera(
+@case(
     "film simulations",
+    on=CAMERA,
+    when=RELEASE,
     seconds=0,
     shutter=1,
     shares="bracket",

@@ -1,4 +1,4 @@
-"""What the emulator cases of the features share (tests/regression): the keys and menu rows that the guides name, set-ups, and
+"""What the emulator cases of the features share (tests/features): the keys and menu rows that the guides name, set-ups, and
 the settings that follow others."""
 
 from __future__ import annotations
@@ -66,7 +66,10 @@ def changed(before: Mapping[int, list[int]], after: Mapping[int, list[int]]) -> 
 def show_custom_menu(lab: Lab, _: Profile | None = None) -> None:
     """A set-up: the Custom Menu shown (Menu Display)."""
     lab.live_view()
-    lab.ask("put", values={283: 1})
+    if (
+        lab.ask("get", id=283) != 1
+    ):  # a camera takes this write only from its own menu (data/cam/allow.json)
+        lab.ask("put", values={283: 1})
 
 
 def ready(lab: Lab, p: Profile) -> None:

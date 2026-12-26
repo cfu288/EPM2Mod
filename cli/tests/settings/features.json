@@ -1,5 +1,5 @@
 {
- "about": "What each feature depends on, factor by factor (factors.json), with what happens at each value where the feature does not simply work: off (it does nothing there, by design), or what is different. V: seen in the emulator by the feature's check. I: read in the code named. U: not looked at. tests/regression runs each emulator case in combinations that hold every pair of values of these factors. A known fault runs alone, from its own levels, and must fail until it is fixed; the combinations leave its pair of levels out. specs: the patch specs of the feature; a changed spec makes the results of the cases that use the feature due again. shared: the specs of no single feature, with what they are; a change of one makes every result due. accepted: a level without a case, with the reason (epm2mod release status).",
+ "about": "What each feature depends on, factor by factor (factors.json), with what happens at each value where the feature does not simply work: off (it does nothing there, by design), or what is different. V: seen in the emulator by the feature's check. I: read in the code named. U: not looked at. tests/features runs each case in the emulator in combinations that hold every pair of values of these factors. A known fault runs alone, from its own levels, and must fail until it is fixed; the combinations leave its pair of levels out. specs: the patch specs of the feature; a changed spec makes the results of the cases that use the feature due again. shared: the specs of no single feature, with what they are; a change of one makes every result due. accepted: an environment without a case, with the reason (epm2mod release status).",
  "shared": {
   "custom-menu-rows-9": "the Custom Menu's rows of every feature",
   "build-label": "the name on the Firmware screen",
@@ -155,7 +155,7 @@
    "depends": {}
   },
   "USB update": {
-   "accepted": {"camera": "the write needs a person who sees that the screen is lit; each install runs tests/on_request/test_install_update.py (webcam-17: docs/camera-runs/2026-12-25-webcam-17-update.json)"},
+   "accepted": {"camera": "the write needs a person who sees that the screen is lit; each install runs the test install of tests/features/test_usb_update.py (webcam-17: docs/camera-runs/2026-12-25-webcam-17-update.json)"},
    "specs": ["usb-flash-mtp"],
    "depends": {}
   }

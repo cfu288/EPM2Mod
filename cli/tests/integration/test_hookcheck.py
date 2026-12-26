@@ -9,8 +9,10 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "emulator"))
 import hookcheck  # noqa: E402
+import pytest  # noqa: E402
 import support  # noqa: E402
 
+pytestmark = pytest.mark.on("emulator")  # its firmware map and objdump are there where the emulator is
 BUILD = json.loads((ROOT / "data" / "builds" / "spot-af-2.json").read_text())
 NEEDS = [ROOT / "firmware" / "stock" / "E-PM2" / BUILD["stock"], Path(hookcheck.toolchain.DEFAULT_DIR) / "mn10300-elf-objdump"]
 

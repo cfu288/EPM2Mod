@@ -42,7 +42,7 @@ from support import (
 import epm2mod  # noqa: E402
 import epm2mod.looks  # noqa: E402
 from epm2mod import (  # noqa: E402
-    regression,
+    testcases,
     builds,
     cli,
     container,
@@ -1347,9 +1347,9 @@ class MakeTests(RepoCase):
         self.assertEqual(self.repo.outputs(), [])
 
 
-def regression_problems(case: unittest.TestCase, *found: str) -> mock.MagicMock:
-    """The state of the regression cases in a test's small checkout, which has none: these problems."""
-    patch = mock.patch.object(regression, "problems", return_value=[*found])
+def case_problems(case: unittest.TestCase, *found: str) -> mock.MagicMock:
+    """The state of the test cases in a test's small checkout, which has none: these problems."""
+    patch = mock.patch.object(testcases, "problems", return_value=[*found])
     case.addCleanup(patch.stop)
     return patch.start()
 
@@ -1357,7 +1357,7 @@ def regression_problems(case: unittest.TestCase, *found: str) -> mock.MagicMock:
 class RecordTestTests(RepoCase):
     def setUp(self) -> None:
         super().setUp()
-        self.cases = regression_problems(self)
+        self.cases = case_problems(self)
 
     def record(
         self, description: builds.BuildDescription, sha: str, date: str
@@ -1400,7 +1400,7 @@ class RecordTestTests(RepoCase):
         )
         image, digest = pipeline.no_stabilizer_image(self.repo.paths, candidate)
         self.cases.return_value = ["mysets.fn (camera): due, it never ran"]
-        with self.assertRaisesRegex(BuildError, "1 regression cases or gaps"):
+        with self.assertRaisesRegex(BuildError, "1 test cases or gaps"):
             self.record(candidate, self.repo.sha256, "2026-11-10")
         self.cases.return_value = []
         tested = self.record(candidate, self.repo.sha256, "2026-11-10")
@@ -1608,7 +1608,7 @@ class CommandLineTests(RepoCase):
         status, text = self.run_cli(*argv, "0" * 64)
         self.assertEqual(status, 5, text)
         self.assertEqual(builds.pinned_description(self.repo.paths).name, "good")
-        cases = regression_problems(self, "mysets.fn (camera): due, it never ran")
+        cases = case_problems(self, "mysets.fn (camera): due, it never ran")
         status, text = self.run_cli(*argv, self.repo.sha256)
         self.assertEqual(status, 7, text)
         self.assertIn("mysets.fn (camera): due", text)

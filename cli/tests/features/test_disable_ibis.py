@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from fanout import Profile
-from featurecases import emulator
+from featurecases import case
 from featurelab import GRAY, Lab
 
+from epm2mod.testcases import CAMERA, EMULATOR
 
-@emulator("Disable IBIS")
+
+@case("Disable IBIS", on=(EMULATOR, CAMERA))
 def test_image_stabilizer_is_gray(lab: Lab, p: Profile) -> None:
     """With Disable IBIS, Image Stabilizer is gray in the menu."""
     lab.open_menu("Shooting Menu 2")

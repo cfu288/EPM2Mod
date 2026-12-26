@@ -1,7 +1,6 @@
-"""The camera cases need nobody at the camera (the owner's rule, 2026-12-25): no case that ``-m e2e`` selects
-can ask a person something or wait for one. This reads the source: from each selected test it follows the names it
-uses, through the test helpers and into epm2mod, and stops at anything that asks or waits. A test that must do so is no
-case: it goes to tests/on_request."""
+"""A case that a release runs on the camera needs nobody at the camera (the owner's rule, 2026-12-25): it cannot ask a
+person something or wait for one. This reads the source: from each such test it follows the names it uses, through the test
+helpers and into epm2mod, and stops at anything that asks or waits. A test that must do so has ``when=PERSON``."""
 
 from __future__ import annotations
 
@@ -13,11 +12,11 @@ from pathlib import Path
 
 from conftest import HERE
 
-from epm2mod import regression
+from epm2mod import testcases
 
 SRC = HERE.parent / "src" / "epm2mod"
 #: The test helpers. A name in one of them may be any definition of that name in all of them (``env.taps``).
-CASES = [f for d in ("regression", "on_request") for f in sorted((HERE / d).glob("*.py"))]
+CASES = sorted((HERE / "features").glob("*.py"))
 HELPERS = [HERE / f"{n}.py" for n in ("conftest", "envs", "support", "webcamlab", "featurecases", "cameralab")] + CASES
 #: Names that ask a person or wait for one: the terminal's question and its texts, input, the wait for the cable.
 ASKS = {"ask_owner", "input", "getpass", "wait_usb", "tell", "SCREEN_QUESTION", "PRESSES"}
@@ -68,7 +67,7 @@ def uses(path: Path, node: ast.AST) -> Iterator[Node]:
             yield HERE / "conftest.py", n.arg
 
 
-def asks(case: regression.Case) -> str:
+def asks(case: testcases.Case) -> str:
     """How a camera case can reach a person, or ''."""
     start = (case.file, f"test_{case.name}")
     came: dict[Node, Node | None] = {start: None}
@@ -94,16 +93,12 @@ def asks(case: regression.Case) -> str:
     return ""
 
 
-CAMERA = [c for c in regression.cases(HERE.parents[1]) if c.level == "camera"]
+CAMERA = [c for c in testcases.cases(HERE.parents[1]) if testcases.CAMERA in c.on]
 
 
 def test_the_camera_cases_need_nobody() -> None:
-    """Release runs 056 and 064 waited for a person: 30 min for a cable pull, and 10.8 h for one answer."""
+    """Release runs 056 and 064 waited for a person: 30 min for a cable pull, and 10.8 h for one answer. The search finds
+    the test that does ask, so nothing found for the others means something."""
     found = {c.id: way for c in CAMERA if (way := asks(c))}
-    assert not found, "let a program decide, or move these to tests/on_request: " + "; ".join(f"{t}: {w}" for t, w in found.items())
-
-
-def test_a_test_that_needs_a_person_is_found() -> None:
-    """The search finds the test that does ask, so an empty answer above means something."""
-    apart = regression.cases(HERE.parents[1], regression.ON_REQUEST)
-    assert [c.id for c in apart if asks(c)] == ["USB update.install"]
+    person = {c.id for c in CAMERA if c.when == testcases.PERSON}
+    assert person and set(found) == person, "let a program decide, or say when=PERSON: " + "; ".join(f"{t}: {w}" for t, w in found.items())

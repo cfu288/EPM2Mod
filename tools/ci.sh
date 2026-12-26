@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tools/ci.sh [python|web|docs]: the hard checks, the same in CI and locally; `uv run epm2mod repo check [python|web]` runs
-# it. Run it before a pull request. CI runs the python part as `firmware`: python without the release test's emulator
-# checks (LAB below), which the Firmware checks workflow runs with pytest in jobs side by side.
+# it. Run it before a pull request. CI runs the python part as `firmware`: python without the emulator tests, which the
+# Firmware checks workflow runs with pytest in jobs side by side.
 #
 # Needs jq and a clone that is set up: uv run epm2mod repo init.
 # A check that cannot run is a failure, not a skip. The python part makes and checks the pinned build, the one that
@@ -86,6 +86,12 @@ if [ "$part" = docs ]; then
   exit 0
 fi
 
+# The tests of cli/tests that run at one place (--on computer or emulator, docs/dev/testing.md); the lint step runs its own.
+tests_on() {
+  mkdir -p build/test-reports
+  quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --ignore=tests/lint --on "$1" "${@:2}" \
+    --junitxml="../build/test-reports/$1.xml"
+}
 # always: git ignores the page, so one that an earlier run built can be stale
 app_page() { cd web; quiet ../tools/node.sh npm ci --ignore-scripts; quiet ../tools/node.sh npm run build:app; }
 format_and_types() { quiet uv run --directory cli black --check .; quiet uv run --directory cli mypy; }
@@ -112,14 +118,9 @@ bg app_page; bg format_and_types; bg lint; bg oldest_python; bg generated
 join  # before the next steps: the generators write every spec again, and the tests and the builds read the specs
 
 if [ "$part" = cli ]; then
-  step "stock firmware for integration tests, then unit, component and non-emulator integration tests (cli/tests)"
+  step "stock firmware for the tests that read it, then the tests that need only this computer (cli/tests)"
   quiet uv run epm2mod repo fetch-stock
-  mkdir -p build/test-reports
-  tier() { quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --junitxml="../build/test-reports/$1.xml" "${@:2}"; }
-  bg tier unit-component tests/unit tests/component
-  LAB=(tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_camera_cases.py tests/integration/test_camera_restore.py tests/integration/test_hookcheck.py)
-  bg tier integration -m "not slow" tests/integration "${LAB[@]/#/--ignore=}"
-  join
+  tests_on computer
   echo
   echo "tools/ci.sh: every check of cli passed"
   exit 0
@@ -159,21 +160,15 @@ if [ -f "docs/release-tests/$pinned.md" ]; then
   step "the release test plan of $pinned covers every firmware change since the last release"
   bg quiet uv run epm2mod release plan "$pinned" --check
 fi
-step "unit, component and integration tests (cli/tests; they also run pyflakes on the scripts, and hold the feature lists)"
+step "the tests that need only this computer (cli/tests; they also run pyflakes on the scripts, and hold the feature lists)"
 # shellcheck disable=SC2086
 step "each of the builds" $builds: "make, free-space check, load-order check, start in the emulator;" \
   "the same for its variant for a broken image stabilizer"
-# For each tier, run one pytest with pytest-xdist, so each tier writes one report.
-mkdir -p build/test-reports
-tier() { quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --junitxml="../build/test-reports/$1.xml" "${@:2}"; }
-bg tier unit-component tests/unit tests/component
-# The release test's emulator checks of the pinned build: they make its Disable IBIS image, and a make writes the
-# card folder build/DCOLYMP, so they run after the builds.
-LAB=(tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_camera_cases.py tests/integration/test_camera_restore.py)
-bg tier integration -m "not slow" tests/integration "${LAB[@]/#/--ignore=}"
+bg tests_on computer
 bg all_builds
 join
-[ "$part" = firmware ] || { step "the release test's emulator checks (${LAB[*]})"; tier release-lab -m "not slow" --dist loadgroup "${LAB[@]}"; }
+# After the builds: these make the pinned build's Disable IBIS image, and a make writes the card folder build/DCOLYMP.
+[ "$part" = firmware ] || { step "the emulator tests of the pinned build"; tests_on emulator --starts one; }
 echo
 # shellcheck disable=SC2086
 echo "tools/ci.sh: every check passed. Builds made and checked:" $builds

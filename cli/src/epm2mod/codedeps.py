@@ -11,7 +11,8 @@ too much, so a result is measured again rather than kept wrongly:
 - A string that ends in the name of a data file, or a location of epm2mod.json that the code asks for, adds that file.
   A spec does not count here, because the build's image has its own hash, nor does a file that this computer made.
 
-Comments, docstrings and layout do not change a hash. The module needs only the standard library.
+Comments, docstrings and layout do not change a hash, nor does what ``@case`` says about a test and not to it
+(``ABOUT``). The module needs only the standard library.
 """
 
 from __future__ import annotations
@@ -30,6 +31,8 @@ from pathlib import Path
 NEVER = frozenset(
     {"FakeEnv", "EmulatorEnv", "FakeCamera", "FakeLink", "HANDLERS", "COMMANDS"}
 )
+#: The arguments of ``@case`` that change nothing in what the test does.
+ABOUT = frozenset({"on", "when", "seconds", "uses", "covers"})
 Node = tuple[Path, str]
 
 
@@ -48,6 +51,22 @@ def _code(node: ast.AST) -> str:
     return ast.unparse(bare)
 
 
+def _plain(node: ast.FunctionDef | ast.AsyncFunctionDef) -> ast.AST:
+    """A function with the arguments of its ``@case`` that it runs with, such as its set-up, in place of the decorator."""
+    out = copy.copy(node)
+    out.decorator_list = []
+    for mark in node.decorator_list:
+        called = mark.func if isinstance(mark, ast.Call) else None
+        if isinstance(called, ast.Name) and called.id == "case":
+            assert isinstance(mark, ast.Call)
+            runs = [k for k in mark.keywords if k.arg not in ABOUT]
+            mark = ast.Dict(
+                [ast.Constant(k.arg) for k in runs], [k.value for k in runs]
+            )
+        out.decorator_list.append(mark)
+    return out
+
+
 class Module:
     """One source file: its top-level definitions, its classes' methods, and what its imports bind."""
 
@@ -62,7 +81,7 @@ class Module:
         rest: list[ast.stmt] = []
         for node in tree.body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                self.defs[node.name] = node
+                self.defs[node.name] = _plain(node)
             elif isinstance(node, ast.ClassDef):
                 self._class(node)
             elif isinstance(node, (ast.Assign, ast.AnnAssign)):
@@ -151,7 +170,7 @@ class Code:
         """Find the data files and the places that epm2mod.json names; a source file is read when it is needed."""
         self.root = root
         tests, source = root / "cli" / "tests", root / "cli" / "src" / "epm2mod"
-        self.folders = (source, tests, tests / "on_request", tests / "regression")
+        self.folders = (source, tests, tests / "features")
         self.cli = source / "cli.py"
         manifest = json.loads((root / "epm2mod.json").read_text(encoding="utf-8"))
         self.places = {
@@ -232,8 +251,11 @@ def _uses(code: Code, node: ast.AST, module: Module) -> Uses:
     return found
 
 
-def reach(code: Code, starts: Iterable[Node]) -> dict[str, str]:
-    """{definition or file: hash} of all that the start definitions can use; a definition reads ``FILE:NAME``."""
+def reach(
+    code: Code, starts: Iterable[Node], without: frozenset[str] = frozenset()
+) -> dict[str, str]:
+    """{definition or file: hash} of all that the start definitions can use; a definition reads ``FILE:NAME``. The methods
+    ``without`` (``CLASS.METHOD``) are not followed."""
     out: dict[str, str] = {}
     names: set[str] = set()  # attributes used on values whose class is not known
     classes: set[Node] = set()
@@ -256,6 +278,8 @@ def reach(code: Code, starts: Iterable[Node]) -> dict[str, str]:
         """Follow each method of a reached class whose name the reached code uses."""
         for where, owner in sorted(classes):
             for method, node in code.module(where).methods[owner].items():
+                if f"{owner}.{method}" in without:
+                    continue
                 if method in names and (where, f"{owner}.{method}") not in done:
                     done.add((where, f"{owner}.{method}"))
                     add(node, code.module(where), f"{owner}.{method}")

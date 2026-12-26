@@ -14,8 +14,10 @@ from feature_checks import (
     ready,
     spec,
 )
-from featurecases import CameraCase, NotRun, camera, emulator
+from featurecases import CameraCase, NotRun, case
 from featurelab import Lab
+
+from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
 
 #: setting 451 -> the distance Preset MF sends the lens to, in mm.
 DISTANCES = {0: 2000, 6: 1000}
@@ -36,7 +38,7 @@ def from_autofocus(p: Profile) -> bool:
     return p.levels.get("focus mode") != "MF"
 
 
-@emulator("snap focus", given=a_lens)
+@case("snap focus", on=EMULATOR, given=a_lens)
 def test_the_lens_is_sent_to_my_distance(lab: Lab, p: Profile) -> None:
     """Fn sends the lens to my Preset MF distance."""
     want = DISTANCES[lab.ask("get", id=451)]
@@ -51,7 +53,7 @@ def test_the_lens_is_sent_to_my_distance(lab: Lab, p: Profile) -> None:
     ), f"sent to {target} mm, reached {reached} mm, not {want}"
 
 
-@emulator("snap focus", given=a_lens)
+@case("snap focus", on=EMULATOR, given=a_lens)
 def test_fn_switches_to_mf(lab: Lab, p: Profile) -> None:
     """Fn switches the camera to manual focus."""
     lab.key(FN, 1500)
@@ -59,7 +61,7 @@ def test_fn_switches_to_mf(lab: Lab, p: Profile) -> None:
     assert lab.ask("tag", tag=IN_USE) == MF, "the camera is not in MF"
 
 
-@emulator("snap focus", given=a_lens, when=from_autofocus)
+@case("snap focus", on=EMULATOR, given=a_lens, starts=from_autofocus)
 def test_fn_again_brings_my_autofocus_back(lab: Lab, p: Profile) -> None:
     """Fn again brings my AF mode back."""
     if lab.ask("get", id=291) == MF:
@@ -78,7 +80,7 @@ def in_mf(lab: Lab, p: Profile) -> None:
     focus_mode(lab, MF)
 
 
-@emulator("snap focus", given=in_mf)
+@case("snap focus", on=EMULATOR, given=in_mf)
 def test_from_mf_it_goes_to_autofocus(lab: Lab, p: Profile) -> None:
     """When I was in MF already, Fn again goes to autofocus, as Olympus's own MF function does."""
     lab.key(FN, 1500)
@@ -93,7 +95,7 @@ def movie_mode(lab: Lab, p: Profile) -> None:
     lab.mode("movie")
 
 
-@emulator("snap focus", given=movie_mode)
+@case("snap focus", on=EMULATOR, given=movie_mode)
 def test_nothing_in_movie_mode(lab: Lab, p: Profile) -> None:
     """Preset MF does nothing in movie mode."""
     dial, before = lab.dial(), lab.table()
@@ -110,7 +112,7 @@ def in_c_af_while_waiting(lab: Lab, p: Profile) -> None:
     assert show in (1, 2, 3, 4) and lab.ask("get", id=482) == 1, "no interval wait"
 
 
-@emulator("snap focus", given=in_c_af_while_waiting, only_known=True)
+@case("snap focus", on=EMULATOR, given=in_c_af_while_waiting, only_known=True)
 def test_c_af_comes_back_after_interval_shooting(lab: Lab, p: Profile) -> None:
     """Preset MF and back while interval shooting waits keeps my C-AF."""
     before = lab.table()
@@ -126,7 +128,7 @@ def test_c_af_comes_back_after_interval_shooting(lab: Lab, p: Profile) -> None:
 STATE = 0xBE4FD0A8
 
 
-@camera("snap focus", seconds=20)
+@case("snap focus", on=CAMERA, when=RELEASE, seconds=20)
 def test_lens_goes_to_the_distance(c: CameraCase) -> None:
     """Fn moves my real lens to 2 m."""
     lab = c.lab

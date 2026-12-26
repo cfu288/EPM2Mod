@@ -65,7 +65,7 @@ jobs:
           other=$(printf '%s\n' "$changed" | grep -vE '\.(md|png|jpe?g|svg|gif)$' || true)
           if [ -z "$other" ]; then
             part=docs
-          elif printf '%s\n' "$changed" | grep -qE '^(data/builds/|data/specs/|data/pinned-build\.json|data/logdict/|gen/|emulator/|tools/freespace\.py|tools/ci\.sh|third_party/|\.github/workflows/firmware\.yml|cli/src/epm2mod/(asm|camrestore|build|disasm|elf|emu|firmware|hook|look|patch|release|script|spec)|cli/tests/(fanout|feature_checks|featurelab|featurecases|cameralab)\.py|cli/tests/regression/|cli/tests/settings/|cli/tests/integration/(test_firmware_gate|test_myset_lab|test_camera_cases|test_camera_restore|test_hookcheck)\.py)'; then
+          elif printf '%s\n' "$changed" | grep -qE '^(data/builds/|data/specs/|data/pinned-build\.json|data/logdict/|gen/|emulator/|tools/freespace\.py|tools/ci\.sh|third_party/|\.github/workflows/firmware\.yml|cli/src/epm2mod/(asm|camrestore|build|disasm|elf|emu|firmware|hook|look|patch|release|script|spec|testcases|codedeps)|cli/tests/(conftest|envs|fanout|feature_checks|featurelab|featurecases|cameralab)\.py|cli/tests/features/|cli/tests/settings/|cli/tests/integration/(test_firmware_gate|test_myset_lab|test_camera_cases|test_camera_restore|test_hookcheck|test_console)\.py)'; then
             part=firmware
           else
             part=cli
@@ -101,13 +101,12 @@ jobs:
         env:
           # A pull request is compared with its base branch. A push to main is compared with the commit before it.
           CI_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
-        # The release test's emulator checks run in the job below, beside this one.
+        # The emulator tests run in the job below, beside this one.
         run: tools/ci.sh ${{ needs.scope.outputs.part }}
-  release-test:
-    # The release test's emulator checks of the pinned build (the suite's cli/tests/integration), which took about half
-    # of the firmware check's time when they ran in it. One job runs the lab checks, one the cases of each feature, and
-    # one the camera cases' rehearsal.
-    name: Check the release test in the emulator
+  emulator:
+    # The emulator tests of the pinned build, which took about half of the firmware check's time when they ran in it. One
+    # job runs the cases of each feature, one the camera cases' rehearsal, and one all others.
+    name: Run the emulator tests
     needs: scope
     if: needs.scope.outputs.part == 'firmware'
     runs-on: ubuntu-24.04
@@ -116,9 +115,9 @@ jobs:
       fail-fast: false # A part that fails does not stop the others, so one run shows every failure.
       matrix:
         part:
-          - tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_camera_restore.py
-          - tests/regression --starts one
+          - tests/features
           - tests/integration/test_camera_cases.py
+          - --ignore=tests/features --ignore=tests/integration/test_camera_cases.py
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,12 +136,12 @@ jobs:
       # Each job downloads Olympus's firmware itself. The firmware is never cached and never uploaded.
       - name: Build the objdump and get the emulator and Olympus's firmware
         run: uv run epm2mod repo init
-      - name: Run this part of the release test's emulator checks
+      - name: Run this part of the emulator tests
         env:
           PART: ${{ matrix.part }}
           CI: 1
         run: |
           # shellcheck disable=SC2086 # PART is a list of test files and options
           mkdir -p build/test-reports
-          uv run --locked --directory cli pytest -q -p no:cacheprovider -m "not slow" -n auto --dist loadgroup \
-            --junitxml=../build/test-reports/release-lab.xml $PART
+          uv run --locked --directory cli pytest -q -p no:cacheprovider -n auto --on emulator --starts one \
+            --junitxml=../build/test-reports/emulator.xml $PART

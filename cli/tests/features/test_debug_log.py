@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from fanout import Profile
 from feature_checks import UTILITY, alive, show_custom_menu, with_card
-from featurecases import emulator
+from featurecases import case
 from featurelab import Lab
+
+from epm2mod.testcases import EMULATOR
 
 FILE = "/EPM2LOG.BIN"
 
@@ -16,7 +18,7 @@ def off(lab: Lab, p: Profile) -> None:
     lab.ask("put", values={447: 0})
 
 
-@emulator("Debug Log", given=off, when=with_card)
+@case("Debug Log", on=EMULATOR, given=off, starts=with_card)
 def test_written_to_the_card(lab: Lab, p: Profile) -> None:
     """With Debug Log On, the camera writes EPM2LOG.BIN to the card."""
     lab.menu("Custom Menu", UTILITY, "Debug Log", choose="On")
@@ -24,10 +26,11 @@ def test_written_to_the_card(lab: Lab, p: Profile) -> None:
     assert FILE in lab.ask("files"), "no EPM2LOG.BIN on the card"
 
 
-@emulator(
+@case(
     "Debug Log",
+    on=EMULATOR,
     given=off,
-    when=lambda p: with_card(p)
+    starts=lambda p: with_card(p)
     and p.levels.get("Debug Log") != "On"
     and p.name != "test-camera",
 )
@@ -38,7 +41,7 @@ def test_no_file_when_off(lab: Lab, p: Profile) -> None:
     assert FILE not in lab.ask("files"), "EPM2LOG.BIN on the card"
 
 
-@emulator("Debug Log", given=off, when=lambda p: not p.card)
+@case("Debug Log", on=EMULATOR, given=off, starts=lambda p: not p.card)
 def test_no_card(lab: Lab, p: Profile) -> None:
     """With no card in the camera, Debug Log On leaves the camera working."""
     lab.menu("Custom Menu", UTILITY, "Debug Log", choose="On")

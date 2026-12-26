@@ -1,7 +1,9 @@
-"""The firmware update over USB in MTP (epm2mod camera flash). It runs when a new build is installed, and never only for a
-test, because the write needs a person who sees that the screen is lit. It is no regression case.
+"""The firmware update over USB in MTP (epm2mod camera flash). The computer's side is in tests/component/test_camera_flash.py.
 
-    EPM2_E2E_IMAGE=FILE EPM2_E2E_SHA256=HEX uv run pytest tests/on_request/test_install_update.py -m e2e --install \\
+``test_install`` runs when a new build is installed, and never only for a test, because the write needs a person who sees
+that the screen is lit:
+
+    EPM2_IMAGE=FILE EPM2_SHA256=HEX uv run pytest --on camera --when person --feature "USB update" \\
         --build NAME --sha256 HEX
 """
 
@@ -13,26 +15,59 @@ from pathlib import Path
 
 import webcamlab as web
 from envs import ROOT, tell
-from featurecases import CameraCase, camera
+from featurecases import Bench, CameraCase, boot_lab, case
 from featurelab import event_words
 
 from epm2mod import camflash, cammovie, camprim, camrun, camscreen, hashing
+from epm2mod.testcases import CAMERA, EMULATOR, PERSON
 
 
-@camera(
+def update_lab(bench: Bench) -> list[str]:
+    """The first steps of an update over USB in the firmware."""
+    return boot_lab(bench, "usb-flash-screen", str(bench.image), blocks=True)
+
+
+@case(
     "USB update",
+    on=EMULATOR,
+    tool="usb-flash-screen",
+    lines=(
+        "the write after a passed check",
+        "no backlight-off call on the way",
+    ),
+)
+def test_lit_before_the_write(bench: Bench) -> list[str]:
+    """The camera lights its screen before it writes the new firmware."""
+    return update_lab(bench)
+
+
+@case(
+    "USB update",
+    on=EMULATOR,
+    tool="usb-flash-screen",
+    lines=("the write before a check",),
+)
+def test_no_write_before_the_check(bench: Bench) -> list[str]:
+    """The camera refuses to write a firmware that it did not check."""
+    return update_lab(bench)
+
+
+@case(
+    "USB update",
+    on=CAMERA,
+    when=PERSON,
     seconds=90,
     uses=("screen over USB",),
     mac=True,
 )
 def test_install(c: CameraCase) -> None:
     """I update the camera over USB with its screen lit, and then it runs the new version."""
-    build, image = c.env.env.installs, Path(os.environ["EPM2_E2E_IMAGE"])
+    build, image = c.env.env.installs, Path(os.environ["EPM2_IMAGE"])
     c.notes["from"] = c.env.env.build
     c.measure(
         "the image's sha256",
         hashing.sha256_bytes(image.read_bytes()),
-        os.environ["EPM2_E2E_SHA256"],
+        os.environ["EPM2_SHA256"],
     )
     flash = ["uv", "run", "epm2mod", "camera", "flash", "--disable-ibis", build.name]
     flash += ["--image-on-stdin", build.label]

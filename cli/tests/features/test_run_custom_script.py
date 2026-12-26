@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from fanout import Profile
 from feature_checks import UTILITY, show_custom_menu
-from featurecases import NotRun, emulator
+from featurecases import NotRun, case
 from featurelab import SELECTED, Lab
+
+from epm2mod.testcases import EMULATOR
 
 #: The high byte of the menu's GUI state.
 MENU = 0x57
@@ -33,13 +35,13 @@ def run_script(lab: Lab) -> bool:
     return done
 
 
-@emulator("Run Custom Script", card="script", given=before)
+@case("Run Custom Script", on=EMULATOR, card="script", given=before)
 def test_runs_the_script(lab: Lab, p: Profile) -> None:
     """Run Custom Script runs the script on my card."""
     assert run_script(lab), "the script did not set the exposure compensation"
 
 
-@emulator("Run Custom Script", card="script", given=before, new=True)
+@case("Run Custom Script", on=EMULATOR, card="script", given=before, new=True)
 def test_ends_on_the_firmware_screen(lab: Lab, p: Profile) -> None:
     """After the script, the camera shows its Firmware row."""
     if not run_script(lab):
@@ -54,13 +56,13 @@ def test_ends_on_the_firmware_screen(lab: Lab, p: Profile) -> None:
     assert here() == ["Firmware"], f"the script ended at {here()}"
 
 
-@emulator("Run Custom Script", card="unstamped script", given=before)
+@case("Run Custom Script", on=EMULATOR, card="unstamped script", given=before)
 def test_refuses_an_unchecked_script(lab: Lab, p: Profile) -> None:
     """A script that the computer did not check for this firmware does not run."""
     assert not run_script(lab), "the script ran"
 
 
-@emulator("Run Custom Script", given=before)
+@case("Run Custom Script", on=EMULATOR, given=before)
 def test_no_script_on_the_card(lab: Lab, p: Profile) -> None:
     """With no script on the card, the camera works on."""
     assert not run_script(lab), "a script ran"

@@ -1,15 +1,17 @@
-"""Regression cases in the emulator and on the camera (tests/regression). A case is one behavior of one feature: it has one
+"""The test cases of the features, and how one runs in each environment. A case is one behavior of one feature: it has one
 reason to fail. Its name and its sentence (the docstring's first line) say what the photographer gets.
 
-- ``@emulator(FEATURE)``: a function of (lab, profile) on the firmware in the emulator, from several start settings
-  (fanout.py). Its set-up is ``given``: when that breaks, the case did not run.
-- ``@probe(FEATURE, TOOL, LINES)``: lines of a boot lab in ``gen/TOOL``, for what the emulator's keys cannot reach.
-- ``@camera(FEATURE, seconds=N)``: over the cable, for what the emulator cannot do.
+``@case(FEATURE, on=...)`` says where a test can run, and ``when=...`` when it runs. ``--on``, ``--when`` and ``--feature``
+select by them (conftest.py).
+
+- COMPUTER: our code with a made-up camera. A test without the decorator runs there too.
+- EMULATOR: the firmware in the emulator, from several start settings (fanout.py). The test is a function of (lab, profile)
+  and its set-up is ``given``. With ``tool`` it judges lines of a boot lab in ``gen/``, for what the emulator's keys cannot
+  reach.
+- CAMERA: over the cable. A test for the camera alone is a function of its ``CameraCase``.
 
 What else changed beside the behavior is a second result of the case: in the emulator what differs from the last release
 (``something_else``), on the camera a setting, a file or an error that the case did not put back (``CameraCase.finish``).
-A case that a fake shows is an ordinary test of tests/unit, tests/component or tests/integration with the mark
-``case(FEATURE, SENTENCE)``.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ import struct
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -51,12 +53,13 @@ from epm2mod import (
     camrestore,
     camrun,
     camscript,
-    regression,
     scriptlab,
+    testcases,
 )
 from epm2mod.paths import RepoPaths
 from epm2mod.pipeline import build_image, load_specs
 from epm2mod.stock import read_stock
+from epm2mod.testcases import CAMERA, COMPUTER, EMULATOR
 
 #: Run the build's standard image, which starts the image stabilizer.
 STANDARD = os.environ.get("FANOUT_IMAGE") == "standard"
@@ -245,16 +248,6 @@ def open_bench(config: pytest.Config, factory: pytest.TempPathFactory) -> Bench:
     return Bench(build, factory.mktemp("bench"))
 
 
-@pytest.fixture(scope="session")
-def bench(
-    pytestconfig: pytest.Config, tmp_path_factory: pytest.TempPathFactory
-) -> Iterator[Bench]:
-    """The build under test, for the tests that import this fixture."""
-    made = open_bench(pytestconfig, tmp_path_factory)
-    yield made
-    made.close()
-
-
 def baseline() -> dict[str, Any]:
     """The last release's results (``BASELINE``): its ``build`` and the ``cases``."""
     if not BASELINE.is_file():
@@ -271,7 +264,7 @@ def declared(build: str, against: str) -> list[dict[str, str]]:
     if not path.is_file():
         return []
     rows: list[dict[str, str]] = json.loads(path.read_text()).get("case_differs", [])
-    new, old = regression.specs(ROOT, build), regression.specs(ROOT, against)
+    new, old = testcases.specs(ROOT, build), testcases.specs(ROOT, against)
     return [r for r in rows if new.get(r["spec"]) != old.get(r["spec"])]
 
 
@@ -290,91 +283,191 @@ def something_else(case: str, start: str, build: str, got: Outcome) -> list[str]
     ]
 
 
-def named(test: Any, check: Callable[..., Any], feature: str) -> Any:
-    """Give a case's test function the name, the sentence and the place of the function that it was made from."""
-    test.__name__, test.__doc__ = check.__name__, check.__doc__
-    test.__module__, test.feature = check.__module__, feature
-    return test
-
-
-def emulator(
+def case(
     feature: str,
-    card: str = "empty",
+    sentence: str = "",
+    *,
+    on: str | tuple[str, ...] = COMPUTER,
+    when: str = "",
     given: Check | None = None,
-    when: Callable[[Profile], bool] = lambda _: True,
+    starts: Callable[[Profile], bool] = lambda _: True,
+    card: str = "empty",
     only_known: bool = False,
     new: bool = False,
-) -> Callable[[Check], Any]:
-    """Make a check a case of a feature in the emulator, from the start settings that ``when`` lets through.
+    tool: str = "",
+    lines: tuple[str, ...] = (),
+    needs: tuple[str, ...] = (),
+    seconds: int = 0,
+    shutter: int = 0,
+    shares: str = "",
+    uses: tuple[str, ...] = (),
+    covers: Sequence[str] = (),
+    mac: bool = False,
+    movie: bool = False,
+    camera_only: tuple[str, ...] = (),
+) -> Callable[[Callable[..., Any]], Any]:
+    """Make a test function a case of a feature: one behavior, which its ``sentence`` (else the docstring) says.
 
-    ``given`` is the set-up: when it breaks, the case did not run. The check judges the one behavior of its sentence. What
-    else changed is judged after it, against the last release, and reported by itself (``something_else``); a case is
-    ``new`` when the last release has no such behavior to compare with. ``card`` is the kind of card (``Bench.card``). A
-    known fault (features.json) runs alone, from its own settings, and must fail until it is fixed; with ``only_known``
-    the case is nothing but such a fault.
+    Args:
+        on: where it can run: ``COMPUTER``, ``EMULATOR``, ``CAMERA`` or some of them. On the computer the function stays
+            an ordinary test. One that can run in the emulator takes (lab, profile), and on the camera it gets the camera's
+            ``lab``: its set-up must then work there without writing memory. One for the camera alone takes the ``CameraCase``.
+        when: ``RELEASE``: it must pass on the camera for a release. ``SOAK``, ``SLOW`` or ``PERSON`` (it needs one):
+            it runs only when ``--when`` names that.
+        given: the set-up; when it breaks, the case did not run.
+        starts: which start settings it takes (fanout.py).
+        card: the kind of card (``Bench.card``).
+        only_known: it is nothing but a known fault (features.json), which must fail until it is fixed. Such a fault
+            runs alone, from its own settings.
+        new: the last release has no such behavior, so there is nothing to compare what else changed with.
+        tool: the function runs the boot lab ``gen/TOOL/lab.mjs`` on its ``Bench``, once for all its cases, and returns
+            its lines (``PASS TEXT`` or ``FAIL TEXT``).
+        lines: the texts with which the lines start that the case judges.
+        needs: as ``lines``, for its set-up: when one of them fails, the case did not run.
+        seconds: what it may take on the camera; 0 when it shares the work of another case.
+        shutter: how many times it presses the shutter on the camera.
+        shares: the name of what it shares with other camera cases (``CameraCase.once``).
+        uses: the other features it needs on the camera.
+        covers: the ids of the transitions in the feature's state chart that it checks, in order. It is for the reader:
+            nothing that runs or counts follows it.
+        mac: it runs on a Mac only.
+        movie: it records a movie, which the emulator cannot.
+        camera_only: the measures that the emulator cannot give (tests/integration/test_camera_cases.py).
     """
+    where = (on,) if isinstance(on, str) else on
 
-    def make(check: Check) -> Any:
+    def make(check: Callable[..., Any]) -> Any:
         name = check.__name__.removeprefix("test_")
-        case = f"{feature}.{name}"
-        every = [] if only_known else [*fanout.named(), *fanout.generated(feature)]
-        starts = [p for p in every if when(p)]
-        kinds = {p.name: "few" for p in starts[:FEW]}
-        first = [p.name for p in starts if p.name == QUICK] or [*kinds][:1]
-        kinds |= {name: "one" for name in first}
-        params = [
-            pytest.param(
-                p, id=p.name, marks=pytest.mark.starts(kinds.get(p.name, "all"))
-            )
-            for p in starts
-        ] + [
-            pytest.param(
-                fanout.of_levels(known, fault["levels"]),
-                id=known,
-                marks=[
-                    pytest.mark.starts("few"),
-                    pytest.mark.xfail(reason=fault["why"], strict=True),
-                ],
-            )
-            for known, fault in fanout.FEATURES[feature].get("known", {}).items()
-            if fault["check"] == name
-        ]
+        said = sentence or (check.__doc__ or "").strip().split("\n\n")[0]
+        marks = [pytest.mark.case(feature, said)]
+        if (
+            tool or EMULATOR not in where
+        ):  # else each of its start settings says where it is
+            marks.append(pytest.mark.on(*where))
+        if when:
+            marks.append(pytest.mark.when(when))
+        test: Any = check
+        if tool:
 
-        @pytest.mark.integration
-        @pytest.mark.parametrize("profile", params)
-        def test(
-            bench: Bench,
-            profile: Profile,
-            pytestconfig: pytest.Config,
-            record_property: Callable[[str, object], None],
-        ) -> None:
-            if STANDARD and feature == "Disable IBIS":
-                pytest.skip("the standard image does not have Disable IBIS")
-            if new and pytestconfig.getoption("write_baseline"):
-                pytest.skip("the last release does not have this")
-            got = bench.run(check, profile, card, given)
-            for line in got.measured:
-                record_property("measured", line)
-            if got.state == "not run":
-                pytest.fail(f"not run: {got.why}", pytrace=False)
-            if got.state == "failed":
-                pytest.fail(
-                    got.why + shrunk(bench, check, profile, card, given),
-                    pytrace=False,
-                )
-            if pytestconfig.getoption("write_baseline"):
-                record_property("baseline", json.dumps([got.measured, got.end]))
-                return
-            other = [] if new else something_else(case, profile.name, bench.build, got)
-            record_property("something else", "; ".join(other))
-            if other:
-                pytest.fail(
-                    "something else changed: " + "; ".join(other), pytrace=False
+            @pytest.mark.xdist_group(tool)
+            def test(request: pytest.FixtureRequest) -> None:
+                _judge_lines(request, check, tool, lines, needs)
+
+        elif EMULATOR in where:
+            params = [] if only_known else _params(feature, name, starts)
+            params += _known(feature, name)
+            if CAMERA in where:
+                assert starts(
+                    ON_CAMERA
+                ), f"{name}: not from the camera's start settings"
+                params.append(
+                    pytest.param(ON_CAMERA, id=CAMERA, marks=pytest.mark.on(CAMERA))
                 )
 
-        return named(test, check, feature)
+            @pytest.mark.parametrize("profile", params)
+            def test(request: pytest.FixtureRequest, profile: Profile) -> None:
+                if profile is ON_CAMERA:
+                    run = request.getfixturevalue("camera_case")
+                    run(f"{feature}.{name}", test.check, shutter, shares)
+                else:
+                    _judge(
+                        request, check, profile, f"{feature}.{name}", card, given, new
+                    )
+
+        elif CAMERA in where:
+
+            def test(camera_case: Callable[..., None]) -> None:
+                camera_case(f"{feature}.{name}", check, shutter, shares)
+
+        if test is not check:
+            test.__name__, test.__doc__ = check.__name__, check.__doc__
+            test.__module__ = check.__module__
+        if CAMERA in where:
+            both = EMULATOR in where
+            test.check = (
+                on_the_camera(f"{feature}.{name}", check, given) if both else check
+            )
+            test.id = f"{feature}.{name}"
+            test.shares, test.shutter, test.card = shares, shutter, card
+            test.seconds, test.camera_only = seconds, camera_only
+            test.emulated = not (mac or movie)
+        if mac:
+            only = sys.platform != "darwin"
+            marks.append(pytest.mark.skipif(only, reason="a Mac only"))
+        for mark in marks:
+            test = mark(test)
+        return test
 
     return make
+
+
+def _params(feature: str, name: str, starts: Callable[[Profile], bool]) -> list[Any]:
+    """The start settings of a case, each with the ``--starts`` that takes it."""
+    found = [p for p in [*fanout.named(), *fanout.generated(feature)] if starts(p)]
+    kinds = {p.name: "few" for p in found[:FEW]}
+    first = [p.name for p in found if p.name == QUICK] or [*kinds][:1]
+    kinds |= {name: "one" for name in first}
+    return [
+        pytest.param(
+            p,
+            id=p.name,
+            marks=[
+                pytest.mark.on(EMULATOR),
+                pytest.mark.starts(kinds.get(p.name, "all")),
+            ],
+        )
+        for p in found
+    ]
+
+
+def _known(feature: str, name: str) -> list[Any]:
+    """The known faults of a case, each from its own settings."""
+    return [
+        pytest.param(
+            fanout.of_levels(known, fault["levels"]),
+            id=known,
+            marks=[
+                pytest.mark.on(EMULATOR),
+                pytest.mark.starts("few"),
+                pytest.mark.xfail(reason=fault["why"], strict=True),
+            ],
+        )
+        for known, fault in fanout.FEATURES[feature].get("known", {}).items()
+        if fault["check"] == name
+    ]
+
+
+def _judge(
+    request: pytest.FixtureRequest,
+    check: Check,
+    profile: Profile,
+    name: str,
+    card: str,
+    given: Check | None,
+    new: bool,
+) -> None:
+    """Run a case in the emulator and judge its behavior; then what else changed, against the last release, which is
+    reported by itself (``something_else``)."""
+    base = request.config.getoption("write_baseline")
+    keep = request.node.user_properties
+    if STANDARD and name.startswith("Disable IBIS."):
+        pytest.skip("the standard image does not have Disable IBIS")
+    if new and base:
+        pytest.skip("the last release does not have this")
+    bench: Bench = request.getfixturevalue("bench")
+    got = bench.run(check, profile, card, given)
+    keep += [("measured", line) for line in got.measured]
+    if got.state == "not run":
+        pytest.fail(f"not run: {got.why}", pytrace=False)
+    if got.state == "failed":
+        pytest.fail(got.why + shrunk(bench, check, profile, card, given), pytrace=False)
+    if base:
+        keep.append(("baseline", json.dumps([got.measured, got.end])))
+        return
+    other = [] if new else something_else(name, profile.name, bench.build, got)
+    keep.append(("something else", "; ".join(other)))
+    if other:
+        pytest.fail("something else changed: " + "; ".join(other), pytrace=False)
 
 
 def shrunk(
@@ -395,48 +488,37 @@ def shrunk(
 _LINES: dict[tuple[str, str], list[str]] = {}
 
 
-def probe(
-    feature: str, tool: str, *ids: str, needs: tuple[str, ...] = ()
-) -> Callable[[Callable[[Bench], list[str]]], Any]:
-    """Make a case of a feature from a few checks of a boot lab of its own (``gen/TOOL/lab.mjs``). The function runs the
-    lab, once for all its cases, and returns its lines (``PASS TEXT`` or ``FAIL TEXT``). The case judges the lines whose
-    text starts with one of ``ids``. ``needs`` are the checks of its set-up: when one of them fails, it did not run.
-    """
+def _judge_lines(
+    request: pytest.FixtureRequest,
+    check: Callable[[Bench], list[str]],
+    tool: str,
+    ids: tuple[str, ...],
+    needs: tuple[str, ...],
+) -> None:
+    """Judge a case by lines of its boot lab, which runs once for all its cases."""
+    bench: Bench = request.getfixturevalue("bench")
+    key = (bench.build, tool)
+    if key not in _LINES:
+        _LINES[key] = check(bench)
 
-    def make(check: Callable[[Bench], list[str]]) -> Any:
-        @pytest.mark.integration
-        @pytest.mark.starts("one")
-        @pytest.mark.xdist_group(tool)
-        def test(bench: Bench, record_property: Callable[[str, object], None]) -> None:
-            key = (bench.build, tool)
-            if key not in _LINES:
-                _LINES[key] = check(bench)
+    def found(name: str) -> list[str]:
+        """The lines of a check; without one the lab stopped before it."""
+        hits = [
+            x
+            for x in _LINES[key]
+            if x[:5] in ("PASS ", "FAIL ") and x[5:].startswith(name)
+        ]
+        if not hits:
+            pytest.fail(f"not run: no {name}: {_LINES[key][-1:]}", pytrace=False)
+        return hits
 
-            def found(name: str) -> list[str]:
-                """The lines of a check; without one the lab stopped before it."""
-                hits = [
-                    x
-                    for x in _LINES[key]
-                    if x[:5] in ("PASS ", "FAIL ") and x[5:].startswith(name)
-                ]
-                if not hits:
-                    pytest.fail(
-                        f"not run: no {name}: {_LINES[key][-1:]}", pytrace=False
-                    )
-                return hits
-
-            broken = [x for n in needs for x in found(n) if x.startswith("FAIL")]
-            if broken:
-                pytest.fail(f"not run: {broken[0][:300]}", pytrace=False)
-            judged = [x for n in ids for x in found(n)]
-            for line in judged:
-                record_property("measured", line[:200])
-            wrong = [x for x in judged if x.startswith("FAIL")]
-            assert not wrong, "\n".join(wrong)
-
-        return named(test, check, feature)
-
-    return make
+    broken = [x for n in needs for x in found(n) if x.startswith("FAIL")]
+    if broken:
+        pytest.fail(f"not run: {broken[0][:300]}", pytrace=False)
+    judged = [x for n in ids for x in found(n)]
+    request.node.user_properties += [("measured", line[:200]) for line in judged]
+    wrong = [x for x in judged if x.startswith("FAIL")]
+    assert not wrong, "\n".join(wrong)
 
 
 def boot_lab(
@@ -466,7 +548,7 @@ def boot_lab(
     return lines
 
 
-# ---- the camera level
+# ---- on the camera
 
 #: The settings every camera case starts from, whatever the camera has: live view that waits for nothing, one picture a
 #: press, one LN JPEG, MF (S-AF refuses the shot in a dim room) and the Debug Log On.
@@ -531,6 +613,9 @@ class CameraCase:
         self.notes: dict[str, Any] = {}
         self.records: list[dict[str, Any]] = []
         self.wrote: set[int] = set()
+        self.changed_mode = False
+        #: the state from which nothing else may change, when it is another one than ``state``
+        self.after_set_up: dict[str, Any] | None = None
         self.rings = camrun.Rings(env.link, env.words)
 
     def require(self, name: str, ok: bool, found: object) -> None:
@@ -597,7 +682,7 @@ class CameraCase:
         """Put the camera in the case's start state: mode P, ``START`` and ``values``. The AF mode takes effect at a
         change of the shooting mode, so A comes first."""
         want = {**START, **values}
-        self.wrote |= MODE
+        self.changed_mode = True
         self.put(want)
         if self.lab.ask("get", id=25) == want[291] and self.lab.dial() == DIALS["P"]:
             return
@@ -689,11 +774,12 @@ class CameraCase:
         """Measure what else changed, put the camera back, and measure that too."""
         camrun.to_live_view(self.env.link, self.lab.wait, camrun.PACE)
         self.log("")
-        allowed = self.wrote | DERIVED
+        allowed = self.wrote | DERIVED | (MODE if self.changed_mode else set())
         now = self.env.state()
+        was = self.after_set_up or self.state
         other = {
             i: [row[:2], now["settings"][i][:2]]
-            for i, row in self.state["settings"].items()
+            for i, row in was["settings"].items()
             if int(i) not in allowed and row[:2] != now["settings"][i][:2]
         }
         self.measure("other settings changed", other, {}, True)
@@ -769,43 +855,39 @@ def run_camera(
         reason = "; ".join(filter(None, (reason, f"at the end: {error!r}")))
     if broken:
         return "not run", reason
-    ok = regression.passed({"measures": case.measures, "reason": reason})
+    ok = testcases.passed({"measures": case.measures, "reason": reason})
     return "passed" if ok else "failed", reason
 
 
-def camera(
-    feature: str,
-    *,
-    seconds: int,
-    shutter: int = 0,
-    shares: str = "",
-    uses: tuple[str, ...] = (),
-    mac: bool = False,
-    movie: bool = False,
-    card: str = "empty",
-    camera_only: tuple[str, ...] = (),
-) -> Callable[[Callable[[CameraCase], None]], Any]:
-    """Make a function a camera case of a feature: at most ``seconds`` long, with ``shutter`` presses of the shutter, and
-    with the other features that it ``uses``. ``shares``: the name of what it shares with other cases
-    (``CameraCase.once``); the seconds stand at the first of them, and the others have 0.
+#: The start settings of a case for both environments on the camera: ``CameraCase.start`` makes them.
+ON_CAMERA = Profile(CAMERA)
+
+
+def on_the_camera(
+    name: str, check: Check, given: Check | None
+) -> Callable[[CameraCase], None]:
+    """A case of the emulator as one of the camera: the same set-up and body, with the camera's ``lab``.
+
+    What the case may change is what it changed in the emulator on the last release. All else that changes is something
+    else (``CameraCase.finish``).
     """
 
-    def make(check: Callable[[CameraCase], None]) -> Any:
-        @pytest.mark.e2e
-        def test(camera_case: Callable[..., None]) -> None:
-            name = check.__name__.removeprefix("test_")
-            camera_case(f"{feature}.{name}", check, shutter, shares)
+    def run(c: CameraCase) -> None:
+        c.start({})
+        try:
+            if given is not None:
+                given(c.lab, ON_CAMERA)
+            c.after_set_up = c.env.state()
+        except Exception as error:
+            raise NotRun(f"set-up: {error}") from error
+        for start in baseline()["cases"].get(name, {}).values():
+            c.wrote |= {int(i) for i in start["end"]["settings"]}
+        try:
+            check(c.lab, ON_CAMERA)
+        finally:
+            c.notes["measured"] = c.lab.measured
 
-        if mac:
-            only = pytest.mark.skipif(sys.platform != "darwin", reason="a Mac only")
-            test = only(test)
-        named(test, check, feature)
-        test.check, test.shares = check, shares
-        test.seconds, test.shutter, test.card = seconds, shutter, card
-        test.camera_only, test.emulated = camera_only, not (mac or movie)
-        return test
-
-    return make
+    return run
 
 
 class Body:
@@ -971,7 +1053,7 @@ def attempt(
     seconds: float,
     about: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """The record of one run of a camera case, for ``regression.add``; ``about`` holds the image and the code."""
+    """The record of one run of a camera case, for ``testcases.add``; ``about`` holds the image and the code."""
     return {
         "case": case_id,
         "day": time.strftime("%Y-%m-%d %H:%M", time.gmtime()),

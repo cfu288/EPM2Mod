@@ -1,8 +1,8 @@
 """``camrestore`` on the firmware itself: after use, use that stopped halfway, a wrong menu or another
 shooting mode, the camera has the second camera's settings again, also after it was switched off and on.
 
-    uv run pytest tests/integration/test_camera_restore.py                               # the quick part, as in CI
-    uv run pytest tests/integration/test_camera_restore.py -m "" -n 8 --build NAME       # all of it, before a flash
+    uv run pytest --on emulator tests/integration/test_camera_restore.py                 # the quick part, as in CI
+    uv run pytest --on emulator tests/integration/test_camera_restore.py --starts all -n 8 --build NAME   # before a flash
 """
 
 from __future__ import annotations
@@ -20,14 +20,15 @@ import fanout
 from envs import ROOT
 from feature_checks import FN, FN_ROW, UTILITY, show_custom_menu
 from featurelab import DIALS, Lab, LabLink
-from featurecases import Bench, bench  # noqa: F401  (the fixture that builds the image)
+from featurecases import Bench
 
 from epm2mod import camrecipes, camrestore
 from epm2mod.errors import UnavailableError
 
-sys.path.insert(0, str(ROOT / "cli" / "tests" / "regression"))
+sys.path.insert(0, str(ROOT / "cli" / "tests" / "features"))
 import test_mysets  # noqa: E402
 
+pytestmark = pytest.mark.on("emulator")
 STATES = camrestore.state_ids(ROOT / "data" / "cam" / "restore.tsv")
 #: The film simulations of the card's look pack.
 FILMS = ("ART6=nostalgic-neg", "ART7=classic-neg", "ART8=bleach-bypass")
@@ -118,7 +119,7 @@ class Camera:
 
 @pytest.fixture
 def camera(
-    bench: Bench, tmp_path: Path, request: pytest.FixtureRequest  # noqa: F811
+    bench: Bench, tmp_path: Path, request: pytest.FixtureRequest
 ) -> Iterator[Camera]:
     """The second camera, or the one that the test names."""
     made = Camera(
@@ -133,7 +134,7 @@ def camera(
     [
         ("second-camera", True),
         *(
-            pytest.param(*x, marks=pytest.mark.slow)
+            pytest.param(*x, marks=pytest.mark.starts("all"))
             for x in (("second-camera", False), ("test-camera", True), ("test-camera", False))
         ),
     ],
@@ -146,7 +147,7 @@ def test_after_use(camera: Camera, halfway: bool) -> None:
     camera.check()
 
 
-@pytest.mark.slow
+@pytest.mark.starts("all")
 def test_the_ordinary_lines_and_keys(camera: Camera) -> None:
     """With only the lines that ran on a camera before, every value in use goes back, and the mode by keys. The rest are
     copies for other shooting modes, each named with its line."""
@@ -176,7 +177,7 @@ def test_after_keys_that_went_to_flash_rc_mode(camera: Camera) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    ["ART", *(pytest.param(m, marks=pytest.mark.slow) for m in ("SCN", "movie", "iAUTO"))],
+    ["ART", *(pytest.param(m, marks=pytest.mark.starts("all")) for m in ("SCN", "movie", "iAUTO"))],
 )
 def test_a_snapshot_in_another_mode(camera: Camera, name: str) -> None:
     """The camera starts again in the mode of the snapshot, which the settings table alone does not say."""
@@ -189,7 +190,7 @@ def test_a_snapshot_in_another_mode(camera: Camera, name: str) -> None:
     camera.lab.live_view()
 
 
-@pytest.mark.slow
+@pytest.mark.starts("all")
 def test_every_setting_takes_a_write(camera: Camera) -> None:
     """What data/cam/restore.tsv says of each setting: a write changes this one value, and the old value goes back."""
 

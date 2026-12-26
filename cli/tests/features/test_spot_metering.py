@@ -7,8 +7,10 @@ from pathlib import Path
 
 from fanout import Profile
 from feature_checks import EXPOSURE, S_AF, focus_mode, show_custom_menu
-from featurecases import CameraCase, NotRun, camera, emulator
+from featurecases import CameraCase, NotRun, case
 from featurelab import Lab, NoRow
+
+from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
 
 #: Metering (1: spot), the kind of spot metering (0 Spot, 1 Hilight, 2 Shadow), and the rows' settings.
 METERING, SPOT_KIND = 1, 607
@@ -41,25 +43,25 @@ def moved(lab: Lab, kind: tuple[int, int], on: bool) -> int:
     return int(cells)
 
 
-@emulator("spot metering", given=at_a_target)
+@case("spot metering", on=EMULATOR, given=at_a_target)
 def test_spot(lab: Lab, p: Profile) -> None:
     """With its row On, Spot meters at my AF target."""
     assert moved(lab, SPOT, True) == AWAY, "the spot is not at the target"
 
 
-@emulator("spot metering", given=at_a_target)
+@case("spot metering", on=EMULATOR, given=at_a_target)
 def test_spot_hilight(lab: Lab, p: Profile) -> None:
     """With its row On, Spot Hilight meters at my AF target."""
     assert moved(lab, HILIGHT, True) == AWAY, "the spot is not at the target"
 
 
-@emulator("spot metering", given=at_a_target)
+@case("spot metering", on=EMULATOR, given=at_a_target)
 def test_spot_shadow(lab: Lab, p: Profile) -> None:
     """With its row On, Spot Shadow meters at my AF target."""
     assert moved(lab, SHADOW, True) == AWAY, "the spot is not at the target"
 
 
-@emulator("spot metering", given=at_a_target)
+@case("spot metering", on=EMULATOR, given=at_a_target)
 def test_center_when_off(lab: Lab, p: Profile) -> None:
     """With its row Off, Spot meters in the center, as Olympus's own."""
     assert moved(lab, SPOT, False) == 0, "the spot is not in the center"
@@ -71,7 +73,7 @@ def all_targets(lab: Lab, p: Profile) -> None:
     lab.ask("put", values={40: 2})
 
 
-@emulator("spot metering", given=all_targets)
+@case("spot metering", on=EMULATOR, given=all_targets)
 def test_center_with_all_targets(lab: Lab, p: Profile) -> None:
     """With All Targets, Spot meters in the center."""
     assert moved(lab, SPOT, True) == 0, "the spot is not in the center"
@@ -82,7 +84,12 @@ def grayed(p: Profile) -> bool:
     return p.dial in ("iAUTO", "SCN", "movie")
 
 
-@emulator("spot metering", given=show_custom_menu, when=lambda p: not grayed(p))
+@case(
+    "spot metering",
+    on=(EMULATOR, CAMERA),
+    given=show_custom_menu,
+    starts=lambda p: not grayed(p),
+)
 def test_the_row_stores_on(lab: Lab, p: Profile) -> None:
     """The row Spot of Spot Metering keeps On."""
     lab.ask("put", values={SPOT[1]: 0})
@@ -91,11 +98,7 @@ def test_the_row_stores_on(lab: Lab, p: Profile) -> None:
     assert lab.ask("get", id=SPOT[1]) == 1, "the row did not store On"
 
 
-@emulator(
-    "spot metering",
-    given=show_custom_menu,
-    when=grayed,
-)
+@case("spot metering", on=EMULATOR, given=show_custom_menu, starts=grayed)
 def test_gray_in_automatic_modes(lab: Lab, p: Profile) -> None:
     """The row Spot Metering is gray in iAUTO, SCN and movie mode, as Olympus's own Metering row."""
     try:
@@ -125,7 +128,7 @@ def light(photo: Path) -> dict[int, float]:
     return out
 
 
-@camera("spot metering", seconds=35, shutter=2)
+@case("spot metering", on=CAMERA, when=RELEASE, seconds=35, shutter=2)
 def test_exposure_follows_the_af_target(c: CameraCase) -> None:
     """With Spot On, the exposure of my photo follows the AF target."""
     first, second = TARGETS

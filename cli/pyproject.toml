@@ -31,9 +31,9 @@ packages = ["src/epm2mod"]
 [tool.black]
 line-length = 88
 target-version = ["py310"]
-# black formats the package, support.py, the conftest files, the e2e checks and test_package.py. The other test files keep their own line length.
+# black formats the package, support.py, the conftest files, the feature tests and test_package.py. The other test files keep their own line length.
 # Run it as CI and the commit hook do: uv run --directory cli black .
-force-exclude = '^/tests/(?!support\.py$|integration/test_package\.py$|conftest\.py$|envs\.py$|integration/test_firmware_gate\.py$|integration/test_myset_lab\.py$|regression/|featurecases\.py$|webcamlab\.py$|cameralab\.py$|integration/test_camera_cases\.py$|fanout\.py$|featurelab\.py$|feature_checks\.py$|on_request/|integration/test_console\.py$)'
+force-exclude = '^/tests/(?!support\.py$|integration/test_package\.py$|conftest\.py$|envs\.py$|integration/test_firmware_gate\.py$|integration/test_myset_lab\.py$|features/|featurecases\.py$|webcamlab\.py$|cameralab\.py$|integration/test_camera_cases\.py$|fanout\.py$|featurelab\.py$|feature_checks\.py$|integration/test_console\.py$)'
 
 [tool.mypy]
 python_version = "3.10"
@@ -45,8 +45,7 @@ files = [
     "tests/envs.py",
     "tests/integration/test_firmware_gate.py",
     "tests/integration/test_myset_lab.py",
-    "tests/regression/test_*.py",
-    "tests/on_request/test_*.py",
+    "tests/features/test_*.py",
     "tests/featurecases.py",
     "tests/cameralab.py",
     "tests/integration/test_camera_cases.py",
@@ -86,19 +85,14 @@ module = ["usb", "usb.*", "libusb_package", "av", "av.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-# `uv run pytest` from cli/: the unit and component tests (CI: every pull request, after the lint step, which runs
-# tests/lint with black and mypy). Integration (the emulator, the stock firmware): `uv run pytest tests/integration`
-# (CI: firmware pull requests). Regression cases of each feature: `uv run pytest tests/regression --build NAME` in the
-# emulator (CI runs a quick part), and with `-m e2e` on the camera (never in CI).
-testpaths = ["tests/unit", "tests/component"]
+# `uv run pytest` from cli/ runs what needs only this computer. `--on emulator` and `--on camera` run the others
+# (tests/conftest.py, docs/dev/testing.md).
+testpaths = ["tests"]
 # with -n, the tests of one xdist_group (the boot lab's shared files) run on one worker: plain `-n auto` is safe
 addopts = "--dist loadgroup"
 markers = [
-    "unit: one function, no I/O (tests/unit)",
-    "component: one subsystem, its dependencies replaced by fakes or files (tests/component)",
-    "integration: subsystems together: the firmware image in the emulator, the app server with the fake camera (tests/integration)",
-    "e2e: the shipped CLI and app against the real camera (tests/regression)",
-    "starts(kind): the start settings of an emulator case that --starts names: one, few or all (tests/regression)",
-    "case(feature, sentence): this test is a regression case of a feature, on the computer only (docs/dev/testing.md)",
-    "slow: a longer version of a check, which CI leaves out (-m \"not slow\")",
+    "on(environment, ...): where the test can run: computer (without the mark), emulator, camera",
+    "when(kind): release: it must pass on the camera for a release; soak, slow, person: it runs only when --when names it",
+    "case(feature, sentence): one behavior of a feature (the decorator case of tests/featurecases.py)",
+    "starts(kind): the start settings in the emulator that --starts names: one, few or all",
 ]

@@ -8,9 +8,10 @@ import sys
 from typing import Any
 
 from envs import ROOT, card_file, root_files
-from featurecases import Bench, CameraCase, boot_lab, camera, probe
+from featurecases import Bench, CameraCase, boot_lab, case
 
 from epm2mod import camcard, camrecipes
+from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
 
 #: The file that the camera cases write: a camera script's place, which no photographer uses, and its bytes.
 FILE, DATA = "EPM2CMD.BIN", os.urandom(4000)
@@ -28,40 +29,63 @@ def lab(bench: Bench) -> list[str]:
     return boot_lab(bench, "usb-card-write", blocks=True, **more)
 
 
-@probe("card over USB", "usb-card-write", f"/{LAB_FILE} on the card reads back equal")
+@case(
+    "card over USB",
+    on=EMULATOR,
+    tool="usb-card-write",
+    lines=(f"/{LAB_FILE} on the card reads back equal",),
+)
 def test_written_whole(bench: Bench) -> list[str]:
     """A look pack that my computer sends in parts is on the card byte for byte."""
     return lab(bench)
 
 
-@probe("card over USB", "usb-card-write", f"a new open of {LAB_FILE} replaces it")
+@case(
+    "card over USB",
+    on=EMULATOR,
+    tool="usb-card-write",
+    lines=(f"a new open of {LAB_FILE} replaces it",),
+)
 def test_replaced(bench: Bench) -> list[str]:
     """A new look pack replaces the one on the card."""
     return lab(bench)
 
 
-@probe(
+@case(
     "card over USB",
-    "usb-card-write",
-    "a path off the list",
-    "a picture folder of 2 digits",
-    "another file in a picture folder",
-    "a folder that climbs",
-    "a longer name than the list",
-    "a path of 101 B",
+    on=EMULATOR,
+    tool="usb-card-write",
+    lines=(
+        "a path off the list",
+        "a picture folder of 2 digits",
+        "another file in a picture folder",
+        "a folder that climbs",
+        "a longer name than the list",
+        "a path of 101 B",
+    ),
 )
 def test_refuses_other_files(bench: Bench) -> list[str]:
     """The camera writes no file that it does not know."""
     return lab(bench)
 
 
-@probe("card over USB", "usb-card-write", "remove an unlisted path")
+@case(
+    "card over USB",
+    on=EMULATOR,
+    tool="usb-card-write",
+    lines=("remove an unlisted path",),
+)
 def test_does_not_remove_a_photo(bench: Bench) -> list[str]:
     """The camera does not remove a photo for the computer."""
     return lab(bench)
 
 
-@probe("card over USB", "usb-card-write", "the refusals left the card as it was")
+@case(
+    "card over USB",
+    on=EMULATOR,
+    tool="usb-card-write",
+    lines=("the refusals left the card as it was",),
+)
 def test_a_refusal_changes_nothing(bench: Bench) -> list[str]:
     """After a file that the camera refused, my card is as it was."""
     return lab(bench)
@@ -85,14 +109,16 @@ def write_and_remove(c: CameraCase) -> dict[str, Any]:
     return {"same": same, "before": sorted(names), "after": sorted(root_files(link))}
 
 
-@camera("card over USB", seconds=35, shares="card file", mac=True)
+@case(
+    "card over USB", on=CAMERA, when=RELEASE, seconds=35, shares="card file", mac=True
+)
 def test_write(c: CameraCase) -> None:
     """My computer puts a file on the card through the camera, byte for byte."""
     found = c.once("card file", write_and_remove)
     c.measure("the bytes read back are those written", found["same"], True)
 
 
-@camera("card over USB", seconds=0, shares="card file", mac=True)
+@case("card over USB", on=CAMERA, when=RELEASE, seconds=0, shares="card file", mac=True)
 def test_remove(c: CameraCase) -> None:
     """My computer takes that file off the card again, and no other."""
     found = c.once("card file", write_and_remove)

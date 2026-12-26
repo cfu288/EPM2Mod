@@ -7,8 +7,10 @@ import struct
 
 from fanout import Profile
 from feature_checks import INFO_SETTINGS, show_custom_menu
-from featurecases import CameraCase, camera, emulator
+from featurecases import CameraCase, case
 from featurelab import Lab
+
+from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
 
 #: The value of setting 28 on the Level Gauge screen.
 GAUGE = 11
@@ -24,14 +26,14 @@ def screens(lab: Lab) -> set[int]:
     return shown
 
 
-@emulator("level gauge", given=show_custom_menu)
+@case("level gauge", on=(EMULATOR, CAMERA), given=show_custom_menu)
 def test_info_reaches_the_gauge(lab: Lab, p: Profile) -> None:
     """With its row On, INFO reaches the Level Gauge in live view."""
     lab.menu(*INFO_SETTINGS, "LV-Info", "Level Gauge", choose="On")
     assert GAUGE in screens(lab), "INFO never shows the gauge"
 
 
-@emulator("level gauge", given=show_custom_menu)
+@case("level gauge", on=(EMULATOR, CAMERA), given=show_custom_menu)
 def test_info_skips_the_gauge_when_off(lab: Lab, p: Profile) -> None:
     """With its row Off, INFO does not show the Level Gauge."""
     lab.menu(*INFO_SETTINGS, "LV-Info", "Level Gauge", choose="Off")
@@ -50,7 +52,7 @@ def readings(c: CameraCase) -> list[tuple[int, ...]]:
     return list(zip(words[:COUNT], words[COUNT : 2 * COUNT], words[2 * COUNT :]))
 
 
-@camera("level gauge", seconds=25, camera_only=("new readings",))
+@case("level gauge", on=CAMERA, when=RELEASE, seconds=25, camera_only=("new readings",))
 def test_follows_the_tilt_sensor(c: CameraCase) -> None:
     """The Level Gauge follows the camera's own tilt sensor."""
     c.start({273: 1})

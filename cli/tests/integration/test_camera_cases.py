@@ -22,19 +22,20 @@ from PIL import Image
 from cameralab import TEXT_IDS, CameraLab
 from envs import ROOT
 from feature_checks import UTILITY, spec
-from featurecases import Bench, Body, CameraCase, bench, run_camera  # noqa: F401
+from featurecases import Bench, Body, CameraCase, run_camera
 from featurelab import Lab, LabLink, event_words
 
 from epm2mod import camprim, camrecipes, camrestore
 
-FOLDER = ROOT / "cli" / "tests" / "regression"
+pytestmark = pytest.mark.on("emulator")
+FOLDER = ROOT / "cli" / "tests" / "features"
 sys.path.insert(0, str(FOLDER))
 from test_raw_art_bkt import ART_ENTRIES, CURSOR, CUSTOM1, CUSTOM1_MODE  # noqa: E402
 from test_spot_metering import METERING, TARGETS  # noqa: E402
 
-#: The camera cases of every feature's file, by id.
+#: The cases that can run on a camera, by id, without those that need a Mac or a movie.
 CASES: dict[str, Any] = {
-    f"{f.feature}.{f.__name__.removeprefix('test_')}": f
+    f.id: f
     for file in sorted(FOLDER.glob("test_*.py"))
     for f in vars(importlib.import_module(file.stem)).values()
     if getattr(f, "emulated", False)
@@ -279,7 +280,7 @@ def in_ci(name: str, start: str, timing: str, seed: int) -> bool:
 @pytest.mark.parametrize(
     ("name", "start", "timing", "seed"),
     [
-        pytest.param(*x, marks=() if in_ci(*x) else pytest.mark.slow)
+        pytest.param(*x, marks=() if in_ci(*x) else pytest.mark.starts("all"))
         for x in itertools.product(
             CASES, ("test-camera", "second-camera"), TIMING, range(3)
         )
@@ -296,14 +297,18 @@ def test_a_case_passes_and_puts_the_camera_back(
     "lines",
     [
         25,
-        pytest.param(60, marks=pytest.mark.slow),
-        pytest.param(120, marks=pytest.mark.slow),
+        pytest.param(60, marks=pytest.mark.starts("all")),
+        pytest.param(120, marks=pytest.mark.starts("all")),
     ],
 )
 @pytest.mark.parametrize(
     "name",
     [
-        n if n == "mysets.photo_in_a_myset" else pytest.param(n, marks=pytest.mark.slow)
+        (
+            n
+            if n == "mysets.photo_in_a_myset"
+            else pytest.param(n, marks=pytest.mark.starts("all"))
+        )
         for n in CASES
     ],
 )

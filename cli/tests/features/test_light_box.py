@@ -7,8 +7,10 @@ from pathlib import Path
 
 from fanout import Profile
 from feature_checks import INFO_SETTINGS, show_custom_menu, with_card
-from featurecases import CameraCase, camera, emulator
+from featurecases import CameraCase, case
 from featurelab import Lab
+
+from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
 
 #: The value of setting 27 on the Light Box display, and the INFO presses that pass every display of playback.
 LIGHT_BOX, DISPLAYS = 11, 6
@@ -31,14 +33,14 @@ def displays(lab: Lab) -> set[int]:
     return shown
 
 
-@emulator("Light Box", card="raws", given=show_custom_menu, when=with_card)
+@case("Light Box", on=EMULATOR, card="raws", given=show_custom_menu, starts=with_card)
 def test_info_reaches_the_light_box(lab: Lab, p: Profile) -> None:
     """With its row On, INFO in playback reaches the Light Box."""
     lab.menu(*INFO_SETTINGS, "@A011@ Info", "Light Box", choose="On")
     assert LIGHT_BOX in displays(lab), "INFO never shows the Light Box"
 
 
-@emulator("Light Box", card="raws", given=show_custom_menu, when=with_card)
+@case("Light Box", on=EMULATOR, card="raws", given=show_custom_menu, starts=with_card)
 def test_info_skips_the_light_box_when_off(lab: Lab, p: Profile) -> None:
     """With its row Off, INFO in playback does not show the Light Box."""
     lab.menu(*INFO_SETTINGS, "@A011@ Info", "Light Box", choose="Off")
@@ -48,7 +50,7 @@ def test_info_skips_the_light_box_when_off(lab: Lab, p: Profile) -> None:
 PLAYBACK = 0x3000
 
 
-@camera("Light Box", seconds=25, card="raws")
+@case("Light Box", on=CAMERA, when=RELEASE, seconds=25, card="raws")
 def test_two_photos(c: CameraCase) -> None:
     """The Light Box shows two of my photos side by side."""
     files = c.env.card().get("files", 2)

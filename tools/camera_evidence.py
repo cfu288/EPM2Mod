@@ -17,8 +17,8 @@ origin/main), so the dated records of older work never need a rewrite. Each rule
    record of that name. Each criterion that the line names must be in one of those records.
 4. A record of a camera run (docs/camera-runs/*.json) that the change adds or edits must keep its seal, and each
    verdict and the wear in it must be what its stored measures and snapshots give (epm2mod.camruns). A record of a
-   regression case (docs/camera-runs/cases/*.json) must keep the seal of each attempt (epm2mod.regression). A change of
-   data/pinned-build.json needs every regression case to count for the build it pins.
+   test case (docs/camera-runs/cases/*.json) must keep the seal of each attempt (epm2mod.testcases). A change of
+   data/pinned-build.json needs every test case to count for the build it pins.
 
 Exit status 1 when a rule fails; each failure is printed.
 """
@@ -45,7 +45,7 @@ CRITERIA = re.compile(r"criteri(?:on|a)\s+([A-Z][A-Z0-9]*(?:(?:,\s*|\s+and\s+)[A
 NOT_CLAIMS = (LOG + "/", PLANS + "/", "experiments/")
 RUNS = "docs/camera-runs"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cli" / "src"))
-from epm2mod import camruns, regression  # noqa: E402  (standard library only: CI runs this script without the package installed)
+from epm2mod import camruns, testcases  # noqa: E402  (standard library only: CI runs this script without the package installed)
 
 
 def records(root: Path, folder: str) -> dict[str, str]:
@@ -140,16 +140,16 @@ def check_claims(root: Path, added: dict[str, list[str]]) -> list[str]:
 
 
 def check_runs(root: Path, changed: list[str]) -> list[str]:
-    """Rule 4: each changed record of a camera run holds; for a changed pin, every regression case counts."""
+    """Rule 4: each changed record of a camera run holds; for a changed pin, every test case counts."""
     problems = []
     for name in sorted(p for p in changed if re.fullmatch(RUNS + r"/[^/]+\.json", p)):
         problems += [f"{name}: {why}" for why in camruns.problems(json.loads((root / name).read_text(encoding="utf-8")))]
     for name in sorted(p for p in changed if re.fullmatch(RUNS + r"/cases/[^/]+\.json", p)):
         doc = json.loads((root / name).read_text(encoding="utf-8"))
-        problems += [f"{name}: {why}" for why in regression.record_problems(doc)]
+        problems += [f"{name}: {why}" for why in testcases.record_problems(doc)]
     if "data/pinned-build.json" in changed:
         pinned = json.loads((root / "data/pinned-build.json").read_text(encoding="utf-8"))["build"]
-        problems += [f"{pinned}: {why}" for why in regression.problems(root, Path(pinned).stem)]
+        problems += [f"{pinned}: {why}" for why in testcases.problems(root, Path(pinned).stem)]
     return problems
 
 

@@ -1759,7 +1759,7 @@ epm2mod release check --build NAME
 
 ### epm2mod release status
 
-List the regression cases of each feature, and whether their results count for a build.
+List the test cases of each feature, and whether their results count for a build.
 
 ```
 epm2mod release status [-h] [--json] [NAME]
@@ -1776,7 +1776,7 @@ epm2mod release status [-h] [--json] [NAME]
 `--json` keys beside the keys of every document:
 
 - `build`: the build
-- `cases`: each case: id, level, sentence, state (passed, due, failed, flaky or long), why
+- `cases`: each case in each environment where it must pass: id, on (computer, emulator or camera), sentence, state (passed, due, failed or flaky), why
 - `uncovered`: each feature or changed spec that has no case
 
 - Exit 1: a case does not count, or something has no case.

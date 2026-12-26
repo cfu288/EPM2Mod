@@ -25,10 +25,10 @@ from fakecam import FakeCamera
 from featurecases import Body, CameraCase, run_camera
 
 from epm2mod import (
-    cammovie, camprim, camrecipes, camrun, camtether, camwebcam, codedeps, macptp, regression,
+    cammovie, camprim, camrecipes, camrun, camtether, camwebcam, codedeps, macptp, testcases,
 )  # fmt: skip
 
-sys.path.insert(0, str(envs.ROOT / "cli" / "tests" / "regression"))
+sys.path.insert(0, str(envs.ROOT / "cli" / "tests" / "features"))
 import test_card_over_usb as card  # noqa: E402
 import test_screen_over_usb as screen  # noqa: E402
 import test_tethering as tethering  # noqa: E402
@@ -355,17 +355,17 @@ def test_the_run_writes_a_record_that_counts(world: World, tmp_path: Path, monke
     """From the fixture of a camera case to its state: a pass counts, a failure is kept, and what did not run leaves none."""
     import conftest
 
-    add, case = regression.add, next(c for c in regression.cases(envs.ROOT) if c.id == "webcam.full_hd")
-    monkeypatch.setattr(regression, "add", lambda _, attempt: add(tmp_path, attempt))
+    add, case = testcases.add, next(c for c in testcases.cases(envs.ROOT) if c.id == "webcam.full_hd")
+    monkeypatch.setattr(testcases, "add", lambda _, attempt: add(tmp_path, attempt))
     monkeypatch.setattr(featurecases, "CameraCase", lambda body, lab, n: CameraCase(body, fast(lab), n))
     options = SimpleNamespace(getoption=lambda name: {"--sha256": "ab" * 32}.get(name, ""), stash={})
     run = conftest.camera_case._get_wrapped_function()(options, {"camera": world.env}, lambda *_: None)
 
     def state() -> tuple[str, str]:
-        doc, code = regression.load(tmp_path, case.id), codedeps.Code(envs.ROOT)
-        assert regression.record_problems(doc) == []
-        image = regression.specs(envs.ROOT, "webcam-17")
-        return regression.state(case, doc, image, regression.depends(code, case), regression.owners(envs.ROOT))
+        doc, code = testcases.load(tmp_path, case.id), codedeps.Code(envs.ROOT)
+        assert testcases.record_problems(doc) == []
+        image = testcases.specs(envs.ROOT, "webcam-17")
+        return testcases.state(case, doc, image, testcases.depends(code, case), testcases.owners(envs.ROOT))
 
     check = webcam.test_full_hd.check
     monkeypatch.setattr(camrecipes, "read_power", low := lambda cam: dataclasses.replace(power(cam), ch13=100))
@@ -383,7 +383,7 @@ def test_the_run_writes_a_record_that_counts(world: World, tmp_path: Path, monke
     options.stash.clear()  # another session
     options.stash.clear()
     assert state()[0] == "failed"
-    (attempt, bad) = regression.load(tmp_path, case.id)["attempts"]
+    (attempt, bad) = testcases.load(tmp_path, case.id)["attempts"]
     assert attempt["image"] == "ab" * 32 and bad["measures"][-1]["field"] == "card" and bad["measures"][-1]["other"]
     world.report = good_report()
     run(case.id, check, 0, case.shares)

@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from support import ROOT, write_manifest  # noqa: E402
 
-from epm2mod import builds, cli, readme, regression, releasing, stock, testplan  # noqa: E402
+from epm2mod import builds, cli, readme, testcases, releasing, stock, testplan  # noqa: E402
 from epm2mod.errors import BuildError  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
 from epm2mod.releasing import next_version, release_notes  # noqa: E402
@@ -67,7 +67,7 @@ class FakedRepository(unittest.TestCase):
             "tag": "v2026.11.20-rc.5 v2026.11.20-probe.9 v2026.11.25-probe.1", "log": "feat: a probe\nchore: x",
             "show": "the test plan",
         }  # fmt: skip
-        self.cases: list[str] = []  # the regression cases that do not count
+        self.cases: list[str] = []  # the test cases that do not count
         self.menus: list[str] = []  # what the faked menu comparison check finds
         self.released: str | None = None  # the final release that pinned the build, if any
         for fake in (
@@ -77,7 +77,7 @@ class FakedRepository(unittest.TestCase):
             mock.patch.object(releasing, "check_in_emulator", lambda paths, image, *differs: self.checked.append(image.name)),
             mock.patch.object(readme, "is_current", return_value=True),
             mock.patch.object(readme, "feature_problems", return_value=[]),
-            mock.patch.object(regression, "problems", lambda root, build: self.cases),
+            mock.patch.object(testcases, "problems", lambda root, build: self.cases),
             mock.patch.object(testplan, "menu_problems", lambda paths, build, text: self.menus),
             mock.patch.object(testplan, "released_in", lambda paths, name: self.released),
         ):
@@ -107,13 +107,13 @@ class PlanTests(FakedRepository):
         self.assertIn("- a probe\n", release.notes)
         self.assertTrue(release.notes.endswith("\n**Install**\n"))  # release/NOTES.md comes last
 
-    def test_the_pinned_build_needs_every_regression_case(self) -> None:
+    def test_the_pinned_build_needs_every_test_case(self) -> None:
         self.checked = []
         self.cases = ["mysets.fn (camera): due, it never ran"]
         self.paths.pinned.write_text('{"build": "data/builds/probe.json"}', encoding="utf-8")
         release, problems = releasing.plan(self.paths, day="2026.11.25")
         self.assertIsNone(release)
-        self.assertEqual(problems, ["regression case: mysets.fn (camera): due, it never ran"])
+        self.assertEqual(problems, ["test case: mysets.fn (camera): due, it never ran"])
         release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")  # a named build needs none
         self.assertEqual(problems, [])
 
@@ -255,11 +255,11 @@ class PromoteTests(FakedRepository):
         self.assertNotIn("Changes", release.notes)
         self.assertTrue(release.notes.endswith("\n**Install**\n"))
 
-    def test_a_final_release_needs_every_regression_case(self) -> None:
+    def test_a_final_release_needs_every_test_case(self) -> None:
         self.cases = ["mysets.fn (camera): flaky"]
         release, problems = self.promote()
         self.assertIsNone(release)
-        self.assertEqual(problems, ["regression case: mysets.fn (camera): flaky"])
+        self.assertEqual(problems, ["test case: mysets.fn (camera): flaky"])
 
     def with_variant(self, label_differs: bool) -> None:
         """Make the pinned build one with a Disable IBIS variant, whose tested and relabelled images are faked."""

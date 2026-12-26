@@ -1,39 +1,57 @@
-"""The suite's shared set-up. cli/tests holds the helpers every level imports (support.py, fakecam.py, envs.py, the
-fakes, golden/), so it is on the import path of every test.
+"""The suite's options and shared fixtures. cli/tests holds the helpers that the tests import (support.py, fakecam.py, envs.py,
+the fakes, golden/), so it is on the import path of every test.
 
-Levels are folders, each with its marker: unit, component, integration (and tests/lint, the doc and writing checks that
-CI's lint step runs). tests/regression holds the test cases of each feature, at two levels: the emulator (marked
-integration) and the camera (marked e2e; see featurecases.py).
+The decorator ``@case`` (featurecases.py) says on a test where it can run and when; ``on`` and ``when`` are its marks. A test
+without them runs on the computer. The options select by them:
+
+    uv run pytest                                                # on the computer
+    uv run pytest --on emulator --build NAME -n auto             # what can run on the firmware in the emulator
+    uv run pytest --on camera --when release --due --build NAME  # what the camera still has to run for a release
+    uv run pytest --on emulator --feature mysets                 # one feature
+
+Only ``--on camera`` opens the camera's USB link; any other session fails when a test tries.
 
 A check's docstring's first line is its scenario. It measures with ``measure(field, measured, expected)``, which asserts
 and keeps both values, or keeps values as ``measured`` properties. The terminal shows one line per check: its name, the
 scenario, the verdict, the seconds and what it measured. ``--checks-json FILE`` writes the same.
-
-    uv run pytest                                                       # unit and component
-    uv run pytest tests/regression --build NAME -n auto                 # each feature's cases in the emulator
-    uv run pytest tests/regression -m e2e --due --build NAME            # the cases that the camera still has to run
 """
 
 from __future__ import annotations
 
+import argparse
+import contextlib
 import json
 import re
 import signal
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Generator, Iterator
+from collections import Counter
+from collections.abc import Callable, Collection, Generator, Iterator
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from envs import DEFAULT, ENVS, Env, pinned  # noqa: E402
+from envs import ROOT, CameraEnv, EmulatorEnv, Env, pinned  # noqa: E402
 
-LEVELS = ("unit", "component", "integration", "e2e")
+from epm2mod import macptp, testcases  # noqa: E402
+from epm2mod.testcases import (  # noqa: E402
+    ASKED,
+    CAMERA,
+    COMPUTER,
+    EMULATOR,
+    ENVIRONMENTS,
+    PERSON,
+    RELEASE,
+)
+
+if TYPE_CHECKING:
+    from featurecases import Bench
+
 RESULTS = pytest.StashKey[list[dict[str, Any]]]()
 MAIN = pytest.StashKey[pytest.TestReport]()
 #: The seconds of a test's setup, call and teardown so far.
@@ -50,11 +68,54 @@ STOPPED = pytest.StashKey[str]()
 BUILD = pytest.StashKey[str]()
 
 
+def words(known: Collection[str]) -> Callable[[str], list[str]]:
+    """The type of an option that takes a comma list of ``known`` words."""
+
+    def read(text: str) -> list[str]:
+        found = [x.strip() for x in text.split(",")]
+        if wrong := [x for x in found if x not in known]:
+            names = ", ".join(known)
+            raise argparse.ArgumentTypeError(f"{', '.join(wrong)}: choose from {names}")
+        return found
+
+    return read
+
+
 def pytest_addoption(parser: pytest.Parser) -> None:
-    """--env, --build and --checks-json."""
-    group = parser.getgroup("checks")
+    """The options that select tests, then those of a run."""
+    group = parser.getgroup("epm2mod")
     group.addoption(
-        "--env", default="", choices=["", *sorted(ENVS)], help="default: by level"
+        "--on",
+        default=[COMPUTER],
+        type=words(ENVIRONMENTS),
+        metavar="WHERE",
+        help="run the tests that can run there, there: computer (the default), emulator, camera, or a comma list",
+    )
+    group.addoption(
+        "--when",
+        default="",
+        choices=[RELEASE, *ASKED],
+        help="release: what a release needs, which on the camera are the tests that say so. soak, slow, person: only these, "
+        "which no other run takes",
+    )
+    group.addoption(
+        "--feature",
+        default=[],
+        type=words(json.loads((ROOT / testcases.FEATURES).read_text())["features"]),
+        metavar="NAME",
+        help="only the cases of this feature, or of a comma list",
+    )
+    group.addoption(
+        "--starts",
+        default="few",
+        choices=["one", "few", "all"],
+        help="the start settings in the emulator: one camera's (CI); a few; all, before a build is flashed. With --when "
+        "release, the features that changed since the last release run from all",
+    )
+    group.addoption(
+        "--due",
+        action="store_true",
+        help="of the camera cases, only those that do not count for --build now: what never ran first, then the shortest",
     )
     group.addoption(
         "--build",
@@ -68,9 +129,9 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help="the sha256 of the file that was flashed, as the camera log names it (camera cases)",
     )
     group.addoption(
-        "--install",
+        "--write-baseline",
         action="store_true",
-        help="with tests/on_request/test_install_update.py alone: the camera runs another build, and the test installs --build",
+        help="keep what the emulator cases measured on --build, the last release's build, as docs/release-tests/baseline.json",
     )
     group.addoption(
         "--record-cases",
@@ -87,21 +148,38 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 _CONFIG: pytest.Config | None = None
 
 
+def no_usb(*_: object, **__: object) -> Any:
+    """In place of what opens the camera's USB link, in a session without the camera."""
+    pytest.fail("this session is not --on camera, and a test opened the USB link")
+
+
 def pytest_configure(config: pytest.Config) -> None:
-    """The store of check results."""
+    """The store of check results; without ``--on camera`` no USB link, with it the signals that end a session."""
     global _CONFIG
     _CONFIG = config
     config.stash[RESULTS] = []
     config.stash[RAN] = {}
+    if CAMERA not in config.getoption("on"):
+        # the two ways to a real camera: pyusb, and macptp.open_mtp on a Mac (a test's own agent has another socket)
+        with contextlib.suppress(ImportError):
+            import usb.core
+
+            usb.core.find = no_usb
+        opened = macptp._open_mtp
+        macptp._open_mtp = lambda allow, sock: (
+            no_usb() if sock == macptp.SOCKET else opened(allow, sock)
+        )
+        return
+    if getattr(config.option, "numprocesses", None):
+        raise pytest.UsageError("--on camera runs one test at a time: leave out -n")
 
     def interrupt(number: int, _: object) -> None:
         raise KeyboardInterrupt(signal.Signals(number).name)
 
     # SIGTERM stops a camera session as Ctrl-C does, and SIGINT also when a shell started it in the background with SIGINT
     # ignored (e2e run 1, 2026-12-14): the camera is put back then too
-    if "e2e" in config.option.markexpr:
-        for number in (signal.SIGINT, signal.SIGTERM):
-            signal.signal(number, interrupt)
+    for number in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(number, interrupt)
 
 
 #: A test module that uses the boot lab's shared files (the build's emulator image and states in build/emu).
@@ -127,26 +205,123 @@ def ungrouped(items: list[pytest.Item]) -> list[str]:
     return out
 
 
+def mark(item: pytest.Item, name: str, default: Any = "") -> Any:
+    """The first argument of an item's closest mark of this name."""
+    found = item.get_closest_marker(name)
+    return found.args[0] if found else default
+
+
+def where(item: pytest.Item) -> tuple[str, ...]:
+    """Where a collected test runs. A case for the emulator and the camera is collected for each."""
+    found = item.get_closest_marker("on")
+    return found.args if found else (COMPUTER,)
+
+
+def selected(
+    item: pytest.Item, on: Collection[str], when: str, features: Collection[str]
+) -> bool:
+    """Whether the options ``--on``, ``--when`` and ``--feature`` take a test."""
+    kind, feature = mark(item, "when"), mark(item, "case")
+    if not set(where(item)) & set(on) or (features and feature not in features):
+        return False
+    if when == RELEASE:  # below the camera every case, which costs no wear
+        cheap = feature and where(item) != (CAMERA,) and kind not in ASKED
+        return bool(cheap or kind == RELEASE)
+    return kind == when if when else kind not in ASKED
+
+
 def pytest_collection_modifyitems(
     config: pytest.Config, items: list[pytest.Item]
 ) -> None:
-    """Mark each test with the level of its folder; refuse a lab test without its xdist group (``ungrouped``). What needs
-    the camera runs only with ``-m e2e``."""
-    if "e2e" not in config.option.markexpr:
-        camera = [i for i in items if i.get_closest_marker("e2e")]
-        if camera:
-            config.hook.pytest_deselected(items=camera)
-            items[:] = [i for i in items if i not in camera]
-    for item in items:
-        parts = Path(str(item.fspath)).resolve().relative_to(HERE).parts
-        if parts[0] in LEVELS:
-            item.add_marker(parts[0])
+    """Keep the tests that the options select (``selected``), with the start settings of ``--starts``, and put the camera
+    cases of ``--due`` in their order. Refuse a lab test without its xdist group (``ungrouped``).
+    """
+    option = config.getoption
+    build, when, base = option("build"), option("when"), option("write_baseline")
+    if (base or option("record_cases")) and not (EMULATOR in option("on") and build):
+        raise pytest.UsageError("this option needs --on emulator and --build NAME")
     bad = ungrouped(items)
     if bad:
         raise pytest.UsageError(
             "these tests are in a module that uses the boot lab's shared files: give the module "
-            'pytestmark = pytest.mark.xdist_group("emulator"): ' + ", ".join(bad[:5])
+            'pytestmark = [pytest.mark.on("emulator"), pytest.mark.xdist_group("emulator")]: '
+            + ", ".join(bad[:5])
         )
+    keep = [i for i in items if selected(i, option("on"), when, option("feature"))]
+
+    kinds = {"one": {"one"}, "few": {"one", "few"}}.get(
+        "all" if base else option("starts"), {"one", "few", "all"}
+    )
+    whole: set[str] = set()
+    if when == RELEASE and EMULATOR in option("on"):
+        from featurecases import baseline
+
+        if not build:
+            raise pytest.UsageError("--when release needs --build NAME")
+        whole = testcases.changed_features(ROOT, build, baseline()["build"])
+    absent = testcases.absent_features(ROOT, build or pinned())
+
+    def starts(item: pytest.Item) -> bool:
+        """Whether a test runs from its start settings. In the emulator, a feature that the build lacks runs from none."""
+        kind, feature = mark(item, "starts"), mark(item, "case")
+        if base and "profile" not in item.fixturenames:  # type: ignore[attr-defined]
+            return False  # only what compares with the baseline
+        if where(item) == (EMULATOR,) and feature in absent:
+            return False
+        return not kind or kind in kinds or feature in whole
+
+    keep = [i for i in keep if starts(i)]
+    counts = Counter(case_id(i) for i in keep)
+    for item in keep:
+        item.user_properties.append(("starts", counts[case_id(item)]))
+    if option("due"):
+        keep = in_turn(keep, build)
+    left = set(items) - set(keep)
+    if left:
+        config.hook.pytest_deselected(items=[i for i in items if i in left])
+    items[:] = keep
+
+
+def case_id(item: pytest.Item) -> str:
+    """The case id of a test (``testcases.Case.id``), or ""."""
+    name = getattr(item, "originalname", item.name).removeprefix("test_")
+    return f"{mark(item, 'case')}.{name}" if mark(item, "case") else ""
+
+
+def in_turn(items: list[pytest.Item], build: str) -> list[pytest.Item]:
+    """The camera cases that do not count for the build: those that never ran first, then the shortest, so a session that is
+    stopped has proved the most. The cases that share something stay together."""
+    if not build:
+        raise pytest.UsageError("--due needs --build NAME: the build on the camera")
+    known = [c for c in testcases.cases(ROOT) if CAMERA in c.on]
+    rows = testcases.camera_rows(ROOT, build, known)
+    due = {r.case.id: r.case for r in rows if r.state != testcases.GOOD}
+    longest: dict[str, int] = {}
+    for c in known:
+        key = c.shares or c.id
+        longest[key] = max(longest.get(key, 0), c.seconds)
+
+    def turn(item: pytest.Item) -> tuple[bool, int]:
+        c = due[case_id(item)]
+        ran = bool(testcases.load(ROOT, c.id)["attempts"])
+        return ran, longest[c.shares or c.id]
+
+    found = [i for i in items if where(i) == (CAMERA,) and case_id(i) in due]
+    return sorted(found, key=turn)
+
+
+@pytest.fixture(scope="session")
+def bench(
+    pytestconfig: pytest.Config, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[Bench]:
+    """The build under test (--build, else the pinned build) in the emulator."""
+    # not at the top: it imports support.py, which changes the folder that pytest-xdist starts its workers in
+    from featurecases import Bench
+
+    build = pytestconfig.getoption("build") or pinned()
+    made = Bench(build, tmp_path_factory.mktemp("bench"))
+    yield made
+    made.close()
 
 
 @pytest.fixture(scope="session")
@@ -159,16 +334,11 @@ def _envs(pytestconfig: pytest.Config) -> Iterator[dict[str, Env]]:
 
 
 @pytest.fixture
-def env(request: pytest.FixtureRequest, _envs: dict[str, Env]) -> Iterator[Env]:
-    """The environment of this check."""
-    config = request.config
-    level = next(
-        (m.name for m in request.node.iter_markers() if m.name in LEVELS), "component"
-    )
-    name = config.getoption("env") or DEFAULT.get(level, "fake")
-    if name not in _envs:
-        _envs[name] = ENVS[name](config.getoption("build") or pinned())
-    yield _envs[name]
+def env(pytestconfig: pytest.Config, _envs: dict[str, Env]) -> Env:
+    """The emulator's tools and files for the build under test (the firmware gate and the labs of whole flows)."""
+    if EMULATOR not in _envs:
+        _envs[EMULATOR] = EmulatorEnv(pytestconfig.getoption("build") or pinned())
+    return _envs[EMULATOR]
 
 
 @pytest.fixture
@@ -177,25 +347,27 @@ def camera_case(
     _envs: dict[str, Any],
     record_property: Callable[[str, object], None],
 ) -> Callable[..., None]:
-    """Run one camera case on the camera and add its sealed attempt to its file (epm2mod.regression)."""
+    """Run one camera case on the camera and add its sealed attempt to its file (epm2mod.testcases)."""
     options = pytestconfig.getoption
     if why := pytestconfig.stash.get(STOPPED, ""):
         pytest.skip(f"not run: the session stopped: {why}")
 
     def run(case_id: str, check: Any, shutter: int, shares: str = "") -> None:
         from cameralab import CameraLab
-        from envs import ROOT, CameraEnv
         from featurecases import Body, CameraCase, attempt, run_camera
 
-        from epm2mod import camprim, codedeps, regression
+        from epm2mod import camprim, codedeps
         from epm2mod.paths import RepoPaths
 
-        env = _envs.get("camera")
+        found = next(c for c in testcases.cases(ROOT) if c.id == case_id)
+        env = _envs.get(CAMERA)
         if env is None or not env.alive():  # a link that an earlier case lost
             if env is not None:
                 env.abandon()
-            installs, build = options("--install"), options("--build")
-            env = _envs["camera"] = CameraEnv("" if installs else build)
+            # shortcut: the one test that needs a person installs --build, so the camera runs another one now; when a second
+            # such test does not, @case needs an argument for it
+            installs, build = found.when == PERSON, options("--build")
+            env = _envs[CAMERA] = CameraEnv("" if installs else build)
             env.installs = RepoPaths(ROOT).build(build) if installs else None
         # reading the sources takes seconds: once for the session, and before the camera waits
         sources = pytestconfig.stash.setdefault(SOURCES, codedeps.Code(ROOT))
@@ -219,11 +391,6 @@ def camera_case(
             if outcome[1].startswith("battery"):
                 pytestconfig.stash[STOPPED] = outcome[1]
             pytest.skip(f"not run: {outcome[1]}")
-        known = [
-            *regression.cases(ROOT),
-            *regression.cases(ROOT, regression.ON_REQUEST),
-        ]
-        found = next(c for c in known if c.id == case_id)
         head = ["git", "-C", str(ROOT), "rev-parse", "HEAD"]
         ran = env.installs.name if env.installs else env.build
         about = {
@@ -234,10 +401,10 @@ def camera_case(
             "commit": subprocess.run(
                 head, capture_output=True, text=True
             ).stdout.strip(),
-            "specs": regression.specs(ROOT, ran),
-            "code": regression.depends(sources, found),
+            "specs": testcases.specs(ROOT, ran),
+            "code": testcases.depends(sources, found),
         }
-        file = regression.add(ROOT, attempt(case_id, case, outcome, seconds, about))
+        file = testcases.add(ROOT, attempt(case_id, case, outcome, seconds, about))
         wrong = [m for m in case.measures if m["measured"] != m["expected"]]
         other = [f"{m['field']}: {m['measured']}" for m in wrong if m.get("other")]
         behaves = not outcome[1] and all(m.get("other") for m in wrong)
@@ -284,9 +451,9 @@ def pytest_runtest_makereport(
             item.stash[MAIN] = report
         return
     props = dict(item.user_properties)
-    feature = getattr(getattr(item, "obj", None), "feature", "")
-    if case := item.get_closest_marker("case"):  # a regression case on the computer
-        feature, props["scenario"] = case.args
+    feature = ""
+    if found := item.get_closest_marker("case"):
+        feature, props["scenario"] = found.args
     if "measured" not in props and "scenario" not in props and not feature:
         return  # not a check: an ordinary test
     main = item.stash.get(MAIN, report)
@@ -388,11 +555,9 @@ def pytest_terminal_summary(
     for r in results:
         if r["feature"]:
             runs.setdefault(f"{r['feature']}.{r['id'].split('[')[0]}", []).append(r)
-    if config.getoption("write_baseline", False):
+    if config.getoption("write_baseline"):
         terminalreporter.line(write_baseline(runs, config.getoption("build")))
     if config.getoption("record_cases"):
-        from epm2mod import regression
-
         whole = {
             name: len(got)
             for name, got in runs.items()
@@ -402,7 +567,7 @@ def pytest_terminal_summary(
             )
         }
         minutes = (time.time() - terminalreporter._session_start.time) / 60
-        path = regression.record_emulator(
+        path = testcases.record_emulator(
             HERE.parents[1], config.getoption("build"), whole, round(minutes, 1)
         )
         terminalreporter.line(f"recorded {len(whole)} of {len(runs)} cases in {path}")

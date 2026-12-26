@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT / "emulator"))
 import emuenv  # type: ignore[import-not-found]  # noqa: E402
 
 #: The whole module on the lab's one worker: it uses the lab's shared files (conftest.ungrouped).
-pytestmark = pytest.mark.xdist_group("emulator")
+pytestmark = [pytest.mark.on("emulator"), pytest.mark.xdist_group("emulator")]
 
 SCRIPTS = ROOT / "emulator" / "boot"
 RUNNER = SCRIPTS / "console_run.mjs"
@@ -147,7 +147,7 @@ def test_compare_masks_numbers_and_names_the_line() -> None:
     assert differences(cs, stock, short)[1] == [("a", "boot 0: no report on the build")]
 
 
-@pytest.mark.slow
+@pytest.mark.when("slow")
 def test_console_as_stock(env: Env, measure: Measure) -> None:
     """Every console and sdk api command answers as on the stock camera."""
     env.need("script")

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from fanout import Profile
 from feature_checks import S_AF, alive, focus_mode, show_custom_menu
-from featurecases import MF, CameraCase, camera, emulator
+from featurecases import MF, CameraCase, case
 from featurelab import Lab
+
+from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
 
 #: The end of the live-view parameters' refresh, where the peaking latch runs, and where that routine returns to.
 LATCH, LATCH_END = 0x7E6ECF91, 0x7E6C33F5
@@ -35,20 +37,20 @@ def lines(lab: Lab) -> tuple[int, int]:
     return on, color
 
 
-@emulator("focus peaking", given=in_mf)
+@case("focus peaking", on=EMULATOR, given=in_mf)
 def test_lines_in_mf(lab: Lab, p: Profile) -> None:
     """In MF, live view has the peaking lines in the color I chose."""
     assert lines(lab) == (1, RED), "no red lines"
 
 
-@emulator("focus peaking", given=in_mf)
+@case("focus peaking", on=EMULATOR, given=in_mf)
 def test_lines_after_a_menu(lab: Lab, p: Profile) -> None:
     """The lines are there again after I open and close a menu."""
     alive(lab)
     assert lines(lab)[0] == 1, "no lines"
 
 
-@emulator("focus peaking", given=in_af)
+@case("focus peaking", on=EMULATOR, given=in_af)
 def test_no_lines_in_autofocus(lab: Lab, p: Profile) -> None:
     """With autofocus, live view has no lines."""
     assert lines(lab)[0] == 0, "lines in S-AF"
@@ -60,7 +62,7 @@ def off_in_mf(lab: Lab, p: Profile) -> None:
     lab.ask("put", values={458: OFF})
 
 
-@emulator("focus peaking", given=off_in_mf)
+@case("focus peaking", on=EMULATOR, given=off_in_mf)
 def test_no_lines_when_off(lab: Lab, p: Profile) -> None:
     """With Peaking Off, live view has no lines in MF."""
     assert lines(lab)[0] == 0, "lines with Peaking Off"
@@ -82,7 +84,14 @@ def watch(c: CameraCase) -> dict[str, int]:
     return {name: len(c.log(name)) - n for name, n in before.items()}
 
 
-@camera("focus peaking", seconds=20, shares="watch", camera_only=("lines drawn",))
+@case(
+    "focus peaking",
+    on=CAMERA,
+    when=RELEASE,
+    seconds=20,
+    shares="watch",
+    camera_only=("lines drawn",),
+)
 def test_lines_on_live_view(c: CameraCase) -> None:
     """In MF the camera draws the peaking lines on real live view all the time."""
     found = c.once("watch", watch)
@@ -94,7 +103,7 @@ def test_lines_on_live_view(c: CameraCase) -> None:
     )
 
 
-@camera("focus peaking", seconds=0, shares="watch")
+@case("focus peaking", on=CAMERA, when=RELEASE, seconds=0, shares="watch")
 def test_the_log_is_not_flooded(c: CameraCase) -> None:
     """While the lines are on, the Debug Log does not fill with the same record."""
     found = c.once("watch", watch)

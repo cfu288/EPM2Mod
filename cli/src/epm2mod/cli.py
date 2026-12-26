@@ -1280,7 +1280,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "release status",
             RELEASES,
-            "List the regression cases of each feature, and whether their results count for a build.",
+            "List the test cases of each feature, and whether their results count for a build.",
             "the coverage table: each feature with its cases, what each last measured, what has no case, and the "
             "camera time that is left",
             True,
@@ -1288,7 +1288,8 @@ COMMANDS: dict[str, Command] = {
             ("epm2mod release status", "epm2mod release status NAME"),
             {
                 "build": "the build",
-                "cases": "each case: id, level, sentence, state (passed, due, failed, flaky or long), why",
+                "cases": "each case in each environment where it must pass: id, on (computer, emulator or camera), sentence, "
+                "state (passed, due, failed or flaky), why",
                 "uncovered": "each feature or changed spec that has no case",
             },
             {1: "a case does not count, or something has no case"},
@@ -3058,12 +3059,12 @@ def _release(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _release_status(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod release status``: the regression cases and whether they count for a build."""
-    from . import regression
+    """Run ``epm2mod release status``: the test cases and whether they count for a build."""
+    from . import testcases
 
     checkout, build, _ = _plan_build(args, ctx)
-    found = regression.rows(checkout.root, build.name)
-    uncovered = regression.uncovered(checkout.root, build.name)
+    found = testcases.rows(checkout.root, build.name)
+    uncovered = testcases.uncovered(checkout.root, build.name, found)
     if args.json:
         _document(
             args.command_name,
@@ -3072,7 +3073,7 @@ def _release_status(args: argparse.Namespace, ctx: Context) -> int:
             cases=[
                 {
                     "id": r.case.id,
-                    "level": r.case.level,
+                    "on": r.on,
                     "sentence": r.case.sentence,
                     "state": r.state,
                     "why": r.why,
@@ -3082,8 +3083,8 @@ def _release_status(args: argparse.Namespace, ctx: Context) -> int:
             uncovered=uncovered,
         )
     else:
-        print("\n".join(regression.table(checkout.root, build.name)))
-    good = all(r.state == regression.GOOD for r in found)
+        print("\n".join(testcases.table(checkout.root, build.name)))
+    good = all(r.state == testcases.GOOD for r in found)
     return 0 if good and not uncovered else DIFFERS
 
 

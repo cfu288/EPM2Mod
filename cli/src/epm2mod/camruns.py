@@ -1,5 +1,5 @@
 """The sealed record of a whole camera session, as the test suite wrote it until 2026-12-25: one JSON file in the project's
-camera runs folder. The records stay as evidence; the regression cases have their own (``regression``).
+camera runs folder. The records stay as evidence; the test cases have their own (``testcases``).
 
 A record (``SCHEMA``) holds:
 

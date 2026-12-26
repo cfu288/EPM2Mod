@@ -11,9 +11,10 @@ import pytest
 from envs import Measure
 from envs import ROOT, Env
 
-pytestmark = pytest.mark.xdist_group(
-    "emulator"
-)  # one lab at a time: the checks share the build's image
+pytestmark = [
+    pytest.mark.on("emulator"),
+    pytest.mark.xdist_group("emulator"),
+]  # one lab at a time: the checks share the build's image
 
 
 def _tool(env: Env, *args: str, timeout: float = 3600) -> tuple[int, str]:
@@ -42,7 +43,7 @@ def test_starts_and_updates(env: Env, measure: Measure) -> None:
     measure("build check exit status", status, 0)
 
 
-@pytest.mark.slow
+@pytest.mark.when("slow")
 def test_menus_as_base(env: Env, measure: Measure) -> None:
     """Every menu screen equals the base build's, apart from the screens the build declares."""
     description = json.loads(

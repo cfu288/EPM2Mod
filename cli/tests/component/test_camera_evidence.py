@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 import camera_evidence as ce  # noqa: E402
 
-from epm2mod import regression  # noqa: E402
+from epm2mod import testcases  # noqa: E402
 
 SHA = "a" * 64
 IBIS = "b" * 64
@@ -172,7 +172,7 @@ class ClaimRule(unittest.TestCase):
 
 
 class RunRule(unittest.TestCase):
-    """Rule 4: a changed camera run record holds, and every regression case counts for a changed pin."""
+    """Rule 4: a changed camera run record holds, and every test case counts for a changed pin."""
 
     def setUp(self) -> None:
         """Make an empty repository."""
@@ -195,7 +195,7 @@ class RunRule(unittest.TestCase):
 
     def test_an_edited_attempt_of_a_case_fails(self) -> None:
         attempt = {"case": "mysets.fn", "measures": [{"field": "x", "measured": 1, "expected": 1}], "reason": ""}
-        path = regression.add(self.repo.root, attempt)
+        path = testcases.add(self.repo.root, attempt)
         name = path.relative_to(self.repo.root).as_posix()
         self.assertEqual(ce.check_runs(self.repo.root, [name]), [])
         path.write_text(path.read_text().replace('"expected": 1', '"expected": 2'))
@@ -205,7 +205,7 @@ class RunRule(unittest.TestCase):
     def test_a_pin_needs_every_case(self) -> None:
         self.repo.build("x", sha256=SHA, camera_tested="2026-11-10")
         pin = self.repo.write("data/pinned-build.json", '{"build": "data/builds/x.json"}')
-        with mock.patch.object(regression, "problems", return_value=["mysets.fn (camera): due"]):
+        with mock.patch.object(testcases, "problems", return_value=["mysets.fn (camera): due"]):
             self.assertEqual(ce.check_runs(self.repo.root, [pin]), ["data/builds/x.json: mysets.fn (camera): due"])
 
 

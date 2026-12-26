@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import webcamlab as web
-from featurecases import CameraCase, camera
+from featurecases import CameraCase, case
 
 from epm2mod import camtether
+from epm2mod.testcases import CAMERA, RELEASE
 
 
-@camera(
+@case(
     "tethering",
+    on=CAMERA,
+    when=RELEASE,
     seconds=65,
     shutter=2,
     shares="tethered photos",

@@ -7,10 +7,11 @@ from pathlib import Path
 
 from fanout import Profile
 from feature_checks import with_card
-from featurecases import NO_FILM, CameraCase, camera, emulator
+from featurecases import NO_FILM, CameraCase, case
 from featurelab import Lab
 
 from epm2mod import camrecipes
+from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
 
 #: The settings of the ART BKT entries, ART1 to ART12 -> the Picture Mode of each.
 ART_ENTRIES = dict(zip((*range(414, 425), 469), (*range(100, 110), 119, 120)))
@@ -57,8 +58,12 @@ def develop(lab: Lab) -> int:
     return len(files)
 
 
-@emulator(
-    "ART BKT in RAW Data Edit", card="raw", given=with_entries(414, 415), when=with_card
+@case(
+    "ART BKT in RAW Data Edit",
+    on=EMULATOR,
+    card="raw",
+    given=with_entries(414, 415),
+    starts=with_card,
 )
 def test_a_jpeg_for_each_film(lab: Lab, p: Profile) -> None:
     """ART BKT turns one RAW into a JPEG in my Picture Mode and one for each film simulation that is On."""
@@ -66,7 +71,13 @@ def test_a_jpeg_for_each_film(lab: Lab, p: Profile) -> None:
     assert develop(lab) == 3, "not 3 JPEGs"
 
 
-@emulator("ART BKT in RAW Data Edit", card="raw", given=with_entries(), when=with_card)
+@case(
+    "ART BKT in RAW Data Edit",
+    on=EMULATOR,
+    card="raw",
+    given=with_entries(),
+    starts=with_card,
+)
 def test_no_film_on(lab: Lab, p: Profile) -> None:
     """With no film simulation On, ART BKT makes the one JPEG in my Picture Mode."""
     assert develop(lab) == 1, "not 1 JPEG"
@@ -89,8 +100,10 @@ def developed(c: CameraCase, row: int, films: list[str]) -> None:
     c.photo("the film of each JPEG", [{"film": n} for n in films], press)
 
 
-@camera(
+@case(
     "ART BKT in RAW Data Edit",
+    on=CAMERA,
+    when=RELEASE,
     seconds=65,
     shutter=1,
     uses=("film simulations",),
@@ -104,8 +117,10 @@ def test_bracket_names(c: CameraCase) -> None:
     developed(c, ART_BKT, [NO_FILM, *films])
 
 
-@camera(
+@case(
     "ART BKT in RAW Data Edit",
+    on=CAMERA,
+    when=RELEASE,
     seconds=50,
     shutter=1,
     uses=("film simulations",),

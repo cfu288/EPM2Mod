@@ -12,9 +12,10 @@ import support
 import webcamlab as web
 from envs import REPORTS, ROOT, evidence_path, keep_and_delete
 from fanout import Profile
-from featurecases import Bench, CameraCase, NotRun, boot_lab, camera, probe
+from featurecases import Bench, CameraCase, NotRun, boot_lab, case
 
 from epm2mod import camlink, cammovie, camprim, camrecipes, camtether, camwebcam
+from epm2mod.testcases import CAMERA, EMULATOR, RELEASE, SOAK
 
 #: How long the stream case runs (s), of which the start took 11 s on 2026-12-25, and the least time between its first and its last frame.
 STREAM_S, SPAN = 42, 25.0
@@ -64,43 +65,43 @@ def judge(c: CameraCase, report: dict[str, Any], *ids: str) -> None:
     c.check("the stream", [v for v in judged if v[0] in ids])
 
 
-@camera("webcam", seconds=65, shares="stream", mac=True)
+@case("webcam", on=CAMERA, when=RELEASE, seconds=65, shares="stream", mac=True)
 def test_full_hd(c: CameraCase) -> None:
     """My Mac shows the camera in Full HD at 30 frames a second."""
     judge(c, c.once("stream", stream), "W2", "W3", "W7")
 
 
-@camera("webcam", seconds=0, shares="stream", mac=True)
+@case("webcam", on=CAMERA, when=RELEASE, seconds=0, shares="stream", mac=True)
 def test_no_gap(c: CameraCase) -> None:
     """The picture never stands still for more than half a second."""
     judge(c, c.once("stream", stream), "W4")
 
 
-@camera("webcam", seconds=0, shares="stream", mac=True)
+@case("webcam", on=CAMERA, when=RELEASE, seconds=0, shares="stream", mac=True)
 def test_no_delay(c: CameraCase) -> None:
     """The Mac has each picture at once: half of them within 50 ms."""
     judge(c, c.once("stream", stream), "W9")
 
 
-@camera("webcam", seconds=0, shares="stream", mac=True)
+@case("webcam", on=CAMERA, when=RELEASE, seconds=0, shares="stream", mac=True)
 def test_nothing_on_the_card(c: CameraCase) -> None:
     """The webcam writes nothing to my card."""
     judge(c, c.once("stream", stream), "W5")
 
 
-@camera("webcam", seconds=0, shares="stream", mac=True)
+@case("webcam", on=CAMERA, when=RELEASE, seconds=0, shares="stream", mac=True)
 def test_ends_when_asked(c: CameraCase) -> None:
     """When I stop the webcam, the camera ends its recording and says so."""
     judge(c, c.once("stream", stream), "W8", "W14")
 
 
-@camera("webcam", seconds=0, shares="stream", mac=True)
+@case("webcam", on=CAMERA, when=RELEASE, seconds=0, shares="stream", mac=True)
 def test_every_frame_whole(c: CameraCase) -> None:
     """The Mac gets each frame once and whole, by the camera's own list of frames."""
     report = c.once("stream", stream)
     c.require("the frame list was on", report.get("cuts", {}).get("listed"), "off")
     frames = camwebcam.frame_checks(report)
-    # FL4 and FL5 count over minutes of frames: the soak judges them (tests/on_request)
+    # FL4 and FL5 count over minutes of frames: ``test_soak`` judges them
     c.check("the frame list", [v for v in frames if v[0] in ("FL1", "FL2", "FL3")])
 
 
@@ -113,20 +114,22 @@ def streams_with(c: CameraCase, mine: dict[int, int]) -> None:
     c.measure("my settings after the session", now, mine, True)
 
 
-@camera("webcam", seconds=40, mac=True)
+@case("webcam", on=CAMERA, when=RELEASE, seconds=40, mac=True)
 def test_movie_button_on_magnify(c: CameraCase) -> None:
     """The webcam starts when my movie button has another function, such as Magnify."""
     streams_with(c, {48: 2267})
 
 
-@camera("webcam", seconds=40, mac=True)
+@case("webcam", on=CAMERA, when=RELEASE, seconds=40, mac=True)
 def test_motion_jpeg(c: CameraCase) -> None:
     """The webcam starts when my movie quality is Motion JPEG."""
     streams_with(c, {45: 3, 405: 1})
 
 
-@camera(
+@case(
     "webcam",
+    on=CAMERA,
+    when=RELEASE,
     seconds=0,
     shutter=1,
     shares="webcam photo",
@@ -140,8 +143,10 @@ def test_photo_lands(c: CameraCase) -> None:
     c.check("the files", camtether.verdict(photos, shoot=1))
 
 
-@camera(
+@case(
     "webcam",
+    on=CAMERA,
+    when=RELEASE,
     seconds=0,
     shutter=1,
     shares="webcam photo",
@@ -157,7 +162,7 @@ def test_picture_back_after_a_photo(c: CameraCase) -> None:
     c.notes["known issue W13, the picture back within 5 s: seconds"] = back
 
 
-@camera("webcam", seconds=60, mac=True)
+@case("webcam", on=CAMERA, when=RELEASE, seconds=60, mac=True)
 def test_back_after_the_camera_left(c: CameraCase) -> None:
     """When the camera goes off in the middle of the stream and comes back, the picture comes back by itself."""
     lines: list[str] = []
@@ -182,7 +187,7 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
     c.measure("frames after it", any(f[2] > up for f in report.frames), True)
 
 
-@camera("webcam", seconds=40, movie=True)
+@case("webcam", on=CAMERA, when=RELEASE, seconds=40, movie=True)
 def test_normal_movie(c: CameraCase) -> None:
     """A movie that I record with the movie button, with the cable in, is saved whole on the card."""
     link, cam = c.env.link, c.env.cam
@@ -206,8 +211,77 @@ def test_normal_movie(c: CameraCase) -> None:
         c.check("the movie", cammovie.movie_verdicts(size, took, copy.read_bytes()))
 
 
-@probe("webcam", "frame-list", "")
+@case("webcam", on=EMULATOR, tool="frame-list", lines=("",))
 def test_nothing_else_writes_the_frame_list(bench: Bench) -> list[str]:
     """No other part of the firmware writes where the camera keeps its list of frames."""
     out, start = str(bench.folder / "frame-list"), bench.state(Profile("stock"))
     return boot_lab(bench, "frame-list", str(bench.image), start, out)
+
+
+@case("webcam", on=CAMERA, when=SOAK, seconds=7500, mac=True)
+def test_soak(c: CameraCase) -> None:
+    """The webcam streams for an hour and more, past two resets of the movie's tables, until the camera's heat stays level."""
+    from epm2mod import macptp
+
+    report, latest, stop = camwebcam.Report(), camwebcam.Latest(), threading.Event()
+    lines: list[str] = []
+    decision: dict[str, Any] = {}
+    env = c.env.env
+
+    def judge(began: float) -> None:
+        """Ask the stop rule once a minute, and keep the decision with the samples it read."""
+        while not stop.wait(60):
+            samples, elapsed = list(report.samples), time.monotonic() - began
+            verdict, why = camwebcam.stop_rule(samples, elapsed)
+            if verdict != "continue":
+                decision.update(
+                    verdict=verdict, why=why, samples=len(samples), elapsed=elapsed
+                )
+                stop.set()
+
+    def open_link() -> Any:
+        """The camera, as the command opens it; its USB product goes into the report."""
+        link = macptp.open_mtp(env.allow)
+        report.product = link.product
+        return link
+
+    empty, before = web.empty_movies(c.env.link), web.list_ram(c.env.link)
+    with c.released():
+        server = camwebcam.serve(latest, report, web.PORT)
+        viewer: tuple[str, threading.Event, dict[str, int]] = (
+            f"http://127.0.0.1:{web.PORT}/stream.mjpg",
+            stop,
+            {},
+        )
+        threading.Thread(target=support.read_stream, args=viewer, daemon=True).start()
+        threading.Thread(target=judge, args=(time.monotonic(),), daemon=True).start()
+        try:
+            camwebcam.run(
+                lambda: cammovie.open_recorder(
+                    open_link, web.say(lines), journal=macptp.JOURNAL
+                ),
+                camwebcam.Decoder(1920),
+                latest,
+                report,
+                stop,
+                seconds=camwebcam.STOP_CAP + 120,  # the rule fails at its cap first
+                say=web.say(lines),
+            )
+        finally:
+            stop.set()
+            server.shutdown()
+    saved = report.__dict__
+    (REPORTS / "cases" / "soak.json").write_text(
+        json.dumps({"report": saved, "lines": lines}, default=str)
+    )
+    c.check("the stream", web.soak_checks(saved, decision or None))
+    frames = camwebcam.frame_checks(saved)
+    c.check(
+        "the frame list",
+        [*frames, web.list_ram_check(before, web.list_ram(c.env.link))],
+    )
+    c.measure(
+        "empty movie files that no later start deletes",
+        web.stray_movies(c.env.link, empty),
+        [],
+    )

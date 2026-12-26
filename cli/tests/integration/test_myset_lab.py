@@ -24,9 +24,10 @@ from PIL import Image
 from envs import Measure
 from envs import ROOT, Env
 
-pytestmark = pytest.mark.xdist_group(
-    "emulator"
-)  # one lab at a time: one image and its states
+pytestmark = [
+    pytest.mark.on("emulator"),
+    pytest.mark.xdist_group("emulator"),
+]  # one lab at a time: one image and its states
 
 PROBE = ROOT / "emulator" / "boot" / "touch-probe.mjs"
 #: The Debug Log switch tests (`movbu (PST+2),dN`) of myset-panel-14's Myset code, so that the list cases' records

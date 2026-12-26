@@ -32,7 +32,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import readme, regression, testplan
+from . import readme, testcases, testplan
 from .builds import pinned_description
 from .errors import BuildError, Epm2ModError
 from .fileio import read_text, write_bytes
@@ -256,11 +256,10 @@ def plan(
         problems.append("HEAD is not origin/main: push, or check out main")
     if rc is not None and commit != _git(paths, "rev-parse", f"{rc}^{{commit}}"):
         problems.append(f"HEAD is not {rc}: check it out")
-    # every regression case counts for the build; the build of the last final release was checked for that release
+    # every test case counts for the build; the build of the last final release was checked for that release
     if build is None and not testplan.released_in(paths, chosen.name):
         problems += [
-            f"regression case: {p}"
-            for p in regression.problems(paths.root, chosen.name)
+            f"test case: {p}" for p in testcases.problems(paths.root, chosen.name)
         ]
     try:
         menus: str | None = _git(

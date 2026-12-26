@@ -70,7 +70,7 @@ def build_check(build: str, label: str | None) -> str:
 
 
 #: Where the camera cases save their files: photos, reports, the flight log.
-REPORTS = ROOT / "build" / "test-reports" / "e2e"
+REPORTS = ROOT / "build" / "test-reports" / "camera"
 
 
 class Env:
@@ -516,14 +516,6 @@ class CameraEnv(Env):
             camprim.live(self.link, 0x200)
         finally:
             self.link.close()
-
-
-ENVS: dict[str, type[Env]] = {
-    "emulator": EmulatorEnv,
-    "camera": CameraEnv,
-}
-#: The environment of each level when --env is not given.
-DEFAULT = {"integration": "emulator", "e2e": "camera"}
 
 
 #: Firmware errors that stock code logs on a working camera: the two every start logs (DMA copies with a cached

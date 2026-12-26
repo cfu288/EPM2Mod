@@ -7,12 +7,12 @@ import re
 import unittest
 from unittest import mock
 
-import pytest
 
 from epm2mod import camcard as C
 from epm2mod.errors import UnavailableError
 
 from support import ROOT, firmware_code
+from featurecases import case
 
 CARD_WRITES = firmware_code(["data/specs/usb-card-write-2.json"])
 
@@ -94,7 +94,7 @@ class WriteFile(unittest.TestCase):
             C.write_file(cam, name, b"x" * 10)
             self.assertEqual(list(cam.card.values()), [b"x" * 10], name)
 
-    @pytest.mark.case("card over USB", "The computer does not send a file that the camera does not know.")
+    @case("card over USB", "The computer does not send a file that the camera does not know.")
     def test_a_path_off_the_list_is_not_sent(self) -> None:
         for name in ("EVIL.BIN", "DCIM/100OLYMP/P1010001.JPG", "DCIM/10OLYMPX/LUTC9999.ORF", "DCIM/../EPM2LOOK.BIN", "EPM2LOOK.BIN/X"):
             cam = CardCamera()
@@ -102,13 +102,13 @@ class WriteFile(unittest.TestCase):
                 C.write_file(cam, name, b"x")
             self.assertEqual(cam.sent, [], name)
 
-    @pytest.mark.case("card over USB", "When my card is full, I am told so.")
+    @case("card over USB", "When my card is full, I am told so.")
     def test_a_full_card_is_an_error_named_for_the_user(self) -> None:
         cam = CardCamera(room=100)
         with self.assertRaisesRegex(C.CardWriteError, "missing, locked or full"):
             C.write_file(cam, "EPM2LOOK.BIN", b"y" * 300, piece=64)
 
-    @pytest.mark.case("card over USB", "With no card, or a locked one, I am told so.")
+    @case("card over USB", "With no card, or a locked one, I am told so.")
     def test_no_card_or_a_locked_one_is_an_error(self) -> None:
         """The camera cannot open the file (fileif_fopen answers 0): 0x2002 to the open."""
         cam = CardCamera()
@@ -117,7 +117,7 @@ class WriteFile(unittest.TestCase):
                 C.write_file(cam, "EPM2LOOK.BIN", b"y" * 300)
         self.assertEqual(request.call_count, 1)  # no data after a refused open
 
-    @pytest.mark.case("card over USB", "When I pull the cable in the middle of a file, the next write puts the whole file on the card.")
+    @case("card over USB", "When I pull the cable in the middle of a file, the next write puts the whole file on the card.")
     def test_the_cable_pulled_in_a_write_then_the_file_whole(self) -> None:
         cam, data = CardCamera(), bytes(range(256)) * 2
         real, parts = cam.request, 0

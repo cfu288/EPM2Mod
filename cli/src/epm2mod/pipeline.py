@@ -53,7 +53,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import cardio, catalogue, regression
+from . import cardio, catalogue, testcases
 from .builds import (
     NO_STABILIZER,
     BootDiffers,
@@ -1091,11 +1091,11 @@ def record_test(
             tested,
             no_stabilizer=dataclasses.replace(tested.no_stabilizer, sha256=variant),
         )
-    if not keep_pinned:  # a pin needs every regression case
-        missing = regression.problems(paths.root, tested.name)
+    if not keep_pinned:  # a pin needs every test case
+        missing = testcases.problems(paths.root, tested.name)
         if missing:
             raise BuildError(
-                f"{tested.name}: {len(missing)} regression cases or gaps do not let it be pinned (see "
+                f"{tested.name}: {len(missing)} test cases or gaps do not let it be pinned (see "
                 f"'epm2mod release status {tested.name}'): " + "; ".join(missing[:5])
             )
     if dry_run:

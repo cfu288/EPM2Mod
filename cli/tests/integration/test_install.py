@@ -42,7 +42,7 @@ from test_package import (  # noqa: E402
 
 from epm2mod import (  # noqa: E402
     builds,
-    regression,
+    testcases,
     camera_steps,
     cardio,
     cards,
@@ -779,8 +779,8 @@ class CommandTests(CardCase):
     def test_dry_run_on_every_writing_command(self) -> None:
         out = self.folder / "out"
         out.mkdir()
-        # the small checkout has no regression cases
-        patch = mock.patch.object(regression, "problems", return_value=[])
+        # the small checkout has no test cases
+        patch = mock.patch.object(testcases, "problems", return_value=[])
         self.addCleanup(patch.stop)
         patch.start()
         for argv in (
@@ -980,7 +980,7 @@ PROJECT_NAME = re.compile(
 #: pinned PyAV list, which ships beside the modules, and the webcam's restore file and its notes of empty movies, which the
 #: package writes in the user's folder.
 #: The modules that read the checkout's own test files, so they name them.
-OF_THE_CHECKOUT = {"regression.py", "codedeps.py"}
+OF_THE_CHECKOUT = {"testcases.py", "codedeps.py"}
 ALLOWED = {MANIFEST, "webcam-requirements.txt", "camera-restore.json", "empty-movies.json"}
 
 

@@ -1,4 +1,4 @@
-"""The seal of a saved camera record: a hash of its content, so an edited record shows (``camruns``, ``regression``). The
+"""The seal of a saved camera record: a hash of its content, so an edited record shows (``camruns``, ``testcases``). The
 module needs only the standard library."""
 
 from __future__ import annotations
