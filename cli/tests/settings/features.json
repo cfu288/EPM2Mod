@@ -23,6 +23,14 @@
     "menu language": {}, "menu help box": {}, "touch screen": {}, "Backlit LCD": {}, "clock": {}, "card": {}
    }
   },
+  "Mysets by Lens": {
+   "specs": ["myset-lens"],
+   "code": "gen/myset/lens.s, spec myset-lens",
+   "depends": {
+    "shooting mode": {"iAUTO": "waits for P, A, S or M", "ART": "waits", "SCN": "waits", "movie": "waits"},
+    "Mysets for iAUTO": {}, "menu language": {}, "Backlit LCD": {}, "clock": {}, "card": {}
+   }
+  },
   "snap focus": {
    "specs": ["snap-menu", "snap-focus"],
    "known": {
