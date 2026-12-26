@@ -24,7 +24,7 @@ from cameralab import CameraLab
 from fakecam import FakeCamera, FakeLink
 from featurecases import CameraCase, NotRun, case
 
-from epm2mod import camcard, camlink, cammovie, camprim, camrecipes, camrestore, testcases
+from epm2mod import camcard, camempty, camlink, cammovie, camprim, camrecipes, camrestore, macptp, testcases
 from epm2mod.errors import UnavailableError
 
 pytestmark = pytest.mark.filterwarnings("ignore")
@@ -172,7 +172,7 @@ class Session:
     def __init__(self, world: World, folder: Path, patch: pytest.MonkeyPatch) -> None:
         self.world, self.folder = world, folder
         add, hold = testcases.add, getattr(testcases, "hold", None)
-        patch.setattr(testcases, "add", lambda _, attempt: add(folder, attempt))
+        patch.setattr(testcases, "add", lambda _, *what: add(folder, *what))
         patch.setattr(testcases, "hold", lambda _, *what: hold and hold(folder, *what), raising=False)
         patch.setattr(featurecases, "CameraCase", lambda body, lab, n: CameraCase(body, fast(lab), n))
         patch.setattr(conftest, "CameraEnv", self.open)
@@ -558,7 +558,7 @@ def test_a_script_with_other_letters_is_mine(world: World) -> None:
     """The card's names have no upper and lower case: an open would replace it."""
     world.camera.card[card.FILE.lower()] = b"my script"
     with pytest.MonkeyPatch.context() as patch:  # the made-up card has names of capitals only
-        patch.setattr(envs, "root_files", lambda link: [card.FILE.lower()])
+        patch.setattr(envs, "whole_root", lambda link: [card.FILE.lower()], raising=False)
         outcome, why, _ = world.case(case_of(lambda c: c.env.write_card_file(card.FILE, card.DATA), 0))
     assert outcome == "failed" and "FileExistsError" in why
 
@@ -791,3 +791,106 @@ def test_a_pass_counts_after_a_good_end(session: Session, world: World, monkeypa
         monkeypatch.setattr(camrecipes, "to_menu_place", lambda *_: (_ for _ in ()).throw(RuntimeError("no menu")))
     assert bool(session.end()) == fails
     assert ("no menu" in session.held(BUTTON)) == fails and bool(session.held(BUTTON)) == fails
+
+
+def test_a_session_killed_at_the_record(session: Session, world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whenever the case's file changes and the session is killed there, the file has no pass that counts."""
+    held: list[str] = []
+    for name in ("write_text", "replace"):
+
+        def then_look(self: Path, *args: Any, real: Any = getattr(Path, name), **more: Any) -> Any:
+            done = real(self, *args, **more)
+            changed = args[0] if isinstance(args[0], Path) else self  # the target of a replace, or the file written
+            if changed.name == f"{BUTTON}.json":
+                held.append(session.held(BUTTON))
+            return done
+
+        monkeypatch.setattr(Path, name, then_look)
+    assert session.run(BUTTON, case_of(lambda c: c.measure("x", 1, 1), 0)) == "passed"
+    assert held and all("did not end" in x for x in held)
+
+
+def start_after_a_kill(session: Session) -> str:
+    """Kill the open session and start the next one through the fixtures; why it does not start, or ""."""
+    session.envs.clear()
+    try:
+        session.run(BUTTON, case_of(lambda c: c.measure("x", 1, 1), 0))
+    except pytest.exit.Exception as error:
+        return str(error)
+    return ""
+
+
+@case("camera restore", "After a killed test session, I am told when my menu opens at another place.", covers=["put_back/session-killed"])
+def test_a_killed_session_that_moved_the_menu(session: Session, world: World) -> None:
+    file, place = world.env.state_file, (world.camera.tab, world.camera.row)
+    text = file.read_text()
+    world.camera.tab, world.camera.row = 2, 4  # killed here
+    for _ in range(2):  # and the second start says it again
+        assert f"tab {place[0]}, row {place[1]}" in start_after_a_kill(session)
+        assert file.read_text() == text and [f.name for f in file.parent.glob("*camera-state-*")] == [file.name]
+        assert (world.camera.tab, world.camera.row) == (2, 4)
+    world.camera.tab, world.camera.row = place
+    assert start_after_a_kill(session) == "" and not file.exists()
+
+
+def test_a_killed_session_compared_from_storage(session: Session, world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """USB mode Storage gives no Mysets: they are compared once the session is in MTP."""
+    assert session.end() == []
+    world.camera.settings |= {n: [0, 0] for n in range(1001, 1008)} | {1000: [1, 1]}  # Myset 1 is saved
+    world.camera.flash |= {n: world.camera.settings[n][0] for n in range(1000, 1008)}
+    start = in_storage(world, monkeypatch)
+    file, at = start().state_file, 2 * (camrestore.LAST_STORED + 1) + 6  # the session that is killed
+    was = world.camera.mysets[at]
+
+    def next_one(_: str) -> envs.CameraEnv:
+        world.camera.settings[82], world.camera.flash[82], world.camera.usb = [0, 0], 0, "storage"
+        world.camera.connected = None
+        env = start()
+        env.words = world.env.words
+        return env
+
+    monkeypatch.setattr(conftest, "CameraEnv", next_one)
+    world.camera.mysets[at] = was + 1
+    assert "Myset" in start_after_a_kill(session) and file.exists()
+    world.camera.mysets[at] = was
+    assert start_after_a_kill(session) == "" and not file.exists()
+
+
+def test_a_start_that_was_killed(session: Session, world: World) -> None:
+    """The copy that the start keeps is the file again at the next one."""
+    file = world.env.state_file
+    file.rename(file.with_name(envs.EARLIER + file.name))
+    world.camera.tab += 1
+    assert "the menu opened" in start_after_a_kill(session) and file.exists()
+
+
+@case("camera restore", "After a webcam test, I am told which empty movies are still on my card.", covers=["put_back/webcam-movies"])
+def test_the_end_names_the_empty_movies_of_the_webcam(session: Session, world: World) -> None:
+    notes = macptp.JOURNAL.with_name(camempty.NOTES)
+    notes.parent.mkdir(parents=True, exist_ok=True)
+    notes.write_text(json.dumps({world.camera.serial: {"own": [["PC260001.MOV", 1, 1]]}, "ABC000002": {"own": [["OTHER.MOV", 1, 1]]}}))
+    assert session.end() == []
+    said = " ".join(session.config.stash[conftest.TOLD])
+    assert "PC260001.MOV" in said and "OTHER.MOV" not in said
+
+
+@case("card over USB", "A test never writes over a script on my card, also when the camera does not list it.", covers=["card_over_usb/write"])
+@pytest.mark.parametrize("answer", ["stopped early", "error", "once"])
+def test_a_list_of_the_root_that_is_not_whole(world: World, monkeypatch: pytest.MonkeyPatch, answer: str) -> None:
+    world.camera.card[card.FILE] = b"mine"
+    real, asked = FakeLink.shell, []
+
+    def shell(self: FakeLink, line: str) -> str:
+        text = real(self, line)
+        if line != "file ls -l":
+            return text
+        asked.append(line)
+        short = "".join(x for x in text.splitlines(True) if card.FILE not in x)
+        if answer == "once":
+            return short if len(asked) % 2 else text
+        return short.replace("status = 0x0000", "" if answer == "stopped early" else "status = 0x0005")
+
+    monkeypatch.setattr(FakeLink, "shell", shell)
+    outcome, why, _ = world.case(case_of(lambda c: c.env.write_card_file(card.FILE, card.DATA), 0))
+    assert outcome == "failed" and "not whole" in why, why
+    assert world.camera.card[card.FILE] == b"mine"

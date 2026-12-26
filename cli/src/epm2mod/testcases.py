@@ -271,21 +271,31 @@ def load(root: Path, case_id: str) -> Record:
     return doc
 
 
-def add(root: Path, attempt: Record) -> Path:
-    """Seal an attempt and add it to its case's file; return the file."""
+def _write(path: Path, doc: Record) -> None:
+    """Replace a case's file in one step: a session that is killed here leaves the old file or the new one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = path.with_suffix(".new")
+    new.write_text(json.dumps(doc, indent=1, default=str) + "\n", encoding="utf-8")
+    new.replace(path)
+
+
+def add(root: Path, attempt: Record, why: str = "") -> Path:
+    """Seal an attempt and add it to its case's file; return the file. ``why`` it does not count yet (``hold``) goes into the
+    file with it, so a killed session leaves no pass."""
     doc = load(root, attempt["case"])
     # as a file gives it back: a number that is a key becomes text there, and the seal must still match
     plain = json.loads(json.dumps({"schema": SCHEMA, **attempt}, default=str))
     doc["attempts"].append(seal(plain))
+    if why:
+        doc.setdefault("open", {})[doc["attempts"][-1]["sha256"]] = why
     path = record_path(root, attempt["case"])
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(doc, indent=1, default=str) + "\n", encoding="utf-8")
+    _write(path, doc)
     return path
 
 
 def hold(root: Path, case_id: str, why: str) -> None:
     """Say why the last attempt of a case does not count (``open`` in its file); with "" it counts again. The session that
-    ran it has to put the camera back first, so an attempt starts held."""
+    ran it has to put the camera back first, so an attempt starts held (``add``)."""
     doc = load(root, case_id)
     held, sha = doc.setdefault("open", {}), doc["attempts"][-1]["sha256"]
     if why:
@@ -294,9 +304,7 @@ def hold(root: Path, case_id: str, why: str) -> None:
         held.pop(sha, None)
     if not held:
         del doc["open"]
-    record_path(root, case_id).write_text(
-        json.dumps(doc, indent=1, default=str) + "\n", encoding="utf-8"
-    )
+    _write(record_path(root, case_id), doc)
 
 
 def passed(attempt: Record) -> bool:

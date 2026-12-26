@@ -35,7 +35,15 @@ import pytest
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from envs import ROOT, CameraEnv, EmulatorEnv, Env, pinned  # noqa: E402
+from envs import (  # noqa: E402
+    ROOT,
+    CameraEnv,
+    EmulatorEnv,
+    Env,
+    after_a_kill,
+    pinned,
+    webcam_movies,
+)
 
 from epm2mod import camshell, macptp, testcases  # noqa: E402
 from epm2mod.testcases import (  # noqa: E402
@@ -401,7 +409,7 @@ def _envs(pytestconfig: pytest.Config) -> Iterator[dict[str, Env]]:
         stash[LEFT] += left
         if name == CAMERA:
             stash.setdefault(TOOK, {})["end"] = time.monotonic() - started
-            stash[TOLD] += e.told  # type: ignore[attr-defined]
+            stash[TOLD] += e.told + webcam_movies(e.serial)  # type: ignore[attr-defined]
             why = f"its session's end failed: {'; '.join(left)}" if left else ""
             for case_id in stash[OPEN]:
                 testcases.hold(ROOT, case_id, why)
@@ -449,7 +457,9 @@ def camera_case(
             started = time.monotonic()
             # Ctrl-C waits until the fixture that ends the session knows it
             with camshell.deferred_signals():
-                env = _envs[CAMERA] = CameraEnv("" if installs else build)
+                env = _envs[CAMERA] = after_a_kill(
+                    lambda: CameraEnv("" if installs else build)
+                )
             pytestconfig.stash.setdefault(TOOK, {})["start"] = (
                 time.monotonic() - started
             )
@@ -494,8 +504,8 @@ def camera_case(
             "specs": testcases.specs(ROOT, ran),
             "code": testcases.depends(sources, found),
         }
-        file = testcases.add(ROOT, attempt(case_id, case, outcome, seconds, about))
-        testcases.hold(ROOT, case_id, "its session did not end")
+        done = attempt(case_id, case, outcome, seconds, about)
+        file = testcases.add(ROOT, done, "its session did not end")
         pytestconfig.stash.setdefault(OPEN, []).append(case_id)
         wrong = [m for m in case.measures if m["measured"] != m["expected"]]
         other = [f"{m['field']}: {m['measured']}" for m in wrong if m.get("other")]

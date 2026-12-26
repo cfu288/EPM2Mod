@@ -360,8 +360,7 @@ def test_the_run_writes_a_record_that_counts(world: World, tmp_path: Path, monke
 
     add, case = testcases.add, next(c for c in testcases.cases(envs.ROOT) if c.id == "webcam.full_hd")
     hold = testcases.hold
-    monkeypatch.setattr(testcases, "add", lambda _, attempt: add(tmp_path, attempt))
-    monkeypatch.setattr(testcases, "hold", lambda _, *what: None)  # the session's end: test_put_back_faults.py
+    monkeypatch.setattr(testcases, "add", lambda _, attempt, why: add(tmp_path, attempt))  # the session's end: test_put_back_faults.py
     monkeypatch.setattr(featurecases, "CameraCase", lambda body, lab, n: CameraCase(body, fast(lab), n))
     options = SimpleNamespace(getoption=lambda name: {"--sha256": "ab" * 32}.get(name, ""), stash={})
     run = conftest.camera_case._get_wrapped_function()(options, {"camera": world.env}, lambda *_: None)

@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -87,6 +88,8 @@ REPORTS = ROOT / "build" / "test-reports" / "camera"
 #: The settings that a session found, until they are back on the camera, and where a session before 2026-12-26 kept them.
 STATE_FILES = "camera-state-*.json"
 OLD_REPORTS = ROOT / "build" / "test-reports" / "e2e"
+#: Before the name of a state file: its copy while the next session starts (``after_a_kill``).
+EARLIER = "earlier-"
 #: The longest wait for a camera whose link was lost (s).
 RECONNECT = 60.0
 #: How long a camera that was stopped in a case must write nothing before its card is looked at (s).
@@ -691,9 +694,10 @@ class CameraEnv(Env):
 
         Raises:
             FileExistsError: the card has one of that name, which is the owner's.
+            RuntimeError: the camera's list of the root may not be whole, so nobody knows. Nothing was written.
         """
         assert self.made is not None, "no case runs"
-        if name.upper() in {n.upper() for n in root_files(self.link)}:
+        if name.upper() in {n.upper() for n in whole_root(self.link)}:
             raise FileExistsError(name)
         self.made["root"][name] = {"data": data.hex(), "whole": False}
         self.save()
@@ -1018,6 +1022,74 @@ def root_files(link: Any) -> list[str]:
     return re.findall(
         r"^0x[0-9A-Fa-f]{2}\s.*\s([^\s/]+)\s*$", camprim.file_ls_l(link), re.M
     )
+
+
+def whole_root(link: Any) -> list[str]:
+    """``root_files``, when the camera read all of the root: its list ends with status 0, and a second one is the same."""
+    camprim.shell(link, "file cd /")
+    lists = [camprim.file_ls_l(link).rstrip() for _ in range(2)]
+    if lists[0] != lists[1] or not lists[0].endswith("status = 0x0000"):
+        raise RuntimeError(
+            f"the camera's list of the card's root is not whole, so nothing was written: {lists[0][-60:]!r}"
+        )
+    # the rows as ``root_files`` reads them, from the list that was checked
+    return re.findall(r"^0x[0-9A-Fa-f]{2}\s.*\s([^\s/]+)\s*$", lists[0], re.M)
+
+
+def webcam_movies(serial: str) -> list[str]:
+    """What the session's report says of the empty movies that the webcam left on the card. The camera lists them only after
+    the next plug-in, and then the webcam's next start deletes them (``camempty``)."""
+    names = [m[0] for m in camempty.noted(macptp.JOURNAL, serial)]
+    if not names:
+        return []
+    return [
+        "empty movies of the webcam that stay on the card until it starts again after the next plug-in: "
+        + ", ".join(names)
+    ]
+
+
+def after_a_kill(start: Callable[[], CameraEnv]) -> CameraEnv:
+    """Start a session, and compare the camera with the file of a killed one once more. ``CameraEnv.unfinished`` looks before
+    the first change, when USB mode Storage does not give the Mysets, and it does not look at the menu's place. While a
+    difference is left, the file stays.
+    """
+    # shortcut: this belongs in ``unfinished``, which each camera case's hash holds; move it when all of them are due anyway
+    copies: dict[Path, Path] = {}
+    for folder in (OLD_REPORTS, REPORTS):
+        for copy in folder.glob(f"{EARLIER}{STATE_FILES}"):  # killed here
+            file = copy.with_name(copy.name.removeprefix(EARLIER))
+            copy.unlink() if file.exists() else copy.rename(file)
+        for file in folder.glob(STATE_FILES):
+            copies[file] = Path(shutil.copy(file, file.with_name(EARLIER + file.name)))
+    try:
+        env = start()
+        for file, copy in copies.items():
+            saved = json.loads(copy.read_text())
+            if saved.get("serial") != env.serial:
+                continue
+            row = {str(camrecipes.USB_MODE): env.usb_row}
+            now = {**env.start_state, "settings": env.start_state["settings"] | row}
+            left = differs(saved, now)
+            if "menu" in saved and saved["menu"] != list(env.menu_place):
+                tab, place = saved["menu"]
+                left.append(f"the menu opened at tab {tab}, row {place}")
+            if left:
+                for line in env.close():
+                    print(line, file=sys.__stderr__)
+                pytest.exit(
+                    f"camera: an earlier session did not put this camera back: {some(left)}. Put the settings back with: "
+                    f"epm2mod camera restore {file}. If all is as you want it, delete {file}",
+                    returncode=2,
+                )
+    except BaseException:
+        for file, copy in copies.items():
+            if not file.exists():
+                copy.rename(file)
+        raise
+    finally:
+        for copy in copies.values():
+            copy.unlink(missing_ok=True)
+    return env
 
 
 def card_file(link: Any, file: str) -> bytes:
