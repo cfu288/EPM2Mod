@@ -17,7 +17,15 @@ from envs import REPORTS, ROOT
 from fanout import Profile
 from featurecases import Bench, CameraCase, NotRun, boot_lab, case
 
-from epm2mod import cammovie, camprim, camrecipes, camrun, camtether, camwebcam
+from epm2mod import (
+    cammovie,
+    camprim,
+    camrecipes,
+    camrestore,
+    camrun,
+    camtether,
+    camwebcam,
+)
 from epm2mod.errors import UnavailableError
 from epm2mod.testcases import CAMERA, EMULATOR, RELEASE, SOAK
 
@@ -351,6 +359,8 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
         c.restarts(links[-1], restart)
         stop.wait(4)
 
+    # the restart has no power-off save, so it brings back what is in the flash: the case's start state, saved here
+    camrestore.save(c.env.link)
     with c.released():
         report = web.webcam(c.env.env, lines, steps)
     c.notes["the last lines"] = lines[-4:]

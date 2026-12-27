@@ -185,10 +185,17 @@ def test_the_button_after_the_webcam(world: World, monkeypatch: pytest.MonkeyPat
 
 @pytest.mark.parametrize("shot", ["none", "before the restart", "after it"])
 def test_a_restart_in_the_stream(world: World, monkeypatch: pytest.MonkeyPatch, shot: str) -> None:
-    """The restart loses 11 shots of the count that no power-off saved; a shot that the case did not ask for still fails it."""
+    """The restart loses 11 shots of the count that no power-off saved; a shot that the case did not ask for still fails it.
+    It also brings the settings back from the flash, where the end of a session or a full reset left the owner's (camera,
+    2026-12-27)."""
     rebooted: list[Any] = []
     camera = world.camera
     camera.count, camera.unsaved = 100, 11
+    camera.settings |= {10: [5, 5], 22: [1, 1], 291: [0, 0], 672: [1, 1]}
+    camera.flash = {info: values[0] for info, values in camera.settings.items()}
+    # the first case of a session writes the start state itself, so a setting of it that changes shows only in a later one
+    before: Any = SimpleNamespace(check=lambda c: c.measure("it ran", True, True), shutter=0, shares="")
+    assert world.case(before)[0] == "passed"
 
     def session(open_recorder: Any, *_: Any, session: Any, **__: Any) -> None:
         """A session that connects again after the restart."""
@@ -207,6 +214,7 @@ def test_a_restart_in_the_stream(world: World, monkeypatch: pytest.MonkeyPatch, 
         """The camera restarts in place of an answer (camera, 2026-12-26)."""
         rebooted.append(link)
         camera.count, camera.unsaved = camera.count - camera.unsaved, 0
+        camera.settings |= {info: [value, value] for info, value in camera.flash.items()}
         raise UnavailableError("the camera's shell got no answer")
 
     monkeypatch.setattr(camprim, "file_reboot", reboot)
