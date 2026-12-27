@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from epm2mod import macptp, testcases
-from epm2mod.testcases import CAMERA, COMPUTER, EMULATOR, PERSON, RELEASE, SOAK
+from epm2mod.testcases import CAMERA, CARD, COMPUTER, EMULATOR, PERSON, RELEASE, SOAK
 
 from envs import pinned
 from support import ROOT
@@ -64,6 +64,14 @@ def test_a_camera_run_leaves_out_the_soak_and_what_needs_a_person() -> None:
         assert functions(taken("--on", CAMERA, "--when", kind)) == nodes(CAMERA, (kind,)) != set()
     every = functions(taken("--on", f"{COMPUTER},{EMULATOR},{CAMERA}"))
     assert not every & nodes(CAMERA, (SOAK, PERSON))
+
+
+def test_no_run_takes_a_case_of_a_card_script() -> None:
+    """The cable changes what it looks at, also when its file is named."""
+    script = nodes(CAMERA, (CARD,))
+    assert script
+    for more in ((), ("--when", RELEASE), sorted(script)):
+        assert not functions(taken("--on", CAMERA, *more)) & script
 
 
 def test_a_camera_run_is_one_test_at_a_time() -> None:

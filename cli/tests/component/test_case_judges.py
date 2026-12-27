@@ -11,6 +11,7 @@ import pytest
 from cameralab import CameraLab
 from fakecam import FakeCamera
 from featurelab import LabStopped
+from features import test_light_box as light_box
 from features import test_spot_metering as spot
 from PIL import Image
 
@@ -125,22 +126,27 @@ def test_an_even_scene_has_no_contrast(tmp_path: Path) -> None:
     assert abs(at[spot.second_target(at, spot.MIDDLE)] - at[spot.MIDDLE]) < spot.CONTRAST
 
 
-@pytest.mark.parametrize("page", [0xBD73E000, 0xA2753200])
-def test_the_picture_that_the_display_names(monkeypatch: pytest.MonkeyPatch, page: int) -> None:
-    """A picture on the left and a flat right half, in the buffer of the display's address and in no other."""
-    row, width = featurecases.ROWS.get(page, featurecases.OTHER_ROW)
+def display(page: int, *pictures: tuple[int, int, int]) -> tuple[bytes, bytes]:
+    """The resizer's job and both video pages: made-up pictures (first column, width, values) on this page, and one photo on
+    the whole display on the other page."""
+    pages = bytearray(b"\x10\x80" * light_box.PAGE_BYTES)
+    for at, parts in ((page, pictures), (1 - page, [(90, 540, 160)])):
+        for left, width, values in parts:
+            for y in range(480):
+                start = at * light_box.PAGE_BYTES + y * light_box.ROW + 2 * left
+                pages[start : start + 2 * width] = bytes((k * 7 + y) % values for k in range(2 * width))
+    job = bytearray(512)
+    job[light_box.PAGE_WORD : light_box.PAGE_WORD + 4] = (light_box.PAGES + page * light_box.PAGE_BYTES).to_bytes(4, "little")
+    return bytes(job), bytes(pages)
 
-    def read(_: Any, at: int, n: int) -> bytes:
-        if at == featurecases.SHOWN:
-            return page.to_bytes(4, "little")
-        y, x = divmod(at - page, row)
-        assert 0 <= y < 480
-        return bytes((k * 7 + y) % 251 if k < width // 2 else 16 for k in range(x, x + n))
 
-    monkeypatch.setattr(featurecases.camrun, "read_ram", read)
-    body = object.__new__(featurecases.Body)
-    body.link = None
-    assert body.halves() == [True, False]
+@pytest.mark.parametrize("page", [0, 1])
+def test_the_two_pictures_of_the_light_box(page: int) -> None:
+    """The layout of the camera run of 2026-12-11: 360 pixels each, and the right picture is a dark one."""
+    assert light_box.halves(*display(page, (0, 360, 160), (360, 360, 20))) == [True, True]
+    assert light_box.halves(*display(page, (0, 360, 160))) == [True, False]
+    assert light_box.halves(*display(page, (90, 540, 160))) == [False, False]  # one photo on the whole display
+    assert light_box.halves(b"", b"") == [False, False]  # the script wrote no files
 
 
 @pytest.mark.parametrize(

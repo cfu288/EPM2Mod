@@ -50,6 +50,7 @@ from epm2mod import camshell, macptp, testcases  # noqa: E402
 from epm2mod.testcases import (  # noqa: E402
     ASKED,
     CAMERA,
+    CARD,
     COMPUTER,
     EMULATOR,
     ENVIRONMENTS,
@@ -264,6 +265,8 @@ def selected(
 ) -> bool:
     """Whether the options ``--on``, ``--when`` and ``--feature`` take a test."""
     kind, feature = mark(item, "when"), mark(item, "case")
+    if kind == CARD:  # a card script runs it, and cardcase.py judges it
+        return False
     if not set(where(item)) & set(on) or (features and feature not in features):
         return False
     if when == RELEASE:  # below the camera every case, which costs no wear

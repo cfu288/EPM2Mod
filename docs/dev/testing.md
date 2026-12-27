@@ -95,6 +95,7 @@ def test_soak(c: CameraCase) -> None:
 |---|---|
 | (without `when`) | It runs whenever you choose its place |
 | `RELEASE` | It must also pass on the camera before a release |
+| `CARD` | It must pass before a release too, but the cable changes what it looks at. [A card script](#a-case-that-a-card-script-runs) runs it |
 | `SOAK` | It takes hours on the camera. Run it after a change of the streaming code |
 | `SLOW` | It takes long in the emulator |
 | `PERSON` | It needs a person at the camera |
@@ -109,7 +110,7 @@ To choose tests, use these options from `cli/`. They work together, and with a f
 |---|---|
 | `uv run pytest` | Everything that needs only this computer |
 | `uv run pytest --on emulator -n auto` | Every emulator test, except those with `SLOW` |
-| `uv run pytest --on camera` | Every camera test, except those with `SOAK` or `PERSON` |
+| `uv run pytest --on camera` | Every camera test, except those with `CARD`, `SOAK` or `PERSON` |
 | `uv run pytest --on camera --when release` | The camera tests that a release needs |
 | `uv run pytest --on camera --when soak` | Only the tests with `SOAK`. The same works for `slow` and `person` |
 | `uv run pytest --on emulator --feature mysets` | One feature |
@@ -139,7 +140,7 @@ Each case has one of these states:
 | in CI | It runs on a computer, and this command did not look at its result. CI runs it on every change |
 
 `build pin` and `release check` refuse a build until every case counts, and until every feature has a case with `RELEASE`
-and a case below the camera. When a feature goes without one, `cli/tests/settings/features.json` gives the reason in `accepted`.
+or `CARD` and a case below the camera. When a feature goes without one, `cli/tests/settings/features.json` gives the reason in `accepted`.
 
 A case has two results. The first is its behavior. The second is whether something else changed, such as a setting that
 the case did not touch. When the set-up of a case breaks, the case reports `not run`, because it then says nothing about
@@ -229,6 +230,29 @@ failed attempt:
 
 When the camera or the room was wrong and not the code, give `"precondition"` in place of `"commit"`, with the name of the
 precondition that the case checks now.
+
+### A case that a card script runs
+
+A few cases need the cable out, such as the Light Box: with the cable in, the camera's print screen covers playback. The
+source of the [card script](camera-scripts.md) is beside the test, as `cli/tests/features/FEATURE_CASE.src`. It names one
+build, so it needs a new `build` line before it can run on another one. `release status` names the cases that are due.
+
+1. Save the camera's settings with `uv run epm2mod camera snapshot BEFORE.json`.
+2. Run the script from the card, with the cable out.
+3. Copy the card's `EPM2LOG.BIN` and `EPM2S*.BIN` files to a folder. To judge them, run this command from `cli/`. It adds a
+   sealed attempt to the case's file, which says that a card script ran it. When the files are of another build, image or
+   script, it adds nothing.
+
+   ```sh
+   uv run python tests/cardcase.py judge "Light Box.two_photos" FOLDER BEFORE.json --build NAME --sha256 HEX
+   ```
+
+4. Put the settings back with `uv run epm2mod camera restore BEFORE.json`, and save them again as `AFTER.json`. The attempt
+   counts only after this command finds no difference:
+
+   ```sh
+   uv run python tests/cardcase.py confirm "Light Box.two_photos" BEFORE.json AFTER.json
+   ```
 
 ### Before a case runs on a camera
 
@@ -369,7 +393,7 @@ The suite has these limits:
 The cable runner (`camrun`) runs a [camera script](camera-scripts.md) over USB and keeps the card runner's conditions. It
 starts and ends in still live view and presses MENU from any other screen. The playback key opens playback over the cable.
 There, the camera's print screen covers playback, and INFO does nothing, so a cable test can't reach the Light Box or another
-playback display. When the script presses the playback key in playback, the cable runner sends `live 1` instead, which leaves
+playback display. [A card script](#a-case-that-a-card-script-runs) can. When the script presses the playback key in playback, the cable runner sends `live 1` instead, which leaves
 playback. When the session drops to the USB screen (0x6005), it sends `live 1` too. After each shutter release, it waits
 until the shot is recorded, for at most 150 s, enough for a 60" exposure and its noise reduction.
 

@@ -5,7 +5,7 @@ A case is one behavior of one feature: a test function of ``cli/tests`` with the
 
 - computer: no result is kept. CI runs all of them on each commit, and the release workflow on the commit it releases.
 - emulator: a release needs each of them on its build (``record_emulator``).
-- camera: a release needs those with ``when=RELEASE``. Each run adds a sealed attempt to the case's own file in
+- camera: a release needs those with ``when=RELEASE`` or ``when=CARD``. Each run adds a sealed attempt to the case's own file in
   ``docs/camera-runs/cases/``. A failed attempt stays there.
 
 ``state`` decides whether a camera case counts for a build:
@@ -52,6 +52,9 @@ ENVIRONMENTS = COMPUTER, EMULATOR, CAMERA = "computer", "emulator", "camera"
 #: by name: hours on the camera, hours in the emulator, and a test that needs a person.
 RELEASE, SOAK, SLOW, PERSON = "release", "soak", "slow", "person"
 ASKED = (SOAK, SLOW, PERSON)
+#: A release needs it too, but the cable changes what it looks at. A card script runs it with the cable out, and
+#: ``cli/tests/cardcase.py`` judges the files on the card. No run of pytest takes it.
+CARD = "card"
 #: How long the camera cases of a release may take together, with the start and the end of their session (s), and the
 #: emulator cases on the desktop (min).
 CAMERA_LIMIT, EMULATOR_LIMIT = 20 * 60, 10
@@ -76,7 +79,7 @@ class Case:
         name: the test function without ``test_``.
         sentence: what the photographer does and gets, in one sentence.
         on: where it can run (``ENVIRONMENTS``).
-        when: ``RELEASE``, one of ``ASKED``, or "".
+        when: ``RELEASE``, ``CARD``, one of ``ASKED``, or "".
         seconds: what a camera case may take; 0 when it shares the work of another one (``shares``).
         shares: the name of what it shares with other camera cases, or "".
         uses: the other features it needs.
@@ -121,7 +124,7 @@ def _functions(tree: ast.Module) -> list[ast.FunctionDef]:
 
 def cases(root: Path) -> list[Case]:
     """The cases of the checkout, read from the decorators ``@case`` of its tests."""
-    words = {w.upper(): w for w in (*ENVIRONMENTS, RELEASE, *ASKED)}
+    words = {w.upper(): w for w in (*ENVIRONMENTS, RELEASE, CARD, *ASKED)}
     found = []
     for file in sorted((root / TESTS).glob("*/test_*.py")):
         text = file.read_text(encoding="utf-8")
@@ -170,6 +173,12 @@ def cases(root: Path) -> list[Case]:
     return found
 
 
+def card_script(case: Case) -> Path:
+    """The source of the card script that runs a case with ``CARD``, beside its test."""
+    feature = case.file.stem.removeprefix("test_")
+    return case.file.with_name(f"{feature}_{case.name}.src")
+
+
 #: The end of a session. No case's verdict comes from it: a case puts the camera back itself (``CameraCase.finish``), and that
 #: code counts for each case. The cases of ``PUT_BACK`` depend on the session's end too, and a release needs them.
 AFTER = frozenset({"CameraEnv.close", "CameraEnv.back"})
@@ -184,6 +193,11 @@ def reached(code: codedeps.Code, case: Case) -> dict[str, str]:
     if case.when == SOAK:
         own = codedeps.near(code, (case.file, f"test_{case.name}"))
         return codedeps.reach(code, own, outside=tests)
+    if case.when == CARD:
+        source = card_script(case)
+        judge = [(case.file, f"test_{case.name}"), (tests / "cardrun.py", "measured")]
+        name = source.relative_to(code.root).as_posix()
+        return {**codedeps.reach(code, judge), name: code.hashed(source)}
     return codedeps.reach(
         code,
         [
@@ -562,7 +576,7 @@ def rows(root: Path, build: str) -> list[Row]:
             if COMPUTER in c.on
         ),
         *emulator_rows(root, build, [c for c in every if EMULATOR in c.on]),
-        *camera_rows(root, build, [c for c in every if c.when == RELEASE]),
+        *camera_rows(root, build, [c for c in every if c.when in (RELEASE, CARD)]),
     ]
 
 
@@ -698,13 +712,16 @@ def table(root: Path, build: str) -> list[str]:
             for place, why in feature.get("accepted", {}).items()
         ]
     out += [f"NOT COVERED  {x}" for x in uncovered(root, build, found)]
-    left = [r.case for r in found if r.missing and r.on == CAMERA]
+    missing = [r.case for r in found if r.missing and r.on == CAMERA]
+    left = [c for c in missing if c.when != CARD]
     good = sum(r.state == GOOD for r in found)
     ci = sum(r.state == IN_CI for r in found)
     out.append(
         f"{good} of {len(found) - ci} cases count for {build}, and CI runs {ci} more on the computer. The camera needs {camera_seconds(root, left) / 60:.1f} min for "
         f"{len(left)} cases, and nobody beside it."
     )
+    if by_hand := [c.id for c in missing if c.when == CARD]:
+        out.append(f"A card script runs, with the cable out: {', '.join(by_hand)}.")
     return out
 
 

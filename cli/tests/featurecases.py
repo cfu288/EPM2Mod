@@ -310,7 +310,8 @@ def case(
             an ordinary test. One that can run in the emulator takes (lab, profile), and on the camera it gets the camera's
             ``lab``: its set-up must then work there without writing memory. One for the camera alone takes the ``CameraCase``.
         when: ``RELEASE``: it must pass on the camera for a release. ``SOAK``, ``SLOW`` or ``PERSON`` (it needs one):
-            it runs only when ``--when`` names that.
+            it runs only when ``--when`` names that. ``CARD``: it must pass for a release too, a card script runs it with
+            the cable out, and it takes the ``CardRun`` (cardrun.py).
         given: the set-up; when it breaks, the case did not run.
         starts: which start settings it takes (fanout.py).
         card: the kind of card (``Bench.card``).
@@ -1100,22 +1101,6 @@ class Body:
             for n in one_a_shot(moved)
         ]
 
-    def halves(self) -> list[bool]:
-        """For the left and the right half of the picture that the display shows: whether it is a picture and no flat color."""
-        page = int.from_bytes(camrun.read_ram(self.link, SHOWN, 4), "little")
-        row, width = ROWS.get(page, OTHER_ROW)
-        if not camlink.peek_allowed(page, 2):
-            return [False, False]
-        lines = [
-            camrun.read_ram(self.link, page + y * row, width)
-            for y in range(120, 360, 8)
-        ]
-        out = []
-        for at in (0, width // 2):
-            rows = [line[at : at + width // 2] for line in lines]
-            out.append(len(set(b"".join(rows))) > 16)
-        return out
-
 
 #: Olympus's live view task writes these when a stop (0x7E599C38) or a start (0x7E5998AC) comes in the wrong state, and
 #: does nothing else; both functions are stock 1.6's.
@@ -1156,14 +1141,6 @@ def one_a_shot(names: Iterable[str]) -> list[str]:
     return list(
         {n.rpartition(".")[0]: n for n in sorted(names, reverse=True)}.values()
     )[::-1]
-
-
-#: The word that holds the address of the picture that the display shows (the display's registers as the firmware keeps
-#: them; screen copies of webcam-17, 081 and 083, 2026-12-26).
-SHOWN = 0x60505F40
-#: The bytes from a row to the next one, and those that show, of the video page that playback draws (1024 pixels of 2 bytes,
-#: 720 of them on the screen), and of any other picture (640 pixels, as 0xA2753200, which 083 found on the display).
-ROWS, OTHER_ROW = {0xBD73E000: (2048, 1440)}, (1280, 1280)
 
 
 def taken(head: bytes) -> str:

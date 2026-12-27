@@ -216,10 +216,13 @@ def test_what_reads_the_pin() -> None:
     assert labels <= READ_THE_LABEL, labels - READ_THE_LABEL
 
 
+NEEDED = (testcases.RELEASE, testcases.CARD)
+
+
 def every_hash(root: Path) -> dict[str, object]:
     """The code of each case that a release needs, on the camera and in the emulator."""
     code, found = codedeps.Code(root), testcases.cases(root)
-    out: dict[str, object] = {f"camera {c.id}": testcases.depends(code, c) for c in found if c.when == testcases.RELEASE}
+    out: dict[str, object] = {f"camera {c.id}": testcases.depends(code, c) for c in found if c.when in NEEDED}
     return out | {f"emulator {c.id}": testcases.emulator_code(code, c) for c in found if "emulator" in c.on}
 
 
@@ -235,7 +238,7 @@ def test_a_pin_makes_no_result_due_and_any_other_change_does(tmp_path: Path) -> 
         (tmp_path / file).write_text(text)
 
     before, build = every_hash(tmp_path), "data/builds/webcam-17.json"
-    assert len([k for k in before if k.startswith("camera ")]) == len(CAMERA)
+    assert len([k for k in before if k.startswith("camera ")]) == len([c for c in testcases.cases(ROOT) if c.when in NEEDED])
     pinned = Path(json.loads((ROOT / codedeps.PINNED_FILE).read_text())["build"]).stem
     change(codedeps.PINNED_FILE, pinned, "webcam-17-pinned")
     change("cli/src/epm2mod/cammovie.py", r'^WEBCAM_LABEL = .*', 'WEBCAM_LABEL = "2099.01.01"')
@@ -415,6 +418,25 @@ def test_covers_is_read_and_changes_no_run() -> None:
     plain = case("mysets")(test_x).pytestmark
     test_x.__dict__.clear()
     assert case("mysets", covers=["mysets/fn-on"])(test_x).pytestmark == plain
+
+
+def test_a_release_needs_the_case_of_a_card_script(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without a record it is due, and the table says that no session runs it."""
+    case = next(c for c in testcases.cases(ROOT) if c.when == testcases.CARD)
+    monkeypatch.setattr(testcases, "cases", lambda root: [case])
+    monkeypatch.setattr(testcases, "load", lambda root, name: {"case": name, "attempts": [], "fixes": {}})
+    (row,) = testcases.rows(ROOT, "webcam-17")
+    assert (row.on, row.state, row.missing) == (testcases.CAMERA, "due", True)
+    assert [x for x in testcases.problems(ROOT, "webcam-17") if x.startswith(f"{case.id} (camera): due")]
+    assert testcases.table(ROOT, "webcam-17")[-1].endswith(f"cable out: {case.id}.")
+
+
+def test_the_script_of_a_case_is_part_of_its_code() -> None:
+    """A changed script makes the result due; a change of what drives the camera over the cable does not."""
+    case = next(c for c in testcases.cases(ROOT) if c.when == testcases.CARD)
+    found = testcases.reached(codedeps.Code(ROOT), case)
+    assert testcases.card_script(case).relative_to(ROOT).as_posix() in found and "cli/tests/cardrun.py:measured" in found
+    assert not [k for k in found if "CameraEnv" in k or "run_camera" in k]
 
 
 def test_a_pass_in_the_emulator_is_none_on_the_camera(monkeypatch: pytest.MonkeyPatch) -> None:

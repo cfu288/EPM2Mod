@@ -26,6 +26,7 @@ from featurecases import MF, Bench, Body, CameraCase, run_camera
 from featurelab import Lab, LabLink, event_words
 
 from epm2mod import camprim, camrecipes, camrestore, camrun
+from epm2mod.testcases import CARD
 
 pytestmark = pytest.mark.on("emulator")
 FOLDER = ROOT / "cli" / "tests" / "features"
@@ -33,12 +34,13 @@ sys.path.insert(0, str(FOLDER))
 from test_raw_art_bkt import ART_ENTRIES, CURSOR, CUSTOM1, CUSTOM1_MODE  # noqa: E402
 from test_spot_metering import METERING, MIDDLE  # noqa: E402
 
-#: The cases that can run on a camera, by id, without those that need a Mac or a movie.
+#: The cases that can run over the cable, by id, without those that need a Mac or a movie.
 CASES: dict[str, Any] = {
     f.id: f
     for file in sorted(FOLDER.glob("test_*.py"))
     for f in vars(importlib.import_module(file.stem)).values()
     if getattr(f, "emulated", False)
+    and CARD not in [m.args[0] for m in f.pytestmark if m.name == "when"]
 }
 #: name -> (the longest a cable call takes, the longest the camera waits with a key), in seconds of the camera's time.
 TIMING = {"quick": (0.0, 0.0), "slow answers": (0.6, 0.0), "late keys": (0.05, 0.8)}
@@ -227,9 +229,6 @@ class Rehearsal(Body):
             }
             for n in range(count)
         ]
-
-    def halves(self) -> list[bool]:
-        return [True, True]
 
 
 def run(

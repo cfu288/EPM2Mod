@@ -1,0 +1,53 @@
+# Both pictures of the Light Box on webcam-17, with the cable out. It takes no photo and needs three photos on the card.
+# Part E holds the whole split screen: page 0xBD8BE000 or 0xBD73E000 (part F, word 0x59), 2,048 bytes a row, 720 x 480,
+# the left picture at x 0 to 359 and the right one at 360 to 719.
+# LEFT goes one picture back first: a movie has no Light Box, and the newest file can be PC230273.MOV.
+test     lightbox-17-v2
+build    webcam-17
+criteria PRE GRB
+changes  settings
+pace     0.6
+
+step "The start: Light Box On, playback display 0"
+  key MENU OK
+  wait 1.5
+  get 43 as START
+  expect state == 0x5100 [PRE]
+  set 257 1
+  set 27 0
+  expect get 257 == 1 [PRE]
+  expect get 27 == 0 [PRE]
+
+step "Playback, one picture back, INFO five times: display 11"
+  camera-only "playback: the playback key faults the emulator"
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 4
+  key LEFT
+  wait 6
+  key INFO
+  wait 6
+  key INFO
+  wait 6
+  key INFO
+  wait 6
+  key INFO
+  wait 6
+  key INFO
+  wait 6
+  expect get 27 == 11 [PRE]
+  shell file cd /
+  shell file memdump EPM2S1A.BIN be1f4200 2150400
+  shell file memdump EPM2S1B.BIN 605afaf4 1184
+  shell file memdump EPM2S1F.BIN 60505f40 512
+  shell file memdump EPM2S1E.BIN bd73e000 3145728
+  expect ret == 0 [GRB]
+
+step "The end: live view; the mode unchanged"
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 3
+  expect get 43 == START [PRE]
+  expect state == 0x5100 [PRE]

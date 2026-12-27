@@ -5,12 +5,13 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
+from cardrun import CardRun
 from fanout import Profile
 from feature_checks import INFO_SETTINGS, show_custom_menu, with_card
-from featurecases import CameraCase, case
+from featurecases import case
 from featurelab import Lab
 
-from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
+from epm2mod.testcases import CAMERA, CARD, EMULATOR
 
 #: The value of setting 27 on the Light Box display, and the INFO presses that pass every display of playback.
 LIGHT_BOX, DISPLAYS = 11, 6
@@ -61,41 +62,34 @@ def test_info_skips_the_light_box_when_off(lab: Lab, p: Profile) -> None:
     assert LIGHT_BOX not in displays(lab), "INFO shows the Light Box"
 
 
-PLAYBACK = 0x3000
+#: The two video pages that playback draws in turn, as the script copies them (part E): 1,024 pixels of 2 bytes a row, of
+#: which the display shows 720 x 480. The word of the picture resizer that holds the page it drew last (0x605060A4), in the
+#: copy of its job (part F). Camera runs of 2026-12-11 and 2026-12-27.
+PAGES, PAGE_BYTES, ROW = 0xBD73E000, 0x180000, 2048
+PAGE_WORD = 0x605060A4 - 0x60505F40
+#: The outer pixels on each side that a 4:3 photo on the whole display leaves black, and that the Light Box fills.
+OUTER = 88
 
 
-@case(
-    "Light Box",
-    on=CAMERA,
-    when=RELEASE,
-    seconds=52,
-    card="raws and a movie",
-    covers=["light_box/two-photos"],
-)
-def test_two_photos(c: CameraCase) -> None:
+def halves(job: bytes, pages: bytes) -> list[bool]:
+    """Whether the left and the right half of the display hold a picture up to the edge.
+
+    shortcut: one 3:2 or 16:9 photo on the whole display also reaches both edges, so setting 27 has to be ``LIGHT_BOX`` too.
+    """
+    page = int.from_bytes(job[PAGE_WORD : PAGE_WORD + 4], "little") - PAGES
+    if page not in (0, PAGE_BYTES):
+        return [False, False]
+    out = []
+    for x in (0, 720 - OUTER):
+        starts = [page + y * ROW + 2 * x for y in range(120, 360, 8)]
+        seen = {byte for at in starts for byte in pages[at : at + 2 * OUTER]}
+        out.append(len(seen) > 16)
+    return out
+
+
+@case("Light Box", on=CAMERA, when=CARD, covers=["light_box/two-photos"])
+def test_two_photos(c: CardRun) -> None:
     """The Light Box shows two of my photos side by side."""
-    names = [name.upper() for name in c.env.names()]
-    photos = {n[:-4] for n in names if n.endswith((".JPG", ".ORF"))}
-    c.require("two photos on the card", len(photos) >= 2, len(photos))
-    movies = sum(n.endswith(".MOV") for n in names)
-    c.start({257: 1})
-    c.wrote |= {27}
-    c.lab.key("PLAY", 1500)
-    c.lab.until(lambda: bool(c.lab.ask("gui") == PLAYBACK))
-    c.require("playback", c.lab.ask("gui") == PLAYBACK, hex(c.lab.ask("gui")))
-    c.lab.until(lambda: any(c.env.halves()))  # a picture of 15 MB takes its time
-    # a movie has no Light Box, only two displays that take turns: go back to the newest photo
-    c.notes["displays"] = files = []
-    for _ in range(movies + 1):
-        seen = [c.lab.ask("get", id=27)]
-        files.append(seen)
-        while seen[-1] != LIGHT_BOX and seen[-1] not in seen[:-1]:
-            c.lab.key("INFO", 900)
-            c.lab.until(lambda: bool(c.lab.ask("get", id=27) != seen[-1]), 4)
-            seen.append(c.lab.ask("get", id=27))
-        if seen[-1] == LIGHT_BOX:
-            break
-        c.lab.key("LEFT", 1500)
-    c.measure("INFO shows the Light Box", files[-1][-1] == LIGHT_BOX, True)
-    c.lab.until(lambda: all(c.env.halves()))
-    c.measure("a picture on the left and on the right", c.env.halves(), [True, True])
+    c.measure("INFO shows the Light Box", c.value(27) == LIGHT_BOX, True)
+    shown = halves(c.file("EPM2S1F.BIN"), c.file("EPM2S1E.BIN"))
+    c.measure("a picture on the left and on the right", shown, [True, True])
