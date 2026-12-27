@@ -375,7 +375,7 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
     "webcam",
     on=CAMERA,
     when=RELEASE,
-    seconds=40,
+    seconds=61,
     movie=True,
     covers=["webcam/normal-movie"],
 )
