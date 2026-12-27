@@ -21,15 +21,15 @@ You only need to set up the webcam once. It requires macOS 13 or later and EPM2M
 
 1. Turn the camera off, connect its USB cable to your Mac, and turn the camera back on.
 2. On the camera's USB screen, press up or down on the arrow pad to select **MTP**, then press **OK**.
-3. In your video app, select **EPM2Mod E-PM2** as the camera. The webcam starts automatically.
+3. In your video app, select **EPM2Mod E-PM2** as the camera. The webcam starts automatically, and the picture takes about 10 seconds to appear.
    - Zoom: select the arrow next to **Start Video**, then select **EPM2Mod E-PM2**.
    - Meet: choose it from Meet's camera list.
    - FaceTime: choose it from the **Video** menu at the top of the screen.
 
-   If EPM2Mod E-PM2 does not appear in the list, quit and reopen the video app (for Meet, reload the tab). If it is in the list but the app shows no picture after about 10 seconds, restart the Mac. An update of EPM2Mod can cause this.
+   If EPM2Mod E-PM2 does not appear in the list, quit and reopen the video app (for Meet, reload the tab). If it is in the list but the app shows no picture after 30 seconds, restart the Mac. An update of EPM2Mod can cause this.
 4. When you close the video app, the webcam stops automatically after 10 seconds. The camera's screen and settings return, and you can unplug the cable.
 
-While the camera is connected in MTP mode, its screen goes dark after your Backlit LCD time. To light it again, press the shutter button halfway. During a webcam session the screen stays dark, and a button press lights it for that time. You can set the time in **MENU → SETUP → gears tab → D → Backlit LCD**.
+If the camera's screen is dark, press the shutter button halfway to light it.
 
 ## The menu
 
