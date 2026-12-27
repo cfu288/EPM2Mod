@@ -6,6 +6,7 @@ import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 
+from cameralab import card_flags
 from fanout import Profile
 from feature_checks import (
     FN,
@@ -404,6 +405,20 @@ def menu_open(lab: Lab, p: Profile) -> None:
 def test_fn_does_nothing_in_the_menu(lab: Lab, p: Profile) -> None:
     """Fn on a Myset does nothing while the menu is open."""
     nothing_happens(lab, FN)
+
+
+@case("mysets", on=EMULATOR, given=fn_pressed)
+def test_fn_does_nothing_while_the_card_is_in_use(lab: Lab, p: Profile) -> None:
+    """Fn does nothing while the camera writes a photo or a computer copies a file, and works after that."""
+    flags = card_flags(lab)
+    assert len(flags) == 2, flags
+    for at in flags.values():
+        lab.ask("poke", at=at, bytes=[1, 0, 0, 0])
+        nothing_happens(lab, FN)
+        lab.ask("poke", at=at, bytes=[0, 0, 0, 0])
+        leaves(lab, FN)
+        lab.key(FN, 1500)
+        is_on(lab, 1)
 
 
 # ---- on the camera

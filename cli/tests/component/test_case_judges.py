@@ -10,6 +10,7 @@ from unittest import mock
 import pytest
 from cameralab import CameraLab
 from fakecam import FakeCamera
+from featurelab import LabStopped
 from features import test_spot_metering as spot
 from PIL import Image
 
@@ -80,6 +81,43 @@ def test_the_allow_list_has_each_target_that_the_case_can_pick(tmp_path: Path) -
     assert len(can_pick) == spot.TARGETS
     for target in can_pick:
         lab.ask("put", values={85: target})  # raises when the allow-list refuses it
+
+
+@pytest.mark.parametrize(
+    "flag",
+    [0xA02B1FA8, 0xA0269CEC],
+    ids=["a file command over USB", "a photo"],
+)
+@pytest.mark.parametrize("busy", [(0, 0), (0, 5), (0.5, 5), (0, 1000)])
+def test_fn_waits_for_the_card(flag: int, busy: tuple[float, float]) -> None:
+    """Stock loses the press of a Myset button while the card is in use (camera, probe 087). ``busy``: when the flag is 1.
+    It rises only after the shutter: until then the GUI alone shows the shot."""
+    camera, now = FakeCamera(), [0.0]
+    link = camera.link()
+    camera.memory |= {
+        at: value.to_bytes(4, "little")
+        for at, value in ((0xA02B1FF0, 0x60260000), (0xA0260078, 0x60269CCC))
+    }
+
+    def wait(seconds: float) -> None:
+        now[0] += seconds
+        camera.memory[flag] = int(busy[0] <= now[0] < busy[1]).to_bytes(4, "little")
+        camera.gui = 0x5101 if now[0] < busy[0] else 0x5100
+
+    wait(0)
+    lab = CameraLab(link, wait, lambda: now[0])
+    if busy[1] > 30:
+        with pytest.raises(
+            LabStopped, match="Fn not pressed: a .* used the card for 30 s"
+        ):
+            lab.key("CUSTOM2")
+        assert ("shell", "ui key skey 11 0") not in link.log
+    else:
+        lab.card_free()
+        # 1 s from the last read that saw the card in use, which is up to 0.3 s old when the use ends
+        assert busy[1] + 0.7 <= now[0] <= busy[1] + 1.5
+        lab.key("CUSTOM2")
+        assert ("shell", "ui key skey 11 0") in link.log
 
 
 def test_an_even_scene_has_no_contrast(tmp_path: Path) -> None:

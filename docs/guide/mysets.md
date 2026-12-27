@@ -86,6 +86,7 @@ With EPM2Mod, a Myset also stores these custom rows:
 - Recalling a Myset from **Reset/Myset** does not change your current shooting mode.
 - **Fn** does nothing if the assigned Myset has not been saved.
 - **Fn** does nothing in movie mode.
+- **Fn** does nothing while the camera saves a photo. Wait until the card write indicator in the top left of the screen goes off, then press **Fn**.
 - A button assigned to a different Myset does nothing while another Myset is active. Press the active Myset button first to exit.
 
 For implementation details, see the notes on [the Myset button](../../experiments/2026-12-06-myset-button-4/NOTES.md) and [Myset settings coverage](../../experiments/2026-12-06-myset-coverage/NOTES.md) and [Mysets on the top menu](../../experiments/2026-12-07-myset-issue40/NOTES.md).

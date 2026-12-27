@@ -16,7 +16,7 @@ from typing import Any
 
 from featurelab import PICKER, ROWS, Lab, LabStopped, NoRow
 
-from epm2mod import camprim, camrecipes
+from epm2mod import camprim, camrecipes, camrun
 from epm2mod.camlink import Transport
 
 #: The menu's data model (lab-serve.mjs MODEL) and the uncached view that peek reads.
@@ -36,6 +36,14 @@ KEYS = {
 PAGES = (PICKER, 57, 36, 15)
 #: How long a key is held; the least time after it, two reads apart, and the most until the camera is still (s).
 HOLD, QUICK, STILL = 0.12, 0.3, 10.0
+#: Before a press of Fn, the card is free for this long; the longest wait for that (s). The flags of ``card_flags`` rise only
+#: after the shutter: camera, probe 087, both were 0 with the GUI at 0x5101 when Fn went down, and Fn was refused.
+FREE_FOR, CARD_FREE = 1.0, 30.0
+#: 1 while a computer copies or deletes a file, and a short time after (stock 1.6, 0x7E974A85).
+USB_FILE = 0x602B1FA8
+#: The firmware's media object: word 0x78 of it leads to its state, whose word 0x20 is 1 while a photo is written
+#: (stock 1.6, 0x7E97A35E).
+MEDIA = 0x602B1FF0
 #: The ids of the English menu texts that the camera cases name (tests/integration/test_camera_cases.py compares them
 #: with the firmware's).
 TEXT_IDS: dict[str, list[int]] = json.loads(
@@ -50,6 +58,20 @@ def _english() -> list[str]:
         for i in ids:
             texts[i] = text
     return texts
+
+
+def card_flags(lab: Lab) -> dict[str, int]:
+    """What uses the card -> the address of the flag that is 1 meanwhile. With one of them 1, stock starts none of the button
+    functions Myset1 to Myset4, one-touch WB, flash/drive and Live Guide, and the press is lost (its check 0x7ECD1D04;
+    emulator; Myset1 on the camera, probe 087)."""
+
+    def word(at: int) -> int:
+        return int.from_bytes(bytes(lab.ask("peek", at=at, n=4)), "little")
+
+    flags = {"a file command over USB": USB_FILE}
+    if (media := word(MEDIA)) and (state := word(media + 0x78)):
+        flags["a photo"] = state + 0x20
+    return flags
 
 
 class CameraLab(Lab):
@@ -127,9 +149,33 @@ class CameraLab(Lab):
         blocks = (*PAGES, 99) if gui == camrecipes.MENU_STATE else ()
         return (gui, *(tuple(self.block(n)) for n in blocks))
 
+    def card_free(self) -> None:
+        """Wait until the last photo is saved and no computer uses the card: for ``FREE_FOR`` s the GUI shows no shot under
+        way (``camrun.recording``) and each of ``card_flags`` is 0.
+
+        Raises:
+            LabStopped: it is still in use after ``CARD_FREE`` s.
+        """
+        start = since = self.clock()
+        while self.clock() - since < FREE_FOR:
+            self.wait(QUICK)
+            using = [why for why, at in card_flags(self).items() if self.word(at)]
+            if not using and camrun.recording(self.link):
+                using = ["a shot"]
+            if using:
+                since = self.clock()
+                if since - start >= CARD_FREE:
+                    raise LabStopped(
+                        f"Fn not pressed: {' and '.join(using)} used the card for {CARD_FREE:.0f} s"
+                    )
+
     def key(self, names: str, after: int = 400) -> None:
-        """Press and release each key, then wait until the camera shows the same screen twice (``STILL`` s at most)."""
+        """Press and release each key, then wait until the camera shows the same screen twice (``STILL`` s at most). Fn waits
+        for the card first (``card_free``). No camera case gives the movie button a function that needs it.
+        """
         for name in names.split():
+            if name == "CUSTOM2":
+                self.card_free()
             before = self.screen()
             for level in (0, 1):
                 if name == "PLAY":  # its own entry of the allow-list
@@ -187,4 +233,4 @@ class CameraLab(Lab):
         return True
 
 
-__all__ = ["CameraLab", "NoRow", "TEXT_IDS"]
+__all__ = ["CameraLab", "NoRow", "TEXT_IDS", "card_flags"]
