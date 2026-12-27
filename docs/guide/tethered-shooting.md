@@ -1,6 +1,6 @@
 # Tethered shooting
 
-Tethered shooting works on a Mac. Each photo transfers over the USB cable straight into a folder on your Mac. You can review it on a large screen while you shoot. To view each photo as it arrives, point your editor at that folder.
+Tethered shooting works on a Mac. Each photo transfers over the USB cable straight into a folder on your Mac. To view each photo as it arrives, point your editor at that folder.
 
 <img src="../images/ui/tethered-shooting.png" width="320" alt="The Tethered shooting screen: Shooting, Connected to the camera, the folder, Copying: RAW only, 2 photos received, Take a photo, Stop tethering">
 

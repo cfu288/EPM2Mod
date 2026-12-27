@@ -200,8 +200,7 @@ export const features: Feature[] = [
     id: 'webcam',
     guide: 'guide/webcam',
     name: 'Webcam',
-    summary:
-      'Use your camera as a Mac webcam over USB so your video calls and recordings use your own lenses. Requires EPM2Mod firmware.',
+    summary: 'Use your camera with your own lenses as a webcam on your Mac over USB.',
     steps: [
       'Drag EPM2Mod to Applications, open it, and select Set up the webcam. Follow its three steps once.',
       'Switch the camera off, plug its USB cable into the Mac, and switch it on. On the USB screen, choose MTP and press OK.',
@@ -213,7 +212,7 @@ export const features: Feature[] = [
     id: 'tethered-shooting',
     guide: 'guide/tethered-shooting',
     name: 'Tethered shooting',
-    summary: 'Send photos over USB to a folder on your Mac so you can review them on a large screen as you shoot.',
+    summary: 'Send each photo over USB to a folder on your Mac as you shoot, ready for your editor.',
     steps: [
       'With the webcam firmware installed, connect the camera to your Mac and select MTP on the USB screen.',
       'Open EPM2Mod, select Tethered shooting and choose a folder.',
