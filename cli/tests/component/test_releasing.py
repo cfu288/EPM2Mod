@@ -101,7 +101,7 @@ class PlanTests(FakedRepository):
         self.assertEqual((release.tag, release.commit), ("v2026.11.25-probe.2", "c0ffee"))
         # the release holds the build with the day of the release as its label, checked as a candidate is
         self.assertIn("Firmware: EPM2Mod 2026.11.25, sha256 `" + "cd" * 32 + "`.", release.notes)
-        self.assertIn("camera-tested build (sha256 `" + "ab" * 32 + "`)", release.notes)
+        self.assertIn("It is the tested build (sha256 `" + "ab" * 32 + "`)", release.notes)
         self.assertEqual(self.checked, ["2026.11.25", "probe.BIN"])
         self.assertNotIn("The probe build.", release.notes)  # the build description is not in the notes
         self.assertIn("- a probe\n", release.notes)
@@ -145,7 +145,7 @@ class PlanTests(FakedRepository):
         self.assertEqual(problems, [])
         assert release is not None
         self.assertEqual(release.sha256, "ab" * 32)
-        self.assertNotIn("camera-tested build", release.notes)
+        self.assertNotIn("It is the tested build", release.notes)
         self.assertEqual(self.checked, ["2026.11.20", "probe.BIN"])  # the start-up and load-order checks ran
 
     def test_a_failed_start_up_check_stops_the_release(self) -> None:
@@ -359,7 +359,7 @@ class ReleaseNotesTests(unittest.TestCase):
     def test_the_notes_of_a_stamped_build_give_both_sha256(self) -> None:
         notes = release_notes("2026.11.26", "cd" * 32, None, [], tested=("ab" * 32, "2026.11.20"))
         self.assertIn(
-            "Firmware: EPM2Mod 2026.11.26, sha256 `" + "cd" * 32 + "`. It is the camera-tested build (sha256 `"
+            "Firmware: EPM2Mod 2026.11.26, sha256 `" + "cd" * 32 + "`. It is the tested build (sha256 `"
             + "ab" * 32 + "`) with the release's date on the Firmware screen.\n",
             notes,
         )

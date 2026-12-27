@@ -114,7 +114,7 @@ def release_notes(
     firmware = f"Firmware: EPM2Mod {label}, sha256 `{sha256}`."
     if tested is not None:
         firmware += (
-            f" It is the camera-tested build (sha256 `{tested[0]}`) with the release's date on the"
+            f" It is the tested build (sha256 `{tested[0]}`) with the release's date on the"
             " Firmware screen."
         )
     lines += [firmware, ""]
