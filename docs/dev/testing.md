@@ -413,8 +413,8 @@ steps ensure that what ships to users matches what was tested.
    pinned build, a clean `origin/main`, up-to-date generated documents, the menu comparison and every case. A
    release of a named build (`--build`) does not check the cases. See
    [release check](commands-release.md#release-check).
-4. **Release candidate,** or rc (all three). Running the release workflow with `kind=rc` executes `tools/ci.sh`,
-   `release check`, and the installer builds. It also runs `boot-test`, `update-path-test`, and a check that only the
+4. **Release candidate,** or rc (all three). Running the release workflow with `kind=rc` requires that the firmware
+   checks passed on the push to `main`. It executes `release check`, the website's checks and the installer builds. It also runs `boot-test`, `update-path-test`, and a check that only the
    date label differs from the tested firmware. See [Releases](conventions.md#releases).
 5. **Final release** (all three). `epm2mod release check --final --from TAG` checks the cases again.
    Running the workflow with `kind=final` confirms the firmware is byte-identical to the release candidate, ensuring

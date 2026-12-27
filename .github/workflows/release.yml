@@ -43,6 +43,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # The first check reads the results of the firmware checks.
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
       release_version: ${{ steps.plan.outputs.release_version }}
@@ -59,15 +62,16 @@ jobs:
           ref: ${{ inputs.kind == 'final' && inputs.from || '' }}
           persist-credentials: false
           fetch-depth: 0 # The plan needs the tags and the commits since the last release.
+      - name: Check that the firmware checks passed on this commit
+        # They ran on the push to main, so the release does not run them again.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: release/checked.sh "$(git rev-parse HEAD)"
       - name: Set up the tools
         uses: ./.github/actions/setup
       - name: Build the objdump and get the emulator and Olympus's firmware
         run: uv run epm2mod repo init
-      - name: Run the checks
-        env:
-          CI_BASE: HEAD # Nothing has changed since the base, so the checks make the pinned build only.
-        # The web checks and the release test's emulator checks run in the job below, beside this one.
-        run: tools/ci.sh firmware
       - name: Plan the release
         id: plan
         env:
@@ -86,16 +90,12 @@ jobs:
           path: notes.md
           if-no-files-found: error
 
-  checks:
-    # The rest of tools/ci.sh, split as the firmware checks split it, so the plan job stays inside its time limit.
-    name: Check ${{ matrix.part }}
+  website:
+    # The website's own checks run only when a push changes it.
+    name: Check the website
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false # A part that fails does not stop the others, so one run shows every failure.
-      matrix:
-        part: [web, features, camera-cases, others]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -104,26 +104,14 @@ jobs:
           persist-credentials: false
       - name: Set up the tools
         uses: ./.github/actions/setup
-      - name: Build the objdump and get the emulator and Olympus's firmware
-        if: matrix.part != 'web'
-        run: uv run epm2mod repo init
-      - name: Run this part of the checks
+      - name: Check the website
         env:
-          PART: ${{ matrix.part }}
           PLAYWRIGHT_INSTALL: --with-deps
-          CI: 1
-        run: |
-          emulator() { uv run --locked --directory cli pytest -q -p no:cacheprovider -n auto --on emulator --starts one "$@"; }
-          case "$PART" in
-            web) tools/ci.sh web ;;
-            features) emulator tests/features ;;
-            camera-cases) emulator tests/integration/test_camera_cases.py ;;
-            others) emulator --ignore=tests/features --ignore=tests/integration/test_camera_cases.py ;;
-          esac
+        run: tools/ci.sh web
 
   package:
     name: Installer
-    needs: [plan, checks]
+    needs: [plan, website]
     uses: ./.github/workflows/installer.yml
     with:
       release_version: ${{ needs.plan.outputs.release_version }}

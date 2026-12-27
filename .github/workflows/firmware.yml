@@ -112,8 +112,8 @@ jobs:
         # The emulator tests run in the job below, beside this one.
         run: tools/ci.sh ${{ needs.scope.outputs.part }}
   emulator:
-    # The emulator tests of the pinned build, which took about half of the firmware check's time when they ran in it. One
-    # job runs the cases of each feature, one the camera cases' rehearsal, and one all others.
+    # The emulator tests of the pinned build: the cases of each feature, the camera cases' rehearsal, and all others. The
+    # last two take too long for one job, so several jobs share them.
     name: Run the emulator tests
     needs: scope
     if: needs.scope.outputs.part == 'firmware'
@@ -123,9 +123,13 @@ jobs:
       fail-fast: false # A part that fails does not stop the others, so one run shows every failure.
       matrix:
         part:
-          - tests/features
-          - tests/integration/test_camera_cases.py
-          - --ignore=tests/features --ignore=tests/integration/test_camera_cases.py
+          - features 1/1
+          - camera-cases 1/4
+          - camera-cases 2/4
+          - camera-cases 3/4
+          - camera-cases 4/4
+          - others 1/2
+          - others 2/2
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -149,7 +153,18 @@ jobs:
           PART: ${{ matrix.part }}
           CI: 1
         run: |
-          # shellcheck disable=SC2086 # PART is a list of test files and options
+          set -o pipefail
+          read -r part share <<< "$PART"
+          case "$part" in
+            features) what=(tests/features) ;;
+            camera-cases) what=(tests/integration/test_camera_cases.py) ;;
+            # --ignore with the relative path of one file leaves its tests in
+            others) what=(--ignore=tests/features --deselect=tests/integration/test_camera_cases.py) ;;
+          esac
+          emulator() { uv run --locked --directory cli pytest -q -p no:cacheprovider --on emulator --starts one "$@"; }
+          # Share K/N is every Nth test of the list, from the Kth on.
+          emulator --collect-only "${what[@]}" | grep '::' \
+            | awk -v k="${share%/*}" -v n="${share#*/}" 'NR % n == k % n' > "$RUNNER_TEMP/share.txt"
+          echo "$PART: $(wc -l < "$RUNNER_TEMP/share.txt") tests"
           mkdir -p build/test-reports
-          uv run --locked --directory cli pytest -q -p no:cacheprovider -n auto --on emulator --starts one \
-            --junitxml=../build/test-reports/emulator.xml $PART
+          emulator -n auto --junitxml=../build/test-reports/emulator.xml "@$RUNNER_TEMP/share.txt"

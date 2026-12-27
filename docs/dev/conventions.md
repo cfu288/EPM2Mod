@@ -176,7 +176,7 @@ The release process ensures that the firmware image users download is byte-for-b
 ```sh
 # Local preview: readiness check, version and notes.
 uv run epm2mod release check --summary "TEXT"
-# Dry run: runs all checks and builds artifacts without tagging or publishing.
+# Dry run: runs the workflow and builds artifacts without tagging or publishing.
 gh workflow run release.yml -f kind=rc -f summary="TEXT"
 # Publish a release candidate.
 gh workflow run release.yml -f kind=rc -f summary="TEXT" -f dry_run=false
@@ -187,9 +187,9 @@ gh workflow run release.yml -f kind=final -f from=v2026.11.29-rc.1 -f summary="T
 
 1. **Versioning.** Release candidates use UTC date tags `vYYYY.MM.DD-rc.N`. Named test releases (`-f build=NAME`) use `vYYYY.MM.DD-NAME.N` (record their camera test first with `uv run epm2mod build pin NAME --no-pin --date YYYY-MM-DD --sha256 HEX`). Final releases (`-f kind=final -f from=TAG`) promote a published rc commit to `vYYYY.MM.DD`, keeping the rc's date on whatever day it is published, with byte-identical firmware verified against the rc's sha256.
 2. **Firmware label.** Each release stamps its UTC date onto the Firmware screen (`Body : 1.6  EPM2Mod YYYY.MM.DD`) via `release.stamp`.
-3. **Label-only verification.** Before publishing a stamped image, `release.check_only_the_label_differs` verifies that only the 20 date bytes and block-0 checksum differ from the camera-tested sha256. The workflow also runs free-space and load-order checks plus `boot-test` and `update-path-test`. Release notes report both the released and camera-tested sha256 values.
+3. **Label-only verification.** Before publishing a stamped image, `release.check_only_the_label_differs` verifies that only the 20 date bytes and block-0 checksum differ from the camera-tested sha256. The workflow also runs free-space and load-order checks plus `boot-test` and `update-path-test`. Release notes report both the released and tested sha256 values.
 4. **Release notes.** `epm2mod release check` verifies the camera test, a clean `origin/main` checkout, and current generated docs and test plan. It builds the release notes from `--summary`, feat/fix commits since the last release, the firmware sha256 line, and `release/NOTES.md`.
-5. **Workflow execution.** The workflow runs `tools/ci.sh` and plans the release (`release/plan.sh`). It builds and tests the zip and macOS `.dmg` across Linux, macOS, and Windows (`installer.yml`). When `dry_run` is false, it publishes from a draft release (`release/publish.sh`) in the `release` GitHub environment.
+5. **Workflow execution.** Before you start the workflow, wait until the firmware checks pass on the push to `main`. The workflow stops if they did not pass on the release's commit (`release/checked.sh`), and does not run them again. It checks the website and plans the release (`release/plan.sh`). It builds and tests the zip and macOS `.dmg` across Linux, macOS, and Windows (`installer.yml`). When `dry_run` is false, it publishes from a draft release (`release/publish.sh`) in the `release` GitHub environment.
 
 To build a release zip locally without publishing, run `uv run epm2mod release package --release-version V`. Pull requests also run `installer.yml` with version `DATE-dev` using the unstamped tested image.
 
@@ -222,7 +222,7 @@ GitHub Actions workflows in `.github/workflows/`:
 | Installer | `installer.yml` | Builds and smoke-tests the release zip and macOS `.dmg` on Linux, macOS, and Windows, and checks the camera extension in the `.dmg` with `release/mac/check-dmg.py` |
 | Camera extension | `camera-extension.yml` | Compiles EPM2Mod.app's program and its camera extension, and checks the extension's stream reader with no camera |
 | PR title | `pr-title.yml` | Runs `tools/check_pr_text.py` on pull request titles and bodies |
-| Release | `release.yml` | Runs checks, packages artifacts, and publishes a GitHub release manually from `main` |
+| Release | `release.yml` | Requires passed firmware checks on the commit, packages artifacts, and publishes a GitHub release manually from `main` |
 
 Tool versions are pinned in `.nvmrc`, `.python-version`, `uv.lock`, and `web/package-lock.json`, plus git submodules and GitHub Actions versions (updated weekly by `.github/dependabot.yml`). `tools/ci.sh` also requires `jq`.
 
