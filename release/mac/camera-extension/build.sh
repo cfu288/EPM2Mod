@@ -5,9 +5,9 @@
 # menubar-check and helper-check (CI, no camera) and capture-check (a Mac with the camera extension on).
 #   build.sh OUT_DIR [VERSION [BUILD]]
 # OUT_DIR gets: EPM2Mod (the app's program, macOS 11+), io.github.cfu288.epm2mod.camera.extension.systemextension
-# (macOS 13+; its Info.plist has the short version VERSION and the bundle version BUILD, which make-dmg.sh sets, by
-# default the UTC date and the time in seconds, and the team prefix @TEAM@ for make-dmg.sh to
-# fill), EPM2Mod Webcam.app (macOS 13+), reader-check, menubar-check, helper-check and capture-check.
+# (macOS 13+; its Info.plist has its own bundle version, the short version VERSION and the team prefix @TEAM@ for
+# make-dmg.sh to fill), EPM2Mod Webcam.app (macOS 13+; VERSION and the bundle version BUILD, which make-dmg.sh sets,
+# by default the UTC date and the time in seconds), reader-check, menubar-check, helper-check and capture-check.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${1:?usage: build.sh OUT_DIR [VERSION [BUILD]]}
@@ -55,6 +55,6 @@ if [ -f "$HELPER_SOURCE" ]; then
   sed '/^let args = CommandLine.arguments$/,$d' "$HELPER_SOURCE" > "$WORK/Helper.swift"
   compile "$OUT/helper-check" 11 "$WORK/Helper.swift" "$HERE/checks/helper/main.swift"
 fi
-sed "s/@VERSION@/$VERSION/g; s/@BUILD@/$BUILD/g" "$HERE/extension/Info.plist" > "$EXT/Contents/Info.plist"
+sed "s/@VERSION@/$VERSION/g" "$HERE/extension/Info.plist" > "$EXT/Contents/Info.plist"
 plutil -lint -s "$EXT/Contents/Info.plist"
 echo "$OUT (version $VERSION, build $BUILD)"

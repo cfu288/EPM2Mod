@@ -174,7 +174,8 @@ export function WebcamSetup({
           </ol>
           <p className="text-ink-soft text-sm">
             The webcam&apos;s status appears under the video camera icon in the menu bar. If a video app is already
-            open, quit and reopen it so EPM2Mod E-PM2 appears in its camera list.
+            open, quit and reopen it so EPM2Mod E-PM2 appears in its camera list. If an app lists EPM2Mod E-PM2 but
+            shows no picture, restart the Mac.
           </p>
         </>
       )}

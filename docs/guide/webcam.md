@@ -26,7 +26,7 @@ You only need to set up the webcam once. It requires macOS 13 or later and EPM2M
    - Meet: choose it from Meet's camera list.
    - FaceTime: choose it from the **Video** menu at the top of the screen.
 
-   If EPM2Mod E-PM2 does not appear in the list, quit and reopen the video app (for Meet, reload the tab).
+   If EPM2Mod E-PM2 does not appear in the list, quit and reopen the video app (for Meet, reload the tab). If it is in the list but the app shows no picture after about 10 seconds, restart the Mac. An update of EPM2Mod can cause this.
 4. When you close the video app, the webcam stops automatically after 10 seconds. The camera's screen and settings return, and you can unplug the cable.
 
 While the camera is connected in MTP mode, its screen goes dark after your Backlit LCD time. To light it again, press the shutter button halfway. During a webcam session the screen stays dark, and a button press lights it for that time. You can set the time in **MENU → SETUP → gears tab → D → Backlit LCD**.

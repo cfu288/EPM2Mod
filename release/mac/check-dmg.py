@@ -5,9 +5,9 @@
 Checks: the app's program is the Swift program (no AppleScript applet); the menu bar app is in
 Contents/Library/LoginItems with LSUIElement; the camera extension is in
 Contents/Library/SystemExtensions with the extension's Info.plist (SYSX, CMIOExtension) and a Mach service under its
-app group; the extension's entitlements (sandbox, network client, the app group); the app, extension and menu bar app share one
-bundle version (a whole number) and one short version (the date); with --after, the bundle version is greater than
-the earlier image's (macOS replaces an active extension only with another version); the signature verifies. With
+app group; the extension's entitlements (sandbox, network client, the app group); the app and menu bar app share one
+bundle version (a whole number), and with the extension one short version (the date); with --after, the app's bundle
+version is greater than the earlier image's and the extension's is not lower; the signature verifies. With
 --signed (a release), also: a Developer ID signature with the hardened runtime on both, both provisioning profiles
 embedded, the app's install entitlement, and each entitlement of a restricted kind allowed by its profile.
 Exit 0: every check passed; 1: one failed (each failure is printed). Runs on Apple's Python 3.9, standard library only.
@@ -21,7 +21,7 @@ import tempfile
 from pathlib import Path
 
 EXT_ID = "io.github.cfu288.epm2mod.camera.extension"
-#: --after DMG: an earlier disk image (the newest release's) whose bundle version this one must exceed.
+#: --after DMG: an earlier disk image (the newest release's) to compare the bundle versions with.
 AFTER = sys.argv[sys.argv.index("--after") + 1] if "--after" in sys.argv[:-1] else ""
 failures = []
 
@@ -88,12 +88,17 @@ def numbers(version):
     return tuple(int(p) if p.isdigit() else 0 for p in version.split("."))
 
 
-def app_version(dmg):
-    """The CFBundleVersion of EPM2Mod.app in another disk image."""
+def dmg_versions(dmg):
+    """The CFBundleVersion of EPM2Mod.app and of its camera extension in another disk image."""
     with tempfile.TemporaryDirectory() as mount:
         subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", mount, dmg], check=True)
         try:
-            return plistlib.loads((Path(mount) / "EPM2Mod.app/Contents/Info.plist").read_bytes()).get("CFBundleVersion", "")
+            app = Path(mount) / "EPM2Mod.app/Contents"
+            plists = [app, app / f"Library/SystemExtensions/{EXT_ID}.systemextension/Contents"]
+            return [
+                plistlib.loads((p / "Info.plist").read_bytes()).get("CFBundleVersion", "") if p.is_dir() else ""
+                for p in plists
+            ]
         finally:
             subprocess.run(["hdiutil", "detach", "-quiet", mount], check=False)
 
@@ -125,21 +130,27 @@ def check_app(app, signed):
     bar_info = plistlib.loads((menubar / "Contents/Info.plist").read_bytes()) if menubar.is_dir() else {}
     check(bar_info.get("CFBundleIdentifier") == "io.github.cfu288.epm2mod.menubar", f"the menu bar app is at {menubar.relative_to(app)}")
     check(bar_info.get("LSUIElement") is True, "the menu bar app has no Dock icon (LSUIElement)")
-    versions = [i.get("CFBundleVersion", "") for i in (info, ext_info, bar_info)]
+    versions = [i.get("CFBundleVersion", "") for i in (info, bar_info)]
+    camera = ext_info.get("CFBundleVersion", "")
     shorts = [i.get("CFBundleShortVersionString", "") for i in (info, ext_info, bar_info)]
     check(
         len(set(versions)) == 1 and versions[0].isdigit(),
-        f"one bundle version, a whole number, for the app, extension and menu bar app {versions}",
+        f"one bundle version, a whole number, for the app and menu bar app {versions}",
     )
+    check(camera.isdigit(), f"the camera extension's own bundle version is a whole number ({camera})")
     check(
         len(set(shorts)) == 1 and re.fullmatch(r"\d{4}\.\d{2}\.\d{2}", shorts[0]) is not None,
         f"one short version, the build's date YYYY.MM.DD, for the three {shorts}",
     )
     if AFTER:
-        last = app_version(AFTER)
+        last, last_camera = dmg_versions(AFTER)
         check(
             numbers(versions[0]) > numbers(last),
-            f"the bundle version {versions[0]} is greater than {last} of {Path(AFTER).name}, so macOS replaces its extension",
+            f"the bundle version {versions[0]} is greater than {last} of {Path(AFTER).name}",
+        )
+        check(
+            numbers(camera) >= numbers(last_camera),
+            f"the camera extension's bundle version {camera} is not lower than {last_camera} of {Path(AFTER).name}",
         )
     bar_program = menubar / "Contents/MacOS" / bar_info.get("CFBundleExecutable", "-")
     check(bar_program.is_file(), "the menu bar app's program is there")
