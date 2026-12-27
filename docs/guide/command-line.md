@@ -4,7 +4,7 @@ These commands write EPM2Mod and film simulations to an SD card. Use them instea
 
 First complete the clone step in [Using the command line](../../README.md#using-the-command-line). Run each command from that folder. For every command and option, see the [command-line reference](../reference/cli.md).
 
-Format your SD card in the camera before you start.
+Use an SD card that was already used in the camera.
 
 ## cards
 

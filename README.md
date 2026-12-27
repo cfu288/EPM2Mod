@@ -47,7 +47,7 @@ This firmware is only for the Olympus PEN E-PM2. It is unofficial software that 
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and [git](https://git-scm.com/downloads).
 
-1. Format your SD card in the camera and insert it into your computer.
+1. Put an SD card that was already used in the camera into your computer.
 2. Clone the repository and list your SD cards:
 
 ```sh

@@ -98,8 +98,8 @@ function InstallerSteps() {
       </Step>
       <Step n={3} title="Write the SD card">
         <p>
-          Format the SD card in the camera first. Follow the page that opens in your browser to write the firmware to
-          the card.
+          Use an SD card you have already used in this camera so it has the folder the installer needs. Follow the page
+          that opened in your browser to write the firmware to the card.
         </p>
       </Step>
       <Flash n={4} date="the release date" />
@@ -127,7 +127,7 @@ function CliSteps() {
         <Code>{`git clone ${REPO}.git\ncd EPM2Mod`}</Code>
       </Step>
       <Step n={2} title="Write the card">
-        <p>Format the SD card in the camera first. Then, with the card in the computer:</p>
+        <p>Put an SD card you have already used in this camera into your computer, then run this command:</p>
         <Code>{INSTALL_CMD}</Code>
         <p>
           <code>/path/to/card</code> is the card&apos;s folder: <code>uv run epm2mod cards</code> lists it. To use other

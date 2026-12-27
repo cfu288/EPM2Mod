@@ -6,7 +6,7 @@ This guide has been tested on an E-PM2 running both stock and modified firmware 
 
 ## Prepare the SD card
 
-1. Fully charge your battery. Format an SD card in the camera (this erases the card).
+1. Fully charge the camera's battery. Use an SD card that was already used in the camera.
 2. Copy the firmware file onto the SD card using one of these two methods:
    - **With the command-line tool:** Run `uv run epm2mod install --card DIR --build NAME`, replacing `DIR` with the SD card's top-level folder. This copies the file and verifies the copy.
    - **By hand:** Create a folder named `DCOLYMP` at the top level of the SD card, copy the BIN file into it, and rename the file to `E1019999.BIN`. Make sure it is the only file in `DCOLYMP`.
