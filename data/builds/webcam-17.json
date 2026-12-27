@@ -57,6 +57,8 @@
   "data/specs/usb-flash-screen.json",
   "data/specs/usb-screen-7.json"
  ],
+ "sha256": "0b94ae3d4a1d28549ce06e70e1e9cb4abbd97e6c28884914c5e069da06d98db3",
+ "camera_tested": "2026-12-27",
  "first_code": true,
  "developer_tool": true,
  "label": "2027.03.06",
@@ -86,7 +88,8 @@
     "image": "I2C transfers 81 | SIO client transfers 70 | BC transactions 0 | SD commands 0 | DMA 246 | S-DIV0 1 | refused MMIO 0",
     "why": "No transaction is sent to the stabilizer"
    }
-  ]
+  ],
+  "sha256": "8ab373f2a4319645ae99f8477bdfcc64440d8e2574e808f4753fa18a161076b8"
  },
  "menu_differs": {
   "base": "myset-panel-6",

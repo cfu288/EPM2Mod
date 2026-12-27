@@ -975,7 +975,7 @@ LABEL, LABEL_BYTES = 0xBEBB300A, 20
 #: The firmware a camera needs for the webcam when the installer's own build has none: the pinned webcam build, so the
 #: page never names a candidate that is not camera-tested. It is only named: ``check_firmware`` asks the camera, because a
 #: release carries its own date.
-WEBCAM_LABEL = "2027.02.15"
+WEBCAM_LABEL = "2027.03.06"
 
 
 def webcam_build(specs: Sequence[str]) -> bool:

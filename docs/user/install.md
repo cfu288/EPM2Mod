@@ -1,12 +1,12 @@
 # Install
 
 <!-- BEGIN GENERATED: pinned-build -->
-`install` on the command line writes the firmware **`webcam-7-pin-hole-wb`**, with every feature in the [feature list](../../README.md#added-features). It passed its camera test on 2026-12-15 ([camera log](../camera-log/)). The installer writes the firmware of its release.
+`install` on the command line writes the firmware **`webcam-17`**, with every feature in the [feature list](../../README.md#added-features). It passed its camera test on 2026-12-27 ([camera log](../camera-log/)). The installer writes the firmware of its release.
 
 | | sha256 |
 |---|---|
 | Stock firmware, `OLY_E_101_1600_0000_0000.BIN` | `34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300` |
-| Firmware that `install` writes, `webcam-7-pin-hole-wb` | `323a53c74b421227976b70def7d46eb29e39e1eef9babd82d9753a62d24b0f79` |
+| Firmware that `install` writes, `webcam-17` | `0b94ae3d4a1d28549ce06e70e1e9cb4abbd97e6c28884914c5e069da06d98db3` |
 
 A release holds this firmware with the day of the release on the Firmware screen. Its sha256 is then another one: the release notes give both.
 <!-- END GENERATED: pinned-build -->
