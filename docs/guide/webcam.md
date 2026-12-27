@@ -38,7 +38,7 @@ Select the camera icon in the menu bar:
 - **The picture**: while the webcam is live, a small live picture appears at the top of the menu. It is visible only while the menu is open, and opening the menu never starts the camera.
 - **The first line** shows the webcam's status: **Live**, **Stopped**, **No camera connected**, or a short description of a problem. While the webcam is running, a gray line below it shows the camera's approximate temperature, updated about once a minute. The next gray line tells you what to do.
 - **Start** and **Stop**: start the webcam without a video app (for OBS), or stop it while a video app remains open. After you stop it, the webcam starts again the next time you open a video app.
-- **Picture Size**: choose Full HD, HD, or Small if the picture stutters. Stop the webcam before changing this setting.
+- **Picture Size**: choose Full HD, HD, or Small for the stream address, for example if the picture stutters in OBS. Zoom, Meet, and FaceTime always get Full HD. Stop the webcam before changing this setting.
 - **Mirror**: flips the image left to right in every app, like a mirror. You can toggle it during a call.
 - **Start at Login**: when checked, the icon reappears every time you log in.
 - **Copy Stream Address**: copies the stream address for use in a streaming app.
