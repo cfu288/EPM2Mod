@@ -11,7 +11,7 @@
   "FOC": "0x7E9B8E90",
   "LOGK": "0x7E9B8ECD",
   "T_PMFK": "0x7E9B8EF1",
-  "PMFE": "0x7E9B9BA4"
+  "PMFE": "0x7E9B9BA8"
  },
  "ops": [
   {
@@ -45,10 +45,10 @@
    "type": "bytes",
    "block": 0,
    "offset": "0x598AB6",
-   "expect": "cc21030500dd154bfbff8004f1d8dd7a35feffb01cf1d8dd9e6ffeff8008f8bc28230cfcdc3b4ec07edd5f35feffb01cf8bc2afcdc4c4ec07edd4f35feffb01cf8bc2cfcdc5d4ec07edd3f35feffb01cf8bc2efcdc6e4ec07edd2f35feffb01cf8bc30fcdc7f4ec07edd1f35feffb01cf8bc32fcdc904ec07edd0f35feffb01cfccca14ec07e4204f0639c4208f8630250420cf0604210f8600290084214f17cf060230c4218f860023c421cf063f1d24220f863022a584224f1e8dd5262b4ff000cf1e8dd8c34feff30145844fcdcd74ec07eddb534feffb01c5848fcdceb4ec07edda634feffb01c584cfcdcff4ec07edd9734feffb01c5850fcdc134fc07edd8834feffb01c5854fcdc274fc07edd7934fe",
-   "new": "f1e32c1e02dd475dccff00041482aa00c878fccc54990000dd2a921f00000483fcdea8d04fbe89f8e13ff042a000c85da003c641adc916dd83f3ffff8008a003c848a001c907f8ee80c93f00f05289f8e13fa535c61faf2ac806af35c417f85e06f8e6402c1e0289dd7af3ffffc00c8002ca10082c1e0204dd6af3ffffc00c8003dd76f3ffffc00cdff014bf00c8fbf84206f85e06acc9f2adc80ff8ee40c8d5af04c5e6a504c5e2dc89f2fffffcdea8d04fbefca8505b5a60a000c90d40cd42fff014dc05932300f042dff02082f1ea08fccc54990000dd6b911f00000483fca8a8d04fbe28ffa001c5118eddcef2ffff8008a003c805f8e6802c1e0289dde4f2ffffc00c8005ddf0f2ffffc00cf1d8dff018",
+   "expect": "cc21030500dd154bfbff8004f1d8dd7a35feffb01cf1d8dd9e6ffeff8008f8bc28230cfcdc3b4ec07edd5f35feffb01cf8bc2afcdc4c4ec07edd4f35feffb01cf8bc2cfcdc5d4ec07edd3f35feffb01cf8bc2efcdc6e4ec07edd2f35feffb01cf8bc30fcdc7f4ec07edd1f35feffb01cf8bc32fcdc904ec07edd0f35feffb01cfccca14ec07e4204f0639c4208f8630250420cf0604210f8600290084214f17cf060230c4218f860023c421cf063f1d24220f863022a584224f1e8dd5262b4ff000cf1e8dd8c34feff30145844fcdcd74ec07eddb534feffb01c5848fcdceb4ec07edda634feffb01c584cfcdcff4ec07edd9734feffb01c5850fcdc134fc07edd8834feffb01c5854fcdc274fc07edd7934feffb01cfa",
+   "new": "f1e32c1e02dd475dccff00041482aa00c878fccc54990000dd2a921f00000483fcdea8d04fbe89f8e13ff042a000c85da003c641adc916dd83f3ffff8008a003c848a001c907f8ee80c93f00f05289f8e13fa535c61faf2ac806af35c417f85e06f8e6402c1e0289dd7af3ffffc00c8002ca10082c1e0204dd6af3ffffc00c8003dd76f3ffffc00cdff014bf00c8fbf84206f85e06a000c805acc9eeadc80ff8ee40c8d1af04c5e2a504c5dedc85f2fffffcdea8d04fbefca8505b5a60a000c90d40cd3efff014dc01932300f042dff02082f1ea08fccc54990000dd67911f00000483fca8a8d04fbe28ffa001c5118eddcaf2ffff8008a003c805f8e6802c1e0289dde0f2ffffc00c8005ddecf2ffffc00cf1d8dff018",
    "_addr": "0x7E9B9AD6",
-   "_note": "KEEP, its entry KS, PMFT and PMFE (275 B in segment 2, in the bytes of `sdk api` handlers of CustomPrint 0x7E9B9AD6-0x7E9B9BF4)"
+   "_note": "KEEP, its entry KS, PMFT and PMFE (279 B in segment 2, in the bytes of `sdk api` handlers of CustomPrint 0x7E9B9AD6-0x7E9B9BF4)"
   },
   {
    "type": "bytes",
@@ -73,7 +73,7 @@
    "block": 0,
    "offset": "0x7D1E78",
    "expect": "fcdea8d04fbe",
-   "new": "dceb6cdcffcb",
+   "new": "dcef6cdcffcb",
    "_addr": "0x7EBF2E98",
    "_note": "snap-focus's STATE: `mov SB,a2` -> `jmp KS`, which runs KEEP first"
   },
@@ -82,7 +82,7 @@
    "block": 0,
    "offset": "0xA2601D",
    "expect": "8288dff018",
-   "new": "dc662bb7ff",
+   "new": "dc6a2bb7ff",
    "_addr": "0x7EE4703D",
    "_note": "snap-focus's PMF3 and PMF9: `mov d0,d2; mov d2,d0; ret` -> `jmp PMFT`, which sets the mark"
   },
@@ -91,7 +91,7 @@
    "block": 0,
    "offset": "0xA1BFBD",
    "expect": "dc61a00000",
-   "new": "dcc7cbb7ff",
+   "new": "dccbcbb7ff",
    "_addr": "0x7EE3CFDD",
    "_note": "snap-focus's PMF2: `jmp PMF9` -> `jmp PMFE`, which sets the mark"
   },

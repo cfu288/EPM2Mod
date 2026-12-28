@@ -14,7 +14,8 @@
 # On, and MF has ended or the mode is another one: Preset MF is off. In SCN and in a Myset the mark stays, with 0x40.
 # Off with a mark, after SCN or a Myset (P, A, S and M count as one mode) or after a start: Preset MF goes on again.
 # A mode change writes the dial, then locks the settings (LOCKED) and loads them, focus mode last. A refresh can come in the
-# middle: KI and KS do nothing while the settings are locked, and BACK waits until two refreshes see the same dial.
+# middle: KI and KS do nothing while the settings are locked, and BACK waits until two refreshes see the same dial (after a
+# start one is enough).
 KEEP:
     mov d0,a3
     mov %(mark)d,d0
@@ -75,9 +76,11 @@ BACK:
     beq 9b
     movbu (6,a2),d0
     movbu d3,(6,a2)
+    cmp 0,d0
+    beq 2f                       # the first look after a start, which is not a mode change
     cmp d3,d0
     bne 9b                       # the mode has just changed: its focus mode may not be there yet
-    cmp d3,d1
+2:  cmp d3,d1
     beq 1f
     btst 0x40,d2
     beq 7b                       # started in another mode (movie mode)
