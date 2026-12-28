@@ -43,14 +43,14 @@ The last line gives the camera minutes that are left. The command exits with sta
 Use `release report` to write a page about the tests of a build for photographers: what was tested in the emulator and on a camera, with result and date, the known bugs, and what was not tested. The command prints Markdown and publishes nothing.
 
 ```sh
-uv run epm2mod release report webcam-17 > /tmp/report.md
+uv run epm2mod release report webcam-17 > docs/test-reports/webcam-17.md
 ```
 
 ```text
 # Test report: webcam-17
 ```
 
-The page says that something passed only when `release status` counts it.
+The page says that something passed only when `release status` counts it. Before a release, save the page in `docs/test-reports/`, commit it, and link it in the release notes. This is a recommended step: `release check` does not look for the page.
 
 ## release plan
 

@@ -6,7 +6,6 @@ Open work. When an item is done, move its result to the camera log or the README
 
 - **Firmware: myset_press reads 'before' after the leave.** The record is written in the wrong order. Camera run 061b on 2026-12-23 shows it: the leave was right, but its record said no_change before=1. No test case reads that record.
 - **Find why the taps after a release run left no Debug Log record** on myset-panel-13. On myset-panel-14 the taps after an off and on were logged.
-- **Save the test report with each release.** The release workflow makes the page of `release report`, attaches it to the release and links it in the notes. For webcam-18 the page was saved by hand in `docs/test-reports/`.
 
 ## Bugs to look into
 
