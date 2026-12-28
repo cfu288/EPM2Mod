@@ -202,6 +202,12 @@ FLIGHT_WORDS = {
     "power": (0xA04154E0, 0x24),
     # the value the firmware logs as "SLEEP TIMER(%d)" (V: stored at 0x602B205C by 0x7E997D16; I: the sleep setting)
     "sleep_timer": (0xA02B205C, 4),
+    # 1 = the camera refuses the shutter (V: 0x7E969AA1 reads it for 0x7E98849B); live view was black too until a restart
+    # (camera 2026-12-28)
+    "shutter_refused": (0xA02B0D10, 4),
+    # the high byte (0x60503AD1) is 1 after the stabilizer reported a failure (V: set by 0x7E53E1E0 and 0x7E53E24A). A peek
+    # needs an even address
+    "stabilizer_damage": (0xA0503AD0, 2),
 }
 
 
