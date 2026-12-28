@@ -2,11 +2,11 @@
 
 This report says how EPM2Mod 2027.03.11 was tested. The emulator runs the camera's firmware on a computer, without the camera's parts. The camera tests ran on a real E-PM2.
 
-**All 154 tests that a release needs passed.**
+**3 of the 154 tests that a release needs do not count yet.**
 
 | Firmware file | Passed in the emulator | Passed on a camera | sha256 |
 |---|---|---|---|
-| Standard | 114 | not run | `06f2dd0ca59a9d16008fd90fc61b14382e633f40eee9e011610defdaf6d9b395` |
+| Standard | 114 | 38 | `06f2dd0ca59a9d16008fd90fc61b14382e633f40eee9e011610defdaf6d9b395` |
 | Disable IBIS | 115 | 39 | `241c3aac3cb2c19e5a00eb99e8f439c2e24bcc806306440f960f4328538577b5` |
 
 The Disable IBIS test applies only to the Disable IBIS file. A release shows its own date on the Firmware screen, so its files have another sha256.
@@ -17,12 +17,12 @@ Each test runs where it can show a result. The emulator tests menus, buttons, se
 
 | Feature | Passed in the emulator | Passed on a camera |
 |---|---|---|
-| Card over USB | 5 of 5 | 2 of 2 |
+| Card over USB | 5 of 5 | 0 of 2 |
 | Debug Log | 3 of 3 | tested in the emulator |
 | Disable IBIS | 1 of 1 | tested in the emulator |
 | Film simulations | 4 of 4 | 2 of 2 |
 | Focus peaking | 4 of 4 | 2 of 2 |
-| Interval shooting | 9 of 9 | 2 of 2 |
+| Interval shooting | 9 of 9 | 1 of 2 |
 | Level gauge | 2 of 2 | 1 of 1 |
 | Light Box | 2 of 2 | 1 of 1 |
 | Lowest shutter speed | 5 of 5 | 1 of 1 |
@@ -48,8 +48,8 @@ Each test runs where it can show a result. The emulator tests menus, buttons, se
 | The camera writes no file that it does not know. | Emulator | passed, 2026-12-28 |
 | The camera does not remove a photo for the computer. | Emulator | passed, 2026-12-28 |
 | After a file that the camera refused, my card is as it was. | Emulator | passed, 2026-12-28 |
-| My computer puts a file on the card through the camera, byte for byte. | Camera | passed, 2026-12-28 |
-| My computer takes that file off the card again, and no other. | Camera | passed, 2026-12-28 |
+| My computer puts a file on the card through the camera, byte for byte. | Camera | failed, and passed later for no known reason |
+| My computer takes that file off the card again, and no other. | Camera | failed, and passed later for no known reason |
 
 ### Debug Log
 
@@ -100,7 +100,7 @@ Each test runs where it can show a result. The emulator tests menus, buttons, se
 | With Time Lapse Settings On and the clock lost, the camera starts in S when S is my shooting mode. | Emulator | passed, 2026-12-28 |
 | When the power goes while the camera waits and the clock is lost, it starts in my shooting mode, and the row is Off. | Emulator | passed, 2026-12-28 |
 | When the power goes while the camera waits and the clock is set, it starts in my shooting mode with the row On. | Emulator | passed, 2026-12-28 |
-| I set 3 frames, press the shutter button once, and get 3 photos. | Camera | passed, 2026-12-28 |
+| I set 3 frames, press the shutter button once, and get 3 photos. | Camera | failed, and passed later for no known reason |
 | The photos of a sequence are at least my interval of 1 s apart. | Camera | passed, 2026-12-28 |
 
 ### Level gauge
@@ -287,6 +287,12 @@ Each test runs where it can show a result. The emulator tests menus, buttons, se
 | Test | Where | Result |
 |---|---|---|
 | Each photo that I take with the shutter button lands in my folder on the Mac, whole and once. | Camera | passed, 2026-12-28 |
+
+## What failed
+
+- **Card over USB**, on a camera: My computer puts a file on the card through the camera, byte for byte.
+- **Card over USB**, on a camera: My computer takes that file off the card again, and no other.
+- **Interval shooting**, on a camera: I set 3 frames, press the shutter button once, and get 3 photos.
 
 ## What was not tested
 
