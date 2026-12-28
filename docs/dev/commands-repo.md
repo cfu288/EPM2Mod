@@ -96,7 +96,7 @@ Before flashing a build onto a camera, check that specific build with `uv run ep
 
 ## Second worktree for checks
 
-To run CI or a menu crawl in another git worktree, such as on a faster machine, link it to a clone where `repo init` already ran. A new worktree does not include the emulator, firmware map, or toolchain, so `repo check` reports them as missing without the links.
+To run CI or a menu crawl in another git worktree, such as on a faster machine, use the setup of a clone where `repo init` already ran. A new worktree does not include the emulator, firmware map, or toolchain, so `repo check` reports them as missing. The following script links the map and the toolchain, and checks out the emulator commit that your branch pins. If the emulator is at another commit, the emulator tools and tests stop and name both commits.
 
 ```sh
 git worktree add ../epm2-check feat/my-branch

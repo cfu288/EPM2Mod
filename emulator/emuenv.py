@@ -36,11 +36,33 @@ def om_emu_dir():
     return os.path.join(REPO, "emulator", "om-emu")
 
 
+def commit_problem(repo, d):
+    """Return why the emulator in folder D is not the commit that the checkout REPO pins, or "" when it is.
+    A folder other than REPO's submodule was chosen on purpose (OM_EMU_DIR), so its commit is not checked."""
+    if not os.path.samefile(d, os.path.join(repo, "emulator", "om-emu")):
+        return ""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}  # a git hook sets them for REPO
+
+    def git(*args):
+        return subprocess.run(["git", "-C", *args], capture_output=True, text=True, env=env).stdout.split()
+
+    pin = git(repo, "ls-files", "-s", "emulator/om-emu")
+    if len(pin) < 2:
+        return ""  # a copy without git has no pin
+    have = (git(d, "rev-parse", "HEAD") or ["no commit"])[0]
+    if have == pin[1]:
+        return ""
+    return f"{d} is at {have[:9]}, and this checkout pins {pin[1][:9]}: run git submodule update --init emulator/om-emu (in a second worktree: tools/worktree-links.sh), or set OM_EMU_DIR to another folder to test other emulator code"
+
+
 def require_om_emu():
-    """Return om_emu_dir(), or raise EmuSetupError when there is no om-emu with the boot lab at that place."""
+    """Return om_emu_dir(), or raise EmuSetupError when it has no om-emu with the boot lab, or the submodule is not
+    at the pinned commit: a test on another emulator gives results that nobody can use."""
     d = om_emu_dir()
     if not os.path.exists(os.path.join(d, "emu", "bin", "boot.mjs")):
         raise EmuSetupError(f"no om-emu with the boot lab at {d}: run uv run epm2mod repo init (or set OM_EMU_DIR)")
+    if problem := commit_problem(REPO, d):
+        raise EmuSetupError(problem)
     return d
 
 

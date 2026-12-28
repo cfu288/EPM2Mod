@@ -45,6 +45,8 @@ from envs import (
 from fanout import Profile
 from featurelab import DIALS, Lab, serve
 
+import emuenv  # type: ignore[import-not-found]  # featurelab puts emulator/ on the path
+
 from epm2mod import (
     camlink,
     camprim,
@@ -582,7 +584,7 @@ def boot_lab(
     else:
         run = [str(ROOT / "tools" / "node.sh"), "node"]
         env |= {
-            "OM_EMU_DIR": str(ROOT / "emulator" / "om-emu"),
+            "OM_EMU_DIR": emuenv.require_om_emu(),
             "OM_EMU_MODEL": "E101",
         }
     done = subprocess.run(

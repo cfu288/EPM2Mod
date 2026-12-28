@@ -23,6 +23,8 @@ from PIL import Image
 
 from envs import Measure
 from envs import ROOT, Env
+import featurelab  # noqa: F401  (puts emulator/ on the path)
+import emuenv  # type: ignore[import-not-found]
 
 pytestmark = [
     pytest.mark.on("emulator"),
@@ -485,9 +487,7 @@ class Lab:
         """One boot of the image from ``state`` through ``steps``; the probe's output."""
         env = {
             **os.environ,
-            "OM_EMU_DIR": os.environ.get(
-                "OM_EMU_DIR", str(ROOT / "emulator" / "om-emu")
-            ),
+            "OM_EMU_DIR": emuenv.require_om_emu(),
             "OM_EMU_MODEL": "E101",
         }
         if state_out:
