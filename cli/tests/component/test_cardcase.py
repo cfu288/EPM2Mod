@@ -25,6 +25,7 @@ PATHS = RepoPaths(ROOT)
 FORM = camscript.Format.load(read_json(PATHS.location("script_tables")))
 TEST = camscript.parse(SOURCE, FORM)
 BUILD = PATHS.build(TEST.build)
+DUMPS = ["EPM2S1A.BIN", "EPM2S1B.BIN", "EPM2S1E.BIN", "EPM2S1F.BIN"]
 SETTINGS = {"26": [3] * 4, "257": [0] * 4, "27": [5] * 4}
 
 
@@ -58,6 +59,8 @@ def card(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Path]
 
     def make(log: list[dict[str, Any]], pictures: list[bool] | None = None, **changes: Any) -> Path:
         (tmp_path / "EPM2LOG.BIN").write_text(json.dumps(log))
+        for name in DUMPS:
+            (tmp_path / name).write_bytes(b"")
         monkeypatch.setattr(cardrun, "decode", lambda data, words: json.loads(data))
         monkeypatch.setattr("features.test_light_box.halves", lambda job, pages: pictures or [True, True])
         snapshot("old", **changes)
@@ -123,6 +126,15 @@ def test_what_is_refused_leaves_no_record(card: Callable[..., Path]) -> None:
         judge(card(records(SOURCE.replace("key LEFT", "key RIGHT"))))
     with pytest.raises(Epm2ModError, match="no case that a card script runs"):
         cardcase.card_case("Light Box.info_reaches_the_light_box")
+    assert not (folder / "record.json").exists()
+
+
+def test_a_file_that_is_not_copied_yet_leaves_no_record(card: Callable[..., Path]) -> None:
+    """On 2026-12-28 a run was recorded as failed because its picture was still on the card."""
+    folder = card(records())
+    (folder / "EPM2S1E.BIN").unlink()
+    with pytest.raises(Epm2ModError, match="copy these files from the card first: EPM2S1E.BIN"):
+        judge(folder)
     assert not (folder / "record.json").exists()
 
 

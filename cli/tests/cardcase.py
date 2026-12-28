@@ -11,6 +11,7 @@ has compared the settings from before the script with those after ``camera resto
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -45,7 +46,8 @@ def judge(case_id: str, folder: Path, saved: Path, build: str, sha256: str) -> P
     """Measure one run and add its attempt, held until ``confirm``; return the case's file.
 
     Raises:
-        Epm2ModError: the files are of another build, image or script, or an attempt has them already; nothing is written.
+        Epm2ModError: the files are of another build, image or script, one is not copied yet, or an attempt has them
+            already; nothing is written.
     """
     case, before = card_case(case_id), read_json(saved)
     if sha256 not in testcases.images(ROOT, build):
@@ -60,6 +62,12 @@ def judge(case_id: str, folder: Path, saved: Path, build: str, sha256: str) -> P
     if log in [a["notes"].get("log") for a in old]:
         raise Epm2ModError("an attempt has this log already")
     c, seconds = measured(case, folder, build, sha256)
+    # a run that ended well wrote all its files, so a missing one was not copied: that says nothing about the camera
+    if any(m["field"] == "the script's end status" and m["measured"] == 0 for m in c.measures):
+        text = testcases.card_script(case).read_text(encoding="utf-8")
+        names = re.findall(r"^\s*shell file memdump (\S+)", text, re.M)
+        if missing := [x for x in names if not (folder / x).is_file()]:
+            raise Epm2ModError(f"copy these files from the card first: {', '.join(missing)}")
     c.notes |= {"log": log, "settings before": sha256_bytes(read_bytes(saved))}
 
     source = testcases.card_script(case)
