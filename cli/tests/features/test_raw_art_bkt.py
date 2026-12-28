@@ -130,7 +130,7 @@ def test_bracket_names(c: CameraCase) -> None:
     "ART BKT in RAW Data Edit",
     on=CAMERA,
     when=RELEASE,
-    seconds=85,
+    seconds=65,
     shutter=1,
     uses=("film simulations",),
     card="raw",
