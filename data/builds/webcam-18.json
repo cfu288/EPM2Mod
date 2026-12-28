@@ -60,6 +60,8 @@
   "data/specs/myset-reset-basic.json",
   "data/specs/interval-clock.json"
  ],
+ "sha256": "06f2dd0ca59a9d16008fd90fc61b14382e633f40eee9e011610defdaf6d9b395",
+ "camera_tested": "2026-12-28",
  "first_code": true,
  "developer_tool": true,
  "label": "2027.03.11",
@@ -89,7 +91,8 @@
     "image": "I2C transfers 81 | SIO client transfers 70 | BC transactions 0 | SD commands 0 | DMA 246 | S-DIV0 1 | refused MMIO 0",
     "why": "No transaction is sent to the stabilizer"
    }
-  ]
+  ],
+  "sha256": "241c3aac3cb2c19e5a00eb99e8f439c2e24bcc806306440f960f4328538577b5"
  },
  "menu_differs": {
   "base": "myset-panel-6",
