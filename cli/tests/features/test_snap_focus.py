@@ -38,11 +38,11 @@ DISTANCES = {0: 2000, 6: 1000}
 IN_USE = 0xC021
 
 
-def attach(lab: Lab) -> None:
-    """A lens that goes where Preset MF sends it."""
+def attach(lab: Lab, late: int = 0) -> None:
+    """A lens that goes where Preset MF sends it. It answers after ``late`` ms."""
     at = spec("snap-focus")
     asks = [at["LG"], spec("snap-focus-2")["LG2"]]
-    lab.ask("lens", ask=asks, reply=at["CB"], focal=17)
+    lab.ask("lens", ask=asks, reply=at["CB"], focal=17, late=late)
 
 
 def a_lens(lab: Lab, p: Profile) -> None:
@@ -169,8 +169,6 @@ def in_p(lab: Lab, p: Profile) -> None:
 def is_on(lab: Lab) -> None:
     """Preset MF is on: the camera is in MF, and the lens has reached my distance."""
     lab.until(lambda: lab.ask("peek", at=STATE, n=1)[0] == 2)
-    # from MF, a Myset loaded in the first 8 ms after the lens arrives ends Preset MF for good (webcam-18)
-    lab.ask("run", ms=100)
     state = lab.ask("peek", at=STATE, n=16)
     at, mode = int.from_bytes(state[12:16], "little"), lab.ask("tag", tag=IN_USE)
     want = DISTANCES[lab.ask("get", id=451)]
@@ -195,8 +193,6 @@ def off_and_on(lab: Lab) -> None:
 def a_myset_and_back(lab: Lab) -> None:
     """Load Myset1 with the movie button and leave it with the next press."""
     lab.press(MOVIE_BUTTON, 1500)
-    # a next press 100 ms after this one lost Preset MF from some starts (webcam-18), and nobody is that fast
-    lab.ask("run", ms=1000)
     assert lab.dial() not in PASM_DIALS, "Myset1 is not on"
     assert lab.ask("tag", tag=IN_USE) != MF, "Myset1's own AF mode is not in use"
     lab.press(MOVIE_BUTTON, 1500)
@@ -261,6 +257,85 @@ def test_it_comes_back_after_a_myset(lab: Lab, p: Profile) -> None:
 def test_it_comes_back_after_scn(lab: Lab, p: Profile) -> None:
     """When I change to SCN and back, Preset MF is on again, and Fn brings my AF mode back."""
     comes_back(lab, "SCN")
+
+
+# ---- the moment of the press. Live view looks at the mode, its settings and the mark in each refresh, about every 66 ms,
+# and a mode change writes them one after the other. The start settings do not matter here, so two starts are enough.
+
+
+def two_starts(p: Profile) -> bool:
+    """One start in autofocus and one in MF."""
+    return p.name in ("stock", "pair-01")
+
+
+@case(
+    "snap focus",
+    on=EMULATOR,
+    given=in_p,
+    starts=two_starts,
+    new=True,
+    covers=["snap_focus/myset"],
+)
+def test_a_myset_at_the_moment_the_lens_arrives(lab: Lab, p: Profile) -> None:
+    """When I load a Myset in the moment that the lens reaches my distance, Preset MF is on again after the Myset."""
+    lab.press(FN, 1500)
+    for ms in range(0, 10, 2):
+        is_on(lab)
+        lab.ask("run", ms=ms)
+        a_myset_and_back(lab)
+    is_on(lab)
+
+
+#: Where the firmware has locked the settings to load those of a mode. Set_CameraInfo writes nothing until it unlocks them.
+LOCKED = 0x7E700B1A
+
+
+@case(
+    "snap focus",
+    on=EMULATOR,
+    given=in_p,
+    starts=two_starts,
+    new=True,
+    covers=["snap_focus/myset"],
+)
+def test_a_quick_second_press_leaves_the_myset(lab: Lab, p: Profile) -> None:
+    """When I load a Myset and leave it at once, Preset MF is on again, also when the camera loads the settings slowly."""
+    lab.press(FN, 1500)
+    is_on(lab)
+    lab.ask("slow", at=LOCKED, ms=60)
+    for ms in range(60, 240, 30):
+        lab.key(MOVIE_BUTTON, ms)
+        assert lab.dial() not in PASM_DIALS, "Myset1 is not on"
+        lab.key(MOVIE_BUTTON, 1500)
+        assert lab.dial() in PASM_DIALS, "Myset1 is still on"
+        is_on(lab)
+
+
+@case(
+    "snap focus",
+    on=EMULATOR,
+    given=in_p,
+    starts=two_starts,
+    new=True,
+    covers=["snap_focus/myset", "snap_focus/scn-and-back", "snap_focus/off-on"],
+)
+def test_a_change_while_the_lens_moves(lab: Lab, p: Profile) -> None:
+    """When I load a Myset, change to SCN or switch the camera off while the lens still moves, Preset MF is on again after it."""
+    for after in ("a Myset", "SCN", "off and on"):
+        attach(lab, late=1500)
+        lab.key(FN, 200)
+        state = lab.ask("peek", at=STATE, n=16)
+        assert (state[0], state[12]) == (1, 0xFE), "the lens does not move"
+        KEPT[after](lab)
+        lab.ask("run", ms=1500)
+        attach(lab)
+        alive(
+            lab
+        )  # live view draws its panel again, and the refreshes check the distance
+        is_on(lab)
+        lab.press(FN, 1500)
+        assert lab.ask("peek", at=STATE, n=1) == [0], "Preset MF is still on"
+        focus_mode(lab, MF if p.levels.get("focus mode") == "MF" else S_AF)
 
 
 def ends_after(lab: Lab, mode: str) -> None:

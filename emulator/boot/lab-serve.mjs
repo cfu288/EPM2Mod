@@ -10,7 +10,7 @@ const host = await imp('host/boot.mjs');
 const { createE101 } = await imp('src/boot/e101.mjs');
 const { compose } = await imp('src/boot/e101screen.mjs');
 const { press, release } = await imp('src/boot/e101keys.mjs');
-const { R, PC, SP, PSW, D0, D1, A0, A1 } = await imp('src/boot/bootlab.mjs');
+const { R, PC, SP, PSW, MDR, D0, D1, A0, A1 } = await imp('src/boot/bootlab.mjs');
 const { buildFat16, listFat } = await imp('src/boot/e101card.mjs');
 
 // Stock addresses (experiments/2026-11-08-feature-map/sections/07-gui-menus-settings.md and 14e-gui-methods.md).
@@ -18,12 +18,13 @@ const TAGS = 0x603A0E38;       // the settings store's index: {u16 tag, u16 coun
 const IDS = 0x7E7C95B4, IDS2 = 0x7E7CA0A8;   // {u16 tag, u16 index} of the info ids 0-700 and 1000-1034
 const STORED = 0x8B54, WORK = 0x8B64, MYSETS = 0x85D4, DIAL = 0x9954, PLANE = 701;   // tags; ids in one plane
 const GUI_STATE = 0x7ECDF6E4, MODEL = 0x602B5EB8, MODEL_SET = 0x7ECEF667, TEXTS = 0xBFF3D000;
+const SLEEP = 0x7E449605;     // OlyTaDl(d0 = ms), which a task calls to sleep
 const TOUCH_PANEL = 0x602B5EB4, UP_SLOT = 0x7EDB2AC0, TOUCH_SLOT = 0x7EDB3239;
 // the data-model blocks that hold what a menu page shows: 15 a tab's or Custom Menu page's rows, 36 a list of rows,
 // 57 the values that open beside a row, 38 the picker with one value at a time
 const PAGES = new Set([15, 36, 38, 57]);
 
-let e = null, events = [], page = 0, gui = 0, armed = null, typed = [], shellOpen = false, drawn = 0;
+let e = null, events = [], page = 0, gui = 0, armed = null, typed = [], replies = [], shellOpen = false, drawn = 0;
 const opened = new Map();  // page block -> when the GUI last filled it (ms)
 const u16 = (a) => { const b = e.rd(a, 2); return b[0] | (b[1] << 8); };
 const le = (v, n) => Array.from({ length: n }, (_, i) => (v >>> (8 * i)) & 255);
@@ -41,9 +42,19 @@ function read({ at, size: n, signed }) {
 }
 const ALL = [...Array(PLANE).keys(), ...Array.from({ length: 35 }, (_, i) => 1000 + i)];
 const planes = (id) => (id < PLANE ? [data(STORED) + 4 * id, data(WORK) + 4 * id, data(WORK) + 4 * (PLANE + id)] : []);
-const run = (ms) => {
+const runFor = (ms) => {
   const r = e.run({ maxLabMs: ms, maxMs: 1200000 });
   if (r.why !== 'labtime') throw new Error(`the lab stopped: ${r.why} at 0x${((r.pc ?? 0) >>> 0).toString(16)}, ${Math.round(e.labMs())} ms`);
+};
+
+// run, and give each reply of a slow lens at its time, from an interrupt
+const run = (ms) => {
+  const end = e.labMs() + ms;
+  for (; replies.length && replies[0].at < end; replies.shift()) {
+    runFor(Math.max(0, replies[0].at - e.labMs()));
+    e.post(...replies[0].call);
+  }
+  runFor(Math.max(0, end - e.labMs()));
 };
 
 // run until the GUI is up and has done nothing for `quiet` ms, at most `ms`: no event taken by its loop (e.evLog), no
@@ -55,6 +66,22 @@ const settle = (ms, quiet, opens = [], since = e.labMs()) => {
   while (e.labMs() - from < ms && !(gui && open() && e.labMs() - last() >= quiet)) run(10);
   if (e.evLog.length >= 20000) throw new Error('the log of the GUI events is full, so a wait for the GUI sees none');
 };
+
+// a hook at `at`: each task that gets there first sleeps `ms`, as if the code there called OlyTaDl. The task's registers
+// and the word at its stack pointer, which the call overwrites, go back before it goes on
+function slowed(at, ms) {
+  const asleep = new Map();   // a task's stack pointer -> its registers and the word there
+  e.hook(at, 'slowed', () => {
+    const sp = R[SP] >>> 0, was = asleep.get(sp);
+    if (!was) {
+      asleep.set(sp, { regs: R.slice(), word: e.r32(sp) });
+      e.wr(sp, le(at, 4)); e.wr(sp - 4, le(R[2], 4));
+      R[SP] = sp - 8; R[MDR] = at | 0; R[D0] = ms; R[PC] = SLEEP | 0;
+      return;
+    }
+    R.set(was.regs); e.wr(sp, le(was.word, 4)); asleep.delete(sp);
+  });
+}
 
 const ops = {
   // forget what the last camera of this process left: the next `boot` is then as the first one of a new process, because
@@ -74,7 +101,7 @@ const ops = {
     // start check 15 of a button's function wants a switch the lab does not have (experiments/2026-12-04-myset-latch)
     e.hook(0x7ECD1D9F, 'check15', () => { R[D0] = 1; });
     // the debug console's input comes from `typed` (experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs)
-    typed = []; shellOpen = false; gui = 0; drawn = 0; opened.clear();
+    typed = []; replies = []; shellOpen = false; gui = 0; drawn = 0; opened.clear();
     e.hook(0x7E44B0DA, 'S-RXSTAT', () => e.ret(typed.length ? 1 : 0));
     e.hook(0x7E44B0BA, 'S-RXDATA', () => e.ret(typed.length ? typed.shift() : 0));
     e.hook(0x7E44E8D5, 'S-RXFAST', () => { if (typed.length) R[PC] = 0x7E44E8DE; });
@@ -170,12 +197,23 @@ const ops = {
     e.hook(0x7E575651, 'statistics', () => e.ret(0));
   },
   // a lens that goes where Preset MF sends it: the lens state, the focal length (mm) and the focus distance reached; ask:
-  // each place that has just asked the firmware for the lens
-  lens({ ask, reply, focal }) {
+  // each place that has just asked the firmware for the lens; late: how long the lens moves before its reply (ms).
+  // Without a lens the firmware calls `reply` inside the request; a late reply is that call, made later
+  lens({ ask, reply, focal, late = 0 }) {
     e.wr(0x604F67DC, le(focal, 2));
     for (const at of [ask].flat()) e.hook(at, 'lens', () => { R[A0] = 0x604F657C; e.wr(0x604F67DC, le(focal, 2)); });
-    e.hook(reply, 'reply', () => e.wr(0x604F6588, e.rd(0xBE4FD0B0, 4).slice()));
+    const asked = new Set();   // requests whose reply is still to come
+    e.hook(reply, 'reply', () => {
+      const request = R[A0];
+      if (late && !asked.delete(request)) {
+        asked.add(request);
+        replies.push({ at: e.labMs() + late, call: [reply, request, R[D0] & 0xffff] });
+        e.ret(0);
+      } else e.wr(0x604F6588, e.rd(0xBE4FD0B0, 4).slice());
+    });
   },
+  // the firmware is slower: the task that gets to `at` sleeps `ms` there, and the other tasks go on
+  slow({ at, ms }) { slowed(at, ms); },
   peek({ at, n }) { return [...e.rd(at, n)]; },
   poke({ at, bytes }) { e.wr(at, bytes); },
   gui() { return gui; },
