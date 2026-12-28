@@ -112,7 +112,8 @@ def write_and_remove(c: CameraCase) -> dict[str, Any]:
             "before": sorted(names),
             "after": sorted(root_files(link)),
         }
-    camcard.remove(link.wrap, FILE)
+    with link.lock:
+        camcard.remove(link.wrap, FILE)
     c.lab.until(lambda: FILE not in root_files(link))
     return {"same": True, "before": sorted(names), "after": sorted(root_files(link))}
 

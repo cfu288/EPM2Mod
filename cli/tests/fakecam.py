@@ -37,6 +37,7 @@ from __future__ import annotations
 import json
 import re
 import struct
+import threading
 from collections.abc import Callable, Sequence
 from typing import Any
 from pathlib import Path
@@ -297,6 +298,7 @@ class FakeLink:
         self.queued = b""
         self.log: list[tuple[object, ...]] = []
         self.lived: list[int] = []
+        self.lock = threading.Lock()  # one whole exchange at a time, as camlink.PtpTransport
         self.wrap: Any = self  # the PTP layer under the link: the fake answers its requests itself
         self.writing: str | None = None  # the card file a cardwrite open began, and its bytes so far
         self.written = b""
@@ -471,6 +473,7 @@ class FakeLink:
     ) -> tuple[int, list[int], bytes]:
         """0x948B cardwrite, as camcard sends it: open a path, data, close, remove (``C:\\NAME``)."""
         self._alive()
+        assert self.lock.locked(), "a card write without the link's lock: another thread's read takes its answer"
         if code != camcard.CARD_WRITE or len(params) != 1 or send is None:
             raise PermissionError(hex(code))
         mode = params[0]

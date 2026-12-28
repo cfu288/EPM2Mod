@@ -787,7 +787,8 @@ class CameraEnv(Env):
             raise FileExistsError(name)
         self.made["root"][name] = {"data": data.hex(), "whole": False}
         self.save()
-        camcard.write_file(self.link.wrap, name, data)
+        with self.link.lock:  # the flight recorder reads on this link too
+            camcard.write_file(self.link.wrap, name, data)
         self.made["root"][name]["whole"] = True
         self.save()
 
@@ -906,7 +907,8 @@ class CameraEnv(Env):
         got = card_file(self.link, name)
         if got != data and (entry["whole"] or not data.startswith(got)):
             return "it holds other bytes than the test wrote, so it stays"
-        camcard.remove(self.link.wrap, name)
+        with self.link.lock:
+            camcard.remove(self.link.wrap, name)
         still = name.upper() in {n.upper() for n in root_files(self.link)}
         return "it is still there" if still else ""
 
