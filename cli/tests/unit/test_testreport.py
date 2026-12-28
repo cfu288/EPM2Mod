@@ -48,7 +48,7 @@ def report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
 def test_what_counts_reads_passed_with_its_day(report: Any) -> None:
     text = report()
     assert "| Fn loads my Myset. | passed, 2026-12-25 | passed, 2026-12-26 |" in text
-    assert "**All 3 tests that a release needs count.**" in text and "What failed" not in text
+    assert "**All 3 tests that a release needs count.** The known bugs are below." in text and "What failed" not in text
 
 
 @pytest.mark.parametrize("state, cell", testreport.MISSING.items())
@@ -70,6 +70,12 @@ def test_a_known_bug_is_no_pass(report: Any) -> None:
     text = report()
     assert "| It starts without the clock. | known bug |  |" in text
     assert "- **Mysets**: It starts without the clock. (clock unset)" in text
+
+
+def test_no_known_bug_leaves_no_heading(report: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(testreport, "_known", lambda _: {})
+    text = report()
+    assert "**All 3 tests that a release needs passed.**\n" in text and "nown bugs" not in text
 
 
 def test_each_image_says_where_it_ran(report: Any) -> None:

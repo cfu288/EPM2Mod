@@ -115,7 +115,7 @@ def page(root: Path, build: str) -> str:
         (
             f"**{len(missing)} of the {len(count)} tests that a release needs do not count yet.**"
             if missing
-            else f"**All {len(count)} tests that a release needs count.** The known bugs are below."
+            else f"**All {len(count)} tests that a release needs {'count.** The known bugs are below.' if bugs else 'passed.**'}"
         ),
         *([f"**No test covers {len(bare)} of the changes.**"] if bare else []),
         "",
@@ -143,8 +143,9 @@ def page(root: Path, build: str) -> str:
             f"| {on['']} | {on.get(EMULATOR, '')} | {on.get(CAMERA, '')} |"
             for on in cells.values()
         ]
-    out += ["", "## Known bugs", "", "These tests fail, each with the settings named:"]
-    out.append("")
+    if bugs:
+        out += ["", "## Known bugs", ""]
+        out += ["These tests fail, each with the settings named:", ""]
     by_id = {r.case.id: r.case for r in count}
     for case_id, starts in bugs.items():
         when = ", or ".join(
