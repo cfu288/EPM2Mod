@@ -17,6 +17,7 @@ What else changed beside the behavior is a second result of the case: in the emu
 from __future__ import annotations
 
 import contextlib
+import itertools
 import json
 import os
 import re
@@ -770,7 +771,10 @@ class CameraCase:
             return NO_FILM
         table = self.lab.word(TEXT_TABLE)
         text = self.lab.peek(self.lab.word(table + 4 * ART_TEXTS[picture_mode]), 80)
-        return text.decode("utf-16-le").split("\0")[0].strip()
+        # what follows the name's end may be no text at all, so decode only the name
+        units = [text[i : i + 2] for i in range(0, len(text), 2)]
+        name = itertools.takewhile(lambda unit: unit != b"\0\0", units)
+        return b"".join(name).decode("utf-16-le").strip()
 
     def myset(self, n: int) -> dict[int, int]:
         """The settings stored in Myset n, by id."""
