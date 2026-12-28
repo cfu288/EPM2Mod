@@ -338,6 +338,33 @@ def test_a_change_while_the_lens_moves(lab: Lab, p: Profile) -> None:
         focus_mode(lab, MF if p.levels.get("focus mode") == "MF" else S_AF)
 
 
+@case(
+    "snap focus",
+    on=EMULATOR,
+    given=in_p,
+    starts=two_starts,
+    new=True,
+    covers=["snap_focus/late-lens", "snap_focus/myset", "snap_focus/scn-and-back"],
+)
+def test_a_change_before_the_lens_answers(lab: Lab, p: Profile) -> None:
+    """When I switch the camera on and change the mode before the lens answers, Preset MF is on after it, with the lens."""
+    mine = af_mode(lab)
+    for after in ("a Myset", "SCN"):
+        lab.press(FN, 1500)
+        is_on(lab)
+        with tempfile.TemporaryDirectory() as folder:
+            lab.restart(Path(folder) / "state.json")
+        KEPT[after](lab)
+        attach(lab)
+        alive(lab)
+        is_on(lab)
+        lab.press(FN, 1500)
+        assert lab.ask("peek", at=STATE, n=1) == [0], "Preset MF is still on"
+        if mine[0] != MF:
+            assert af_mode(lab) == mine, f"my AF mode {mine} -> {af_mode(lab)}"
+        focus_mode(lab, mine[0])
+
+
 def ends_after(lab: Lab, mode: str) -> None:
     """Preset MF, then another shooting mode and back: my AF mode is there again."""
     mine = af_mode(lab)

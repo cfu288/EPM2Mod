@@ -83,7 +83,7 @@ BACK:
 2:  cmp d3,d1
     beq 1f
     btst 0x40,d2
-    beq 7b                       # started in another mode (movie mode)
+    beq 5b                       # after a start, left before Preset MF was on again (no lens yet): as if it was on
     cmp 4,d3
     bhi 9b
     cmp 4,d1
