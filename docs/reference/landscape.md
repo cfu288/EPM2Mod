@@ -27,23 +27,23 @@ The timeline and table below reflect projects known as of 2026-12-27. They come 
 | 2013 | E-M1 | VII | [em1-fwmod](https://github.com/HolmHaensel/em1-fwmod), [em1-mft-dual-is](https://github.com/elenhinan/em1-mft-dual-is) |
 | 2013 | E-P5 | VI | [E-P5 film simulation](https://github.com/thrains0220-byte/ep5-fw-reverse) (research only) |
 | 2014 | E-M10 | VII | [om10mi-mods](https://meghnus.github.io/om10mi-mods/lut/), [em10brew](https://github.com/em10brew), [E-M10 research](https://github.com/meukmachine/em10_mk1) (research only), [EM10-OpenFW](https://github.com/CoralHymn/EM10-OpenFW) (research only) |
-| 2015 | E-M5 Mark II | VII | [Caduceus port](https://github.com/yogihybo/Olympus-EM5ii-Firmware), [Olymging Recipe](https://github.com/gguram/Olymging_Recipe), [E-M5 II research](https://github.com/harshmandan/em5ii-fw) (research only) |
-| 2015 | E-M10 Mark II | VII | [fenykl](https://github.com/atx/fenykl), [fovea](https://github.com/leanderkuehnel0/fovea), [em10ii-look-lab](https://github.com/LoopLin/em10ii-look-lab), [Caduceus port](https://github.com/jbierling/Caduceus-EM10II), [fenykl film recipes](https://github.com/Jakob-zett/fenykl-film-recipes), [Olymging Recipe](https://github.com/gguram/Olymging_Recipe) |
-| 2016 | PEN-F | VII | [PEN-F HSL](https://github.com/fishcu/oly_fw_analysis/releases), [Caduceus port](https://github.com/Jezzman12/caduceus-penf), [PEN-F Live ND](https://github.com/kittycatphoto/oly_fw_pen-f), [PEN-F tone and grain](https://github.com/kterui9019/oly_fw_analysis) |
+| 2015 | E-M5 Mark II | VII | [Olympus-EM5ii-Firmware](https://github.com/yogihybo/Olympus-EM5ii-Firmware), [Olymging Recipe](https://github.com/gguram/Olymging_Recipe), [E-M5 II research](https://github.com/harshmandan/em5ii-fw) (research only) |
+| 2015 | E-M10 Mark II | VII | [fenykl](https://github.com/atx/fenykl), [fovea](https://github.com/leanderkuehnel0/fovea), [em10ii-look-lab](https://github.com/LoopLin/em10ii-look-lab), [Caduceus-EM10II](https://github.com/jbierling/Caduceus-EM10II), [fenykl film recipes](https://github.com/Jakob-zett/fenykl-film-recipes), [Olymging Recipe](https://github.com/gguram/Olymging_Recipe) |
+| 2016 | PEN-F | VII | [PEN-F HSL](https://github.com/fishcu/oly_fw_analysis/releases), [caduceus-penf](https://github.com/Jezzman12/caduceus-penf), [PEN-F Live ND](https://github.com/kittycatphoto/oly_fw_pen-f), [PEN-F tone and grain](https://github.com/kterui9019/oly_fw_analysis) |
 | 2016 | E-PL8 | VII | [E-PL8 film simulation](https://github.com/myxro/Olympus-E-PL8-firmware-modifying), [Asclepius](https://github.com/ClockworkIdiot/Asclepius_E-PL8) |
-| 2016 | E-M1 Mark II | VIII | [Caduceus port](https://github.com/emudojo/caduceus) (research only), [em12-firmware](https://github.com/jinl1874/em12-firmware), [em1ii-final-mod](https://github.com/Rezurmas/em1ii-final-mod), [Olymging Recipe](https://github.com/gguram/Olymging_Recipe) |
+| 2016 | E-M1 Mark II | VIII | [emudojo/caduceus](https://github.com/emudojo/caduceus) (research only), [em12-firmware](https://github.com/jinl1874/em12-firmware), [em1ii-final-mod](https://github.com/Rezurmas/em1ii-final-mod), [Olymging Recipe](https://github.com/gguram/Olymging_Recipe) |
 | 2017 | E-M10 Mark III | VIII | [battery icon fix](https://github.com/adrian3/olympus-e-m10-mark-iii-battery-icon-fix), [OMD Add-on Firmware](https://github.com/pongallery/OMD-Add-on-Firmware) |
-| 2018 | E-PL9 | VIII | [epl9-lab](https://github.com/RemeraLl1/epl9-lab) (research only), [Caduceus port](https://github.com/JuiceLee999/caduceus-epl9) (research only) |
+| 2018 | E-PL9 | VIII | [epl9-lab](https://github.com/RemeraLl1/epl9-lab) (research only), [caduceus-epl9](https://github.com/JuiceLee999/caduceus-epl9) (research only) |
 | 2019 | E-M1X | VIII | [em1x-mod](https://github.com/bk2gf59w5d-ui/em1x-mod/releases) |
 | 2019 | E-M5 Mark III | VIII | [E-M5 III notes](https://github.com/nsud-dev/olympus-firmware-notes) (research only) |
 | 2020 | E-M1 Mark III | IX | [E-M1 III research](https://github.com/nivag8899/olympus-em1m3-research) (research only), [open-em1m3](https://github.com/Cribug2022/open-em1m3) |
 | 2020 | E-M10 Mark IV | VIII | [Caduceus-EM10IV](https://github.com/hessius/Caduceus-EM10IV) |
-| 2021 | E-P7 | VIII | [Caduceus](https://cakelesscoder.github.io/caduceus-ep7/), [firmware-ep7](https://github.com/phocean/omsystem-ep7), [om-usb](https://github.com/r-hg/om-usb), [EP7HSL](https://github.com/JDui/oly_fw_analysis_ep7), [E-P7 Film Hack](https://github.com/ZakuZakuu/ep7-film-hack) (research only) |
+| 2021 | E-P7 | VIII | [Caduceus](https://cakelesscoder.github.io/caduceus-ep7/), [omsystem-ep7](https://github.com/phocean/omsystem-ep7), [om-usb](https://github.com/r-hg/om-usb), [EP7HSL](https://github.com/JDui/oly_fw_analysis_ep7), [E-P7 Film Hack](https://github.com/ZakuZakuu/ep7-film-hack) (research only) |
 | 2022 | OM-1 | X | [OM Startrack](https://github.com/kingoflolz/om-startrack/releases), [OM-1 color profiles](https://github.com/BlueRibbonBeer/om1-color-profiles) |
-| 2022 | OM-5 | IX | [Caduceus port](https://github.com/tadejs/caduceus-om5) (research only), [OM-5 patches](https://github.com/przestaw/OM-5-firmware-patches) (research only) |
+| 2022 | OM-5 | IX | [caduceus-om5](https://github.com/tadejs/caduceus-om5) (research only), [OM-5 patches](https://github.com/przestaw/OM-5-firmware-patches) (research only) |
 | 2024 | OM-1 Mark II | X | [OM Startrack](https://github.com/kingoflolz/om-startrack/releases) |
-| 2025 | OM-3 | X | [Caduceus](https://androidfanman.github.io/caduceus-om3/), [Nostalgia-OM](https://github.com/SengokuCola/Nostalgia-OM/releases), [OM-3 Minigames](https://github.com/WaltNara/om3-minigame) |
-| 2025 | OM-5 Mark II | IX | [Caduceus](https://xulfr.github.io/caduceus-om5/), [OMKit](https://github.com/necrostaz/omkit/releases), [JP English research](https://github.com/aabramovsky/om5-ii-jp-english-research) (research only) |
+| 2025 | OM-3 | X | [caduceus-om3](https://androidfanman.github.io/caduceus-om3/), [Nostalgia-OM](https://github.com/SengokuCola/Nostalgia-OM/releases), [OM-3 Minigames](https://github.com/WaltNara/om3-minigame) |
+| 2025 | OM-5 Mark II | IX | [caduceus-om5](https://xulfr.github.io/caduceus-om5/), [OMKit](https://github.com/necrostaz/omkit/releases), [JP English research](https://github.com/aabramovsky/om5-ii-jp-english-research) (research only) |
 
 Projects for Olympus cameras outside Micro Four Thirds are not on the timeline:
 
@@ -91,7 +91,7 @@ This table compares stock camera features against what custom firmware adds acro
 | 1/8000 s mechanical shutter | No | Some bodies | Some bodies | Yes | Yes |
 | Log or flat movie profile | No | No + em10brew | Some bodies + Caduceus | Yes | Yes |
 | Live ND | No | No + PEN-F Live ND | Some bodies + Caduceus | Yes | Yes |
-| Pro Capture | No | No + fenykl (E-M10 II), Caduceus port (E-M10 II) | Some bodies | Yes | Yes |
+| Pro Capture | No | No + fenykl (E-M10 II), Caduceus-EM10II | Some bodies | Yes | Yes |
 | Snap focus (Preset MF) | No + EPM2Mod | No | Some bodies | Yes | Yes |
 | Tethering | No | Some bodies | Some bodies | Yes | Some bodies |
 | Light Box | No + EPM2Mod | Yes | Some bodies | Some bodies | No |
@@ -100,10 +100,10 @@ This table compares stock camera features against what custom firmware adds acro
 | 12-color editing, live view and movie | No | Some bodies | Some bodies + Caduceus | No + OMKit | Some bodies + Caduceus |
 | Longer movie limit | No | No + om10mi-mods | No + Caduceus, em1x-mod | No | Yes |
 | 10-bit movie | No | No | No | No | Yes |
-| Grain and other per-pixel effects | No | No + em10brew, Asclepius (E-PL8), Caduceus port (E-M10 II), PEN-F tone and grain | No + Caduceus | No + OMKit | Some bodies + Caduceus |
-| Focus stacking with any lens | No | Some bodies | No + em1x-mod, Caduceus port | No + open-em1m3 | No + db firmware |
-| Film simulations | No + EPM2Mod | No + om10mi-mods, Caduceus port (E-M5 II, E-M10 II, PEN-F), E-PL8 film simulation, Asclepius (E-PL8), Olymging Recipe (E-M5 II) | No + Caduceus, db firmware, Olymging Recipe (E-M1 II) | No + Caduceus, OMKit, open-em1m3, db firmware | No + Caduceus, Nostalgia-OM, db firmware |
-| Looks or code from the card | No + EPM2Mod, fovea (E-PL3) | No + fenykl (E-M10 II), Caduceus port (E-M10 II, PEN-F) | No + Caduceus | No + OMKit, Caduceus | No + Caduceus |
+| Grain and other per-pixel effects | No | No + em10brew, Asclepius (E-PL8), Caduceus-EM10II, PEN-F tone and grain | No + Caduceus | No + OMKit | Some bodies + Caduceus |
+| Focus stacking with any lens | No | Some bodies | No + em1x-mod, emudojo/caduceus | No + open-em1m3 | No + db firmware |
+| Film simulations | No + EPM2Mod | No + om10mi-mods, Olympus-EM5ii-Firmware, Caduceus-EM10II, caduceus-penf, E-PL8 film simulation, Asclepius (E-PL8), Olymging Recipe (E-M5 II) | No + Caduceus, db firmware, Olymging Recipe (E-M1 II) | No + Caduceus, OMKit, open-em1m3, db firmware | No + Caduceus, Nostalgia-OM, db firmware |
+| Looks or code from the card | No + EPM2Mod, fovea (E-PL3) | No + fenykl (E-M10 II), Caduceus-EM10II, caduceus-penf | No + Caduceus | No + OMKit, Caduceus | No + Caduceus |
 | Aperture ring (Panasonic lenses) | No + CadOS (E-M5) | No + db firmware | No + db firmware | No + db firmware | No + db firmware |
 | Star tracking | No | No | No | No | No + OM Startrack |
 | Start-up with a broken stabilizer (Disable IBIS) | No + EPM2Mod | No | No | No | No |
@@ -111,6 +111,20 @@ This table compares stock camera features against what custom firmware adds acro
 ## Why EPM2Mod is not a fork
 
 EPM2Mod is an independent implementation that draws ideas from other projects. Writing it from scratch was easier than porting because TruePic VI has a different color engine.
+
+## Projects based on Caduceus
+
+[Caduceus](https://github.com/cakelesscoder/caduceus-ep7) is a mod for the E-P7. Other developers have adapted it to these cameras:
+
+- E-M1 Mark II: [emudojo/caduceus](https://github.com/emudojo/caduceus)
+- E-M5 Mark II: [Olympus-EM5ii-Firmware](https://github.com/yogihybo/Olympus-EM5ii-Firmware)
+- E-M10 Mark II: [Caduceus-EM10II](https://github.com/jbierling/Caduceus-EM10II)
+- E-M10 Mark IV: [Caduceus-EM10IV](https://github.com/hessius/Caduceus-EM10IV)
+- E-PL9: [caduceus-epl9](https://github.com/JuiceLee999/caduceus-epl9)
+- PEN-F: [caduceus-penf](https://github.com/Jezzman12/caduceus-penf)
+- OM-3: [caduceus-om3](https://github.com/androidfanman/caduceus-om3)
+- OM-5: [tadejs/caduceus-om5](https://github.com/tadejs/caduceus-om5)
+- OM-5 Mark II: [xulfr/caduceus-om5](https://github.com/xulfr/caduceus-om5)
 
 ## Projects that use EPM2Mod
 

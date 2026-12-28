@@ -16,7 +16,7 @@ const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ROOT = path.resolve(WEB, '..')
 const SOURCE = path.join(ROOT, 'docs/reference/landscape.md')
 const OUT = path.join(ROOT, 'docs/images/landscape.png')
-const WIDTH = 2560
+const WIDTH = 2720
 
 const rows = fs
   .readFileSync(SOURCE, 'utf8')
@@ -56,10 +56,11 @@ const icon = (camera, style) => {
 }
 const styleOf = (row) =>
   row.projects.some((p) => p.ours) ? 'ours' : row.projects.every((p) => p.research) ? 'research' : 'release'
-const cell = (row) => {
+const cell = (row, line) => {
   const style = styleOf(row)
   const names = row.projects.map((p) => `<div class="project${p.research ? ' research' : ''}">${p.name}</div>`).join('')
-  return `<div class="cell ${style}">${icon(row.camera, style)}<div class="camera">${row.camera}</div>${names}</div>`
+  const place = `grid-column: ${allYears.indexOf(Number(row.year)) + 2}; grid-row: ${line + 1}`
+  return `<div class="cell ${style}" style="${place}">${icon(row.camera, style)}<div class="camera">${row.camera}</div>${names}</div>`
 }
 const legend = [
   ['ours', 'EPM2Mod'],
@@ -84,19 +85,12 @@ const allYears = Array.from({ length: last - first + 1 }, (_, i) => first + i)
 const small = (s) => s.replace('<svg width="150" height="92"', '<svg width="96" height="59"')
 const lanes = GENS.map(([g, span]) => {
   const here = rows.filter((r) => r.gen === g)
-  const cols = allYears
-    .map(
-      (y) =>
-        `<div class="slot">${here
-          .filter((r) => r.year === String(y))
-          .map((r) => small(cell(r)))
-          .join('')}</div>`,
-    )
-    .join('')
-  return `<div class="lane"><div class="label"><div class="gen">TruePic ${g}</div><div class="span">${span}</div></div>${cols}</div>`
+  // the n-th camera of each year stands on the lane's n-th line, so cameras line up across the years
+  const cells = allYears.flatMap((y) => here.filter((r) => r.year === String(y)).map((r, line) => small(cell(r, line))))
+  return `<div class="lane"><div class="label"><div class="gen">TruePic ${g}</div><div class="span">${span}</div></div>${cells.join('')}</div>`
 }).join('')
 const font = (file) => `file://${path.join(WEB, 'node_modules/@fontsource', file)}`
-const COLS = `220px repeat(${allYears.length}, 1fr)`
+const COLS = `220px repeat(${allYears.length}, minmax(0, 1fr))`
 const html = `<!doctype html><html><head><style>
 @font-face { font-family: Sora; font-weight: 800; src: url(${font('sora/files/sora-latin-800-normal.woff2')}); }
 @font-face { font-family: Arimo; font-weight: 400; src: url(${font('arimo/files/arimo-latin-400-normal.woff2')}); }
@@ -111,17 +105,16 @@ h1 { border-top: 24px solid #000; margin: 0; padding-top: 40px; font: 800 58px S
 .year { font: 800 30px Sora, sans-serif; padding-bottom: 10px; }
 .lane { border-bottom: 2px solid #ddd; min-height: 150px; }
 .lane:nth-child(odd) { background: #f4f4f4; }
-.label { padding: 22px 24px 18px 0; }
+.label { grid-column: 1; grid-row: 1; padding: 22px 24px 18px 0; }
 .gen { font: 800 30px Sora, sans-serif; }
 .span { font-size: 20px; color: #444; margin: 4px 0 8px; }
 dl { display: grid; grid-template-columns: 190px 1fr; gap: 3px 10px; margin: 0; font-size: 17px; line-height: 1.25; }
 dt { color: #222; font-weight: 700; }
 dd { margin: 0; color: #555; }
-.slot { padding: 20px 6px 14px 0; }
-.cell { padding: 0 0 14px; }
-.cell.ours { background: #000; color: #fff; padding: 8px 8px 12px; margin: -8px 0 6px -8px; }
-.camera { font-weight: 700; font-size: 20px; margin-top: 8px; }
-.project { font-size: 16px; color: #444; margin-top: 4px; }
+.cell { padding: 20px 6px 14px 0; }
+.cell.ours { align-self: start; background: #000; color: #fff; padding: 8px 8px 12px; margin: 12px 0 6px -8px; }
+.camera { font-weight: 700; font-size: 18px; margin-top: 8px; white-space: nowrap; }
+.project { font-size: 15px; color: #444; margin-top: 4px; }
 .ours .project { color: #fff; font-weight: 700; }
 .project.research { font-style: italic; color: #888; }
 .legend { display: flex; gap: 70px; margin-top: 36px; font-size: 26px; color: #333; }
