@@ -114,7 +114,7 @@ def judge(c: CameraCase, report: dict[str, Any], *ids: str) -> None:
     "webcam",
     on=CAMERA,
     when=RELEASE,
-    seconds=65,
+    seconds=72,
     shares="stream",
     mac=True,
     covers=["webcam/picture"],

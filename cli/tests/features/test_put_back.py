@@ -16,7 +16,7 @@ A = 2
     "camera restore",
     on=CAMERA,
     when=RELEASE,
-    seconds=65,
+    seconds=70,
     covers=["put_back/session-end", "put_back/file-of-a-test"],
 )
 def test_session_end(c: CameraCase) -> None:
