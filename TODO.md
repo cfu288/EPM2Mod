@@ -7,58 +7,18 @@ Open work. When an item is done, move its result to the camera log or the README
 - **Firmware: myset_press reads 'before' after the leave.** The record is written in the wrong order. Camera run 061b on 2026-12-23 shows it: the leave was right, but its record said no_change before=1. No test case reads that record.
 - **Find why the taps after a release run left no Debug Log record** on myset-panel-13. On myset-panel-14 the taps after an off and on were logged.
 
-## Bugs to fix in the next release
+## Bugs to look into
 
-The first two are in v2026.12.11 and webcam-17. Each has a check that is expected to fail until the fix (`known` in
-`cli/tests/settings/features.json`). To run both, run this command from `cli/`:
-`uv run pytest --on emulator tests/features -k "lost_clock or snap_focus_interval" --build NAME`.
+- **Time Lapse Settings is Off after a restart on the camera, and On in the emulator.** Camera run 091 on 2026-12-28 (webcam-18): the row was switched On with the clock set, then the camera restarted over USB. It went to the shooting screen, not to the USB screen, and the setting was Off in the first read. Not known: when it went Off, and whether Olympus's firmware does the same. An event that logs setting 482 at start-up would show it.
+- **The start with a lost clock (`interval-clock`) has run in the emulator only.** On the camera it needs a pull of the battery or the DC coupler.
 
-1. **Time Lapse Settings On and a lost clock: the camera does not start properly.** Seen in the emulator only.
-   - Reproduce: store Time Lapse Settings On (482 = 1) in P, then start with the clock not set (`lost_clock`).
-   - Effect: the camera starts with iAUTO in use and gray menu rows. After a mode change its keys do nothing until it is
-     switched off and on. The restart clears the fault.
-   - Cause: Olympus's start-up code ends interval shooting because the clock is not set, and does not load the shooting
-     mode. Stock 1.6 does the same with 482 = 1, but only our menu row can store that value.
-   - Smallest fix: when the clock is not set, write 482 = 0 (current and stored) before the first check of the start,
-     0x7ECDFC0F. In the emulator, that write alone gives a normal start in P and S. Not known: whether the camera's
-     clock can be read that early.
-2. **Preset MF on Fn runs while interval shooting waits, and C-AF is lost.** Seen in the emulator only.
-   - Reproduce: Time Lapse Settings On, AF Mode C-AF or C-AF+TR, Fn Function Preset MF. Press Fn twice
-     (`snap_focus_interval`, `snap_focus_interval_tr`).
-   - Effect: AF Mode stays at S-AF after interval shooting.
-   - Cause: the table of start checks for button functions (0x7EED0EE4) has no entry for Preset MF (621), so nothing
-     refuses it. Olympus's MF (88) has one.
-   - Smallest fix, not tried: at the start of `T_PMF` (`gen/snap-focus/snap.s`), return when 482 is 1.
+## Safer camera calls, after the next release
 
-The next bugs are for the release after webcam-17. Each is seen in the emulator only (2026-12-26), and none has a test yet.
-The ID is the row in the state charts (`cli/tests/features/states/`).
+The owner approved these on 2026-12-28.
 
-3. **Preset MF is half on after an off and on** (`snap_focus/off-on`). Also in v2026.12.11.
-   - Reproduce: press Fn with Preset MF, then switch the camera off and on.
-   - Effect: the camera is in MF without the distance on the screen. The next Fn sends the lens there, and only the Fn
-     after that goes back to autofocus.
-   - Wanted: Preset MF comes back as it was left.
-4. **Preset MF is lost through a Myset** (`mysets/preset-mf`, `snap_focus/myset`). Also in v2026.12.11.
-   - Reproduce: Preset MF on with Fn, a Myset on the movie button. Press the movie button twice.
-   - Effect: after the Myset the camera is in autofocus.
-   - Wanted: leaving the Myset brings back the focus state from before.
-5. **Preset MF is half on after SCN** (`snap_focus/scn-and-back`). Also in v2026.12.11.
-   - Reproduce: Preset MF on in P, change to SCN, then back to P.
-   - Effect: the camera is in MF without the distance on the screen.
-   - Wanted: leaving SCN brings back the focus state from before.
-6. **Reset Basic with a Myset on does not give the defaults** (`mysets/reset-basic-row-off`,
-   `mysets/reset-basic-row-on`). Also in v2026.12.11.
-   - Reproduce: load a Myset with Fn, then Reset/Myset, Reset, Basic.
-   - Effect with Mysets for iAUTO Off: the camera leaves the Myset, but the settings from before the Myset come back
-     instead of the defaults. With Mysets for iAUTO On, the Myset stays on with default values, and after an off and on
-     it has its saved values again.
-   - Wanted: in both cases the camera leaves the Myset and has the default settings.
-7. **Run Custom Script changes the shooting mode in iAUTO, ART and SCN** (`run_custom_script/other-mode`). Not in
-   v2026.12.11, which does not open the Firmware screen after a script.
-   - Reproduce: Run Custom Script On in ART, then MENU to live view.
-   - Effect: the script's steps run. Then the keys that open the Firmware screen choose another shooting mode, such as
-     iAUTO after ART.
-   - Wanted: the camera stays in its shooting mode.
+- **Card writes through the link.** `link.write_card` and `link.remove_card` hold the lock and check that the firmware can write. `link.wrap` becomes private. A lost answer gives an error after a time limit: check first how long one request may take.
+- **`camera flash` checks before it asks.** It reads the backlight, and it refuses an image with no complete recorded test run (`--probe` for a test build; never for Olympus's firmware). The question "is the screen lit" becomes whether somebody will be there to press ON/OFF twice.
+- **The test suite runs a camera script from a file.** The script gets the suite's own set-up, records and restore, and uses the recipes of `camrecipes.py`.
 
 ## Experiments after the release
 
