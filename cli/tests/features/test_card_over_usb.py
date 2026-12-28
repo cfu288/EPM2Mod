@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import time
 from typing import Any
 
 from envs import ROOT, card_file, root_files
@@ -105,8 +106,17 @@ def write_and_remove(c: CameraCase) -> dict[str, Any]:
     c.env.write_card_file(FILE, DATA)
     c.lab.until(lambda: FILE in root_files(link))
     camrecipes.wait_card_idle(c.env.cam)
-    c.lab.until(lambda: card_file(link, FILE) == DATA)
-    if card_file(link, FILE) != DATA:  # nobody knows whose it is: it stays
+    began = time.monotonic()
+    wrong = c.notes.setdefault("reads that differ", [])
+
+    def same() -> bool:
+        """The card has the bytes; a read that differs goes into the notes: its time and its bytes."""
+        got = card_file(link, FILE)
+        if got != DATA:
+            wrong.append({"s": round(time.monotonic() - began, 1), "bytes": got.hex()})
+        return got == DATA
+
+    if not c.lab.until(same):  # nobody knows whose it is: it stays
         return {
             "same": False,
             "before": sorted(names),

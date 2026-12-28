@@ -1221,11 +1221,21 @@ def card_file(link: Any, file: str) -> bytes:
     assert found, f"{file}: the camera gave no LBA for cluster {first}"
     data = bytearray()
     for sector in range(int(found[1]), int(found[1]) + (size + 511) // 512):
-        answer = camprim.file_rawread(link, sector)
-        assert "status = 0x0000" in answer, f"{file}: sector {sector}: {answer[:80]}"
-        for row in re.findall(
-            r"^[0-9a-fA-F]{4} \| ((?:[0-9a-fA-F]{2} +){15}[0-9a-fA-F]{2})", answer, re.M
-        ):
-            data += bytes.fromhex(row)
-    assert len(data) >= size, f"{file}: {len(data)} of {size} bytes read"
+        for _ in range(3):  # a lost row of the answer would shift all that follows
+            answer = camprim.file_rawread(link, sector)
+            assert (
+                "status = 0x0000" in answer
+            ), f"{file}: sector {sector}: {answer[:80]}"
+            rows = re.findall(
+                r"^[0-9a-fA-F]{4} \| ((?:[0-9a-fA-F]{2} +){15}[0-9a-fA-F]{2})",
+                answer,
+                re.M,
+            )
+            if len(rows) == 32:
+                break
+        else:
+            raise AssertionError(
+                f"{file}: sector {sector}: {len(rows)} of 32 rows read"
+            )
+        data += bytes.fromhex(" ".join(rows))
     return bytes(data[:size])

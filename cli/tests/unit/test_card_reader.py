@@ -1,0 +1,41 @@
+"""How the camera cases read a file of the card's root (``envs.card_file``)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import pytest
+from envs import card_file
+
+from epm2mod import camprim
+
+DATA = bytes(range(256)) * 4
+
+
+def answers(monkeypatch: pytest.MonkeyPatch, lost: Callable[[int], bool]) -> None:
+    """A camera with ``DATA`` in A.BIN at sector 100; ``lost``: whether answer n lacks its row 3."""
+    asked = iter(range(100))
+
+    def sector(_: object, lba: int) -> str:
+        data, skip = DATA[(lba - 100) * 512 :][:512], lost(next(asked))
+        rows = [f"{at:04x} | {data[at:at + 16].hex(' ')}" for at in range(0, 512, 16) if not (skip and at == 48)]
+        return "\n".join(["status = 0x0000", *rows])
+
+    listing = "0x10 2 131072 x DCIM/\n0x20 5 1024 x A.BIN"
+    monkeypatch.setattr(camprim, "shell", lambda *_: "")
+    monkeypatch.setattr(camprim, "file_ls_l", lambda _: listing)
+    monkeypatch.setattr(camprim, "file_rawread_c", lambda *_: "LBA: 100")
+    monkeypatch.setattr(camprim, "file_rawread", sector)
+
+
+def test_a_sector_with_a_lost_row_is_read_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without it the bytes after the row shift, and a good file looks wrong."""
+    answers(monkeypatch, lambda n: n == 1)
+    assert card_file(None, "A.BIN") == DATA
+
+
+def test_a_sector_that_never_comes_whole_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It says so and gives no bytes."""
+    answers(monkeypatch, lambda n: n > 0)
+    with pytest.raises(AssertionError, match="sector 101: 31 of 32 rows"):
+        card_file(None, "A.BIN")
