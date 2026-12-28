@@ -2876,5 +2876,12 @@
         "code": "ec656fb67034"
       }
     }
+  },
+  "passed": {
+    "since": "v2026.12.11",
+    "base": "myset-panel-14",
+    "base_sha256": "1ea258a6775d1ded2930be0fdb7a136b1e000e5ad27c8f617d8a912a78c48873",
+    "sha256": "06f2dd0ca59a9d16008fd90fc61b14382e633f40eee9e011610defdaf6d9b395",
+    "screens_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
   }
 }
