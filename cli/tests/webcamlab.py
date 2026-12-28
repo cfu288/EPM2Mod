@@ -454,6 +454,8 @@ class ScreenSession:
     watch: ScreenWatch
     stream: camwebcam.Report | None = None
     photos: camtether.Report | None = None
+    #: What live view showed after the session (``live_view_after``).
+    after: str = ""
 
 
 def photo_in_a_webcam_session(c: Any) -> ScreenSession:
@@ -476,6 +478,25 @@ def photo_in_a_webcam_session(c: Any) -> ScreenSession:
         watch.stop()
     c.notes["the last lines"] = lines[-3:]
     return done
+
+
+#: The two video pages that live view draws in turn (``test_light_box.PAGES``), and the part of each that is read: its middle.
+VIDEO_PAGES, VIDEO_PART = (0xBD73E000, 0xBD8BE000), (0x78000, 0x10000)
+
+
+def live_view_after(env: Any) -> str:
+    """What live view shows 3 s after another program ended its session: "a picture", or "black" when a video page holds
+    one value. The link sends no live, which brings the picture back (camera 2026-12-28).
+    """
+    link = env.opener("mtp")
+    try:
+        time.sleep(3)
+        start, size = VIDEO_PART
+        parts = [link.peek(page + start, size) for page in VIDEO_PAGES]
+        # every other byte is brightness; the noise of the sensor gives a dark room more than 3 values
+        return "a picture" if min(len(set(p[::2])) for p in parts) > 3 else "black"
+    finally:
+        link.close()
 
 
 def two_tethered_photos(c: Any) -> ScreenSession:
@@ -507,6 +528,7 @@ def two_tethered_photos(c: Any) -> ScreenSession:
                 dark_then_press,
                 lambda link: watch.use(link, "tether"),
             )
+            done.after = live_view_after(c.env.env)
     finally:
         watch.stop()
     c.notes["the last lines"] = lines[-3:]

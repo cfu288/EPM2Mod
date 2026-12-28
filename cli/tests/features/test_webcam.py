@@ -71,6 +71,7 @@ def session(
             )
         finally:
             stop.set()
+        after = web.live_view_after(c.env.env)
         if then:
             then(c.env.env, c.env.env.said.append)
     c.notes["the command's last lines"] = done.stderr.splitlines()[-4:]
@@ -79,7 +80,7 @@ def session(
     found: dict[str, Any] = json.loads(report.read_text()) if report.exists() else {}
     if not found.get("frames"):
         raise AssertionError(f"no stream: {done.stderr.splitlines()[-4:]}")
-    return found
+    return {**found, "live view after": after}
 
 
 def stream(c: CameraCase) -> dict[str, Any]:
@@ -175,8 +176,10 @@ def test_nothing_on_the_card(c: CameraCase) -> None:
     covers=["webcam/stop"],
 )
 def test_ends_when_asked(c: CameraCase) -> None:
-    """When I stop the webcam, the camera ends its recording and says so."""
-    judge(c, c.once("stream", stream), "W8", "W14")
+    """When I stop the webcam, the camera ends its recording, and its screen shows live view again."""
+    report = c.once("stream", stream)
+    judge(c, report, "W8", "W14")
+    c.measure("live view after the webcam", report["live view after"], "a picture")
 
 
 @case(

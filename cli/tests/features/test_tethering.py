@@ -21,6 +21,8 @@ from epm2mod.testcases import CAMERA, RELEASE
     covers=["tethering/photo"],
 )
 def test_photos_land(c: CameraCase) -> None:
-    """Each photo that I take with the shutter button lands in my folder on the Mac, whole and once."""
-    photos = c.once("tethered photos", web.two_tethered_photos).photos
-    c.check("the files", camtether.verdict(photos, count=2))
+    """Each photo that I take with the shutter button lands in my folder on the Mac, whole and once, and the camera's screen
+    shows live view when I stop."""
+    done = c.once("tethered photos", web.two_tethered_photos)
+    c.check("the files", camtether.verdict(done.photos, count=2))
+    c.measure("live view after tethering", done.after, "a picture")

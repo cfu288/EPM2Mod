@@ -186,6 +186,7 @@ class GatedWrap:
     def __init__(self) -> None:
         """A new connection: live_on clear."""
         self.live_on, self.halted, self.sent = False, False, []
+        self.gui = 0x6005
 
     def request(self, code: int, params: list[int], send: bytes | None = None, receive: bool = False,
                 limit: int = 0) -> tuple[int, list[int], bytes]:
@@ -196,6 +197,8 @@ class GatedWrap:
         if code == camlink.LIVE:
             self.live_on = params[0] != camlink.END_SESSION
             return camlink.OK, [], b""
+        if code == camlink.PEEK:
+            return camlink.OK, [], self.gui.to_bytes(2, "little")
         if code in (camshell.SHELL, camshell.READBACK) and not self.live_on:
             self.halted = True
             raise UnavailableError("the USB transfer failed ([Errno 32] Pipe error)")
@@ -213,9 +216,24 @@ class OpenOrder(unittest.TestCase):
         self.assertEqual(link.shell("app Get_CameraInfo 82"), "value:4")
         self.assertEqual(wrap.sent[0], (camlink.LIVE, [camlink.OPEN_ONLY]))
         self.assertEqual([c for c, _ in wrap.sent].count(camlink.LIVE), 1)
-        link.close()  # ends our session, so the next connection starts with live_on clear
-        self.assertEqual(wrap.sent[-1], (camlink.LIVE, [camlink.END_SESSION]))
+        link.close()  # on the USB screen it ends our session, so the next connection starts with live_on clear
+        self.assertEqual([p for c, p in wrap.sent if c == camlink.LIVE][-1], [camlink.END_SESSION])
         self.assertEqual(closed, [1])
+
+    def test_a_link_that_ends_in_live_view_brings_the_picture_back(self) -> None:
+        """Live view is black after live 0x200, and live 3 brings it back (camera 2026-12-28): also when a session's
+        own end sent the 0x200 before the link closes."""
+        for ended in (False, True):
+            wrap, closed = GatedWrap(), []
+            link = camlink.PtpTransport(wrap, camshell.Guard(ALLOW, may_grab=True), lambda: closed.append(1))
+            link.product, wrap.gui = camshell.MTP_PID, 0x5100
+            link.live(1 | camlink.WRITES_OFF)
+            if ended:
+                link.live(camlink.END_SESSION)
+            link.close()
+            lives = [p[0] for c, p in wrap.sent if c == camlink.LIVE]
+            self.assertEqual(lives, [0x101, camlink.END_SESSION, camlink.OPEN_ONLY])
+            self.assertEqual(closed, [1])
 
     def test_a_shell_line_after_end_session_opens_the_session_again(self) -> None:
         wrap = GatedWrap()

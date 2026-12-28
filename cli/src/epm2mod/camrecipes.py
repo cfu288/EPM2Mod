@@ -1028,7 +1028,7 @@ CHECK_WAIT = 180.0
 #: The GUI states of the PC sub-app's screens, the only ones an upload starts from. Every good MTP flash (tasks 051 to
 #: 054) started at 0x6005, the USB screen; the one that went wrong (056, 2026-12-21) started at 0x5100, live view left
 #: by a webcam session, and the upload buffer 0xA08F3200-0xA3243240 overlaps the GPU areas live view uses.
-PC_SCREENS = range(0x6003, 0x6006)
+PC_SCREENS = camlink.PC_SCREENS
 
 
 def require_pc_screen(link: FirmupLink, say: Callable[[str], None]) -> int:

@@ -35,6 +35,11 @@ PEEK, LIVE, OBJSYNC = 0x9484, 0x9487, 0x9489
 #: camera's PTP session open after our client leaves, so CloseSession does not come).
 WRITES_OFF, OPEN_ONLY, END_SESSION = 0x100, 3, 0x200
 LIVE_PARAMETERS = (1, 2, OPEN_ONLY, 1 | WRITES_OFF, 2 | WRITES_OFF, END_SESSION)
+#: The card runner's copy of the GUI state (u16; the log-menu state block 0xBE4FD040 + 86, set at each change of
+#: state; in every usb-tools build). V camera, MTP runs 2026-12-12.
+GUI_STATE = 0xBE4FD096
+#: The states of the camera's USB screen.
+PC_SCREENS = range(0x6003, 0x6006)
 #: The largest peek the camera answers, and the uncached view it reads from.
 PEEK_MAX, LOW, HIGH = 0x200000, 0x80000000, 0xC0000000
 #: The camera's answers.
@@ -156,6 +161,8 @@ class PtpTransport:
         self.lock = threading.Lock()
         #: True while live holds our session: ``close`` then ends it on the camera too (``END_SESSION``).
         self.lived = False
+        #: True when live ever answered OK on this link, also after ``END_SESSION``.
+        self.opened = False
         #: The camera's USB product id, when the link knows it (0x012F: MTP); 0 when not known.
         self.product = 0
 
@@ -185,7 +192,7 @@ class PtpTransport:
         with self.lock:
             code, _, _ = self.wrap.request(LIVE, [parameter])
         if code == OK:
-            self.lived = parameter != END_SESSION
+            self.lived, self.opened = parameter != END_SESSION, True
         return code
 
     def shell(self, line: str) -> str:
@@ -199,7 +206,7 @@ class PtpTransport:
         with self.lock:
             if self.product == camshell.MTP_PID and not self.lived:
                 code, _, _ = self.wrap.request(LIVE, [OPEN_ONLY])
-                self.lived = code == OK
+                self.lived = self.opened = code == OK
             return self.shell_session.run(line)
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
@@ -242,13 +249,23 @@ class PtpTransport:
         return answer, rparams
 
     def close(self) -> None:
-        """End our session on the camera (live ``END_SESSION``, when live ran), then close the link."""
+        """End our session on the camera (live ``END_SESSION``, when live ran), then close the link.
+
+        Live view goes black when our session ends, with the icons still on, and no key brings it back (camera
+        2026-12-28). ``OPEN_ONLY`` does. The USB screen has no picture to lose, so nothing is sent there.
+        """
         with self.lock:
             try:
-                if self.lived:
-                    # a link that is gone raises: the camera ends the session when the cable comes out
-                    with contextlib.suppress(UnavailableError, OSError):
+                # a link that is gone raises: the camera ends the session when the cable comes out
+                with contextlib.suppress(UnavailableError, OSError):
+                    if self.lived:
                         self.wrap.request(LIVE, [END_SESSION])
+                    if self.opened and self.product == camshell.MTP_PID:
+                        _, _, gui = self.wrap.request(
+                            PEEK, [GUI_STATE, 2], receive=True, limit=PEEK_MAX
+                        )
+                        if int.from_bytes(gui, "little") not in PC_SCREENS:
+                            self.wrap.request(LIVE, [OPEN_ONLY])
             finally:
                 self.closer()
 

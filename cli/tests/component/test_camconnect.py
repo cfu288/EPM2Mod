@@ -98,7 +98,10 @@ class CameraWrap:
 
 
 class EndsTheSession(unittest.TestCase):
-    """A command that opened our live session ends it (live 0x200) before the link closes, on every exit."""
+    """A command that opened our live session ends it (live 0x200) before the link closes, on every exit. The camera shows
+    live view, so live 3 brings its picture back."""
+
+    ENDS = [camlink.OPEN_ONLY, camlink.END_SESSION, camlink.OPEN_ONLY, "closed"]
 
     def run_cli(self, *argv: str, fail: bool = False) -> list[object]:
         camera = FakeCamera()
@@ -125,15 +128,15 @@ class EndsTheSession(unittest.TestCase):
         return [*lives, events[-1]]
 
     def test_battery(self) -> None:
-        self.assertEqual(self.run_cli("camera", "battery"), [camlink.OPEN_ONLY, camlink.END_SESSION, "closed"])
+        self.assertEqual(self.run_cli("camera", "battery"), self.ENDS)
 
     def test_battery_that_fails(self) -> None:
         self.assertEqual(
-            self.run_cli("camera", "battery", fail=True), [camlink.OPEN_ONLY, camlink.END_SESSION, "closed"]
+            self.run_cli("camera", "battery", fail=True), self.ENDS
         )
 
     def test_usb_mode(self) -> None:
-        self.assertEqual(self.run_cli("camera", "usb-mode", "auto"), [camlink.OPEN_ONLY, camlink.END_SESSION, "closed"])
+        self.assertEqual(self.run_cli("camera", "usb-mode", "auto"), self.ENDS)
 
 
 

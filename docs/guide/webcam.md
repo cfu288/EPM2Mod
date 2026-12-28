@@ -27,7 +27,7 @@ You only need to set up the webcam once. It requires macOS 13 or later and EPM2M
    - FaceTime: select it from the **Video** menu at the top of the screen.
 
    If EPM2Mod E-PM2 does not appear in the list, quit and reopen the video app (for Meet, reload the tab). If it is in the list but the app shows no picture after 30 seconds, restart the Mac. An EPM2Mod update can cause this.
-4. When you close the video app, the webcam stops automatically after 10 seconds. The camera's screen and settings return, and you can unplug the cable.
+4. When you close the video app, the webcam stops automatically after 10 seconds. The camera shows live view again with your own settings. To look at your photos on the camera, unplug the cable first.
 
 If the camera's screen is dark, press the shutter button halfway to light it.
 

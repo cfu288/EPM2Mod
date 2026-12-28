@@ -55,6 +55,8 @@ class World:
     def __init__(self, tmp_path: Path, patch: pytest.MonkeyPatch, mine: dict[int, int] | None = None) -> None:
         """``mine``: the owner's own settings."""
         self.camera = camera = FakeCamera({"P1010001.JPG": b"old"})
+        for page in webcamlab.VIDEO_PAGES:  # live view shows a picture
+            camera.memory[page + webcamlab.VIDEO_PART[0]] = bytes(range(256)) * (webcamlab.VIDEO_PART[1] // 256)
         camera.usb, camera.gui, camera.quality = "mtp", 0x5100, ()
         camera.settings |= {i: [0, 0] for i in featurecases.START}
         camera.settings |= {i: [0, 0] for i in (25, 43, 45, 48, 82, 161, 405, *featurecases.MODE)}
@@ -130,6 +132,14 @@ def test_a_fault_of_the_stream_fails_its_own_case(world: World, fault: dict[str,
     world.report |= fault
     found = verdicts(world, STREAM)
     assert [name for name, outcome in found.items() if outcome != "passed"] == named.split()
+
+
+def test_a_black_live_view_after_the_webcam(world: World) -> None:
+    """One value in one of the two pages is a black screen (camera 2026-12-28)."""
+    start, size = webcamlab.VIDEO_PART
+    world.camera.memory[webcamlab.VIDEO_PAGES[1] + start] = bytes([11, 128]) * (size // 2)
+    found = verdicts(world, STREAM)
+    assert [name for name, outcome in found.items() if outcome != "passed"] == ["test_ends_when_asked"]
 
 
 #: A real session, as ``epm2mod camera webcam --report`` wrote it.

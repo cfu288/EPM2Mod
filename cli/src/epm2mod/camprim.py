@@ -29,7 +29,7 @@ from .camlink import (
     parse_events,
     peek_allowed,
 )
-from . import flashlock
+from . import camlink, flashlock
 from .errors import UnavailableError
 
 F = TypeVar("F", bound=Callable[..., Any])
@@ -49,9 +49,7 @@ def primitive_of(entry: str, sample: tuple[Any, ...]) -> Callable[[F], F]:
     return register
 
 
-#: The card runner's copy of the GUI state (u16; the log-menu state block 0xBE4FD040 + 86, set at each change of
-#: state; in every usb-tools build). V camera, MTP runs 2026-12-12.
-GUI_STATE = 0xBE4FD096
+GUI_STATE = camlink.GUI_STATE
 #: The word that MediaCtrl::isMediaWriting reads: 1 from RecordController's MEDIA_ACCESS_STARTED (0x7EA78D8F) to
 #: its FINISHED (0x7EA78D22), while the camera writes a photo (uncached view of 0x602B0D08). V camera mflag1
 #: 2026-12-12: 1 from +0.014 s to +1.255 s after a full press.
