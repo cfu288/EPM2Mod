@@ -140,8 +140,8 @@ def main():
         name = [n for n, a in HANDLERS.items() if a == w][0]
         o.add(at, struct.pack("<I", STUB), "`sdk api` table 0x%08X, %s (CustomPrint, printing), handler word: 0x%08X -> "
               "0x%08X, a stock `clr d0; retf`: the shell command cannot enter the code below" % (TABLE, name, w, STUB))
-    for sec, what in ((".ka", "KEEP, its two entries KI and KS, PMFT and PMFE"),
-                      (".kb", "BACK2 (Preset MF on again), FOC, SETS, LOGK and T_PMFK")):
+    for sec, what in ((".ka", "KEEP, its entry KS, PMFT and PMFE"),
+                      (".kb", "BACK2 (Preset MF on again), FOC, SETS, LOGK, T_PMFK and KEEP's entry KI")):
         lo, hi = RUNS[sec]
         code = section(sec)
         print("%s: %d B, %d free" % (sec, len(code), hi - lo - len(code)))
@@ -161,7 +161,8 @@ def main():
            "away in SCN or a Myset. A camera in MF "
            "without the mark is in the user's own MF, and nothing changes there. At each refresh of the live-view panel: "
            "Preset MF goes off when MF has ended or the mode is another one, and the mark stays only in SCN and in a "
-           "Myset; with the mark, back in the mode and with a lens that answers, it goes on again. Reset Basic and Reset "
+           "Myset; with the mark, back in the mode and with a lens that answers, it goes on again. A refresh in the "
+           "middle of a mode change decides nothing. Reset Basic and Reset "
            "Full write 0 to the setting. Event snap_keep. It puts the build id %s of data/logdict/events-%s.json into the "
            "log's block header. Needs the specs of data/builds/%s.json before it."
            % (MARK, bid.hex(), bid.hex(), BASE_BUILD), o.ops, _build_id=bid.hex(),

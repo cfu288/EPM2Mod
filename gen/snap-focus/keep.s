@@ -5,12 +5,16 @@
 # Preset MF went on, plus 0x80 when the camera was in MF before the press, plus 0x40 while the camera is away in SCN or in a
 # Myset. Only a press of Fn sets it, so a camera in MF without a mark is the user's own MF, and nothing here touches it.
 # Dial states: 1-4 P, A, S, M; 42 SCN; 53-56 Myset1-4.
-.equ SB,     PST+104         # Preset MF's state (snap.s): +0 0 off, 1 or 2 on, 3 or 4 an error; +3 1: an error goes back to AF
+.equ SB,     PST+104         # Preset MF's state (snap.s): +0 0 off, 1 or 2 on, 3 or 4 an error; +3 1: an error goes back to AF;
+                             # +6 the mode dial's state that BACK saw last (snap.s leaves it alone)
+.equ LOCKED, 0x605a5b50      # u8, 1: the firmware loads a mode's settings, and Set_CameraInfo writes nothing
 
 .section .ka,"ax"
 # KEEP(d0 = 1: may switch Preset MF on again): at each refresh of the live-view panel, before snap.s reads its state.
 # On, and MF has ended or the mode is another one: Preset MF is off. In SCN and in a Myset the mark stays, with 0x40.
 # Off with a mark, after SCN or a Myset (P, A, S and M count as one mode) or after a start: Preset MF goes on again.
+# A mode change writes the dial, then locks the settings (LOCKED) and loads them, focus mode last. A refresh can come in the
+# middle: KI and KS do nothing while the settings are locked, and BACK waits until two refreshes see the same dial.
 KEEP:
     mov d0,a3
     mov %(mark)d,d0
@@ -49,7 +53,8 @@ KEEP:
     beq 6f
     cmp 53,d3
     bcs 7f
-6:  or 0x40,d2
+6:  movbu d3,(6,a2)
+    or 0x40,d2
     mov %(mark)d,d0
     mov d2,d1
     call SETS,[d2,d3],12
@@ -68,6 +73,10 @@ KEND:                            # Preset MF is off, and no longer waits for its
 BACK:
     cmp 0,a3
     beq 9b
+    movbu (6,a2),d0
+    movbu d3,(6,a2)
+    cmp d3,d0
+    bne 9b                       # the mode has just changed: its focus mode may not be there yet
     cmp d3,d1
     beq 1f
     btst 0x40,d2
@@ -186,16 +195,25 @@ T_PMFK:
     clr d0
     ret [d2,d3,a2,a3],24
 
-.section .ka,"ax"
-# In place of T_INIT's `movbu (SB),d0` and of STATE's `mov SB,a2`.
-KI: clr d0
+# In place of T_INIT's `movbu (SB),d0`.
+KI: movbu (LOCKED),d0
+    cmp 0,d0
+    bne 1f
     call KEEP,[d2,d3,a2,a3],20
-    movbu (SB),d0
+1:  movbu (SB),d0
     jmp KI_BACK
-KS: mov 1,d0
+
+.section .ka,"ax"
+# In place of STATE's `mov SB,a2`. While the settings are locked, STATE ends here with its result, the state byte.
+KS: mov SB,a2
+    movbu (LOCKED),d0
+    cmp 0,d0
+    bne 1f
+    inc d0
     call KEEP,[d2,d3,a2,a3],20
-    mov SB,a2
     jmp KS_BACK
+1:  movbu (a2),d0
+    ret [d2,d3,a2,a3],32
 
 # The end of T_PMF, d0 or d2 = its result: set the mark.
 PMFT:

@@ -19,7 +19,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "gen"))
 import common as C  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "interval-clock", "fix-reset-basic-1", "webcam-18", "2027.03.09"
+NAME, BASE_BUILD, BUILD, LABEL = "interval-clock", "fix-reset-basic-1", "webcam-18", "2027.03.10"
 END_OLD, END_NEW = "data/specs/card-runner-end-6.json", "data/specs/card-runner-end-7.json"
 SITE, SITE_OLD = 0x7ECDFC1F, "ddf234ffff0004"    # the wake handler's `call 0x7ECD3111,[],4`
 LO, END = 0x7E799818, 0x7E799A10                 # free in the pool 0x7E79944E-0x7E79A16B (tools/freespace.py area)
