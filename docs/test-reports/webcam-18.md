@@ -267,7 +267,7 @@ Each test runs where it can show a result. The emulator tests menus, buttons, se
 | The picture never stands still for more than half a second. | Camera | passed, 2026-12-28 |
 | The Mac has each picture at once: half of them within 50 ms. | Camera | passed, 2026-12-28 |
 | The webcam writes nothing to my card. | Camera | passed, 2026-12-28 |
-| When I stop the webcam, the camera ends its recording and says so. | Camera | passed, 2026-12-28 |
+| When I stop the webcam, the camera ends its recording, and its screen shows live view again. | Camera | passed, 2026-12-28 |
 | The Mac gets each frame once and whole, by the camera's own list of frames. | Camera | passed, 2026-12-28 |
 | The webcam starts on a camera that I switched on with another function, such as Magnify, on my movie button, and the button magnifies after it, with the cable still in. | Camera | passed, 2026-12-28 |
 | The webcam starts when my movie quality is Motion JPEG. | Camera | passed, 2026-12-28 |
@@ -286,7 +286,7 @@ Each test runs where it can show a result. The emulator tests menus, buttons, se
 
 | Test | Where | Result |
 |---|---|---|
-| Each photo that I take with the shutter button lands in my folder on the Mac, whole and once. | Camera | passed, 2026-12-28 |
+| Each photo that I take with the shutter button lands in my folder on the Mac, whole and once, and the camera's screen shows live view when I stop. | Camera | passed, 2026-12-28 |
 
 ## What failed
 
@@ -297,6 +297,7 @@ Each test runs where it can show a result. The emulator tests menus, buttons, se
 ## What was not tested
 
 - **USB update**, needs a person: I update the camera over USB with its screen lit, and then it runs the new version.
+- **Webcam**, a long run: The webcam streams for an hour and more, past two resets of the movie's tables, until the camera's heat stays level.
 - **Debug Log** has no test of its own on a camera.
 - **Disable IBIS** has no test of its own on a camera.
 - **Run Custom Script** has no test of its own on a camera.
