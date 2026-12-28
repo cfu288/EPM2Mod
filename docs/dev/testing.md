@@ -167,7 +167,8 @@ people's cameras have other settings than the test camera.
 
 `--record-cases` keeps each case that passed from every start of a release, with the names of the starts, in
 `docs/release-tests/NAME.json`. A later failure takes the case out again. The file also keeps the sha256 of the build's two
-images, which the camera results need. Commit that file.
+images, which the camera results need, and the minutes that the run took. A run of every case from every start sets the
+minutes. A shorter run can only raise them. Commit that file.
 
 To find out what else changed, each case compares the camera's state at its end with
 `docs/release-tests/baseline.json`, which holds what the last release did. When a change is intended, add it to
@@ -274,7 +275,9 @@ A new or changed camera case first passes without one:
    `on=(EMULATOR, CAMERA)` only when the set-up works on a camera without writing its memory.
 3. Put the set-up in `given` (`cli/tests/featurecases.py`), and judge one behavior in the test. The docstring is one
    sentence from the photographer's seat.
-4. Wait for a state, never for a fixed time. Find menu rows by their text.
+4. Wait for a state, never for a fixed time. In the emulator, `lab.press` presses a key and waits until the camera's screens
+   have handled it. When the key opens a menu page, give the page in `opens`. To check that a key does nothing, use `lab.key`,
+   which waits the full time. Find menu rows by their text.
 5. Put the fault back that the case is for, and see that this case fails and no other.
 
 ### Putting the camera back

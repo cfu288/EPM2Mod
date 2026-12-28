@@ -19,6 +19,8 @@ PACK = ("Portra 400", "Gold 200", "Superia 400", "Kodachrome")
 
 def load(lab: Lab) -> list[str]:
     """Load Looks, Load; the texts of the firmware that changed."""
+    # with interval shooting on, the firmware loads the texts of Preset MF 3.4 s after the start (webcam-18)
+    lab.ask("run", ms=lab.start_ms)
     before = lab.ask("texts")
     lab.menu("Custom Menu", UTILITY, "Load Looks", choose="Load")
     lab.ask("run", ms=2500)

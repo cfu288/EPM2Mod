@@ -119,6 +119,16 @@ uv run python gen/usb-card-write/mkspec.py --build
 # then webcam-16 and webcam-17: webcam-15 with usb-screen-6 and usb-screen-7 in place of usb-screen-5 (only a webcam
 # session keeps the screen off)
 uv run python gen/usb-screen/mkspec.py --build
+# then snap-focus-2 on webcam-17: Preset MF comes back after a power-off, a Myset and SCN; it writes its log dictionary and
+# the build fix-preset-mf-1
+uv run python gen/snap-focus/mkspec_keep.py "$work/snap-focus-keep"
+# then myset-reset-basic on fix-preset-mf-1: Reset, Basic with a Myset on leaves the Myset first; it writes its log dictionary
+# and the build fix-reset-basic-1
+uv run python gen/myset/mkspec_reset.py "$work/myset-reset"
+# then card-runner-end-7, which reaches the Firmware screen in every shooting mode, and interval-clock on
+# fix-reset-basic-1 with it: a start without the clock is a normal start. The second one writes its log dictionary and webcam-18
+uv run python gen/card-runner/mkspec_end.py "$work/runner-end-any" --any-mode
+uv run python gen/interval/mkspec_clock.py "$work/interval-clock"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may

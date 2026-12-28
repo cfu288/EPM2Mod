@@ -39,7 +39,8 @@ flowchart TD
 | `interval_shooting/myset-settings` | Off | Load a Myset | Frame, the two times and Time Lapse Movie do not change | [Probe] |
 | `interval_shooting/art-bkt` | Off, ART BKT On | Time Lapse Settings On | ART BKT is Off while the camera waits, and On again after it | [Probe] |
 | `interval_shooting/off-on` | Waiting | Switch the camera off and on | Time Lapse Settings is Off, and Frame and the times stay | [Probe] |
-| `interval_shooting/lost-clock` | Time Lapse Settings stored On, clock lost | Switch the camera on | A known bug: the camera starts with iAUTO in use, and after a mode change its keys do nothing until it is switched off and on | [To do][bugs] |
+| `interval_shooting/lost-clock` | Time Lapse Settings stored On, clock lost | Switch the camera on | The camera starts normally in my shooting mode, and Time Lapse Settings is Off (emulator) | [Tests] |
+| `interval_shooting/start-with-clock` | Time Lapse Settings stored On, clock set | Switch the camera on | The camera starts in my shooting mode and waits for the shutter button (emulator) | [Tests] |
 | `interval_shooting/reset` | Waiting | Reset Basic or Full | Time Lapse Settings is Off, Frame is 99 and both times are 1 s. The notes expected 10 photos and 5 s ([to do]) | [Probe] |
 
 For Fn while the camera waits, see the [Mysets chart] and the [snap focus chart].
@@ -62,7 +63,5 @@ screen in use, and the settings 483 to 486.
 [tests]: ../test_interval_shooting.py
 
 [to do]: ../../../../TODO.md#interval-shooting
-
-[bugs]: ../../../../TODO.md#bugs-to-fix-in-the-next-release
 
 [working notes]: ../../../../experiments/2026-11-13-intervalometer/NOTES.md

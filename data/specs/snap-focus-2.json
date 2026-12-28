@@ -1,0 +1,180 @@
+{
+ "name": "snap-focus-2",
+ "description": "Preset MF comes back as it was after a power-off, after a Myset and after SCN, and a press of Fn does nothing while interval shooting waits (gen/snap-focus/keep.s). Setting 542 holds the mark: 0 while Preset MF is off, else the mode dial's state where it went on, + 0x80 when the camera was in MF before, + 0x40 while it is away in SCN or a Myset. A camera in MF without the mark is in the user's own MF, and nothing changes there. At each refresh of the live-view panel: Preset MF goes off when MF has ended or the mode is another one, and the mark stays only in SCN and in a Myset; with the mark, back in the mode and with a lens that answers, it goes on again. Reset Basic and Reset Full write 0 to the setting. Event snap_keep. It puts the build id 8963d474dcc53708 of data/logdict/events-8963d474dcc53708.json into the log's block header. Needs the specs of data/builds/webcam-17.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "8963d474dcc53708",
+ "_symbols": {
+  "KEEP": "0x7E9B9AD6",
+  "LG2": "0x7E9B8E6F",
+  "BACK2": "0x7E9B8E07",
+  "FOC": "0x7E9B8E90",
+  "LOGK": "0x7E9B8ECD",
+  "T_PMFK": "0x7E9B8EF1",
+  "PMFE": "0x7E9B9B9B"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D87D0",
+   "expect": "208e9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF97F0",
+   "_note": "`sdk api` table 0x7EBF8180, n04 (CustomPrint, printing), handler word: 0x7E9B8E20 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D87DC",
+   "expect": "648e9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF97FC",
+   "_note": "`sdk api` table 0x7EBF8180, n05 (CustomPrint, printing), handler word: 0x7E9B8E64 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88D8",
+   "expect": "bd9a9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98F8",
+   "_note": "`sdk api` table 0x7EBF8180, n26 (CustomPrint, printing), handler word: 0x7E9B9ABD -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the code below"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598AB6",
+   "expect": "cc21030500dd154bfbff8004f1d8dd7a35feffb01cf1d8dd9e6ffeff8008f8bc28230cfcdc3b4ec07edd5f35feffb01cf8bc2afcdc4c4ec07edd4f35feffb01cf8bc2cfcdc5d4ec07edd3f35feffb01cf8bc2efcdc6e4ec07edd2f35feffb01cf8bc30fcdc7f4ec07edd1f35feffb01cf8bc32fcdc904ec07edd0f35feffb01cfccca14ec07e4204f0639c4208f8630250420cf0604210f8600290084214f17cf060230c4218f860023c421cf063f1d24220f863022a584224f1e8dd5262b4ff000cf1e8dd8c34feff30145844fcdcd74ec07eddb534feffb01c5848fcdceb4ec07edda634feffb01c584cfcdcff4ec07edd9734feffb01c5850fcdc134fc07edd8834feffb01c5854fc",
+   "new": "f1e32c1e02dd475dccff00041482aa00c875fccc54990000dd2a921f00000483fcdea8d04fbe89f8e13ff042a000c85aa003c63eadc916dd83f3ffff8008a003c845a001c907f8ee80c93c00f05289f8e13fa535c61caf2ac806af35c414f8e6402c1e0289dd7df3ffffc00c8002ca10082c1e0204dd6df3ffffc00c8003dd79f3ffffc00cdff014bf00c8fbadc80ff8ee40c8deaf04c5efa504c5ebdc95f2ffff00cd5efff014fca8a8d04fbedc09921f008001cd4cfff014fcdea8d04fbedc0993230082f1ea08fccc54990000dd74911f00000483fca8a8d04fbe28ffa001c5118eddd7f2ffff8008a003c805f8e6802c1e0289ddedf2ffffc00c8005ddf9f2ffffc00cf1d8dff018",
+   "_addr": "0x7E9B9AD6",
+   "_note": "KEEP, its two entries KI and KS, PMFT and PMFE (266 B in segment 2, in the bytes of `sdk api` handlers of CustomPrint 0x7E9B9AD6-0x7E9B9BF4)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x597DE7",
+   "expect": "0488dd5542feffb01c88dd7a7cfeff800800fafe1001dfa008cfa0f8fed8cd7d7d0004f0083df82a0cf1d62a04f1e9f0f2f1e2fccc03030500ddb057fbff8004f1d8dd1542feffb01cf1d8dd397cfeff8008f1e8cd25fb300c00dfa030cf20fafe84fea004c24e3e2210fcccb636c07e4204fccc5577bf7e420898dd616fb4ff000c98dd9c41feff3014fcdcd236c07edd8f41feff3014fcdcdc36c07edd8241feff3014fcdcee36c07edd7541feff3014ca6f3df8200c210cfccc39b4bf7e42044708dd346fb4ff000ccdd17c0004580c3dfad158014704f004f82510f0f15c043dfad1100185f7db7050615144d93dfad110013cfad0340185f7db7151605044d9fccc04030500dde1",
+   "new": "cd89008008a003c846a002c833f8ee80c92af8ee40c829a001c82afcdc1456ed7edd35df3200200cf004f8255cf0f1cd5a008008a003c817ca4ea001c811dc010d00002c9b028501cd6900c00cf8ee40c810f8e280f21e2c1e0289cd5600c00c00dda16eb6ff8008b000c81c00f8ee80c90340f852038004cd4e00c00c8001ddbfa01f00f020dff014fccc21c00000dd829e1f00000408a001c9048a012c9b02dd7b69ccff0004a000c8042a0288df80088287ddc869ccffc00c888dddb56dccff0004dfc00cf8c208f212f8c310f21ecdb9ff8008f8c018f2188190002c0f09dd4a06b1ff0000dfc00c2ce201dd2e69ccff0004a001c807dca53f4800080c8001cdc5ffc00c00dff018",
+   "_addr": "0x7E9B8E07",
+   "_note": "BACK2 (Preset MF on again), FOC, SETS, LOGK and T_PMFK (266 B in segment 2, in the bytes of `sdk api` handlers of CustomPrint 0x7E9B8E07-0x7E9B8F2F)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x791D66",
+   "expect": "fca8a8d04fbe",
+   "new": "dcf16de0ffcb",
+   "_addr": "0x7EBB2D86",
+   "_note": "snap-focus's T_INIT: `movbu (SB),d0` -> `jmp KI`, which runs KEEP first"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1E78",
+   "expect": "fcdea8d04fbe",
+   "new": "dcf06cdcffcb",
+   "_addr": "0x7EBF2E98",
+   "_note": "snap-focus's STATE: `mov SB,a2` -> `jmp KS`, which runs KEEP first"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA2601D",
+   "expect": "8288dff018",
+   "new": "dc5d2bb7ff",
+   "_addr": "0x7EE4703D",
+   "_note": "snap-focus's PMF3 and PMF9: `mov d0,d2; mov d2,d0; ret` -> `jmp PMFT`, which sets the mark"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1BFBD",
+   "expect": "dc61a00000",
+   "new": "dcbecbb7ff",
+   "_addr": "0x7EE3CFDD",
+   "_note": "snap-focus's PMF2: `jmp PMF9` -> `jmp PMFE`, which sets the mark"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB42F8",
+   "expect": "a4cee37e",
+   "new": "f18e9b7e",
+   "_addr": "0x7EED5318",
+   "_note": "Fn dispatcher table, code 621 (Preset MF): T_PMF -> T_PMFK, which does nothing while interval shooting waits and else goes on to T_PMF"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "56",
+   "new": "89",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 56 -> 89 (data/logdict/events-8963d474dcc53708.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "41",
+   "new": "63",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 41 -> 63 (data/logdict/events-8963d474dcc53708.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "80",
+   "new": "d4",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 80 -> d4 (data/logdict/events-8963d474dcc53708.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "ee",
+   "new": "74",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 ee -> 74 (data/logdict/events-8963d474dcc53708.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "b5",
+   "new": "dc",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 b5 -> dc (data/logdict/events-8963d474dcc53708.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "02",
+   "new": "c5",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 02 -> c5 (data/logdict/events-8963d474dcc53708.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "9d",
+   "new": "37",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 9d -> 37 (data/logdict/events-8963d474dcc53708.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "93",
+   "new": "08",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 93 -> 08 (data/logdict/events-8963d474dcc53708.json)"
+  }
+ ]
+}

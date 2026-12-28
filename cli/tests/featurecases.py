@@ -43,7 +43,7 @@ from envs import (
     root_files,
 )
 from fanout import Profile
-from featurelab import DIALS, Lab
+from featurelab import DIALS, Lab, serve
 
 from epm2mod import (
     camlink,
@@ -78,7 +78,24 @@ step "Exposure compensation +0.7"
   set 2 170
   wait 1
   expect get 2 == 170 [C1]
-"""
+{end}"""
+#: The camera scripts, by the kind of card: what each does after ``SCRIPT``'s step. Movie mode: from P.
+SCRIPTS = {
+    "script": "",
+    "unstamped script": "",
+    "script into movie mode": """
+step "Movie mode, on the mode screen"
+  key MENU LEFT OK
+  wait 1
+""",
+    "script into playback": """
+step "Playback"
+  camera-only "playback: the lab needs its stand-in for the pictures"
+  shell ui key skey 135 0
+  shell ui key skey 135 1
+  wait 2
+""",
+}
 
 
 class NotRun(Exception):
@@ -151,13 +168,29 @@ class Bench:
         self.stock = self.writer.table()
         # the English texts, which the checks name menu rows by, with the build's own
         self.state(Profile("english", {1009: [1]}))
-        with Lab(self.image, state=str(folder / "state.json")) as lab:
+        self._server: subprocess.Popen[str] | None = None
+        state = str(folder / "state.json")
+        with Lab(self.image, server=self.server(), state=state) as lab:
             self.texts: list[str] = lab.ask("texts")
         self._cards: dict[str, Path] = {}
 
+    def server(self) -> subprocess.Popen[str]:
+        """The lab server that the runs share: half of a short run went into the start of a new one, whose compiled code
+        is slow at first. Each run starts a new camera in it."""
+        if self._server is None:
+            self._server = serve()
+        return self._server
+
+    def drop_server(self) -> None:
+        """End the shared lab server; the next run starts another."""
+        if self._server is not None:
+            self._server.kill()
+            self._server.communicate()
+            self._server = None
+
     def card(self, kind: str) -> Path:
         """A card of a kind: empty, looks (a look pack) or damaged looks, raw (one RAW), raws (two), raws and a
-        movie (the newest file), script (a camera script) or unstamped script."""
+        movie (the newest file), or a camera script (``SCRIPTS``)."""
         if kind in self._cards:
             return self._cards[kind]
         card = self._cards[kind] = self.folder / f"card-{kind.replace(' ', '-')}"
@@ -172,13 +205,15 @@ class Bench:
                 bits = bytearray(pack.read_bytes())
                 bits[len(bits) // 2] ^= 1
                 pack.write_bytes(bits)
-        if kind.endswith("script"):
+        if kind in SCRIPTS:
             # compiled and stamped only: `epm2mod script stage` also checks it in the emulator, for minutes
             paths = RepoPaths(ROOT)
             tables = json.loads(paths.location("script_tables").read_text())
             form = camscript.Format.load(tables)
             seed = scriptlab.stamp_seed(paths, paths.build(self.build), not STANDARD)
-            test = camscript.parse(SCRIPT.format(build=self.build), form)
+            test = camscript.parse(
+                SCRIPT.format(build=self.build, end=SCRIPTS[kind]), form
+            )
             data, _ = camscript.compile_test(test, seed, form)
             if (
                 kind == "unstamped script"
@@ -211,13 +246,28 @@ class Bench:
         card: str = "empty",
         given: Check | None = None,
     ) -> Outcome:
-        """Start the camera from the profile, do the set-up, run the check, and read the state it leaves."""
+        """Start the camera from the profile, do the set-up, run the check, and read the state it leaves. After a run that
+        did not pass, the next one gets a new lab server."""
+        got = None
+        try:
+            got = self._run(check, profile, card, given)
+            return got
+        finally:
+            if got is None or got.state != "passed":
+                self.drop_server()
+
+    def _run(
+        self, check: Check, profile: Profile, card: str, given: Check | None
+    ) -> Outcome:
+        """``run`` on the shared lab server."""
         start: dict[str, Any] = {
             "state": self.state(profile),
             "card": str(self.card(card)) if profile.card else None,
             **({} if profile.clock else {"rtc": None}),
         }
-        with Lab(self.image, texts=self.texts, **start) as lab:
+        with Lab(
+            self.image, self.texts, server=self.server(), settled=True, **start
+        ) as lab:
             try:
                 if given is not None:
                     given(lab, profile)
@@ -241,7 +291,8 @@ class Bench:
             return Outcome("passed", "", lab.measured, end)
 
     def close(self) -> None:
-        """End the lab."""
+        """End the labs."""
+        self.drop_server()
         self.writer.__exit__(None, None, None)
 
 
@@ -289,7 +340,7 @@ def case(
     given: Check | None = None,
     starts: Callable[[Profile], bool] = lambda _: True,
     card: str = "empty",
-    only_known: bool = False,
+    only_alone: bool = False,
     new: bool = False,
     tool: str = "",
     lines: tuple[str, ...] = (),
@@ -315,8 +366,8 @@ def case(
         given: the set-up; when it breaks, the case did not run.
         starts: which start settings it takes (fanout.py).
         card: the kind of card (``Bench.card``).
-        only_known: it is nothing but a known fault (features.json), which must fail until it is fixed. Such a fault
-            runs alone, from its own settings.
+        only_alone: it runs only from the settings that features.json gives it: a known fault (``known``), which must
+            fail until it is fixed, or a start that the combinations leave out (``alone``), which must pass.
         new: the last release has no such behavior, so there is nothing to compare what else changed with.
         tool: the function runs the boot lab ``gen/TOOL/lab.mjs`` on its ``Bench``, once for all its cases, and returns
             its lines (``PASS TEXT`` or ``FAIL TEXT``).
@@ -352,8 +403,8 @@ def case(
                 _judge_lines(request, check, tool, lines, needs)
 
         elif EMULATOR in where:
-            params = [] if only_known else _params(feature, name, starts)
-            params += _known(feature, name)
+            params = [] if only_alone else _params(feature, name, starts)
+            params += _alone(feature, name)
             if CAMERA in where:
                 assert starts(
                     ON_CAMERA
@@ -418,20 +469,22 @@ def _params(feature: str, name: str, starts: Callable[[Profile], bool]) -> list[
     ]
 
 
-def _known(feature: str, name: str) -> list[Any]:
-    """The known faults of a case, each from its own settings."""
+def _alone(feature: str, name: str) -> list[Any]:
+    """The starts of a case that run alone, each from its own settings; one of a known fault must fail."""
+    about = fanout.FEATURES[feature]
     return [
         pytest.param(
-            fanout.of_levels(known, fault["levels"]),
-            id=known,
+            fanout.of_levels(start, own["levels"]),
+            id=start,
             marks=[
                 pytest.mark.on(EMULATOR),
                 pytest.mark.starts("few"),
-                pytest.mark.xfail(reason=fault["why"], strict=True),
+                *([pytest.mark.xfail(reason=own["why"], strict=True)] if fault else []),
             ],
         )
-        for known, fault in fanout.FEATURES[feature].get("known", {}).items()
-        if fault["check"] == name
+        for fault, key in ((True, "known"), (False, "alone"))
+        for start, own in about.get(key, {}).items()
+        if own["check"] == name
     ]
 
 

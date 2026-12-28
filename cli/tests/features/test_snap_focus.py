@@ -2,20 +2,33 @@
 
 from __future__ import annotations
 
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+
 from fanout import Profile
 from feature_checks import (
     FN,
     FN_FUNCTION,
+    INTERVAL_WAIT,
     MF,
+    MOVIE_BUTTON,
+    MOVIE_FUNCTION,
+    MYSET1,
+    PASM_DIALS,
     PRESET_MF,
+    S_AF,
     TIME_LAPSE,
+    alive,
+    changed,
     focus_mode,
+    in_pasm,
     left,
     ready,
     spec,
 )
 from featurecases import CameraCase, NotRun, case
-from featurelab import Lab
+from featurelab import DIALS, Lab
 
 from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
 
@@ -25,12 +38,18 @@ DISTANCES = {0: 2000, 6: 1000}
 IN_USE = 0xC021
 
 
+def attach(lab: Lab) -> None:
+    """A lens that goes where Preset MF sends it."""
+    at = spec("snap-focus")
+    asks = [at["LG"], spec("snap-focus-2")["LG2"]]
+    lab.ask("lens", ask=asks, reply=at["CB"], focal=17)
+
+
 def a_lens(lab: Lab, p: Profile) -> None:
     """Preset MF on Fn, and a lens that goes where it is sent."""
     ready(lab, p)
     lab.ask("put", values={FN_FUNCTION: PRESET_MF})
-    at = spec("snap-focus")
-    lab.ask("lens", ask=at["LG"], reply=at["CB"], focal=17)
+    attach(lab)
 
 
 def from_autofocus(p: Profile) -> bool:
@@ -42,7 +61,7 @@ def from_autofocus(p: Profile) -> bool:
 def test_the_lens_is_sent_to_my_distance(lab: Lab, p: Profile) -> None:
     """Fn sends the lens to my Preset MF distance."""
     want = DISTANCES[lab.ask("get", id=451)]
-    lab.key(FN, 1500)
+    lab.press(FN, 1500)
     state = lab.ask("peek", at=STATE, n=16)
     target, reached = (int.from_bytes(state[i : i + 4], "little") for i in (8, 12))
     lab.saw("sent to and reached (mm)", (target, reached))
@@ -56,7 +75,7 @@ def test_the_lens_is_sent_to_my_distance(lab: Lab, p: Profile) -> None:
 @case("snap focus", on=EMULATOR, given=a_lens, covers=["snap_focus/fn-mf"])
 def test_fn_switches_to_mf(lab: Lab, p: Profile) -> None:
     """Fn switches the camera to manual focus."""
-    lab.key(FN, 1500)
+    lab.press(FN, 1500)
     lab.saw("focus mode in use", lab.ask("tag", tag=IN_USE))
     assert lab.ask("tag", tag=IN_USE) == MF, "the camera is not in MF"
 
@@ -73,10 +92,10 @@ def test_fn_again_brings_my_autofocus_back(lab: Lab, p: Profile) -> None:
     if lab.ask("get", id=291) == MF:
         raise NotRun("the camera starts in MF")
     dial, before = lab.dial(), lab.table()
-    lab.key(FN, 1500)
+    lab.press(FN, 1500)
     if lab.ask("tag", tag=IN_USE) != MF:
         raise NotRun("Fn did not switch to MF")
-    lab.key(FN, 1500)
+    lab.press(FN, 1500)
     left(lab, dial, before)
 
 
@@ -89,8 +108,8 @@ def in_mf(lab: Lab, p: Profile) -> None:
 @case("snap focus", on=EMULATOR, given=in_mf, covers=["snap_focus/fn-back-from-mf"])
 def test_from_mf_it_goes_to_autofocus(lab: Lab, p: Profile) -> None:
     """When I was in MF already, Fn again goes to autofocus, as Olympus's own MF function does."""
-    lab.key(FN, 1500)
-    lab.key(FN, 1500)
+    lab.press(FN, 1500)
+    lab.press(FN, 1500)
     lab.saw("focus mode in use", lab.ask("tag", tag=IN_USE))
     assert lab.ask("tag", tag=IN_USE) != MF, "the camera stays in MF"
 
@@ -109,31 +128,233 @@ def test_nothing_in_movie_mode(lab: Lab, p: Profile) -> None:
     left(lab, dial, before)
 
 
-def in_c_af_while_waiting(lab: Lab, p: Profile) -> None:
-    """Preset MF on Fn, with C-AF, while interval shooting waits."""
-    show = lab.dial()
-    lab.ask("put", values={FN_FUNCTION: PRESET_MF})
-    at = spec("snap-focus")
-    lab.ask("lens", ask=at["LG"], reply=at["CB"], focal=17)
-    assert show in (1, 2, 3, 4) and lab.ask("get", id=482) == 1, "no interval wait"
+def waiting(lab: Lab, p: Profile) -> None:
+    """Preset MF on Fn, and interval shooting waiting for the shutter button."""
+    a_lens(lab, p)
+    lab.menu(*TIME_LAPSE, choose="On")
+    assert lab.ask("gui") >> 8 == INTERVAL_WAIT, "interval shooting does not wait"
 
 
 @case(
     "snap focus",
     on=EMULATOR,
-    given=in_c_af_while_waiting,
-    only_known=True,
+    given=waiting,
+    starts=lambda p: in_pasm(p) and p.clock,
+    new=True,
     covers=["snap_focus/interval-waits"],
 )
-def test_c_af_comes_back_after_interval_shooting(lab: Lab, p: Profile) -> None:
-    """Preset MF and back while interval shooting waits keeps my C-AF."""
-    before = lab.table()
-    lab.key(FN, 1500)
-    lab.key(FN, 1500)
-    lab.menu(*TIME_LAPSE, choose="Off")
-    now = lab.table()
-    lab.saw("AF Mode", now[291][:2])
-    assert now[291][1] == before[291][1], f"AF Mode {before[291][:2]} -> {now[291][:2]}"
+def test_fn_does_nothing_while_interval_shooting_waits(lab: Lab, p: Profile) -> None:
+    """Fn does nothing while interval shooting waits, as Olympus's own MF function, so my AF mode stays."""
+    dial, before = lab.dial(), lab.table()
+    for _ in range(2):
+        lab.key(FN, 1500)
+        after = lab.dial(), changed(before, lab.table())
+        lab.saw("mode dial and settings after the press", after)
+        assert after == (dial, ""), f"mode dial {dial} -> {after[0]}; {after[1]}"
+
+
+# ---- what ends Preset MF, and what brings it back
+
+
+def in_p(lab: Lab, p: Profile) -> None:
+    """Preset MF on Fn, in P, and the movie button on Myset1, which has S-AF."""
+    a_lens(lab, p)
+    if lab.dial() != DIALS["P"]:
+        lab.mode("P")
+    lab.ask("put", values={999 + n: 0 for n in range(1, 9)})
+    lab.ask("myset", n=1, values={291: S_AF, 677: 0})
+    lab.ask("put", values={MOVIE_FUNCTION: MYSET1})
+
+
+def is_on(lab: Lab) -> None:
+    """Preset MF is on: the camera is in MF, and the lens has reached my distance."""
+    lab.until(lambda: lab.ask("peek", at=STATE, n=1)[0] == 2)
+    # from MF, a Myset loaded in the first 8 ms after the lens arrives ends Preset MF for good (webcam-18)
+    lab.ask("run", ms=100)
+    state = lab.ask("peek", at=STATE, n=16)
+    at, mode = int.from_bytes(state[12:16], "little"), lab.ask("tag", tag=IN_USE)
+    want = DISTANCES[lab.ask("get", id=451)]
+    got = {"state": state[0], "the lens is at (mm)": at, "focus mode in use": mode}
+    lab.saw("Preset MF", got)
+    on = {"state": 2, "the lens is at (mm)": want, "focus mode in use": MF}
+    assert got == on, f"Preset MF is not on: {got}, not {on}"
+
+
+def af_mode(lab: Lab) -> list[int]:
+    """My AF mode: AF Mode, S-AF+MF and C-AF+TR."""
+    return [lab.ask("get", id=i) for i in (291, 672, 677)]
+
+
+def off_and_on(lab: Lab) -> None:
+    """Switch the camera off and on with its lens."""
+    with tempfile.TemporaryDirectory() as folder:
+        state = Path(folder) / "state.json"
+        lab.restart(state, ready=lambda: attach(lab), settled=True)
+
+
+def a_myset_and_back(lab: Lab) -> None:
+    """Load Myset1 with the movie button and leave it with the next press."""
+    lab.press(MOVIE_BUTTON, 1500)
+    # a next press 100 ms after this one lost Preset MF from some starts (webcam-18), and nobody is that fast
+    lab.ask("run", ms=1000)
+    assert lab.dial() not in PASM_DIALS, "Myset1 is not on"
+    assert lab.ask("tag", tag=IN_USE) != MF, "Myset1's own AF mode is not in use"
+    lab.press(MOVIE_BUTTON, 1500)
+    assert lab.dial() in PASM_DIALS, "Myset1 is still on"
+
+
+def another_mode_and_back(lab: Lab, mode: str) -> None:
+    """Change to another shooting mode and back to P."""
+    lab.mode(mode)
+    lab.mode("P")
+
+
+#: What Preset MF comes back after.
+KEPT: dict[str, Callable[[Lab], None]] = {
+    "off and on": off_and_on,
+    "a Myset": a_myset_and_back,
+    "SCN": lambda lab: another_mode_and_back(lab, "SCN"),
+}
+
+
+def comes_back(lab: Lab, after: str) -> None:
+    """Fn switches Preset MF on. It is on again after ``after``, and Fn brings the AF mode from before it back."""
+    mine = af_mode(lab)
+    lab.press(FN, 1500)
+    is_on(lab)
+    KEPT[after](lab)
+    is_on(lab)
+    lab.press(FN, 1500)
+    lab.saw("my AF mode before and after", (mine, af_mode(lab)))
+    if mine[0] == MF:  # then it goes to autofocus: test_from_mf_it_goes_to_autofocus
+        assert af_mode(lab)[0] == S_AF, "the camera stays in MF"
+    else:
+        assert af_mode(lab) == mine, f"my AF mode {mine} -> {af_mode(lab)}"
+    assert lab.ask("peek", at=STATE, n=1) == [0], "Preset MF is still on"
+
+
+@case("snap focus", on=EMULATOR, given=in_p, new=True, covers=["snap_focus/off-on"])
+def test_it_comes_back_after_off_and_on(lab: Lab, p: Profile) -> None:
+    """When I switch the camera off and on, Preset MF is on again, and Fn brings my AF mode back."""
+    comes_back(lab, "off and on")
+
+
+@case(
+    "snap focus",
+    on=EMULATOR,
+    given=in_p,
+    new=True,
+    covers=["snap_focus/myset", "mysets/preset-mf"],
+)
+def test_it_comes_back_after_a_myset(lab: Lab, p: Profile) -> None:
+    """When I load a Myset and leave it, Preset MF is on again, and Fn brings my AF mode back."""
+    comes_back(lab, "a Myset")
+
+
+@case(
+    "snap focus",
+    on=EMULATOR,
+    given=in_p,
+    new=True,
+    covers=["snap_focus/scn-and-back"],
+)
+def test_it_comes_back_after_scn(lab: Lab, p: Profile) -> None:
+    """When I change to SCN and back, Preset MF is on again, and Fn brings my AF mode back."""
+    comes_back(lab, "SCN")
+
+
+def ends_after(lab: Lab, mode: str) -> None:
+    """Preset MF, then another shooting mode and back: my AF mode is there again."""
+    mine = af_mode(lab)
+    lab.press(FN, 1500)
+    is_on(lab)
+    another_mode_and_back(lab, mode)
+    lab.saw("my AF mode before and after", (mine, af_mode(lab)))
+    assert af_mode(lab) == mine, f"my AF mode {mine} -> {af_mode(lab)}"
+    assert lab.ask("peek", at=STATE, n=1) == [0], "Preset MF is still on"
+
+
+@case(
+    "snap focus", on=EMULATOR, given=in_p, new=True, covers=["snap_focus/pasm-change"]
+)
+def test_it_ends_in_another_mode(lab: Lab, p: Profile) -> None:
+    """When I change from P to A and back, Preset MF is off, and my AF mode is back."""
+    ends_after(lab, "A")
+
+
+@case(
+    "snap focus",
+    on=EMULATOR,
+    given=in_p,
+    starts=from_autofocus,
+    new=True,
+    covers=["snap_focus/movie-and-back"],
+)
+def test_it_ends_in_movie_mode(lab: Lab, p: Profile) -> None:
+    """When I change to movie mode and back, Preset MF is off, and my AF mode is back."""
+    ends_after(lab, "movie")
+
+
+@case(
+    "snap focus",
+    on=EMULATOR,
+    given=in_p,
+    starts=lambda p: not from_autofocus(p),
+    new=True,
+    covers=["snap_focus/movie-and-back-mf"],
+)
+def test_from_mf_it_stays_on_through_movie_mode(lab: Lab, p: Profile) -> None:
+    """When I was in MF before the press, Preset MF is still on after movie mode, with the lens at my distance."""
+    lab.press(FN, 1500)
+    is_on(lab)
+    another_mode_and_back(lab, "movie")
+    is_on(lab)
+
+
+def my_own_mf(lab: Lab, p: Profile) -> None:
+    """As ``in_p``, with AF Mode MF."""
+    in_p(lab, p)
+    focus_mode(lab, MF)
+
+
+@case(
+    "snap focus", on=EMULATOR, given=my_own_mf, new=True, covers=["snap_focus/own-mf"]
+)
+def test_my_own_mf_is_left_alone(lab: Lab, p: Profile) -> None:
+    """In my own MF, no start, Myset or mode change moves the lens or switches Preset MF on."""
+
+    def watch() -> None:
+        attach(lab)
+        lab.ask("watch", at=spec("snap-focus")["DRIVE"], name="the lens is sent")
+
+    watch()
+    lab.ask("events")
+    a_myset_and_back(lab)
+    for mode in ("SCN", "A", "movie"):
+        another_mode_and_back(lab, mode)
+    with tempfile.TemporaryDirectory() as folder:
+        lab.restart(Path(folder) / "state.json", ready=watch)
+    lab.ask("run", ms=1000)
+    sent, mode = lab.ask("events"), lab.ask("tag", tag=IN_USE)
+    lab.saw("moves of the lens, focus mode in use", (sent, mode))
+    assert not sent, "the lens was moved"
+    assert mode == MF, f"focus mode {mode} is in use, not MF"
+    assert lab.ask("peek", at=STATE, n=1) == [0], "Preset MF is on"
+
+
+@case("snap focus", on=EMULATOR, given=in_p, new=True, covers=["snap_focus/late-lens"])
+def test_it_waits_for_the_lens_after_off_and_on(lab: Lab, p: Profile) -> None:
+    """When I switch the camera on without a lens, it stays in MF without an error. With the lens, Preset MF is on."""
+    lab.press(FN, 1500)
+    is_on(lab)
+    with tempfile.TemporaryDirectory() as folder:
+        lab.restart(Path(folder) / "state.json")
+    state, mode = lab.ask("peek", at=STATE, n=1)[0], lab.ask("tag", tag=IN_USE)
+    lab.saw("without a lens: state, focus mode in use", (state, mode))
+    assert (state, mode) == (0, MF)
+    attach(lab)
+    alive(lab)  # live view draws its panel again, as with any press
+    is_on(lab)
 
 
 #: Preset MF's state: byte 0 (1 or 2: on; more: an error such as no lens), the target and the reached distance in mm.

@@ -12,7 +12,7 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from types import TracebackType
 from typing import Any
@@ -33,6 +33,7 @@ LIVE_VIEW = (0x51, 0x53, 0x5B)
 SETUP_PLACE = 10
 PLACES = {"ART": 2, "iAUTO": 3, "SCN": 4, "movie": 5, "P": 6, "A": 7, "S": 8, "M": 9}
 COLUMN = range(6, 10)  # P, A, S, M: one column
+RING = 6  # the columns of the mode screen, which RIGHT and LEFT go around: ART, iAUTO, SCN, movie, P to M, SETUP
 #: The mode dial's state for each shooting mode.
 DIALS = {"P": 1, "A": 2, "S": 3, "M": 4, "movie": 10, "SCN": 42, "iAUTO": 49, "ART": 51}
 #: The states of a menu row.
@@ -44,6 +45,14 @@ ROWS = {
     57: (76, 38, 12, 6, 12, 0),
 }
 PICKER = 38
+MODE_SCREEN = 99
+ARROWS = ("UP", "DOWN", "LEFT", "RIGHT")
+#: ``Lab.press`` holds a key for ``HOLD`` ms: the firmware reads the keys every 10 ms. The GUI has handled the key when it does
+#: nothing for this long (ms). On 5000 presses its pauses within one key were at most 30 after an arrow and 138 after another
+#: key (webcam-18, 2026-12-27). What the GUI does later, 380 ms and more after the press, is on a timer.
+HOLD, QUIET_ARROW, QUIET = 60, 50, 150
+#: The same after the start, whose last change of a setting is at 400 ms.
+QUIET_START = 300
 
 
 class LabStopped(Exception):
@@ -54,6 +63,18 @@ class NoRow(Exception):
     """A menu page has no such row, or the row is gray."""
 
 
+def serve() -> subprocess.Popen[str]:
+    """Start a lab server (emulator/boot/lab-serve.mjs)."""
+    env = dict(os.environ, OM_EMU_MODEL="E101", OM_EMU_DIR=emuenv.require_om_emu())
+    return subprocess.Popen(
+        emuenv.tool_command("lab-serve.mjs"),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        env=env,
+    )
+
+
 class Lab:
     """One emulated camera, started and in live view. ``texts``: the English texts by id, which rows are named by."""
 
@@ -62,24 +83,23 @@ class Lab:
         image: Path,
         texts: list[str] | None = None,
         start_ms: int = 3500,
+        server: subprocess.Popen[str] | None = None,
+        settled: bool = False,
         **boot: Any,
     ) -> None:
-        """Start an image; ``boot`` is the lab server's boot request (state, card, rtc)."""
-        env = dict(os.environ, OM_EMU_MODEL="E101", OM_EMU_DIR=emuenv.require_om_emu())
-        self.process = subprocess.Popen(
-            emuenv.tool_command("lab-serve.mjs"),
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            text=True,
-            env=env,
-        )
+        """Start an image; ``boot`` is the lab server's boot request (state, card, rtc). ``server``: a running lab server
+        (``serve``), which the caller ends; else the lab has its own. ``settled``: go on when the GUI is up and quiet, and
+        not only after ``start_ms``."""
+        self.own = server is None
+        self.process = server or serve()
         self.texts = texts or []
         #: what a check read and judged, for its report and for the comparison with the last release
         self.measured: list[str] = []
         self.start = {"bin": str(image), **boot}
         self.start_ms = start_ms
+        self.ask("fresh")
         self.ask("boot", **self.start)
-        self.ask("run", ms=start_ms)
+        self.started(settled)
 
     def __enter__(self) -> Lab:
         return self
@@ -90,8 +110,9 @@ class Lab:
         error: BaseException | None,
         trace: TracebackType | None,
     ) -> None:
-        self.process.kill()
-        self.process.communicate()
+        if self.own:
+            self.process.kill()
+            self.process.communicate()
 
     def ask(self, op: str, **args: Any) -> Any:
         """Send one request of emulator/boot/lab-serve.mjs and return its answer."""
@@ -110,12 +131,29 @@ class Lab:
         """Keep a value that a check judged (``measured``)."""
         self.measured.append(f"{what}: {value}")
 
-    def restart(self, state: Path, **changes: Any) -> None:
-        """Switch the camera off and on; ``changes`` replace parts of the start (a card, the clock)."""
+    def started(self, settled: bool = False) -> None:
+        """Let a camera that was just switched on start."""
+        if settled:
+            self.ask("settle", ms=self.start_ms, quiet=QUIET_START)
+        else:
+            self.ask("run", ms=self.start_ms)
+
+    def restart(
+        self,
+        state: Path,
+        ready: Callable[[], Any] | None = None,
+        settled: bool = False,
+        **changes: Any,
+    ) -> None:
+        """Switch the camera off and on; ``changes`` replace parts of the start (a card, the clock), and ``ready`` sets up
+        the new start before it runs (a lens). ``settled``: as for a new lab. Leave it out for a check that nothing happens
+        after the start."""
         self.ask("off", file=str(state))
         self.start |= {"state": str(state), **changes}
         self.ask("boot", **self.start)
-        self.ask("run", ms=self.start_ms)
+        if ready:
+            ready()
+        self.started(settled)
 
     def until(self, done: Callable[[], bool], timeout: float = 3.0) -> bool:
         """Let the camera run until ``done`` holds; False after ``timeout`` s of its time."""
@@ -126,9 +164,19 @@ class Lab:
         return done()
 
     def key(self, names: str, after: int = 400) -> None:
-        """Press and release each key of the space-separated ``names``."""
+        """Press and release each key of the space-separated ``names``, and wait for ``after`` ms. A check that a key does
+        nothing needs this wait."""
         for name in names.split():
             self.ask("key", name=name, after=after)
+
+    def press(self, names: str, after: int = 400, opens: Iterable[int] = ()) -> None:
+        """As ``key``, but go on as soon as the GUI has handled each key: for a key whose effect the next step sees.
+        ``opens``: the page blocks of which the key opens one. The GUI can pause before it does, so wait for it too.
+        """
+        for name in names.split():
+            quiet = QUIET_ARROW if name in ARROWS else QUIET
+            ask = {"hold": HOLD, "after": after, "quiet": quiet, "opens": [*opens]}
+            self.ask("key", name=name, **ask)
 
     def table(self) -> dict[int, list[int]]:
         """Every setting: id -> current, stored, bank 0 and bank 1 value."""
@@ -143,7 +191,7 @@ class Lab:
         for _ in range(8):
             if self.ask("gui") >> 8 in LIVE_VIEW:
                 return
-            self.key("MENU", 600)
+            self.press("MENU", 600)
         raise LabStopped(f"no live view: GUI state 0x{self.ask('gui'):04X}")
 
     def rows(self) -> list[tuple[int, int, int]]:
@@ -184,50 +232,53 @@ class Lab:
             )
             listed = [r[0] for r in rows]
             up = ids & set(listed) and not ids & set(below)
-            self.key("UP" if up else "DOWN")
+            self.press("UP" if up else "DOWN")
         raise NoRow(f"no row {text}: {[self.texts[i] for i in seen]}")
 
     def open_menu(self, tab: str) -> None:
         """From live view, open the full menu with the cursor on a tab's rows."""
         self.live_view()
-        self.key("MENU", 600)
+        self.press("MENU", 600, opens=[MODE_SCREEN])
         for _ in range(8):
-            if self.ask("block", n=99)[0] == SETUP_PLACE:
+            here = self.ask("block", n=MODE_SCREEN)[0]
+            if here == SETUP_PLACE:
                 break
-            self.key("RIGHT")
+            self.press(_toward(here, SETUP_PLACE))
         else:
             raise NoRow("the mode screen has no SETUP")
-        self.key("OK", 600)
+        self.press("OK", 600, opens=[15])
         if any(state == SELECTED for _, state, _ in self.rows()):
-            self.key("LEFT")
+            self.press("LEFT")
         for _ in range(8):
             b = self.ask("block", n=15)
             if self.texts[b[0] | b[1] << 8] == tab:
                 break
-            self.key("DOWN")
+            self.press("DOWN")
         else:
             raise NoRow(f"the menu has no tab {tab}")
-        self.key("RIGHT")
+        self.press("RIGHT")
 
     def place(self, name: str) -> None:
         """From live view, open the mode screen and move to a shooting mode's place (iAUTO's holds the Mysets)."""
         want = PLACES[name]
         self.live_view()
-        self.key("MENU", 600)
+        self.press("MENU", 600, opens=[MODE_SCREEN])
         for _ in range(12):
-            here = self.ask("block", n=99)[0]
+            here = self.ask("block", n=MODE_SCREEN)[0]
             if here == want:
                 return
-            both = here in COLUMN and want in COLUMN
-            self.key(("DOWN" if here < want else "UP") if both else "RIGHT")
+            if here in COLUMN and want in COLUMN:
+                self.press("DOWN" if here < want else "UP")
+            else:
+                self.press(_toward(here, want))
         raise NoRow(f"the mode screen does not reach {name}")
 
     def mode(self, name: str) -> None:
         """Choose a shooting mode on the mode screen from live view."""
         self.place(name)
-        self.key("OK", 900)
+        self.press("OK", 900)
         if name in ("ART", "SCN"):
-            self.key("OK", 900)
+            self.press("OK", 900)
         self.live_view()
 
     def menu(self, tab: str, *rows: str, choose: str | None = None) -> None:
@@ -236,11 +287,22 @@ class Lab:
         for i, row in enumerate(rows):
             self.select(row)
             if i + 1 < len(rows) or choose is not None:
-                self.key("RIGHT")
+                self.press("RIGHT", opens=[*ROWS, PICKER])
         if choose is not None:
             self.select(choose)
-            self.key("OK", 600)
+            self.press("OK", 600)
             self.live_view()
+
+
+def _column(place: int) -> int:
+    """The column of a place of the mode screen, from the left."""
+    return {SETUP_PLACE: 5}.get(place, min(place, COLUMN.start) - 2)
+
+
+def _toward(here: int, want: int) -> str:
+    """The arrow of the shorter way from one place of the mode screen to another."""
+    right = (_column(want) - _column(here)) % RING
+    return "RIGHT" if 2 * right <= RING else "LEFT"
 
 
 class LabLink:

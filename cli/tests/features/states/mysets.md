@@ -12,7 +12,7 @@ flowchart TD
     other["iAUTO, ART, SCN or movie<br/>The button does nothing"]
     second["Another Myset on"]
     off --->|"Button, or<br/>mode screen"| on
-    on -->|"Button, or<br/>P, A, S, M"| off
+    on -->|"Button, or<br/>P, A, S, M,<br/>or Reset Basic"| off
     on -->|"No button has it,<br/>and Mysets for<br/>iAUTO is Off"| off
     off -->|"Mode screen"| other
     on -->|"Mode screen:<br/>that Myset"| second
@@ -64,10 +64,10 @@ flowchart TD
 | `mysets/off-on` | Myset on | Switch the camera off and on | The Myset is still on with its saved values. A press leaves it | [Guide] |
 | `mysets/sleep` | Myset on | The camera sleeps, then wakes | Unknown. The emulator did not go to sleep | None |
 | `mysets/battery-out` | Myset on | Take the battery out without switching off | The camera starts without the Myset, with my settings (emulator; the camera may save at other moments) | [Probe] |
-| `mysets/reset-basic-row-off` | Myset on by Fn, Mysets for iAUTO Off | Reset Basic | A known bug ([to do][bugs]): the Myset is left, but my settings from before it come back instead of the defaults | [Probe] |
-| `mysets/reset-basic-row-on` | Myset on, Mysets for iAUTO On | Reset Basic | A known bug ([to do][bugs]): the Myset stays on with default values. After off and on it has its saved values again | [Probe] |
+| `mysets/reset-basic-row-off` | Myset on by Fn or the movie button, Mysets for iAUTO Off | Reset Basic | The Myset is left. My shooting mode is back with the default settings, also after off and on, and the saved Mysets stay | [Tests] |
+| `mysets/reset-basic-row-on` | Myset on, Mysets for iAUTO On | Reset Basic | As with Mysets for iAUTO Off | [Tests] |
 | `mysets/reset-full` | Myset on | Reset Full | iAUTO. All Mysets are erased, and Mysets for iAUTO is Off | [Probe] |
-| `mysets/preset-mf` | Preset MF on by Fn, the movie button has a Myset | Load the Myset and leave it | A known bug ([to do][bugs]): after the Myset the camera is in my autofocus mode, not at the preset distance | [Probe] |
+| `mysets/preset-mf` | Preset MF on by Fn, the movie button has a Myset | Load the Myset and leave it | The Myset has its own AF mode. After it, Preset MF is on again at my distance ([snap focus](snap_focus.md), build fix-preset-mf-1) | [Tests][preset tests] |
 
 ## Probes
 
@@ -92,3 +92,5 @@ saved Mysets.
 [to do]: ../../../../TODO.md#myset
 
 [bugs]: ../../../../TODO.md#bugs-to-fix-in-the-next-release
+
+[preset tests]: ../test_snap_focus.py

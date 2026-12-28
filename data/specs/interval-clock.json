@@ -1,0 +1,99 @@
+{
+ "name": "interval-clock",
+ "description": "A start with Time Lapse Settings (482) stored On and the clock not set is a normal start in the stored shooting mode, with the row Off. The GUI's wake handler 0x7ECDFC0F first calls CLK, which makes Olympus's own checks of 482 and of the clock (0x7ECD2D50, 0x7ECD5E61) and then Olympus's own cancel for a start (0x7ECD2E04); with a clock it changes nothing. 61 B in segment 1 at 0x7E799818; iv_no_clock (1029); the build id df93b7138c7d81f6 of data/logdict/events-df93b7138c7d81f6.json in the log's block header (gen/interval/clock.s). Needs the specs of data/builds/webcam-18.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "df93b7138c7d81f6",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x3787F8",
+   "expect": "6c7328256429206f66667365742825642920696e666f2d3e63757272656e745f636c735f7363745f6f66667365742825642900636861696e5f6f706572",
+   "new": "dd38955300800ca001c92add3ec65300a01ca000c91fddd6955300000c802bddeb5feeff00048190002c0504ddedfcd2ff0000ddc69853000004df0004",
+   "_addr": "0x7E799818",
+   "_note": "CLK, 61 B in a string pool of segment 1 that nothing reads, entered only from the wake handler in segment 3: with setting 482 On and the clock not set, excuteCancelIntervalForBoot 0x7ECD2E04 and iv_no_clock; then the call it replaces"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8BEBFF",
+   "expect": "ddf234ffff0004",
+   "new": "ddf99babff0004",
+   "_addr": "0x7ECDFC1F",
+   "_note": "the GUI's wake handler 0x7ECDFC0F, its first call: checkBootService 0x7ECD3111 -> CLK 0x7E799818, which ends with that call"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "42",
+   "new": "df",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 42 -> df (data/logdict/events-df93b7138c7d81f6.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "ed",
+   "new": "93",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 ed -> 93 (data/logdict/events-df93b7138c7d81f6.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "2c",
+   "new": "b7",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 2c -> b7 (data/logdict/events-df93b7138c7d81f6.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "b6",
+   "new": "13",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 b6 -> 13 (data/logdict/events-df93b7138c7d81f6.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "8b",
+   "new": "8c",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 8b -> 8c (data/logdict/events-df93b7138c7d81f6.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "9d",
+   "new": "7d",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 9d -> 7d (data/logdict/events-df93b7138c7d81f6.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "49",
+   "new": "81",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 49 -> 81 (data/logdict/events-df93b7138c7d81f6.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "71",
+   "new": "f6",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 71 -> f6 (data/logdict/events-df93b7138c7d81f6.json)"
+  }
+ ]
+}

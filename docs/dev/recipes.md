@@ -420,7 +420,7 @@ Run a camera script on the camera with no hands on its keys, then read its verdi
 4. Copy [data/cam/script-arm.txt](../../data/cam/script-arm.txt) to `/path/to/arm.txt`. For any build other than the pinned build, replace its label rows with the target build's label.
 5. Choose P, A, S, or M on the top menu. Then arm the run with `uv run epm2mod camera run /path/to/arm.txt`.
 6. Pull the cable so the camera switches off, then press **ON/OFF**. The run starts about 3 s after live view appears.
-7. Wait for the run to finish. On `runner-end` and later builds, the camera opens the Firmware screen in P, A, S, or M. On earlier builds, it focuses three times in a row. The `cmd_end` record in the log marks the end of the run.
+7. Wait for the run to finish. On `runner-end` and later builds, the camera opens the Firmware screen in P, A, S, or M, and from `card-runner-end-7` in every shooting mode. On earlier builds, it focuses three times in a row. The `cmd_end` record in the log marks the end of the run.
 8. Connect the camera in USB mode MTP and run `uv run epm2mod camera run data/cam/script-after.txt`. Then copy `EPM2LOG.BIN` from the card.
 9. Read the verdicts.
 

@@ -737,6 +737,8 @@ def passed_starts(got: list[dict[str, Any]]) -> dict[str, bool | None]:
     for r in got:
         start = r["id"].partition("[")[2].rstrip("]")
         good = r["outcome"] == "passed" or r["reason"].startswith("xfail")
+        if r["outcome"] == "skipped" and not good:
+            continue
         ran[start] = good and ran.get(start) is not False
     return ran
 

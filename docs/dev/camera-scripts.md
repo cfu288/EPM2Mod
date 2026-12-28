@@ -418,7 +418,7 @@ Decode logs with `uv run epm2mod log decode /path/to/EPM2LOG.BIN`:
 | `cmd_val` | `op.offset`, `op.length`, `value` | After `get` or `shell` (missing `cmd_val` means shell line did not return) |
 | `cmd_data` | `text0`, `text4` | 8-byte chunks of shell answer after `cmd_val` |
 | `cmd_end` | `end.status`, `end.offset`, `state` | Run ended before final flush and end signal. The end of the run |
-| `cmd_shown` | `presses`, `state` | After `cmd_end` on `runner-end` and later: the MENU presses back to live view and the GUI state at the end. No walk to the Firmware screen when `presses` is `8` (no live view) or `9` (not P, A, S or M) |
+| `cmd_shown` | `presses`, `state` | After `cmd_end` on `runner-end` and later: the MENU presses back to live view and the GUI state at the end. No walk to the Firmware screen when `presses` is `8` (no live view) or `9`. From `card-runner-end-7`, `9` means that the mode screen did not open or its SETUP was not reached. Before it, `9` means a mode other than P, A, S or M |
 
 ## Architecture
 

@@ -11,11 +11,14 @@ flowchart TD
     error["An error in live view<br/>no lens, or<br/>lens not supported"]
     af -->|"Fn"| on
     on -->|"Fn"| af
-    on -->|"Another shooting mode<br/>but SCN and back,<br/>Reset Basic, or a Myset"| af
-    on -->|"Off and on, or<br/>SCN and back"| mf
+    on -->|"Another shooting mode,<br/>or Reset Basic"| af
+    on -->|"SCN or a Myset"| away["Preset MF waits<br/>the AF mode of<br/>SCN or the Myset"]
+    away -->|"Back to P, A, S or M"| on
+    on -->|"Off and on,<br/>with a lens"| on
+    on -->|"Off and on,<br/>with no lens"| mf
     af ---->|"Fn, but no lens, or<br/>a lens that refuses"| error
     error -->|"A press, menu<br/>or playback"| af
-    mf -->|"Fn"| on
+    mf -->|"A lens is on,<br/>and live view<br/>draws again"| on
 ```
 
 | ID | From | Event | To | Source |
@@ -37,17 +40,22 @@ flowchart TD
 | `snap_focus/menu-playback` | Preset MF on | Open and close a menu, or playback | Preset MF stays on | [Probe] |
 | `snap_focus/playback-fn` | Preset MF on, in playback | Press Fn | Nothing | [Probe] |
 | `snap_focus/other-fn-function` | Preset MF on | Give Fn another function | Preset MF stays on. AF Mode is then the way back to autofocus | [Probe] |
-| `snap_focus/pasm-change` | Preset MF on | Change from P to A | Preset MF is off and the AF mode is back | [Probe] |
+| `snap_focus/pasm-change` | Preset MF on | Change from P to A | Preset MF is off and the AF mode is back | [Tests] |
 | `snap_focus/iauto-art` | iAUTO or ART | Press Fn | Preset MF goes on there too. A change to P switches it off | [Probe] |
 | `snap_focus/scn` | SCN | Press Fn | Nothing | [Probe] |
-| `snap_focus/scn-and-back` | Preset MF on | Change to SCN and back to P | A known bug ([to do][bugs]): the camera is in MF without the distance on the screen, not in my AF mode | [Probe] |
+| `snap_focus/scn-and-back` | Preset MF on in P, A, S or M | Change to SCN and back | Preset MF is on again: MF, the lens at my distance, and the distance on the screen. The next Fn brings my AF mode back | [Tests] |
 | `snap_focus/movie-mode` | Movie mode | Press Fn | Nothing | [Tests] |
-| `snap_focus/movie-and-back` | Preset MF on | Change to movie mode and back to P | My AF mode is back | [Probe] |
+| `snap_focus/movie-and-back` | Preset MF on, from autofocus | Change to movie mode and back to P, also with the camera switched off and on in movie mode | My AF mode is back | [Tests], [probe] |
+| `snap_focus/movie-and-back-mf` | Preset MF on, from MF | Change to movie mode and back to P | Preset MF stays on, with the lens at my distance | [Tests] |
 | `snap_focus/movie-records` | A movie records | Press Fn | Unknown | None |
-| `snap_focus/interval-waits` | Time Lapse Settings On, AF Mode C-AF or C-AF+TR | Press Fn twice, then Time Lapse Settings Off | A known bug: AF Mode stays on S-AF | [To do] |
-| `snap_focus/myset` | Preset MF on | Load a Myset and leave it | A known bug ([to do][bugs]): Preset MF is off, and the AF mode is back | [Probe] |
+| `snap_focus/interval-waits` | Time Lapse Settings On, interval shooting waits | Press Fn | Nothing, as with Olympus's own MF function. My AF mode is there after Time Lapse Settings Off | [Tests] |
+| `snap_focus/myset` | Preset MF on in P, A, S or M | Load a Myset and leave it | The Myset has its own AF mode. After it, Preset MF is on again, and the next Fn brings my AF mode back | [Tests] |
+| `snap_focus/on-in-a-myset` | Myset on | Press Fn, then leave the Myset or switch the camera off and on | Preset MF is off, as with every change that I make inside a Myset | [Probe] |
 | `snap_focus/myset-distance` | Any | Load a Myset | The Preset MF distance of the Myset comes into use | [Mysets guide] |
-| `snap_focus/off-on` | Preset MF on | Switch the camera off and on | A known bug ([to do][bugs]): the camera is in MF without the distance on the screen. The next Fn sends the lens there, and Fn after that goes back to autofocus | [Probe] |
+| `snap_focus/off-on` | Preset MF on, a lens on the camera | Switch the camera off and on | Preset MF is on again: MF, the lens at my distance, and the distance on the screen. The next Fn brings my AF mode back | [Tests] |
+| `snap_focus/late-lens` | Preset MF on | Switch the camera off, and on without a lens | MF, no distance on the screen and no error. When a lens is on and live view draws its panel again, Preset MF is on again | [Tests] |
+| `snap_focus/af-mode-off-on` | Preset MF on | Choose another AF Mode, then switch the camera off and on | Preset MF stays off, and the camera is in the AF mode that I chose | [Probe] |
+| `snap_focus/own-mf` | AF Mode MF, Preset MF off | A start, a Myset, SCN, movie mode or A | MF stays as it is. The lens does not move, and Preset MF stays off | [Tests] |
 | `snap_focus/sleep` | Preset MF on | The camera sleeps, then wakes | Unknown. The emulator did not go to sleep | None |
 | `snap_focus/lens-change` | Preset MF on | Change the lens | Unknown | None |
 | `snap_focus/reset-basic` | Preset MF on | Reset Basic | Preset MF is off, Fn has its default function, and the distance stays | [Probe] |
@@ -55,7 +63,8 @@ flowchart TD
 
 ## Probes
 
-Emulator, build webcam-17, 2026-12-26, with a made-up lens. After each event the probe read the focus mode in use, the
+Emulator, build webcam-17, 2026-12-26, with a made-up lens. The rows for a start, a Myset, SCN, movie mode and
+interval shooting come from the build fix-preset-mf-1, 2026-12-27. After each event the probe read the focus mode in use, the
 state byte of Preset MF and AF Mode, current and stored.
 
 [guide]: ../../../../docs/guide/snap-focus.md
@@ -67,9 +76,5 @@ state byte of Preset MF and AF Mode, current and stored.
 [probe]: #probes
 
 [tests]: ../test_snap_focus.py
-
-[to do]: ../../../../TODO.md#bugs-to-fix-in-the-next-release
-
-[bugs]: ../../../../TODO.md#bugs-to-fix-in-the-next-release
 
 [firmware]: ../../../../gen/snap-focus/snap.s

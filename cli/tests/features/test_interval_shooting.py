@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import tempfile
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from fanout import Profile
@@ -16,7 +18,7 @@ from feature_checks import (
     show_custom_menu,
 )
 from featurecases import CameraCase, case
-from featurelab import GRAY, Lab
+from featurelab import DIALS, GRAY, Lab
 
 from epm2mod import camrecipes
 from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
@@ -117,20 +119,99 @@ def test_not_without_the_clock(lab: Lab, p: Profile) -> None:
     assert gray(lab), "the row can be set"
 
 
+#: Setting 43 for each of P, A, S and M.
+MODES = {"P": 3, "A": 4, "S": 5, "M": 6}
+
+
+def shooting_mode(lab: Lab) -> tuple[int, int]:
+    """The shooting mode of the mode dial's last P, A, S or M, and the mode in use."""
+    return lab.ask("get", id=43), lab.ask("get", id=24)
+
+
+def start_with_it_on(lab: Lab, clock: bool) -> None:
+    """Start the camera with Time Lapse Settings stored On, as after a power loss in the wait."""
+    # the Mysets off the mode screen, so that its place iAUTO is iAUTO
+    lab.ask("load", table={482: [1] * 4, 442: [0] * 4})
+    with tempfile.TemporaryDirectory() as folder:
+        file = str(Path(folder) / "state.json")
+        lab.ask("state", file=file)
+        start = lab.start | {"state": file}
+        lab.ask("boot", **(start if clock else start | {"rtc": None}))
+    lab.ask("run", ms=lab.start_ms)
+
+
+def starts_normally(lab: Lab, mode: tuple[int, int]) -> None:
+    """Live view shows in this shooting mode with Time Lapse Settings Off, and the keys work in the next modes too."""
+    lab.live_view()
+    after = shooting_mode(lab)
+    lab.saw("shooting mode, in use", after)
+    assert after == mode, f"shooting mode, in use {after}, before {mode}"
+    assert lab.ask("gui") == 0x5100, f"GUI state 0x{lab.ask('gui'):04X}"
+    # a change of the mode reads the stored settings again: the row stays Off
+    for name in ("A", "iAUTO", "P"):
+        lab.mode(name)
+        assert lab.dial() == DIALS[name], f"the mode dial is {lab.dial()}, not {name}"
+        assert lab.ask("get", id=482) == 0, f"Time Lapse Settings is On in {name}"
+    alive(lab)
+
+
 @case(
     "interval shooting",
     on=EMULATOR,
-    only_known=True,
+    only_alone=True,
+    new=True,
     covers=["interval_shooting/lost-clock"],
 )
 def test_lost_clock(lab: Lab, p: Profile) -> None:
     """With Time Lapse Settings On and the clock lost, the camera starts in my shooting mode."""
-    lab.live_view()
-    in_use, mode = lab.ask("get", id=24), lab.ask("get", id=43)
-    lab.saw("shooting mode, in use", (mode, in_use))
-    assert in_use == mode, f"the dial is P, the shooting mode in use {in_use}"
-    lab.mode("A")
-    alive(lab)
+    starts_normally(lab, (MODES[p.dial],) * 2)
+
+
+@case(
+    "interval shooting",
+    on=EMULATOR,
+    only_alone=True,
+    new=True,
+    covers=["interval_shooting/lost-clock"],
+)
+def test_lost_clock_in_s(lab: Lab, p: Profile) -> None:
+    """With Time Lapse Settings On and the clock lost, the camera starts in S when S is my shooting mode."""
+    starts_normally(lab, (MODES[p.dial],) * 2)
+
+
+@case(
+    "interval shooting",
+    on=EMULATOR,
+    given=on,
+    starts=can_wait,
+    new=True,
+    covers=["interval_shooting/lost-clock"],
+)
+def test_a_lost_clock_ends_the_wait(lab: Lab, p: Profile) -> None:
+    """When the power goes while the camera waits and the clock is lost, it starts in my shooting mode, and the row is
+    Off."""
+    mode = shooting_mode(lab)
+    start_with_it_on(lab, clock=False)
+    starts_normally(lab, mode)
+
+
+@case(
+    "interval shooting",
+    on=EMULATOR,
+    given=on,
+    starts=can_wait,
+    new=True,
+    covers=["interval_shooting/start-with-clock"],
+)
+def test_a_start_with_the_clock_keeps_it(lab: Lab, p: Profile) -> None:
+    """When the power goes while the camera waits and the clock is set, it starts in my shooting mode with the row On."""
+    mode = shooting_mode(lab)
+    start_with_it_on(lab, clock=True)
+    after = shooting_mode(lab)
+    lab.saw("shooting mode, in use", after)
+    assert lab.ask("get", id=482) == 1, "Time Lapse Settings is Off"
+    assert lab.ask("gui") >> 8 == INTERVAL_WAIT, "the camera does not wait"
+    assert after == mode, f"shooting mode, in use {after}, before {mode}"
 
 
 FRAMES = 3

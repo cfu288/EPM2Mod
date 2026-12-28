@@ -483,9 +483,9 @@ def test_which_features_run_from_every_start() -> None:
     assert {"film simulations", "Run Custom Script", "webcam"} <= changed and "mysets" not in changed
 
 
-def recorded(root: Path, runs: dict[str, dict[str, bool | None]]) -> dict[str, Any]:
+def recorded(root: Path, runs: dict[str, dict[str, bool | None]], minutes: float = 1.0) -> dict[str, Any]:
     """What docs/release-tests/BUILD.json of a small checkout holds after a session with these runs."""
-    file = testcases.record_emulator(root, "webcam-17", runs, 1.0, ["a", "b"])
+    file = testcases.record_emulator(root, "webcam-17", runs, minutes, ["a", "b"])
     found: dict[str, Any] = json.loads(file.read_text())
     return found
 
@@ -539,6 +539,27 @@ def test_the_record_of_the_emulator_cases(checkout: Path, monkeypatch: pytest.Mo
     assert state() == "due"
 
 
+def test_the_minutes_are_those_of_the_last_complete_run(checkout: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A session that ran each needed case from each needed start sets the minutes, faster or slower. A part of one, such as
+    with -k or --feature, never lowers them, whatever the file already holds."""
+    fn, save = "tests/features/test_mysets.py::test_fn", "tests/features/test_mysets.py::test_save"
+    monkeypatch.setattr(testcases, "required_starts", lambda *_: {fn: {"stock", "second-camera"}, save: {"stock"}})
+    whole: dict[str, dict[str, bool | None]] = {"mysets.fn": {"stock": True, "second-camera": True}, "mysets.save": {"stock": True}}
+
+    def minutes(runs: dict[str, dict[str, bool | None]], took: float) -> float:
+        return float(recorded(checkout, runs, took)["emulator_cases"]["minutes"])
+
+    assert minutes(whole, 19.9) == 19.9
+    assert minutes(whole, 8.0) == 8.0  # faster
+    assert minutes(whole, 9.0) == 9.0  # slower
+    assert minutes({"mysets.fn": whole["mysets.fn"]}, 2.0) == 9.0  # -k or --feature: a case is missing
+    assert minutes({}, 1.0) == 9.0
+    a_start_missing = whole | {"mysets.fn": {"stock": True, "second-camera": None}}
+    assert minutes(a_start_missing, 2.0) == 9.0
+    assert minutes(a_start_missing, 12.0) == 12.0  # a part that took longer counts
+    assert minutes(whole | {"mysets.save": {"stock": False}}, 7.0) == 7.0  # a case that failed ran
+
+
 def result(name: str, on: str, outcome: str = "passed", starts: tuple[str, ...] = ("stock",)) -> dict[str, Any]:
     """One check's result, as the report has it."""
     return {
@@ -553,6 +574,7 @@ def test_each_environment_has_its_own_result() -> None:
 
     here = [result("info[stock]", testcases.EMULATOR, starts=("stock", "test-camera"))]
     assert conftest.passed_starts(here) == {"stock": True, "test-camera": None}
+    assert conftest.passed_starts([result("info[stock]", testcases.EMULATOR, "skipped")]) == {"stock": None}
     lines = conftest.report_lines([*here, result("info[camera]", testcases.CAMERA, "failed")])
     assert ["PASS" in x for x in lines if ": x (" in x] == [True, False] and "on the camera" in lines[-2]
 

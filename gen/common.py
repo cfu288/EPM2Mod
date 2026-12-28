@@ -148,8 +148,10 @@ def patch_build_id(o, blk, old_id, new_id, flush_range):
                 )
 
 
-def extend_dictionary(specs, new_events, note_fn, spec_name, feature):
-    """Extend the build's last log dictionary with new_events, compact it, and return (old_id, new_id)."""
+def extend_dictionary(specs, new_events, note_fn, spec_name, feature, changes=None):
+    """Extend the build's last log dictionary with new_events, compact it, and return (old_id, new_id).
+
+    ``changes``: {name of an event in it: the keys to replace}, such as its doc."""
     prev = [x for x in specs if "_build_id" in json.load(open(os.path.join(ROOT, x)))][-1]
     old = json.load(open(os.path.join(ROOT, prev)))["_build_id"]
     raw = json.load(open(os.path.join(ROOT, "data", "logdict", "events-%s.json" % old)))
@@ -159,6 +161,8 @@ def extend_dictionary(specs, new_events, note_fn, spec_name, feature):
     for ev in new_events:
         assert ev["id"] not in existing, ev["id"]
     events = d["events"] + [dict(copy.deepcopy(ev), spec=spec_name, feature=feature) for ev in new_events]
+    for name, change in (changes or {}).items():
+        next(e for e in events if e["name"] == name).update(change)
     bid = build_id(events)
     d["note"] = note_fn(old, prev)
     d["events"] = events

@@ -533,6 +533,11 @@ def required_starts(root: Path, build: str) -> dict[str, frozenset[str]]:
     return {name: frozenset(starts) for name, starts in found.items()}
 
 
+def _node(root: Path, case: Case) -> str:
+    """The test of a case, as ``required_starts`` names it."""
+    return f"{case.file.relative_to(root / 'cli').as_posix()}::test_{case.name}"
+
+
 def emulator_rows(root: Path, build: str, some: list[Case]) -> list[Row]:
     """These cases in the emulator, each with its state by its recorded run."""
     code, image = codedeps.Code(root), specs(root, build)
@@ -547,7 +552,6 @@ def emulator_rows(root: Path, build: str, some: list[Case]) -> list[Row]:
     out = []
     for case in some:
         done = ran.get("cases", {}).get(case.id)
-        node = f"{case.file.relative_to(root / 'cli').as_posix()}::test_{case.name}"
         if done is None:
             found = "due", "no recorded run from every start of a release"
         elif ran.get("against") != base:
@@ -556,7 +560,9 @@ def emulator_rows(root: Path, build: str, some: list[Case]) -> list[Row]:
             found = "due", "the build changed since its run"
         elif done["code"] != emulator_code(code, case):
             found = "due", "its code changed since its run"
-        elif lacks := sorted(needed.get(node, {"a start"}) - set(done["starts"])):
+        elif lacks := sorted(
+            needed.get(_node(root, case), {"a start"}) - set(done["starts"])
+        ):
             found = "due", f"it did not run from {', '.join(lacks)}"
         else:
             found = GOOD, f"{len(done['starts'])} start settings"
@@ -615,8 +621,9 @@ def record_emulator(
 ) -> Path:
     """Keep the emulator cases that passed from every start that a release needs, as ``emulator_cases`` of
     docs/release-tests/BUILD.json: each with the names of its start settings, the day and the code it ran, and how long
-    the session took. An earlier pass of the same build stays, unless the case failed now. The file gets the sha256 of the
-    build's images too (``images``).
+    the session took. An earlier pass of the same build stays, unless the case failed now. The minutes of a session that ran
+    everything a release needs replace the earlier ones, also when a case failed; another session never lowers them. The file
+    gets the sha256 of the build's images too (``images``).
 
     Args:
         root: the checkout.
@@ -634,6 +641,12 @@ def record_emulator(
     same = old.get("specs") == image and old.get("against") == base
     done = dict(old["cases"]) if same else {}
     by_id = {c.id: c for c in cases(root) if EMULATOR in c.on}
+    whole = all(
+        runs.get(c.id, {}).get(start) is not None
+        for c in by_id.values()
+        for start in required_starts(root, build).get(_node(root, c), ())
+    )
+    before = 0 if whole or not same else old.get("minutes", 0)
     for name, starts in runs.items():
         if False in starts.values():
             done.pop(name, None)
@@ -644,7 +657,7 @@ def record_emulator(
                 "code": emulator_code(code, by_id[name]),
             }
     doc["emulator_cases"] = {
-        "minutes": max(minutes, old.get("minutes", 0) if same else 0),
+        "minutes": max(minutes, before),
         "against": base,
         "specs": image,
         "cases": dict(sorted(done.items())),

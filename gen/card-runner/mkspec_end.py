@@ -2,9 +2,13 @@
 each run on the Firmware screen, not with three half presses of the shutter button (end.s).
 
     uv run python gen/card-runner/mkspec_end.py WORKDIR [SPEC BASE_BUILD BUILD LABEL]
+    uv run python gen/card-runner/mkspec_end.py WORKDIR --any-mode
     WORKDIR  scratch folder for the assembler files (outside the repository)
     SPEC ... default card-runner-end usb-tools-7 runner-end 2027.01.31; gen/run.sh gives them for each webcam
              build, for example card-runner-end-6 usb-tools-12 webcam-7 2027.02.11
+    --any-mode  write only the spec card-runner-end-7: card-runner-end-6 with the walk that reaches the Firmware screen
+             in every shooting mode (ANYMODE of end.s). It takes card-runner-end-6's place in a build, so it keeps that
+             spec's build id; gen/interval/mkspec_clock.py writes the dictionary with cmd_shown's new text
 
 console-restore moved card-runner-10's code unchanged into the string pool
 0x7E813170-0x7E813ED0 of segment 1 (tools/space-ledger/candidates.tsv: nothing reads it); the end's loop is found
@@ -33,6 +37,9 @@ from epm2mod.eventlog import expand  # noqa: E402
 NAME, BASE_BUILD, BUILD, LABEL = "card-runner-end", "usb-tools-7", "runner-end", "2027.01.31"
 if len(sys.argv) == 6:  # the same end on another base: WORKDIR SPEC BASE_BUILD BUILD LABEL (webcam-1)
     NAME, BASE_BUILD, BUILD, LABEL = sys.argv[2:]
+ANYMODE, BEFORE = sys.argv[2:] == ["--any-mode"], "card-runner-end-6"
+if ANYMODE:
+    NAME, BASE_BUILD = "card-runner-end-7", "usb-tools-12"
 POOL = (0x7E813170, 0x7E813ED0)                  # console-restore's pool for the runner
 LO = 0x7E813DC0                                  # after console-restore's last piece there (BK21, to 0x7E813DBE)
 # R_END from `mov 3,d3` (the half presses) to RUNNER's `ret [d2,d3,a2,a3],48`; S_HALF's address is read from it
@@ -43,6 +50,8 @@ KEYS = {k["name"]: k["code"] for k in json.load(open(os.path.join(ROOT, "data", 
 # Setup Menu, Firmware from live view in P, A, S or M with the cursor at tab 0, row 0: UP wraps from the first tab to
 # the last, Setup Menu (lab: the same frame as data/cam/script-screens.json's walk Firmware, MENU RIGHT OK DOWN x5 ...)
 WALK = "MENU RIGHT OK UP RIGHT DOWN DOWN DOWN DOWN DOWN RIGHT"
+if ANYMODE:  # from SETUP on the mode screen; the first UP wraps to Setup Menu, the second one to its last row, Firmware
+    WALK = "OK UP RIGHT UP RIGHT"
 PACE = 700                                       # ms after each key
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
 NOTES = "gen/card-runner/end.s"
@@ -110,12 +119,17 @@ def main():
     log_put = site - 25 + struct.unpack("<i", blk[site - BASE - 24:site - BASE - 20])[0]
     assert log_put == 0x7E4C9531, hex(log_put)  # log-menu's record routine (data/cam/script.json, lab.log_put)
     o = Ops(blk, b"")
-    old_id, bid = dictionary(desc["specs"])
+    if ANYMODE:
+        ids = [json.load(open(os.path.join(ROOT, "data", "specs", n + ".json")))["_build_id"] for n in
+               (os.path.basename(BASE_BUILD), BEFORE)]
+        old_id, bid = map(bytes.fromhex, ids)
+    else:
+        old_id, bid = dictionary(desc["specs"])
 
     walk = [KEYS[k] for k in WALK.split()]
     assert all(0 < c < 256 for c in walk), walk
-    asm = open(os.path.join(HERE, "end.s")).read() % {
-        "menu": KEYS["MENU"], "cmd_shown": EVENT["id"], "pace": PACE, "walk_text": WALK,
+    asm = ".equ ANYMODE, %d\n" % ANYMODE + open(os.path.join(HERE, "end.s")).read() % {
+        "menu": KEYS["MENU"], "right": KEYS["RIGHT"], "cmd_shown": EVENT["id"], "pace": PACE, "walk_text": WALK,
         "walk": ",".join(str(c) for c in walk)}
     targets = sorted(set(re.findall(r"(?:call|jmp)\s+0x([0-9a-f]{8})", asm)))
     asm = re.sub(r"((?:call|jmp)\s+)0x([0-9a-f]{8})", r"\1s_\2", asm)
@@ -134,15 +148,22 @@ def main():
 
     code, jump = section(".text"), section(".site")
     assert LO + len(code) <= POOL[1], "end.s does not fit: %d B" % len(code)
+    if ANYMODE:  # no byte more than the spec whose place it takes
+        with open(os.path.join(ROOT, "data", "specs", BEFORE + ".json")) as fh:
+            assert len(code) <= len(json.load(fh)["ops"][0]["new"]) // 2, "%d B" % len(code)
     assert blk[LO - BASE:LO - BASE + len(code)] == stock[LO - BASE:LO - BASE + len(code)], "the pool is in use there"
     assert len(jump) <= SPAN
-    o.add(LO, code, "ENDW, KP and WALK: the runner's end, %d B in console-restore's pool of segment 1 that nothing "
-          "reads (0x%08X-0x%08X): MENU until live view (at most 8), the menu cursor bytes 0x602BE48C and 0x602BE490 to "
-          "0 and, in P, A, S or M, the walk %s at %d ms a key, cmd_shown, a second flush, then RUNNER's end (capture block, "
-          "RUN, ret)"
-          % (len(code), POOL[0], POOL[1], WALK, PACE))
+    if ANYMODE:
+        how = ("the walk to SETUP on the mode screen (RIGHT until block 99 of the GUI's data model reads 10), the menu "
+               "cursor bytes 0x602BE48C and 0x602BE490 to 0 and the walk")
+    else:
+        how = "the menu cursor bytes 0x602BE48C and 0x602BE490 to 0 and, in P, A, S or M, the walk"
+    o.add(LO, code, "ENDW%s: the runner's end, %d B in console-restore's pool of segment 1 that nothing "
+          "reads (0x%08X-0x%08X): MENU until live view (at most 8), %s %s at %d ms a key, cmd_shown, a second flush, then "
+          "RUNNER's end (capture block, RUN, ret)" % ("" if ANYMODE else ", KP and WALK", len(code), POOL[0], POOL[1], how, WALK, PACE))
     o.add(site, jump + b"\xcb" * (SPAN - len(jump)), "R_END of the card runner (moved by console-restore): the three "
-          "half presses of the shutter button (`ui key skey 256`) and RUNNER's end -> `jmp ENDW` and nops")
+          "half presses of the shutter button (`ui key skey 256`) and RUNNER's end -> `jmp ENDW`%s and nops"
+          % (", KP, WALK" if ANYMODE else ""))
     for half in (0, 4):
         w = b"\xfc\xcc" + old_id[half:half + 4]
         i = blk.find(w)
@@ -152,14 +173,21 @@ def main():
             if a[k] != b[k]:
                 o.add(BASE + i + 2 + k, b[k:k + 1], "flush task, block header: build id byte %d %02x -> %02x "
                       "(data/logdict/events-%s.json)" % (half + k, a[k], b[k], bid.hex()))
+    if ANYMODE:
+        how = ("still-shooting or movie live view (at most 8 times), opens the mode screen, presses RIGHT until SETUP, sets the "
+               "menu's cursor bytes to tab 0, row 0 and walks")
+    else:
+        how = ("still-shooting live view (at most 8 times) and, in P, A, S or M (setting 43), sets the menu's cursor bytes to "
+               "tab 0, row 0 and walks")
     spec(NAME, "The card runner's end (%s): after cmd_end and its flush, a run ends on the Firmware screen in place "
          "of three half presses of the shutter button, so the end shows on the screen and nothing focuses. R_END "
-         "jumps to ENDW, which presses MENU until still-shooting live view (at most 8 times) and, in P, A, S or M "
-         "(setting 43), sets the menu's cursor bytes to tab 0, row 0 and walks %s; it writes cmd_shown (%d) and flushes again. %d B in the string pool "
+         "jumps to ENDW, which presses MENU until %s %s; it writes cmd_shown (%d) and flushes again. %d B in the string pool "
          "0x%08X-0x%08X of segment 1. The build id %s of data/logdict/events-%s.json in the log's block header. "
          "Needs the specs of data/builds/%s.json before it."
-         % (NOTES, WALK, EVENT["id"], len(code), POOL[0], POOL[1], bid.hex(), bid.hex(), BASE_BUILD), o.ops,
+         % (NOTES, how, WALK, EVENT["id"], len(code), POOL[0], POOL[1], bid.hex(), bid.hex(), BASE_BUILD), o.ops,
          _build_id=bid.hex())
+    if ANYMODE:
+        return
 
     desc = dict(desc)
     desc["what"] = desc["what"].replace(desc["label"], LABEL) + (

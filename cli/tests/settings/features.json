@@ -1,5 +1,5 @@
 {
- "about": "What each feature depends on, factor by factor (factors.json), with what happens at each value where the feature does not simply work: off (it does nothing there, by design), or what is different. V: seen in the emulator by the feature's check. I: read in the code named. U: not looked at. tests/features runs each case in the emulator in combinations that hold every pair of values of these factors. A known fault runs alone, from its own levels, and must fail until it is fixed; the combinations leave its pair of levels out. specs: the patch specs of the feature; a changed spec makes the results of the cases that use the feature due again. shared: the specs of no single feature, with what they are; a change of one makes every result due. accepted: an environment without a case, with the reason (epm2mod release status).",
+ "about": "What each feature depends on, factor by factor (factors.json), with what happens at each value where the feature does not simply work: off (it does nothing there, by design), or what is different. V: seen in the emulator by the feature's check. I: read in the code named. U: not looked at. tests/features runs each case in the emulator in combinations that hold every pair of values of these factors. A known fault runs alone, from its own levels, and must fail until it is fixed; the combinations leave its pair of levels out. alone: a start that must pass and that the combinations leave out. specs: the patch specs of the feature; a changed spec makes the results of the cases that use the feature due again. shared: the specs of no single feature, with what they are; a change of one makes every result due. accepted: an environment without a case, with the reason (epm2mod release status).",
  "shared": {
   "custom-menu-rows-9": "the Custom Menu's rows of every feature",
   "build-label": "the name on the Firmware screen",
@@ -13,8 +13,8 @@
  "usb only": ["usb-tools-12", "card-looks-10"],
  "features": {
   "mysets": {
-   "specs": ["myset-button-2", "myset-coverage", "myset-log-2", "myset-modescreen-3", "myset-panel-4", "myset-touch", "myset-label", "myset-list"],
-   "code": "gen/myset (button2.s, list.s, touch.s, label.s), specs myset-button-2, myset-coverage, myset-modescreen-3, myset-list, myset-touch",
+   "specs": ["myset-button-2", "myset-coverage", "myset-log-2", "myset-modescreen-3", "myset-panel-4", "myset-touch", "myset-label", "myset-list", "myset-reset-basic"],
+   "code": "gen/myset (button2.s, list.s, touch.s, label.s, reset.s), specs myset-button-2, myset-coverage, myset-modescreen-3, myset-list, myset-touch, myset-reset-basic",
    "depends": {
     "shooting mode": {"iAUTO": "off", "ART": "off", "SCN": "off", "movie": "off: the button's dispatcher is not reached (experiments/2026-12-04-myset-latch/NOTES.md section 4)"},
     "focus mode": {}, "Picture Mode": {}, "drive": {}, "ART BKT": {},
@@ -24,12 +24,8 @@
    }
   },
   "snap focus": {
-   "specs": ["snap-menu", "snap-focus"],
-   "known": {
-    "snap_focus_interval": {"check": "c_af_comes_back_after_interval_shooting", "levels": {"Time Lapse Settings": "On", "focus mode": "C-AF"}, "why": "In v2026.12.11 too. Olympus refuses its own Fn functions while interval shooting waits; Preset MF runs. The firmware holds C-AF at S-AF meanwhile, so the second press stores S-AF: C-AF is lost after interval shooting."},
-    "snap_focus_interval_tr": {"check": "c_af_comes_back_after_interval_shooting", "levels": {"Time Lapse Settings": "On", "focus mode": "C-AF+TR"}, "why": "As snap_focus_interval."}
-   },
-   "code": "gen/snap-focus/snap.s, specs snap-menu, snap-focus",
+   "specs": ["snap-menu", "snap-focus", "snap-focus-2"],
+   "code": "gen/snap-focus/snap.s, gen/snap-focus/keep.s, specs snap-menu, snap-focus, snap-focus-2",
    "depends": {
     "shooting mode": {"SCN": "off: the firmware has no Fn function there (its rule for setting 47)", "movie": "off"},
     "focus mode": {"MF": "the first press applies the preset (snap.s PMF4); the second goes to S-AF, as Olympus's MF function does"},
@@ -39,15 +35,16 @@
    }
   },
   "interval shooting": {
-   "specs": ["interval-timelapse-v2", "interval-frames-240"],
-   "known": {
-    "lost_clock": {"check": "lost_clock", "levels": {"Time Lapse Settings": "On", "clock": "unset"}, "why": "In v2026.12.11 too. The camera starts with iAUTO in use and gray menu rows, whatever its mode is; after a mode change its keys do nothing until it is switched off and on. Olympus's start-up code does this when it ends interval shooting because the clock is unset; only EPM2Mod's row can store Time Lapse Settings On."}
+   "specs": ["interval-timelapse-v2", "interval-frames-240", "interval-clock"],
+   "alone": {
+    "lost_clock": {"check": "lost_clock", "levels": {"Time Lapse Settings": "On", "clock": "unset"}, "why": "The settings are stored with iAUTO as the mode in use, so the start has to load the shooting mode. Before interval-clock it did not. No key press was found that leaves a camera so."},
+    "lost_clock_in_s": {"check": "lost_clock_in_s", "levels": {"Time Lapse Settings": "On", "clock": "unset", "shooting mode": "S"}, "why": "As lost_clock."}
    },
-   "code": "specs interval-timelapse-v2, interval-frames-240",
+   "code": "gen/interval/clock.s, specs interval-timelapse-v2, interval-frames-240, interval-clock",
    "depends": {
     "shooting mode": {"iAUTO": "off", "ART": "off", "SCN": "off", "movie": "off"},
     "focus mode": {"C-AF": "S-AF while it is On (the firmware's rule for setting 291 at 482 = 1)"},
-    "clock": {"unset": "off: the row is gray"},
+    "clock": {"unset": "off: the row is gray, and a start with the row stored On sets it Off (clock.s)"},
     "drive": {"Sequential H": "Single while it is On (the firmware's rule for 2074 at 482 = 1)"},
     "ART BKT": {"On": "Off while it is On (the firmware's rule for 406 at 482 = 1)"},
     "Picture Mode": {}, "Fn Function": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}, "touch screen": {},
@@ -135,8 +132,11 @@
   },
   "Run Custom Script": {
    "accepted": {"camera": "a developer's tool, last run on the camera on 2026-12-13 (docs/camera-log/2026-12-13-runner-end.md)"},
-   "specs": ["card-runner-10", "card-runner-end-6"],
-   "depends": {}
+   "specs": ["card-runner-10", "card-runner-end-6", "card-runner-end-7"],
+   "depends": {
+    "shooting mode": {"movie": "off: a script starts in still-shooting live view only"},
+    "Mysets for iAUTO": {}
+   }
   },
   "webcam": {
    "specs": ["frame-list"],

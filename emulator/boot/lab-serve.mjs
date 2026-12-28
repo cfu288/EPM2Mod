@@ -23,7 +23,8 @@ const TOUCH_PANEL = 0x602B5EB4, UP_SLOT = 0x7EDB2AC0, TOUCH_SLOT = 0x7EDB3239;
 // 57 the values that open beside a row, 38 the picker with one value at a time
 const PAGES = new Set([15, 36, 38, 57]);
 
-let e = null, events = [], page = 0, gui = 0, armed = null, typed = [], shellOpen = false;
+let e = null, events = [], page = 0, gui = 0, armed = null, typed = [], shellOpen = false, drawn = 0;
+const opened = new Map();  // page block -> when the GUI last filled it (ms)
 const u16 = (a) => { const b = e.rd(a, 2); return b[0] | (b[1] << 8); };
 const le = (v, n) => Array.from({ length: n }, (_, i) => (v >>> (8 * i)) & 255);
 const data = (tag) => e.r32(TAGS + 8 * (tag >> 4) + 4) >>> 0;
@@ -45,7 +46,20 @@ const run = (ms) => {
   if (r.why !== 'labtime') throw new Error(`the lab stopped: ${r.why} at 0x${((r.pc ?? 0) >>> 0).toString(16)}, ${Math.round(e.labMs())} ms`);
 };
 
+// run until the GUI is up and has done nothing for `quiet` ms, at most `ms`: no event taken by its loop (e.evLog), no
+// change of its state or of a page. `opens`: page blocks of which the GUI must also have filled one since the call
+const settle = (ms, quiet, opens = [], since = e.labMs()) => {
+  const from = e.labMs();
+  const last = () => Math.max(from, drawn, e.evLog.length ? e.evLog.at(-1)[0] : 0);
+  const open = () => !opens.length || opens.some((b) => opened.get(b) >= since);
+  while (e.labMs() - from < ms && !(gui && open() && e.labMs() - last() >= quiet)) run(10);
+  if (e.evLog.length >= 20000) throw new Error('the log of the GUI events is full, so a wait for the GUI sees none');
+};
+
 const ops = {
+  // forget what the last camera of this process left: the next `boot` is then as the first one of a new process, because
+  // om-emu's createMachine() replaces the whole machine (src/core/mem.mjs)
+  fresh() { events = []; page = 0; gui = 0; armed = null; },
   // start: bin; state (a file, or null for an empty settings store); card (a folder, or null for no card); rtc (null: the
   // clock is not set); noPictures: playback's picture commands are answered done and draw nothing, because the lab has no
   // JPEG codec (experiments/2026-11-19-light-box/scripts/lbprobe.mjs); tilt: the accelerometer reading [x, y, z], 16384 = 1 g
@@ -60,16 +74,21 @@ const ops = {
     // start check 15 of a button's function wants a switch the lab does not have (experiments/2026-12-04-myset-latch)
     e.hook(0x7ECD1D9F, 'check15', () => { R[D0] = 1; });
     // the debug console's input comes from `typed` (experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs)
-    typed = []; shellOpen = false;
+    typed = []; shellOpen = false; gui = 0; drawn = 0; opened.clear();
     e.hook(0x7E44B0DA, 'S-RXSTAT', () => e.ret(typed.length ? 1 : 0));
     e.hook(0x7E44B0BA, 'S-RXDATA', () => e.ret(typed.length ? typed.shift() : 0));
     e.hook(0x7E44E8D5, 'S-RXFAST', () => { if (typed.length) R[PC] = 0x7E44E8DE; });
-    e.hook(GUI_STATE, 'gui', () => { gui = R[D0] & 0xffff; });
-    e.hook(MODEL_SET, 'model', () => { const b = R[D0] & 0xffff; if (PAGES.has(b)) page = b; });
+    e.hook(GUI_STATE, 'gui', () => { gui = R[D0] & 0xffff; drawn = e.labMs(); });
+    e.hook(MODEL_SET, 'model', () => { const b = R[D0] & 0xffff; if (PAGES.has(b)) page = b; drawn = e.labMs(); opened.set(b, drawn); });
     e.hook(UP_SLOT, 'touch', () => { if (armed !== null) { R[A1] = armed; R[PC] = TOUCH_SLOT; armed = null; } });
   },
   run({ ms }) { run(ms); },
-  key({ name, hold = 120, after = 400 }) { press(e, name); run(hold); release(e, name); run(after); },
+  settle({ ms, quiet }) { settle(ms, quiet); },
+  key({ name, hold = 120, after = 400, quiet = 0, opens = [] }) {
+    const from = e.labMs();
+    press(e, name); run(hold); release(e, name);
+    if (quiet) settle(after, quiet, opens, from); else run(after);
+  },
   down({ name }) { press(e, name); }, up({ name }) { release(e, name); },
   // a press on the mode screen at x, y of the place with this code (touch-probe.mjs)
   touch({ code, x, y }) {
@@ -121,7 +140,7 @@ const ops = {
   // the start state of a battery pull now: what the flash holds, without the power-off save (`off`) of the RAM's settings
   flash({ file }) { host.writeState(file, { ...e.flashStateDoc(), ram: null }); },
   state({ file }) { host.writeState(file, e.flashStateDoc()); },
-  off({ file }) { ops.key({ name: 'POWER', after: 2500 }); ops.state({ file }); },
+  off({ file }) { ops.key({ name: 'POWER', after: 2500, quiet: 500 }); ops.state({ file }); },
   get({ id }) { return read(place(id)); },
   dial() { return read({ at: data(DIAL), size: size(DIAL), signed: false }); },
   tag({ tag }) { return read({ at: data(tag), size: size(tag), signed: false }); },
@@ -150,10 +169,11 @@ const ops = {
     e.hook(0x7E947D61, 'cic', () => { R[D0] = 0; R[PC] = 0x7E947D68 | 0; });
     e.hook(0x7E575651, 'statistics', () => e.ret(0));
   },
-  // a lens that goes where Preset MF sends it: the lens state, the focal length (mm) and the focus distance reached
+  // a lens that goes where Preset MF sends it: the lens state, the focal length (mm) and the focus distance reached; ask:
+  // each place that has just asked the firmware for the lens
   lens({ ask, reply, focal }) {
     e.wr(0x604F67DC, le(focal, 2));
-    e.hook(ask, 'lens', () => { R[A0] = 0x604F657C; e.wr(0x604F67DC, le(focal, 2)); });
+    for (const at of [ask].flat()) e.hook(at, 'lens', () => { R[A0] = 0x604F657C; e.wr(0x604F67DC, le(focal, 2)); });
     e.hook(reply, 'reply', () => e.wr(0x604F6588, e.rd(0xBE4FD0B0, 4).slice()));
   },
   peek({ at, n }) { return [...e.rd(at, n)]; },

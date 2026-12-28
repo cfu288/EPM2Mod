@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -197,6 +197,10 @@ class CameraLab(Lab):
                     self.shown,
                 )
 
+    def press(self, names: str, after: int = 400, opens: Iterable[int] = ()) -> None:
+        """As ``key``, which waits for the camera's screen."""
+        self.key(names, after)
+
     def select(self, text: str) -> None:
         """As ``Lab.select``. A page whose data are as they were when it last showed gives no sign that it opened, so the
         page that lists the text is taken."""
@@ -219,7 +223,9 @@ class CameraLab(Lab):
                 break
         super().select(text)
 
-    def restart(self, state: Path, **changes: Any) -> None:
+    def restart(
+        self, state: Path, ready: Any = None, settled: bool = False, **changes: Any
+    ) -> None:
         """No camera case switches the camera off."""
         raise LabStopped("restart: only the emulator can do this")
 
