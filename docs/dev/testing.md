@@ -179,7 +179,7 @@ uv run pytest --on emulator -n auto --build RELEASED_BUILD --write-baseline
 ```
 
 When a case fails, set `FANOUT_SHRINK=1` to get the fewest settings with which it still fails. The Disable IBIS image runs
-unless you set `FANOUT_IMAGE=standard`.
+unless you set `FANOUT_IMAGE=standard`. With `--record-cases` too, the standard image's passes go into the test report.
 
 ### On the camera
 

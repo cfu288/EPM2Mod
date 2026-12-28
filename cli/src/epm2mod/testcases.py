@@ -666,6 +666,24 @@ def record_emulator(
     return path
 
 
+def record_standard(
+    root: Path, build: str, runs: dict[str, dict[str, bool | None]], sha256: str
+) -> Path:
+    """Keep which emulator cases passed on the standard image from every start of a release, as ``emulator_standard`` of
+    docs/release-tests/BUILD.json. The test report counts them. A release asks only for ``emulator_cases``.
+    """
+    path = root / "docs" / "release-tests" / f"{build}.json"
+    doc: Record = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    doc["emulator_standard"] = {
+        "sha256": sha256,
+        "day": time.strftime("%Y-%m-%d", time.gmtime()),
+        "passed": sorted(n for n, s in runs.items() if s and all(s.values())),
+        "failed": sorted(n for n, s in runs.items() if False in s.values()),
+    }
+    path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
 def emulator_code(code: codedeps.Code, case: Case) -> str:
     """One hash of the code that a case runs in the emulator."""
     tests = code.root / "cli" / "tests"

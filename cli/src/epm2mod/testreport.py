@@ -32,6 +32,37 @@ def _record(root: Path, build: str) -> Record:
     return cases
 
 
+def _files(root: Path, build: str, count: list[Row]) -> list[str]:
+    """The table of the two firmware files, with how many tests passed on each."""
+    path = root / "docs" / "release-tests" / f"{build}.json"
+    doc: Record = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    standard = doc.get("emulator_standard", {})
+    good = sum(r.on == EMULATOR and not r.missing for r in count)
+    camera = [testcases.load(root, r.case.id) for r in count if r.on == CAMERA]
+    out = [
+        "| Firmware file | Passed in the emulator | Passed on a camera | sha256 |",
+        "|---|---|---|---|",
+    ]
+    for n, (name, image) in enumerate(
+        zip(("Standard", "Disable IBIS"), testcases.images(root, build))
+    ):
+        here = (
+            good
+            if n
+            else (
+                len(standard.get("passed", ()))
+                if standard.get("sha256") == image
+                else 0
+            )
+        )
+        newest = [
+            [a for a in case["attempts"] if a["image"] == image][-1:] for case in camera
+        ]
+        ran = sum(testcases.passed(a) for one in newest for a in one)
+        out.append(f"| {name} | {here or 'not run'} | {ran or 'not run'} | `{image}` |")
+    return out
+
+
 def _known(root: Path) -> dict[str, dict[str, dict[str, str]]]:
     """The known bugs: {case id: {start settings: the settings with which it happens}}."""
     features = json.loads((root / FEATURES).read_text(encoding="utf-8"))["features"]
@@ -79,6 +110,14 @@ def _result(row: Row, root: Path, ran: Record, bugs: Record) -> str:
     return f"passed, {day or 'date not recorded'}"
 
 
+def _passed(rows: list[Row], on: str) -> str:
+    """How many of a feature's tests in one place count, for the overview."""
+    here = [r for r in rows if r.on == on]
+    if not here:
+        return "tested on a camera" if on == EMULATOR else "tested in the emulator"
+    return f"{sum(not r.missing for r in here)} of {len(here)}"
+
+
 def _line(row: Row) -> str:
     """A test that does not count, for a list."""
     place = "on a camera" if row.on == CAMERA else "in the emulator"
@@ -97,20 +136,13 @@ def page(root: Path, build: str) -> str:
     ran, bugs = _record(root, build), _known(root)
     count = [r for r in rows if r.on in (EMULATOR, CAMERA)]
     missing = [r for r in count if r.missing]
-    on_camera = {
-        a["image"]
-        for path in (root / "docs" / "camera-runs" / "cases").glob("*.json")
-        for a in json.loads(path.read_text(encoding="utf-8"))["attempts"]
-    }
     failed = [r for r in missing if r.state != "due"]
     bare = testcases.uncovered(root, build, rows)
-    names = "Standard", "Disable IBIS"
     out = [
         f"# Test report: {build}",
         "",
         f"This report says how EPM2Mod {description.get('label', '')} was tested. The emulator runs the camera's firmware on "
-        "a computer, without the camera's parts. The emulator tests ran the Disable IBIS file. The camera tests ran on a real "
-        "E-PM2.",
+        "a computer, without the camera's parts. The camera tests ran on a real E-PM2.",
         "",
         (
             f"**{len(missing)} of the {len(count)} tests that a release needs do not count yet.**"
@@ -119,29 +151,31 @@ def page(root: Path, build: str) -> str:
         ),
         *([f"**No test covers {len(bare)} of the changes.**"] if bare else []),
         "",
-        "| Firmware file | Ran on a camera | sha256 |",
+        *_files(root, build, count),
+        "",
+        "The Disable IBIS test applies only to the Disable IBIS file. A release shows its own date on the Firmware screen, so "
+        "its files have another sha256.",
+        "",
+        "## Features",
+        "",
+        "Each test runs where it can show a result. The emulator tests menus, buttons, settings and shooting modes. "
+        "The camera tests what needs real parts, such as photos, the lens and video.",
+        "",
+        "| Feature | Passed in the emulator | Passed on a camera |",
         "|---|---|---|",
-        *(
-            f"| {name} | {'yes' if image in on_camera else 'no'} | `{image}` |"
-            for name, image in zip(names, testcases.images(root, build))
-        ),
-        "",
-        "A release shows its own date on the Firmware screen, so its files have another sha256.",
-        "",
-        "## What was tested",
     ]
     for feature in dict.fromkeys(r.case.feature for r in count):
+        rows_of = [r for r in count if r.case.feature == feature]
+        passed = [_passed(rows_of, on) for on in (EMULATOR, CAMERA)]
+        out.append(f"| {_title(feature)} | {' | '.join(passed)} |")
+    out += ["", "## What was tested"]
+    for feature in dict.fromkeys(r.case.feature for r in count):
         out += ["", f"### {_title(feature)}", ""]
-        out += ["| Test | Emulator | Camera |", "|---|---|---|"]
-        cells: dict[str, dict[str, str]] = {}
-        for r in count:
-            if r.case.feature == feature:
-                cells.setdefault(r.case.id, {"": r.case.sentence})[r.on] = _result(
-                    r, root, ran, bugs
-                )
+        out += ["| Test | Where | Result |", "|---|---|---|"]
         out += [
-            f"| {on['']} | {on.get(EMULATOR, '')} | {on.get(CAMERA, '')} |"
-            for on in cells.values()
+            f"| {r.case.sentence} | {'Camera' if r.on == CAMERA else 'Emulator'} | {_result(r, root, ran, bugs)} |"
+            for r in count
+            if r.case.feature == feature
         ]
     if bugs:
         out += ["", "## Known bugs", ""]

@@ -287,10 +287,6 @@ def pytest_collection_modifyitems(
         raise pytest.UsageError("this option needs --on emulator and --build NAME")
     if option("record_cases") and (when != RELEASE or option("starts") == "one"):
         raise pytest.UsageError("--record-cases needs --when release, from its starts")
-    if option("record_cases") and os.environ.get("FANOUT_IMAGE") == "standard":
-        raise pytest.UsageError(
-            "--record-cases records the Disable IBIS image: the report says so"
-        )
     bad = ungrouped(items)
     if bad:
         raise pytest.UsageError(
@@ -720,9 +716,13 @@ def pytest_terminal_summary(
         starts = {name: passed_starts(got) for name, got in runs.items()}
         minutes = (time.time() - terminalreporter._session_start.time) / 60
         build = config.getoption("build")
-        path = testcases.record_emulator(
-            HERE.parents[1], build, starts, round(minutes, 1), both_images(build)
-        )
+        root, images = HERE.parents[1], both_images(build)
+        if os.environ.get("FANOUT_IMAGE") == "standard":
+            path = testcases.record_standard(root, build, starts, images[0])
+        else:
+            path = testcases.record_emulator(
+                root, build, starts, round(minutes, 1), images
+            )
         whole = sum(all(x.values()) for x in starts.values())
         terminalreporter.line(f"recorded {whole} of {len(runs)} cases in {path}")
     if config.getoption("checks_json"):

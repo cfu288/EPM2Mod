@@ -16,7 +16,7 @@ FN = Case("mysets", "fn", "Fn loads my Myset.", (EMULATOR, CAMERA), "release", 3
 CLOCK = replace(FN, name="clock", sentence="It starts without the clock.", on=(EMULATOR,))
 INSTALL = replace(FN, name="install", sentence="I update the camera.", on=(CAMERA,), when=testcases.PERSON)
 BUG = {"check": "clock", "levels": {"clock": "unset"}, "why": "code"}
-ATTEMPT = {"day": "2026-12-26 05:00", "image": "b" * 64}
+ATTEMPT = {"day": "2026-12-26 05:00", "image": "b" * 64, "reason": "", "measures": [{"measured": 1, "expected": 1}]}
 
 
 @pytest.fixture
@@ -47,17 +47,24 @@ def report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
 
 def test_what_counts_reads_passed_with_its_day(report: Any) -> None:
     text = report()
-    assert "| Fn loads my Myset. | passed, 2026-12-25 | passed, 2026-12-26 |" in text
+    assert "| Fn loads my Myset. | Emulator | passed, 2026-12-25 |" in text
+    assert "| Fn loads my Myset. | Camera | passed, 2026-12-26 |" in text
     assert "**All 3 tests that a release needs count.** The known bugs are below." in text and "What failed" not in text
 
 
 @pytest.mark.parametrize("state, cell", testreport.MISSING.items())
 def test_what_does_not_count_never_reads_passed(report: Any, state: str, cell: str) -> None:
     text = report(camera=state)
-    assert f"| Fn loads my Myset. | passed, 2026-12-25 | {cell} |" in text
+    assert f"| Fn loads my Myset. | Camera | {cell} |" in text
     assert "**1 of the 3 tests that a release needs do not count yet.**" in text
     head = "## What was not tested" if state == "due" else "## What failed"
     assert f"{head}\n\n- **Mysets**, on a camera: Fn loads my Myset." in text
+
+
+def test_the_overview_counts_each_feature_by_place(report: Any) -> None:
+    assert "| Mysets | 2 of 2 | 0 of 1 |" in report(camera="due")
+    only = [Row(CLOCK, EMULATOR, GOOD, "")]
+    assert [testreport._passed(only, on) for on in (EMULATOR, CAMERA)] == ["1 of 1", "tested in the emulator"]
 
 
 def test_a_change_without_a_test_is_at_the_top(report: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -68,7 +75,7 @@ def test_a_change_without_a_test_is_at_the_top(report: Any, monkeypatch: pytest.
 def test_a_known_bug_is_no_pass(report: Any) -> None:
     """Its case counts for a release because it fails as it must."""
     text = report()
-    assert "| It starts without the clock. | known bug |  |" in text
+    assert "| It starts without the clock. | Emulator | known bug |" in text
     assert "- **Mysets**: It starts without the clock. (clock unset)" in text
 
 
@@ -78,10 +85,19 @@ def test_no_known_bug_leaves_no_heading(report: Any, monkeypatch: pytest.MonkeyP
     assert "**All 3 tests that a release needs passed.**\n" in text and "nown bugs" not in text
 
 
-def test_each_image_says_where_it_ran(report: Any) -> None:
+def test_each_file_has_its_own_counts(report: Any, tmp_path: Path) -> None:
     text = report()
-    assert "The emulator tests ran the Disable IBIS file." in text
-    assert f"| Standard | no | `{'a' * 64}` |" in text and f"| Disable IBIS | yes | `{'b' * 64}` |" in text
+    assert f"| Standard | not run | not run | `{'a' * 64}` |" in text
+    assert f"| Disable IBIS | 2 | 1 | `{'b' * 64}` |" in text
+    starts: dict[str, dict[str, bool | None]] = {
+        FN.id: {"stock": True},
+        CLOCK.id: {"stock": True, "lost": False},
+        INSTALL.id: {"stock": None},
+    }
+    testcases.record_standard(tmp_path, "b", starts, "a" * 64)
+    assert f"| Standard | 1 | not run | `{'a' * 64}` |" in report()
+    testcases.record_standard(tmp_path, "b", starts, "c" * 64)
+    assert f"| Standard | not run | not run | `{'a' * 64}` |" in report()
 
 
 def test_what_needs_a_person_or_has_no_camera_case_is_named(report: Any) -> None:
