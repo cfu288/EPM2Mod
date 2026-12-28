@@ -49,12 +49,14 @@ from featurelab import DIALS, Lab, serve
 import emuenv  # type: ignore[import-not-found]  # featurelab puts emulator/ on the path
 
 from epm2mod import (
+    camempty,
     camlink,
     camprim,
     camrecipes,
     camrestore,
     camrun,
     camscript,
+    macptp,
     scriptlab,
     testcases,
 )
@@ -620,8 +622,9 @@ START: dict[int, int] = {
     447: 1,  # Debug Log
 }
 #: Settings that the camera derives from others (the focus mode in use, the lens, the last screen): a change of one of
-#: these is no change that the user sees (data/cam/restore.tsv, docs/reference/camera-api.md).
-DERIVED = frozenset({25, 57, 78, 82, 448, 488, 564, 667, 676, 692, 1034})
+#: these is no change that the user sees (data/cam/restore.tsv, docs/reference/camera-api.md). 696 is the number of Live Bulb
+#: pictures, from the ISO: 24 at 200, 14 at 800 (V: 0x7E7045F4, table 0x7E826B94).
+DERIVED = frozenset({25, 57, 78, 82, 448, 488, 564, 667, 676, 692, 696, 1034})
 #: The name of the state that every camera case of a session starts from and leaves (``CameraCase.ready``), beside what the
 #: cases share.
 HOME = "the state between the cases"
@@ -1094,9 +1097,14 @@ class Body:
         return listed + [m[0] for m in webcamlab.empty_movies(self.link)]
 
     def card(self) -> dict[str, int]:
-        """The files in the camera's list and the free bytes."""
+        """The files in the camera's list and the free bytes. The next webcam session deletes the empty movies of an earlier
+        one, so they do not count."""
+        webcam = {m[0] for m in camempty.noted(macptp.JOURNAL, self.env.serial)}
         return {
-            "files": len(camprim.object_handles(self.link)),
+            "files": sum(
+                bool(size) or name not in webcam
+                for name, size in self.env.files().values()
+            ),
             "free bytes": camprim.free_bytes(self.link),
         }
 
