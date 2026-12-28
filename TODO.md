@@ -22,6 +22,7 @@ The owner approved these on 2026-12-28.
 
 ## Experiments after the release
 
+- **More edits in RAW Data Edit, for Custom1 and Custom2.** Start with sharpening, then saturation, fade and split toning, individual colors, vignette, grain, and halation (`experiments/2026-12-28-raw-edit-options/NOTES.md`). First probe, with no new firmware: develop one RAW photo with a film simulation, once with highlights and shadows at 0 and once at +4 and -4. This shows whether the present contrast is strong enough.
 - **Restart the camera over the cable without unplugging it.** Probe: send `file reboot` over the cable (branch `exp/usb-reboot-probe`, `experiments/2026-12-14-usb-reboot/NOTES.md`). This passes when the camera comes back in the stored USB Mode within 20 s with the cable still plugged in.
 - **Flash over USB without holding a button.** The stock update operations 0x911C, 0x9125, 0x9119, 0x9121, 0x9122, and 0x9123 respond in Storage mode (`experiments/2026-12-11-usb-live-view/SELF-FLASH.md` on branch `feat/usb-live-view`). First probe: send 0x911C and the read-only check 0x9121 FirmwareCheck.
 - **Wake the camera on a timer with the cable unplugged.** Probe: send `per rtc setalrm_s 30` (probe B in `experiments/2026-12-11-usb-live-view/HANDS-FREE.md` on branch `feat/usb-live-view`).
