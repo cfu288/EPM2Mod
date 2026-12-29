@@ -141,3 +141,12 @@ For the full contribution workflow, see [CONTRIBUTING.md](CONTRIBUTING.md).
 | Tools | [Developer recipes](docs/dev/recipes.md), [camera shell over USB](docs/dev/camera-shell.md), [Debug Log](docs/user/debug-log.md) and [its format](docs/reference/logging.md), [emulator](emulator/README.md), [spec generators](gen/README.md), [website and installer page](web/README.md) |
 | Test logs | [Camera log](docs/camera-log/README.md), [tested builds](data/builds/README.md), [experiments](experiments/README.md) |
 | Reference data | [Film data](data/films/README.md), [features of other Olympus bodies](docs/reference/model-matrix.md) |
+
+## License
+
+The code and documentation of EPM2Mod are under the [MIT License](LICENSE). Material from other projects keeps its own license:
+
+- Most film simulations are adapted from [spektrafilm](https://github.com/andreavolpato/spektrafilm) and the RawTherapee Film Simulation Collection, under CC BY-SA 4.0.
+- Nostalgic Neg., Classic Neg., and Bleach Bypass are adapted from Fujifilm Camera Profiles, under CC BY-NC-SA 4.0. You can't use them commercially.
+
+For the full list of sources and terms, see [NOTICE.md](NOTICE.md).

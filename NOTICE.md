@@ -20,7 +20,7 @@ The [MIT license](LICENSE) covers all code and text written by the authors of th
 
 - **dcraw** by Dave Coffin. `experiments/2026-11-09-film-portra/orfcodec.py` ports the Olympus raw decoder `olympus_load_raw` to Python with a matching encoder. The dcraw notice states that all code except its Foveon functions "remains free for all uses".
 - **GRKit** by ahonn (https://github.com/ahonn/GRKit, MIT). The fit sample set and weights follow GRKit (gray 150 and chart 20 and skin 60 and random natural colors 1) in a Python re-implementation.
-- **spektrafilm** (GPL-3.0) runs as an external program to generate target LUTs (`bake_slide.py`, `spektrafilm-lut`). None of its code or generated LUTs are in this repository.
+- **spektrafilm** (GPL-3.0) generates target LUTs. We run its `spektrafilm-lut` program. The research script `experiments/2026-11-09-film-portra/bake_slide.py` also imports its Python modules. None of its code or generated LUTs are in this repository.
 - **Mark One** by Charlie Gleason (https://github.com/superhighfives/mark-one, MIT), a webcam project for the Olympus E-M5, inspired the USB webcam. The code here is our own.
 
 ## Included tools and style references
