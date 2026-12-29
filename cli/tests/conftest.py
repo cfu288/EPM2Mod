@@ -274,6 +274,14 @@ def selected(
     return kind == when if when else kind not in ASKED
 
 
+def pytest_ignore_collect(collection_path: Path, config: pytest.Config) -> bool | None:
+    """For ``--on camera`` alone, load only tests/features, which has every camera test. All the others take half of the
+    memory, and a Raspberry Pi has little."""
+    others = collection_path.parent == HERE and collection_path.name != "features"
+    alone = config.getoption("on") == [CAMERA]
+    return True if alone and others and collection_path.is_dir() else None
+
+
 def pytest_collection_modifyitems(
     config: pytest.Config, items: list[pytest.Item]
 ) -> None:
