@@ -731,8 +731,12 @@ def test_ctrl_c_directly_before_the_close(world: World, monkeypatch: pytest.Monk
         return request(self, code, params, send)
 
     monkeypatch.setattr(FakeLink, "request", stopped)
-    with pytest.raises(KeyboardInterrupt):
-        world.case(card.test_write)
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)  # a run started with & ignores Ctrl-C
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            world.case(card.test_write)
+    finally:
+        signal.signal(signal.SIGINT, before)
     link = world.camera.connected
     assert link is not None and link.writing is None
     assert world.env.close() == [] and sorted(world.camera.card) == ["P1010001.JPG"]
