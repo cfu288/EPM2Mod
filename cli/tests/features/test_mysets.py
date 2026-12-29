@@ -347,7 +347,8 @@ def added(lab: Lab) -> dict[str, int]:
 def test_change_inside_a_myset_is_dropped(lab: Lab, p: Profile) -> None:
     """What I change while a Myset is on is gone the next time I load it."""
     lab.ask("put", values={i: v for i, v in SAVED[2].items() if i != 43})
-    leaves(lab, FN)
+    lab.press(FN)
+    assert lab.until(lambda: lab.dial() in PASM_DIALS), "the Myset is still on"
     lab.press(FN)
     is_on(lab, 1)
 

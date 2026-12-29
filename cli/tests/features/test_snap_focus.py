@@ -138,7 +138,8 @@ def in_mf(lab: Lab, p: Profile) -> None:
 def test_from_mf_it_goes_to_autofocus(lab: Lab, p: Profile) -> None:
     """When I was in MF already, Fn again goes to autofocus, as Olympus's own MF function does."""
     lab.press(FN)
-    is_on(lab)
+    on = lab.until(lambda: lab.ask("peek", at=STATE, n=1)[0] == 2)
+    assert on, "Preset MF is not on"
     lab.press(FN)
     lab.until(lambda: lab.ask("tag", tag=IN_USE) != MF)
     lab.saw("focus mode in use", lab.ask("tag", tag=IN_USE))
