@@ -19,6 +19,22 @@ Tethered shooting requires the webcam firmware on the camera. To install it, ope
 
 EPM2Mod copies only photos you take after selecting **Start**. Photos already on the card stay there.
 
+## View photos in Capture One
+
+Each new photo appears in Capture One by itself. This setup is tested with Capture One 14.4 on a Mac, with RAW files.
+
+1. In Capture One, select **File → New Session**.
+2. Enter a name for the session.
+3. Select **OK**.
+4. In the **Library** tool, select the session's **Capture** folder.
+   Keep it selected while you shoot because Capture One watches only the selected folder.
+5. Select **Camera → Hot Folder Enabled**.
+   Do not use **Select Hot Folder**, which is only for catalogs.
+6. In EPM2Mod, choose that same **Capture** folder for the photo folder.
+7. Select **Start**.
+
+To open each new photo large, set **Camera → Auto Select New Capture → Immediately**.
+
 ## If something is wrong
 
 | The screen says | Do this |
