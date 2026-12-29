@@ -175,7 +175,7 @@ class PtpTransport:
         """
         with self.lock:
             code, _, data = self.wrap.request(
-                PEEK, [address, length], receive=True, limit=PEEK_MAX
+                PEEK, [address, length], receive=True, limit=length
             )
         if code == NOT_SUPPORTED:
             raise StartError(
@@ -262,7 +262,7 @@ class PtpTransport:
                         self.wrap.request(LIVE, [END_SESSION])
                     if self.opened and self.product == camshell.MTP_PID:
                         _, _, gui = self.wrap.request(
-                            PEEK, [GUI_STATE, 2], receive=True, limit=PEEK_MAX
+                            PEEK, [GUI_STATE, 2], receive=True, limit=2
                         )
                         if int.from_bytes(gui, "little") not in PC_SCREENS:
                             self.wrap.request(LIVE, [OPEN_ONLY])

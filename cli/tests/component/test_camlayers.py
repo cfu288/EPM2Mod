@@ -12,6 +12,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -145,6 +146,16 @@ class Helper(unittest.TestCase):
         proc.wait()
         with self.assertRaises(UnavailableError):
             camprim.gui_state(link)
+
+
+class SmallReads(unittest.TestCase):
+    def test_a_peek_asks_for_no_more_than_its_bytes(self) -> None:
+        """A read of 2 MiB for 2 bytes takes 19 ms more on the Raspberry Pi (camera task 103)."""
+        wrap = mock.Mock()
+        wrap.request.return_value = (camlink.OK, [], b"\x01\x51")
+        link = camlink.PtpTransport(wrap, mock.Mock(), lambda: None)
+        self.assertEqual(link.peek(0xBE421020, 2), b"\x01\x51")
+        self.assertEqual(wrap.request.call_args.kwargs["limit"], 2)
 
 
 class ShippedHelper(unittest.TestCase):
