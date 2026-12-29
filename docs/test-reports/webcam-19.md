@@ -7,7 +7,7 @@ This report says how EPM2Mod 2027.03.12 was tested. The emulator runs the camera
 | Firmware file | Passed in the emulator | Passed on a camera | sha256 |
 |---|---|---|---|
 | Standard | 116 | 38 | `3e3cace66dc64ccf1a2d32322f492d6f3fa18545da5a08fd76806287bd063703` |
-| Disable IBIS | 117 | not run | `b692b7e9a2d8b7fc6d8e7f1998f5cfdb5fdbd6189970d1c2a5646215b2adfe1d` |
+| Disable IBIS | 117 | 38 | `b692b7e9a2d8b7fc6d8e7f1998f5cfdb5fdbd6189970d1c2a5646215b2adfe1d` |
 
 The Disable IBIS test applies only to the Disable IBIS file. A release shows its own date on the Firmware screen, so its files have another sha256.
 
