@@ -61,6 +61,8 @@
   "data/specs/interval-clock.json",
   "data/specs/usb-onoff.json"
  ],
+ "sha256": "3e3cace66dc64ccf1a2d32322f492d6f3fa18545da5a08fd76806287bd063703",
+ "camera_tested": "2026-12-29",
  "first_code": true,
  "developer_tool": true,
  "label": "2027.03.12",
@@ -90,7 +92,8 @@
     "image": "I2C transfers 81 | SIO client transfers 70 | BC transactions 0 | SD commands 0 | DMA 246 | S-DIV0 1 | refused MMIO 0",
     "why": "No transaction is sent to the stabilizer"
    }
-  ]
+  ],
+  "sha256": "b692b7e9a2d8b7fc6d8e7f1998f5cfdb5fdbd6189970d1c2a5646215b2adfe1d"
  },
  "menu_differs": {
   "base": "myset-panel-6",

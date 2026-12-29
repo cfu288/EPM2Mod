@@ -1,12 +1,12 @@
 # Install
 
 <!-- BEGIN GENERATED: pinned-build -->
-`install` on the command line writes the firmware **`webcam-18`**, with every feature in the [feature list](../../README.md#added-features). It passed its camera test on 2026-12-28 ([camera log](../camera-log/)). The installer writes the firmware of its release.
+`install` on the command line writes the firmware **`webcam-19`**, with every feature in the [feature list](../../README.md#added-features). It passed its camera test on 2026-12-29 ([camera log](../camera-log/)). The installer writes the firmware of its release.
 
 | | sha256 |
 |---|---|
 | Stock firmware, `OLY_E_101_1600_0000_0000.BIN` | `34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300` |
-| Firmware that `install` writes, `webcam-18` | `06f2dd0ca59a9d16008fd90fc61b14382e633f40eee9e011610defdaf6d9b395` |
+| Firmware that `install` writes, `webcam-19` | `3e3cace66dc64ccf1a2d32322f492d6f3fa18545da5a08fd76806287bd063703` |
 
 A release holds this firmware with the day of the release on the Firmware screen. Its sha256 is then another one: the release notes give both.
 <!-- END GENERATED: pinned-build -->
