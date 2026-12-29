@@ -33,6 +33,10 @@ tools/menu-check.sh  # menu comparison of each changed build; CI runs it on pull
 
 A fresh clone passes every check. If a check cannot run, it fails and prints the command needed to build its prerequisite.
 
+## Decide whether a feature fits
+
+A feature fits when it makes the camera easier to use or updates an outdated feature. It must not make the camera less reliable. Leave other features out, even when the camera can support them.
+
 ## Add a patch
 
 A feature consists of one or more patch specs in `data/specs/` and a build description in `data/builds/` that lists them.

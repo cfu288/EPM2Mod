@@ -62,7 +62,8 @@ it is done.
     against it. Do not apply a decision as a word replacement.
 19. **Do what was asked, and no more.** Settle details by common practice without asking. Bring anything that adds
     scope or changes a decision to the owner first. A renamed command or flag is changed everywhere in the same
-    change, with no alias.
+    change, with no alias. Check every feature idea against
+    [Decide whether a feature fits](CONTRIBUTING.md#decide-whether-a-feature-fits) before you propose it.
 20. **Dated notes are records.** Do not edit `experiments/*/NOTES.md`, design notes or `docs/camera-log/` to match
     later changes.
 21. **Do not polish while a feature question is open.** Fit accuracy and tooling reviews come after the feature works
