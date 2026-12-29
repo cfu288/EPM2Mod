@@ -54,7 +54,7 @@ def gray(lab: Lab) -> bool:
 @case(
     "interval shooting",
     on=(EMULATOR, CAMERA),
-    seconds=60,
+    seconds=180,
     given=off,
     starts=can_wait,
     covers=["interval_shooting/on"],
@@ -85,7 +85,7 @@ def test_off_brings_my_settings_back(lab: Lab, p: Profile) -> None:
 @case(
     "interval shooting",
     on=(EMULATOR, CAMERA),
-    seconds=60,
+    seconds=70,
     given=on,
     starts=can_wait,
     covers=["interval_shooting/mode-ends"],

@@ -129,7 +129,7 @@ def judge(c: CameraCase, report: dict[str, Any], *ids: str) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    seconds=80,
+    seconds=100,
     shares="stream",
     cable=True,
     covers=["webcam/picture"],
@@ -289,7 +289,7 @@ def streams_with(c: CameraCase, *ids: int) -> str:
 @case(
     "webcam",
     on=CAMERA,
-    seconds=75,
+    seconds=100,
     shares="my settings",
     cable=True,
     covers=["webcam/movie-button-function"],

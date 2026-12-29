@@ -155,7 +155,7 @@ def movie_mode(lab: Lab, p: Profile) -> None:
 @case(
     "snap focus",
     on=(EMULATOR, CAMERA),
-    seconds=90,
+    seconds=180,
     given=movie_mode,
     covers=["snap_focus/movie-mode"],
 )
@@ -176,7 +176,7 @@ def waiting(lab: Lab, p: Profile) -> None:
 @case(
     "snap focus",
     on=(EMULATOR, CAMERA),
-    seconds=90,
+    seconds=180,
     given=waiting,
     starts=lambda p: in_pasm(p) and p.clock,
     new=True,

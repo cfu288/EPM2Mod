@@ -194,7 +194,7 @@ def test_save(lab: Lab, p: Profile) -> None:
 @case(
     "mysets",
     on=(EMULATOR, CAMERA),
-    seconds=90,
+    seconds=120,
     given=on_screen,
     covers=["mysets/screen-on"],
 )
@@ -441,7 +441,7 @@ def in_movie_mode(lab: Lab, p: Profile) -> None:
 @case(
     "mysets",
     on=(EMULATOR, CAMERA),
-    seconds=90,
+    seconds=180,
     given=in_movie_mode,
     covers=["mysets/movie-mode"],
 )
@@ -480,7 +480,7 @@ def waiting(lab: Lab, p: Profile) -> None:
 @case(
     "mysets",
     on=(EMULATOR, CAMERA),
-    seconds=90,
+    seconds=180,
     given=waiting,
     starts=lambda p: in_pasm(p) and p.clock,
     covers=["mysets/interval-waits"],

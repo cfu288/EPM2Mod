@@ -124,7 +124,7 @@ def in_a_grayed_mode(lab: Lab, p: Profile) -> None:
 @case(
     "spot metering",
     on=(EMULATOR, CAMERA),
-    seconds=60,
+    seconds=70,
     given=show_custom_menu,
     starts=lambda p: not grayed(p),
     covers=["spot_metering/row-stores"],

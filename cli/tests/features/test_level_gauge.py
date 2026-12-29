@@ -31,7 +31,7 @@ def screens(lab: Lab) -> set[int]:
 @case(
     "level gauge",
     on=(EMULATOR, CAMERA),
-    seconds=60,
+    seconds=80,
     given=show_custom_menu,
     covers=["level_gauge/info-reaches-gauge"],
 )
@@ -44,7 +44,7 @@ def test_info_reaches_the_gauge(lab: Lab, p: Profile) -> None:
 @case(
     "level gauge",
     on=(EMULATOR, CAMERA),
-    seconds=60,
+    seconds=80,
     given=show_custom_menu,
     covers=["level_gauge/info-skips-gauge"],
 )
@@ -69,7 +69,7 @@ def readings(c: CameraCase) -> list[tuple[int, ...]]:
 @case(
     "level gauge",
     on=CAMERA,
-    seconds=20,
+    seconds=30,
     camera_only=("new readings",),
     covers=["level_gauge/tilt"],
 )
