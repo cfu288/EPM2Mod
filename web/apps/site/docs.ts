@@ -135,6 +135,21 @@ export function docsPlugin(): Plugin {
     resolveId(id) {
       return id === INDEX || id.startsWith(PAGE) ? `\0${id}` : undefined
     },
+    // GitHub Pages serves docs/dev/x.html for docs/dev/x. It is 404.html, which opens the site, and a link for a reader
+    // without JavaScript. The link goes to GitHub, because the site itself needs JavaScript.
+    generateBundle() {
+      const page = readFileSync(join(ROOT, 'web/apps/site/public/404.html'), 'utf8')
+      for (const [old, moved] of Object.entries(MOVED))
+        if (moved && moved.to !== old)
+          this.emitFile({
+            type: 'asset',
+            fileName: `docs/${old}.html`,
+            source: page.replace(
+              '<body></body>',
+              `<body><noscript>This page moved to <a href="${GITHUB}/blob/main/docs/${moved.to}.md">${moved.to}</a>.</noscript></body>`,
+            ),
+          })
+    },
     load(id) {
       if (id === `\0${INDEX}`) {
         const list = [...all()]

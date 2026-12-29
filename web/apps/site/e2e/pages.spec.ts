@@ -33,6 +33,23 @@ test('an old Docs address opens the section where its content is now', async ({ 
   }
 })
 
+test('Back does not return to an old Docs address', async ({ page }) => {
+  await page.goto('./features')
+  await page.goto('./docs/dev/camera-shell#camera-flash')
+  await expect(page).toHaveURL(/commands-camera#camera-flash$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/features$/)
+})
+
+test('without JavaScript an old Docs address links to the new page', async ({ browser }) => {
+  const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage()
+  await page.goto('http://localhost:4319/EPM2Mod/docs/dev/camera-shell.html')
+  await expect(page.getByRole('link', { name: 'reference/camera-shell' })).toHaveAttribute(
+    'href',
+    /blob\/main\/docs\/reference\/camera-shell\.md$/,
+  )
+})
+
 test('the Install page shows the flash steps one at a time, with screenshots for review', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const width of [1280, 390]) {
