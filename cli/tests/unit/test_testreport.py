@@ -68,18 +68,26 @@ def test_a_change_without_a_test_is_named(report: Any, monkeypatch: pytest.Monke
     assert "## Changes without a test\n\n- x: no camera case" in report()
 
 
-@pytest.mark.parametrize("cause", ["", "The test pressed too early. More."])
-def test_a_test_that_failed_first_is_listed(report: Any, tmp_path: Path, cause: str) -> None:
-    """How often it failed on this build, and why."""
+@pytest.mark.parametrize(
+    "fix, how",
+    [
+        ({"commit": "0123456789abc"}, "fixed in 012345678"),
+        ({"accepted": "2026-12-28"}, "not explained, accepted 2026-12-28"),
+        ({}, "no fix recorded"),
+    ],
+)
+def test_a_test_that_failed_first_has_what_was_recorded(report: Any, tmp_path: Path, fix: Any, how: str) -> None:
+    """How often it failed on this build, the program's own words, and no written cause."""
     good = ATTEMPT | {"build": "b"}
     bad = good | {"reason": "no row", "sha256": "f" * 64}
     old = bad | {"build": "a"}
-    doc = {"case": FN.id, "attempts": [old, bad, good], "fixes": {"f" * 64: {"cause": cause}} if cause else {}}
+    fixes = {"f" * 64: {"cause": "It pressed too early", **fix}}
     path = tmp_path / "docs/camera-runs/cases/mysets.fn.json"
-    path.write_text(json.dumps(doc))
-    why = "The test pressed too early\n" if cause else "The cause is not known\n"
-    assert f"- `mysets.fn` (camera): failed 1 of 2 runs. {why}" in report()
-    path.write_text(json.dumps(doc | {"attempts": [old, good]}))
+    path.write_text(json.dumps({"case": FN.id, "attempts": [old, bad, good], "fixes": fixes}))
+    text = report()
+    assert f"- `mysets.fn` (camera): failed 1 of 2 runs\n  - 2026-12-26, {how}: `no row`\n" in text
+    assert "too early" not in text
+    path.write_text(json.dumps({"case": FN.id, "attempts": [old, good], "fixes": fixes}))
     assert "Failed before" not in report()
 
 

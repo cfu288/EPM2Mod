@@ -1,7 +1,8 @@
 """The test report of a build, as one Markdown page (``epm2mod release report``).
 
 It reads like pytest's own: tests that pass are counted, a test that failed is named with its reason, and the totals come
-last. ``testcases.rows`` decides what counts, as for ``release status``.
+last. ``testcases.rows`` decides what counts, as for ``release status``. All of it is computed from the records or fixed text
+of this file: no sentence that a person or a model wrote about a run is in it.
 """
 
 from __future__ import annotations
@@ -58,8 +59,17 @@ def _runs(root: Path, build: str, row: Row) -> tuple[Record, list[Record]]:
     return doc, [a for a in doc["attempts"] if a.get("build") == build]
 
 
+def _found(attempt: Record) -> str:
+    """What the program recorded of a failure: the error, or the measures that were not as expected."""
+    wrong = [m["field"] for m in attempt["measures"] if m["measured"] != m["expected"]]
+    text = " ".join((attempt["reason"] or f"wrong: {', '.join(wrong)}").split())
+    return text if len(text) <= 120 else text[:117] + "..."
+
+
 def _failed_first(root: Path, build: str, rows: list[Row]) -> list[str]:
-    """The camera tests that failed on this build before they passed: how often, and the cause if it is known."""
+    """The camera tests that failed on this build before they passed: how often, what the program recorded, and the commit
+    of the fix or the day of the owner's decision. The written causes stay in the records: nothing checks them.
+    """
     out = []
     for r in rows:
         if r.on != CAMERA:
@@ -68,10 +78,17 @@ def _failed_first(root: Path, build: str, rows: list[Row]) -> list[str]:
         bad = [a for a in runs if not testcases.passed(a)]
         if not bad or not testcases.passed(runs[-1]):
             continue
-        causes = [doc["fixes"].get(a.get("sha256"), {}).get("cause") for a in bad]
-        known = dict.fromkeys(c.split(". ")[0].rstrip(".") for c in causes if c)
-        why = "; ".join(known) or "The cause is not known"
-        out.append(f"{_line(r)}: failed {len(bad)} of {len(runs)} runs. {why}")
+        out.append(f"{_line(r)}: failed {len(bad)} of {len(runs)} runs")
+        for a in bad:
+            fix = doc["fixes"].get(a.get("sha256"), {})
+            how = "no fix recorded"
+            if fix.get("commit"):
+                how = f"fixed in {fix['commit'][:9]}"
+            elif fix.get("accepted"):
+                how = f"not explained, accepted {fix['accepted']}"
+            out.append(
+                f"  - {a['day'][:10]}, {how}: `{_found(a).replace('`', chr(39))}`"
+            )
     return out
 
 
