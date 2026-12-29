@@ -1,6 +1,6 @@
 <h1><img src="docs/images/banner.png" alt="EPM2Mod"></h1>
 
-EPM2Mod is custom firmware for the Olympus PEN **E-PM2**. It improves ergonomics and updates outdated features to make the camera easier to use. It replaces the art filters with [film simulations](https://cfu288.github.io/EPM2Mod/films). The project chooses a small set of features instead of adding everything the camera can do.
+EPM2Mod is custom firmware for the Olympus PEN **E-PM2**. It focuses on camera ergonomics over adding every possible feature. It updates outdated features: for example, one press of the Fn button loads your saved settings from an Olympus Myset. It also adds tools such as focus peaking, snap focus, and [film simulations](https://cfu288.github.io/EPM2Mod/films).
 
 > This project was created with heavy use of AI assistance.
 
