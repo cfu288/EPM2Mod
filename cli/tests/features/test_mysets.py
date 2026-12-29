@@ -21,6 +21,7 @@ from feature_checks import (
     changed,
     in_pasm,
     left,
+    log_on,
     ready,
 )
 from featurecases import CameraCase, NotRun, case
@@ -124,10 +125,16 @@ def choose(lab: Lab, n: int) -> None:
     lab.press("OK")
 
 
-def nothing_happens(lab: Lab, key: str) -> None:
-    """A press of the button changes neither the shooting mode nor a setting."""
+def nothing_happens(lab: Lab, key: str, refused: str = "") -> None:
+    """A press of the button changes neither the shooting mode nor a setting. ``refused``: the outcome that the firmware
+    logs for the press. Without one, the press does not reach the Myset code, so only a fixed wait is left.
+    """
     dial, before = lab.dial(), lab.table()
-    lab.key(key, 1500)
+    if refused:
+        with lab.expect_event("myset_press", outcome=refused):
+            lab.key(key, 0)
+    else:
+        lab.key(key, 1500)
     after = lab.dial(), changed(before, lab.table())
     lab.saw("mode dial and settings after the press", after)
     assert after == (dial, ""), f"mode dial {dial} -> {after[0]}; {after[1]}"
@@ -418,6 +425,7 @@ def on_an_unsaved_myset(lab: Lab, p: Profile) -> None:
     """Fn on Myset1, which was never saved."""
     ready(lab, p)
     give(lab, 2, fn=1)
+    log_on(lab)
 
 
 @case(
@@ -429,7 +437,7 @@ def on_an_unsaved_myset(lab: Lab, p: Profile) -> None:
 )
 def test_fn_ignores_an_unsaved_myset(lab: Lab, p: Profile) -> None:
     """Fn does nothing when its Myset was never saved."""
-    nothing_happens(lab, FN)
+    nothing_happens(lab, FN, "refused_never_saved")
 
 
 def in_movie_mode(lab: Lab, p: Profile) -> None:
@@ -454,6 +462,7 @@ def the_other_myset_on(lab: Lab, p: Profile) -> None:
     """Myset1 on Fn, and Myset2 on, by the movie button."""
     ready(lab, p)
     give(lab, 1, 2, fn=1, movie=2)
+    log_on(lab)
     lab.press(MOVIE_BUTTON)
     is_on(lab, 2)
 
@@ -467,7 +476,7 @@ def the_other_myset_on(lab: Lab, p: Profile) -> None:
 )
 def test_fn_does_not_replace_the_other_myset(lab: Lab, p: Profile) -> None:
     """While the movie button's Myset is on, Fn does not load its own."""
-    nothing_happens(lab, FN)
+    nothing_happens(lab, FN, "refused_wrong_mode")
 
 
 def waiting(lab: Lab, p: Profile) -> None:

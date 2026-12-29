@@ -13,7 +13,7 @@ Only ``--on camera`` opens the camera's USB link; any other session fails when a
 
 A check's docstring's first line is its scenario. It measures with ``measure(field, measured, expected)``, which asserts
 and keeps both values, or keeps values as ``measured`` properties. The terminal shows one line per check: its name, the
-scenario, the verdict, the seconds and what it measured. ``--checks-json FILE`` writes the same.
+scenario, the verdict and the seconds. ``-v`` adds what it measured, and ``--checks-json FILE`` writes all of it.
 """
 
 from __future__ import annotations
@@ -654,9 +654,10 @@ def behavior(result: dict[str, Any]) -> str:
     return "SKIP" if stopped else "FAIL"
 
 
-def report_lines(results: list[dict[str, Any]]) -> list[str]:
+def report_lines(results: list[dict[str, Any]], measured: bool = False) -> list[str]:
     """The report: under each feature a line for each of its cases, and then each other check. A case that ran from many
     start settings is one line, with the starts that failed or did not run. What else changed has its own line.
+    ``measured``: each case that passed also has what it measured.
     """
     out: list[str] = []
     cases: dict[str, dict[str, list[dict[str, Any]]]] = {}
@@ -677,7 +678,7 @@ def report_lines(results: list[dict[str, Any]]) -> list[str]:
             bad = [r for r in runs if behavior(r) != "PASS"]
             for r in bad[:5]:
                 out.append(f"        {r['id']}: {r['reason'][:400]}")
-            if not bad:
+            if measured and not bad:
                 out += [f"        {m[:300]}" for m in runs[0]["measured"][:12]]
             else_ = [r for r in runs if r["something else"]]
             if else_:
@@ -711,7 +712,7 @@ def pytest_terminal_summary(
     if not results:
         return
     terminalreporter.section("checks")
-    for line in report_lines(results):
+    for line in report_lines(results, measured=config.option.verbose > 0):
         terminalreporter.line(line)
     runs: dict[str, list[dict[str, Any]]] = {}
     for r in results:

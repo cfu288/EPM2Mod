@@ -129,6 +129,7 @@ def judge(c: CameraCase, report: dict[str, Any], *ids: str) -> None:
 @case(
     "webcam",
     on=CAMERA,
+    when=SOAK,
     seconds=100,
     shares="stream",
     cable=True,
@@ -142,6 +143,7 @@ def test_full_hd(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
+    when=SOAK,
     seconds=0,
     shares="stream",
     mac=True,
@@ -155,6 +157,7 @@ def test_an_app_gets_the_picture(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
+    when=SOAK,
     seconds=0,
     shares="stream",
     cable=True,
@@ -168,6 +171,7 @@ def test_no_gap(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
+    when=SOAK,
     seconds=0,
     shares="stream",
     cable=True,
@@ -181,7 +185,7 @@ def test_no_delay(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    seconds=0,
+    seconds=100,
     shares="stream",
     cable=True,
     covers=["webcam/card-untouched"],
@@ -209,6 +213,7 @@ def test_ends_when_asked(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
+    when=SOAK,
     seconds=0,
     shares="stream",
     cable=True,

@@ -1,113 +1,98 @@
-"""The test report of a build for photographers, as one Markdown page (``epm2mod release report``).
+"""The test report of a build, as one Markdown page (``epm2mod release report``).
 
-It says only what the records say: ``testcases.rows`` decides what counts, as for ``release status``.
+It reads like pytest's own: tests that pass are counted, a test that failed is named with its reason, and the totals come
+last. ``testcases.rows`` decides what counts, as for ``release status``.
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 from . import testcases
-from .errors import Epm2ModError
-from .testcases import ASKED, CAMERA, EMULATOR, FEATURES, GOOD, PERSON, Record, Row
-
-#: The line before the list of the suite's limits, in ``testcases.LIMITS``.
-LIMITS_TITLE = "The suite has these limits:\n\n"
-#: What a cell of the tables says of a case that does not count, by its state.
-MISSING = {
-    "due": "not tested",
-    "failed": "failed",
-    "flaky": "failed, and passed later for no known reason",
-}
-
-
-def _record(root: Path, build: str) -> Record:
-    """What ran in the emulator for the build: {case id: its record}."""
-    path = root / "docs" / "release-tests" / f"{build}.json"
-    if not path.is_file():
-        return {}
-    doc: Record = json.loads(path.read_text(encoding="utf-8"))
-    cases: Record = doc.get("emulator_cases", {}).get("cases", {})
-    return cases
+from .testcases import ASKED, CAMERA, EMULATOR, FEATURES, PERSON, Record, Row
 
 
 def _files(root: Path, build: str, count: list[Row]) -> list[str]:
-    """The table of the two firmware files, with how many tests passed on each."""
+    """A line for each of the two firmware files, with how many of the tests that count passed on it."""
     path = root / "docs" / "release-tests" / f"{build}.json"
     doc: Record = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     standard = doc.get("emulator_standard", {})
-    good = sum(r.on == EMULATOR and not r.missing for r in count)
-    camera = [testcases.load(root, r.case.id) for r in count if r.on == CAMERA]
-    out = [
-        "| Firmware file | Passed in the emulator | Passed on a camera | sha256 |",
-        "|---|---|---|---|",
-    ]
+    good = {
+        on: [r.case.id for r in count if r.on == on and not r.missing]
+        for on in (EMULATOR, CAMERA)
+    }
+    camera = [testcases.load(root, name)["attempts"] for name in good[CAMERA]]
+    out = []
     for n, (name, image) in enumerate(
         zip(("Standard", "Disable IBIS"), testcases.images(root, build))
     ):
-        here = (
-            good
-            if n
-            else (
-                len(standard.get("passed", ()))
-                if standard.get("sha256") == image
-                else 0
+        here = set(good[EMULATOR])
+        if not n:
+            here &= set(
+                standard.get("passed", ()) if standard.get("sha256") == image else ()
             )
-        )
-        newest = [
-            [a for a in case["attempts"] if a["image"] == image][-1:] for case in camera
-        ]
+        newest = [[a for a in runs if a["image"] == image][-1:] for runs in camera]
         ran = sum(testcases.passed(a) for one in newest for a in one)
-        out.append(f"| {name} | {here or 'not run'} | {ran or 'not run'} | `{image}` |")
+        out.append(
+            f"- {name}: {len(here)} passed in the emulator, {ran} on a camera (sha256 `{image}`)"
+        )
     return out
 
 
-def _known(root: Path) -> dict[str, dict[str, dict[str, str]]]:
-    """The known bugs: {case id: {start settings: the settings with which it happens}}."""
+def _known(root: Path) -> dict[str, list[str]]:
+    """The known bugs: {case id: the settings with which each happens}."""
     features = json.loads((root / FEATURES).read_text(encoding="utf-8"))["features"]
-    out: dict[str, dict[str, dict[str, str]]] = {}
+    out: dict[str, list[str]] = {}
     for name, feature in features.items():
-        for start, bug in feature.get("known", {}).items():
-            out.setdefault(f"{name}.{bug['check']}", {})[start] = bug["levels"]
+        for bug in feature.get("known", {}).values():
+            when = ", ".join(f"{k} {v}" for k, v in bug["levels"].items())
+            out.setdefault(f"{name}.{bug['check']}", []).append(when)
     return out
 
 
-def _accepted(root: Path, rows: list[Row]) -> list[str]:
-    """The failures with no known cause that the owner accepted, for a list."""
-    out = []
-    for r in rows:
-        if r.on != CAMERA:
-            continue
-        doc = testcases.load(root, r.case.id)
-        for a in doc["attempts"]:
-            fix = doc["fixes"].get(a.get("sha256"), {})
-            if fix.get("accepted"):
-                out.append(
-                    f"- **{_title(r.case.feature)}**, {a['day'][:10]}: {r.case.sentence} {fix['cause']}"
-                )
-    return out
+def _runs(root: Path, build: str, row: Row) -> tuple[Record, list[Record]]:
+    """A camera test's record, and its runs on this build."""
+    doc = testcases.load(root, row.case.id)
+    return doc, [a for a in doc["attempts"] if a.get("build") == build]
 
 
 def _failed_first(root: Path, build: str, rows: list[Row]) -> list[str]:
-    """The camera tests that failed on this build before they passed, for a list: how often, and the cause if it is known."""
+    """The camera tests that failed on this build before they passed: how often, and the cause if it is known."""
     out = []
     for r in rows:
         if r.on != CAMERA:
             continue
-        doc = testcases.load(root, r.case.id)
-        runs = [a for a in doc["attempts"] if a.get("build") == build]
+        doc, runs = _runs(root, build, r)
         bad = [a for a in runs if not testcases.passed(a)]
         if not bad or not testcases.passed(runs[-1]):
             continue
         causes = [doc["fixes"].get(a.get("sha256"), {}).get("cause") for a in bad]
-        why = (
-            " ".join(dict.fromkeys(c for c in causes if c)) or "The cause is not known."
-        )
-        out.append(
-            f"- **{_title(r.case.feature)}**: {r.case.sentence} It failed in {len(bad)} of {len(runs)} runs. {why}"
-        )
+        known = dict.fromkeys(c.split(". ")[0].rstrip(".") for c in causes if c)
+        why = "; ".join(known) or "The cause is not known"
+        out.append(f"{_line(r)}: failed {len(bad)} of {len(runs)} runs. {why}")
     return out
+
+
+def _noted(root: Path, build: str, rows: list[Row], name: str) -> list[list[Any]]:
+    """What each camera test of this build read of ``name`` (temperature or memory), from its start to its end."""
+    return [
+        list(a["notes"][name].values())
+        for r in rows
+        if r.on == CAMERA
+        for a in _runs(root, build, r)[1]
+        if a.get("notes", {}).get(name)
+    ]
+
+
+def _memory(readings: list[Any]) -> int:
+    """How many blocks of the camera's memory changed hands from a test's start to its end. Whether a set bit is a used or
+    a free block is unknown, so the count has no sign."""
+    return sum(
+        abs(readings[-1][pool] - readings[0][pool])
+        for pool in ("small_set", "middle_set", "large_set")
+    )
 
 
 def _title(feature: str) -> str:
@@ -115,50 +100,18 @@ def _title(feature: str) -> str:
     return feature[:1].upper() + feature[1:]
 
 
-def _limits(root: Path) -> list[str]:
-    """The list of the suite's limits, as ``testcases.LIMITS`` has it.
-
-    Raises:
-        Epm2ModError: the document has no such list.
-    """
-    _, found, rest = (
-        (root / testcases.LIMITS).read_text(encoding="utf-8").partition(LIMITS_TITLE)
-    )
-    if not found:
-        raise Epm2ModError(
-            f"{testcases.LIMITS} has no list after '{LIMITS_TITLE.strip()}'"
-        )
-    return rest.partition("\n\n")[0].splitlines()
-
-
-def _result(row: Row, root: Path, ran: Record, bugs: Record) -> str:
-    """What a case's cell says. Only a case that counts for a release reads "passed"."""
-    if row.on == CAMERA:
-        attempts = testcases.load(root, row.case.id)["attempts"]
-        day = attempts[-1]["day"][:10] if attempts else ""
-    else:
-        day = ran.get(row.case.id, {}).get("day", "")
-    if row.state != GOOD:
-        return MISSING[row.state]
-    starts = set(ran.get(row.case.id, {}).get("starts", ()))
-    # a case that ran only with the settings of a known bug passes by failing
-    if row.on == EMULATOR and starts and starts <= bugs.get(row.case.id, {}).keys():
-        return "known bug"
-    return f"passed, {day or 'date not recorded'}"
-
-
 def _passed(rows: list[Row], on: str) -> str:
-    """How many of a feature's tests in one place count, for the overview."""
+    """How many of a feature's tests in one place count; a dash where it has none."""
     here = [r for r in rows if r.on == on]
-    if not here:
-        return "tested on a camera" if on == EMULATOR else "tested in the emulator"
-    return f"{sum(not r.missing for r in here)} of {len(here)}"
+    if here and all(r.state == "due" for r in here):
+        return "not current"
+    return f"{sum(not r.missing for r in here)} of {len(here)}" if here else "–"
 
 
 def _line(row: Row) -> str:
-    """A test that does not count, for a list."""
-    place = "on a camera" if row.on == CAMERA else "in the emulator"
-    return f"- **{_title(row.case.feature)}**, {place}: {row.case.sentence}"
+    """A test by its name, for a list."""
+    place = "camera" if row.on == CAMERA else "emulator"
+    return f"- `{row.case.feature}.{row.case.name}` ({place})"
 
 
 def page(root: Path, build: str) -> str:
@@ -166,87 +119,60 @@ def page(root: Path, build: str) -> str:
     description = json.loads(
         (root / "data" / "builds" / f"{build}.json").read_text(encoding="utf-8")
     )
-    rows = testcases.rows(root, build)
+    every = testcases.rows(root, build)
+    count = [r for r in every if r.on in (EMULATOR, CAMERA)]
     asked = testcases.camera_rows(
         root, build, [c for c in testcases.cases(root) if c.when in ASKED]
     )
-    ran, bugs = _record(root, build), _known(root)
-    count = [r for r in rows if r.on in (EMULATOR, CAMERA)]
-    missing = [r for r in count if r.missing]
-    failed = [r for r in missing if r.state != "due"]
-    bare = testcases.uncovered(root, build, rows)
+    failed = [r for r in count if r.missing and r.state != "due"]
+    due = [r for r in count if r.state == "due"]
     out = [
-        f"# Test report: {build}",
-        "",
-        f"This report says how EPM2Mod {description.get('label', '')} was tested. The emulator runs the camera's firmware on "
-        "a computer, without the camera's parts. The camera tests ran on a real E-PM2.",
-        "",
-        (
-            f"**{len(missing)} of the {len(count)} tests that a release needs do not count yet.**"
-            if missing
-            else f"**All {len(count)} tests that a release needs {'count.** The known bugs are below.' if bugs else 'passed.**'}"
-        ),
-        *([f"**No test covers {len(bare)} of the changes.**"] if bare else []),
+        f"# Test report: EPM2Mod {description.get('label', '')} ({build})",
         "",
         *_files(root, build, count),
         "",
-        "The Disable IBIS test applies only to the Disable IBIS file. A release shows its own date on the Firmware screen, so "
-        "its files have another sha256.",
-        "",
-        "## Features",
-        "",
-        "The emulator repeats a test with many starting settings. The camera runs every test that a real camera can run, "
-        "with its real parts, such as the lens and the card.",
-        "",
-        "| Feature | Passed in the emulator | Passed on a camera |",
-        "|---|---|---|",
+        "| Feature | Emulator | Camera | Hottest sensor reading | Memory blocks changed |",
+        "|---|---|---|---|---|",
     ]
+    heat = _noted(root, build, count, "temperature")
     for feature in dict.fromkeys(r.case.feature for r in count):
-        rows_of = [r for r in count if r.case.feature == feature]
-        passed = [_passed(rows_of, on) for on in (EMULATOR, CAMERA)]
-        out.append(f"| {_title(feature)} | {' | '.join(passed)} |")
-    out += ["", "## What was tested"]
-    for feature in dict.fromkeys(r.case.feature for r in count):
-        out += ["", f"### {_title(feature)}", ""]
-        out += ["| Test | Emulator | Camera |", "|---|---|---|"]
-        cells: dict[str, dict[str, str]] = {}
-        for r in count:
-            if r.case.feature == feature:
-                cells.setdefault(r.case.sentence, {})[r.on] = _result(
-                    r, root, ran, bugs
-                )
-        out += [
-            f"| {sentence} | {cell.get(EMULATOR, '–')} | {cell.get(CAMERA, '–')} |"
-            for sentence, cell in cells.items()
+        rows = [r for r in count if r.case.feature == feature]
+        # the raw reading falls as the sensor warms
+        hottest = [
+            t["sensor"] for x in _noted(root, build, rows, "temperature") for t in x
         ]
-    if bugs:
-        out += ["", "## Known bugs", ""]
-        out += ["These tests fail, each with the settings named:", ""]
-    by_id = {r.case.id: r.case for r in count}
-    for case_id, starts in bugs.items():
-        when = ", or ".join(
-            ", ".join(f"{name} {value}" for name, value in levels.items())
-            for levels in starts.values()
-        )
-        case = by_id[case_id]
-        out.append(f"- **{_title(case.feature)}**: {case.sentence} ({when})")
-    if failed:
-        out += ["", "## What failed", "", *map(_line, failed)]
-    if again := _failed_first(root, build, count):
-        out += ["", "## Tests that failed before they passed", "", *again]
-    if accepted := _accepted(root, count):
-        out += ["", "## Failures with no known cause", ""]
-        out += ["These tests failed once and passed in every run after that:", ""]
-        out += accepted
-    out += ["", "## What was not tested", ""]
-    out += [_line(r) for r in missing if r not in failed]
-    for r in asked:
-        if r.missing:
-            why = "needs a person" if r.case.when == PERSON else "a long run"
-            out.append(f"- **{_title(r.case.feature)}**, {why}: {r.case.sentence}")
-    tested = {r.case.feature for r in (*rows, *asked) if r.on == CAMERA}
-    for feature in json.loads((root / FEATURES).read_text("utf-8"))["features"]:
-        if feature not in tested:
-            out.append(f"- **{_title(feature)}** has no test of its own on a camera.")
-    out += ["", "The tests also have these limits:", "", *_limits(root), ""]
-    return "\n".join(out)
+        memory = [_memory(x) for x in _noted(root, build, rows, "memory")]
+        cells = [_passed(rows, on) for on in (EMULATOR, CAMERA)]
+        cells.append(str(min(hottest)) if hottest else "–")
+        cells.append(str(max(memory)) if memory else "–")
+        out.append(f"| {_title(feature)} | {' | '.join(cells)} |")
+    if heat:
+        out += [
+            "",
+            f"A lower reading is hotter: the camera warns at {heat[0][0]['warn']} and switches off at {heat[0][0]['lock']}. "
+            "The memory column has the largest change from the start of one test to its end.",
+        ]
+    by_id = {r.case.id: r for r in count}
+    sections = {
+        "Failed": [f"{_line(r)}: {r.why}" for r in failed],
+        "Known bugs": [
+            f"{_line(by_id[case_id])}: fails with {', or '.join(when)}"
+            for case_id, when in _known(root).items()
+        ],
+        "Failed before they passed": _failed_first(root, build, count),
+        "Changes without a test": [
+            f"- {name}" for name in testcases.uncovered(root, build, every)
+        ],
+        "Run by hand only": [
+            f"{_line(r)}: {'needs a person' if r.case.when == PERSON else 'needs a long run or a fast computer'}"
+            for r in asked
+            if r.missing
+        ],
+    }
+    for heading, lines in sections.items():
+        if lines:
+            out += ["", f"## {heading}", "", *lines]
+    totals = [f"{len(count) - len(failed) - len(due)} passed", f"{len(failed)} failed"]
+    if due:
+        totals.append(f"{len(due)} not run on the current code")
+    return "\n".join([*out, "", f"**{', '.join(totals)}**", ""])

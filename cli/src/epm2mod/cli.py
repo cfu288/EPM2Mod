@@ -1297,9 +1297,9 @@ COMMANDS: dict[str, Command] = {
         Command(
             "release report",
             RELEASES,
-            "Print a test report of a build for photographers.",
-            "a Markdown page on stdout: what was tested of each feature in the emulator and on a camera, the known bugs, and "
-            "what was not tested",
+            "Print a test report of a build.",
+            "a Markdown page on stdout: how many tests of each feature passed in the emulator and on a camera, how hot the "
+            "camera got, how much its memory use changed, what failed and why, and the totals",
             True,
             "",
             ("epm2mod release report", "epm2mod release report NAME"),

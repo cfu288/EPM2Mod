@@ -68,8 +68,6 @@ LOG = "Debug Log"
 GOOD, IN_CI = "passed", "in CI"
 #: What the last release did in each emulator case, and which build that was.
 BASELINE = Path("docs/release-tests/baseline.json")
-#: The document that lists what the suite cannot know, for the test report.
-LIMITS = Path("docs/dev/testing.md")
 
 
 @dataclass(frozen=True)

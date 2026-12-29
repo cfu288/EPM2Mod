@@ -8,12 +8,13 @@ with Lab(image, state=state) as lab:
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import os
 import subprocess
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Concatenate, ParamSpec
@@ -21,7 +22,7 @@ from typing import Any, Concatenate, ParamSpec
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "emulator"))
 import emuenv  # type: ignore[import-not-found]  # noqa: E402
 
-from epm2mod import camlink, camshell, scriptlab  # noqa: E402
+from epm2mod import camlink, camrun, camshell, scriptlab  # noqa: E402
 from epm2mod.errors import UnavailableError  # noqa: E402
 from epm2mod.eventlog import Dictionary, load_dictionary  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
@@ -81,6 +82,9 @@ def serve() -> subprocess.Popen[str]:
 
 class Lab:
     """One emulated camera, started and in live view. ``texts``: the English texts by id, which rows are named by."""
+
+    #: The build's Debug Log dictionary (``event_words``), for ``expect_event``.
+    words: Dictionary | None = None
 
     def __init__(
         self,
@@ -167,9 +171,37 @@ class Lab:
             self.ask("run", ms=200)
         return done()
 
+    def log_link(self) -> camlink.Transport:
+        """The link that the Debug Log's rings are read over."""
+        return LabLink(self, Path())
+
+    @contextlib.contextmanager
+    def expect_event(self, event: str, **fields: object) -> Iterator[None]:
+        """Do the block, then wait until the firmware has written a Debug Log record of ``event`` with these ``fields``.
+        Use it when the screen shows no effect, such as for a key that the firmware refuses::
+
+            with lab.expect_event("myset_press", outcome="refused_never_saved"):
+                lab.key("CUSTOM2", 0)
+        """
+        assert self.words, "this lab has no log dictionary (Lab.words)"
+        rings = camrun.Rings(self.log_link(), self.words)
+        yield
+        seen: list[dict[str, Any]] = []
+
+        def came() -> bool:
+            for args in (r["args"] for r in rings.poll() if r["event"] == event):
+                parts = [a for a in args.values() if isinstance(a, dict)]
+                record = functools.reduce(dict.__or__, parts, args)
+                seen.append({k: record.get(k) for k in fields})
+            return fields in seen
+
+        found = self.until(came)
+        assert found, f"no {event} record with {fields}, only {seen}"
+
     def key(self, names: str, after: int = 400) -> None:
         """Press and release each key of the space-separated ``names``, and wait for ``after`` ms. A check that a key does
-        nothing needs this wait."""
+        nothing needs this wait, unless the firmware logs the refusal (``expect_event``).
+        """
         for name in names.split():
             self.ask("key", name=name, after=after)
 

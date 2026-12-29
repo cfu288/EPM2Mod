@@ -82,6 +82,14 @@ def ready(lab: Lab, p: Profile) -> None:
         lab.menu(*TIME_LAPSE, choose="Off")
 
 
+def log_on(lab: Lab) -> None:
+    """A set-up: Custom Menu > Debug Log On, which ``Lab.expect_event`` needs. The firmware reads the setting while the menu
+    is open."""
+    lab.ask("put", values={447: 1})
+    lab.open_menu("Shooting Menu 1")
+    lab.live_view()
+
+
 def focus_mode(lab: Lab, mode: int) -> None:
     """A set-up: this AF Mode in use, in P. It takes effect at a change of the shooting mode."""
     for dial in ("A", "P"):

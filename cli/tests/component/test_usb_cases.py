@@ -442,7 +442,7 @@ def test_a_warm_camera_is_not_a_low_battery(world: World, monkeypatch: pytest.Mo
     monkeypatch.setattr(camrecipes, "read_power", lambda cam: dataclasses.replace(power, level=75, ch13=90))
     outcome, why, c = world.case(webcam.test_full_hd)
     assert outcome == "passed", why
-    assert c.preconditions["temperature (raw)"] == "90"
+    assert c.notes["temperature"]["start"]["body"] == 4 * 90
 
 
 def test_the_run_writes_a_record_that_counts(world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

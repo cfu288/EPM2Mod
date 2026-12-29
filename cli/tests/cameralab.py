@@ -101,6 +101,10 @@ class CameraLab(Lab):
     def __exit__(self, *_: object) -> None:
         """The link is its owner's."""
 
+    def log_link(self) -> Transport:
+        """The camera's own link."""
+        return self.link
+
     def peek(self, at: int, n: int) -> bytes:
         """RAM at a cached address, through the uncached view; an odd start is read from the even one before it."""
         odd = at & 1

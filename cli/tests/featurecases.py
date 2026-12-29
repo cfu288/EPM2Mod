@@ -17,6 +17,7 @@ What else changed beside the behavior is a second result of the case: in the emu
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import itertools
 import json
 import os
@@ -44,7 +45,7 @@ from envs import (
     root_files,
 )
 from fanout import Profile
-from featurelab import DIALS, Lab, serve
+from featurelab import DIALS, Lab, event_words, serve
 
 import emuenv  # type: ignore[import-not-found]  # featurelab puts emulator/ on the path
 
@@ -164,7 +165,7 @@ class Bench:
             load_specs(paths, description),
             read_stock(paths, description.stock_firmware),
         )
-        self.build = build
+        self.build, self.words = build, event_words(build)
         self.folder = folder
         folder.mkdir(exist_ok=True)
         self.image = folder / "image.BIN"
@@ -273,6 +274,7 @@ class Bench:
         with Lab(
             self.image, self.texts, server=self.server(), settled=True, **start
         ) as lab:
+            lab.words = self.words
             try:
                 if given is not None:
                     given(lab, profile)
@@ -690,6 +692,7 @@ class CameraCase:
         #: the state from which nothing else may change, when it is another one than ``state``
         self.after_set_up: dict[str, Any] | None = None
         self.rings = camrun.Rings(env.link, env.words)
+        self.lab.words = env.words
         #: the case's own ways back, such as out of a Myset: ``finish`` takes them, also when the case failed
         self.ways_back: list[Callable[[], None]] = []
 
@@ -738,7 +741,7 @@ class CameraCase:
         """Check what every case needs, and remember the camera as it is."""
         power = camrecipes.read_power(self.env.cam)
         self.require("battery level", power.level > BATTERY, f"{power.level} %")
-        self.preconditions["temperature (raw)"] = str(power.ch13)
+        self.health("start")
         answer = camprim.sdk_api(self.env.link, "E01")
         self.require("clock", not (why := clock_unset(answer)), why or "set")
         dial = self.lab.dial()
@@ -756,6 +759,13 @@ class CameraCase:
             self.start({})  # the camera as its owner left it (envs.CameraEnv.close)
             self.env.kept[HOME] = self.env.state()
         self.state = self.env.kept[HOME]
+
+    def health(self, when: str) -> None:
+        """Note the camera's memory and temperatures, for the test report. An answer that cannot be read fails no case."""
+        self.notes.setdefault("memory", {})[when] = camrecipes.read_heap(self.env.cam)
+        with contextlib.suppress(camprim.ReplyError):
+            found = dataclasses.asdict(camrecipes.read_temperature(self.env.cam))
+            self.notes.setdefault("temperature", {})[when] = found
 
     def start(self, values: Mapping[int, int]) -> None:
         """Put the camera in the case's start state: mode P, ``START`` and ``values``. The AF mode takes effect at a
@@ -866,6 +876,7 @@ class CameraCase:
             for way in (lambda: None, *reversed(self.ways_back)):
                 camrun.to_live_view(self.env.link, self.lab.wait, camrun.PACE)
                 way()
+            self.health("end")
             self.log("")
             now = self.env.state()
             self.rest(now)

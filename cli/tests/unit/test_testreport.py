@@ -1,4 +1,4 @@
-"""The rules of the test report for photographers (epm2mod.testreport)."""
+"""The rules of the test report (epm2mod.testreport)."""
 
 from __future__ import annotations
 
@@ -32,7 +32,6 @@ def report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     write("docs/release-tests/b.json", {"emulator_cases": {"cases": ran}})
     write("docs/camera-runs/cases/mysets.fn.json", {"case": FN.id, "attempts": [ATTEMPT], "fixes": {}})
     write(testcases.FEATURES.as_posix(), {"features": {"mysets": {"known": {"lost": BUG}}, "Debug Log": {}}})
-    write(testcases.LIMITS.as_posix(), f"Before.\n\n{testreport.LIMITS_TITLE}- One limit.\n\nAfter.\n")
     monkeypatch.setattr(testcases, "cases", lambda _: [INSTALL])
     monkeypatch.setattr(testcases, "camera_rows", lambda *_: [Row(INSTALL, CAMERA, "due", "it never ran")])
     monkeypatch.setattr(testcases, "uncovered", lambda *_: [])
@@ -45,33 +44,31 @@ def report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     return page
 
 
-def test_what_counts_reads_passed_with_its_day(report: Any) -> None:
+def test_what_passed_is_only_counted(report: Any) -> None:
     text = report()
-    assert "| Fn loads my Myset. | passed, 2026-12-25 | passed, 2026-12-26 |" in text
-    assert "**All 3 tests that a release needs count.** The known bugs are below." in text and "What failed" not in text
+    assert "| Mysets | 2 of 2 | 1 of 1 | – | – |" in text and text.endswith("\n**3 passed, 0 failed**\n")
+    assert FN.sentence not in text
 
 
-@pytest.mark.parametrize("state, cell", testreport.MISSING.items())
-def test_what_does_not_count_never_reads_passed(report: Any, state: str, cell: str) -> None:
+@pytest.mark.parametrize("state", ["failed", "flaky"])
+def test_what_failed_is_named_with_its_reason(report: Any, state: str) -> None:
     text = report(camera=state)
-    assert f"| Fn loads my Myset. | passed, 2026-12-25 | {cell} |" in text
-    assert "**1 of the 3 tests that a release needs do not count yet.**" in text
-    head = "## What was not tested" if state == "due" else "## What failed"
-    assert f"{head}\n\n- **Mysets**, on a camera: Fn loads my Myset." in text
+    assert "## Failed\n\n- `mysets.fn` (camera): a.py changed" in text
+    assert "| Mysets | 2 of 2 | 0 of 1 | – | – |" in text and "**2 passed, 1 failed**" in text
 
 
-def test_the_overview_counts_each_feature_by_place(report: Any) -> None:
-    assert "| Mysets | 2 of 2 | 0 of 1 |" in report(camera="due")
-    only = [Row(CLOCK, EMULATOR, GOOD, "")]
-    assert [testreport._passed(only, on) for on in (EMULATOR, CAMERA)] == ["1 of 1", "tested in the emulator"]
+def test_what_did_not_run_never_counts_as_passed(report: Any) -> None:
+    text = report(camera="due")
+    assert "| Mysets | 2 of 2 | not current | – | – |" in text
+    assert "**2 passed, 0 failed, 1 not run on the current code**" in text and "## Failed" not in text
 
 
-def test_a_change_without_a_test_is_at_the_top(report: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_change_without_a_test_is_named(report: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(testcases, "uncovered", lambda *_: ["x: no camera case"])
-    assert "**No test covers 1 of the changes.**" in report()
+    assert "## Changes without a test\n\n- x: no camera case" in report()
 
 
-@pytest.mark.parametrize("cause", ["", "The test pressed too early."])
+@pytest.mark.parametrize("cause", ["", "The test pressed too early. More."])
 def test_a_test_that_failed_first_is_listed(report: Any, tmp_path: Path, cause: str) -> None:
     """How often it failed on this build, and why."""
     good = ATTEMPT | {"build": "b"}
@@ -80,55 +77,47 @@ def test_a_test_that_failed_first_is_listed(report: Any, tmp_path: Path, cause: 
     doc = {"case": FN.id, "attempts": [old, bad, good], "fixes": {"f" * 64: {"cause": cause}} if cause else {}}
     path = tmp_path / "docs/camera-runs/cases/mysets.fn.json"
     path.write_text(json.dumps(doc))
-    text = report()
-    why = cause or "The cause is not known."
-    assert f"- **Mysets**: Fn loads my Myset. It failed in 1 of 2 runs. {why}" in text
+    why = "The test pressed too early\n" if cause else "The cause is not known\n"
+    assert f"- `mysets.fn` (camera): failed 1 of 2 runs. {why}" in report()
     path.write_text(json.dumps(doc | {"attempts": [old, good]}))
-    assert "failed before" not in report()
+    assert "Failed before" not in report()
 
 
-def test_a_known_bug_is_no_pass(report: Any) -> None:
-    """Its case counts for a release because it fails as it must."""
+def test_the_temperatures_and_memory_of_this_build(report: Any, tmp_path: Path) -> None:
+    """The lowest reading is the hottest, and another build's readings do not count."""
+
+    def ran(build: str, *sensor: int) -> dict[str, Any]:
+        noted = [{"sensor": s, "warn": 197, "lock": 176} for s in sensor]
+        blocks = [{"small_set": s, "middle_set": 5, "large_set": 2} for s in sensor]
+        both = {"temperature": noted, "memory": blocks}
+        return ATTEMPT | {"build": build, "notes": {k: dict(zip(("start", "end"), v)) for k, v in both.items()}}
+
+    path = tmp_path / "docs/camera-runs/cases/mysets.fn.json"
+    path.write_text(json.dumps({"case": FN.id, "attempts": [ran("a", 200), ran("b", 330, 301)], "fixes": {}}))
     text = report()
-    assert "| It starts without the clock. | known bug | – |" in text
-    assert "- **Mysets**: It starts without the clock. (clock unset)" in text
+    assert "| Mysets | 2 of 2 | 1 of 1 | 301 | 29 |" in text and "warns at 197 and switches off at 176" in text
 
 
-def test_no_known_bug_leaves_no_heading(report: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_known_bug_has_its_settings(report: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert "- `mysets.clock` (emulator): fails with clock unset" in report()
     monkeypatch.setattr(testreport, "_known", lambda _: {})
-    text = report()
-    assert "**All 3 tests that a release needs passed.**\n" in text and "nown bugs" not in text
+    assert "Known bugs" not in report()
 
 
 def test_each_file_has_its_own_counts(report: Any, tmp_path: Path) -> None:
     text = report()
-    assert f"| Standard | not run | not run | `{'a' * 64}` |" in text
-    assert f"| Disable IBIS | 2 | 1 | `{'b' * 64}` |" in text
+    assert f"- Standard: 0 passed in the emulator, 0 on a camera (sha256 `{'a' * 64}`)" in text
+    assert f"- Disable IBIS: 2 passed in the emulator, 1 on a camera (sha256 `{'b' * 64}`)" in text
     starts: dict[str, dict[str, bool | None]] = {
         FN.id: {"stock": True},
         CLOCK.id: {"stock": True, "lost": False},
         INSTALL.id: {"stock": None},
     }
     testcases.record_standard(tmp_path, "b", starts, "a" * 64)
-    assert f"| Standard | 1 | not run | `{'a' * 64}` |" in report()
+    assert "- Standard: 1 passed in the emulator" in report()
     testcases.record_standard(tmp_path, "b", starts, "c" * 64)
-    assert f"| Standard | not run | not run | `{'a' * 64}` |" in report()
+    assert "- Standard: 0 passed in the emulator" in report()
 
 
-def test_what_needs_a_person_or_has_no_camera_case_is_named(report: Any) -> None:
-    text = report().partition("## What was not tested")[2]
-    assert "- **Mysets**, needs a person: I update the camera." in text
-    assert "- **Debug Log** has no test of its own on a camera." in text and "**Mysets** has no test" not in text
-
-
-def test_the_limits_come_from_the_document(report: Any) -> None:
-    assert report().endswith("The tests also have these limits:\n\n- One limit.\n")
-
-
-def test_no_code_in_the_page(report: Any) -> None:
-    text = report(camera="due")
-    assert "a.py" not in text and FN.id not in text
-
-
-def test_the_limits_of_this_checkout() -> None:
-    assert testreport._limits(Path(__file__).resolve().parents[3])[0].startswith("- ")
+def test_what_needs_a_person_is_named(report: Any) -> None:
+    assert "## Run by hand only\n\n- `mysets.install` (camera): needs a person" in report()

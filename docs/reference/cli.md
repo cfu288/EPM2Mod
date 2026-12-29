@@ -1790,13 +1790,13 @@ epm2mod release status NAME
 
 ### epm2mod release report
 
-Print a test report of a build for photographers.
+Print a test report of a build.
 
 ```
 epm2mod release report [-h] [NAME]
 ```
 
-- Output: a Markdown page on stdout: what was tested of each feature in the emulator and on a camera, the known bugs, and what was not tested.
+- Output: a Markdown page on stdout: how many tests of each feature passed in the emulator and on a camera, how hot the camera got, how much its memory use changed, what failed and why, and the totals.
 - Needs: a checkout. Network: never.
 
 | Argument | What | Default |

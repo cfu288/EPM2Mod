@@ -99,7 +99,7 @@ example `not_on_camera="it needs the camera switched off and on"`.
 |---|---|
 | (without `when`) | It runs whenever you choose its place, and it must pass there before a release |
 | `CARD` | It must pass before a release too, but the cable changes what it looks at. [A card script](#a-case-that-a-card-script-runs) runs it |
-| `SOAK` | It takes hours on the camera. Run it after a change of the streaming code |
+| `SOAK` | It takes hours on the camera or checks how well a computer keeps up with the webcam stream. Run it manually after you change the streaming code. Releases don't need it |
 | `SLOW` | It takes long in the emulator |
 | `PERSON` | It needs a person at the camera |
 
@@ -196,6 +196,8 @@ uv run pytest --on camera --when release --due --build NAME --sha256 HEX
 `HEX` is the sha256 of the image that you flashed. When it belongs to neither image of the build (standard or Disable IBIS),
 the run stops before it opens the camera. The camera itself reports only the build's label, so check `HEX` against the camera
 log.
+
+A small computer, such as a Raspberry Pi, can drive the camera for a release. The release cases still check that the webcam starts, stops, and recovers from common problems. The `SOAK` cases check Full HD, delay, and lost frames. Run them on a desktop or laptop computer, because a small computer can lose frames that those computers do not.
 
 You can stop the run at any time with Ctrl-C: the cases that already ran keep their result. Each case does this:
 
