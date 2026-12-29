@@ -48,9 +48,10 @@ def session(
     """Run ``epm2mod camera webcam`` for ``seconds`` with a viewer on its stream; its report, or {}. ``switched_on``: the
     camera restarts before it, so the webcam opens the first live view, as after the cable goes in.
     """
-    report = REPORTS / "cases" / "webcam-session.json"
+    # one file for each session: a failure in it needs its times
+    name = f"webcam-session-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.json"
+    report = REPORTS / "cases" / name
     report.parent.mkdir(parents=True, exist_ok=True)
-    report.unlink(missing_ok=True)
     empty = web.empty_movies(c.env.link)
     stop, counts = threading.Event(), {}  # type: ignore[var-annotated]
     url = f"http://127.0.0.1:{web.PORT}/stream.mjpg"
@@ -74,6 +75,7 @@ def session(
         after = web.live_view_after(c.env.env)
         if then:
             then(c.env.env, c.env.env.said.append)
+    c.notes["the session's report"] = name
     c.notes["the command's last lines"] = done.stderr.splitlines()[-4:]
     stray = web.stray_movies(c.env.link, empty)
     c.measure("empty movies that no later start deletes", stray, [], True)
