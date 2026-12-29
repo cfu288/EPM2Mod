@@ -112,7 +112,7 @@ def developed(c: CameraCase, row: int, films: list[str]) -> None:
     "ART BKT in RAW Data Edit",
     on=CAMERA,
     when=RELEASE,
-    seconds=87,
+    seconds=75,
     shutter=1,
     uses=("film simulations",),
     card="raw",

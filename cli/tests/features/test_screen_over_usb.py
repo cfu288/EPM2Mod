@@ -59,7 +59,7 @@ def no_session(c: CameraCase) -> web.ScreenSession:
     FEATURE,
     on=CAMERA,
     when=RELEASE,
-    seconds=65,
+    seconds=50,
     shares="no session",
     mac=True,
     covers=["screen_over_usb/time-passes"],

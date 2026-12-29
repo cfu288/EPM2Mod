@@ -116,7 +116,7 @@ def judge(c: CameraCase, report: dict[str, Any], *ids: str) -> None:
     "webcam",
     on=CAMERA,
     when=RELEASE,
-    seconds=72,
+    seconds=80,
     shares="stream",
     mac=True,
     covers=["webcam/picture"],
@@ -337,7 +337,7 @@ def test_picture_back_after_a_photo(c: CameraCase) -> None:
     "webcam",
     on=CAMERA,
     when=RELEASE,
-    seconds=60,
+    seconds=75,
     mac=True,
     covers=["webcam/camera-off"],
 )
