@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -36,7 +37,10 @@ STREAM_S, SPAN = 42, 25.0
 #: and the GUI's states in a recording.
 MINE, RECORDING = {48: 2267, 45: 3, 405: 1}, (0x5301, 0x5302)
 AS_MINE = "with Magnify on the movie button and Motion JPEG as the movie quality"
-WEBCAM = ["uv", "run", "epm2mod", "camera", "webcam", "--port", str(web.PORT)]
+WEBCAM = [sys.executable, "-m", "epm2mod", "camera", "webcam", "--port", str(web.PORT)]
+#: A viewer makes the webcam decode each picture, which a small test computer cannot do in time (Pi Zero W: 3 of 30 a second,
+#: camera task 104). Without one it reads each frame and decodes only the first.
+VIEWER = sys.platform == "darwin"
 
 
 def session(
@@ -46,7 +50,7 @@ def session(
     switched_on: bool = False,
     then: Callable[[Any, Any], None] | None = None,
 ) -> dict[str, Any]:
-    """Run ``epm2mod camera webcam`` for ``seconds`` with a viewer on its stream; its report, or {}. ``switched_on``: the
+    """Run ``epm2mod camera webcam`` for ``seconds``, on a Mac with a viewer on its stream; its report, or {}. ``switched_on``: the
     camera restarts before it, so the webcam opens the first live view, as after the cable goes in.
     """
     # one file for each session: a failure in it needs its times
@@ -62,7 +66,8 @@ def session(
     with c.released():
         if switched_on:
             web.to_usb_screen(c.env.env, c.env.env.said.append, c)
-        viewer.start()
+        if VIEWER:
+            viewer.start()
         try:
             done = subprocess.run(
                 [*WEBCAM, "--seconds", str(seconds), "--report", str(report), *more],
@@ -118,12 +123,12 @@ def judge(c: CameraCase, report: dict[str, Any], *ids: str) -> None:
     on=CAMERA,
     seconds=80,
     shares="stream",
-    mac=True,
+    cable=True,
     covers=["webcam/picture"],
 )
 def test_full_hd(c: CameraCase) -> None:
     """My Mac shows the camera in Full HD at 30 frames a second."""
-    judge(c, c.once("stream", stream), "W2", "W3", "W7")
+    judge(c, c.once("stream", stream), "W2", "W3")
 
 
 @case(
@@ -132,6 +137,19 @@ def test_full_hd(c: CameraCase) -> None:
     seconds=0,
     shares="stream",
     mac=True,
+    covers=["webcam/picture"],
+)
+def test_an_app_gets_the_picture(c: CameraCase) -> None:
+    """An app on my Mac that opens the stream gets its pictures."""
+    judge(c, c.once("stream", stream), "W7")
+
+
+@case(
+    "webcam",
+    on=CAMERA,
+    seconds=0,
+    shares="stream",
+    cable=True,
     covers=["webcam/picture"],
 )
 def test_no_gap(c: CameraCase) -> None:
@@ -144,7 +162,7 @@ def test_no_gap(c: CameraCase) -> None:
     on=CAMERA,
     seconds=0,
     shares="stream",
-    mac=True,
+    cable=True,
     covers=["webcam/picture"],
 )
 def test_no_delay(c: CameraCase) -> None:
@@ -157,7 +175,7 @@ def test_no_delay(c: CameraCase) -> None:
     on=CAMERA,
     seconds=0,
     shares="stream",
-    mac=True,
+    cable=True,
     covers=["webcam/card-untouched"],
 )
 def test_nothing_on_the_card(c: CameraCase) -> None:
@@ -170,7 +188,7 @@ def test_nothing_on_the_card(c: CameraCase) -> None:
     on=CAMERA,
     seconds=0,
     shares="stream",
-    mac=True,
+    cable=True,
     covers=["webcam/stop"],
 )
 def test_ends_when_asked(c: CameraCase) -> None:
@@ -185,7 +203,7 @@ def test_ends_when_asked(c: CameraCase) -> None:
     on=CAMERA,
     seconds=0,
     shares="stream",
-    mac=True,
+    cable=True,
     covers=["webcam/every-frame"],
 )
 def test_every_frame_whole(c: CameraCase) -> None:
@@ -265,7 +283,7 @@ def streams_with(c: CameraCase, *ids: int) -> str:
     on=CAMERA,
     seconds=75,
     shares="my settings",
-    mac=True,
+    cable=True,
     covers=["webcam/movie-button-function"],
 )
 def test_movie_button_on_magnify(c: CameraCase) -> None:
@@ -280,7 +298,7 @@ def test_movie_button_on_magnify(c: CameraCase) -> None:
     on=CAMERA,
     seconds=0,
     shares="my settings",
-    mac=True,
+    cable=True,
     covers=["webcam/motion-jpeg"],
 )
 def test_motion_jpeg(c: CameraCase) -> None:
@@ -295,7 +313,7 @@ def test_motion_jpeg(c: CameraCase) -> None:
     shutter=1,
     shares="webcam photo",
     uses=("tethering", "screen over USB"),
-    mac=True,
+    cable=True,
     covers=["webcam/photo-lands"],
 )
 def test_photo_lands(c: CameraCase) -> None:
@@ -312,7 +330,7 @@ def test_photo_lands(c: CameraCase) -> None:
     shutter=1,
     shares="webcam photo",
     uses=("tethering", "screen over USB"),
-    mac=True,
+    cable=True,
     covers=["webcam/photo"],
 )
 def test_picture_back_after_a_photo(c: CameraCase) -> None:
@@ -328,7 +346,7 @@ def test_picture_back_after_a_photo(c: CameraCase) -> None:
     "webcam",
     on=CAMERA,
     seconds=75,
-    mac=True,
+    cable=True,
     covers=["webcam/camera-off"],
 )
 def test_back_after_the_camera_left(c: CameraCase) -> None:
@@ -419,7 +437,7 @@ def test_nothing_else_writes_the_frame_list(bench: Bench) -> list[str]:
     on=CAMERA,
     when=SOAK,
     seconds=7500,
-    mac=True,
+    cable=True,
     covers=["webcam/long-session"],
 )
 def test_soak(c: CameraCase) -> None:
@@ -456,7 +474,10 @@ def test_soak(c: CameraCase) -> None:
             stop,
             {},
         )
-        threading.Thread(target=support.read_stream, args=viewer, daemon=True).start()
+        if VIEWER:
+            threading.Thread(
+                target=support.read_stream, args=viewer, daemon=True
+            ).start()
         threading.Thread(target=decide, args=(time.monotonic(),), daemon=True).start()
         try:
             camwebcam.run(
@@ -477,7 +498,8 @@ def test_soak(c: CameraCase) -> None:
     (REPORTS / "cases" / "soak.json").write_text(
         json.dumps({"report": saved, "lines": lines}, default=str)
     )
-    c.check("the stream", web.soak_checks(saved, decision or None))
+    checks = web.soak_checks(saved, decision or None)
+    c.check("the stream", [v for v in checks if VIEWER or v[0] != "W7"])
     frames = camwebcam.frame_checks(saved)
     c.check(
         "the frame list",

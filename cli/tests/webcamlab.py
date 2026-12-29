@@ -1,5 +1,6 @@
 """What the camera cases of the webcam, tethering and the screen over USB share: the sessions through the shipped code,
-the card's files, and the backlight's state read during a session. The webcam runs on a Mac only (``serve.make_webcam``).
+the card's files, and the backlight's state read during a session. The stream runs on Linux too; only the app's webcam
+needs a Mac (``serve.make_webcam``).
 """
 
 from __future__ import annotations

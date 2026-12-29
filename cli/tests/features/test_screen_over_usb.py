@@ -153,7 +153,7 @@ WITH = ("webcam", "tethering")
     shutter=1,
     shares=WEBCAM,
     uses=WITH,
-    mac=True,
+    cable=True,
     covers=["screen_over_usb/webcam-starts"],
 )
 def test_dark_in_a_webcam_session(c: CameraCase) -> None:
@@ -168,7 +168,7 @@ def test_dark_in_a_webcam_session(c: CameraCase) -> None:
     shutter=1,
     shares=WEBCAM,
     uses=WITH,
-    mac=True,
+    cable=True,
     covers=["screen_over_usb/webcam-starts"],
 )
 def test_the_backlight_is_off_in_a_webcam_session(c: CameraCase) -> None:
@@ -183,7 +183,7 @@ def test_the_backlight_is_off_in_a_webcam_session(c: CameraCase) -> None:
     shutter=1,
     shares=WEBCAM,
     uses=WITH,
-    mac=True,
+    cable=True,
     covers=["screen_over_usb/webcam-starts"],
 )
 def test_no_timer_in_a_webcam_session(c: CameraCase) -> None:
