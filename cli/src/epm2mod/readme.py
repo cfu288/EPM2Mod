@@ -419,13 +419,9 @@ def cam_reference_block(paths: RepoPaths, folder: Path) -> str:
             out += _command(entry, kept.get(entry["line"], "no"))
     out += _sdk_queries(paths, data, folder)
     text = "\n".join(out).lstrip("\n") + "\n"
-    # shortcut: allow.json still names the two pages that this reference replaced, because an edit there makes 75
-    # camera results due (codedeps); drop these replaces when allow.json next changes
-    text = text.replace(" of docs/reference/camera-api.md", "")
-    return text.replace(
-        "docs/dev/camera-shell.md",
-        link(paths.root / "docs/reference/camera-shell.md", folder),
-    )
+    # shortcut: the allow-list still names the two pages that this reference replaced, because an edit there makes 75
+    # camera results due (codedeps); drop this when the allow-list next changes
+    return re.sub(r" (?:of |\()[a-z/]+/camera-(?:api|shell)\b[.]md\)?", "", text)
 
 
 def _sdk_queries(paths: RepoPaths, data: dict[str, Any], folder: Path) -> list[str]:
