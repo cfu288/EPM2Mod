@@ -127,12 +127,12 @@ describe('each step follows the live state (owner, 2026-12-17)', () => {
     expect(screen(reduceSetup(s, device('on', 'on')))).toBe('done')
   })
 
-  it('a refusal while an earlier build runs says so, not "did not find the camera"', () => {
+  it('a refusal while an earlier build runs says so, not "did not find the webcam"', () => {
     const s = run({ ...device('error', 'on', 'failed: x (OSSystemExtensionError 4)'), update: true }, camera(true))
     expect(line(s)).toBe(
       'This Mac still uses the camera from an earlier copy of EPM2Mod. Select Try again to update it.',
     )
-    expect(deviceProblem('failed: x (OSSystemExtensionError 4)')).toMatch(/did not find/)
+    expect(deviceProblem('failed: x (OSSystemExtensionError 4)')).toMatch(/did not find the webcam/)
   })
 
   it('the menu bar app is not running: step 3 offers to start it', () => {

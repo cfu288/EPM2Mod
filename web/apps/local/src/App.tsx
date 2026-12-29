@@ -66,7 +66,7 @@ import {
 import { Choice, primary, secondary, Step } from './parts'
 import { TetherPage } from './Tether'
 import { Timeline } from './Timeline'
-import { deviceProblem, installed, webcamCardState } from './setupFlow'
+import { installed, removalProblem, webcamCardState } from './setupFlow'
 import { running as tetherRunning } from './tetherFlow'
 import { HELP as WEBCAM_HELP, WebcamSetup } from './WebcamSetup'
 
@@ -1062,6 +1062,28 @@ function Chooser({
               'Use your camera as a webcam over its USB cable in video apps. Requires EPM2Mod firmware on the camera.',
             )
           )}
+          {removing && suggest === '' && device && (
+            <div className="border-rule border-l-4 pl-4">
+              <p role="status">
+                {device.status === 'off'
+                  ? 'The webcam has been removed. Quit and reopen your video apps to refresh their camera lists.'
+                  : device.status === 'error'
+                    ? removalProblem(device.error)
+                    : 'Removing the webcam…'}
+              </p>
+              {device.status === 'error' && (
+                <button
+                  type="button"
+                  className={`${secondary} mt-3`}
+                  onClick={() => {
+                    void api.deviceAction('remove').catch(() => undefined)
+                  }}
+                >
+                  Try again
+                </button>
+              )}
+            </div>
+          )}
           {offered.includes('tether') && card('tether', 'Copy each photo to a folder on your Mac as you shoot.')}
           <p className="text-ink-soft text-sm">
             Help:{' '}
@@ -1074,15 +1096,6 @@ function Chooser({
               </span>
             ))}
           </p>
-          {removing && suggest === '' && device && (
-            <p role="status">
-              {device.status === 'off'
-                ? 'The webcam has been removed. Quit and reopen your video apps to refresh their camera lists.'
-                : device.status === 'error'
-                  ? deviceProblem(device.error, device.update)
-                  : 'Removing the webcam…'}
-            </p>
-          )}
         </div>
       </Step>
     </main>

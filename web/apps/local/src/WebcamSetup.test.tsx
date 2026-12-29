@@ -12,6 +12,9 @@ interface Fake {
   device: string
   menubar: string
   quits: number
+  /** macOS refuses the next removal with this line. */
+  refusal?: string
+  error?: string
   /** An E-PM2 in MTP is on the bus; the server clears its check when it leaves (serve.App.webcam_state). */
   camera?: boolean
 }
@@ -68,8 +71,11 @@ function server(opts: { device?: string; menubar?: string; answer?: Fake['check'
       if (path === '/api/camera-device') {
         if (body?.action === 'on') fake.device = fake.device === 'update' ? 'on' : 'waiting'
         if (body?.action === 'menubar-on') fake.menubar = 'on'
-        if (body?.action === 'remove') [fake.device, fake.menubar] = ['off', 'off']
-        return reply({ status: fake.device, error: '', macos: 15, menubar: fake.menubar })
+        if (body?.action === 'remove') {
+          ;[fake.device, fake.menubar, fake.error] = [fake.refusal ? 'error' : 'off', 'off', fake.refusal]
+          fake.refusal = undefined
+        }
+        return reply({ status: fake.device, error: fake.error ?? '', macos: 15, menubar: fake.menubar })
       }
       return reply({ error: 'no such call' }, 404)
     }),
@@ -212,6 +218,19 @@ it('A5: once set up, the card says so and Remove the webcam takes it back to Set
   expect(fake.sent).toEqual([{ path: '/api/camera-device', action: 'remove' }])
 })
 
+it('a refused removal says so under the webcam card, with Try again, and never as a missing camera', async () => {
+  const fake = server({ device: 'on', menubar: 'on' })
+  fake.refusal = 'failed: x (OSSystemExtensionError 4)'
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Remove the webcam' }))
+  const said = await screen.findByText(/^Your Mac did not remove the webcam \(macOS error 4\)/, {}, { timeout: 3000 })
+  expect(said.compareDocumentPosition(screen.getByText(/^Help:/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(document.body.textContent).not.toMatch(/did not find/)
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText(/The webcam has been removed/, {}, { timeout: 3000 })).toBeVisible()
+})
+
 it('offers no webcam where the camera cannot be used', async () => {
   vi.stubGlobal(
     'fetch',
@@ -269,7 +288,7 @@ it("an earlier build's camera: the card says so and Update the camera replaces i
   const user = userEvent.setup()
   render(<App />)
   expect(await screen.findByText('This Mac still uses the camera from an earlier copy of EPM2Mod.')).toBeVisible()
-  expect(screen.queryByText(/did not find the camera/)).toBeNull()
+  expect(screen.queryByText(/did not find the webcam/)).toBeNull()
   await user.click(screen.getByRole('button', { name: 'Update the webcam' }))
   expect(await screen.findByText(/icon in the menu bar/, {}, { timeout: 3000 })).toBeVisible()
   expect(fake.sent).toEqual([{ path: '/api/camera-device', action: 'on' }])

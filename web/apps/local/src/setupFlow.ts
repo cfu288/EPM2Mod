@@ -122,20 +122,27 @@ export function deviceProblem(error: string, update = false): string {
       return `${plain(error.replace(/^failed:\s*/i, ''))} Select Try again.`
     case '3':
     case '4':
-      return 'Your Mac did not find the camera in this copy of EPM2Mod. Open EPM2Mod from the Applications folder, then select Try again.'
+      return 'Your Mac did not find the webcam in this copy of EPM2Mod. Open EPM2Mod from the Applications folder, then select Try again.'
     case '8':
     case '9':
       return 'Your Mac did not accept this copy of EPM2Mod. Get a new copy:'
     case '10':
-      return "Your Mac's settings do not allow added cameras. On a Mac from your work or school, its administrator decides this."
+      return "Your Mac's settings do not allow added webcams. On a Mac from your work or school, its administrator decides this."
     case '11':
     case '12':
       return 'The request was cancelled. Select Try again.'
     case '13':
       return 'Your Mac needs your password. Select Try again, and give it when asked.'
     default:
-      return `The camera could not be added (macOS error ${code}). Restart your Mac, then select Try again.`
+      return `The webcam could not be added (macOS error ${code}). Restart your Mac, then select Try again.`
   }
+}
+
+/** Why macOS did not remove the webcam. A cancelled request and a missing password read the same as when adding it. */
+export function removalProblem(error: string): string {
+  const code = /OSSystemExtensionError (\d+)/.exec(error)?.[1]
+  if (code === '11' || code === '12' || code === '13') return deviceProblem(error)
+  return `Your Mac did not remove the webcam${code ? ` (macOS error ${code})` : ''}. Select Try again.`
 }
 
 /** The screens, one per state. */

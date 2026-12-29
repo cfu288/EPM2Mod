@@ -193,6 +193,9 @@ class Device:
                 self.process = None
                 self.cached = None
                 process = None
+            # a refused removal of an extension that macOS does not list has nothing left to do
+            if self.error and self.action == "deactivate" and self._listed() == "off":
+                self.error = ""
             if self.error:
                 return "error"
             listed = self._listed()

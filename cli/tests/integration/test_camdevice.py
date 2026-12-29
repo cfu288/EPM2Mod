@@ -210,6 +210,16 @@ class Device(unittest.TestCase):
         f.turn(True)
         self.assertEqual(f.status(), "turning-on")
 
+    def test_a_refused_removal_is_done_when_nothing_is_left(self) -> None:
+        """macOS refuses the removal: an error while it still lists the extension, else the webcam is off."""
+        for listing, status in ((ON, "error"), (OLD, "off")):
+            f = self.f
+            f.listing = ON
+            f.turn(False)
+            f.listing = listing
+            f.spawned[-1].end(1, "failed: x (OSSystemExtensionError 4)\n")
+            self.assertEqual(f.status(), status)
+
     def test_restart_to_finish(self) -> None:
         """F17: macOS finishes the request at the next start: restart, until the listing shows it done."""
         f = self.f
