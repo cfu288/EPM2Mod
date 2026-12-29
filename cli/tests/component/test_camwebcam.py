@@ -509,6 +509,33 @@ class Reader(unittest.TestCase):
         )
         self.assertEqual(reader.missed, 27)
 
+    def test_a_hole_in_the_first_read(self) -> None:
+        """A frame of the first read's backlog that the camera overwrote meanwhile: the stream starts after it, as a decoder
+        cannot use the frames before it (camera task 106 gave out 49, 50, 52)."""
+        ram = FakeRam()
+        ram.frame_list = True
+        clock = Clock(ram)
+        ram.record(0.0)
+        clock.wait(0.9)
+        first = cammovie.find_samples(ram.peek)
+        table = cammovie.read_samples(ram.peek, first) or {}
+        gone = sorted(table)[-8]
+        at = table[gone][0]
+
+        def peek(address: int, length: int) -> bytes:
+            data = bytearray(ram.peek(address, length))
+            for i in range(max(address, at), min(address + length, at + len(W.AUD))):
+                data[i - address] = 0xEE
+            return bytes(data)
+
+        reader = W.FrameReader(peek, first, clock)
+        numbers = [f.number for f in reader.poll()]
+        reader.peek = ram.peek
+        for _ in range(20):
+            clock.wait(0.1)
+            numbers += [f.number for f in reader.poll()]
+        self.assertEqual(numbers, list(range(gone + 1, numbers[-1] + 1)))
+
     def test_soak047b_no_frame_twice(self) -> None:
         """Replay of soak 047b around its first replay (215460.9-215462.5 s, golden/soak047b-polls.csv): with the
         list the reader runs ahead of the samples, and one lagging sample (543 in a table of 547-606, after frame

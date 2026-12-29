@@ -455,7 +455,8 @@ class FrameReader:
                 return []  # the new recording's samples show at a later poll
         newest = max(table)
         self.counts.update((n, v) for n, v in table.items() if v[1])
-        if not self.last:
+        first = not self.last
+        if first:
             self.last = (
                 min(table) - 1
             )  # from the recording's first frame, its IDR frame
@@ -525,6 +526,9 @@ class FrameReader:
                     del self.given[next(iter(self.given))]
             elif self.cuts["dropped"] == dropped:
                 self.missed += 1
+                if first:  # as at ``dropped``: the stream starts after the hole
+                    frames.clear()
+                    self.held.clear()
             n += 1
         self._keep(at, data[:keep])
         self.counts = {k: v for k, v in self.counts.items() if k > self.last}
