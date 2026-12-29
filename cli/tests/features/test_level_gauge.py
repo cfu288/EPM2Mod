@@ -75,10 +75,11 @@ def test_follows_the_tilt_sensor(c: CameraCase) -> None:
     """The Level Gauge follows the camera's own tilt sensor."""
     c.start({273: 1})
     c.wrote |= {28}
+    # INFO at least once: setting 28 can name the gauge while its task does not run, after a write over USB (camera task 104)
     for _ in range(8):
+        c.lab.key("INFO")
         if c.lab.ask("get", id=28) == GAUGE:
             break
-        c.lab.key("INFO")
     c.require(
         "the gauge's screen", c.lab.ask("get", id=28) == GAUGE, c.lab.ask("get", id=28)
     )

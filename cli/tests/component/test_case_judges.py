@@ -85,6 +85,21 @@ def test_the_allow_list_has_each_target_that_the_case_can_pick(tmp_path: Path) -
 
 
 @pytest.mark.parametrize(
+    ("setting", "gui", "opens"), [(48, 0x5100, 1), (48, 0x5701, 0), (47, 0x5100, 0)]
+)
+def test_live_view_opens_again_for_a_new_movie_button(
+    setting: int, gui: int, opens: int
+) -> None:
+    """Otherwise the movie button still records (camera task 104). In a menu, live 1 would close it."""
+    camera = FakeCamera()
+    camera.settings[setting], camera.gui = [44, 44], gui
+    link = camera.link()
+    CameraLab(link, lambda _: None, lambda: 0.0).ask("put", values={setting: 2263})
+    assert camera.settings[setting] == [2263, 2263]
+    assert link.log.count(("live", 1)) == opens
+
+
+@pytest.mark.parametrize(
     "flag",
     [0xA02B1FA8, 0xA0269CEC],
     ids=["a file command over USB", "a photo"],

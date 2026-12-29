@@ -17,7 +17,7 @@ from typing import Any
 
 from featurelab import PICKER, ROWS, Lab, LabStopped, NoRow
 
-from epm2mod import camprim, camrecipes, camrestore, camrun
+from epm2mod import cammovie, camprim, camrecipes, camrestore, camrun
 from epm2mod.camlink import Transport
 
 #: The menu's data model (lab-serve.mjs MODEL) and the uncached view that peek reads.
@@ -137,6 +137,14 @@ class CameraLab(Lab):
                     continue
                 for column in (False, True)[: 1 + stored]:
                     camprim.set_setting(self.link, int(info), value, column)
+            if (
+                MOVIE_FUNCTION in args["values"]
+                and camprim.gui_state(self.link) in cammovie.RECORD_STATES
+            ):
+                # The camera asks which button records when live view opens. Without this, a press on Myset1 also starts
+                # a movie (camera task 104, probes B and G). After the menu it asks by itself (probe H).
+                camprim.live(self.link, 1)
+                self.wait(cammovie.REARM)
             return None
         if op == "tag":
             at, size = self.data(args["tag"])
