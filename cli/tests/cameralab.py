@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from featurelab import PICKER, ROWS, Lab, LabStopped, NoRow
+from featurelab import PICKER, ROWS, SELECTED, Lab, LabStopped, NoRow
 
 from epm2mod import cammovie, camprim, camrecipes, camrestore, camrun
 from epm2mod.camlink import Transport
@@ -296,6 +296,8 @@ class CameraLab(Lab):
             if ids & listed:
                 self.shown = page
                 break
+        # a page can list its rows before it marks one: without this, DOWN went to an empty page (camera task 105)
+        self.until(lambda: any(state == SELECTED for _, state, _ in self.rows()), 3.0)
         super().select(text)
 
     def restart(
