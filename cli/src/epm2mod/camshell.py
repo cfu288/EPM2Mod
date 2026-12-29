@@ -85,7 +85,7 @@ NEVER = {
     "playback key's own two lines, ui key skey 135 0 and 1, are an allow-list entry with their camera record)",
 }
 #: When the camera stops answering (pyusb raises an OSError on a timeout or a lost device), do this.
-HUNG = "the camera did not answer within 5 s: pull the USB cable and switch the camera off and on"
+HUNG = "the camera did not answer in time: pull the USB cable and switch the camera off and on"
 #: When the USB transfer failed for another reason (pyusb's USBError), do this.
 USB_FAILED = (
     "the USB transfer failed ({}): pull the USB cable and switch the camera off and on"
@@ -598,7 +598,7 @@ class Wrap:
 
         Raises:
             UnavailableError: if the camera's status block says it refused the command, the camera does not
-                answer within 5 s (``HUNG``), or the transfer fails (``USB_FAILED``).
+                answer in time (``HUNG``), or the transfer fails (``USB_FAILED``).
         """
         try:
             return self._scsi(n, to_device, data, length)
@@ -692,14 +692,14 @@ class Wrap:
         return rcode, rparams, data
 
 
+def _timed_out(error: OSError) -> bool:
+    """Whether a USB transfer failed because nothing came in time (macOS 60, Linux 110)."""
+    return isinstance(error, TimeoutError) or error.errno in (errno.ETIMEDOUT, 60, 110)
+
+
 def _link_error(error: OSError) -> UnavailableError:
     """The error for a failed USB transfer: ``HUNG`` on a timeout, else ``USB_FAILED``."""
-    timeout = isinstance(error, TimeoutError) or error.errno in (
-        errno.ETIMEDOUT,
-        60,
-        110,
-    )  # macOS 60, Linux 110
-    return UnavailableError(HUNG if timeout else USB_FAILED.format(error))
+    return UnavailableError(HUNG if _timed_out(error) else USB_FAILED.format(error))
 
 
 class EventDrain:
@@ -787,9 +787,15 @@ class BulkWrap:
 
     def _container(self, limit: int) -> bytes:
         """Read one container from the camera: its header gives its length."""
-        got = b""
+        got, late = b"", False
         while not got:  # a zero-length packet ends a data phase of whole packets
-            got = bytes(self.inn.read(limit + 512, timeout=5000))
+            try:
+                got = bytes(self.inn.read(limit + 512, timeout=5000))
+            except OSError as error:
+                # an answer that came late showed at the next read (camera task 106): read once more
+                if late or not _timed_out(error):
+                    raise
+                late = True
         size = struct.unpack_from("<I", got)[0]
         if size > limit + 12:
             raise UnavailableError(f"a data length of {size} bytes: {RESET}")
@@ -806,14 +812,16 @@ class BulkWrap:
         limit: int,
     ) -> tuple[int, list[int], bytes]:
         """Make the transfers of ``request``."""
-        head = struct.pack("<IHHI", 12 + 4 * len(params), 1, code, self.tid)
+        tid = self.tid
+        self.tid += 1  # also when this call fails: its late answer then has another number than the next call's
+        head = struct.pack("<IHHI", 12 + 4 * len(params), 1, code, tid)
         self.out.write(head + b"".join(struct.pack("<I", p) for p in params))
         if send is not None:
-            self.out.write(
-                struct.pack("<IHHI", 12 + len(send), 2, code, self.tid) + send
-            )
+            self.out.write(struct.pack("<IHHI", 12 + len(send), 2, code, tid) + send)
         data = b""
         answer = self._container(limit)
+        while struct.unpack_from("<I", answer, 8)[0] < tid:  # of an earlier call
+            answer = self._container(limit)
         if (
             struct.unpack_from("<H", answer, 4)[0] == 2
         ):  # a data container, then the response
@@ -823,7 +831,6 @@ class BulkWrap:
         rparams = [
             struct.unpack_from("<I", answer, 12 + 4 * i)[0] for i in range(count)
         ]
-        self.tid += 1
         return rcode, rparams, data
 
 

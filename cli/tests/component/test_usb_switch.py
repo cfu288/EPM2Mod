@@ -274,11 +274,28 @@ class Bulk(unittest.TestCase):
         self.assertEqual(payload[12:], b"app Get_CameraInfo 82")
         self.assertEqual(wrap.tid, 2)
 
+    def test_a_late_answer_is_read_again(self) -> None:
+        """The camera's answer showed only at the next read (camera task 106)."""
+        inn = mock.Mock()
+        inn.read.side_effect = [TimeoutError(), struct.pack("<IHHI", 12, 3, 0x2001, 0)]
+        self.assertEqual(camshell.BulkWrap(Endpoint(), inn).request(0x1008, [62]), (0x2001, [], b""))
+
+    def test_the_answer_of_an_earlier_call_is_left_out(self) -> None:
+        """A call that failed answers later: the next call takes only its own answer."""
+        inn = mock.Mock()
+        old = struct.pack("<IHHI", 14, 2, 0x1008, 0) + b"no", struct.pack("<IHHI", 12, 3, 0x2009, 0)
+        own = struct.pack("<IHHI", 15, 2, 0x1008, 1) + b"yes", struct.pack("<IHHI", 12, 3, 0x2001, 1)
+        inn.read.side_effect = [TimeoutError(), TimeoutError(), *old, *own]
+        wrap = camshell.BulkWrap(Endpoint(), inn)
+        with self.assertRaises(UnavailableError):
+            wrap.request(0x1008, [62], receive=True)
+        self.assertEqual(wrap.request(0x1008, [61], receive=True), (0x2001, [], b"yes"))
+
     def test_a_timeout_is_hung(self) -> None:
         inn = mock.Mock()
         inn.read.side_effect = TimeoutError()
         wrap = camshell.BulkWrap(Endpoint(), inn)
-        with self.assertRaisesRegex(UnavailableError, "did not answer within 5 s"):
+        with self.assertRaisesRegex(UnavailableError, "did not answer in time"):
             wrap.request(camshell.OPEN, [1])
 
 

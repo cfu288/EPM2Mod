@@ -265,7 +265,7 @@ Exit statuses:
 
 ### When a line stops responding
 
-If a command does not respond within 5 seconds, `epm2mod camera` times out with exit status 6. Because `> LINE` is flushed to the transcript before sending, the last `> LINE` identifies the cause. Unplug the USB cable, power-cycle the camera, and then remove the line or mark it `HANG` in `family.tsv`.
+If a command does not respond within about 10 seconds, `epm2mod camera` times out with exit status 6. Because `> LINE` is flushed to the transcript before sending, the last `> LINE` identifies the cause. Unplug the USB cable, power-cycle the camera, and then remove the line or mark it `HANG` in `family.tsv`.
 
 | USB error | Recovery |
 |---|---|
