@@ -91,6 +91,12 @@ We want every firmware release to be reasonably safe to flash on your camera. Th
 3. We also run regression testing: re-checking earlier features with every release. Features from earlier releases have their own test plan that runs on the camera too.
 4. If an update ever goes wrong, a normal firmware update from the SD card restores the camera. That has worked for every faulty test build so far.
 
+The photo shows the front of the test rig, a real E-PM2 in a 3D-printed frame. The recording shows the back of the camera during an automated [Mysets](docs/guide/mysets.md) test. A Raspberry Pi controls the camera over USB and checks the results, so nobody presses the camera's buttons. The recording plays at 2.5 times normal speed and skips some waiting.
+
+| Front of test rig | Mysets test recording |
+|---|---|
+| <img src="docs/images/test-rig-front.jpg" width="360" alt="The front of the camera with a 17 mm lens sits in a black 3D-printed frame, with cables tied on top."> | <img src="docs/images/test-rig-run.webp" width="480" alt="The back of the camera sits in the frame with a Raspberry Pi beside it. The camera screen switches between live view and the top menu, then moves through My1 to My4."> |
+
 See the [testing flow](docs/dev/testing.md) for details.
 
 ## For developers
