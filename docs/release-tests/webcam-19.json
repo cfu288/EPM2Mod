@@ -105,7 +105,7 @@
     ]
   },
   "emulator_cases": {
-    "minutes": 9.7,
+    "minutes": 18.1,
     "against": "myset-panel-14",
     "specs": {
       "stock": "OLY_E_101_1600_0000_0000.BIN",
@@ -180,7 +180,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "5036c27db733"
+        "code": "bea27c24600a"
       },
       "ART BKT in RAW Data Edit.no_film_on": {
         "starts": [
@@ -190,7 +190,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "4dd099f8b8e8"
+        "code": "fbfae72e5901"
       },
       "Debug Log.no_card": {
         "starts": [
@@ -200,7 +200,7 @@
           "pair-07"
         ],
         "day": "2026-12-29",
-        "code": "5063ec0417dc"
+        "code": "bc07fa003ab4"
       },
       "Debug Log.no_file_when_off": {
         "starts": [
@@ -210,7 +210,7 @@
           "stock"
         ],
         "day": "2026-12-29",
-        "code": "f924a2cff08b"
+        "code": "60bed3e05d60"
       },
       "Debug Log.written_to_the_card": {
         "starts": [
@@ -220,7 +220,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "18a7bb6311c7"
+        "code": "948e1f53ce09"
       },
       "Disable IBIS.image_stabilizer_is_gray": {
         "starts": [
@@ -230,7 +230,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "0eaa96c92a07"
+        "code": "9fdc57989727"
       },
       "Light Box.info_reaches_the_light_box": {
         "starts": [
@@ -240,7 +240,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "f4ee1f1a7e50"
+        "code": "fa55256c0fa7"
       },
       "Light Box.info_skips_the_light_box_when_off": {
         "starts": [
@@ -250,7 +250,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "0561f0fbd47a"
+        "code": "f409481bc9d6"
       },
       "Run Custom Script.ends_from_movie_mode": {
         "starts": [
@@ -260,7 +260,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "51b46358263d"
+        "code": "feb9a6a94c58"
       },
       "Run Custom Script.ends_from_playback": {
         "starts": [
@@ -277,7 +277,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "7b924db75ab8"
+        "code": "af1e11083bc2"
       },
       "Run Custom Script.ends_on_the_firmware_screen": {
         "starts": [
@@ -286,7 +286,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "6529b3501fe6"
+        "code": "b0a0de215261"
       },
       "Run Custom Script.ends_well_in_every_mode": {
         "starts": [
@@ -309,7 +309,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "5d72cef21511"
+        "code": "dc66f0aa4a4f"
       },
       "Run Custom Script.keeps_the_myset": {
         "starts": [
@@ -326,7 +326,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "6c2378fd7b5d"
+        "code": "ffc026974b82"
       },
       "Run Custom Script.no_script_on_the_card": {
         "starts": [
@@ -335,7 +335,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "782c9bb04d1e"
+        "code": "565f919d94c8"
       },
       "Run Custom Script.refuses_an_unchecked_script": {
         "starts": [
@@ -344,7 +344,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "60b2d57814a7"
+        "code": "a70c416a09fc"
       },
       "Run Custom Script.runs_the_script": {
         "starts": [
@@ -353,7 +353,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "5ba6ffbc31f6"
+        "code": "a6ae9264afc0"
       },
       "Run Custom Script.shows_the_firmware_screen_without_a_script": {
         "starts": [
@@ -376,56 +376,56 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "e0ba42083ce4"
+        "code": "9426dbbc9e11"
       },
       "USB update.lit_before_the_write": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "f07c069c729a"
+        "code": "b773c04f9f66"
       },
       "USB update.no_write_before_the_check": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "b78911262461"
+        "code": "37c9da2664aa"
       },
       "card over USB.a_refusal_changes_nothing": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "d64fec836c87"
+        "code": "821fda507e9a"
       },
       "card over USB.does_not_remove_a_photo": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "28dae0d0b761"
+        "code": "aa6b76e44e2f"
       },
       "card over USB.refuses_other_files": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "1f8a8e2bf818"
+        "code": "6d978eb96376"
       },
       "card over USB.replaced": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "6365269b92be"
+        "code": "1579cf3afc19"
       },
       "card over USB.written_whole": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "62a4154e2841"
+        "code": "d01cac0b28e4"
       },
       "film simulations.damaged_look_pack": {
         "starts": [
@@ -452,7 +452,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "fafdcc37f15d"
+        "code": "4d399a727bcb"
       },
       "film simulations.load_looks": {
         "starts": [
@@ -479,7 +479,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "8003e66729c4"
+        "code": "6305c15b436c"
       },
       "film simulations.no_look_pack": {
         "starts": [
@@ -515,7 +515,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "0149bdc50848"
+        "code": "53f5f49398eb"
       },
       "film simulations.they_stay_without_the_card": {
         "starts": [
@@ -542,7 +542,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "ffefa5f7059d"
+        "code": "8eaba42ec1e9"
       },
       "focus peaking.lines_after_a_menu": {
         "starts": [
@@ -552,7 +552,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "b3be7ab43f2a"
+        "code": "67a5568b57e3"
       },
       "focus peaking.lines_in_mf": {
         "starts": [
@@ -562,7 +562,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "39f98ca2cfe0"
+        "code": "b3676572a925"
       },
       "focus peaking.no_lines_in_autofocus": {
         "starts": [
@@ -572,7 +572,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "ab0cb311164f"
+        "code": "bc73e211ed96"
       },
       "focus peaking.no_lines_when_off": {
         "starts": [
@@ -582,7 +582,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "070425b23f58"
+        "code": "5d6dc855379f"
       },
       "interval shooting.a_lost_clock_ends_the_wait": {
         "starts": [
@@ -606,7 +606,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "51a6598026f7"
+        "code": "65e542aa53eb"
       },
       "interval shooting.a_start_with_the_clock_keeps_it": {
         "starts": [
@@ -630,7 +630,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "18db45f275ae"
+        "code": "4d22b94d4e7e"
       },
       "interval shooting.another_mode_ends_it": {
         "starts": [
@@ -654,21 +654,21 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "d305f4beee05"
+        "code": "8ec3a204eef6"
       },
       "interval shooting.lost_clock": {
         "starts": [
           "lost_clock"
         ],
         "day": "2026-12-29",
-        "code": "532c4b018b84"
+        "code": "b0cfbe314b04"
       },
       "interval shooting.lost_clock_in_s": {
         "starts": [
           "lost_clock_in_s"
         ],
         "day": "2026-12-29",
-        "code": "bc9a3fad3f17"
+        "code": "1e54441658f1"
       },
       "interval shooting.not_in_other_modes": {
         "starts": [
@@ -694,7 +694,7 @@
           "pair-39"
         ],
         "day": "2026-12-29",
-        "code": "135ccca0e2f9"
+        "code": "9be940227edd"
       },
       "interval shooting.not_without_the_clock": {
         "starts": [
@@ -707,7 +707,7 @@
           "pair-16"
         ],
         "day": "2026-12-29",
-        "code": "392c41efe3d2"
+        "code": "a5e333f6d80e"
       },
       "interval shooting.off_brings_my_settings_back": {
         "starts": [
@@ -731,7 +731,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "15f28232916d"
+        "code": "4c99123ca9d3"
       },
       "interval shooting.on_waits_for_the_shutter_button": {
         "starts": [
@@ -755,7 +755,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "2409d498d938"
+        "code": "c4512dee4b5e"
       },
       "level gauge.info_reaches_the_gauge": {
         "starts": [
@@ -765,7 +765,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "27a274a8878d"
+        "code": "dbea0b3c031d"
       },
       "level gauge.info_skips_the_gauge_when_off": {
         "starts": [
@@ -775,7 +775,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "e3bb67557c23"
+        "code": "a64637407f62"
       },
       "lowest shutter speed.auto_is_as_olympus": {
         "starts": [
@@ -785,7 +785,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "a046751a1ca6"
+        "code": "76efb86a4bdd"
       },
       "lowest shutter speed.limit_in_a": {
         "starts": [
@@ -795,7 +795,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "ca844be268ff"
+        "code": "9781ae71a322"
       },
       "lowest shutter speed.limit_in_p": {
         "starts": [
@@ -805,7 +805,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "805291b89501"
+        "code": "d442507c70a2"
       },
       "lowest shutter speed.no_limit_with_a_fixed_iso": {
         "starts": [
@@ -815,7 +815,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "802d9e0c1c40"
+        "code": "a33256d0edcd"
       },
       "lowest shutter speed.the_row_stores_my_limit": {
         "starts": [
@@ -825,7 +825,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "e522038b97f2"
+        "code": "1f95d921e814"
       },
       "mysets.added_rows_are_saved": {
         "starts": [
@@ -877,7 +877,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "441880a04fda"
+        "code": "3a54a3596358"
       },
       "mysets.another_fn_function_leaves_the_myset": {
         "starts": [
@@ -929,7 +929,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "505819c960d5"
+        "code": "e13a3968f9be"
       },
       "mysets.change_inside_a_myset_is_dropped": {
         "starts": [
@@ -981,7 +981,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "06017f387ee4"
+        "code": "9d9339f3cd14"
       },
       "mysets.fn": {
         "starts": [
@@ -1033,7 +1033,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "bd7fac597ed6"
+        "code": "baeb573d53e8"
       },
       "mysets.fn_does_not_replace_the_other_myset": {
         "starts": [
@@ -1085,7 +1085,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "61aa0627cb99"
+        "code": "1ce075eb525f"
       },
       "mysets.fn_does_nothing_in_movie_mode": {
         "starts": [
@@ -1137,7 +1137,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "3875a994dbab"
+        "code": "ac61449a02f8"
       },
       "mysets.fn_does_nothing_in_the_menu": {
         "starts": [
@@ -1189,7 +1189,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "0baf18ac70bc"
+        "code": "99c3630c8033"
       },
       "mysets.fn_does_nothing_while_interval_shooting_waits": {
         "starts": [
@@ -1214,7 +1214,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "a8e522e55f60"
+        "code": "4064384a374f"
       },
       "mysets.fn_does_nothing_while_the_card_is_in_use": {
         "starts": [
@@ -1266,7 +1266,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "9960ad98ac27"
+        "code": "0f98183ed4d7"
       },
       "mysets.fn_ignores_an_unsaved_myset": {
         "starts": [
@@ -1318,7 +1318,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "72008df93bbc"
+        "code": "47bca7f0e784"
       },
       "mysets.fn_leaves_a_myset_from_the_mode_screen": {
         "starts": [
@@ -1370,7 +1370,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "3002d3c07d44"
+        "code": "127559efb3d1"
       },
       "mysets.iauto_is_there_without_a_myset": {
         "starts": [
@@ -1422,7 +1422,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "d4b70c5981d1"
+        "code": "b1f04a1658ed"
       },
       "mysets.leave_on_the_mode_screen": {
         "starts": [
@@ -1474,7 +1474,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "426a7ec54130"
+        "code": "50d01bc3ae10"
       },
       "mysets.load_on_the_mode_screen": {
         "starts": [
@@ -1526,7 +1526,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "2241eff943b2"
+        "code": "78cd5756e226"
       },
       "mysets.movie_button": {
         "starts": [
@@ -1578,7 +1578,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "f2bcfc713530"
+        "code": "0e12fcef8d6e"
       },
       "mysets.only_saved_mysets_are_offered": {
         "starts": [
@@ -1630,7 +1630,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "450d1e9106f3"
+        "code": "a6b48c9f7343"
       },
       "mysets.reset_basic_with_a_myset_on": {
         "starts": [
@@ -1682,7 +1682,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "adc9723550e9"
+        "code": "90192edb4094"
       },
       "mysets.reset_basic_with_a_myset_on_by_the_mode_screen": {
         "starts": [
@@ -1734,7 +1734,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "ecd3d68d3fe1"
+        "code": "1ae3e2f162d1"
       },
       "mysets.reset_basic_with_a_myset_on_by_the_movie_button": {
         "starts": [
@@ -1786,7 +1786,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "d81df38b6880"
+        "code": "7c503905a9cc"
       },
       "mysets.save": {
         "starts": [
@@ -1838,7 +1838,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "15dde46ffe29"
+        "code": "042affbf2c12"
       },
       "mysets.the_myset_stays_after_a_restart": {
         "starts": [
@@ -1890,7 +1890,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "9f578635924e"
+        "code": "02742c4e4d80"
       },
       "mysets.the_myset_stays_while_a_button_has_it": {
         "starts": [
@@ -1942,7 +1942,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "9fd1a357d7f7"
+        "code": "4c36c2a1f483"
       },
       "mysets.touch": {
         "starts": [
@@ -1994,133 +1994,133 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "663f1f427be0"
+        "code": "8dc0c01cc568"
       },
       "screen over USB.rule_busy_start": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "76b92773a362"
+        "code": "97e0a8a52e80"
       },
       "screen over USB.rule_computer_key": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "47955d43bb17"
+        "code": "1327e41a3279"
       },
       "screen over USB.rule_dark": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "4abe04fa1f78"
+        "code": "671cfcc338cb"
       },
       "screen over USB.rule_hold": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "53bd4a2b0a7a"
+        "code": "aa5a5aeddfa9"
       },
       "screen over USB.rule_key": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "599e5d2a7800"
+        "code": "e59310f90136"
       },
       "screen over USB.rule_key_then_end": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "56ad23ed1b2a"
+        "code": "462b21c5e9c3"
       },
       "screen over USB.rule_no_freeze": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "43974a0a842c"
+        "code": "d91cbf833e1f"
       },
       "screen over USB.rule_refused": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "5287f9ccec4a"
+        "code": "92ce56d543ed"
       },
       "screen over USB.rule_storage": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "71ed684709fc"
+        "code": "627d6ffcaf05"
       },
       "screen over USB.rule_tethering": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "2c707428d131"
+        "code": "030c2fc1c175"
       },
       "screen over USB.rule_unplug": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "6c37da9c8739"
+        "code": "4f6c5f4afcf0"
       },
       "screen over USB.rule_update": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "c46642ebc5d1"
+        "code": "22e765f63642"
       },
       "screen over USB.rule_wake": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "0a1488f60de8"
+        "code": "8ee529ef49b7"
       },
       "screen over USB.rule_wake_in_a_session": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "1ead59334e7d"
+        "code": "d8cbbfdceb32"
       },
       "screen over USB.rule_webcam_after_tethering": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "238082dbe200"
+        "code": "30af33a569b5"
       },
       "screen over USB.rule_webcam_dark": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "9076761aa99e"
+        "code": "c9f6f499392c"
       },
       "screen over USB.rule_webcam_end": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "03fe77ff1c07"
+        "code": "f155e0b6e430"
       },
       "screen over USB.rule_webcam_key": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "86cc59edfe41"
+        "code": "f88aaca080d8"
       },
       "snap focus.a_change_before_the_lens_answers": {
         "starts": [
@@ -2128,7 +2128,7 @@
           "stock"
         ],
         "day": "2026-12-29",
-        "code": "ed2871c21e28"
+        "code": "f38d9c973ef1"
       },
       "snap focus.a_change_while_the_lens_moves": {
         "starts": [
@@ -2136,7 +2136,7 @@
           "stock"
         ],
         "day": "2026-12-29",
-        "code": "8d79eb3cbd0d"
+        "code": "b8ed4b1972f1"
       },
       "snap focus.a_myset_at_the_moment_the_lens_arrives": {
         "starts": [
@@ -2144,7 +2144,7 @@
           "stock"
         ],
         "day": "2026-12-29",
-        "code": "75313726795a"
+        "code": "6e153dceceae"
       },
       "snap focus.a_quick_second_press_leaves_the_myset": {
         "starts": [
@@ -2152,7 +2152,7 @@
           "stock"
         ],
         "day": "2026-12-29",
-        "code": "0df269c26dbc"
+        "code": "4f616a9c6ecc"
       },
       "snap focus.fn_again_brings_my_autofocus_back": {
         "starts": [
@@ -2196,7 +2196,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "e219ecd2e077"
+        "code": "4ea8c3672d3a"
       },
       "snap focus.fn_does_nothing_while_interval_shooting_waits": {
         "starts": [
@@ -2220,7 +2220,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "aab559eab595"
+        "code": "919679a364c1"
       },
       "snap focus.fn_switches_to_mf": {
         "starts": [
@@ -2272,7 +2272,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "15e483127948"
+        "code": "79be0aeef9cd"
       },
       "snap focus.from_mf_it_goes_to_autofocus": {
         "starts": [
@@ -2324,7 +2324,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "937cb50d04eb"
+        "code": "8f595f2c31c2"
       },
       "snap focus.from_mf_it_stays_on_through_movie_mode": {
         "starts": [
@@ -2338,7 +2338,7 @@
           "pair-36"
         ],
         "day": "2026-12-29",
-        "code": "5f1506308bf0"
+        "code": "ac8f4344e118"
       },
       "snap focus.it_comes_back_after_a_myset": {
         "starts": [
@@ -2390,7 +2390,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "bb31e0ac63b7"
+        "code": "d85ba2bb13ca"
       },
       "snap focus.it_comes_back_after_off_and_on": {
         "starts": [
@@ -2442,7 +2442,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "3830c76d8202"
+        "code": "f5cd568e1df6"
       },
       "snap focus.it_comes_back_after_scn": {
         "starts": [
@@ -2494,7 +2494,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "6f7c29545587"
+        "code": "befb11e533ab"
       },
       "snap focus.it_ends_in_another_mode": {
         "starts": [
@@ -2546,7 +2546,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "7d017f4f14cb"
+        "code": "de670648cec2"
       },
       "snap focus.it_ends_in_movie_mode": {
         "starts": [
@@ -2590,7 +2590,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "bd844e0d6831"
+        "code": "a3db937b66ff"
       },
       "snap focus.it_waits_for_the_lens_after_off_and_on": {
         "starts": [
@@ -2642,7 +2642,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "e3521ec7108e"
+        "code": "5fd64a65ac66"
       },
       "snap focus.my_own_mf_is_left_alone": {
         "starts": [
@@ -2694,7 +2694,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "e8ca42d49df6"
+        "code": "cdeeeecfc2f1"
       },
       "snap focus.nothing_in_movie_mode": {
         "starts": [
@@ -2746,7 +2746,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "b56dfa8f8038"
+        "code": "818c3ed6fcc5"
       },
       "snap focus.the_lens_is_sent_to_my_distance": {
         "starts": [
@@ -2798,7 +2798,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "c5a276c3d567"
+        "code": "d9648feb4c43"
       },
       "spot metering.center_when_off": {
         "starts": [
@@ -2808,7 +2808,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "1e45dfe55bef"
+        "code": "d4f8732afc4c"
       },
       "spot metering.center_with_all_targets": {
         "starts": [
@@ -2818,7 +2818,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "3c43cf1c3b45"
+        "code": "a9861ee78423"
       },
       "spot metering.gray_in_automatic_modes": {
         "starts": [
@@ -2828,7 +2828,7 @@
           "pair-13"
         ],
         "day": "2026-12-29",
-        "code": "255678999fbc"
+        "code": "0e1b64311d1b"
       },
       "spot metering.spot": {
         "starts": [
@@ -2838,7 +2838,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "17ce5cd85609"
+        "code": "b99caa02b018"
       },
       "spot metering.spot_hilight": {
         "starts": [
@@ -2848,7 +2848,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "4641e09826ea"
+        "code": "18ee19ca417f"
       },
       "spot metering.spot_shadow": {
         "starts": [
@@ -2858,7 +2858,7 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "15de54630786"
+        "code": "1ccbb27979f8"
       },
       "spot metering.the_row_stores_on": {
         "starts": [
@@ -2868,28 +2868,28 @@
           "test-camera"
         ],
         "day": "2026-12-29",
-        "code": "4f0578fa7828"
+        "code": "90ec97b83912"
       },
       "tethering.rule_on_off": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "125b24dafee6"
+        "code": "9ab9305ed23c"
       },
       "tethering.rule_switches_off": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "3de2f882425f"
+        "code": "5e79a710a0f7"
       },
       "webcam.nothing_else_writes_the_frame_list": {
         "starts": [
           ""
         ],
         "day": "2026-12-29",
-        "code": "d902707e31ef"
+        "code": "e3d9d3ff0c19"
       }
     }
   },
