@@ -6,6 +6,8 @@ Before the first use, connect the camera as [Set up](camera-automation.md#set-up
 
 ## camera run
 
+A file for `camera run` is a list of shell commands that your computer sends over USB. It differs from a [camera script](camera-scripts.md), which the camera plays from its SD card with the cable unplugged.
+
 Use `camera run` when you want to execute a script of shell commands on the camera. Validate a script and preview what it sends without opening USB:
 
 ```sh
@@ -85,6 +87,8 @@ uv run epm2mod camera set 6 0
 ```
 
 The command checks every id and value against the allowlist before it writes. It then reads each value back and prints the old one: `ISO (setting 6): 0, was 1536`. To put the old value back, run `uv run epm2mod camera set 6 1536`. The camera saves the change when it switches off or restarts.
+
+The allowlist in [data/cam/allow.json](../../data/cam/allow.json) lists the tested settings and values that are safe to send. `camera set` rejects any other value and prints the values that the setting accepts. If you need a setting that is not on the list, change it in the camera's menu, or see [Adding a command](../reference/camera-shell.md#adding-a-command).
 
 ## camera restart
 
