@@ -17,11 +17,11 @@ from feature_checks import (
     ready,
     show_custom_menu,
 )
-from featurecases import CameraCase, case
+from featurecases import ON_CAMERA, CameraCase, case
 from featurelab import DIALS, GRAY, Lab
 
 from epm2mod import camrecipes
-from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
+from epm2mod.testcases import CAMERA, EMULATOR
 
 
 def can_wait(p: Profile) -> bool:
@@ -54,6 +54,7 @@ def gray(lab: Lab) -> bool:
 @case(
     "interval shooting",
     on=(EMULATOR, CAMERA),
+    seconds=60,
     given=off,
     starts=can_wait,
     covers=["interval_shooting/on"],
@@ -68,6 +69,7 @@ def test_on_waits_for_the_shutter_button(lab: Lab, p: Profile) -> None:
 @case(
     "interval shooting",
     on=(EMULATOR, CAMERA),
+    seconds=60,
     given=off,
     starts=can_wait,
     covers=["interval_shooting/off"],
@@ -83,6 +85,7 @@ def test_off_brings_my_settings_back(lab: Lab, p: Profile) -> None:
 @case(
     "interval shooting",
     on=(EMULATOR, CAMERA),
+    seconds=60,
     given=on,
     starts=can_wait,
     covers=["interval_shooting/mode-ends"],
@@ -97,19 +100,24 @@ def test_another_mode_ends_it(lab: Lab, p: Profile) -> None:
 
 @case(
     "interval shooting",
-    on=EMULATOR,
+    on=(EMULATOR, CAMERA),
+    seconds=90,
     given=show_custom_menu,
-    starts=lambda p: not in_pasm(p),
+    starts=lambda p: not in_pasm(p) or p is ON_CAMERA,
     covers=["interval_shooting/other-modes"],
 )
 def test_not_in_other_modes(lab: Lab, p: Profile) -> None:
     """Time Lapse Settings cannot be set in iAUTO, ART, SCN and movie mode."""
+    if p is ON_CAMERA:  # it starts in P
+        lab.ask("put", values={442: 0})
+        lab.mode("SCN")
     assert gray(lab), "the row can be set"
 
 
 @case(
     "interval shooting",
     on=EMULATOR,
+    not_on_camera="it needs a camera whose clock is not set",
     given=show_custom_menu,
     starts=lambda p: in_pasm(p) and not p.clock,
     covers=["interval_shooting/no-clock"],
@@ -158,6 +166,7 @@ def starts_normally(lab: Lab, mode: tuple[int, int]) -> None:
 @case(
     "interval shooting",
     on=EMULATOR,
+    not_on_camera="it needs a camera whose clock is not set",
     only_alone=True,
     new=True,
     covers=["interval_shooting/lost-clock"],
@@ -170,6 +179,7 @@ def test_lost_clock(lab: Lab, p: Profile) -> None:
 @case(
     "interval shooting",
     on=EMULATOR,
+    not_on_camera="it needs a camera whose clock is not set",
     only_alone=True,
     new=True,
     covers=["interval_shooting/lost-clock"],
@@ -182,6 +192,7 @@ def test_lost_clock_in_s(lab: Lab, p: Profile) -> None:
 @case(
     "interval shooting",
     on=EMULATOR,
+    not_on_camera="it needs a camera whose clock is not set",
     given=on,
     starts=can_wait,
     new=True,
@@ -198,6 +209,7 @@ def test_a_lost_clock_ends_the_wait(lab: Lab, p: Profile) -> None:
 @case(
     "interval shooting",
     on=EMULATOR,
+    not_on_camera="it needs a power cut while the camera waits",
     given=on,
     starts=can_wait,
     new=True,
@@ -247,7 +259,6 @@ def sequence(c: CameraCase) -> list[dict[str, Any]]:
 @case(
     "interval shooting",
     on=CAMERA,
-    when=RELEASE,
     seconds=60,
     shutter=FRAMES,
     shares="sequence",
@@ -262,7 +273,6 @@ def test_takes_my_number_of_frames(c: CameraCase) -> None:
 @case(
     "interval shooting",
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shutter=FRAMES,
     shares="sequence",

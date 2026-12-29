@@ -21,6 +21,7 @@ from featurelab import event_words
 
 from epm2mod import (
     camempty,
+    camlink,
     cammovie,
     camprim,
     camrecipes,
@@ -321,7 +322,7 @@ def webcam(
 
     def open_link() -> Any:
         """The session's own link."""
-        links.append(use(env.same(macptp.open_mtp(env.allow))))  # type: ignore[attr-defined]
+        links.append(use(env.same(camlink.connect(env.allow, "mtp"))))  # type: ignore[attr-defined]
         return links[-1]
 
     def drive() -> None:
@@ -407,13 +408,11 @@ def tether(
     """Tethered shooting as ``epm2mod camera tether`` runs it, with ``photos`` presses of the shutter button, each after
     the photo before it has landed in ``folder``. ``before`` runs once the camera shoots; ``use`` gets each link.
     """
-    from epm2mod import macptp
-
     links: list[Any] = []
 
     def open_link() -> Any:
         """The run's own link."""
-        links.append(use(env.same(macptp.open_mtp(env.allow))))  # type: ignore[attr-defined]
+        links.append(use(env.same(camlink.connect(env.allow, "mtp"))))  # type: ignore[attr-defined]
         return links[-1]
 
     run = camtether.Tether(open_link, folder, say=say(lines))

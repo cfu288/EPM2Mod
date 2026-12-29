@@ -174,8 +174,8 @@ def page(root: Path, build: str) -> str:
         "",
         "## Features",
         "",
-        "Each test runs where it can show a result. The emulator tests menus, buttons, settings and shooting modes. "
-        "The camera tests what needs real parts, such as photos, the lens and video.",
+        "The emulator repeats a test with many starting settings. The camera runs every test that a real camera can run, "
+        "with its real parts, such as the lens and the card.",
         "",
         "| Feature | Passed in the emulator | Passed on a camera |",
         "|---|---|---|",
@@ -187,11 +187,16 @@ def page(root: Path, build: str) -> str:
     out += ["", "## What was tested"]
     for feature in dict.fromkeys(r.case.feature for r in count):
         out += ["", f"### {_title(feature)}", ""]
-        out += ["| Test | Where | Result |", "|---|---|---|"]
+        out += ["| Test | Emulator | Camera |", "|---|---|---|"]
+        cells: dict[str, dict[str, str]] = {}
+        for r in count:
+            if r.case.feature == feature:
+                cells.setdefault(r.case.sentence, {})[r.on] = _result(
+                    r, root, ran, bugs
+                )
         out += [
-            f"| {r.case.sentence} | {'Camera' if r.on == CAMERA else 'Emulator'} | {_result(r, root, ran, bugs)} |"
-            for r in count
-            if r.case.feature == feature
+            f"| {sentence} | {cell.get(EMULATOR, '–')} | {cell.get(CAMERA, '–')} |"
+            for sentence, cell in cells.items()
         ]
     if bugs:
         out += ["", "## Known bugs", ""]

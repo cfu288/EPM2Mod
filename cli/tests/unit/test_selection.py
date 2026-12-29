@@ -43,7 +43,7 @@ def functions(tests: frozenset[str]) -> set[str]:
 def test_the_default_run_needs_only_this_computer() -> None:
     found = functions(taken())
     assert len(found) > 1000
-    assert not found & (nodes(EMULATOR, ("", RELEASE)) | nodes(CAMERA, ("", RELEASE, SOAK, PERSON)))
+    assert not found & (nodes(EMULATOR, ("",)) | nodes(CAMERA, ("", SOAK, PERSON)))
     assert found == functions(taken("--on", COMPUTER))
 
 
@@ -51,15 +51,15 @@ def test_an_emulator_run_takes_no_camera_test() -> None:
     found = taken("--on", EMULATOR, "--starts", "all")
     absent = testcases.absent_features(ROOT, pinned())  # a feature that the build lacks runs from no start settings
     assert len(functions(found)) > 50 and nodes(EMULATOR, ("",), absent) <= functions(found)
-    only_camera = {n for n in nodes(CAMERA, ("", RELEASE, SOAK, PERSON))} - nodes(EMULATOR, ("",))
+    only_camera = {n for n in nodes(CAMERA, ("", SOAK, PERSON))} - nodes(EMULATOR, ("",))
     assert only_camera and not functions(found) & only_camera
     assert not [t for t in found if t.endswith("[camera]")]
 
 
 def test_a_camera_run_leaves_out_the_soak_and_what_needs_a_person() -> None:
     """They run only when their own word is given, and then nothing else does."""
-    assert functions(taken("--on", CAMERA)) == nodes(CAMERA, ("", RELEASE))
-    assert functions(taken("--on", CAMERA, "--when", RELEASE)) == nodes(CAMERA, (RELEASE,))
+    assert functions(taken("--on", CAMERA)) == nodes(CAMERA, ("",))
+    assert functions(taken("--on", CAMERA, "--when", RELEASE)) == nodes(CAMERA, ("",))
     for kind in (SOAK, PERSON):
         assert functions(taken("--on", CAMERA, "--when", kind)) == nodes(CAMERA, (kind,)) != set()
     every = functions(taken("--on", f"{COMPUTER},{EMULATOR},{CAMERA}"))

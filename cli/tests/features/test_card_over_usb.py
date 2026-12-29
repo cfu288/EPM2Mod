@@ -11,7 +11,7 @@ from envs import ROOT, card_file, root_files
 from featurecases import WRITTEN, Bench, CameraCase, boot_lab, case
 
 from epm2mod import camcard, camrecipes
-from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
+from epm2mod.testcases import CAMERA, EMULATOR
 
 FILE, DATA = WRITTEN
 #: The lab writes this one file: after a second one its card fails, not the firmware
@@ -31,6 +31,7 @@ def lab(bench: Bench) -> list[str]:
 @case(
     "card over USB",
     on=EMULATOR,
+    not_on_camera="it sends the camera damaged and refused requests; card over USB.write and remove run on the camera",
     tool="usb-card-write",
     lines=(f"/{LAB_FILE} on the card reads back equal",),
     covers=["card_over_usb/write"],
@@ -43,6 +44,7 @@ def test_written_whole(bench: Bench) -> list[str]:
 @case(
     "card over USB",
     on=EMULATOR,
+    not_on_camera="it sends the camera damaged and refused requests; card over USB.write and remove run on the camera",
     tool="usb-card-write",
     lines=(f"a new open of {LAB_FILE} replaces it",),
     covers=["card_over_usb/replace"],
@@ -55,6 +57,7 @@ def test_replaced(bench: Bench) -> list[str]:
 @case(
     "card over USB",
     on=EMULATOR,
+    not_on_camera="it sends the camera damaged and refused requests; card over USB.write and remove run on the camera",
     tool="usb-card-write",
     lines=(
         "a path off the list",
@@ -74,6 +77,7 @@ def test_refuses_other_files(bench: Bench) -> list[str]:
 @case(
     "card over USB",
     on=EMULATOR,
+    not_on_camera="it sends the camera damaged and refused requests; card over USB.write and remove run on the camera",
     tool="usb-card-write",
     lines=("remove an unlisted path",),
     covers=["card_over_usb/remove-photo"],
@@ -86,6 +90,7 @@ def test_does_not_remove_a_photo(bench: Bench) -> list[str]:
 @case(
     "card over USB",
     on=EMULATOR,
+    not_on_camera="it sends the camera damaged and refused requests; card over USB.write and remove run on the camera",
     tool="usb-card-write",
     lines=("the refusals left the card as it was",),
     covers=["card_over_usb/unknown-file"],
@@ -131,10 +136,9 @@ def write_and_remove(c: CameraCase) -> dict[str, Any]:
 @case(
     "card over USB",
     on=CAMERA,
-    when=RELEASE,
     seconds=40,
     shares="card file",
-    mac=True,
+    cable=True,
     covers=["card_over_usb/write"],
 )
 def test_write(c: CameraCase) -> None:
@@ -146,10 +150,9 @@ def test_write(c: CameraCase) -> None:
 @case(
     "card over USB",
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shares="card file",
-    mac=True,
+    cable=True,
     covers=["card_over_usb/remove"],
 )
 def test_remove(c: CameraCase) -> None:

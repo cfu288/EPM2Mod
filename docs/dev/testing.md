@@ -74,7 +74,7 @@ checks one behavior of one feature, as in "Fn loads the Myset I chose, and Fn ag
 one reason to fail, so its name tells you what broke. The decorator also says where the test can run and when:
 
 ```python
-@case("mysets", on=EMULATOR)
+@case("mysets", on=(EMULATOR, CAMERA))
 def test_fn(lab: Lab, p: Profile) -> None:
     """Fn loads the Myset I chose, and Fn again brings my settings back."""
 
@@ -91,10 +91,13 @@ def test_soak(c: CameraCase) -> None:
 | `CAMERA` | A real camera over the cable: a photo's film simulation and exposure, the lens, live view, video |
 | `(EMULATOR, CAMERA)` | The same test in each |
 
+Use `(EMULATOR, CAMERA)` for each test that a camera can run. The emulator gives a quick answer while you work, and a pass
+there does not replace a run on the camera. A test that runs only in the emulator gives the reason in `not_on_camera`, for
+example `not_on_camera="it needs the camera switched off and on"`.
+
 | `when` | Meaning |
 |---|---|
-| (without `when`) | It runs whenever you choose its place |
-| `RELEASE` | It must also pass on the camera before a release |
+| (without `when`) | It runs whenever you choose its place, and it must pass there before a release |
 | `CARD` | It must pass before a release too, but the cable changes what it looks at. [A card script](#a-case-that-a-card-script-runs) runs it |
 | `SOAK` | It takes hours on the camera. Run it after a change of the streaming code |
 | `SLOW` | It takes long in the emulator |
@@ -139,8 +142,8 @@ Each case has one of these states:
 | flaky | It failed once and passed later, and nobody wrote down the cause and the fix. It does not count |
 | in CI | It runs on a computer, and this command did not look at its result. CI runs it on every change |
 
-`build pin` and `release check` refuse a build until every case counts, and until every feature has a case with `RELEASE`
-or `CARD` and a case below the camera. When a feature goes without one, `cli/tests/settings/features.json` gives the reason in `accepted`.
+`build pin` and `release check` refuse a build until every case counts, and until every feature has a case on the
+camera and a case below it. When a feature goes without one, `cli/tests/settings/features.json` gives the reason in `accepted`.
 
 A case has two results. The first is its behavior. The second is whether something else changed, such as a setting that
 the case did not touch. When the set-up of a case breaks, the case reports `not run`, because it then says nothing about
@@ -183,8 +186,8 @@ unless you set `FANOUT_IMAGE=standard`. With `--record-cases` too, the standard 
 
 ### On the camera
 
-The cases with `RELEASE` need nobody at the camera. The times that they state add up to at most 20 minutes, with the start
-and the end of the session. To run the ones that are due, run this command on the computer that the camera is plugged into:
+A release needs every camera case, except those with `SOAK` or `PERSON`. The cases need nobody at the camera. To run the
+ones that are due, run this command on the computer that the camera is plugged into:
 
 ```sh
 uv run pytest --on camera --when release --due --build NAME --sha256 HEX

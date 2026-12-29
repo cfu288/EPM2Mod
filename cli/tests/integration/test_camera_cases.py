@@ -262,7 +262,8 @@ def run(
     }
     with Lab(bench.image, texts=bench.texts, **start) as lab:
         lens = spec("snap-focus")
-        lab.ask("lens", ask=lens["LG"], reply=lens["CB"], focal=17)
+        asks = [lens["LG"], spec("snap-focus-2")["LG2"]]
+        lab.ask("lens", ask=asks, reply=lens["CB"], focal=17)
         if test.card == "looks":  # a camera with film simulations, as the case needs it
             lab.menu("Custom Menu", UTILITY, "Load Looks", choose="Load")
             lab.ask("run", ms=2500)

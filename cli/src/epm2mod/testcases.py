@@ -5,7 +5,7 @@ A case is one behavior of one feature: a test function of ``cli/tests`` with the
 
 - computer: no result is kept. CI runs all of them on each commit, and the release workflow on the commit it releases.
 - emulator: a release needs each of them on its build (``record_emulator``).
-- camera: a release needs those with ``when=RELEASE`` or ``when=CARD``. Each run adds a sealed attempt to the case's own file in
+- camera: a release needs each of them, except the kinds in ``ASKED``. Each run adds a sealed attempt to the case's own file in
   ``docs/camera-runs/cases/``. A failed attempt stays there.
 
 ``state`` decides whether a camera case counts for a build:
@@ -49,16 +49,17 @@ TESTS = Path("cli/tests")
 FEATURES = Path("cli/tests/settings/features.json")
 #: Where a test can run (``on``): on this computer alone, in the emulator, on a camera.
 ENVIRONMENTS = COMPUTER, EMULATOR, CAMERA = "computer", "emulator", "camera"
-#: When a test runs (``when``): RELEASE must pass on the camera for a release. The others run only when they are asked for
-#: by name: hours on the camera, hours in the emulator, and a test that needs a person.
-RELEASE, SOAK, SLOW, PERSON = "release", "soak", "slow", "person"
+#: A release needs a pass in every place that a case names (``on``). These kinds (``when``) are the exception. They run only
+#: when they are asked for by name: hours on the camera, hours in the emulator, and a test that needs a person.
+SOAK, SLOW, PERSON = "soak", "slow", "person"
 ASKED = (SOAK, SLOW, PERSON)
+#: The word of ``--when`` for what a release needs. No case carries it.
+RELEASE = "release"
 #: A release needs it too, but the cable changes what it looks at. A card script runs it with the cable out, and
 #: ``cli/tests/cardcase.py`` judges the files on the card. No run of pytest takes it.
 CARD = "card"
-#: How long the camera cases of a release may take together, with the start and the end of their session (s), and the
-#: emulator cases on the desktop (min).
-CAMERA_LIMIT, EMULATOR_LIMIT = 20 * 60, 10
+#: How long the emulator cases of a release may take on the desktop (min). The camera cases have no limit together.
+EMULATOR_LIMIT = 10
 #: The start and the end of a camera session (s): 4 and 12 on 2026-12-25, and the checks of the card and the settings since.
 SESSION = 30
 #: The feature that every camera case uses: it reads the log.
@@ -80,7 +81,7 @@ class Case:
         name: the test function without ``test_``.
         sentence: what the photographer does and gets, in one sentence.
         on: where it can run (``ENVIRONMENTS``).
-        when: ``RELEASE``, ``CARD``, one of ``ASKED``, or "".
+        when: ``CARD``, one of ``ASKED``, or "".
         seconds: what a camera case may take; 0 when it shares the work of another one (``shares``).
         shares: the name of what it shares with other camera cases, or "".
         uses: the other features it needs.
@@ -125,7 +126,7 @@ def _functions(tree: ast.Module) -> list[ast.FunctionDef]:
 
 def cases(root: Path) -> list[Case]:
     """The cases of the checkout, read from the decorators ``@case`` of its tests."""
-    words = {w.upper(): w for w in (*ENVIRONMENTS, RELEASE, CARD, *ASKED)}
+    words = {w.upper(): w for w in (*ENVIRONMENTS, CARD, *ASKED)}
     found = []
     for file in sorted((root / TESTS).glob("*/test_*.py")):
         text = file.read_text(encoding="utf-8")
@@ -585,7 +586,7 @@ def rows(root: Path, build: str) -> list[Row]:
             if COMPUTER in c.on
         ),
         *emulator_rows(root, build, [c for c in every if EMULATOR in c.on]),
-        *camera_rows(root, build, [c for c in every if c.when in (RELEASE, CARD)]),
+        *camera_rows(root, build, [c for c in every if CAMERA in c.on]),
     ]
 
 

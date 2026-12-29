@@ -1704,9 +1704,13 @@
    ]
   },
   "48": {
-   "name": "◉ Function, the movie button (44 REC, 2267 Magnify). V camera 2026-12-25, webcam-16 on the owner's second E-PM2: with 2267 two webcam sessions recorded nothing; with 44 written, stored and current, the same command streamed 1920 x 1080 for 25 s with 0 decode errors; then 2267 was written back and read back. Any other value is written only back to the value read from this camera",
+   "name": "◉ Function, the movie button (44 REC, 2267 Magnify). V camera 2026-12-25, webcam-16 on the owner's second E-PM2: with 2267 two webcam sessions recorded nothing; with 44 written, stored and current, the same command streamed 1920 x 1080 for 25 s with 0 decode errors; then 2267 was written back and read back. Any other value is written only back to the value read from this camera; 2263 Myset1, 2264 to 2266 Myset2 to Myset4: the picker offers each saved Myset, and the Myset cases write them in the lab",
    "values": [
     44,
+    2263,
+    2264,
+    2265,
+    2266,
     2267
    ]
   },
@@ -1805,10 +1809,14 @@
    "values": []
   },
   "2": {
-   "name": "Exposure compensation (1/256 EV: 170 is +0.7)",
+   "name": "Exposure compensation (1/256 EV: 170 is +0.7); -170, -85, 85 and 256: the Myset cases write them in the lab",
    "values": [
+    -170,
+    -85,
     0,
-    170
+    85,
+    170,
+    256
    ]
   },
   "4": {
@@ -1856,10 +1864,12 @@
    ]
   },
   "9": {
-   "name": "WB",
+   "name": "WB; 2 and 3: the Myset cases write them in the lab",
    "values": [
     0,
-    1
+    1,
+    2,
+    3
    ]
   },
   "10": {
@@ -1921,10 +1931,14 @@
    ]
   },
   "47": {
-   "name": "Fn Function (2263 Myset1, 621 Preset MF: its picker wrote 621 in the lab and on the camera, the release-2 script)",
+   "name": "Fn Function (2263 Myset1, 621 Preset MF: its picker wrote 621 in the lab and on the camera, the release-2 script); 2000 Off; 2264 to 2266 Myset2 to Myset4: the picker offers each saved Myset, and the Myset cases write them in the lab",
    "values": [
     621,
-    2263
+    2000,
+    2263,
+    2264,
+    2265,
+    2266
    ]
   },
   "82": {
@@ -1982,10 +1996,13 @@
    ]
   },
   "384": {
-   "name": "Highlight (tone curve; 2 is +2)",
+   "name": "Highlight (tone curve; 2 is +2); -2, 1 and 3: the Myset cases write them in the lab",
    "values": [
+    -2,
     0,
-    2
+    1,
+    2,
+    3
    ]
   },
   "385": {
@@ -2086,6 +2103,13 @@
     1
    ]
   },
+  "402": {
+   "name": "Spot Metering, the row Spot Hilight (0 Off, 1 On; the Myset cases write both in the lab)",
+   "values": [
+    0,
+    1
+   ]
+  },
   "442": {
    "name": "Mysets for iAUTO (0 Off, 1 On)",
    "values": [
@@ -2124,8 +2148,9 @@
    ]
   },
   "458": {
-   "name": "Peaking (1 Off, 3 White, 2 Red; 2: the row of Custom Menu A wrote it in the lab, the release-1 script, and the camera read 2 after the myset-panel-14 flow, 2026-12-11)",
+   "name": "Peaking (1 Off, 3 White, 2 Red; 1: the Off row, written in the lab by the focus peaking cases; 2: the row of Custom Menu A wrote it in the lab, the release-1 script, and the camera read 2 after the myset-panel-14 flow, 2026-12-11)",
    "values": [
+    1,
     2,
     3
    ]
@@ -2184,6 +2209,13 @@
   },
   "625": {
    "name": "Drive companion (the live control writes 1 with Sequential H and 0 with Single; lab on iso-low-5, 2026-12-09)",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "621": {
+   "name": "Spot Metering, the row Spot Shadow (0 Off, 1 On; the Myset cases write both in the lab)",
    "values": [
     0,
     1

@@ -9,7 +9,7 @@ from feature_checks import EXPOSURE, show_custom_menu
 from featurecases import CameraCase, NotRun, case
 from featurelab import Lab
 
-from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
+from epm2mod.testcases import CAMERA, EMULATOR
 
 
 def exposure(lab: Lab, dial: int, light: int, iso: int = 0) -> tuple[int, int]:
@@ -80,6 +80,7 @@ def iso_auto(lab: Lab, p: Profile) -> None:
 @case(
     "lowest shutter speed",
     on=(EMULATOR, CAMERA),
+    seconds=60,
     given=show_custom_menu,
     covers=["lowest_shutter_speed/row-stores"],
 )
@@ -107,6 +108,7 @@ def holds(lab: Lab, mode: int) -> None:
 @case(
     "lowest shutter speed",
     on=EMULATOR,
+    not_on_camera="it gives the firmware a light level; lowest shutter speed.iso_rises_at_the_limit measures a photo on the camera",
     given=iso_auto,
     covers=["lowest_shutter_speed/limit-p"],
 )
@@ -118,6 +120,7 @@ def test_limit_in_p(lab: Lab, p: Profile) -> None:
 @case(
     "lowest shutter speed",
     on=EMULATOR,
+    not_on_camera="it gives the firmware a light level; lowest shutter speed.iso_rises_at_the_limit measures a photo on the camera",
     given=iso_auto,
     covers=["lowest_shutter_speed/limit-a"],
 )
@@ -129,6 +132,7 @@ def test_limit_in_a(lab: Lab, p: Profile) -> None:
 @case(
     "lowest shutter speed",
     on=EMULATOR,
+    not_on_camera="it gives the firmware a light level; lowest shutter speed.iso_rises_at_the_limit measures a photo on the camera",
     given=iso_auto,
     covers=["lowest_shutter_speed/auto"],
 )
@@ -142,6 +146,7 @@ def test_auto_is_as_olympus(lab: Lab, p: Profile) -> None:
 @case(
     "lowest shutter speed",
     on=EMULATOR,
+    not_on_camera="it gives the firmware a light level; lowest shutter speed.iso_rises_at_the_limit measures a photo on the camera",
     given=iso_auto,
     covers=["lowest_shutter_speed/fixed-iso"],
 )
@@ -161,7 +166,6 @@ BASE_ISO = 200
 @case(
     "lowest shutter speed",
     on=CAMERA,
-    when=RELEASE,
     seconds=47,
     shutter=2,
     covers=["lowest_shutter_speed/limit-p"],

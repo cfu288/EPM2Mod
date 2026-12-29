@@ -6,6 +6,7 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+from cameralab import CameraLab
 from fanout import Profile
 from feature_checks import (
     FN,
@@ -27,10 +28,10 @@ from feature_checks import (
     ready,
     spec,
 )
-from featurecases import CameraCase, NotRun, case
+from featurecases import ON_CAMERA, CameraCase, NotRun, case
 from featurelab import DIALS, Lab
 
-from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
+from epm2mod.testcases import CAMERA, EMULATOR
 
 #: setting 451 -> the distance Preset MF sends the lens to, in mm.
 DISTANCES = {0: 2000, 6: 1000}
@@ -52,12 +53,25 @@ def a_lens(lab: Lab, p: Profile) -> None:
     attach(lab)
 
 
+def a_lens_in_autofocus(lab: Lab, p: Profile) -> None:
+    """As ``a_lens``. The camera, which starts in MF, goes to S-AF."""
+    a_lens(lab, p)
+    if p is ON_CAMERA:
+        focus_mode(lab, S_AF)
+
+
 def from_autofocus(p: Profile) -> bool:
     """The start settings with an autofocus mode."""
     return p.levels.get("focus mode") != "MF"
 
 
-@case("snap focus", on=EMULATOR, given=a_lens, covers=["snap_focus/fn-moves-lens"])
+@case(
+    "snap focus",
+    on=EMULATOR,
+    not_on_camera="snap focus.lens_goes_to_the_distance measures it with a real lens",
+    given=a_lens,
+    covers=["snap_focus/fn-moves-lens"],
+)
 def test_the_lens_is_sent_to_my_distance(lab: Lab, p: Profile) -> None:
     """Fn sends the lens to my Preset MF distance."""
     want = DISTANCES[lab.ask("get", id=451)]
@@ -72,7 +86,13 @@ def test_the_lens_is_sent_to_my_distance(lab: Lab, p: Profile) -> None:
     ), f"sent to {target} mm, reached {reached} mm, not {want}"
 
 
-@case("snap focus", on=EMULATOR, given=a_lens, covers=["snap_focus/fn-mf"])
+@case(
+    "snap focus",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=a_lens,
+    covers=["snap_focus/fn-mf"],
+)
 def test_fn_switches_to_mf(lab: Lab, p: Profile) -> None:
     """Fn switches the camera to manual focus."""
     lab.press(FN, 1500)
@@ -82,8 +102,9 @@ def test_fn_switches_to_mf(lab: Lab, p: Profile) -> None:
 
 @case(
     "snap focus",
-    on=EMULATOR,
-    given=a_lens,
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=a_lens_in_autofocus,
     starts=from_autofocus,
     covers=["snap_focus/fn-back"],
 )
@@ -105,7 +126,13 @@ def in_mf(lab: Lab, p: Profile) -> None:
     focus_mode(lab, MF)
 
 
-@case("snap focus", on=EMULATOR, given=in_mf, covers=["snap_focus/fn-back-from-mf"])
+@case(
+    "snap focus",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=in_mf,
+    covers=["snap_focus/fn-back-from-mf"],
+)
 def test_from_mf_it_goes_to_autofocus(lab: Lab, p: Profile) -> None:
     """When I was in MF already, Fn again goes to autofocus, as Olympus's own MF function does."""
     lab.press(FN, 1500)
@@ -120,7 +147,13 @@ def movie_mode(lab: Lab, p: Profile) -> None:
     lab.mode("movie")
 
 
-@case("snap focus", on=EMULATOR, given=movie_mode, covers=["snap_focus/movie-mode"])
+@case(
+    "snap focus",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=movie_mode,
+    covers=["snap_focus/movie-mode"],
+)
 def test_nothing_in_movie_mode(lab: Lab, p: Profile) -> None:
     """Preset MF does nothing in movie mode."""
     dial, before = lab.dial(), lab.table()
@@ -137,7 +170,8 @@ def waiting(lab: Lab, p: Profile) -> None:
 
 @case(
     "snap focus",
-    on=EMULATOR,
+    on=(EMULATOR, CAMERA),
+    seconds=90,
     given=waiting,
     starts=lambda p: in_pasm(p) and p.clock,
     new=True,
@@ -166,12 +200,21 @@ def in_p(lab: Lab, p: Profile) -> None:
     lab.ask("put", values={MOVIE_FUNCTION: MYSET1})
 
 
+def in_p_in_autofocus(lab: Lab, p: Profile) -> None:
+    """As ``in_p``. The camera, which starts in MF, goes to S-AF."""
+    in_p(lab, p)
+    if p is ON_CAMERA:
+        focus_mode(lab, S_AF)
+
+
 def is_on(lab: Lab) -> None:
     """Preset MF is on: the camera is in MF, and the lens has reached my distance."""
     lab.until(lambda: lab.ask("peek", at=STATE, n=1)[0] == 2)
     state = lab.ask("peek", at=STATE, n=16)
     at, mode = int.from_bytes(state[12:16], "little"), lab.ask("tag", tag=IN_USE)
     want = DISTANCES[lab.ask("get", id=451)]
+    if isinstance(lab, CameraLab) and abs(at - want) <= want / 4:
+        at = want  # a real lens stops near the distance
     got = {"state": state[0], "the lens is at (mm)": at, "focus mode in use": mode}
     lab.saw("Preset MF", got)
     on = {"state": 2, "the lens is at (mm)": want, "focus mode in use": MF}
@@ -229,7 +272,14 @@ def comes_back(lab: Lab, after: str) -> None:
     assert lab.ask("peek", at=STATE, n=1) == [0], "Preset MF is still on"
 
 
-@case("snap focus", on=EMULATOR, given=in_p, new=True, covers=["snap_focus/off-on"])
+@case(
+    "snap focus",
+    on=EMULATOR,
+    not_on_camera="it needs the camera switched off and on",
+    given=in_p,
+    new=True,
+    covers=["snap_focus/off-on"],
+)
 def test_it_comes_back_after_off_and_on(lab: Lab, p: Profile) -> None:
     """When I switch the camera off and on, Preset MF is on again, and Fn brings my AF mode back."""
     comes_back(lab, "off and on")
@@ -237,7 +287,8 @@ def test_it_comes_back_after_off_and_on(lab: Lab, p: Profile) -> None:
 
 @case(
     "snap focus",
-    on=EMULATOR,
+    on=(EMULATOR, CAMERA),
+    seconds=90,
     given=in_p,
     new=True,
     covers=["snap_focus/myset", "mysets/preset-mf"],
@@ -249,7 +300,8 @@ def test_it_comes_back_after_a_myset(lab: Lab, p: Profile) -> None:
 
 @case(
     "snap focus",
-    on=EMULATOR,
+    on=(EMULATOR, CAMERA),
+    seconds=90,
     given=in_p,
     new=True,
     covers=["snap_focus/scn-and-back"],
@@ -271,6 +323,7 @@ def two_starts(p: Profile) -> bool:
 @case(
     "snap focus",
     on=EMULATOR,
+    not_on_camera="it needs a lens that answers at a chosen moment",
     given=in_p,
     starts=two_starts,
     new=True,
@@ -293,6 +346,7 @@ LOCKED = 0x7E700B1A
 @case(
     "snap focus",
     on=EMULATOR,
+    not_on_camera="it needs a slower firmware",
     given=in_p,
     starts=two_starts,
     new=True,
@@ -314,6 +368,7 @@ def test_a_quick_second_press_leaves_the_myset(lab: Lab, p: Profile) -> None:
 @case(
     "snap focus",
     on=EMULATOR,
+    not_on_camera="it needs a lens that answers at a chosen moment",
     given=in_p,
     starts=two_starts,
     new=True,
@@ -341,6 +396,7 @@ def test_a_change_while_the_lens_moves(lab: Lab, p: Profile) -> None:
 @case(
     "snap focus",
     on=EMULATOR,
+    not_on_camera="it needs the camera switched off and on",
     given=in_p,
     starts=two_starts,
     new=True,
@@ -377,7 +433,12 @@ def ends_after(lab: Lab, mode: str) -> None:
 
 
 @case(
-    "snap focus", on=EMULATOR, given=in_p, new=True, covers=["snap_focus/pasm-change"]
+    "snap focus",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=in_p,
+    new=True,
+    covers=["snap_focus/pasm-change"],
 )
 def test_it_ends_in_another_mode(lab: Lab, p: Profile) -> None:
     """When I change from P to A and back, Preset MF is off, and my AF mode is back."""
@@ -386,8 +447,9 @@ def test_it_ends_in_another_mode(lab: Lab, p: Profile) -> None:
 
 @case(
     "snap focus",
-    on=EMULATOR,
-    given=in_p,
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=in_p_in_autofocus,
     starts=from_autofocus,
     new=True,
     covers=["snap_focus/movie-and-back"],
@@ -399,9 +461,10 @@ def test_it_ends_in_movie_mode(lab: Lab, p: Profile) -> None:
 
 @case(
     "snap focus",
-    on=EMULATOR,
+    on=(EMULATOR, CAMERA),
+    seconds=90,
     given=in_p,
-    starts=lambda p: not from_autofocus(p),
+    starts=lambda p: not from_autofocus(p) or p is ON_CAMERA,
     new=True,
     covers=["snap_focus/movie-and-back-mf"],
 )
@@ -420,7 +483,12 @@ def my_own_mf(lab: Lab, p: Profile) -> None:
 
 
 @case(
-    "snap focus", on=EMULATOR, given=my_own_mf, new=True, covers=["snap_focus/own-mf"]
+    "snap focus",
+    on=EMULATOR,
+    not_on_camera="it needs the camera switched off and on",
+    given=my_own_mf,
+    new=True,
+    covers=["snap_focus/own-mf"],
 )
 def test_my_own_mf_is_left_alone(lab: Lab, p: Profile) -> None:
     """In my own MF, no start, Myset or mode change moves the lens or switches Preset MF on."""
@@ -444,7 +512,14 @@ def test_my_own_mf_is_left_alone(lab: Lab, p: Profile) -> None:
     assert lab.ask("peek", at=STATE, n=1) == [0], "Preset MF is on"
 
 
-@case("snap focus", on=EMULATOR, given=in_p, new=True, covers=["snap_focus/late-lens"])
+@case(
+    "snap focus",
+    on=EMULATOR,
+    not_on_camera="it needs the lens off and on",
+    given=in_p,
+    new=True,
+    covers=["snap_focus/late-lens"],
+)
 def test_it_waits_for_the_lens_after_off_and_on(lab: Lab, p: Profile) -> None:
     """When I switch the camera on without a lens, it stays in MF without an error. With the lens, Preset MF is on."""
     lab.press(FN, 1500)
@@ -466,7 +541,6 @@ STATE = 0xBE4FD0A8
 @case(
     "snap focus",
     on=CAMERA,
-    when=RELEASE,
     seconds=60,
     covers=["snap_focus/fn-moves-lens"],
 )

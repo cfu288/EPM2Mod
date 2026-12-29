@@ -113,7 +113,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--when",
         default="",
         choices=[RELEASE, *ASKED],
-        help="release: what a release needs, which on the camera are the tests that say so. soak, slow, person: only these, "
+        help="release: every case, except those with a word of their own. soak, slow, person: only these, "
         "which no other run takes",
     )
     group.addoption(
@@ -269,9 +269,8 @@ def selected(
         return False
     if not set(where(item)) & set(on) or (features and feature not in features):
         return False
-    if when == RELEASE:  # below the camera every case, which costs no wear
-        cheap = feature and where(item) != (CAMERA,) and kind not in ASKED
-        return bool(cheap or kind == RELEASE)
+    if when == RELEASE:
+        return bool(feature) and kind not in ASKED
     return kind == when if when else kind not in ASKED
 
 

@@ -13,7 +13,7 @@ from featurecases import NO_FILM, CameraCase, case
 from featurelab import Lab
 
 from epm2mod import camrecipes
-from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
+from epm2mod.testcases import CAMERA, EMULATOR
 
 #: The settings of the ART BKT entries, ART1 to ART12 -> the Picture Mode of each.
 ART_ENTRIES = dict(zip((*range(414, 425), 469), (*range(100, 110), 119, 120)))
@@ -63,6 +63,7 @@ def develop(lab: Lab) -> int:
 @case(
     "ART BKT in RAW Data Edit",
     on=EMULATOR,
+    not_on_camera="it counts the files with a stand-in for the image engine; ART BKT in RAW Data Edit.bracket_names develops them on the camera",
     card="raw",
     given=with_entries(414, 415),
     starts=with_card,
@@ -77,6 +78,7 @@ def test_a_jpeg_for_each_film(lab: Lab, p: Profile) -> None:
 @case(
     "ART BKT in RAW Data Edit",
     on=EMULATOR,
+    not_on_camera="it counts the files with a stand-in for the image engine; ART BKT in RAW Data Edit.bracket_names develops them on the camera",
     card="raw",
     given=with_entries(),
     starts=with_card,
@@ -111,7 +113,6 @@ def developed(c: CameraCase, row: int, films: list[str]) -> None:
 @case(
     "ART BKT in RAW Data Edit",
     on=CAMERA,
-    when=RELEASE,
     seconds=75,
     shutter=1,
     uses=("film simulations",),
@@ -129,7 +130,6 @@ def test_bracket_names(c: CameraCase) -> None:
 @case(
     "ART BKT in RAW Data Edit",
     on=CAMERA,
-    when=RELEASE,
     seconds=65,
     shutter=1,
     uses=("film simulations",),

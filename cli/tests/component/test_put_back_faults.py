@@ -897,9 +897,8 @@ def test_a_key_that_was_down_when_the_link_was_lost(session: Session, world: Wor
     assert session.end() == []
 
 
-@case("camera restore", "When my saved Myset differs after a session, the session fails and says so.", covers=["put_back/fails"])
-def test_a_value_that_the_restore_does_not_send(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The ordinary restore only names a Myset's value: the session failed, and its file stays."""
+@case("camera restore", "When my saved Myset differs after a session, it is put back.", covers=["put_back/session-end"])
+def test_a_myset_goes_back_after_a_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     first = made(tmp_path / "a", monkeypatch)
     assert first.env.close() == []
     first.camera.settings |= {i: [0, 0] for i in range(1000, 1008)}
@@ -908,9 +907,7 @@ def test_a_value_that_the_restore_does_not_send(tmp_path: Path, monkeypatch: pyt
     first.camera.mysets[at] = 5
     env = envs.CameraEnv("webcam-17", link=first.camera.open("mtp"))
     first.camera.mysets[at] = 9
-    left = env.close()
-    assert any("Myset1" in x and re.search("prm setval", x) for x in left)
-    assert env.state_file.exists()
+    assert env.close() == [] and first.camera.mysets[at] == 5
 
 
 def test_the_menu_step_moves_the_magnify_frame(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

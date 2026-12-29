@@ -21,6 +21,7 @@ def off(lab: Lab, p: Profile) -> None:
 @case(
     "Debug Log",
     on=EMULATOR,
+    not_on_camera="the camera writes the file only with no cable in",
     given=off,
     starts=with_card,
     covers=["debug_log/on-writes"],
@@ -35,6 +36,7 @@ def test_written_to_the_card(lab: Lab, p: Profile) -> None:
 @case(
     "Debug Log",
     on=EMULATOR,
+    not_on_camera="the camera writes the file only with no cable in",
     given=off,
     starts=lambda p: with_card(p)
     and p.levels.get("Debug Log") != "On"
@@ -51,6 +53,7 @@ def test_no_file_when_off(lab: Lab, p: Profile) -> None:
 @case(
     "Debug Log",
     on=EMULATOR,
+    not_on_camera="it needs the card out",
     given=off,
     starts=lambda p: not p.card,
     covers=["debug_log/no-card"],

@@ -9,14 +9,15 @@ no step waits a fixed time: ``key`` waits until the screen, the menu's data and 
 from __future__ import annotations
 
 import json
+import struct
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
 from featurelab import PICKER, ROWS, Lab, LabStopped, NoRow
 
-from epm2mod import camprim, camrecipes, camrun
+from epm2mod import camprim, camrecipes, camrestore, camrun
 from epm2mod.camlink import Transport
 
 #: The menu's data model (lab-serve.mjs MODEL) and the uncached view that peek reads.
@@ -39,6 +40,10 @@ HOLD, QUICK, STILL = 0.12, 0.3, 10.0
 #: Before a press of Fn, the card is free for this long; the longest wait for that (s). The flags of ``card_flags`` rise only
 #: after the shutter: camera, probe 087, both were 0 with the GUI at 0x5101 when Fn went down, and Fn was refused.
 FREE_FOR, CARD_FREE = 1.0, 30.0
+#: The function of the movie button (setting 48), and its first value that is a Myset.
+MOVIE_FUNCTION, MYSET1 = 48, 2263
+#: The tag of the settings in use, which Reset/Myset copies into a Myset.
+WORK = 0x8B64
 #: 1 while a computer copies or deletes a file, and a short time after (stock 1.6, 0x7E974A85).
 USB_FILE = 0x602B1FA8
 #: The firmware's media object: word 0x78 of it leads to its state, whose word 0x20 is 1 while a photo is written
@@ -88,6 +93,7 @@ class CameraLab(Lab):
         self.texts = _english()
         self.measured: list[str] = []
         self.shown = 15
+        self.replaced_all = False  #: this case may change any setting: see ``mode``
 
     def __exit__(self, *_: object) -> None:
         """The link is its owner's."""
@@ -125,12 +131,71 @@ class CameraLab(Lab):
             return self.dial()
         if op == "put":
             for info, value in args["values"].items():
-                for stored in (False, True):
-                    camprim.set_setting(self.link, int(info), value, stored)
+                stored = int(info) <= camrestore.LAST_STORED
+                if int(info) in camrestore.FLAGS:
+                    self.granted([f"app Set_CameraInfo {info} {value}"])
+                    continue
+                for column in (False, True)[: 1 + stored]:
+                    camprim.set_setting(self.link, int(info), value, column)
             return None
+        if op == "tag":
+            at, size = self.data(args["tag"])
+            return int.from_bytes(self.peek(at, size), "little")
+        if op == "myset":
+            return self.save_myset(args["n"], args["values"])
+        if op == "lens":
+            return None  # the camera has a real one
         if op == "run":
             return self.wait(args["ms"] / 1000)
         raise LabStopped(f"{op}: only the emulator can do this")
+
+    def mode(self, name: str) -> None:
+        """As ``Lab.mode``. iAUTO, ART, SCN and movie mode bring settings of their own, as a Myset does."""
+        self.replaced_all |= name not in ("P", "A", "S", "M")
+        super().mode(name)
+
+    def granted(self, lines: list[str]) -> None:
+        """Send lines that only save a Myset, past the allow-list. The case's restore writes the old values back."""
+        self.link.guard.granted = frozenset(lines)
+        try:
+            for line in lines:
+                camprim.shell(self.link, line)
+        finally:
+            self.link.guard.granted = frozenset()
+
+    def data(self, tag: int) -> tuple[int, int]:
+        """Where the values of a tag of the settings store are, and the size of one."""
+        entry = self.peek(camrestore.TAGS + 8 * (tag >> 4), 8)
+        assert int.from_bytes(entry[:2], "little") == tag, f"no tag {tag:04X}"
+        return int.from_bytes(entry[4:], "little"), (
+            4 if tag & 4 else 2 if tag & 2 else 1
+        )
+
+    def save_myset(self, n: int, values: Mapping[int, int]) -> None:
+        """Save Myset n as lab-serve.mjs ``myset`` does: the settings now with ``values`` over them. Only what differs is
+        written, and the flags that say it is saved come last."""
+        self.replaced_all = True
+        size = 2 * (camrestore.LAST_STORED + 1)
+
+        def read(at: int) -> list[int]:
+            """One block of values."""
+            return list(struct.unpack(f"<{size}I", self.peek(at, 4 * size)))
+
+        want, start = read(self.data(WORK)[0]), self.data(camrestore.MYSETS)[0]
+        for info, value in {**values, 57: 0}.items():
+            want[info] = value & 0xFFFFFFFF
+        for bank in (n, n + 4):
+            if bank > 4:
+                want[109] = 0
+            have = read(start + 4 * size * bank)
+            lines = [
+                f"prm setval {size * bank + i:04x}{camrestore.MYSETS:04x} {new:x}"
+                for i, (old, new) in enumerate(zip(have, want))
+                if old != new
+            ]
+            self.granted(lines)
+            assert read(start + 4 * size * bank) == want, f"Myset{n} was not written"
+        self.ask("put", values={999 + n: 1, 1003 + n: 1})
 
     def table(self) -> dict[int, list[int]]:
         """Every setting, as ``Lab.table``."""
@@ -170,11 +235,13 @@ class CameraLab(Lab):
                     )
 
     def key(self, names: str, after: int = 400) -> None:
-        """Press and release each key, then wait until the camera shows the same screen twice (``STILL`` s at most). Fn waits
-        for the card first (``card_free``). No camera case gives the movie button a function that needs it.
+        """Press and release each key, then wait until the camera shows the same screen twice (``STILL`` s at most). Fn, and
+        the movie button with a Myset on it, wait for the card first (``card_free``).
         """
         for name in names.split():
-            if name == "CUSTOM2":
+            if name == "CUSTOM2" or (
+                name == "CUSTOM1" and self.ask("get", id=MOVIE_FUNCTION) >= MYSET1
+            ):
                 self.card_free()
             before = self.screen()
             for level in (0, 1):

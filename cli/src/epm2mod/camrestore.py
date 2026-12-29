@@ -49,8 +49,8 @@ MOVIE_LIVE_VIEW = 0x5300
 MODE_WAIT = 2.0
 #: How the line of a setting that is not back starts.
 LEFT = "NOT back"
-#: How the lines start that ran on a camera before this module (camera run 1, 2026-12-07, and the suite since then).
-ORDINARY = "app Set_Camera"
+#: The lines of an ordinary restore: a setting, and a value in a Myset.
+ORDINARY = re.compile(rf"app Set_Camera|prm setval [0-9a-f]{{4}}{MYSETS:04x} ")
 #: The line that writes the mode dial's state.
 DIAL = "prm setval 9954 "
 #: The settings that follow the shooting mode, with the aperture and the shutter time of S, A and M: the mode screen's keys
@@ -354,7 +354,7 @@ def write_back(
         hold = blocked(saved, now).keys() | skip
         todo = [c for c in changes(saved, now, {}) if c.info not in hold]
         if ordinary:
-            todo = [c for c in todo if c.line.startswith(ORDINARY)]
+            todo = [c for c in todo if ORDINARY.match(c.line)]
         if not todo:
             break
         # only these lines, each with a value that the snapshot of this camera holds
@@ -420,8 +420,8 @@ def restore(
     When the mode dial's state changes and there is an ``opener`` (``camlink.connect``), the camera restarts once
     with the cable in, because it reads that state only at its start. ``cam.link`` is then the new link.
 
-    ``ordinary`` sends only ``app Set_CameraInfo`` and ``app Set_CameraUserInfo``, and chooses the shooting mode by keys,
-    with no restart. What only the other lines can write is in ``Result.held``, each with its line.
+    ``ordinary`` sends only the lines of ``ORDINARY``, and chooses the shooting mode by keys, with no restart.
+    What only the other lines can write is in ``Result.held``, each with its line.
 
     Raises:
         Epm2ModError: ``check_same``; nothing was written.
@@ -467,12 +467,9 @@ def restore(
     result = report(saved, first, after, names, states)
     if ordinary:
         rest = changes(saved, after, names)
-        lines = {c.what for c in rest if c.line.startswith((ORDINARY, DIAL))}
-        result.held = [
-            f"{c.what}: {c.line}"
-            for c in rest
-            if not c.line.startswith((ORDINARY, DIAL))
-        ]
+        sent = [c for c in rest if ORDINARY.match(c.line) or c.line.startswith(DIAL)]
+        lines = {c.what for c in sent}
+        result.held = [f"{c.what}: {c.line}" for c in rest if c not in sent]
         held = tuple(f"{c.what}: " for c in rest if c.what not in lines)
         result.left = [x for x in result.left if not held or not x.startswith(held)]
     return result

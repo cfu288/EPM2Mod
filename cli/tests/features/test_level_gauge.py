@@ -10,7 +10,7 @@ from feature_checks import INFO_SETTINGS, show_custom_menu
 from featurecases import CameraCase, case
 from featurelab import Lab
 
-from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
+from epm2mod.testcases import CAMERA, EMULATOR
 
 #: The value of setting 28 on the Level Gauge screen.
 GAUGE = 11
@@ -29,6 +29,7 @@ def screens(lab: Lab) -> set[int]:
 @case(
     "level gauge",
     on=(EMULATOR, CAMERA),
+    seconds=60,
     given=show_custom_menu,
     covers=["level_gauge/info-reaches-gauge"],
 )
@@ -41,6 +42,7 @@ def test_info_reaches_the_gauge(lab: Lab, p: Profile) -> None:
 @case(
     "level gauge",
     on=(EMULATOR, CAMERA),
+    seconds=60,
     given=show_custom_menu,
     covers=["level_gauge/info-skips-gauge"],
 )
@@ -65,7 +67,6 @@ def readings(c: CameraCase) -> list[tuple[int, ...]]:
 @case(
     "level gauge",
     on=CAMERA,
-    when=RELEASE,
     seconds=20,
     camera_only=("new readings",),
     covers=["level_gauge/tilt"],

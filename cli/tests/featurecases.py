@@ -356,8 +356,10 @@ def case(
     uses: tuple[str, ...] = (),
     covers: Sequence[str] = (),
     mac: bool = False,
+    cable: bool = False,
     movie: bool = False,
     camera_only: tuple[str, ...] = (),
+    not_on_camera: str = "",
 ) -> Callable[[Callable[..., Any]], Any]:
     """Make a test function a case of a feature: one behavior, which its ``sentence`` (else the docstring) says.
 
@@ -365,7 +367,7 @@ def case(
         on: where it can run: ``COMPUTER``, ``EMULATOR``, ``CAMERA`` or some of them. On the computer the function stays
             an ordinary test. One that can run in the emulator takes (lab, profile), and on the camera it gets the camera's
             ``lab``: its set-up must then work there without writing memory. One for the camera alone takes the ``CameraCase``.
-        when: ``RELEASE``: it must pass on the camera for a release. ``SOAK``, ``SLOW`` or ``PERSON`` (it needs one):
+        when: ``SOAK``, ``SLOW`` or ``PERSON`` (it needs one):
             it runs only when ``--when`` names that. ``CARD``: it must pass for a release too, a card script runs it with
             the cable out, and it takes the ``CardRun`` (cardrun.py).
         given: the set-up; when it breaks, the case did not run.
@@ -385,10 +387,16 @@ def case(
         covers: the ids of the transitions in the feature's state chart that it checks, in order. It is for the reader:
             nothing that runs or counts follows it.
         mac: it runs on a Mac only.
+        cable: it looks at the USB link itself, so it has no rehearsal in the emulator.
         movie: it records a movie, which the emulator cannot.
         camera_only: the measures that the emulator cannot give (tests/integration/test_camera_cases.py).
+        not_on_camera: why a case of the emulator cannot run on the camera. A release runs every other case on both.
     """
     where = (on,) if isinstance(on, str) else on
+    if (EMULATOR in where and CAMERA not in where) != bool(not_on_camera):
+        raise ValueError(
+            "a case of the emulator runs on the camera too, or says why not (not_on_camera)"
+        )
 
     def make(check: Callable[..., Any]) -> Any:
         name = check.__name__.removeprefix("test_")
@@ -444,7 +452,7 @@ def case(
             test.id = f"{feature}.{name}"
             test.shares, test.shutter, test.card = shares, shutter, card
             test.seconds, test.camera_only = seconds, camera_only
-            test.emulated = not (mac or movie)
+            test.emulated = not (mac or cable or movie)
         if mac:
             only = sys.platform != "darwin"
             marks.append(pytest.mark.skipif(only, reason="a Mac only"))
@@ -629,9 +637,9 @@ DERIVED = frozenset({25, 57, 78, 82, 448, 488, 564, 667, 676, 692, 696, 1034})
 #: cases share.
 HOME = "the state between the cases"
 #: What a change of the shooting mode changes: the aperture, the shutter time, the mode's own settings, and the flash mode in
-#: use (16, and 540, which the flash code reads beside it). From S, 16 and 540 change in P alone, only their current value,
+#: use (16, and 540, which the flash code reads beside it; 542 in SCN, V lab 2026-12-29). From S, 16 and 540 change in P alone, only their current value,
 #: and come back with S (camera and lab, 2026-12-25).
-MODE = frozenset({3, 4, 16, 24, 26, 43, 108, 540})
+MODE = frozenset({3, 4, 16, 24, 26, 43, 108, 540, 542})
 #: At this battery level (percent) or a lower one no case starts. The firmware knows only 100, 75, 50 and 1. It refuses a
 #: photo and a movie at 1, and in run 072 (2026-12-25, a real battery) the camera left USB at 50. A raw floor of 118 stood
 #: here until 2026-12-26. It read A/D channel 13, which is a temperature (``pwr tmp``), and not channel 4, the battery
@@ -894,7 +902,9 @@ class CameraCase:
         other = {
             i: [row[:2], now["settings"][i][:2]]
             for i, row in was["settings"].items()
-            if int(i) not in allowed and row[:2] != now["settings"][i][:2]
+            if int(i) not in allowed
+            and row[:2] != now["settings"][i][:2]
+            and not self.lab.replaced_all  # as CameraLab.mode says
         }
         self.measure("other settings changed", other, {}, True)
         rise = self.counted + self.env.shutter_count(self.env.link) - self.shots
@@ -929,10 +939,10 @@ class CameraCase:
             return []
         if now["dial"] == home["dial"]:
             guard = self.env.link.guard
-            lines = {c.line for c in changed if c.line.startswith(camrestore.ORDINARY)}
+            lines = [c.line for c in changed if camrestore.ORDINARY.match(c.line)]
             guard.granted = frozenset(lines)  # each value is one that this camera had
             try:
-                for line in sorted(lines):
+                for line in lines:  # a Myset's flag comes after its values
                     camprim.shell(self.env.link, line)
             finally:
                 guard.granted = frozenset()
@@ -1009,6 +1019,7 @@ def on_the_camera(
 
     def run(c: CameraCase) -> None:
         c.start({})
+        c.lab.replaced_all = False
         try:
             if given is not None:
                 given(c.lab, ON_CAMERA)

@@ -123,7 +123,6 @@
    }
   },
   "Disable IBIS": {
-   "accepted": {"camera": "every camera case runs on this image, because both test cameras have a broken stabilizer"},
    "specs": ["no-ibis", "no-ibis-menu"],
    "code": "specs no-ibis, no-ibis-menu",
    "depends": {

@@ -684,12 +684,12 @@ class ScriptTests(unittest.TestCase):
     def test_refusals_fill_names_from_the_store(self) -> None:
         steps = camshell.parse_script("recall u2\nsend app Set_CameraUserInfo 2 {u2}\n")
         read = "app Get_CameraUserInfo 2"
-        self.assertEqual(camshell.refusals(steps, ALLOW, {"u2": {"value": "-85", "read": read}}), [])
+        self.assertEqual(camshell.refusals(steps, ALLOW, {"u2": {"value": "-84", "read": read}}), [])
         # A value read for another setting may not be written to this one.
-        wrong = {"u2": {"value": "-85", "read": "app Get_CameraUserInfo 4"}}
+        wrong = {"u2": {"value": "-84", "read": "app Get_CameraUserInfo 4"}}
         problems = camshell.refusals(steps, ALLOW, wrong)
         self.assertEqual(len(problems), 1)
-        self.assertIn("line 2 'app Set_CameraUserInfo 2 -85'", problems[0])
+        self.assertIn("line 2 'app Set_CameraUserInfo 2 -84'", problems[0])
 
     def test_refusals_check_the_form_of_a_line_with_an_unknown_value(self) -> None:
         good = "send app Get_CameraInfo 2\nsave c2 value:(-?\\d+)\nsend app Set_CameraInfo 2 {c2}\n"
@@ -840,10 +840,10 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             script, state = Path(tmp, "s.txt"), Path(tmp, "saved")
             script.write_text("recall u2\nsend app Set_CameraUserInfo 2 {u2}\n")
-            state.write_text(json.dumps({"u2": {"value": "-85", "read": "app Get_CameraUserInfo 4"}}))
+            state.write_text(json.dumps({"u2": {"value": "-84", "read": "app Get_CameraUserInfo 4"}}))
             status, text = self.run_cli("camera", "run", str(script), "--state", str(state), "--dry-run")
         self.assertEqual(status, 7, text)
-        self.assertIn("line 2 'app Set_CameraUserInfo 2 -85'", text)
+        self.assertIn("line 2 'app Set_CameraUserInfo 2 -84'", text)
 
     def test_an_unfilled_name_is_refused_before_the_session(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -30,6 +30,7 @@ def update_lab(bench: Bench) -> list[str]:
 @case(
     "USB update",
     on=EMULATOR,
+    not_on_camera="it needs a firmware update",
     tool="usb-flash-screen",
     lines=(
         "the write after a passed check",
@@ -45,6 +46,7 @@ def test_lit_before_the_write(bench: Bench) -> list[str]:
 @case(
     "USB update",
     on=EMULATOR,
+    not_on_camera="it needs a firmware update",
     tool="usb-flash-screen",
     lines=("the write before a check",),
     covers=["usb_update/write-without-check"],

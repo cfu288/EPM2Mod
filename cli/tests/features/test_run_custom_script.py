@@ -67,6 +67,7 @@ def run_script(lab: Lab) -> bool:
 @case(
     "Run Custom Script",
     on=EMULATOR,
+    not_on_camera="the end of a script starts the camera again, which ends the session over the cable",
     card="script",
     given=before,
     starts=as_released,
@@ -105,6 +106,7 @@ def keeps_the_mode(lab: Lab, ran: bool = True) -> None:
 @case(
     "Run Custom Script",
     on=EMULATOR,
+    not_on_camera="the end of a script starts the camera again, which ends the session over the cable",
     card="script",
     given=before,
     starts=as_released,
@@ -119,6 +121,7 @@ def test_ends_on_the_firmware_screen(lab: Lab, p: Profile) -> None:
 @case(
     "Run Custom Script",
     on=EMULATOR,
+    not_on_camera="the end of a script starts the camera again, which ends the session over the cable",
     card="script",
     given=before,
     starts=in_every_mode,
@@ -143,6 +146,7 @@ def myset_on(lab: Lab, p: Profile) -> None:
 @case(
     "Run Custom Script",
     on=EMULATOR,
+    not_on_camera="the end of a script starts the camera again, which ends the session over the cable",
     card="script",
     given=myset_on,
     starts=in_pasm,
@@ -157,6 +161,7 @@ def test_keeps_the_myset(lab: Lab, p: Profile) -> None:
 @case(
     "Run Custom Script",
     on=EMULATOR,
+    not_on_camera="the end of a script starts the camera again, which ends the session over the cable",
     given=before,
     starts=in_every_mode,
     new=True,
@@ -170,6 +175,7 @@ def test_shows_the_firmware_screen_without_a_script(lab: Lab, p: Profile) -> Non
 @case(
     "Run Custom Script",
     on=EMULATOR,
+    not_on_camera="the end of a script starts the camera again, which ends the session over the cable",
     card="script into movie mode",
     given=before,
     starts=in_p,
@@ -195,6 +201,7 @@ def with_stand_in_pictures(lab: Lab, p: Profile) -> None:
 @case(
     "Run Custom Script",
     on=EMULATOR,
+    not_on_camera="the end of a script starts the camera again, which ends the session over the cable",
     card="script into playback",
     given=with_stand_in_pictures,
     starts=in_pasm,
@@ -209,6 +216,7 @@ def test_ends_from_playback(lab: Lab, p: Profile) -> None:
 @case(
     "Run Custom Script",
     on=EMULATOR,
+    not_on_camera="the end of a script starts the camera again, which ends the session over the cable",
     card="unstamped script",
     given=before,
     starts=as_released,
@@ -222,6 +230,7 @@ def test_refuses_an_unchecked_script(lab: Lab, p: Profile) -> None:
 @case(
     "Run Custom Script",
     on=EMULATOR,
+    not_on_camera="the end of a script starts the camera again, which ends the session over the cable",
     given=before,
     starts=as_released,
     covers=["run_custom_script/no-script"],

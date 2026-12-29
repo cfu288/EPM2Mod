@@ -27,7 +27,7 @@ flowchart TD
 
 | ID | From | Event | To | Source |
 |---|---|---|---|---|
-| `put_back/session-end` | A session changed settings and the shooting mode | The session ends | My settings and my shooting mode are back | [Tests] |
+| `put_back/session-end` | A session changed settings and the shooting mode | The session ends | My settings, my Mysets and my shooting mode are back | [Tests] |
 | `put_back/usb-mode` | The camera was in USB mode Storage | The session ends | It is in that mode again. With USB Mode on Auto, the camera asks at the next plug-in | [Session tests] |
 | `put_back/menu-place` | A session moved the cursor of the menu | The session ends | The menu opens where I left it | [Signal tests] |
 | `put_back/file-of-a-test` | A test left its file on the card | The session ends | The file is gone | [Tests], [session tests] |

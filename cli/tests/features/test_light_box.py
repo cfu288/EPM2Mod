@@ -37,6 +37,7 @@ def displays(lab: Lab) -> set[int]:
 @case(
     "Light Box",
     on=EMULATOR,
+    not_on_camera="the cable changes playback; a card script runs Light Box.two_photos with no cable",
     card="raws",
     given=show_custom_menu,
     starts=with_card,
@@ -51,6 +52,7 @@ def test_info_reaches_the_light_box(lab: Lab, p: Profile) -> None:
 @case(
     "Light Box",
     on=EMULATOR,
+    not_on_camera="the cable changes playback; a card script runs Light Box.two_photos with no cable",
     card="raws",
     given=show_custom_menu,
     starts=with_card,

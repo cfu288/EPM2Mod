@@ -220,13 +220,13 @@ def test_what_reads_the_pin() -> None:
     assert labels <= READ_THE_LABEL, labels - READ_THE_LABEL
 
 
-NEEDED = (testcases.RELEASE, testcases.CARD)
+NEEDED = [c.id for c in testcases.cases(ROOT) if testcases.CAMERA in c.on and c.when not in testcases.ASKED]
 
 
 def every_hash(root: Path) -> dict[str, object]:
     """The code of each case that a release needs, on the camera and in the emulator."""
     code, found = codedeps.Code(root), testcases.cases(root)
-    out: dict[str, object] = {f"camera {c.id}": testcases.depends(code, c) for c in found if c.when in NEEDED}
+    out: dict[str, object] = {f"camera {c.id}": testcases.depends(code, c) for c in found if c.id in NEEDED}
     return out | {f"emulator {c.id}": testcases.emulator_code(code, c) for c in found if "emulator" in c.on}
 
 
@@ -242,7 +242,7 @@ def test_a_pin_makes_no_result_due_and_any_other_change_does(tmp_path: Path) -> 
         (tmp_path / file).write_text(text)
 
     before, build = every_hash(tmp_path), "data/builds/webcam-17.json"
-    assert len([k for k in before if k.startswith("camera ")]) == len([c for c in testcases.cases(ROOT) if c.when in NEEDED])
+    assert len([k for k in before if k.startswith("camera ")]) == len(NEEDED)
     pinned = Path(json.loads((ROOT / codedeps.PINNED_FILE).read_text())["build"]).stem
     change(codedeps.PINNED_FILE, pinned, "webcam-17-pinned")
     change("cli/src/epm2mod/cammovie.py", r'^WEBCAM_LABEL = .*', 'WEBCAM_LABEL = "2099.01.01"')
@@ -318,11 +318,7 @@ def test_a_case_on_the_computer_has_one_verdict() -> None:
         assert body and "subTest" not in body[0], c.id
 
 
-CAMERA = [c for c in testcases.cases(ROOT) if c.when == testcases.RELEASE]
-
-
-def test_the_camera_cases_of_a_release_take_20_minutes_at_most() -> None:
-    assert testcases.camera_seconds(ROOT, CAMERA) <= testcases.CAMERA_LIMIT
+CAMERA = [c for c in testcases.cases(ROOT) if testcases.CAMERA in c.on and not c.when]
 
 
 def test_each_shared_part_has_its_time_once() -> None:

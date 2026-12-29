@@ -7,22 +7,21 @@ from fanout import Profile
 from featurecases import Bench, CameraCase, boot_lab, case
 
 from epm2mod import camtether
-from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
+from epm2mod.testcases import CAMERA, EMULATOR
 
 
 @case(
     "tethering",
     on=CAMERA,
-    when=RELEASE,
     seconds=65,
     shutter=2,
     shares="tethered photos",
     uses=("screen over USB",),
-    mac=True,
+    cable=True,
     covers=["tethering/photo"],
 )
 def test_photos_land(c: CameraCase) -> None:
-    """Each photo that I take with the shutter button lands in my folder on the Mac, whole and once, and the camera's screen
+    """Each photo that I take with the shutter button lands in my folder on the computer, whole and once, and the camera's screen
     shows live view when I stop."""
     done = c.once("tethered photos", web.two_tethered_photos)
     c.check("the files", camtether.verdict(done.photos, count=2))
@@ -37,6 +36,7 @@ def lab(bench: Bench) -> list[str]:
 @case(
     "tethering",
     on=EMULATOR,
+    not_on_camera="it needs the cable out and in",
     tool="usb-onoff",
     lines=("P1 ", "P2 "),
     needs=("P0 ",),
@@ -50,6 +50,7 @@ def test_rule_on_off(bench: Bench) -> list[str]:
 @case(
     "tethering",
     on=EMULATOR,
+    not_on_camera="it needs the cable out and in",
     tool="usb-onoff",
     lines=("P3 ", "P4 "),
     needs=("P0 ",),

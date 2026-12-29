@@ -11,7 +11,7 @@ from feature_checks import UTILITY, alive, show_custom_menu, with_card
 from featurecases import NO_FILM, CameraCase, case
 from featurelab import Lab
 
-from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
+from epm2mod.testcases import CAMERA, EMULATOR
 
 #: The film simulations of the card's look pack (``Bench.card``), by ART entry.
 PACK = ("Portra 400", "Gold 200", "Superia 400", "Kodachrome")
@@ -32,6 +32,7 @@ def load(lab: Lab) -> list[str]:
 @case(
     "film simulations",
     on=EMULATOR,
+    not_on_camera="Load Looks replaces the film simulations of the camera, and no program can put the user's back",
     card="looks",
     given=show_custom_menu,
     starts=with_card,
@@ -52,6 +53,7 @@ def loaded_pack(lab: Lab, p: Profile) -> None:
 @case(
     "film simulations",
     on=EMULATOR,
+    not_on_camera="it needs the card out",
     card="looks",
     given=loaded_pack,
     starts=with_card,
@@ -76,6 +78,7 @@ def unchanged(lab: Lab) -> None:
 @case(
     "film simulations",
     on=EMULATOR,
+    not_on_camera="Load Looks replaces the film simulations of the camera, and no program can put the user's back",
     given=show_custom_menu,
     covers=["film_simulations/no-file"],
 )
@@ -87,6 +90,7 @@ def test_no_look_pack(lab: Lab, p: Profile) -> None:
 @case(
     "film simulations",
     on=EMULATOR,
+    not_on_camera="Load Looks replaces the film simulations of the camera, and no program can put the user's back",
     card="damaged looks",
     given=show_custom_menu,
     starts=with_card,
@@ -131,7 +135,6 @@ def bracket(c: CameraCase) -> tuple[dict[int, str], list[dict[str, Any]]]:
 @case(
     "film simulations",
     on=CAMERA,
-    when=RELEASE,
     seconds=68,
     shutter=1,
     shares="bracket",
@@ -149,7 +152,6 @@ def test_bracket_names(c: CameraCase) -> None:
 @case(
     "film simulations",
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shutter=1,
     shares="bracket",

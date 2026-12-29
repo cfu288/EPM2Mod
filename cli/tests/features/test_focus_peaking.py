@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import time
+
+from cameralab import CameraLab
 from fanout import Profile
 from feature_checks import S_AF, alive, focus_mode, show_custom_menu
 from featurecases import MF, CameraCase, case
 from featurelab import Lab
 
-from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
+from epm2mod.testcases import CAMERA, EMULATOR
 
 #: The end of the live-view parameters' refresh, where the peaking latch runs, and where that routine returns to.
 LATCH, LATCH_END = 0x7E6ECF91, 0x7E6C33F5
@@ -31,26 +34,51 @@ def in_af(lab: Lab, p: Profile) -> None:
 
 def lines(lab: Lab) -> tuple[int, int]:
     """What the next refresh of live view asks for: (lines on, their color)."""
-    lab.ask("piece", at=LATCH, to=LATCH_END, stack={32: LATCH_END})
+    # A rehearsal of the camera case drives the emulator through a stand-in cable, whose lab it is.
+    emulator: Lab | None = (
+        getattr(lab.link, "lab", None) if isinstance(lab, CameraLab) else lab
+    )
+    if emulator:
+        emulator.ask("piece", at=LATCH, to=LATCH_END, stack={32: LATCH_END})
+    else:
+        time.sleep(0.5)  # a camera refreshes live view by itself
     on, _, _, color = lab.ask("peek", at=LINES, n=4)
     lab.saw("lines on, color", (on, color))
     return on, color
 
 
-@case("focus peaking", on=EMULATOR, given=in_mf, covers=["focus_peaking/mf-on"])
+@case(
+    "focus peaking",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=in_mf,
+    covers=["focus_peaking/mf-on"],
+)
 def test_lines_in_mf(lab: Lab, p: Profile) -> None:
     """In MF, live view has the peaking lines in the color I chose."""
     assert lines(lab) == (1, RED), "no red lines"
 
 
-@case("focus peaking", on=EMULATOR, given=in_mf, covers=["focus_peaking/menu"])
+@case(
+    "focus peaking",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=in_mf,
+    covers=["focus_peaking/menu"],
+)
 def test_lines_after_a_menu(lab: Lab, p: Profile) -> None:
     """The lines are there again after I open and close a menu."""
     alive(lab)
     assert lines(lab)[0] == 1, "no lines"
 
 
-@case("focus peaking", on=EMULATOR, given=in_af, covers=["focus_peaking/autofocus"])
+@case(
+    "focus peaking",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=in_af,
+    covers=["focus_peaking/autofocus"],
+)
 def test_no_lines_in_autofocus(lab: Lab, p: Profile) -> None:
     """With autofocus, live view has no lines."""
     assert lines(lab)[0] == 0, "lines in S-AF"
@@ -63,7 +91,11 @@ def off_in_mf(lab: Lab, p: Profile) -> None:
 
 
 @case(
-    "focus peaking", on=EMULATOR, given=off_in_mf, covers=["focus_peaking/peaking-off"]
+    "focus peaking",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=off_in_mf,
+    covers=["focus_peaking/peaking-off"],
 )
 def test_no_lines_when_off(lab: Lab, p: Profile) -> None:
     """With Peaking Off, live view has no lines in MF."""
@@ -89,7 +121,6 @@ def watch(c: CameraCase) -> dict[str, int]:
 @case(
     "focus peaking",
     on=CAMERA,
-    when=RELEASE,
     seconds=25,
     shares="watch",
     camera_only=("lines drawn",),
@@ -109,7 +140,6 @@ def test_lines_on_live_view(c: CameraCase) -> None:
 @case(
     "focus peaking",
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shares="watch",
     covers=["focus_peaking/log"],

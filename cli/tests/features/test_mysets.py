@@ -27,7 +27,7 @@ from featurecases import CameraCase, NotRun, case
 from featurelab import DIALS, Lab
 
 from epm2mod import camrecipes
-from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
+from epm2mod.testcases import CAMERA, EMULATOR
 
 #: What the cases save in each Myset: exposure compensation, WB, AF target, highlight, shooting mode (3 P, 4 A, 5 S).
 SAVED: dict[int, dict[int, int]] = {
@@ -149,7 +149,13 @@ def there_and_back(lab: Lab, key: str) -> None:
     left(lab, dial, before)
 
 
-@case("mysets", on=EMULATOR, given=on_fn, covers=["mysets/fn-on", "mysets/fn-off"])
+@case(
+    "mysets",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=on_fn,
+    covers=["mysets/fn-on", "mysets/fn-off"],
+)
 def test_fn(lab: Lab, p: Profile) -> None:
     """Fn loads the Myset I chose, and Fn again brings my settings back."""
     there_and_back(lab, FN)
@@ -157,7 +163,8 @@ def test_fn(lab: Lab, p: Profile) -> None:
 
 @case(
     "mysets",
-    on=EMULATOR,
+    on=(EMULATOR, CAMERA),
+    seconds=90,
     given=on_movie_button,
     covers=["mysets/movie-button-on", "mysets/movie-button-off"],
 )
@@ -170,7 +177,7 @@ def test_movie_button(lab: Lab, p: Profile) -> None:
     ), f"not in live view: GUI state {lab.ask('gui'):#x}"
 
 
-@case("mysets", on=EMULATOR, given=ready, covers=["mysets/save"])
+@case("mysets", on=(EMULATOR, CAMERA), seconds=90, given=ready, covers=["mysets/save"])
 def test_save(lab: Lab, p: Profile) -> None:
     """Reset/Myset, Set saves my settings and my shooting mode in the Myset."""
     lab.mode("A")
@@ -183,7 +190,13 @@ def test_save(lab: Lab, p: Profile) -> None:
     is_on(lab, 1)
 
 
-@case("mysets", on=EMULATOR, given=on_screen, covers=["mysets/screen-on"])
+@case(
+    "mysets",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=on_screen,
+    covers=["mysets/screen-on"],
+)
 def test_load_on_the_mode_screen(lab: Lab, p: Profile) -> None:
     """A Myset that I choose on the mode screen loads with what I saved in it, its shooting mode included."""
     for n in SAVED:
@@ -192,7 +205,13 @@ def test_load_on_the_mode_screen(lab: Lab, p: Profile) -> None:
         lab.live_view()
 
 
-@case("mysets", on=EMULATOR, given=on_screen, covers=["mysets/screen-off"])
+@case(
+    "mysets",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=on_screen,
+    covers=["mysets/screen-off"],
+)
 def test_leave_on_the_mode_screen(lab: Lab, p: Profile) -> None:
     """MENU, OK leaves the Myset and brings my settings back."""
     dial, before = lab.dial(), lab.table()
@@ -205,7 +224,13 @@ def test_leave_on_the_mode_screen(lab: Lab, p: Profile) -> None:
     left(lab, dial, before)
 
 
-@case("mysets", on=EMULATOR, given=on_screen_and_fn, covers=["mysets/screen-on-fn-off"])
+@case(
+    "mysets",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=on_screen_and_fn,
+    covers=["mysets/screen-on-fn-off"],
+)
 def test_fn_leaves_a_myset_from_the_mode_screen(lab: Lab, p: Profile) -> None:
     """Fn leaves a Myset that I chose on the mode screen, and brings my settings back."""
     dial, before = lab.dial(), lab.table()
@@ -215,7 +240,13 @@ def test_fn_leaves_a_myset_from_the_mode_screen(lab: Lab, p: Profile) -> None:
     left(lab, dial, before)
 
 
-@case("mysets", on=EMULATOR, given=on_screen, covers=["mysets/touch-on"])
+@case(
+    "mysets",
+    on=EMULATOR,
+    not_on_camera="it needs a tap on the screen",
+    given=on_screen,
+    covers=["mysets/touch-on"],
+)
 def test_touch(lab: Lab, p: Profile) -> None:
     """A tap on a Myset's row of the mode screen loads that Myset."""
     height = 394 // 4
@@ -231,7 +262,13 @@ def two_saved(lab: Lab, p: Profile) -> None:
     give(lab, 2, 4, screen=True)
 
 
-@case("mysets", on=EMULATOR, given=two_saved, covers=["mysets/screen-lists-saved"])
+@case(
+    "mysets",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=two_saved,
+    covers=["mysets/screen-lists-saved"],
+)
 def test_only_saved_mysets_are_offered(lab: Lab, p: Profile) -> None:
     """The mode screen offers only the Mysets that I saved."""
     lab.place("iAUTO")
@@ -250,7 +287,13 @@ def none_saved(lab: Lab, p: Profile) -> None:
     give(lab, screen=True)
 
 
-@case("mysets", on=EMULATOR, given=none_saved, covers=["mysets/screen-none-saved"])
+@case(
+    "mysets",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=none_saved,
+    covers=["mysets/screen-none-saved"],
+)
 def test_iauto_is_there_without_a_myset(lab: Lab, p: Profile) -> None:
     """With no Myset saved, iAUTO is in its place on the mode screen."""
     lab.mode("iAUTO")
@@ -272,7 +315,13 @@ def added_saved(lab: Lab, p: Profile) -> None:
     )
 
 
-@case("mysets", on=EMULATOR, given=added_saved, covers=["mysets/added-rows"])
+@case(
+    "mysets",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=added_saved,
+    covers=["mysets/added-rows"],
+)
 def test_added_rows_are_saved(lab: Lab, p: Profile) -> None:
     """A Myset keeps the rows that EPM2Mod adds, such as Peaking and Lowest S/S Setting."""
     lab.press(FN, 1500)
@@ -281,7 +330,13 @@ def test_added_rows_are_saved(lab: Lab, p: Profile) -> None:
     assert got == {name: v for name, (_, v) in ADDED.items()}, f"loaded {got}"
 
 
-@case("mysets", on=EMULATOR, given=fn_pressed, covers=["mysets/change-dropped"])
+@case(
+    "mysets",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=fn_pressed,
+    covers=["mysets/change-dropped"],
+)
 def test_change_inside_a_myset_is_dropped(lab: Lab, p: Profile) -> None:
     """What I change while a Myset is on is gone the next time I load it."""
     lab.ask("put", values={i: v for i, v in SAVED[2].items() if i != 43})
@@ -290,7 +345,13 @@ def test_change_inside_a_myset_is_dropped(lab: Lab, p: Profile) -> None:
     is_on(lab, 1)
 
 
-@case("mysets", on=EMULATOR, given=fn_pressed, covers=["mysets/fn-reassigned"])
+@case(
+    "mysets",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=fn_pressed,
+    covers=["mysets/fn-reassigned"],
+)
 def test_another_fn_function_leaves_the_myset(lab: Lab, p: Profile) -> None:
     """With Mysets for iAUTO Off, giving Fn another function leaves the Myset."""
     lab.menu(
@@ -311,7 +372,8 @@ def on_both_buttons(lab: Lab, p: Profile) -> None:
 
 @case(
     "mysets",
-    on=EMULATOR,
+    on=(EMULATOR, CAMERA),
+    seconds=90,
     given=on_both_buttons,
     covers=["mysets/fn-reassigned-other-button"],
 )
@@ -326,7 +388,13 @@ def test_the_myset_stays_while_a_button_has_it(lab: Lab, p: Profile) -> None:
     leaves(lab, MOVIE_BUTTON)
 
 
-@case("mysets", on=EMULATOR, given=fn_pressed, covers=["mysets/off-on"])
+@case(
+    "mysets",
+    on=EMULATOR,
+    not_on_camera="it needs the camera switched off and on",
+    given=fn_pressed,
+    covers=["mysets/off-on"],
+)
 def test_the_myset_stays_after_a_restart(lab: Lab, p: Profile) -> None:
     """When I switch the camera off and on, the Myset is still on, and Fn leaves it."""
     with tempfile.TemporaryDirectory() as folder:
@@ -344,7 +412,13 @@ def on_an_unsaved_myset(lab: Lab, p: Profile) -> None:
     give(lab, 2, fn=1)
 
 
-@case("mysets", on=EMULATOR, given=on_an_unsaved_myset, covers=["mysets/unsaved"])
+@case(
+    "mysets",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=on_an_unsaved_myset,
+    covers=["mysets/unsaved"],
+)
 def test_fn_ignores_an_unsaved_myset(lab: Lab, p: Profile) -> None:
     """Fn does nothing when its Myset was never saved."""
     nothing_happens(lab, FN)
@@ -356,7 +430,13 @@ def in_movie_mode(lab: Lab, p: Profile) -> None:
     lab.mode("movie")
 
 
-@case("mysets", on=EMULATOR, given=in_movie_mode, covers=["mysets/movie-mode"])
+@case(
+    "mysets",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=in_movie_mode,
+    covers=["mysets/movie-mode"],
+)
 def test_fn_does_nothing_in_movie_mode(lab: Lab, p: Profile) -> None:
     """Fn on a Myset does nothing in movie mode."""
     nothing_happens(lab, FN)
@@ -370,7 +450,13 @@ def the_other_myset_on(lab: Lab, p: Profile) -> None:
     is_on(lab, 2)
 
 
-@case("mysets", on=EMULATOR, given=the_other_myset_on, covers=["mysets/other-myset-on"])
+@case(
+    "mysets",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=the_other_myset_on,
+    covers=["mysets/other-myset-on"],
+)
 def test_fn_does_not_replace_the_other_myset(lab: Lab, p: Profile) -> None:
     """While the movie button's Myset is on, Fn does not load its own."""
     nothing_happens(lab, FN)
@@ -385,7 +471,8 @@ def waiting(lab: Lab, p: Profile) -> None:
 
 @case(
     "mysets",
-    on=EMULATOR,
+    on=(EMULATOR, CAMERA),
+    seconds=90,
     given=waiting,
     starts=lambda p: in_pasm(p) and p.clock,
     covers=["mysets/interval-waits"],
@@ -401,13 +488,24 @@ def menu_open(lab: Lab, p: Profile) -> None:
     lab.open_menu("Shooting Menu 1")
 
 
-@case("mysets", on=EMULATOR, given=menu_open, covers=["mysets/menu-open"])
+@case(
+    "mysets",
+    on=(EMULATOR, CAMERA),
+    seconds=90,
+    given=menu_open,
+    covers=["mysets/menu-open"],
+)
 def test_fn_does_nothing_in_the_menu(lab: Lab, p: Profile) -> None:
     """Fn on a Myset does nothing while the menu is open."""
     nothing_happens(lab, FN)
 
 
-@case("mysets", on=EMULATOR, given=fn_pressed)
+@case(
+    "mysets",
+    on=EMULATOR,
+    not_on_camera="it sets the firmware's own flags in memory",
+    given=fn_pressed,
+)
 def test_fn_does_nothing_while_the_card_is_in_use(lab: Lab, p: Profile) -> None:
     """Fn does nothing while the camera writes a photo or a computer copies a file, and works after that."""
     flags = card_flags(lab)
@@ -500,6 +598,7 @@ def reset_on_fn(lab: Lab, p: Profile) -> None:
 @case(
     "mysets",
     on=EMULATOR,
+    not_on_camera="it compares with a second start from the same saved state",
     given=reset_on_fn,
     new=True,
     covers=["mysets/reset-basic-row-off"],
@@ -515,7 +614,13 @@ def reset_on_movie_button(lab: Lab, p: Profile) -> None:
     give(lab, 3, movie=3)
 
 
-@case("mysets", on=EMULATOR, given=reset_on_movie_button, new=True)
+@case(
+    "mysets",
+    on=EMULATOR,
+    not_on_camera="it compares with a second start from the same saved state",
+    given=reset_on_movie_button,
+    new=True,
+)
 def test_reset_basic_with_a_myset_on_by_the_movie_button(lab: Lab, p: Profile) -> None:
     """Reset, Basic with a Myset on by the movie button leaves the Myset and gives the default settings."""
     as_reset_without_a_myset(lab, 3, lambda: lab.press(MOVIE_BUTTON, 1500))
@@ -530,6 +635,7 @@ def reset_on_screen(lab: Lab, p: Profile) -> None:
 @case(
     "mysets",
     on=EMULATOR,
+    not_on_camera="it compares with a second start from the same saved state",
     given=reset_on_screen,
     new=True,
     covers=["mysets/reset-basic-row-on"],
@@ -548,7 +654,6 @@ MIDDLE_TARGET = 17
 @case(
     "mysets",
     on=CAMERA,
-    when=RELEASE,
     seconds=53,
     shutter=1,
     uses=("film simulations",),

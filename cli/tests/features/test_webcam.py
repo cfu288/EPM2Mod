@@ -18,6 +18,7 @@ from fanout import Profile
 from featurecases import Bench, CameraCase, NotRun, boot_lab, case
 
 from epm2mod import (
+    camlink,
     cammovie,
     camprim,
     camrecipes,
@@ -27,7 +28,7 @@ from epm2mod import (
     camwebcam,
 )
 from epm2mod.errors import UnavailableError
-from epm2mod.testcases import CAMERA, EMULATOR, RELEASE, SOAK
+from epm2mod.testcases import CAMERA, EMULATOR, SOAK
 
 #: How long the stream case runs (s), of which the start took 11 s on 2026-12-25, and the least time between its first and its last frame.
 STREAM_S, SPAN = 42, 25.0
@@ -115,7 +116,6 @@ def judge(c: CameraCase, report: dict[str, Any], *ids: str) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    when=RELEASE,
     seconds=80,
     shares="stream",
     mac=True,
@@ -129,7 +129,6 @@ def test_full_hd(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shares="stream",
     mac=True,
@@ -143,7 +142,6 @@ def test_no_gap(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shares="stream",
     mac=True,
@@ -157,7 +155,6 @@ def test_no_delay(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shares="stream",
     mac=True,
@@ -171,7 +168,6 @@ def test_nothing_on_the_card(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shares="stream",
     mac=True,
@@ -187,7 +183,6 @@ def test_ends_when_asked(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shares="stream",
     mac=True,
@@ -268,7 +263,6 @@ def streams_with(c: CameraCase, *ids: int) -> str:
 @case(
     "webcam",
     on=CAMERA,
-    when=RELEASE,
     seconds=75,
     shares="my settings",
     mac=True,
@@ -284,7 +278,6 @@ def test_movie_button_on_magnify(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shares="my settings",
     mac=True,
@@ -298,7 +291,6 @@ def test_motion_jpeg(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shutter=1,
     shares="webcam photo",
@@ -316,7 +308,6 @@ def test_photo_lands(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shutter=1,
     shares="webcam photo",
@@ -336,7 +327,6 @@ def test_picture_back_after_a_photo(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    when=RELEASE,
     seconds=75,
     mac=True,
     covers=["webcam/camera-off"],
@@ -379,7 +369,6 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    when=RELEASE,
     seconds=61,
     movie=True,
     covers=["webcam/normal-movie"],
@@ -412,7 +401,13 @@ def test_normal_movie(c: CameraCase) -> None:
         )
 
 
-@case("webcam", on=EMULATOR, tool="frame-list", lines=("",))
+@case(
+    "webcam",
+    on=EMULATOR,
+    not_on_camera="it reads the firmware file, not a running camera",
+    tool="frame-list",
+    lines=("",),
+)
 def test_nothing_else_writes_the_frame_list(bench: Bench) -> list[str]:
     """No other part of the firmware writes where the camera keeps its list of frames."""
     out, start = str(bench.folder / "frame-list"), bench.state(Profile("stock"))
@@ -449,7 +444,7 @@ def test_soak(c: CameraCase) -> None:
 
     def open_link() -> Any:
         """The camera, as the command opens it; its USB product goes into the report."""
-        link = env.same(macptp.open_mtp(env.allow))
+        link = env.same(camlink.connect(env.allow, "mtp"))
         report.product = link.product
         return link
 

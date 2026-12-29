@@ -10,7 +10,7 @@ from featurecases import Bench, CameraCase, NotRun, boot_lab, case
 from featurelab import event_words
 
 from epm2mod import camlink, camprim, camrecipes, camscreen
-from epm2mod.testcases import CAMERA, EMULATOR, RELEASE
+from epm2mod.testcases import CAMERA, EMULATOR
 
 FEATURE = "screen over USB"
 BACKLIT = web.SCREEN_BACKLIT
@@ -58,10 +58,9 @@ def no_session(c: CameraCase) -> web.ScreenSession:
 @case(
     FEATURE,
     on=CAMERA,
-    when=RELEASE,
     seconds=50,
     shares="no session",
-    mac=True,
+    cable=True,
     covers=["screen_over_usb/time-passes"],
 )
 def test_dark_after_my_time(c: CameraCase) -> None:
@@ -72,10 +71,9 @@ def test_dark_after_my_time(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shares="no session",
-    mac=True,
+    cable=True,
     covers=["screen_over_usb/key"],
 )
 def test_a_press_lights_it(c: CameraCase) -> None:
@@ -86,10 +84,9 @@ def test_a_press_lights_it(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shares="no session",
-    mac=True,
+    cable=True,
     covers=["screen_over_usb/time-passes"],
 )
 def test_the_backlight_follows(c: CameraCase) -> None:
@@ -103,12 +100,11 @@ TETHER = "tethered photos"
 @case(
     FEATURE,
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shutter=2,
     shares=TETHER,
     uses=("tethering",),
-    mac=True,
+    cable=True,
     covers=["screen_over_usb/tethering-starts"],
 )
 def test_tethering_starts_lit(c: CameraCase) -> None:
@@ -119,12 +115,11 @@ def test_tethering_starts_lit(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shutter=2,
     shares=TETHER,
     uses=("tethering",),
-    mac=True,
+    cable=True,
     covers=["screen_over_usb/tethering-key"],
 )
 def test_a_press_while_tethering(c: CameraCase) -> None:
@@ -135,12 +130,11 @@ def test_a_press_while_tethering(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shutter=2,
     shares=TETHER,
     uses=("tethering",),
-    mac=True,
+    cable=True,
     covers=["screen_over_usb/tethering-starts"],
 )
 def test_the_backlight_follows_while_tethering(c: CameraCase) -> None:
@@ -155,7 +149,6 @@ WITH = ("webcam", "tethering")
 @case(
     FEATURE,
     on=CAMERA,
-    when=RELEASE,
     seconds=90,
     shutter=1,
     shares=WEBCAM,
@@ -171,7 +164,6 @@ def test_dark_in_a_webcam_session(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shutter=1,
     shares=WEBCAM,
@@ -187,7 +179,6 @@ def test_the_backlight_is_off_in_a_webcam_session(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    when=RELEASE,
     seconds=0,
     shutter=1,
     shares=WEBCAM,
@@ -218,6 +209,7 @@ def lab(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=("O1 ",),
     covers=["screen_over_usb/time-passes"],
@@ -230,6 +222,7 @@ def test_rule_dark(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=(
         "O2 ",
@@ -247,6 +240,7 @@ def test_rule_key(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=(
         "S1 ",
@@ -262,6 +256,7 @@ def test_rule_webcam_dark(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=("S2 ",),
     covers=["screen_over_usb/webcam-ends"],
@@ -274,6 +269,7 @@ def test_rule_webcam_end(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=(
         "K2 ",
@@ -291,6 +287,7 @@ def test_rule_webcam_key(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=("K1 ",),
     covers=["screen_over_usb/webcam-movie-button"],
@@ -303,6 +300,7 @@ def test_rule_computer_key(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=("K5 ",),
     covers=["screen_over_usb/webcam-key-then-ends"],
@@ -315,6 +313,7 @@ def test_rule_key_then_end(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=(
         "TE1 ",
@@ -332,6 +331,7 @@ def test_rule_tethering(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=(
         "W1 ",
@@ -348,6 +348,7 @@ def test_rule_wake(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=("W2 ",),
     covers=["screen_over_usb/webcam-wake"],
@@ -360,6 +361,7 @@ def test_rule_wake_in_a_session(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=("TE6 ",),
     covers=["screen_over_usb/webcam-after-tethering"],
@@ -372,6 +374,7 @@ def test_rule_webcam_after_tethering(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it needs the cable out",
     tool="usb-screen",
     lines=("L1 ",),
     needs=("O1 ",),
@@ -385,6 +388,7 @@ def test_rule_unplug(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it needs a firmware update",
     tool="usb-screen",
     lines=(
         "U1 ",
@@ -401,6 +405,7 @@ def test_rule_update(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=("T1 ",),
     covers=["screen_over_usb/task-busy"],
@@ -413,6 +418,7 @@ def test_rule_busy_start(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=("R1 ",),
     covers=["screen_over_usb/task-taken"],
@@ -425,6 +431,7 @@ def test_rule_refused(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it needs USB mode Storage",
     tool="usb-screen",
     lines=("N1 ",),
     covers=["screen_over_usb/storage"],
@@ -437,6 +444,7 @@ def test_rule_storage(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=("N2 ",),
     covers=["screen_over_usb/hold"],
@@ -449,6 +457,7 @@ def test_rule_hold(bench: Bench) -> list[str]:
 @case(
     FEATURE,
     on=EMULATOR,
+    not_on_camera="it drives the firmware's own task step by step; the cases above measure the backlight on the camera",
     tool="usb-screen",
     lines=("F1 ",),
     covers=["screen_over_usb/any-order"],

@@ -6,7 +6,7 @@ from envs import differs
 from featurecases import HOME, WRITTEN, CameraCase, case
 
 from epm2mod import camcard
-from epm2mod.testcases import CAMERA, RELEASE
+from epm2mod.testcases import CAMERA
 
 #: The shooting mode A, as the mode dial has it.
 A = 2
@@ -15,7 +15,6 @@ A = 2
 @case(
     "camera restore",
     on=CAMERA,
-    when=RELEASE,
     seconds=70,
     covers=["put_back/session-end", "put_back/file-of-a-test"],
 )
