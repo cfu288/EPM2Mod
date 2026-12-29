@@ -232,6 +232,10 @@ failed attempt:
 When the camera or the room was wrong and not the code, give `"precondition"` in place of `"commit"`, with the name of the
 precondition that the case checks now.
 
+When nobody can find the cause, the owner decides whether a release can go out with that failure. Write what happened in
+`"cause"`, and give the day of the owner's decision in `"accepted"` in place of `"commit"`. This covers that one attempt: a
+new failure makes the case flaky again. The test report lists the failure.
+
 ### A case that a card script runs
 
 A few cases need the cable out, such as the Light Box: with the cable in, the camera's print screen covers playback. The

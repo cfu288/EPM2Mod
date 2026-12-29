@@ -5632,7 +5632,12 @@
    "sha256": "e60ac7f6283c6420b6131611b167d1dc41981365f56b5221c4dd11cf8943189b"
   }
  ],
- "fixes": {},
+ "fixes": {
+  "34f1218073e9da2132c71e92ce9952456dd413155bd7bbcebcd76293065beb12": {
+   "cause": "The file on the card read back wrong for about 16 seconds, and right after that.",
+   "accepted": "2026-12-28"
+  }
+ },
  "open": {
   "da77cee163d6e61ee45eb6d5085133aaef4f022e2401a39b58302c86a3518b96": "its session's end failed: NOT back: setting 108: 34, was 3. The camera did not keep the value; NOT back: the shooting mode (mode dial): 53, was 1. The camera did not keep the value; NOT back: the files that the last case made: the test made 1 photos or movies and 2 are new, so nobody knows whose they are and none was removed: PC260275.JPG, PC260275.ORF; to put the settings back: epm2mod camera restore ~/usb-probe/w14/build/test-reports/camera/camera-state-20261226-053929-243-7jww2cwt.json",
   "227ed3375747c0cf78851f20c2581c9b19891c7e00c07dbb0f5730ebd89af0f9": "its session's end failed: NOT back: menu place (MENU: the top menu: no menu screen (GUI state 0x600B): leave with a half press); to put the settings back: epm2mod camera restore ~/usb-probe/w14/build/test-reports/camera/camera-state-20261226-081022-243-40dzk29b.json"

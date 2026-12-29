@@ -18,7 +18,8 @@ A case is one behavior of one feature: a test function of ``cli/tests`` with the
 - Its session put the camera back at its end: else the file's ``open`` says why the attempt does not count (``hold``).
 - No failure in its history is unexplained. A pass after a failure counts only when the file's ``fixes`` give the cause,
   and either the code or the firmware that the case uses changed after the failure, or the later attempt checks the
-  named precondition that was wrong. Else the case is flaky, and it does not count.
+  named precondition that was wrong. Else the case is flaky, and it does not count. For a failure whose cause nobody
+  found, the owner can accept that one attempt: ``accepted`` has the day, and the test report names the failure.
 
 The module needs only the standard library, so CI can import it without the package's dependencies.
 """
@@ -347,6 +348,8 @@ def explained(failure: Record, later: Record, fix: Record | None) -> bool:
     """A failure has its cause written down, and the ``later`` attempt ran with what fixed it."""
     if not fix or not fix.get("cause"):
         return False
+    if fix.get("accepted"):  # by the owner, for this one attempt
+        return True
     if fix.get("precondition"):
         return (
             fix["precondition"] in later["preconditions"]

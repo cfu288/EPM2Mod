@@ -92,6 +92,10 @@ def test_a_fix_needs_a_cause_and_a_change(tmp_path: Path) -> None:
     assert judged(tmp_path / "1", failed, attempt(), fixes=fix)[0] == "passed"
     assert judged(tmp_path / "2", attempt(ok=False), attempt(), fixes=fix)[0] == "flaky"  # nothing changed
     assert judged(tmp_path / "3", failed, attempt(), fixes={"commit": "abc"})[0] == "flaky"  # no cause
+    accepted = {"cause": "Unknown.", "accepted": "2026-12-28"}
+    assert judged(tmp_path / "4", attempt(ok=False), attempt(), fixes=accepted)[0] == "passed"
+    again = judged(tmp_path / "5", attempt(ok=False), attempt(), attempt(ok=False, day="2026-12-29 10:00"), attempt(), fixes=accepted)
+    assert again[0] == "flaky"  # only that one attempt
 
 
 def test_a_precondition_that_the_case_now_checks(tmp_path: Path) -> None:

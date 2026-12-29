@@ -73,6 +73,22 @@ def _known(root: Path) -> dict[str, dict[str, dict[str, str]]]:
     return out
 
 
+def _accepted(root: Path, rows: list[Row]) -> list[str]:
+    """The failures with no known cause that the owner accepted, for a list."""
+    out = []
+    for r in rows:
+        if r.on != CAMERA:
+            continue
+        doc = testcases.load(root, r.case.id)
+        for a in doc["attempts"]:
+            fix = doc["fixes"].get(a.get("sha256"), {})
+            if fix.get("accepted"):
+                out.append(
+                    f"- **{_title(r.case.feature)}**, {a['day'][:10]}: {r.case.sentence} {fix['cause']}"
+                )
+    return out
+
+
 def _title(feature: str) -> str:
     """A feature's name as a heading."""
     return feature[:1].upper() + feature[1:]
@@ -190,6 +206,10 @@ def page(root: Path, build: str) -> str:
         out.append(f"- **{_title(case.feature)}**: {case.sentence} ({when})")
     if failed:
         out += ["", "## What failed", "", *map(_line, failed)]
+    if accepted := _accepted(root, count):
+        out += ["", "## Failures with no known cause", ""]
+        out += ["These tests failed once and passed in every run after that:", ""]
+        out += accepted
     out += ["", "## What was not tested", ""]
     out += [_line(r) for r in missing if r not in failed]
     for r in asked:
