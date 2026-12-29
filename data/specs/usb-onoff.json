@@ -1,0 +1,99 @@
+{
+ "name": "usb-onoff",
+ "description": "With the USB cable in, a press of ON/OFF does not stop photos. Olympus's handler of the power events 0x7E9E64CE sets 0x602B0D10 when ON/OFF is released (code 36), and the camera takes no photo while it is 1. Only the way to power off clears it, and with the cable in the camera stays on. ONOFF leaves the word alone for code 36 with the cable in. 48 B in segment 1 at 0x7E799858; usb_onoff (3877); the build id 5d1548cd715f568e of data/logdict/events-5d1548cd715f568e.json in the log's block header (gen/usb-onoff/onoff.s). Needs the specs of data/builds/webcam-18.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "5d1548cd715f568e",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x378838",
+   "expect": "6f6e5f727728256429205f656e7472792825642f256429205f6f66667365742825642f256429206e6565645f73637428",
+   "new": "a024c922fca8243c4f60f8ec08c917fcad96d04fbe90002c250fddbffcd2ff0000df00048001dd56061d000000df0004",
+   "_addr": "0x7E799858",
+   "_note": "ONOFF, 48 B in a string pool of segment 1 that nothing reads, entered only from the power event handler in segment 2: with the cable in (bit 3 of 0x604F3C24 is 0), code 36 writes usb_onoff and not 0x602B0D10; every other code sets that word as before"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x5C5983",
+   "expect": "8001dd2f35f8ff0000",
+   "new": "ddb52edbff0004cbcb",
+   "_addr": "0x7E9E69A3",
+   "_note": "the power event handler 0x7E9E64CE, codes 3, 4, 18, 21 and 36: `mov 1,d0; call 0x7E969ED4` -> call ONOFF 0x7E799858"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "df",
+   "new": "5d",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 df -> 5d (data/logdict/events-5d1548cd715f568e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "93",
+   "new": "15",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 93 -> 15 (data/logdict/events-5d1548cd715f568e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "b7",
+   "new": "48",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 b7 -> 48 (data/logdict/events-5d1548cd715f568e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "13",
+   "new": "cd",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 13 -> cd (data/logdict/events-5d1548cd715f568e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "8c",
+   "new": "71",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 8c -> 71 (data/logdict/events-5d1548cd715f568e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "7d",
+   "new": "5f",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 7d -> 5f (data/logdict/events-5d1548cd715f568e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "81",
+   "new": "56",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 81 -> 56 (data/logdict/events-5d1548cd715f568e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "f6",
+   "new": "8e",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 f6 -> 8e (data/logdict/events-5d1548cd715f568e.json)"
+  }
+ ]
+}

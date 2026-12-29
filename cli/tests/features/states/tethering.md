@@ -37,6 +37,7 @@ flowchart TD
 | `tethering/movie` | Connected | Record a movie with the movie button | Unknown | None |
 | `tethering/art-bkt` | Connected, ART BKT On | Take a photo | Unknown | None |
 | `tethering/myset` | Connected | Press Fn with a Myset | Unknown | None |
+| `tethering/on-off` | Connected | Press ON/OFF on the camera | The camera stays on and still takes photos | [Firmware], [camera test] |
 | `tethering/cable-out` | Connected, no photo from the Mac under way | Pull the cable, take a photo, plug the cable in | The photo lands once | [Guide], [tests] |
 | `tethering/cable-out-in-shot` | The Mac takes a photo | The cable comes out | Tethering ends and says to check the card. The Mac does not take the photo again | [Tests] |
 | `tethering/other-camera` | Camera disconnected | Plug in another camera | It is not taken for the first one | [Tests] |
@@ -52,6 +53,8 @@ flowchart TD
 | `tethering/battery-empty` | Connected | The battery gets empty | As with the cable out (from the code, not run) | [Design] |
 | `tethering/mac-sleeps` | Connected | The Mac sleeps, then wakes | Unknown | None |
 | `tethering/video-app` | Connected | A video app opens the webcam | Tethering keeps the camera, and the webcam does not start | [App tests] |
+
+[firmware]: ../../../../gen/usb-onoff/onoff.s
 
 [design]: ../../../../experiments/2026-12-13-tether-rebuild/DESIGN.md
 

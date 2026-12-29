@@ -143,7 +143,7 @@
    "depends": {}
   },
   "tethering": {
-   "specs": [],
+   "specs": ["usb-onoff"],
    "depends": {}
   },
   "screen over USB": {

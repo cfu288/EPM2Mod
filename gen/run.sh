@@ -129,6 +129,9 @@ uv run python gen/myset/mkspec_reset.py "$work/myset-reset"
 # fix-reset-basic-1 with it: a start without the clock is a normal start. The second one writes its log dictionary and webcam-18
 uv run python gen/card-runner/mkspec_end.py "$work/runner-end-any" --any-mode
 uv run python gen/interval/mkspec_clock.py "$work/interval-clock"
+# then usb-onoff on webcam-18: with the USB cable in, a press of ON/OFF does not stop photos; it writes its log dictionary
+# and webcam-19
+uv run python gen/usb-onoff/mkspec.py "$work/usb-onoff"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may
