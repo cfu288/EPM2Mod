@@ -177,7 +177,6 @@ class InstallOverUsb(unittest.TestCase):
     """``install --camera`` and ``script stage --camera`` write their files through the camera, only on a build with 0x948B."""
 
     def run_with(self, label: str, code: dict[int, bytes]) -> CardCamera:
-        import contextlib
         import threading
         from types import SimpleNamespace
         from unittest import mock
@@ -187,9 +186,9 @@ class InstallOverUsb(unittest.TestCase):
         cam = CardCamera()
         memory = {cammovie.LABEL: label.encode("utf-16-le"), **code}
         link = SimpleNamespace(
-            wrap=cam, lock=threading.Lock(), peek=peek_of(memory)
+            wrap=cam, lock=threading.Lock(), peek=peek_of(memory), close=lambda: None
         )
-        with mock.patch.object(camconnect, "connected", lambda data: contextlib.nullcontext(link)):
+        with mock.patch.object(camconnect, "open_link", lambda *_: ("mtp", link)):
             cli._write_over_usb(SimpleNamespace(locator=None), [("DCOLYMP/E1019999.BIN", b"F" * 70000)])
         return cam
 

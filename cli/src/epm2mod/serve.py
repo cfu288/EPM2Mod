@@ -361,10 +361,9 @@ class App:
         return self.label is not None and self.tethers
 
     def _read_label(self) -> None:
-        """Open the camera, read its build label (a peek), ask it for nolimit, close it. A firmware without peek has none; a camera that
-        did not open is read again at the next call."""
-        from . import camprim
-        from .camlink import NOT_SUPPORTED, StartError
+        """Open the camera, read its build label and whether it has tethering, close it. A camera that did not open is read
+        again at the next call."""
+        from .camera import Camera
 
         try:
             link = self.open_camera()
@@ -372,13 +371,8 @@ class App:
             self.reading = False
             return
         try:
-            label = cammovie.firmware_label(lambda a, n: camprim.peek(link, a, n))
-            # nolimit stores nothing with no session of ours; a firmware without it answers 0x2005
-            self.tethers = camprim.nolimit(link) != NOT_SUPPORTED
-            self.label = label or ""
-        except StartError:
-            self.tethers = False
-            self.label = ""  # no peek operation: Olympus's firmware or an older EPM2Mod
+            label, self.tethers = Camera(link).firmware()
+            self.label = label
         except (UnavailableError, PermissionError):
             pass
         finally:

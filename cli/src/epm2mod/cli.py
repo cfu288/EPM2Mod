@@ -1499,17 +1499,10 @@ def _write_over_usb(ctx: Context, files: Sequence[tuple[str, bytes]]) -> None:
     Raises:
         UnavailableError: no camera in MTP, a build without card writes over USB, or a write failed.
     """
-    from . import camcard, camconnect
+    from .camera import Camera
 
-    with camconnect.connected(ctx.locator) as link:
-        if not camcard.can_write(link.peek):
-            raise UnavailableError(
-                "the camera's firmware cannot write card files over USB: write to the card in a card reader instead"
-            )
-        for name, data in files:
-            _progress(f"over USB: {name} ({len(data)} bytes)")
-            with link.lock:
-                camcard.write_file(link.wrap, name, data)
+    with Camera.connect(ctx.locator, say=_progress) as camera:
+        camera.write_card(files)
 
 
 def _films(args: argparse.Namespace, ctx: Context) -> int:
@@ -2385,78 +2378,31 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
-#: USB Mode (setting 82): 4 MTP and 0 Storage connect with no selection screen at the next plug-in; 255 asks.
-USB_MODES = {"mtp": 4, "storage": 0, "auto": 255}
-
-
 def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod camera usb-mode``: open our session without shooting, write setting 82 and read it back; with no
-    mode, only read it."""
-    from . import camconnect, camprim, camrecipes
+    """Run ``epm2mod camera usb-mode``: write USB Mode and read it back; with no mode, only read it."""
+    from .camera import Camera
 
-    with camconnect.connected(ctx.checkout()) as link:
-        cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
-        camrecipes.open_session(cam)
-        if args.mode is None:
-            value = camprim.get_setting(link, camrecipes.USB_MODE, stored=True)
-        else:
-            camrecipes.write_setting(cam, 82, USB_MODES[args.mode])
+    with Camera.connect(ctx.checkout(), say=_hint) as camera:
+        name, value = camera.usb_mode(args.mode)
     if args.mode is None:
-        names = {v: k for k, v in USB_MODES.items()}
-        print(f"USB Mode {names.get(value, 'unknown')} ({value})")
-        return 0
-    print(
-        f"USB Mode {args.mode} ({USB_MODES[args.mode]}): takes effect at the next plug-in; "
-        f"epm2mod camera usb-switch switches now, with the cable left in"
-    )
+        print(f"USB Mode {name} ({value})")
+    else:
+        print(
+            f"USB Mode {name} ({value}): takes effect at the next plug-in; "
+            f"epm2mod camera usb-switch switches now, with the cable left in"
+        )
     return 0
 
 
 def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod camera usb-switch``: write USB Mode, save it, restart the camera and reconnect.
+    """Run ``epm2mod camera usb-switch``: write USB Mode, save it, restart the camera and reconnect."""
+    from .camera import Camera
 
-    On macOS USB mode Storage has no shell without root, so the switch from Storage to MTP is the owner's plug-in
-    with MTP chosen on the camera's USB screen: the command says so, waits for it and reads USB Mode back.
-    """
-    from . import camconnect, camflash, camlink, camprim, camrecipes
-
-    checkout = ctx.checkout()
-    allow = camconnect.allow_list(checkout)
-    if not camlink.storage_shell():
-        if camconnect.usb_mode() == "storage":
-            if args.mode == "storage":
-                print("USB mode storage: the camera is on USB as storage")
-                return 0
-            _hint(f"usb-switch: {camflash.MTP_REPLUG}")
-            camconnect.wait_usb("mtp", camflash.BACK_WAIT)
-            link = camconnect.open_when_ready(
-                lambda mode: camlink.connect(allow, mode), "mtp", camflash.SWITCH_WAIT
-            )
-            try:
-                camrecipes.open_session(camrecipes.Cam(link, say=_hint))
-                got = camprim.get_setting(link, camrecipes.USB_MODE, stored=True)
-            finally:
-                link.close()
-            print(f"USB mode mtp: USB Mode reads {got}")
-            return 0
-    now, link = camlink.connect_any(allow)
-    cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
-    try:
-        if now == "mtp":
-            camrecipes.open_session(cam)
-        new = camrecipes.usb_switch(
-            cam, now, args.mode, lambda mode: camlink.connect(allow, mode)
-        )
-    except BaseException:
-        with contextlib.suppress(UnavailableError, OSError):
-            link.close()
-        raise
-    value = camrecipes.USB_CLASSES[args.mode][0]
-    if new is None:
+    value = Camera.usb_switch(ctx.checkout(), args.mode, _hint)
+    if value is None:
         print(f"USB mode {args.mode}: the camera is on USB as {args.mode}")
-        return 0
-    new.close()
-    print(f"USB mode {args.mode}: USB Mode reads {value}")
+    else:
+        print(f"USB mode {args.mode}: USB Mode reads {value}")
     return 0
 
 
@@ -2509,13 +2455,11 @@ def _cam_flash(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _cam_battery(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod camera battery``: open our session without shooting and read the battery."""
-    from . import camconnect, camrecipes
+    """Run ``epm2mod camera battery``: read the battery."""
+    from .camera import Camera
 
-    with camconnect.connected(ctx.checkout()) as link:
-        cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
-        camrecipes.open_session(cam)
-        battery = camrecipes.read_battery(cam)
+    with Camera.connect(ctx.checkout(), say=_hint) as camera:
+        battery = camera.battery()
     print(
         f"level {battery.level} %, vbat16 0x{battery.vbat16:X}, vbat8 0x{battery.vbat8:X}"
     )
@@ -2525,8 +2469,7 @@ def _cam_battery(args: argparse.Namespace, ctx: Context) -> int:
 def _cam_state(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera state``: the USB mode from the bus, and over MTP the label, the GUI state and the
     battery, read by peek."""
-    from . import camconnect, cammovie, camprim, camrecipes
-    from .builds import with_label
+    from .camera import Camera
 
     checkout = ctx.checkout()
     want = None
@@ -2534,17 +2477,9 @@ def _cam_state(args: argparse.Namespace, ctx: Context) -> int:
         want = checkout.build(args.expect_build).label
         if want is None:
             raise NotFoundError(f"the build {args.expect_build} has no label")
-    usb = camconnect.usb_mode()
-    label = gui = level = source = None
-    if usb == "mtp":
-        with camconnect.connected(checkout, restart=False) as link:
-            label = cammovie.firmware_label(link.peek)
-            gui = camprim.gui_state(link)
-            power = camrecipes.read_power(camrecipes.Cam(link))
-            level, source = power.level, power.source
-    elif usb == "none":
-        raise UnavailableError("no camera on USB: plug it in and switch it on")
-    builds = with_label(checkout, label) if label else []
+    state = Camera.state(checkout)
+    usb, label, gui = state.usb, state.label, state.gui
+    level, source, builds = state.battery, state.power_source, list(state.builds)
     if args.json:
         _document(
             args.command_name,
@@ -2601,23 +2536,13 @@ def _cam_log(args: argparse.Namespace, ctx: Context) -> int:
 
     The link never restarts a busy agent (``restart=False``): camera run 054's read did, and broke a webcam stream.
     """
-    from . import camconnect, cammovie, camrun, scriptlab
-    from .builds import with_label
+    from . import camrun
+    from .camera import Camera
 
     checkout = ctx.checkout()
     event, action = args.expect or ("", None)
-    with camconnect.connected(checkout, restart=False) as link:
-        name = args.build
-        if name is None:
-            label = cammovie.firmware_label(link.peek)
-            found = with_label(checkout, label) if label else []
-            if not found:
-                raise NotFoundError(
-                    f"no build has the camera's label {label or '(none)'}: give --build"
-                )
-            name = found[0]
-        words = load_dictionary(scriptlab.build_events(checkout, checkout.build(name)))
-        records, cursor, lost = camrun.read_log(link, words, args.since or (0, 0))
+    with Camera.connect(checkout, restart=False) as camera:
+        records, cursor, lost = camera.log(checkout, args.since or (0, 0), args.build)
     check, shown = None, records
     hits: list[dict[str, Any]] = []
     errors: list[dict[str, Any]] = []
@@ -2835,38 +2760,23 @@ def _cam_commands(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam_restore(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera restore``: write a snapshot's values back to the camera it was taken from."""
-    from . import camconnect, camlink, camrecipes, camrestore
+    from . import camrestore
+    from .camera import Camera
 
     checkout = ctx.checkout()
     saved = read_json(Path(args.snapshot))
     if not isinstance(saved, dict) or not isinstance(saved.get("settings"), dict):
         raise UsageError(f"{args.snapshot}: not a snapshot")
-    mode, link = camconnect.open_link(checkout, "auto")
-    cam = camrecipes.Cam(link, say=_hint)
-    try:
+    with Camera.connect(checkout, "auto", say=_hint) as camera:
         if args.dry_run:
-            now = camrestore.read(link, mode)
-            camrestore.check_same(saved, now)
-            names = link.guard.allow.names
-            held = camrestore.blocked(saved, now)
-            for change in camrestore.changes(saved, now, names):
-                why = held.get(change.info or 0)
+            for change, why in camera.restore_plan(saved):
                 print(
                     f"{change.what}: {why}"
                     if why
                     else f"{change.what}: would send {change.line!r} (now {change.now})"
                 )
             return 0
-        allow = link.guard.allow
-        result = camrestore.restore(
-            cam,
-            saved,
-            mode,
-            camrestore.state_ids(checkout.cam_restore),
-            lambda usb: camlink.connect(allow, usb),
-        )
-    finally:
-        cam.link.close()
+        result = camera.restore(saved, camrestore.state_ids(checkout.cam_restore))
     for line in result.lines():
         print(line)
     print(f"{len(result.back)} restored, {len(result.left)} not back")
@@ -2876,6 +2786,7 @@ def _cam_restore(args: argparse.Namespace, ctx: Context) -> int:
 def _cam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera run``, ``camera snapshot`` or ``camera diff`` (developers)."""
     from . import camconnect, camprim, camrestore, camshell
+    from .camera import Camera
 
     checkout = ctx.checkout()
     allow = camconnect.allow_list(checkout)
@@ -2897,11 +2808,8 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
                 print(f"would send {line!r}")
             print(f"would write {args.out}")
             return 0
-        mode, link = camconnect.open_link(checkout, "auto")
-        try:
-            document = camrestore.take(link, mode)
-        finally:
-            link.close()
+        with Camera.connect(checkout, "auto") as camera:
+            document = camera.snapshot()
         write_json(Path(args.out), document)
         print(f"wrote {args.out}: {len(document['settings'])} settings")
         if not document["serial"]:
@@ -3795,7 +3703,7 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         parser.add_argument(
             "mode",
             nargs="?",
-            choices=tuple(USB_MODES),
+            choices=("mtp", "storage", "auto"),
             help="mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: "
             "the camera asks; none: read the setting only",
         )
