@@ -59,7 +59,7 @@ def require_om_emu():
     """Return om_emu_dir(), or raise EmuSetupError when it has no om-emu with the boot lab, or the submodule is not
     at the pinned commit: a test on another emulator gives results that nobody can use."""
     d = om_emu_dir()
-    if not os.path.exists(os.path.join(d, "emu", "bin", "boot.mjs")):
+    if not os.path.exists(os.path.join(d, "emu", "bin", "e101boot.mjs")):
         raise EmuSetupError(f"no om-emu with the boot lab at {d}: run uv run epm2mod repo init (or set OM_EMU_DIR)")
     if problem := commit_problem(REPO, d):
         raise EmuSetupError(problem)

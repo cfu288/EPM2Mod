@@ -2,10 +2,10 @@
 
 boot_test(image)         boots IMAGE and a reference image (the stock firmware) from the reset vector
                          for 2000 ms of lab time (emulator/boot/stage2-boot.mjs: the om-emu fork's
-                         bin/boot.mjs report) and compares the
+                         bin/e101boot.mjs report) and compares the
                          two reports under the rule below.
 update_path_test(image)  boots both with OK held and an update file on the card
-                         (emulator/boot/update-boot.mjs: bin/boot.mjs update): the image must find
+                         (emulator/boot/update-boot.mjs: bin/e101boot.mjs update): the image must find
                          the file as stock does.
 
 The comparison rule of the boot test (RULE below is printed with --rule):

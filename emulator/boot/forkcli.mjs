@@ -1,5 +1,5 @@
 // The boot tools of this folder (play.mjs, crawl.mjs, stage2-boot.mjs, update-boot.mjs, shot.mjs) as the earlier
-// drivers had them, run by the om-emu fork's tool: emulator/om-emu/emu/bin/boot.mjs report | update | play | crawl.
+// drivers had them, run by the om-emu fork's tool: emulator/om-emu/emu/bin/e101boot.mjs report | update | play | crawl.
 // The arguments pass through; the environment the earlier drivers read becomes the fork tool's options:
 //   BLOCKS (the image's unpacked folder) or EMU_BIN -> --bin (the .BIN: EMU_BIN, else the .BIN emulator/emuenv.py
 //   unpacked into that folder: stock, or build/NAME.BIN, its sha256 the folder name's), E101_STATE -> --state,
@@ -40,6 +40,6 @@ export function forkArgs(cmd, args, env = process.env) {
 }
 export function runFork(cmd, args) {
   const env = { ...process.env, OM_EMU_MODEL: 'E101' };
-  const r = spawnSync(process.execPath, [path.join(OM_EMU_DIR, 'emu/bin/boot.mjs'), ...forkArgs(cmd, args)], { stdio: 'inherit', env });
+  const r = spawnSync(process.execPath, [path.join(OM_EMU_DIR, 'emu/bin/e101boot.mjs'), ...forkArgs(cmd, args)], { stdio: 'inherit', env });
   process.exit(r.status ?? 1);
 }

@@ -46,7 +46,7 @@ _CONFIGURE = (
 #: The name of the item that ``check`` reports and does not count as missing.
 HOOKS = "the commit hooks"
 #: The file of the emulator submodule that shows it is the fork with the E-PM2's boot lab.
-_BOOT_LAB = ("emu", "bin", "boot.mjs")
+_BOOT_LAB = ("emu", "bin", "e101boot.mjs")
 
 
 def _run(

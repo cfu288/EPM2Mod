@@ -105,7 +105,7 @@
     ]
   },
   "emulator_cases": {
-    "minutes": 18.1,
+    "minutes": 4.1,
     "against": "myset-panel-14",
     "specs": {
       "stock": "OLY_E_101_1600_0000_0000.BIN",

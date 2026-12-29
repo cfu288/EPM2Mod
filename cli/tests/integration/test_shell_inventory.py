@@ -81,7 +81,7 @@ class TestFirmware(unittest.TestCase):
         listed = {r["command"] for r in rows(INVENTORY)}
         self.assertEqual([n for n in names if n not in listed], [])
 
-    @unittest.skipUnless(os.path.exists(os.path.join(emuenv.om_emu_dir(), "emu", "bin", "boot.mjs")), "needs the emulator (uv run epm2mod repo init)")
+    @unittest.skipUnless(os.path.exists(os.path.join(emuenv.om_emu_dir(), "emu", "bin", "e101boot.mjs")), "needs the emulator (uv run epm2mod repo init)")
     def test_every_sub_word_is_listed(self):
         listed = {r["command"] for r in rows(INVENTORY)}
         families = sorted(c for c in listed if " " not in c)
