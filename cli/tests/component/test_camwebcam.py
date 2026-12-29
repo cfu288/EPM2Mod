@@ -97,6 +97,22 @@ class Reader(unittest.TestCase):
             clock.wait(pace)
         return reader, frames
 
+    def test_starts_at_any_frame(self) -> None:
+        """Wherever the first poll finds the encoder, it gives frames at once. When it began at frame 60, the reader took
+        that frame's address for an old one and waited 0.9 s (camera, webcam-19, 2026-12-29)."""
+        for listed in (True, False):
+            for first in range(50, 125):  # the newest frame at the first poll
+                with self.subTest(listed=listed, first=first):
+                    ram = FakeRam()
+                    ram.frame_list = listed
+                    clock = Clock(ram)
+                    ram.record(0.0)
+                    clock.wait((first - 0.5) / 30)
+                    reader = W.FrameReader(ram.peek, cammovie.find_samples(ram.peek), clock)
+                    reader.poll()
+                    self.assertEqual(reader.cuts["stale"], 0)
+                    self.assertGreaterEqual(reader.last, ram.number - 2)
+
     def assert_exact(self, ram: FakeRam, frames: list[W.Frame], first_lap: int = 0) -> None:
         """Every frame once, in order, and each the encoder's bytes exactly, after the first ``first_lap`` frames."""
         numbers = [f.number for f in frames]

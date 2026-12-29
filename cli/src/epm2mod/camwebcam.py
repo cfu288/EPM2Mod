@@ -703,7 +703,9 @@ class FrameReader:
     def _old(self, at: int, n: int) -> bool:
         """True if ``at``, frame ``n``'s address, is the stale one of its sample: frame ``n`` - 60 starts there, its
         first bytes unchanged."""
-        number, head = self.given.get(at, (0, b""))
+        if at not in self.given:
+            return False  # also for frame 60, whose number - 60 is 0
+        number, head = self.given[at]
         return number == n - VIDEO_SAMPLES and self._read(at, len(head)) == head
 
     def _unchanged(self, at: int, data: bytes) -> bool:
