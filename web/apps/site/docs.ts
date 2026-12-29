@@ -3,6 +3,7 @@ import { dirname, join, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Marked } from 'marked'
 import type { Plugin } from 'vite'
+import { MOVED } from './src/moved'
 
 /** The repository root: the Markdown docs are its files, read at build time. */
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -56,7 +57,8 @@ export function renderDocs(base: string): Doc[] {
     readdirSync(join(ROOT, 'docs', folder))
       .filter((name) => name.endsWith('.md'))
       .sort()
-      .map((name) => `${folder}/${name.slice(0, -3)}`),
+      .map((name) => `${folder}/${name.slice(0, -3)}`)
+      .filter((path) => (MOVED[path]?.to ?? path) === path),
   )
   const known = new Set(files)
   return files.map((path) => renderDoc(path, readFileSync(join(ROOT, 'docs', `${path}.md`), 'utf8'), known, base))

@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { GITHUB, ROOT, renderDoc, renderDocs, slug } from './docs'
 import { features } from './src/features'
+import { MOVED, moved } from './src/moved'
 
 const BASE = '/EPM2Mod/'
 const docs = renderDocs(BASE)
@@ -60,6 +61,26 @@ test('heading ids match the ones GitHub gives', () => {
 
 test('each Features card links to a guide that is a Docs page', () => {
   expect(features.filter((feature) => byPath.get(feature.guide)?.section !== 'user').map((f) => f.id)).toEqual([])
+})
+
+test('an old address leads to a page and a heading that exist', () => {
+  const broken: string[] = []
+  for (const [old, { to, ids } = { to: '', ids: {} }] of Object.entries(MOVED))
+    for (const target of [to, ...Object.values(ids)]) {
+      const [page = '', id] = (target ?? '').split('#')
+      const doc = byPath.get(page)
+      if (!doc || (id && !doc.ids.has(id))) broken.push(`${old}: ${String(target)}`)
+    }
+  expect(broken).toEqual([])
+  expect(moved('dev/camera-shell', '#camera-flash')).toBe('dev/commands-camera#camera-flash')
+  expect(moved('dev/camera-shell', '#safety')).toBe('reference/camera-shell#safety')
+  expect(moved('dev/camera-shell', '')).toBe('reference/camera-shell')
+  expect(moved('guide/webcam', '#start')).toBeUndefined()
+})
+
+test('a removed page leaves a file on GitHub, and the Docs list does not show it', () => {
+  const removed = Object.entries(MOVED).filter(([old, page]) => page?.to !== old)
+  expect(removed.filter(([old]) => byPath.has(old) || !existsSync(join(ROOT, 'docs', `${old}.md`)))).toEqual([])
 })
 
 test('a table is wrapped in a box that scrolls sideways', () => {

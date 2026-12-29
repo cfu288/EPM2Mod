@@ -17,6 +17,12 @@ test('every page loads from its own URL', async ({ page }) => {
   }
 })
 
+test('an old Docs address opens the section where its content is now', async ({ page }) => {
+  await page.goto('./docs/dev/camera-shell#camera-flash')
+  await expect(page).toHaveURL(/docs\/dev\/commands-camera#camera-flash$/)
+  await expect(page.getByRole('heading', { level: 2, name: 'camera flash' })).toBeInViewport()
+})
+
 test('the Install page shows the flash steps one at a time, with screenshots for review', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const width of [1280, 390]) {
