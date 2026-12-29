@@ -888,7 +888,7 @@
  ],
  "fixes": {
   "b173b502dc5fa32caf6c1cac6ec6fe6aa413e65e555fce2ad5b27f16999e211e": {
-   "cause": "A USB answer was lost on the Raspberry Pi. Each read asked for 2 MiB, which is the likely cause but was not reproduced",
+   "cause": "A USB answer was lost on the test computer. Each read asked for 2 MiB, which is the likely cause but was not reproduced",
    "commit": "09cd7c41a"
   }
  }
