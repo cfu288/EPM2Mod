@@ -124,10 +124,12 @@ jobs:
       matrix:
         part:
           - features 1/1
-          - camera-cases 1/4
-          - camera-cases 2/4
-          - camera-cases 3/4
-          - camera-cases 4/4
+          # Not a multiple of 4: each case has 4 variants in a row, and the slow one would always land in the same share.
+          - camera-cases 1/5
+          - camera-cases 2/5
+          - camera-cases 3/5
+          - camera-cases 4/5
+          - camera-cases 5/5
           - others 1/2
           - others 2/2
     steps:
