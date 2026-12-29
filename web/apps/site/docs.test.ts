@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { GITHUB, ROOT, renderDoc, renderDocs, slug } from './docs'
 import { features } from './src/features'
 import { MOVED, moved } from './src/moved'
+import oldPages from './src/moved.old.json'
 
 const BASE = '/EPM2Mod/'
 const docs = renderDocs(BASE)
@@ -76,6 +77,19 @@ test('an old address leads to a page and a heading that exist', () => {
   expect(moved('dev/camera-shell', '#safety')).toBe('reference/camera-shell#safety')
   expect(moved('dev/camera-shell', '')).toBe('reference/camera-shell')
   expect(moved('guide/webcam', '#start')).toBeUndefined()
+})
+
+// moved.old.json: the pages and heading ids of the camera docs at commit a660c6f65, before they were split by task
+test('every page and heading of the old camera docs still leads to a page and a heading', () => {
+  const broken: string[] = []
+  for (const [old, ids] of Object.entries(oldPages))
+    for (const hash of ['', ...ids.map((id) => `#${id}`)]) {
+      const target = moved(old, hash) ?? old + hash
+      const [page = '', id] = target.split('#')
+      const doc = byPath.get(page)
+      if (!doc || (id && !doc.ids.has(id))) broken.push(`${old}${hash} leads to ${target}`)
+    }
+  expect(broken).toEqual([])
 })
 
 test('a removed page leaves a file on GitHub, and the Docs list does not show it', () => {

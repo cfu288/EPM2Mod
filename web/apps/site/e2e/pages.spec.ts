@@ -18,9 +18,19 @@ test('every page loads from its own URL', async ({ page }) => {
 })
 
 test('an old Docs address opens the section where its content is now', async ({ page }) => {
-  await page.goto('./docs/dev/camera-shell#camera-flash')
-  await expect(page).toHaveURL(/docs\/dev\/commands-camera#camera-flash$/)
-  await expect(page.getByRole('heading', { level: 2, name: 'camera flash' })).toBeInViewport()
+  for (const [old, now, heading] of [
+    ['dev/camera-shell', 'reference/camera-shell', 'Camera shell reference'],
+    ['dev/camera-shell#camera-flash', 'dev/commands-camera#camera-flash', 'camera flash'],
+    ['dev/camera-shell#safety', 'reference/camera-shell#safety', 'Safety'],
+    ['reference/camera-api', 'reference/camera-shell', 'Camera shell reference'],
+    ['reference/camera-api#first-example', 'dev/camera-automation#read-your-first-setting', 'Read your first setting'],
+    ['dev/recipes#two-routes', 'dev/camera-automation#choose-a-tool', 'Choose a tool'],
+  ] as const) {
+    await page.goto('about:blank') // so that each address loads the site anew, as a link from another site does
+    await page.goto(`./docs/${old}`)
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeInViewport()
+    expect(page.url()).toMatch(new RegExp(`/EPM2Mod/docs/${now}$`))
+  }
 })
 
 test('the Install page shows the flash steps one at a time, with screenshots for review', async ({ page }) => {
