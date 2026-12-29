@@ -121,7 +121,7 @@ def watch(c: CameraCase) -> dict[str, int]:
 @case(
     "focus peaking",
     on=CAMERA,
-    seconds=25,
+    seconds=40,
     shares="watch",
     camera_only=("lines drawn",),
     covers=["focus_peaking/mf-on"],

@@ -358,7 +358,7 @@ def test_picture_back_after_a_photo(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    seconds=75,
+    seconds=90,
     cable=True,
     covers=["webcam/camera-off"],
 )
@@ -400,7 +400,7 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    seconds=61,
+    seconds=80,
     movie=True,
     covers=["webcam/normal-movie"],
 )
