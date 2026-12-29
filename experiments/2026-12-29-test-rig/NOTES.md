@@ -92,3 +92,12 @@ calibrate again.
 - ON/OFF with the cable out, which switches the camera off.
 - Unplugging the cable with a relay.
 - Force. The servo reports none, so the camera's byte is the only stop signal.
+
+## Addendum 2026-12-29: late and lost USB answers in runs from the rig
+
+The Raspberry Pi drove these camera test runs over USB mode MTP. One answer was lost and one came late.
+
+- **Lost answer:** In test `spot metering.the_row_stores_on`, a memory read got no answer. Each read asked for 2 MiB, whatever its length. Reading 2 bytes that way took 25.6 ms, while asking for the true length took 6.7 ms (V, measured). Fix `09cd7c41a` asked for the true length. That the 2 MiB request lost the answer is likely, though it was not reproduced (I).
+- **Late answer:** In test `webcam.movie_button_on_magnify`, one answer did not come within 5 s while the test removed its movie. It arrived at the next read (V). Why the answer was late is unknown (U). Fix `a9c9a5af2` read once more after a timeout. It gave each call its own number, even when the call failed. It discarded any answer with the number of an earlier call.
+- **After both fixes:** A run of 27 tests on the same day had no USB failure (V). That was too few to show that the cause was gone.
+- **If it happens again:** Note which operation ran just before, the card's state, and the time until the answer came.

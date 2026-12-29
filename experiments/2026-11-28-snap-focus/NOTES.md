@@ -188,3 +188,13 @@ the panel refreshes (probe 2: 1005 about 70 ms after `snap_done`).
 | `uv run epm2mod lint snap-probe-3` | 1 warning: first code |
 | `uv run python -m unittest cli.tests.test_eventlog` | OK |
 | `scripts/fnprobe.mjs` with `SPEC=data/specs/snap-probe-3.json FAKELENS=1` | label `D0 L0 A512 B1536 F0`, clear of the face-detection icon; `snap_av` 512 / 0x600 and `snap_id` 0 at the refreshes (the lab has no lens ID) (`results/probe3-emu-label.txt`, `results/probe3-lv.png`) |
+
+## Addendum 2026-12-29: Preset MF was lost at a mode change (webcam-18)
+
+In `webcam-17`, Preset MF sometimes stayed off after a Myset or a mode change. Causes 1 and 3 were in `webcam-17`. The first fix added cause 2.
+
+- **Cause 1 (V, code):** A mode change wrote the mode dial first and loaded the focus mode last. In between, the firmware locked the settings for about 7 ms. Preset MF checked these values at each live view refresh. A refresh in between saw half a change. When a Myset loaded, the firmware refused the write of mark `0x40`. When a Myset was left, P returned without its MF. Preset MF took that for the user's choice of autofocus. Fix `ab7e9465f` did nothing while settings were locked, and returned only after two refreshes saw the same mode.
+- **Cause 2 (V, emulator):** The wait for a second refresh also held at a start. In a still scene, the last distance check stayed pending in 3 of 46 start settings. This fault came from fix 1. Fix `9f8ba6a15` removed the wait at a start.
+- **Cause 3 (V, emulator; the new test failed on the build before):** At a start, Preset MF waited for the lens. A Myset load or a change to SCN during that wait switched it off for good. The camera stayed in MF without the distance. Fix `ca57de5ef` treated this as a change with Preset MF on.
+- **Camera result, `webcam-18`, 2026-12-28 (V):** Preset MF returned at 4 of 4 starts by ON/OFF and 6 of 6 starts over USB. It returned after a Myset, and in P after SCN. The lens was at 2045 mm for a preset of 2000 mm.
+- **Lesson:** A value read at a refresh can belong to half a mode change. Check the settings lock first.
