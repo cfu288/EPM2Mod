@@ -210,8 +210,8 @@ def in_p_in_autofocus(lab: Lab, p: Profile) -> None:
 def is_on(lab: Lab) -> None:
     """Preset MF is on: the camera is in MF, and the lens has reached my distance."""
     lab.until(lambda: lab.ask("peek", at=STATE, n=1)[0] == 2)
-    state = lab.ask("peek", at=STATE, n=16)
-    at, mode = int.from_bytes(state[12:16], "little"), lab.ask("tag", tag=IN_USE)
+    state, mode = lab.ask("peek", at=STATE, n=1), lab.ask("tag", tag=IN_USE)
+    at = int.from_bytes(bytes(lab.ask("peek", at=LENS_AT, n=4)), "little")
     want = DISTANCES[lab.ask("get", id=451)]
     if isinstance(lab, CameraLab) and abs(at - want) <= want / 4:
         at = want  # a real lens stops near the distance
@@ -536,6 +536,9 @@ def test_it_waits_for_the_lens_after_off_and_on(lab: Lab, p: Profile) -> None:
 
 #: Preset MF's state: byte 0 (1 or 2: on; more: an error such as no lens), the target and the reached distance in mm.
 STATE = 0xBE4FD0A8
+#: The lens's distance in mm (gen/snap-focus/snap.s OBJDST). ``STATE`` has the one at the lens's reply, and a real lens still
+#: moves then (camera task 104).
+LENS_AT = 0x604F6588
 
 
 @case(

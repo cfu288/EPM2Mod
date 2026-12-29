@@ -247,6 +247,14 @@ def test_the_screen_that_only_a_restart_leaves_costs_no_wait() -> None:
     assert waits == []
 
 
+@pytest.mark.parametrize("state", camrun.NO_MENU)
+def test_a_screen_that_menu_does_not_leave_costs_one_press(state: int) -> None:
+    camera, waits = still(), []
+    camera.gui, camera.menu_key = state, lambda *_: None
+    assert camrun.to_live_view(camera.link(), waits.append, camrun.PACE) == (state, 1)
+    assert sum(waits) < 5
+
+
 def test_the_usb_screen_from_playback_ends_the_run() -> None:
     """e2e run 2, release-3: OK in playback dropped the session to the USB screen; after live 1 the script's RAW Data
     Edit keys landed in live view and changed settings. The runner gives the session back and ends the run there."""

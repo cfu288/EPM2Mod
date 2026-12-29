@@ -158,6 +158,29 @@ class SmallReads(unittest.TestCase):
         self.assertEqual(wrap.request.call_args.kwargs["limit"], 2)
 
 
+class ClosedLink(unittest.TestCase):
+    def test_a_closed_link_sends_nothing(self) -> None:
+        """pyusb claims the interface again for a call after the close, and the next link found it busy (camera task 104)."""
+        wrap, closer = mock.Mock(), mock.Mock()
+        wrap.request.return_value = (camlink.OK, [], b"\x01\x51")
+        link = camlink.PtpTransport(wrap, mock.Mock(), closer)
+        link.close()
+        wrap.reset_mock()
+        for call in (
+            lambda: link.peek(0xBE421020, 2),
+            lambda: link.live(1),
+            lambda: link.shell("ver"),
+            lambda: link.read(0x1007, []),
+            link.events,
+            lambda: link.firmup(camlink.FIRMUP_OPS[0], []),
+        ):
+            with self.assertRaisesRegex(UnavailableError, "closed"):
+                call()
+        link.close()
+        self.assertEqual(wrap.mock_calls, [])
+        closer.assert_called_once()
+
+
 class ShippedHelper(unittest.TestCase):
     """Only the app writes its helper file: macOS ties the camera permission to that file's code (2026-12-17)."""
 

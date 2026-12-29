@@ -82,6 +82,7 @@ def session(
         if then:
             then(c.env.env, c.env.env.said.append)
     c.notes["the session's report"] = name
+    report.with_suffix(".log").write_text(done.stderr)
     c.notes["the command's last lines"] = done.stderr.splitlines()[-4:]
     stray = web.stray_movies(c.env.link, empty)
     c.measure("empty movies that no later start deletes", stray, [], True)
@@ -111,8 +112,15 @@ def full_hd(c: CameraCase, report: dict[str, Any]) -> tuple[str, bool, str]:
 
 
 def judge(c: CameraCase, report: dict[str, Any], *ids: str) -> None:
-    """Judge criteria of camwebcam.verdicts on a session's report."""
+    """Judge criteria of camwebcam.verdicts on a session's report. Without a viewer, W4 looks from the second frame on: a small
+    computer decodes the first picture for 0.8 s before it serves the next (camera task 104).
+    """
     judged = camwebcam.verdicts(report, SPAN)
+    if not VIEWER:
+        later = camwebcam.verdicts({**report, "frames": report["frames"][1:]}, SPAN)
+        judged = [v for v in judged if v[0] != "W4"] + [
+            v for v in later if v[0] == "W4"
+        ]
     if "W3" in ids:
         judged = [v for v in judged if v[0] != "W3"] + [full_hd(c, report)]
     c.check("the stream", [v for v in judged if v[0] in ids])

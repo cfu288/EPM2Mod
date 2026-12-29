@@ -997,6 +997,22 @@ class CommandTests(unittest.TestCase):
                 camshell.open_camera()
         self.assertIn("eject", str(caught.exception))
 
+    def test_mtp_stays_open_at_the_close(self) -> None:
+        """CloseSession turned live view black in 3 of 3 closes, and without it the picture stayed (camera task 104)."""
+        for mtp, name in ((True, "BulkWrap"), (False, "Wrap")):
+            dev = self.fake_camera()
+            modules, util = self.fake_usb(dev)
+            util.endpoint_type.return_value = util.ENDPOINT_TYPE_BULK
+            wrap = mock.Mock()
+            wrap.return_value.request.return_value = (0x2001, [], b"")
+            with mock.patch.dict(sys.modules, modules), mock.patch.object(sys, "platform", "linux"), \
+                    mock.patch.object(camshell, name, wrap), mock.patch.object(camshell, "reset_bulk"):
+                _, close = camshell.open_camera(mtp=mtp)
+                close()
+            sent = [call.args[0] for call in wrap.return_value.request.call_args_list]
+            self.assertEqual(sent, [camshell.OPEN] if mtp else [camshell.OPEN, camshell.CLOSE])
+            util.release_interface.assert_called_once_with(dev, 0)
+
     def test_no_camera_keeps_the_old_transcript(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             script, log = Path(tmp, "s.txt"), Path(tmp, "s.log")

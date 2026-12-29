@@ -1017,11 +1017,14 @@ def open_camera(mtp: bool = False) -> tuple[Session, Callable[[], None]]:
         raise
 
     def close() -> None:
-        """Close the session and give the interface back."""
+        """Close the session and give the interface back. In MTP the session stays open, as macOS leaves it: CloseSession turns
+        live view black, with the icons on (camera task 104). The next link gets ``SESSION_OPEN``.
+        """
         try:
             # When the camera hung it does not close; the cable must come out anyway.
-            with contextlib.suppress(UnavailableError):
-                session.request(CLOSE, [])
+            if not mtp:
+                with contextlib.suppress(UnavailableError):
+                    session.request(CLOSE, [])
         finally:
             release()
 

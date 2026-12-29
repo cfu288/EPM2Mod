@@ -20,7 +20,7 @@ import os
 import struct
 import sys
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from typing import Protocol
 
 from . import camshell
@@ -159,12 +159,26 @@ class PtpTransport:
         self.wrap, self.shell_session = wrap, Session(wrap)
         self.guard, self.closer, self._events = guard, closer, events
         self.lock = threading.Lock()
+        self.closed = False
         #: True while live holds our session: ``close`` then ends it on the camera too (``END_SESSION``).
         self.lived = False
         #: True when live ever answered OK on this link, also after ``END_SESSION``.
         self.opened = False
         #: The camera's USB product id, when the link knows it (0x012F: MTP); 0 when not known.
         self.product = 0
+
+    @contextlib.contextmanager
+    def _exchange(self) -> Iterator[None]:
+        """Hold the lock for one exchange. On Linux, a call on a closed link would claim the camera's USB interface again, and
+        the next link would find it busy (camera task 104).
+
+        Raises:
+            UnavailableError: the link is closed.
+        """
+        with self.lock:
+            if self.closed:
+                raise UnavailableError("this link to the camera is closed")
+            yield
 
     def peek(self, address: int, length: int) -> bytes:
         """Return camera RAM.
@@ -173,7 +187,7 @@ class PtpTransport:
             StartError: when the camera has no peek operation.
             UnavailableError: when the camera does not answer 0x2001 with all the bytes.
         """
-        with self.lock:
+        with self._exchange():
             code, _, data = self.wrap.request(
                 PEEK, [address, length], receive=True, limit=length
             )
@@ -189,7 +203,7 @@ class PtpTransport:
 
     def live(self, parameter: int) -> int:
         """Send live; return the answer code."""
-        with self.lock:
+        with self._exchange():
             code, _, _ = self.wrap.request(LIVE, [parameter])
         if code == OK:
             self.lived, self.opened = parameter != END_SESSION, True
@@ -203,7 +217,7 @@ class PtpTransport:
         004 part 2 and after the Myset restore, a first shell line on a new link). So the first line of an MTP link
         that live has not opened sends live ``OPEN_ONLY`` first, which leaves the camera's screen as it is.
         """
-        with self.lock:
+        with self._exchange():
             if self.product == camshell.MTP_PID and not self.lived:
                 code, _, _ = self.wrap.request(LIVE, [OPEN_ONLY])
                 self.lived = self.opened = code == OK
@@ -212,7 +226,7 @@ class PtpTransport:
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
         """Send one operation and receive any data it answers with; ``camprim.allowed_op`` decides which may go
         (the reads and DeleteObject, so it can change the card)."""
-        with self.lock:
+        with self._exchange():
             answer, _, data = self.wrap.request(
                 code, params, receive=True, limit=READ_MAX
             )
@@ -220,7 +234,7 @@ class PtpTransport:
 
     def events(self) -> bytes:
         """The events the wrap heard (the macOS helper and the Linux MTP link hear them; the Storage link none)."""
-        with self.lock:
+        with self._exchange():
             return self._events()
 
     def firmup(
@@ -244,7 +258,7 @@ class PtpTransport:
             raise PermissionError(
                 "the firmware write needs the lit screen (camflash.screen_lit)"
             )
-        with self.lock:
+        with self._exchange():
             answer, rparams, _ = self.wrap.request(code, params, send=send, limit=64)
         return answer, rparams
 
@@ -255,6 +269,9 @@ class PtpTransport:
         2026-12-28). ``OPEN_ONLY`` does. The USB screen has no picture to lose, so nothing is sent there.
         """
         with self.lock:
+            if self.closed:
+                return
+            self.closed = True
             try:
                 # a link that is gone raises: the camera ends the session when the cable comes out
                 with contextlib.suppress(UnavailableError, OSError):

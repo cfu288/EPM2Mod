@@ -90,7 +90,13 @@ class SlowLink(LabLink):
             if self.stop_after < 0:
                 self.stop_after = None
                 raise Halfway
-        self._pass(self.late if line.startswith("ui key") else self.call)
+        # a line of a saved Myset changes no screen, and one case can send hundreds
+        saves = line.startswith("prm setval")
+        self._pass(
+            self.late
+            if line.startswith("ui key")
+            else self.call / 10 if saves else self.call
+        )
         return super().shell(line)
 
     def peek(self, address: int, length: int) -> bytes:
