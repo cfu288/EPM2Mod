@@ -1,0 +1,94 @@
+# Can a servo press the camera's ON/OFF button for a test?
+
+Date: 2026-12-29. Camera: E-PM2 with webcam-19 (Disable IBIS), in MTP, USB cable in.
+
+## Answer
+
+Yes. An SG90 servo in a 3D-printed harness pressed ON/OFF 20 times in a row. The camera saw all 20 presses and all 20
+releases, each held for 0.77 to 0.86 s. Three presses just before gave the same result.
+
+## Parts and wiring
+
+`PARTS.md` lists the parts. A Raspberry Pi Zero W drives the servo:
+
+| Servo wire | Pi pin |
+|---|---|
+| Signal (orange) | 12 (GPIO18) |
+| 5 V (red) | 2 |
+| Ground (brown) | 6 |
+
+`harness/harness.scad` is the source of every printed part. `harness/README.md` has the assembly steps. The plungers in
+use are the long ones (`plunger_long`), because the cap sits about 3 mm above the camera.
+
+## Calibration
+
+A smaller pulse moves the arm down. About 11 us is one degree.
+
+| Position | Pulse (us) |
+|---|---|
+| Rest | 1450 |
+| Contact with the plunger, by eye | about 1346 |
+| The camera reports the press | 1327 |
+| Full press | 1300 |
+
+These values are correct only while the arm stays on the same tooth of the servo's shaft. After you refit the arm,
+calibrate again.
+
+`build/rig/` on the owner's computer also has what git does not take: the STL files, the pictures and the list of released parts
+(`harness/release/manifest.json`), which `harness/release/check_release.py` needs.
+
+## What went wrong
+
+- **Software timing.** With `lgpio.tx_servo` the servo audibly twitched while it should have held still. With the Pi's
+  hardware signal it was still. That signal measured 1500 us, with 90 % of the pulses within 8 us. The software signal was not
+  measured.
+- **Rest position too close.** The first rest position was 1363 us. The button clicked at 1327 us and stayed down for 36 s,
+  until the arm went up to 1467 us. The hold did no harm: with the cable in, ON/OFF only lights the screen.
+
+## Run it again
+
+1. Copy `servo/pwm_setup.sh`, `servo/servo_move.py` and `servo/press.py` to `~/rig/` on the Pi.
+2. On the Pi, run `sh ~/rig/pwm_setup.sh`. The arm moves to its rest position. Repeat this step after each restart of the Pi.
+3. On the computer with the camera, run `servo/press_sensor.py` from the folder `cli` and write its output to a file. It reads
+   bit 0 of the byte at 0x604F3C24, which is 0 while ON/OFF is down, about every 21 ms.
+4. Set `RIG_PI` to `USER@HOST` of the Pi and `PRESS_LIVE` to that file.
+5. To calibrate, fit the arm with its nose about 3 mm above the plunger, and run `servo/calibrate.py 1467 1280 6`.
+6. To test, run `servo/run_press.py 20 1300`.
+
+`servo/pwm_setup.sh` ran on the Pi with the signal already set up. Its first two steps have not run after a restart. In
+`calibrate.py`, `run_press.py` and `press_sensor.py`, only host names, paths and labels differ from what ran.
+
+## Every press that the camera saw (UTC)
+
+| Down | Up | Held (s) | Run |
+|---|---|---|---|
+| 07:57:08.315 | 07:57:44.598 | 36.28 | calibration, rest too close |
+| 07:58:02.446 | 07:58:03.284 | 0.84 | three presses |
+| 07:58:05.715 | 07:58:06.556 | 0.84 | three presses |
+| 07:58:09.014 | 07:58:09.869 | 0.85 | three presses |
+| 07:58:18.715 | 07:58:19.518 | 0.80 | twenty presses |
+| 07:58:21.955 | 07:58:22.798 | 0.84 | twenty presses |
+| 07:58:25.234 | 07:58:26.090 | 0.86 | twenty presses |
+| 07:58:28.512 | 07:58:29.355 | 0.84 | twenty presses |
+| 07:58:31.801 | 07:58:32.639 | 0.84 | twenty presses |
+| 07:58:35.111 | 07:58:35.922 | 0.81 | twenty presses |
+| 07:58:38.347 | 07:58:39.202 | 0.85 | twenty presses |
+| 07:58:41.640 | 07:58:42.464 | 0.82 | twenty presses |
+| 07:58:44.913 | 07:58:45.756 | 0.84 | twenty presses |
+| 07:58:48.278 | 07:58:49.084 | 0.81 | twenty presses |
+| 07:58:51.546 | 07:58:52.396 | 0.85 | twenty presses |
+| 07:58:54.890 | 07:58:55.657 | 0.77 | twenty presses |
+| 07:58:58.145 | 07:58:58.940 | 0.80 | twenty presses |
+| 07:59:01.433 | 07:59:02.200 | 0.77 | twenty presses |
+| 07:59:04.705 | 07:59:05.524 | 0.82 | twenty presses |
+| 07:59:07.985 | 07:59:08.757 | 0.77 | twenty presses |
+| 07:59:11.266 | 07:59:12.055 | 0.79 | twenty presses |
+| 07:59:14.499 | 07:59:15.321 | 0.82 | twenty presses |
+| 07:59:17.798 | 07:59:18.567 | 0.77 | twenty presses |
+| 07:59:21.090 | 07:59:21.900 | 0.81 | twenty presses |
+
+## Not tested
+
+- ON/OFF with the cable out, which switches the camera off.
+- Unplugging the cable with a relay.
+- Force. The servo reports none, so the camera's byte is the only stop signal.
