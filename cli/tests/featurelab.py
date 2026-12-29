@@ -8,6 +8,7 @@ with Lab(image, state=state) as lab:
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import subprocess
@@ -15,7 +16,7 @@ import sys
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from types import TracebackType
-from typing import Any
+from typing import Any, Concatenate, ParamSpec
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "emulator"))
 import emuenv  # type: ignore[import-not-found]  # noqa: E402
@@ -37,6 +38,7 @@ RING = 6  # the columns of the mode screen, which RIGHT and LEFT go around: ART,
 #: The mode dial's state for each shooting mode.
 DIALS = {"P": 1, "A": 2, "S": 3, "M": 4, "movie": 10, "SCN": 42, "iAUTO": 49, "ART": 51}
 #: The states of a menu row.
+P = ParamSpec("P")
 GRAY, NORMAL, SELECTED = 0, 1, 2
 #: page block -> (first row, row size, rows at most, offset of the state, of the text id, of the value's text id)
 ROWS = {
@@ -51,6 +53,8 @@ ARROWS = ("UP", "DOWN", "LEFT", "RIGHT")
 #: nothing for this long (ms). On 5000 presses its pauses within one key were at most 30 after an arrow and 138 after another
 #: key (webcam-18, 2026-12-27). What the GUI does later, 380 ms and more after the press, is on a timer.
 HOLD, QUIET_ARROW, QUIET = 60, 50, 150
+#: The longest that ``Lab.press`` waits for that (ms).
+MOST = 1500
 #: The same after the start, whose last change of a setting is at 400 ms.
 QUIET_START = 300
 
@@ -169,13 +173,14 @@ class Lab:
         for name in names.split():
             self.ask("key", name=name, after=after)
 
-    def press(self, names: str, after: int = 400, opens: Iterable[int] = ()) -> None:
-        """As ``key``, but go on as soon as the GUI has handled each key: for a key whose effect the next step sees.
+    def press(self, names: str, opens: Iterable[int] = ()) -> None:
+        """As ``key``, but go on as soon as the GUI has handled each key: for a key whose effect the next step sees or waits
+        for (``until``, ``eventually``). It takes no time to wait, because a guessed one is too short on a slow camera.
         ``opens``: the page blocks of which the key opens one. The GUI can pause before it does, so wait for it too.
         """
         for name in names.split():
             quiet = QUIET_ARROW if name in ARROWS else QUIET
-            ask = {"hold": HOLD, "after": after, "quiet": quiet, "opens": [*opens]}
+            ask = {"hold": HOLD, "after": MOST, "quiet": quiet, "opens": [*opens]}
             self.ask("key", name=name, **ask)
 
     def table(self) -> dict[int, list[int]]:
@@ -191,7 +196,7 @@ class Lab:
         for _ in range(8):
             if self.ask("gui") >> 8 in LIVE_VIEW:
                 return
-            self.press("MENU", 600)
+            self.press("MENU")
         raise LabStopped(f"no live view: GUI state 0x{self.ask('gui'):04X}")
 
     def rows(self) -> list[tuple[int, int, int]]:
@@ -238,7 +243,7 @@ class Lab:
     def open_menu(self, tab: str) -> None:
         """From live view, open the full menu with the cursor on a tab's rows."""
         self.live_view()
-        self.press("MENU", 600, opens=[MODE_SCREEN])
+        self.press("MENU", opens=[MODE_SCREEN])
         for _ in range(8):
             here = self.ask("block", n=MODE_SCREEN)[0]
             if here == SETUP_PLACE:
@@ -246,7 +251,7 @@ class Lab:
             self.press(_toward(here, SETUP_PLACE))
         else:
             raise NoRow("the mode screen has no SETUP")
-        self.press("OK", 600, opens=[15])
+        self.press("OK", opens=[15])
         if any(state == SELECTED for _, state, _ in self.rows()):
             self.press("LEFT")
         for _ in range(8):
@@ -262,7 +267,7 @@ class Lab:
         """From live view, open the mode screen and move to a shooting mode's place (iAUTO's holds the Mysets)."""
         want = PLACES[name]
         self.live_view()
-        self.press("MENU", 600, opens=[MODE_SCREEN])
+        self.press("MENU", opens=[MODE_SCREEN])
         for _ in range(12):
             here = self.ask("block", n=MODE_SCREEN)[0]
             if here == want:
@@ -276,9 +281,9 @@ class Lab:
     def mode(self, name: str) -> None:
         """Choose a shooting mode on the mode screen from live view."""
         self.place(name)
-        self.press("OK", 900)
+        self.press("OK")
         if name in ("ART", "SCN"):
-            self.press("OK", 900)
+            self.press("OK")
         self.live_view()
 
     def menu(self, tab: str, *rows: str, choose: str | None = None) -> None:
@@ -290,7 +295,7 @@ class Lab:
                 self.press("RIGHT", opens=[*ROWS, PICKER])
         if choose is not None:
             self.select(choose)
-            self.press("OK", 600)
+            self.press("OK")
             self.live_view()
 
 
@@ -303,6 +308,32 @@ def _toward(here: int, want: int) -> str:
     """The arrow of the shorter way from one place of the mode screen to another."""
     right = (_column(want) - _column(here)) % RING
     return "RIGHT" if 2 * right <= RING else "LEFT"
+
+
+def eventually(
+    check: Callable[Concatenate[Lab, P], None],
+) -> Callable[Concatenate[Lab, P], None]:
+    """Make a check of a key's effect try again until it passes, as long as ``Lab.until`` waits: how soon the camera acts on
+    a key differs. The last try's failure is the check's. Not for a check that nothing happens, which passes too soon.
+    """
+
+    @functools.wraps(check)
+    def tries(lab: Lab, /, *args: P.args, **kwargs: P.kwargs) -> None:
+        seen = len(lab.measured)
+
+        def passes() -> bool:
+            del lab.measured[seen:]
+            try:
+                check(lab, *args, **kwargs)
+            except AssertionError:
+                return False
+            return True
+
+        if not lab.until(passes):
+            del lab.measured[seen:]
+            check(lab, *args, **kwargs)
+
+    return tries
 
 
 class LabLink:

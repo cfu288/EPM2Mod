@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from fanout import Profile
-from featurelab import DIALS, Lab
+from featurelab import DIALS, Lab, eventually
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -97,6 +97,7 @@ def alive(lab: Lab) -> None:
     lab.live_view()
 
 
+@eventually
 def left(lab: Lab, dial: int, before: Mapping[int, list[int]]) -> None:
     """The camera has the shooting mode and every setting from before. A mode change ends interval shooting, as
     Olympus's own change to iAUTO does, and with it what the firmware held back meanwhile (C-AF, ART BKT, drive).

@@ -24,7 +24,7 @@ from feature_checks import (
     ready,
 )
 from featurecases import CameraCase, NotRun, case
-from featurelab import DIALS, Lab
+from featurelab import DIALS, Lab, eventually
 
 from epm2mod import camrecipes
 from epm2mod.testcases import CAMERA, EMULATOR
@@ -92,7 +92,7 @@ def on_screen(lab: Lab, p: Profile) -> None:
 def fn_pressed(lab: Lab, p: Profile) -> None:
     """Myset1 on, by Fn."""
     on_fn(lab, p)
-    lab.press(FN, 1500)
+    lab.press(FN)
     is_on(lab, 1)
 
 
@@ -105,9 +105,9 @@ def on_screen_and_fn(lab: Lab, p: Profile) -> None:
 # ---- what the photographer does and sees
 
 
+@eventually
 def is_on(lab: Lab, n: int) -> None:
     """Myset n is on, with what was saved in it."""
-    lab.until(lambda: lab.dial() == MYSET1_DIAL + n - 1)
     dial, got = lab.dial(), {i: lab.ask("get", id=i) for i in SAVED[n]}
     lab.saw(f"Myset{n}", f"mode dial {dial}, settings {got}")
     assert dial == MYSET1_DIAL + n - 1, f"Myset{n} is not on: mode dial {dial}"
@@ -121,7 +121,7 @@ def choose(lab: Lab, n: int) -> None:
         if lab.ask("peek", at=OFFERED, n=1)[0] == 15 + n:
             break
         lab.press("DOWN")
-    lab.press("OK", 1500)
+    lab.press("OK")
 
 
 def nothing_happens(lab: Lab, key: str) -> None:
@@ -135,7 +135,8 @@ def nothing_happens(lab: Lab, key: str) -> None:
 
 def leaves(lab: Lab, key: str) -> None:
     """A press of the button leaves the Myset."""
-    lab.press(key, 1500)
+    lab.press(key)
+    lab.until(lambda: lab.dial() in PASM_DIALS)
     lab.saw("mode dial after the press", lab.dial())
     assert lab.dial() in PASM_DIALS, f"the Myset is still on: mode dial {lab.dial()}"
 
@@ -143,9 +144,9 @@ def leaves(lab: Lab, key: str) -> None:
 def there_and_back(lab: Lab, key: str) -> None:
     """One press switches to Myset1, and the next brings everything back."""
     dial, before = lab.dial(), lab.table()
-    lab.press(key, 1500)
+    lab.press(key)
     is_on(lab, 1)
-    lab.press(key, 1500)
+    lab.press(key)
     left(lab, dial, before)
 
 
@@ -186,7 +187,7 @@ def test_save(lab: Lab, p: Profile) -> None:
     lab.live_view()
     lab.mode("P")
     lab.ask("put", values={2: 0, 9: 0, 85: 17, 384: 0, FN_FUNCTION: MYSET1})
-    lab.press(FN, 1500)
+    lab.press(FN)
     is_on(lab, 1)
 
 
@@ -216,11 +217,11 @@ def test_leave_on_the_mode_screen(lab: Lab, p: Profile) -> None:
     """MENU, OK leaves the Myset and brings my settings back."""
     dial, before = lab.dial(), lab.table()
     choose(lab, 2)
-    if lab.dial() != MYSET1_DIAL + 1:
+    if not lab.until(lambda: lab.dial() == MYSET1_DIAL + 1):
         raise NotRun(f"Myset2 did not load: mode dial {lab.dial()}")
     lab.live_view()
-    lab.press("MENU", 600)
-    lab.press("OK", 1500)
+    lab.press("MENU")
+    lab.press("OK")
     left(lab, dial, before)
 
 
@@ -236,7 +237,7 @@ def test_fn_leaves_a_myset_from_the_mode_screen(lab: Lab, p: Profile) -> None:
     dial, before = lab.dial(), lab.table()
     choose(lab, 1)
     is_on(lab, 1)
-    lab.press(FN, 1500)
+    lab.press(FN)
     left(lab, dial, before)
 
 
@@ -252,7 +253,7 @@ def test_touch(lab: Lab, p: Profile) -> None:
     height = 394 // 4
     lab.place("iAUTO")
     lab.ask("touch", code=42, x=180, y=480 - height * 4 + height * 2 + height // 2)
-    lab.press("OK", 1500)
+    lab.press("OK")
     is_on(lab, 3)
 
 
@@ -324,10 +325,16 @@ def added_saved(lab: Lab, p: Profile) -> None:
 )
 def test_added_rows_are_saved(lab: Lab, p: Profile) -> None:
     """A Myset keeps the rows that EPM2Mod adds, such as Peaking and Lowest S/S Setting."""
-    lab.press(FN, 1500)
-    got = {name: lab.ask("get", id=i) for name, (i, _) in ADDED.items()}
-    lab.saw("in the Myset", got)
-    assert got == {name: v for name, (_, v) in ADDED.items()}, f"loaded {got}"
+    lab.press(FN)
+    want = {name: v for name, (_, v) in ADDED.items()}
+    lab.until(lambda: added(lab) == want)
+    lab.saw("in the Myset", got := added(lab))
+    assert got == want, f"loaded {got}"
+
+
+def added(lab: Lab) -> dict[str, int]:
+    """The values of the rows that EPM2Mod adds."""
+    return {name: lab.ask("get", id=i) for name, (i, _) in ADDED.items()}
 
 
 @case(
@@ -340,8 +347,8 @@ def test_added_rows_are_saved(lab: Lab, p: Profile) -> None:
 def test_change_inside_a_myset_is_dropped(lab: Lab, p: Profile) -> None:
     """What I change while a Myset is on is gone the next time I load it."""
     lab.ask("put", values={i: v for i, v in SAVED[2].items() if i != 43})
-    lab.press(FN, 1500)
-    lab.press(FN, 1500)
+    leaves(lab, FN)
+    lab.press(FN)
     is_on(lab, 1)
 
 
@@ -366,7 +373,7 @@ def on_both_buttons(lab: Lab, p: Profile) -> None:
     """Myset1 on both buttons, and on by Fn."""
     ready(lab, p)
     give(lab, 1, fn=1, movie=1)
-    lab.press(FN, 1500)
+    lab.press(FN)
     is_on(lab, 1)
 
 
@@ -446,7 +453,7 @@ def the_other_myset_on(lab: Lab, p: Profile) -> None:
     """Myset1 on Fn, and Myset2 on, by the movie button."""
     ready(lab, p)
     give(lab, 1, 2, fn=1, movie=2)
-    lab.press(MOVIE_BUTTON, 1500)
+    lab.press(MOVIE_BUTTON)
     is_on(lab, 2)
 
 
@@ -515,7 +522,7 @@ def test_fn_does_nothing_while_the_card_is_in_use(lab: Lab, p: Profile) -> None:
         nothing_happens(lab, FN)
         lab.ask("poke", at=at, bytes=[0, 0, 0, 0])
         leaves(lab, FN)
-        lab.press(FN, 1500)
+        lab.press(FN)
         is_on(lab, 1)
 
 
@@ -528,10 +535,10 @@ BANKS, BANK_BYTES = 0x85D4, 4 * 2 * 701
 def reset_basic(lab: Lab) -> None:
     """Shooting Menu 1, Reset/Myset, Reset with Basic, Yes, and back to live view."""
     lab.menu("Shooting Menu 1", "Reset/Myset")
-    lab.press("RIGHT", 600)
+    lab.press("RIGHT")
     lab.select("Reset")
-    lab.press("OK UP", 600)
-    lab.press("OK", 1500)
+    lab.press("OK UP")
+    lab.press("OK")
     lab.live_view()
     lab.ask("settle", ms=1500, quiet=500)
 
@@ -562,8 +569,10 @@ def as_reset_without_a_myset(lab: Lab, n: int, load: Callable[[], None]) -> None
         lab.ask("boot", **lab.start)
         lab.started(settled=True)
         load()
+        assert lab.until(
+            lambda: lab.dial() == MYSET1_DIAL + n - 1
+        ), f"Myset{n} is not on"
         lab.live_view()
-        assert lab.dial() == MYSET1_DIAL + n - 1, f"Myset{n} is not on"
         mysets = saved_mysets(lab)
         reset_basic(lab)
         got = lab.dial(), lab.table()
@@ -579,7 +588,7 @@ def as_reset_without_a_myset(lab: Lab, n: int, load: Callable[[], None]) -> None
         assert not differ, f"after off and on not as with no Myset on: {differ}"
     # the Myset still loads with what was saved
     lab.ask("put", values={FN_FUNCTION: MYSET1 + n - 1})
-    lab.press(FN, 1500)
+    lab.press(FN)
     is_on(lab, n)
 
 
@@ -605,7 +614,7 @@ def reset_on_fn(lab: Lab, p: Profile) -> None:
 )
 def test_reset_basic_with_a_myset_on(lab: Lab, p: Profile) -> None:
     """Reset, Basic with a Myset on by Fn leaves the Myset and gives the default settings."""
-    as_reset_without_a_myset(lab, 1, lambda: lab.press(FN, 1500))
+    as_reset_without_a_myset(lab, 1, lambda: lab.press(FN))
 
 
 def reset_on_movie_button(lab: Lab, p: Profile) -> None:
@@ -623,7 +632,7 @@ def reset_on_movie_button(lab: Lab, p: Profile) -> None:
 )
 def test_reset_basic_with_a_myset_on_by_the_movie_button(lab: Lab, p: Profile) -> None:
     """Reset, Basic with a Myset on by the movie button leaves the Myset and gives the default settings."""
-    as_reset_without_a_myset(lab, 3, lambda: lab.press(MOVIE_BUTTON, 1500))
+    as_reset_without_a_myset(lab, 3, lambda: lab.press(MOVIE_BUTTON))
 
 
 def reset_on_screen(lab: Lab, p: Profile) -> None:
@@ -681,12 +690,12 @@ def test_photo_in_a_myset(c: CameraCase) -> None:
     def leave() -> None:
         """Fn again, when the Myset is still on."""
         if lab.dial() == MYSET1_DIAL + n - 1:
-            lab.key(FN, 1000)
+            lab.press(FN)
             lab.until(lambda: lab.dial() != MYSET1_DIAL + n - 1)
 
     c.ways_back.append(leave)
     before = lab.ask("get", id=337)
-    lab.key(FN, 1000)
+    lab.press(FN)
     lab.until(lambda: lab.dial() == MYSET1_DIAL + n - 1)
     c.require("Fn loads the Myset", lab.dial() == MYSET1_DIAL + n - 1, lab.dial())
     loaded = lab.ask("get", id=337)

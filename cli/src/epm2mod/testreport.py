@@ -89,6 +89,27 @@ def _accepted(root: Path, rows: list[Row]) -> list[str]:
     return out
 
 
+def _failed_first(root: Path, build: str, rows: list[Row]) -> list[str]:
+    """The camera tests that failed on this build before they passed, for a list: how often, and the cause if it is known."""
+    out = []
+    for r in rows:
+        if r.on != CAMERA:
+            continue
+        doc = testcases.load(root, r.case.id)
+        runs = [a for a in doc["attempts"] if a.get("build") == build]
+        bad = [a for a in runs if not testcases.passed(a)]
+        if not bad or not testcases.passed(runs[-1]):
+            continue
+        causes = [doc["fixes"].get(a.get("sha256"), {}).get("cause") for a in bad]
+        why = (
+            " ".join(dict.fromkeys(c for c in causes if c)) or "The cause is not known."
+        )
+        out.append(
+            f"- **{_title(r.case.feature)}**: {r.case.sentence} It failed in {len(bad)} of {len(runs)} runs. {why}"
+        )
+    return out
+
+
 def _title(feature: str) -> str:
     """A feature's name as a heading."""
     return feature[:1].upper() + feature[1:]
@@ -211,6 +232,8 @@ def page(root: Path, build: str) -> str:
         out.append(f"- **{_title(case.feature)}**: {case.sentence} ({when})")
     if failed:
         out += ["", "## What failed", "", *map(_line, failed)]
+    if again := _failed_first(root, build, count):
+        out += ["", "## Tests that failed before they passed", "", *again]
     if accepted := _accepted(root, count):
         out += ["", "## Failures with no known cause", ""]
         out += ["These tests failed once and passed in every run after that:", ""]

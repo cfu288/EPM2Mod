@@ -20,7 +20,9 @@ def screens(lab: Lab) -> set[int]:
     """The live view screens that INFO goes through."""
     shown = set()
     for _ in range(8):
-        lab.key("INFO")
+        before = lab.ask("get", id=28)
+        lab.press("INFO")
+        lab.until(lambda: lab.ask("get", id=28) != before)
         shown.add(lab.ask("get", id=28))
     lab.saw("screens", sorted(shown))
     return shown
@@ -77,7 +79,9 @@ def test_follows_the_tilt_sensor(c: CameraCase) -> None:
     c.wrote |= {28}
     # INFO at least once: setting 28 can name the gauge while its task does not run, after a write over USB (camera task 104)
     for _ in range(8):
-        c.lab.key("INFO")
+        before = c.lab.ask("get", id=28)
+        c.lab.press("INFO")
+        c.lab.until(lambda: c.lab.ask("get", id=28) != before)
         if c.lab.ask("get", id=28) == GAUGE:
             break
     c.require(

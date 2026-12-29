@@ -42,8 +42,9 @@ CASES: dict[str, Any] = {
     if getattr(f, "emulated", False)
     and CARD not in [m.args[0] for m in f.pytestmark if m.name == "when"]
 }
-#: name -> (the longest a cable call takes, the longest the camera waits with a key), in seconds of the camera's time.
-TIMING = {"quick": (0.0, 0.0), "slow answers": (0.6, 0.0), "late keys": (0.05, 0.8)}
+#: name -> (the longest a cable call takes, the longest the camera takes to act on a key after the cable call ended), in
+#: seconds of the camera's time.
+TIMING = {"quick": (0.0, 0.0), "slow answers": (0.6, 0.0), "late keys": (0.05, 1.5)}
 
 #: The tilt sensor's reading: 3 degrees to one side (x, y, z; 1024 is 1 g on a camera).
 TILT = [54, 1023, 0]
@@ -54,13 +55,17 @@ class Halfway(Exception):
 
 
 class SlowLink(LabLink):
-    """The stand-in cable with other timing: each call takes up to ``call`` s, and the camera gets a key up to ``key`` s late."""
+    """The stand-in cable with other timing: each call takes up to ``call`` s, and the camera acts on a key up to ``key`` s
+    after the call for it ended: a case that goes on too early fails here."""
 
     def __init__(
         self, lab: Lab, folder: Path, call: float, key: float, seed: int
     ) -> None:
         super().__init__(lab, folder)
         self.folder = folder
+        #: the keys that the camera has not acted on yet: when it will, and the line
+        self.keys: list[tuple[float, str]] = []
+        self.lag = 0.0
         #: stop the case at this many shell lines from now, once
         self.stop_after: int | None = None
         self.call, self.late, self.random, self.now = (
@@ -71,8 +76,14 @@ class SlowLink(LabLink):
         )
 
     def wait(self, seconds: float) -> None:
-        self.now += seconds
-        super().wait(seconds)
+        end = self.now + seconds
+        while self.keys and self.keys[0][0] <= end:
+            due, line = self.keys.pop(0)
+            super().wait(max(0.0, due - self.now))
+            self.now = max(self.now, due)
+            super().shell(line)
+        super().wait(end - self.now)
+        self.now = end
 
     def live(self, parameter: int) -> int:
         """Live 1 leaves playback on the camera (camrun.leave_playback); the lab's playback key does it here."""
@@ -91,12 +102,15 @@ class SlowLink(LabLink):
                 self.stop_after = None
                 raise Halfway
         # a line of a saved Myset changes no screen, and one case can send hundreds
-        saves = line.startswith("prm setval")
-        self._pass(
-            self.late
-            if line.startswith("ui key")
-            else self.call / 10 if saves else self.call
-        )
+        self._pass(self.call / 10 if line.startswith("prm setval") else self.call)
+        if self.late and line.startswith("ui key"):
+            if line.endswith(
+                " 0"
+            ):  # its release comes as much later: a longer hold would repeat an arrow
+                self.lag = self.random.uniform(0, self.late)
+            due = self.now + self.lag
+            self.keys.append((max([due, *(at for at, _ in self.keys)]), line))
+            return ""
         return super().shell(line)
 
     def peek(self, address: int, length: int) -> bytes:

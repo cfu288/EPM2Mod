@@ -102,9 +102,8 @@ def developed(c: CameraCase, row: int, films: list[str]) -> None:
         """The menu's way to RAW Data Edit (with the cable in, OK in playback opens the USB screen), the row, Yes."""
         camrecipes.to_raw_data_edit(c.env.cam)
         for _ in range((row - c.lab.ask("get", id=CURSOR)) % 4):
-            c.lab.key("DOWN")
-        c.lab.key("OK", 1500)
-        c.lab.key("OK", 1500)
+            c.lab.press("DOWN")
+        c.lab.press("OK OK")
 
     want: list[Mapping[str, Any]] = [{"film": n, "taken": time} for n in films]
     c.photo("the film of each JPEG, and the time of my RAW", want, press, ("JPG",))

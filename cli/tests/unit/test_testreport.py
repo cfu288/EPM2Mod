@@ -71,6 +71,22 @@ def test_a_change_without_a_test_is_at_the_top(report: Any, monkeypatch: pytest.
     assert "**No test covers 1 of the changes.**" in report()
 
 
+@pytest.mark.parametrize("cause", ["", "The test pressed too early."])
+def test_a_test_that_failed_first_is_listed(report: Any, tmp_path: Path, cause: str) -> None:
+    """How often it failed on this build, and why."""
+    good = ATTEMPT | {"build": "b"}
+    bad = good | {"reason": "no row", "sha256": "f" * 64}
+    old = bad | {"build": "a"}
+    doc = {"case": FN.id, "attempts": [old, bad, good], "fixes": {"f" * 64: {"cause": cause}} if cause else {}}
+    path = tmp_path / "docs/camera-runs/cases/mysets.fn.json"
+    path.write_text(json.dumps(doc))
+    text = report()
+    why = cause or "The cause is not known."
+    assert f"- **Mysets**: Fn loads my Myset. It failed in 1 of 2 runs. {why}" in text
+    path.write_text(json.dumps(doc | {"attempts": [old, good]}))
+    assert "failed before" not in report()
+
+
 def test_a_known_bug_is_no_pass(report: Any) -> None:
     """Its case counts for a release because it fails as it must."""
     text = report()

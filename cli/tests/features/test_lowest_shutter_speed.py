@@ -88,9 +88,7 @@ def test_the_row_stores_my_limit(lab: Lab, p: Profile) -> None:
     """The row Lowest S/S Setting keeps the shutter speed that I choose."""
     lab.ask("put", values={653: 0})
     lab.menu("Custom Menu", EXPOSURE, "Lowest S/S Setting")
-    lab.key("RIGHT")
-    lab.key("UP")
-    lab.key("OK", 600)
+    lab.press("RIGHT UP OK")
     lab.live_view()
     lab.saw("setting 653", lab.ask("get", id=653))
     assert lab.ask("get", id=653) > 0, "the row did not store a shutter speed"

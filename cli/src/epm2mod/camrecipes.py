@@ -846,6 +846,8 @@ PLAYBACK_TAB, EDIT_ROW = 2, 2
 MOST_MOVES = 8
 #: How long a menu key is held, and the longest wait for the menu's screen after it (s).
 MENU_HOLD, MENU_WAIT = 0.1, 10.0
+#: The longest wait for the cursor to move after an arrow (s).
+STEP_WAIT = 2.0
 
 
 class WalkError(CameraStateError):
@@ -882,6 +884,18 @@ def menu_cursor(cam: Cam) -> tuple[int, int]:
     )
 
 
+def menu_step(cam: Cam, key: Key, what: str) -> tuple[int, int]:
+    """Press an arrow with ``menu_key`` and wait until the menu's cursor moves (``STEP_WAIT`` s at most: at the end of a list it
+    stays); return the cursor. Without this wait, a camera that acts late got one press too many.
+    """
+    before = menu_cursor(cam)
+    menu_key(cam, key, 0.6, what)
+    start = cam.clock()
+    while (now := menu_cursor(cam)) == before and cam.clock() - start < STEP_WAIT:
+        cam.wait(POLL)
+    return now
+
+
 def to_raw_data_edit(cam: Cam) -> None:
     """From live view, go by the manual's menu path (MENU, SETUP, Playback Menu, Edit, Sel. Image) to RAW Data Edit's
     list of the card's last picture. The arrows go by the cursor bytes, so the menu's remembered places do not matter.
@@ -897,27 +911,23 @@ def to_raw_data_edit(cam: Cam) -> None:
     menu_key(cam, Key.OK, 1.0, "OK: the full menu")
     tab, row = menu_cursor(cam)
     if row != TAB_COLUMN:
-        menu_key(cam, Key.LEFT, 0.6, "LEFT: the tab column")
-        tab, row = menu_cursor(cam)
+        tab, row = menu_step(cam, Key.LEFT, "LEFT: the tab column")
     for _ in range(MOST_MOVES):
         if (tab, row) == (PLAYBACK_TAB, TAB_COLUMN):
             break
-        menu_key(cam, Key.DOWN, 0.6, f"DOWN: tab {tab} to the next")
-        tab, row = menu_cursor(cam)
+        tab, row = menu_step(cam, Key.DOWN, f"DOWN: tab {tab} to the next")
     if (tab, row) != (PLAYBACK_TAB, TAB_COLUMN):
         raise WalkError(
             "the Playback Menu's tab not reached",
             {"tab": tab, "row": row},
             "leave with a half press",
         )
-    menu_key(cam, Key.RIGHT, 0.6, "RIGHT: the Playback Menu's rows")
-    tab, row = menu_cursor(cam)
+    tab, row = menu_step(cam, Key.RIGHT, "RIGHT: the Playback Menu's rows")
     for _ in range(MOST_MOVES):
         if row == EDIT_ROW:
             break
         key = Key.DOWN if row < EDIT_ROW else Key.UP
-        menu_key(cam, key, 0.6, f"{key.name}: row {row} to Edit")
-        tab, row = menu_cursor(cam)
+        tab, row = menu_step(cam, key, f"{key.name}: row {row} to Edit")
     if (tab, row) != (PLAYBACK_TAB, EDIT_ROW):
         raise WalkError(
             "Edit not reached", {"tab": tab, "row": row}, "leave with a half press"
@@ -944,23 +954,19 @@ def to_menu_place(cam: Cam, tab: int, row: int) -> None:
     menu_key(cam, Key.OK, 1.0, "OK: the full menu")
     now, at = menu_cursor(cam)
     if at != TAB_COLUMN:
-        menu_key(cam, Key.LEFT, 0.6, "LEFT: the tab column")
-        now, at = menu_cursor(cam)
+        now, at = menu_step(cam, Key.LEFT, "LEFT: the tab column")
     for _ in range(MOST_MOVES):
         if now == tab:
             break
         key = Key.UP if now > tab else Key.DOWN
-        menu_key(cam, key, 0.6, f"{key.name}: tab {now} to {tab}")
-        now, at = menu_cursor(cam)
+        now, at = menu_step(cam, key, f"{key.name}: tab {now} to {tab}")
     if row != TAB_COLUMN and (now, at) == (tab, TAB_COLUMN):
-        menu_key(cam, Key.RIGHT, 0.6, f"RIGHT: tab {tab}'s rows")
-        now, at = menu_cursor(cam)
+        now, at = menu_step(cam, Key.RIGHT, f"RIGHT: tab {tab}'s rows")
         for _ in range(MOST_MOVES):
             if at == row:
                 break
             key = Key.DOWN if at < row else Key.UP
-            menu_key(cam, key, 0.6, f"{key.name}: row {at} to {row}")
-            now, at = menu_cursor(cam)
+            now, at = menu_step(cam, key, f"{key.name}: row {at} to {row}")
     if (now, at) != (tab, row):
         raise WalkError(
             "the menu's place not reached",

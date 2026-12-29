@@ -2,7 +2,8 @@
 
 ``CameraLab`` answers the requests of ``Lab`` through a ``camlink.Transport``, so a camera case uses the helpers of the
 emulator cases (``menu``, ``mode``, ``key``, ``holds``). A menu row is found by its text id in the menu's own data, and
-no step waits a fixed time: ``key`` waits until the screen, the menu's data and the mode dial stay the same for two reads.
+no step waits a guessed time: ``press`` waits until the screen or the menu's data change, and then until they stay the same
+for two reads. A check waits for a key's other effects (``until``, ``eventually``).
 ``featurelab.LabLink`` puts the same code on the firmware in the emulator, where the cases are rehearsed.
 """
 
@@ -15,7 +16,7 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from featurelab import PICKER, ROWS, SELECTED, Lab, LabStopped, NoRow
+from featurelab import MODE_SCREEN, PICKER, ROWS, SELECTED, Lab, LabStopped, NoRow
 
 from epm2mod import cammovie, camprim, camrecipes, camrestore, camrun
 from epm2mod.camlink import Transport
@@ -37,6 +38,8 @@ KEYS = {
 PAGES = (PICKER, 57, 36, 15)
 #: How long a key is held; the least time after it, two reads apart, and the most until the camera is still (s).
 HOLD, QUICK, STILL = 0.12, 0.3, 10.0
+#: The longest that ``press`` waits for the first change of the screen (s). A key can change nothing there, as Fn does.
+CHANGE = 2.0
 #: Before a press of Fn, the card is free for this long; the longest wait for that (s). The flags of ``card_flags`` rise only
 #: after the shutter: camera, probe 087, both were 0 with the GUI at 0x5101 when Fn went down, and Fn was refused.
 FREE_FOR, CARD_FREE = 1.0, 30.0
@@ -219,8 +222,11 @@ class CameraLab(Lab):
     def screen(self) -> tuple[Any, ...]:
         """What tells one screen from another: the GUI state, the menu's data, the mode screen's place."""
         gui = camprim.gui_state(self.link)
-        blocks = (*PAGES, 99) if gui == camrecipes.MENU_STATE else ()
-        return (gui, *(tuple(self.block(n)) for n in blocks))
+        if gui != camrecipes.MENU_STATE:
+            return (gui,)
+        # only the first byte of the mode screen: another one changes before the cursor moves (emulator, 2026-12-29)
+        place = tuple(self.block(MODE_SCREEN)[:1])
+        return (gui, *(tuple(self.block(n)) for n in PAGES), place)
 
     def card_free(self) -> None:
         """Wait until the last photo is saved and no computer uses the card: for ``FREE_FOR`` s the GUI shows no shot under
@@ -243,38 +249,50 @@ class CameraLab(Lab):
                     )
 
     def key(self, names: str, after: int = 400) -> None:
-        """Press and release each key, then wait until the camera shows the same screen twice (``STILL`` s at most). Fn, and
-        the movie button with a Myset on it, wait for the card first (``card_free``).
-        """
+        """Press and release each key, wait for ``after`` ms, and then until the camera shows the same screen twice."""
         for name in names.split():
-            if name == "CUSTOM2" or (
-                name == "CUSTOM1" and self.ask("get", id=MOVIE_FUNCTION) >= MYSET1
-            ):
-                self.card_free()
-            before = self.screen()
-            for level in (0, 1):
-                if name == "PLAY":  # its own entry of the allow-list
-                    camprim.ui_key_playback(self.link, level)
-                else:
-                    camprim.ui_key(self.link, KEYS[name], level)
-                self.wait(HOLD if level == 0 else 0)
-            self.wait(max(QUICK, after / 1000))
-            start, last = self.clock(), self.screen()
-            while self.clock() - start < STILL:
-                self.wait(QUICK)
-                now = self.screen()
-                if now == last:
-                    break
-                last = now
-            if len(before) == len(last) > 1:
-                self.shown = next(
-                    (p for i, p in enumerate(PAGES, 1) if before[i] != last[i]),
-                    self.shown,
-                )
+            self._key(name, lambda _: self.wait(max(QUICK, after / 1000)))
 
-    def press(self, names: str, after: int = 400, opens: Iterable[int] = ()) -> None:
-        """As ``key``, which waits for the camera's screen."""
-        self.key(names, after)
+    def press(self, names: str, opens: Iterable[int] = ()) -> None:
+        """As ``key``, but wait until the screen changes (``CHANGE`` s at most): two reads alike can also mean that the camera
+        has not acted on the key yet (camera task 105)."""
+        for name in names.split():
+            self._key(name, self._changed)
+
+    def _changed(self, before: tuple[Any, ...]) -> None:
+        """Wait until the screen is another one than ``before``."""
+        self.wait(QUICK)
+        self.until(lambda: self.screen() != before, CHANGE)
+
+    def _key(self, name: str, acted: Callable[[tuple[Any, ...]], None]) -> None:
+        """Press and release a key, wait with ``acted``, which gets the screen from before, and then until the camera shows the
+        same screen twice (``STILL`` s at most). Fn, and the movie button with a Myset on it, wait for the card first
+        (``card_free``).
+        """
+        if name == "CUSTOM2" or (
+            name == "CUSTOM1" and self.ask("get", id=MOVIE_FUNCTION) >= MYSET1
+        ):
+            self.card_free()
+        before = self.screen()
+        for level in (0, 1):
+            if name == "PLAY":  # its own entry of the allow-list
+                camprim.ui_key_playback(self.link, level)
+            else:
+                camprim.ui_key(self.link, KEYS[name], level)
+            self.wait(HOLD if level == 0 else 0)
+        acted(before)
+        start, last = self.clock(), self.screen()
+        while self.clock() - start < STILL:
+            self.wait(QUICK)
+            now = self.screen()
+            if now == last:
+                break
+            last = now
+        if len(before) == len(last) > 1:
+            self.shown = next(
+                (p for i, p in enumerate(PAGES, 1) if before[i] != last[i]),
+                self.shown,
+            )
 
     def select(self, text: str) -> None:
         """As ``Lab.select``. A page whose data are as they were when it last showed gives no sign that it opened, so the

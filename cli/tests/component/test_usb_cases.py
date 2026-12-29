@@ -521,12 +521,12 @@ def test_the_raw_that_the_camera_develops(world: World, monkeypatch: pytest.Monk
             if name.endswith(".ORF") and b"2026:" not in data:
                 camera.card[name] = b"2026:12:26 10:00:05\0" + data[20:]
 
-    def oks(lab: CameraLab, keys: str, after: int = 400) -> None:
+    def oks(lab: CameraLab, keys: str) -> None:
         """DOWN moves the cursor; the second OK, Yes, makes the JPEGs."""
         if keys == "DOWN":
             camera.settings[527] = [camera.settings[527][0] + 1] * 2
             return
-        pressed.append(keys)
+        pressed.extend(keys.split())
         if len(pressed) == 2:
             for n in range(3 if camera.settings[527][0] == raw_edit.ART_BKT else 1):
                 camera.number += 1
@@ -543,7 +543,7 @@ def test_the_raw_that_the_camera_develops(world: World, monkeypatch: pytest.Monk
     pressed: list[str] = []
     monkeypatch.setattr(camera, "step", step_with_time)
     monkeypatch.setattr(camrecipes, "to_raw_data_edit", lambda cam: None)
-    monkeypatch.setattr(CameraLab, "key", oks)
+    monkeypatch.setattr(CameraLab, "press", oks)
     monkeypatch.setattr(featurecases, "exif", exif)
     found, why, case = world.case(test)
     assert found == outcome, why

@@ -15,7 +15,7 @@ from feature_checks import (
     show_custom_menu,
 )
 from featurecases import NotRun, case
-from featurelab import SELECTED, Lab
+from featurelab import PICKER, ROWS, SELECTED, Lab
 
 from epm2mod.testcases import EMULATOR
 
@@ -53,9 +53,9 @@ def before(lab: Lab, p: Profile) -> None:
 def run_script(lab: Lab) -> bool:
     """Run Custom Script On, and close the menu; whether the script did its step."""
     lab.menu("Custom Menu", UTILITY, "Run Custom Script")
-    lab.key("RIGHT")
+    lab.press("RIGHT", opens=[*ROWS, PICKER])
     lab.select("On")
-    lab.key("OK", 600)
+    lab.press("OK")
     # two presses close the menu; then the script starts, and it presses the keys: another one of mine would disturb it
     for _ in range(2):
         lab.key("MENU", 1000)
