@@ -73,8 +73,8 @@ Each test runs where it can show a result. The emulator tests menus, buttons, se
 | The film simulations are still there when I start the camera without the card. | Emulator | passed, 2026-12-28 |
 | Without a look pack, Load Looks changes no film simulation. | Emulator | passed, 2026-12-28 |
 | With a damaged look pack, Load Looks changes no film simulation. | Emulator | passed, 2026-12-28 |
-| Each JPEG of an ART BKT shot has the name of its film simulation. | Camera | passed, 2026-12-28 |
-| A film simulation in ART 6, Pin Hole's place, has the same white balance as in another place. | Camera | passed, 2026-12-28 |
+| Each JPEG of an ART BKT shot has the name of its film simulation. | Camera | passed, 2026-12-29 |
+| A film simulation in ART 6, Pin Hole's place, has the same white balance as in another place. | Camera | passed, 2026-12-29 |
 
 ### Focus peaking
 
@@ -84,8 +84,8 @@ Each test runs where it can show a result. The emulator tests menus, buttons, se
 | The lines are there again after I open and close a menu. | Emulator | passed, 2026-12-28 |
 | With autofocus, live view has no lines. | Emulator | passed, 2026-12-28 |
 | With Peaking Off, live view has no lines in MF. | Emulator | passed, 2026-12-28 |
-| In MF the camera draws the peaking lines on real live view all the time. | Camera | passed, 2026-12-28 |
-| While the lines are on, the Debug Log does not fill with the same record. | Camera | passed, 2026-12-28 |
+| In MF the camera draws the peaking lines on real live view all the time. | Camera | passed, 2026-12-29 |
+| While the lines are on, the Debug Log does not fill with the same record. | Camera | passed, 2026-12-29 |
 
 ### Interval shooting
 
@@ -101,7 +101,7 @@ Each test runs where it can show a result. The emulator tests menus, buttons, se
 | When the power goes while the camera waits and the clock is lost, it starts in my shooting mode, and the row is Off. | Emulator | passed, 2026-12-28 |
 | When the power goes while the camera waits and the clock is set, it starts in my shooting mode with the row On. | Emulator | passed, 2026-12-28 |
 | I set 3 frames, press the shutter button once, and get 3 photos. | Camera | failed, and passed later for no known reason |
-| The photos of a sequence are at least my interval of 1 s apart. | Camera | passed, 2026-12-28 |
+| The photos of a sequence are at least my interval of 1 s apart. | Camera | passed, 2026-12-29 |
 
 ### Level gauge
 
