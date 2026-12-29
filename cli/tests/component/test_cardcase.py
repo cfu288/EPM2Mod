@@ -142,3 +142,17 @@ def test_one_run_is_one_attempt(card: Callable[..., Path]) -> None:
     judge(folder := card(records()))
     with pytest.raises(Epm2ModError, match="has this log already"):
         judge(folder)
+
+
+def test_new_reading_code_judges_the_last_run_again(
+    card: Callable[..., Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On 2026-12-29 a new log event made the Light Box case due, though nothing that ran on the camera changed."""
+    judge(folder := card(records()))
+    depends = testcases.depends
+    monkeypatch.setattr(testcases, "depends", lambda *a: {**depends(*a), "log": "new"})
+    judge(folder)
+    first, again = testcases.load(ROOT, CASE)["attempts"][-2:]
+    assert again["outcome"] == "passed" and again["notes"]["judged again, the run of"] == first["day"]
+    with pytest.raises(Epm2ModError, match="has this log already"):  # the same code gives nothing new
+        judge(folder)

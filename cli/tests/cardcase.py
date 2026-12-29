@@ -47,7 +47,7 @@ def judge(case_id: str, folder: Path, saved: Path, build: str, sha256: str) -> P
 
     Raises:
         Epm2ModError: the files are of another build, image or script, one is not copied yet, or an attempt has them
-            already; nothing is written.
+            already and the code that reads them is the same; nothing is written.
     """
     case, before = card_case(case_id), read_json(saved)
     if sha256 not in testcases.images(ROOT, build):
@@ -58,9 +58,16 @@ def judge(case_id: str, folder: Path, saved: Path, build: str, sha256: str) -> P
             f"the camera had the build label {before['label']}, and {build} has {label}"
         )
     log = sha256_bytes(read_bytes(folder / LOG))
+    source = testcases.card_script(case)
+    ran_by = f"card script {source.name}, sha256 {sha256_bytes(read_bytes(source))}"
+    code = testcases.depends(codedeps.Code(ROOT), case)
     old = testcases.load(ROOT, case_id)["attempts"]
-    if log in [a["notes"].get("log") for a in old]:
-        raise Epm2ModError("an attempt has this log already")
+    judged = [a for a in old if a["notes"].get("log") == log]
+    if judged:
+        # When only the code that reads the log changed, judge the last run's files again: the camera did not change
+        last = old[-1]
+        if judged[-1] is not last or last["code"] == code or last["ran by"] != ran_by:
+            raise Epm2ModError("an attempt has this log already")
     c, seconds = measured(case, folder, build, sha256)
     # a run that ended well wrote all its files, so a missing one was not copied: that says nothing about the camera
     if any(m["field"] == "the script's end status" and m["measured"] == 0 for m in c.measures):
@@ -69,17 +76,18 @@ def judge(case_id: str, folder: Path, saved: Path, build: str, sha256: str) -> P
         if missing := [x for x in names if not (folder / x).is_file()]:
             raise Epm2ModError(f"copy these files from the card first: {', '.join(missing)}")
     c.notes |= {"log": log, "settings before": sha256_bytes(read_bytes(saved))}
+    if judged:
+        c.notes["judged again, the run of"] = judged[0]["day"]
 
-    source = testcases.card_script(case)
     head = ["git", "-C", str(ROOT), "rev-parse", "HEAD"]
     about = {
         "build": build,
         "image": sha256,
         "camera": before["serial"][-3:],
         "commit": subprocess.run(head, capture_output=True, text=True).stdout.strip(),
-        "ran by": f"card script {source.name}, sha256 {sha256_bytes(read_bytes(source))}",
+        "ran by": ran_by,
         "specs": testcases.specs(ROOT, build),
-        "code": testcases.depends(codedeps.Code(ROOT), case),
+        "code": code,
     }
     good = all(m["measured"] == m["expected"] for m in c.measures)
     outcome = "passed" if good else "failed", ""
