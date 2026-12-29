@@ -1243,6 +1243,31 @@ class Decode(unittest.TestCase):
         self.assertEqual(Image.open(io.BytesIO(jpeg)).size, (1280, 720))
 
 
+class PictureSize(unittest.TestCase):
+    """The size without decoding: decoding the first picture took a Raspberry Pi 1 s, and frames were lost (camera task 105)."""
+
+    def test_as_the_encoder_made_it(self) -> None:
+        try:
+            import av  # noqa: F401
+        except ImportError:
+            self.skipTest("PyAV is not installed (uv sync --extra webcam)")
+        for size in ((1920, 1080), (1280, 720), (640, 480)):
+            self.assertEqual(W.picture_size(h264(*size, 1)[0]), size)
+
+    def test_of_the_camera(self) -> None:
+        """The start of a recording (camera task 039). Its set has scaling lists, which libx264 leaves out."""
+        unit = bytes.fromhex(
+            "00000167640029ad9044464e10c200498c190c61ce1c03cc60c8630e70e01e6180a412618e1801230a0421cc29c28079850210e614e1"
+            "403c9680780227e5c06dc181819000007d20001d4c0e8c0004e2000027103fffe346000271000013881ffff0a000")
+        self.assertEqual(W.picture_size(unit), (1920, 1080))
+
+    def test_none_without_the_size(self) -> None:
+        """No set, and a set that is cut short."""
+        cut = b"\x00\x00\x01\x67\x64\x00\x28\xac\x00"
+        for unit in (b"", b"\x00\x00\x01\x65" + bytes(20), cut):
+            self.assertIsNone(W.picture_size(unit))
+
+
 class Mirror(unittest.TestCase):
     """Mirror flips the picture left to right in the stream itself, for every app (the menu bar app's Mirror)."""
 

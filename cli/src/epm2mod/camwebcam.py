@@ -215,6 +215,73 @@ def keyframe(unit: bytes) -> bool:
     return False
 
 
+def picture_size(unit: bytes) -> tuple[int, int] | None:
+    """The width and height in an access unit's sequence parameter set (H.264, 7.3.2.1.1), without decoding a picture. None
+    without one, or in 4:4:4 color, which the camera does not send."""
+    start = unit.find(b"\x00\x00\x01")
+    while 0 <= start < len(unit) - 7 and unit[start + 3] & 0x1F != 7:
+        start = unit.find(b"\x00\x00\x01", start + 3)
+    if not 0 <= start < len(unit) - 7:
+        return None
+    end = unit.find(b"\x00\x00\x01", start + 3)
+    body = unit[start + 4 : end if end > 0 else start + 260]
+    profile = body[0]
+    bits = "".join(f"{b:08b}" for b in body[3:].replace(b"\x00\x00\x03", b"\x00\x00"))
+    at = 0
+
+    def fixed(count: int) -> int:
+        """The next ``count`` bits."""
+        nonlocal at
+        at += count
+        return int(bits[at - count : at], 2)
+
+    def number() -> int:
+        """The next Exp-Golomb number."""
+        nonlocal at
+        zeros = bits.index("1", at) - at
+        at += zeros
+        return fixed(zeros + 1) - 1
+
+    def signed() -> int:
+        """The next signed Exp-Golomb number: 1, -1, 2, -2 and so on."""
+        n = number()
+        return (n + 1) // 2 if n % 2 else -(n // 2)
+
+    try:
+        number()  # the set's id
+        if profile in (100, 110, 122, 244):
+            if number() == 3:  # 4:4:4
+                return None
+            number(), number(), fixed(1)  # the bit depths, the bypass
+            if fixed(1):  # scaling lists: six of 16 numbers, two of 64
+                for length in (16,) * 6 + (64,) * 2:
+                    last = following = 8 * fixed(1)
+                    for _ in range(length):
+                        if following:
+                            following = (last + signed()) % 256
+                            last = following or last
+        number()  # the length of the frame number
+        order = number()
+        if order == 0:
+            number()
+        elif order == 1:
+            fixed(1), number(), number()
+            for _ in range(number()):
+                number()
+        number(), fixed(1)  # the reference frames, gaps allowed
+        across, down, frames = number() + 1, number() + 1, fixed(1)
+        if not frames:
+            fixed(1)
+        fixed(1)
+        left, right, top, bottom = (
+            [number() for _ in range(4)] if fixed(1) else (0, 0, 0, 0)
+        )
+    except ValueError:  # the set is cut short
+        return None
+    field = 2 - frames
+    return 16 * across - 2 * (left + right), field * (16 * down - 2 * (top + bottom))
+
+
 @dataclass
 class Frame:
     """One H.264 access unit: the encoder's frame number, its bytes, and when a poll first read it."""
@@ -1388,17 +1455,21 @@ def run(
         say(f"{clock() - began:8.2f} {text}")
 
     def worker() -> None:
-        """Serve each access unit in order to the camera extension, and its JPEG while a motion JPEG client reads (or
-        until the first picture gave the size): a decoder cannot skip a unit, so it starts again at a keyframe.
+        """Serve each access unit in order to the camera extension, and its JPEG while a motion JPEG client reads: a decoder
+        cannot skip a unit, so it starts again at a keyframe. With no client, no picture is decoded: the first one took a
+        Raspberry Pi 1 s, and the camera overwrote the frames that it did not read meanwhile (camera task 105).
         """
         while (frame := units.get()) is not None:
             latest.add(frame.data)
             report.frames.append((frame.number, frame.seen - began, clock() - began))
             if report.keep_frames and len(report.frames) > 2 * report.keep_frames:
                 del report.frames[: -report.keep_frames]
-            if not latest.readers and report.width:
-                decoder.skip()
-                continue
+            if not latest.readers:
+                if not report.width and (size := picture_size(frame.data)):
+                    report.width, report.height = size
+                if report.width:
+                    decoder.skip()
+                    continue
             for jpeg, width, height in decoder.jpegs(frame.data):
                 latest.put(jpeg)
                 report.width, report.height = width, height
