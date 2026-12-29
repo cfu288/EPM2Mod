@@ -23,7 +23,7 @@ These safeguards apply to every build that reaches a camera.
 - **Every flash is logged before and after,** with the stock firmware ready at hand, so the log records the exact
   bytes that ran on the camera and the outcome ([camera testing rule](conventions.md#camera-testing-rule)).
 - **Only approved commands go over the USB cable.** `epm2mod camera` checks every line against its denylist and
-  allowlist before sending anything ([camera shell safety](camera-shell.md#safety)).
+  allowlist before sending anything ([camera shell safety](../reference/camera-shell.md#safety)).
 - **Every camera claim requires a record.** `tools/camera_evidence.py` rejects any tested build, camera script, or
   test plan that lacks a matching camera record
   ([records that CI checks](../camera-log/README.md#records-that-ci-checks)).
@@ -292,11 +292,16 @@ A new or changed camera case first passes without one:
 ### Putting the camera back
 
 These emulator tests use the camera from both cameras' settings, stop halfway, run `camera restore`, and compare
-everything, also after a power-off. Without `--starts all` a quick part of them runs, as in CI. See [camera restore](camera-shell.md#camera-restore).
+everything, also after a power-off. Without `--starts all` a quick part of them runs, as in CI. See [camera restore](commands-camera.md#camera-restore).
 
 ```sh
 uv run pytest --on emulator --starts all tests/integration/test_camera_restore.py -n 8 --build NAME
 ```
+
+If a camera test session stops before cleaning up, its `camera-state-*.json` file stays in `build/test-reports/camera/`. To restore the camera, pass that file to [`epm2mod camera restore`](commands-camera.md#camera-restore). Two environment variables change what the suite sends to the camera:
+
+- `EPM2_RESTORE=all`: put everything back as `camera restore` does. Without it the suite writes only with `app Set_CameraInfo` and `app Set_CameraUserInfo`, and chooses the shooting mode with keys, because the other lines have not run on a camera yet. Every value in use goes back. A line that starts with `held, would send` names a copy for another shooting mode, or a value inside a Myset, that needs one of the other lines.
+- `EPM2_GRABS=ram`: read the screen copies from the camera's memory only. Without it each copy also writes a file in the card's root, which the computer cannot delete.
 
 ## Command-line tool
 

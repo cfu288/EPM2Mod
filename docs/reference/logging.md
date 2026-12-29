@@ -2,7 +2,7 @@
 
 The Debug Log is EPM2Mod's binary event log, written to `EPM2LOG.BIN` on the SD card when **Debug Log** is On in Custom Menu J. When a feature misbehaves or the camera crashes, the log is your record of what the firmware did and when. To avoid disturbing what it observes, the firmware writes 16-byte binary records into a ring buffer in RAM (a fixed piece of memory where new records overwrite the oldest), never touches the card during an event, and stores no text. A dictionary on your computer maps those numeric IDs and arguments to readable names.
 
-Most readers only need to decode `EPM2LOG.BIN` with `epm2mod log decode`, which prints a summary report or raw JSON with `--json`. See [log commands](../dev/commands-log.md) for CLI options, [Debug log](../user/debug-log.md) to switch logging on, [camera shell](../dev/camera-shell.md#camera-log) to read the log over USB, and [camera scripts](../dev/camera-scripts.md) for tests judged from the log.
+Most readers only need to decode `EPM2LOG.BIN` with `epm2mod log decode`, which prints a summary report or raw JSON with `--json`. See [log commands](../dev/commands-log.md) for CLI options, [Debug log](../user/debug-log.md) to switch logging on, [camera log](../dev/commands-camera.md#camera-log) to read the log over USB, and [camera scripts](../dev/camera-scripts.md) for tests judged from the log.
 
 The pinned build includes `data/specs/log-menu-4.json`, which puts the log specs behind the **Debug Log** switch (Off by default) and was first pinned in `data/builds/log-menu.json`. For design notes and camera test results, see [experiments/2026-11-15-log/NOTES.md](../../experiments/2026-11-15-log/NOTES.md) and [log-menu design](../../experiments/2026-11-18-log-menu/design.md).
 

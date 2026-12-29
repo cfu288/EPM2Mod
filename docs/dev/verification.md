@@ -18,7 +18,7 @@ These checks were recorded on 2026-11-08 when the project started to confirm tha
 
 ## Camera state around a flash
 
-You can capture the camera's settings before and after flashing to see what changed. Run `epm2mod camera snapshot` before and after flashing, then compare both snapshots with `epm2mod camera diff` ([camera-shell.md](camera-shell.md#snapshot-the-camera-before-and-after-a-flash)). Any changed setting was reset by the flash or modified by the build.
+You can capture the camera's settings before and after flashing to see what changed. Run `epm2mod camera snapshot` before and after flashing, then compare both snapshots with `epm2mod camera diff` ([save_settings](recipes.md#save_settings)). Any changed setting was reset by the flash or modified by the build.
 
 ## Flash procedure sources (checked 2026-11-08)
 

@@ -45,7 +45,7 @@ flowchart TD
 | `usb_update/settings-kept` | Written | The new version starts | Unknown | None |
 | `usb_update/whole-update` | USB screen, MTP | The whole update on a real camera | The camera runs the new version (seen on the camera) | [Camera log], [tests] |
 
-[command]: ../../../../docs/dev/camera-shell.md#camera-flash
+[command]: ../../../../docs/dev/commands-camera.md#camera-flash
 
 [guide]: ../../../../docs/dev/usb-update.md
 

@@ -390,7 +390,7 @@ class FakeLink:
             "per ccdtemp all-st": f"state     : 00000000\ntemp      : {self.camera.sensor:08X}\nexec_flag : 00000000",
             "sdk api A27": "CameraCommon::getTemperatureState, 1\nCAMERA_TEMP_SAFE",
             # the battery, the heap and the counters, in the camera's answer forms (camera 2026-12-13, lab 2026-12-14,
-            # docs/dev/camera-shell.md); the shutter count is the photos taken
+            # docs/reference/camera-shell.md); the shutter count is the photos taken
             "pwr level": f"Level : {self.camera.battery_level:08X}\n",
             "pwr vbat": f"vbat16 : {self.camera.vbat8 * 4 + 3:08X}\nvbat8  : {self.camera.vbat8:08X}\n",
             "sc heapshow": "small_bm[00]  : 0xffffffc6 0x00000000\nlarge_bm[00]  : 0x0000000f\nmiddle_bm[00] : 0x00000001 0x80000000\n",
@@ -438,7 +438,7 @@ class FakeLink:
                 for n in range(0, 512, 16)
             )
             return f"status = 0x0000\n{rows}"
-        if line == "app tool getmodeinfo":  # @D<id>,<current>,<stored>,<bank copies>,0 (docs/dev/camera-shell.md)
+        if line == "app tool getmodeinfo":  # @D<id>,<current>,<stored>,<bank copies>,0 (docs/reference/camera-shell.md)
             rows = "".join(
                 f"@D{i},{v[1]},{v[0]},{','.join(map(str, self.camera.banks.get(i, (v[0], v[0]))))},0\n"
                 for i, v in sorted(self.camera.settings.items())

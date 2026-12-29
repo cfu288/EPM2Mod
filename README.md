@@ -126,7 +126,7 @@ Run these commands from your clone, for example `uv run epm2mod build make NAME`
 - [`epm2mod look`](docs/dev/commands-look.md): Build a look pack from fit files.
 - [`epm2mod lut`](docs/dev/commands-lut.md): Fit a .cube LUT or a HaldCLUT .png as a film simulation and score it. Choose the fitter's settings.
 - [`epm2mod log`](docs/dev/commands-log.md): Decode a Debug Log and compact old event dictionaries.
-- [`epm2mod camera`](docs/dev/camera-shell.md#using-epm2mod-camera): Run shell commands on a camera over USB. Save and compare camera settings.
+- [`epm2mod camera`](docs/dev/commands-camera.md): Control a camera over USB. Save and restore its settings, read its log, and update its firmware.
 - [`epm2mod script`](docs/dev/camera-scripts.md): Check, stage, and read a test script that runs on the camera.
 - [`epm2mod release`](docs/dev/commands-release.md): Check release readiness and build the release zip archive.
 
@@ -138,7 +138,7 @@ For the full contribution workflow, see [CONTRIBUTING.md](CONTRIBUTING.md).
 |---|---|
 | Rules and limits | [Conventions](docs/dev/conventions.md), [what the camera can do](docs/dev/feasibility.md), [rules for AI agents](AGENTS.md), [open work](TODO.md) |
 | Firmware | [Format](docs/reference/firmware-format.md), [map](docs/reference/firmware-map.md), [free code space](docs/reference/code-space-map.md), [load order](docs/dev/load-order.md), [color pipeline](docs/dev/colour-pipeline.md), [how film simulations are fitted](docs/dev/film-emulation.md), [look pack format](docs/reference/look-file-format.md) |
-| Tools | [Developer recipes](docs/dev/recipes.md), [camera shell over USB](docs/dev/camera-shell.md), [Debug Log](docs/user/debug-log.md) and [its format](docs/reference/logging.md), [emulator](emulator/README.md), [spec generators](gen/README.md), [website and installer page](web/README.md) |
+| Tools | [Camera automation overview](docs/dev/camera-automation.md) (start here), [camera commands](docs/dev/commands-camera.md), [camera scripts](docs/dev/camera-scripts.md), [developer recipes](docs/dev/recipes.md), [camera shell reference](docs/reference/camera-shell.md), [Debug Log](docs/user/debug-log.md) and [its format](docs/reference/logging.md), [emulator](emulator/README.md), [spec generators](gen/README.md), [website and installer page](web/README.md) |
 | Test logs | [Camera log](docs/camera-log/README.md), [tested builds](data/builds/README.md), [experiments](experiments/README.md) |
 | Reference data | [Film data](data/films/README.md), [features of other Olympus bodies](docs/reference/model-matrix.md) |
 

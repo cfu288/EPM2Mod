@@ -292,7 +292,7 @@ CAM_FIELDS = (
     "example",
     "example_source",
 )
-#: What each command family is for: the sentence under its heading in the two camera references.
+#: What each command family is for: the sentence under its heading in the camera shell reference.
 CAM_ABOUT = {
     "app": "Controls the camera application, the part the user sees: read and write settings by info id, press menu "
     "keys, or inspect the key and event queue. Most scripts use these commands.",
@@ -367,6 +367,38 @@ def _example(line: str, entry: dict[str, Any]) -> list[str]:
     ]
 
 
+def _prose(text: str) -> str:
+    """Return ``text`` on one line for a paragraph or a list: ``&``, ``<`` and ``>`` as entities outside code spans."""
+    parts = " ".join(text.split()).split("`")
+    for i in range(0, len(parts), 2):
+        parts[i] = (
+            parts[i].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        )
+    return "`".join(parts)
+
+
+def _command(entry: dict[str, Any], persists: str) -> list[str]:
+    """Return the section of one shell command: its arguments, its answer, when to use it, what it changes, an example."""
+    effect = CAM_EFFECTS[entry["class"]]
+    if persists != "no" and not persists.startswith("see "):
+        effect += f"; after power-off: {persists}"
+    args = [f"`{a['name']}` ({a['type']}): {a['range']}" for a in entry["args"]]
+    fields = [f"`{r['field']}` ({r['type']}): {r['meaning']}" for r in entry["returns"]]
+    out = ["", f"#### `{entry['line']}`", ""]
+    for name, items in (("Arguments", args), ("Answer fields", fields)):
+        if name == "Answer fields":
+            out.append(f"- **Prints:** {_prose(entry['output'])}")
+        if len(items) > 1:
+            out += [f"- **{name}:**"] + [f"  - {_prose(item)}" for item in items]
+        elif items:
+            out.append(f"- **{name}:** {_prose(items[0])}")
+    if entry["use"] != "unknown":
+        out.append(f"- **When to use it:** {_prose(entry['use'])}")
+    out.append(f"- **Changes:** {_prose(effect)}")
+    out.append(f"- **Evidence:** {_prose(entry['evidence'])}")
+    return out + _example(entry["line"], entry)
+
+
 def cam_reference_block(paths: RepoPaths, folder: Path) -> str:
     """Return the reference of every line that ``epm2mod camera`` may send, grouped by family, with the SDK queries."""
     data, entries = _cam_entries(paths)
@@ -376,74 +408,24 @@ def cam_reference_block(paths: RepoPaths, folder: Path) -> str:
     families: dict[str, list[dict[str, Any]]] = {}
     for entry in entries:
         families.setdefault(entry["line"].split()[0], []).append(entry)
-    head = (
-        "| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |\n"
-        "|---|---|---|---|---|---|---|---|"
-    )
     out: list[str] = []
     for family, group in families.items():
-        out += ["", f"### {family}", "", CAM_ABOUT[family], "", head]
-        for entry in group:
-            args = "; ".join(
-                f"`{a['name']}` ({a['type']}): {a['range']}" for a in entry["args"]
-            )
-            effect = CAM_EFFECTS[entry["class"]]
-            persists = kept.get(entry["line"], "no")
-            if persists != "no" and not persists.startswith("see "):
-                effect += f"; after power-off: {persists}"
-            cells = [
-                entry["class"],
-                args or "none",
-                entry["why"],
-                entry["use"],
-                entry["output"],
-                effect,
-                entry["evidence"],
-            ]
-            out.append(
-                f"| {_code(entry['line'])} | "
-                + " | ".join(cell(c) for c in cells)
-                + " |"
-            )
-        for entry in group:
-            out += _example(entry["line"], entry)
-    out += _sdk_queries(paths, data, folder)
-    return "\n".join(out).lstrip("\n") + "\n"
-
-
-def cam_api_block(paths: RepoPaths, folder: Path) -> str:
-    """Return each line that ``epm2mod camera`` may send as a call: its arguments with types, and its answer field by field."""
-    _, entries = _cam_entries(paths)
-    out: list[str] = []
-    family = ""
-    for entry in entries:
-        if entry["line"].split()[0] != family:
-            family = entry["line"].split()[0]
-            out += [
-                "",
-                f"### {family}",
-                "",
-                CAM_ABOUT[family],
-                "",
-                "| Command | Class | Arguments | Returns | What it does |",
-                "|---|---|---|---|---|",
-            ]
-        args = "; ".join(
-            f"{_code(a['name'])}: {cell(a['type'])}, {cell(a['range'])}"
-            for a in entry["args"]
-        )
-        returns = "; ".join(
-            f"{_code(r['field'])} ({cell(r['type'])}): {cell(r['meaning'])}"
-            for r in entry["returns"]
-        )
-        cells = [
-            entry["class"],
-            args or "none",
-            returns or "nothing (an empty answer)",
-            cell(entry["why"]),
+        out += ["", f"### {family}", "", CAM_ABOUT[family], ""]
+        out += ["| Command | Class | What it does |", "|---|---|---|"]
+        out += [
+            f"| {_code(e['line'])} | {e['class']} | {cell(e['why'])} |" for e in group
         ]
-        out.append(f"| {_code(entry['line'])} | " + " | ".join(cells) + " |")
-    return "\n".join(out).lstrip("\n") + "\n"
+        for entry in group:
+            out += _command(entry, kept.get(entry["line"], "no"))
+    out += _sdk_queries(paths, data, folder)
+    text = "\n".join(out).lstrip("\n") + "\n"
+    # shortcut: allow.json still names the two pages that this reference replaced, because an edit there makes 75
+    # camera results due (codedeps); drop these replaces when allow.json next changes
+    text = text.replace(" of docs/reference/camera-api.md", "")
+    return text.replace(
+        "docs/dev/camera-shell.md",
+        link(paths.root / "docs/reference/camera-shell.md", folder),
+    )
 
 
 def _sdk_queries(paths: RepoPaths, data: dict[str, Any], folder: Path) -> list[str]:
@@ -552,7 +534,6 @@ BLOCKS: dict[str, Callable[[RepoPaths, Path], str]] = {
     "builds": builds_block,
     "films": films_block,
     "cam-reference": cam_reference_block,
-    "cam-api": cam_api_block,
     "cam-never": cam_never_block,
     "cam-others": cam_others_block,
     "cam-sdk-groups": cam_sdk_groups_block,

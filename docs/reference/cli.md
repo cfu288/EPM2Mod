@@ -4,7 +4,7 @@
 
 `epm2mod` is the project's command-line tool. Use it to put EPM2Mod and film simulations on an SD card without the graphical installer, and developers use it to build, check, and test firmware or talk to a camera over USB. Run `uv run epm2mod COMMAND` in a checkout or use the release folder's launcher.
 
-This reference suits scripts and looking up flags: it lists every command's options, defaults, JSON output, and exit statuses. `epm2mod COMMAND --help` shows the same text. For examples, use the guide of each command group: [build](../dev/commands-build.md), [repo](../dev/commands-repo.md), [look](../dev/commands-look.md), [lut](../dev/commands-lut.md), [log](../dev/commands-log.md), [camera](../dev/camera-shell.md), [script](../dev/camera-scripts.md), [release](../dev/commands-release.md).
+This reference suits scripts and looking up flags: it lists every command's options, defaults, JSON output, and exit statuses. `epm2mod COMMAND --help` shows the same text. For examples, use the guide of each command group: [build](../dev/commands-build.md), [repo](../dev/commands-repo.md), [look](../dev/commands-look.md), [lut](../dev/commands-lut.md), [log](../dev/commands-log.md), [camera](../dev/commands-camera.md), [script](../dev/camera-scripts.md), [release](../dev/commands-release.md).
 
 ## Rules
 
@@ -1040,7 +1040,7 @@ epm2mod camera [-h] ACTION ...
 
 - Output: nothing by itself: give an action (run, snapshot, diff, restore or commands).
 - Needs: a checkout. Network: never.
-- Guide: [camera-shell.md](../dev/camera-shell.md).
+- Guide: [commands-camera.md](../dev/commands-camera.md).
 
 Examples:
 

@@ -2,7 +2,7 @@
 
 You cannot watch the firmware run while you use the camera. When you switch on the Debug Log, EPM2Mod's event log, the firmware records what it does and writes a binary file named `EPM2LOG.BIN` to your SD card. Use `uv run epm2mod log ACTION` to turn that binary file into readable text or JSON so you can see what happened during real use or a crash.
 
-To switch the log on, see [Debug Log](../user/debug-log.md). To read the log over USB without taking the card out, see [camera-shell.md](camera-shell.md#camera-log). For `script read`, which judges a script's log, see [camera-scripts.md](camera-scripts.md). For the binary format, event dictionary layout, and event definitions, see [logging.md](../reference/logging.md), and see the [command-line reference](../reference/cli.md#epm2mod-log) for every option.
+To switch the log on, see [Debug Log](../user/debug-log.md). To read the log over USB without taking the card out, see [camera log](commands-camera.md#camera-log). For `script read`, which judges a script's log, see [camera-scripts.md](camera-scripts.md). For the binary format, event dictionary layout, and event definitions, see [logging.md](../reference/logging.md), and see the [command-line reference](../reference/cli.md#epm2mod-log) for every option.
 
 ## log decode
 

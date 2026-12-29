@@ -8,7 +8,7 @@ The file holds your menu settings, the shooting mode, and your saved Mysets.
 
 ## Setup
 
-1. Set up [the command line](command-line.md) and [the USB connection](../dev/camera-shell.md#set-up).
+1. Set up [the command line](command-line.md) and [the USB connection](../dev/camera-automation.md#set-up).
 2. Turn the camera off, connect its USB cable, and turn it on. On the camera's USB screen, select **MTP** and press **OK**.
 
 ## Save

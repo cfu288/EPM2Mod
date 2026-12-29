@@ -632,7 +632,7 @@ START: dict[int, int] = {
     447: 1,  # Debug Log
 }
 #: Settings that the camera derives from others (the focus mode in use, the lens, the last screen): a change of one of
-#: these is no change that the user sees (data/cam/restore.tsv, docs/reference/camera-api.md). 696 is the number of Live Bulb
+#: these is no change that the user sees (data/cam/restore.tsv, docs/reference/camera-shell.md). 696 is the number of Live Bulb
 #: pictures, from the ISO: 24 at 200, 14 at 800 (V: 0x7E7045F4, table 0x7E826B94).
 DERIVED = frozenset({25, 57, 78, 82, 448, 488, 564, 667, 676, 692, 696, 1034})
 #: The name of the state that every camera case of a session starts from and leaves (``CameraCase.ready``), beside what the

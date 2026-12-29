@@ -108,7 +108,7 @@ Use this table to find a file or to decide where a new one belongs.
 | `gen/` | Spec generators for shipping features. `gen/run.sh --check` fails in CI if any committed spec differs from its generator output ([gen/README.md](../../gen/README.md)). |
 | `web/` | React and Vite workspace: `apps/site` (GitHub Pages), `apps/local` (served by `epm2mod serve`), `packages/ui` (shared components). See [web/README.md](../../web/README.md). |
 | `data/films/` | `catalogue.json` (film simulations), `card-looks.json` (developer look list), `fits/` (fitted `.npz` files), generated `film-records.json`. |
-| `data/cam/` | `allow.json` (USB shell allowlist), `family.tsv` (shell sub-commands), `sdk-api.tsv` (636 `sdk api` commands). See [camera-shell.md](camera-shell.md). |
+| `data/cam/` | `allow.json` (USB shell allowlist), `family.tsv` (shell sub-commands), `sdk-api.tsv` (636 `sdk api` commands). See [Camera shell reference](../reference/camera-shell.md). |
 | `gen/card-runner/`, `data/cam/script*.json` | On-camera card runner firmware tool, destructive-screen hashes, denylist, and `epm2mod script` tests. See [camera-scripts.md](camera-scripts.md). |
 | `data/logdict/` | Debug Log event dictionaries read by generators and `epm2mod log decode`. See [logging.md](../reference/logging.md). |
 | `docs/` | Durable user and developer documentation. Every claim must have a source or be reproducible. |
@@ -130,7 +130,7 @@ The manifest is a flat JSON object mapping keys to paths relative to the manifes
 | `card_looks`, `catalogue`, `film_records` | Developer look list, film catalog, generated film records |
 | `events`, `event_definitions` | Active Debug Log dictionary and shared definitions for compacted dictionaries ([logging.md](../reference/logging.md)) |
 | `cam_allow` | Allowlist for `epm2mod camera` USB shell commands |
-| `cam_families`, `cam_sdk_api`, `cam_guide` | Shell command tables and camera-shell guide |
+| `cam_families`, `cam_sdk_api`, `cam_guide` | Shell command tables and the guide of the camera commands |
 | `readme`, `documents`, `cli_reference`, `guides`, `site_features`, `camera_log` | Generated documents, CLI reference, feature guides, site feature list, camera log |
 | `free_space_tool`, `emulator_checks`, `firmware_map` | Candidate build verification tools and firmware map |
 | `lint_tool` | Advisory build linter (`epm2mod build lint`) |

@@ -22,7 +22,7 @@ FN_FUNCTION, MOVIE_FUNCTION = 47, 48
 MYSET1, PRESET_MF = 2263, 621
 #: The rows of Button Function: Fn and the movie button.
 FN_ROW, MOVIE_ROW = "@A01E@Function", "@A025@Function"
-#: Settings no check holds to their value: 1034 follows the screens (docs/reference/camera-api.md), and Olympus's
+#: Settings no check holds to their value: 1034 follows the screens (docs/reference/camera-shell.md), and Olympus's
 #: interval code clears 488 when a sequence ends (experiments/2026-11-13-intervalometer/NOTES.md section 3).
 FOLLOWS = frozenset({488, 1034})
 #: Settings that the firmware derives from the AF mode and its rules: the focus mode in use, the AF mode before MF, and

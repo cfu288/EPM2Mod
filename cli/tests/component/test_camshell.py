@@ -531,7 +531,7 @@ class DataTests(unittest.TestCase):
                 self.assertRegex(entry["example_source"], rf"\A({source})\Z")
 
     def test_the_api_reference_has_a_row_for_each_setting(self) -> None:
-        page = (ROOT / "docs" / "reference" / "camera-api.md").read_text("utf-8")
+        page = (ROOT / "docs" / "reference" / "camera-shell.md").read_text("utf-8")
         rows = set(re.findall(r"^\| (\d+)(?: to (\d+))? \|", page, re.M))
         ids = {n for a, b in rows for n in range(int(a), int(b or a) + 1)}
         self.assertEqual(sorted({int(k) for k in DATA["settings"]} - ids), [])
