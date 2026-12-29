@@ -4,6 +4,8 @@ The camera shell is a text command line in the E-PM2 firmware, probably left by 
 
 Use this page to look up a setting's number, command arguments and output, or why the tools refuse a command. For most tasks, a [camera command](../dev/commands-camera.md) already exists. If you have not connected a camera yet, start with the [Camera automation overview](../dev/camera-automation.md).
 
+Use this long reference for setting numbers and values in [Settings](#settings), or commands grouped by first word (such as `app`) in [Commands](#commands). `sdk api` lines are Olympus's own factory test commands, and the tools send only the ones listed in Commands.
+
 ## Settings
 
 This table lists every setting id named in `settings` in `allow.json` or used by a script in `gen/card-runner/tests/`, `data/cam/`, or `tools/guide-*.src`. Menu paths come from the guides in `docs/guide/` or the firmware's menu table.

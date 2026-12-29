@@ -289,6 +289,38 @@ A new or changed camera case first passes without one:
    which waits the full time. Find menu rows by their text.
 5. Put the fault back that the case is for, and see that this case fails and no other.
 
+To add feature tests, put the cases for a feature in `cli/tests/features/test_FEATURE.py`. This sample sets Debug Log on
+(setting number 447), opens and closes the menu, and checks that the setting is still on:
+
+```python
+from fanout import Profile
+from feature_checks import ready
+from featurecases import case
+from featurelab import Lab
+
+from epm2mod.testcases import CAMERA, EMULATOR
+
+
+def log_on(lab: Lab, p: Profile) -> None:
+    """The Debug Log is on, in P, A, S, or M."""
+    ready(lab, p)
+    lab.ask("put", values={447: 1})  # 447 is Debug Log
+
+
+@case("Debug Log", on=(EMULATOR, CAMERA), given=log_on)
+def test_stays_on(lab: Lab, p: Profile) -> None:
+    """The Debug Log stays on when I open and close the menu."""
+    lab.press("MENU")
+    lab.live_view()
+    assert lab.ask("get", id=447) == 1, "the Debug Log is off"
+```
+
+Pass a `cli/tests/settings/features.json` feature first and a `given` setup function to `case`; `lab` presses keys and
+reads settings on the emulator and camera. To run only this case in the emulator, run
+`uv run pytest --on emulator -k test_stays_on` from the `cli` folder. Until `docs/release-tests/baseline.json` has its
+result, a new case fails with `the last release has no result for this start`. When no other message shows, the check
+passed; update the baseline after a release as [In the emulator](#in-the-emulator) describes.
+
 ### Putting the camera back
 
 These emulator tests use the camera from both cameras' settings, stop halfway, run `camera restore`, and compare

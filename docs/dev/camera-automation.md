@@ -43,7 +43,15 @@ Complete these steps once before you run any camera commands.
 1. Install `uv` 0.13 or later. To update an older version, run `uv self update`.
 2. From the repository root, run `uv sync --extra usb`. This command installs `pyusb` with bundled `libusb`.
 3. On macOS, run `uv run epm2mod camera agent install`. This command installs a helper that reaches the camera ([camera agent](commands-camera.md#camera-agent)).
-4. Switch the camera off, plug in the USB cable, and switch the camera on. If the camera shows its USB screen, select **MTP** and press **OK**.
+4. On Linux, only root can open the camera's USB device without a udev rule. To give your user access in the USB modes Storage (`012e`) and MTP (`012f`), save these lines as `/etc/udev/rules.d/70-epm2mod-camera.rules`:
+
+   ```text
+   SUBSYSTEM=="usb", ATTR{idVendor}=="07b4", ATTR{idProduct}=="012e", GROUP="plugdev", MODE="0660"
+   SUBSYSTEM=="usb", ATTR{idVendor}=="07b4", ATTR{idProduct}=="012f", GROUP="plugdev", MODE="0660"
+   ```
+
+   To load the new rule, run `sudo udevadm control --reload-rules`. Your user must be in the group `plugdev`.
+5. Switch the camera off, plug in the USB cable, and switch the camera on. If the camera shows its USB screen, select **MTP** and press **OK**.
 
 MTP is the USB mode for transferring pictures. In MTP mode, the commands do not need admin rights.
 
@@ -85,7 +93,7 @@ with camconnect.connected(RepoPaths(Path("/path/to/epm2-tools"))) as link:
     camrecipes.wait_card_idle(cam)
 ```
 
-Key presses and photos require live view, which `start_shooting` opens. Look in `camrecipes` first because its functions check the camera's state before acting. Use `camprim` when you need a single camera operation. The docstrings in [cli/src/epm2mod/camrecipes.py](../../cli/src/epm2mod/camrecipes.py) describe each function with an example.
+Because the camera treats a key as held until released, call `ui_key` with last argument `0` to press and `1` to release. Key presses and photos require live view, which `start_shooting` opens. Look in `camrecipes` first because its functions check the camera's state before acting. Use `camprim` when you need a single camera operation. The docstrings in [cli/src/epm2mod/camrecipes.py](../../cli/src/epm2mod/camrecipes.py) describe each function with an example.
 
 ## USB modes
 
