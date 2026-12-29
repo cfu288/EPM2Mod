@@ -877,6 +877,65 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
+            "camera get",
+            DEVELOPERS,
+            "Read one of the camera's settings by its id over USB mode MTP. The ids are in the camera shell reference.",
+            "one line: the setting and its value, with the stored value (the one a mode change brings back) when it "
+            "differs",
+            True,
+            "",
+            ("epm2mod camera get 6", "epm2mod camera get 6 --json"),
+            {
+                "id": "the setting's id",
+                "name": "the setting's name, or its id when it has none",
+                "current": "the value in use",
+                "stored": "the value a mode change brings back; null for an id above 700",
+            },
+            {
+                6: "no camera in USB mode MTP, no agent, or a firmware without usb-tools",
+                7: "the allow-list does not hold that id",
+            },
+        ),
+        Command(
+            "camera set",
+            DEVELOPERS,
+            "Change camera settings by id over USB mode MTP and read them back. It takes only the ids and values of "
+            "the allow-list, and the value that the camera has now. The camera saves them when it switches off or "
+            "restarts.",
+            "a line per setting: the new value and the old one, to put it back; with --dry-run, what it would write",
+            True,
+            "",
+            (
+                "epm2mod camera set 6 1536 --dry-run",
+                "epm2mod camera set 6 1536",
+                "epm2mod camera set 384 2 385 0",
+            ),
+            {
+                "settings": "each setting: id, name, current, stored, was_current and was_stored"
+            },
+            {
+                2: "an id without a value, or an id given twice",
+                6: "no camera in USB mode MTP, no agent, a firmware without usb-tools, or a value did not read back: "
+                "the old values are on stderr",
+                7: "the allow-list refuses an id or a value: nothing is written",
+            },
+        ),
+        Command(
+            "camera restart",
+            DEVELOPERS,
+            "Restart the camera over USB mode MTP with the cable left in: it waits until the camera has finished "
+            "writing to the card, saves the settings, restarts, and waits until the camera is back.",
+            "one line when the camera is back",
+            True,
+            "",
+            ("epm2mod camera restart",),
+            {"usb": "the USB mode in which the camera came back: mtp"},
+            {
+                6: "no camera in USB mode MTP, no agent, a firmware without usb-tools, USB Mode is not MTP, the "
+                "camera is still writing to the card, or it did not come back within 20 s"
+            },
+        ),
+        Command(
             "camera usb-mode",
             DEVELOPERS,
             "Set the camera's USB Mode over USB mode MTP (no admin rights): mtp, storage or auto, read back; with "
@@ -2378,6 +2437,83 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+def _cam_get(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera get``: read one setting."""
+    from .camera import Camera
+
+    with Camera.connect(ctx.checkout(), say=_hint) as camera:
+        got = camera.get(args.id)
+    if args.json:
+        _document(
+            args.command_name,
+            True,
+            id=got.info,
+            name=got.name,
+            current=got.current,
+            stored=got.stored,
+        )
+    else:
+        same = got.stored in (None, got.current)
+        print(f"{got.name}: {got.current}{'' if same else f' (stored {got.stored})'}")
+    return 0
+
+
+def _cam_set(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera set``: write settings and show the old values."""
+    from .camera import Camera
+
+    ids, values = args.values[::2], args.values[1::2]
+    if len(ids) != len(values):
+        raise UsageError("give each ID a VALUE: camera set ID VALUE [ID VALUE ...]")
+    if len(set(ids)) != len(ids):
+        raise UsageError("give each ID once")
+    with Camera.connect(ctx.checkout(), say=_hint) as camera:
+        done = camera.set(dict(zip(ids, values)), args.dry_run)
+        for old, new in done:
+            if old != new and not camera.can_set(old):
+                _hint(
+                    f"{old.name}: camera set cannot put the old value back later: choose it on the camera's menu"
+                )
+    if args.json:
+        _document(
+            args.command_name,
+            True,
+            settings=[
+                {
+                    "id": new.info,
+                    "name": new.name,
+                    "current": new.current,
+                    "stored": new.stored,
+                    "was_current": old.current,
+                    "was_stored": old.stored,
+                }
+                for old, new in done
+            ],
+        )
+        return 0
+    for old, new in done:
+        stored = "" if old.stored == old.current else f" (stored {old.stored})"
+        what = f"would write {new.current}" if args.dry_run else f"{new.current}"
+        print(
+            f"{new.name}: {what}, {'is' if args.dry_run else 'was'} {old.current}{stored}"
+        )
+    return 0
+
+
+def _cam_restart(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera restart``: restart the camera and wait for it."""
+    from .camera import Camera
+
+    with Camera.connect(ctx.checkout(), say=_hint) as camera:
+        camera.restart()
+        mode = camera.mode
+    if args.json:
+        _document(args.command_name, True, usb=mode)
+    else:
+        print(f"restarted: the camera is back in USB mode {mode}")
+    return 0
+
+
 def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera usb-mode``: write USB Mode and read it back; with no mode, only read it."""
     from .camera import Camera
@@ -3171,6 +3307,9 @@ HANDLERS: dict[str, Handler] = {
     "camera diff": _cam,
     "camera tether": _cam_tether,
     "camera agent": _cam_agent,
+    "camera get": _cam_get,
+    "camera set": _cam_set,
+    "camera restart": _cam_restart,
     "camera usb-mode": _cam_usb_mode,
     "camera usb-switch": _cam_usb_switch,
     "camera flash": _cam_flash,
@@ -3699,6 +3838,25 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             action="store_true",
             help="print the lines it would send; send and write nothing",
         )
+    elif command == "camera get":
+        parser.add_argument("id", metavar="ID", type=int, help="the setting's id")
+        _add_json(parser)
+    elif command == "camera set":
+        parser.add_argument(
+            "values",
+            metavar="ID VALUE",
+            type=int,
+            nargs="+",
+            help="a setting's id and its new value; more pairs change more settings",
+        )
+        parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="read the camera and print the values it would write; write nothing",
+        )
+        _add_json(parser)
+    elif command == "camera restart":
+        _add_json(parser)
     elif command == "camera usb-mode":
         parser.add_argument(
             "mode",

@@ -16,7 +16,8 @@ Use this table to pick the tool for your task.
 | Update the firmware | [`epm2mod camera flash`](commands-camera.md#camera-flash) |
 | Check which build the camera runs, and its battery | [`epm2mod camera state`](commands-camera.md#camera-state) |
 | Read the Debug Log | [`epm2mod camera log`](commands-camera.md#camera-log) |
-| Read or change one setting | [`epm2mod camera run`](commands-camera.md#camera-run) with a [recipe](recipes.md#read_setting) |
+| Read or change a setting | [`epm2mod camera get`](commands-camera.md#camera-get), [`set`](commands-camera.md#camera-set) |
+| Restart the camera without touching it | [`epm2mod camera restart`](commands-camera.md#camera-restart) |
 | Automate several steps from a computer | [Python library](#use-python) |
 | Test playback, or anything else that the USB cable gets in the way of | [Camera script](camera-scripts.md) |
 | Test a feature for a release | [pytest](testing.md#the-test-suite) |
@@ -57,43 +58,48 @@ MTP is the USB mode for transferring pictures. In MTP mode, the commands do not 
 
 ## Read your first setting
 
-Every camera setting has a number, and `6` is ISO. Save this line as `/path/to/script.txt`:
+Every camera setting has a number. Setting 6 is ISO.
 
-```text
-send app Get_CameraInfo 6
-```
-
-Run the script from the repository root:
+Run this command from the repository root:
 
 ```sh
-uv run epm2mod camera run /path/to/script.txt
+uv run epm2mod camera get 6
 ```
 
-The camera prints `value:0` for ISO Auto, or another number for a fixed ISO, such as `1536` for ISO 200. Reading a setting changes nothing on the camera. To look up other setting numbers, see the [settings table](../reference/camera-shell.md#settings).
+The command prints `ISO (setting 6): 0` for ISO Auto. For a fixed ISO, it prints another number, such as `1536` for ISO 200.
+
+Reading a setting changes nothing on the camera. To change a setting, use [`camera set`](commands-camera.md#camera-set). You can find all setting numbers in the [settings table](../reference/camera-shell.md#settings).
 
 ## Use Python
 
-This sample reads ISO, opens live view, presses **INFO**, and takes a photo. The `with` block closes the connection when it ends, even after an error.
+The `Camera` class in [cli/src/epm2mod/camera.py](../../cli/src/epm2mod/camera.py) is the Python API. Start with `Camera`. Its methods have the same names as these `epm2mod camera` commands: `get`, `set`, `restart`, `state`, `battery`, `log`, `snapshot`, and `restore`.
 
-Replace `/path/to/epm2-tools` with your clone path, and save the file as `/path/to/photo.py`. From the repository root, run `uv run python /path/to/photo.py`.
+The following sample reads ISO, opens live view, presses INFO, and takes a photo. The `with` block closes the connection when the block ends, even if an error occurs.
+
+Replace `/path/to/epm2-tools` with the path to your clone, save the file as `/path/to/photo.py`, and run `uv run python /path/to/photo.py` from the repository root:
 
 ```python
 from pathlib import Path
 
-from epm2mod import camconnect, camprim, camrecipes
+from epm2mod import camprim, camrecipes
+from epm2mod.camera import Camera
 from epm2mod.paths import RepoPaths
 
-with camconnect.connected(RepoPaths(Path("/path/to/epm2-tools"))) as link:
-    cam = camrecipes.Cam(link)
-    print(camprim.get_setting(link, 6, stored=False))  # 6 is ISO; 0 means Auto
-    camrecipes.start_shooting(cam)  # live view opens, so keys and photos work
-    camprim.ui_key(link, camprim.Key.INFO, 0)  # press INFO
-    camprim.ui_key(link, camprim.Key.INFO, 1)  # release it
-    camrecipes.take_photo(cam)
-    camrecipes.wait_card_idle(cam)
+with Camera.connect(RepoPaths(Path("/path/to/epm2-tools"))) as camera:
+    print(camera.get(6).current)  # 6 is ISO; 0 means Auto
+    camrecipes.start_shooting(camera.cam)  # live view opens, so keys and photos work
+    camprim.ui_key(camera.link, camprim.Key.INFO, 0)  # press INFO
+    camprim.ui_key(camera.link, camprim.Key.INFO, 1)  # release it
+    camrecipes.take_photo(camera.cam)
+    camrecipes.wait_card_idle(camera.cam)
 ```
 
-Because the camera treats a key as held until released, call `ui_key` with last argument `0` to press and `1` to release. Key presses and photos require live view, which `start_shooting` opens. Look in `camrecipes` first because its functions check the camera's state before acting. Use `camprim` when you need a single camera operation. The docstrings in [cli/src/epm2mod/camrecipes.py](../../cli/src/epm2mod/camrecipes.py) describe each function with an example.
+`Camera` has no methods for keys or photos yet, so the sample calls two lower-level modules:
+
+- Use `camrecipes` when `Camera` does not do what you need. Its functions check the camera's state before they act.
+- Use `camprim` for a single camera operation.
+
+Keys and photos require live view, which `start_shooting` opens. The camera treats a key as held until you release it, so call `ui_key` with `0` to press a key and `1` to release it.
 
 ## USB modes
 

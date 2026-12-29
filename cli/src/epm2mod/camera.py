@@ -8,7 +8,7 @@ For something that ``Camera`` does not do yet, call ``camrecipes`` or ``camprim`
 
 Example:
     >>> with Camera.connect(RepoPaths(Path("/path/to/epm2-tools"))) as camera:
-    ...     print(camera.battery().level)
+    ...     print(camera.get(6).current)
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from . import (
 from .builds import with_label
 from .camlink import NOT_SUPPORTED, StartError, Transport
 from .catalogue import Locator
-from .errors import NotFoundError, UnavailableError
+from .errors import Epm2ModError, NotFoundError, UnavailableError
 from .eventlog import load_dictionary
 from .paths import RepoPaths
 
@@ -51,6 +51,16 @@ class State:
     gui: int | None = None
     battery: int | None = None
     power_source: int | None = None
+
+
+@dataclass(frozen=True)
+class Setting:
+    """A setting's values: the current one, and the stored one, which a mode change brings back (None: it has none)."""
+
+    info: int
+    name: str
+    current: int
+    stored: int | None
 
 
 class Camera:
@@ -206,6 +216,80 @@ class Camera:
         self._open_session()
         return camrecipes.read_battery(self.cam)
 
+    def get(self, info: int) -> Setting:
+        """Return the setting with the id ``info``.
+
+        Raises:
+            Epm2ModError: the allow-list has no such id; nothing was read.
+            UnavailableError: the link failed.
+        """
+        self._open_session()
+        return self._read(info)
+
+    def set(
+        self, values: Mapping[int, int], dry_run: bool = False
+    ) -> list[tuple[Setting, Setting]]:
+        """Write each setting id's value as a menu change does, read it back, and return each setting before and after.
+
+        Every id and value is checked before the first write. The camera saves the values when it switches off or
+        restarts. ``dry_run``: read and check only.
+
+        Raises:
+            Epm2ModError: the allow-list refuses an id or a value; nothing was written.
+            SettingNotSet: a value did not read back. ``say`` got the old values of what was written.
+            UnavailableError: the link failed; ``say`` got them too.
+        """
+        self._open_session()
+        done = []
+        for info, value in values.items():
+            old = self._read(info)
+            if old.stored is None:
+                raise Epm2ModError(
+                    f"refused, nothing written: {old.name} has no stored value"
+                )
+            for store in ("User", ""):
+                self._check(
+                    f"app Set_Camera{store}Info {info} {value}", self._listed(info)
+                )
+            done.append((old, Setting(info, old.name, value, value)))
+        if dry_run:
+            return done
+        for n, (_, new) in enumerate(done, 1):
+            try:
+                camrecipes.write_setting(self.cam, new.info, new.current)
+            except BaseException:
+                for old, _ in done[:n]:
+                    self.cam.say(
+                        f"set: {old.name} was {old.current} (stored {old.stored})"
+                    )
+                raise
+        return done
+
+    def can_set(self, setting: Setting) -> bool:
+        """Return whether ``set`` can write these values on a later connection."""
+        listed = self.link.guard.allow.values.get(setting.info, frozenset())
+        return setting.current == setting.stored and setting.current in listed
+
+    def restart(self) -> None:
+        """Save the settings, restart the camera with the cable left in, and wait until it is back in the same USB mode.
+
+        Raises:
+            CameraStateError: USB Mode would not bring the camera back by itself, or the camera kept writing to the
+                card (``CardBusy``); it was not restarted.
+            UnavailableError: the camera did not save, restart or come back in time.
+        """
+        self._open_session()
+        value = camprim.get_setting(self.link, camrecipes.USB_MODE, stored=True)
+        if value != USB_MODES[self.mode]:
+            raise camrecipes.CameraStateError(
+                f"the camera would not come back in USB mode {self.mode} by itself",
+                {"USB Mode": value},
+                f"run 'epm2mod camera usb-mode {self.mode}', then restart again",
+            )
+        link = camrecipes.restart_camera(self.cam, self.mode, self._opener())
+        if link is not None:
+            self.cam.link = link
+
     def usb_mode(self, mode: str | None = None) -> tuple[str, int]:
         """Return the name (``USB_MODES``) and value of USB Mode, after writing ``mode`` when it is given. The camera
         uses it at the next plug-in.
@@ -268,6 +352,28 @@ class Camera:
             self.cam.say(f"over USB: {name} ({len(data)} bytes)")
             with link.lock:
                 camcard.write_file(link.wrap, name, data)
+
+    def _read(self, info: int) -> Setting:
+        """Read a setting on the open session."""
+        self._check(f"app Get_CameraInfo {info}")
+        stored = info <= camrestore.LAST_STORED
+        return Setting(
+            info,
+            camrestore.setting_name(info, self.link.guard.allow.names),
+            camprim.get_setting(self.link, info, stored=False),
+            camprim.get_setting(self.link, info, stored=True) if stored else None,
+        )
+
+    def _check(self, line: str, hint: str = "") -> None:
+        """Raise Epm2ModError when the allow-list refuses ``line``."""
+        why = self.link.guard.check(line)
+        if why:
+            raise Epm2ModError(f"refused, nothing written: {line!r}: {why}{hint}")
+
+    def _listed(self, info: int) -> str:
+        """Say which values of a setting the allow-list holds."""
+        listed = sorted(self.link.guard.allow.values.get(info, ()))
+        return f" (values it takes: {', '.join(map(str, listed))})" if listed else ""
 
     def _open_session(self) -> None:
         """Open our session without shooting: over MTP the shell answers only then."""

@@ -1214,6 +1214,99 @@ epm2mod camera agent install
 epm2mod camera agent status
 ```
 
+### epm2mod camera get
+
+Read one of the camera's settings by its id over USB mode MTP. The ids are in the camera shell reference.
+
+```
+epm2mod camera get [-h] [--json] ID
+```
+
+- Output: one line: the setting and its value, with the stored value (the one a mode change brings back) when it differs.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `ID` | the setting's id |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `id`: the setting's id
+- `name`: the setting's name, or its id when it has none
+- `current`: the value in use
+- `stored`: the value a mode change brings back; null for an id above 700
+
+- Exit 6: no camera in USB mode MTP, no agent, or a firmware without usb-tools.
+- Exit 7: the allow-list does not hold that id.
+
+Examples:
+
+```sh
+epm2mod camera get 6
+epm2mod camera get 6 --json
+```
+
+### epm2mod camera set
+
+Change camera settings by id over USB mode MTP and read them back. It takes only the ids and values of the allow-list, and the value that the camera has now. The camera saves them when it switches off or restarts.
+
+```
+epm2mod camera set [-h] [--dry-run] [--json] ID VALUE [ID VALUE ...]
+```
+
+- Output: a line per setting: the new value and the old one, to put it back; with --dry-run, what it would write.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `ID VALUE` | a setting's id and its new value; more pairs change more settings |  |
+| `--dry-run` | read the camera and print the values it would write; write nothing |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `settings`: each setting: id, name, current, stored, was_current and was_stored
+
+- Exit 2: an id without a value, or an id given twice.
+- Exit 6: no camera in USB mode MTP, no agent, a firmware without usb-tools, or a value did not read back: the old values are on stderr.
+- Exit 7: the allow-list refuses an id or a value: nothing is written.
+
+Examples:
+
+```sh
+epm2mod camera set 6 1536 --dry-run
+epm2mod camera set 6 1536
+epm2mod camera set 384 2 385 0
+```
+
+### epm2mod camera restart
+
+Restart the camera over USB mode MTP with the cable left in: it waits until the camera has finished writing to the card, saves the settings, restarts, and waits until the camera is back.
+
+```
+epm2mod camera restart [-h] [--json]
+```
+
+- Output: one line when the camera is back.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `usb`: the USB mode in which the camera came back: mtp
+
+- Exit 6: no camera in USB mode MTP, no agent, a firmware without usb-tools, USB Mode is not MTP, the camera is still writing to the card, or it did not come back within 20 s.
+
+Examples:
+
+```sh
+epm2mod camera restart
+```
+
 ### epm2mod camera usb-mode
 
 Set the camera's USB Mode over USB mode MTP (no admin rights): mtp, storage or auto, read back; with no mode, read it and change nothing.

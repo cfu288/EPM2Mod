@@ -71,6 +71,25 @@ When the camera does not answer a line, `epm2mod camera` stops with exit status 
 | `OpenSession → 0xA000` | Eject the SD card volume on your computer and retry |
 | Mismatched status tag or short PTP answer | Unplug USB, power-cycle the camera, eject the card if mounted, and retry |
 
+## camera get
+
+Use `camera get` to read one setting by its id. Connect in USB mode MTP and run `uv run epm2mod camera get 6`, which prints `ISO (setting 6): 1536`. The [settings table](../reference/camera-shell.md#settings) lists the ids. When the stored value (the one a mode change brings back) differs, the line shows it too.
+
+## camera set
+
+Use `camera set` to change settings by id. Connect in USB mode MTP and preview the change with `--dry-run`:
+
+```sh
+uv run epm2mod camera set 6 0 --dry-run
+uv run epm2mod camera set 6 0
+```
+
+The command checks every id and value against the allowlist before it writes. It then reads each value back and prints the old one: `ISO (setting 6): 0, was 1536`. To put the old value back, run `uv run epm2mod camera set 6 1536`. The camera saves the change when it switches off or restarts.
+
+## camera restart
+
+Use `camera restart` to restart the camera with the cable left in. Set USB Mode to MTP first with `uv run epm2mod camera usb-mode mtp`, so the camera comes back without asking. The command waits until the camera finishes writing to the card and saves the settings. It returns when the camera is back.
+
 ## camera snapshot
 
 Use `camera snapshot` to record the camera's settings, counters, battery, lens, and adapter state to JSON before or after a change:
