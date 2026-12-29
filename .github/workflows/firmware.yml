@@ -124,12 +124,16 @@ jobs:
       matrix:
         part:
           - features 1/1
-          # Not a multiple of 4: each case has 4 variants in a row, and the slow one would always land in the same share.
-          - camera-cases 1/5
-          - camera-cases 2/5
-          - camera-cases 3/5
-          - camera-cases 4/5
-          - camera-cases 5/5
+          # About 140 minutes in all. Not a multiple of 4: each case has 4 variants in a row, and one share would get every slow one.
+          - camera-cases 1/9
+          - camera-cases 2/9
+          - camera-cases 3/9
+          - camera-cases 4/9
+          - camera-cases 5/9
+          - camera-cases 6/9
+          - camera-cases 7/9
+          - camera-cases 8/9
+          - camera-cases 9/9
           - others 1/2
           - others 2/2
     steps:
