@@ -1732,5 +1732,10 @@
    "sha256": "962bdcf7db6de561095c066262c2fd55e5a999b6c57da4e4f5e094b4557321b0"
   }
  ],
- "fixes": {}
+ "fixes": {
+  "594bf3a051956abe83d46f2f8c2fa2f7dd7e90550ef14a9be8c2b8cde72258ac": {
+   "cause": "When the stream began at frame 60, the reader took that frame's address for an old one and waited. Six waits in three later sessions all had this cause. The report of this run was lost, so here it is inferred",
+   "commit": "404ce3c3f"
+  }
+ }
 }
