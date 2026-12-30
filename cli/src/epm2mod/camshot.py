@@ -2,7 +2,7 @@
 
 The screen shows a video page (live view, a photo, or the picture behind a menu) and over it three drawn planes: frames,
 shade, and menus with icons. ``read`` reads them over USB by peek, and nothing goes to the card. A camera script copies
-the same memory to the card instead, which ``tools/shot2png.py`` reads.
+the same memory to the card instead, for another program to read.
 
 ``compose`` needs numpy and ``image`` needs Pillow. Both are imported there, because the installer runs without them.
 """

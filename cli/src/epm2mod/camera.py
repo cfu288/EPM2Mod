@@ -105,7 +105,7 @@ USB_FILE = 0x602B1FA8
 #: The firmware's media object: word 0x78 of it leads to its state, whose word 0x20 is 1 while a photo is written
 #: (stock 1.6, 0x7E97A35E).
 MEDIA = 0x602B1FF0
-#: The lens driver's data (experiments/2026-12-26-lens-myset/NOTES.md 2.4): 1 while they are complete, the id and the name
+#: The lens driver's data (lens Myset notes, 2026-12-26): 1 while they are complete, the id and the name
 #: after it (bytes 0 to 5 and 6 to 37, 0x7E526A4E prints them), and the two focal lengths. The serial number starts after
 #: these, at 0x604F67E0: nothing here reads it.
 LENS_READY, LENS_ID, LENS_FOCAL = 0x604F651E, 0x604F67B0, 0x604F67DC
@@ -130,7 +130,7 @@ ART_TEXTS = dict(
 )
 #: The data block of the ART list, which has the text of the entry under the cursor; the list's places (ART BKT is 13).
 ART_LIST, ART_PLACES = 49, 13
-#: Where the firmware keeps the look pack that it loaded last, byte for byte (data/specs/card-looks-10.json), and its name
+#: Where the firmware keeps the look pack that it loaded last, byte for byte (build card-looks-10), and its name
 #: on the card.
 LOOK_STORE, LOOK_PACK = 0x603F8000, "EPM2LOOK.BIN"
 #: The camera's date and time as a PTP property, and stock's operation that sets one (camera 2026-12-22).
