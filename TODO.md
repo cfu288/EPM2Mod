@@ -26,7 +26,7 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 
 ### Test rig
 
-- [ ] **Install firmware with the rig:** the servo presses ON/OFF at the end of `camera flash`. The owner is there the first time.
+- [ ] **Install firmware with the rig:** the servo presses ON/OFF twice, 10 minutes after `camera flash` starts the update. Nobody needs to be there (owner, 2026-12-29). First, test the servo's press again with the cable in, where ON/OFF only lights the screen.
 - [ ] **Cut the USB power with a relay.** Needs a USB extension cable to cut.
 - [ ] **Cut the dummy battery's power with a relay**, to restart a frozen camera, and never during an update. Needs a photo of the dummy battery's plug.
 - [ ] **Add a lamp and a detailed target** for focus and exposure tests at night.
