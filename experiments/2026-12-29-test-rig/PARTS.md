@@ -1,5 +1,8 @@
 # Rig parts
 
+**Update 2026-12-30:** a relay in the USB cable's 5 V wire works as an unplug and a plug, measured on the camera
+([`NOTES.md`](NOTES.md), addendum on the relay). The rows below that say a relay there does not act as an unplug are wrong.
+
 The parts of the test rig: what is ordered, what is here, and what each part is for. Update this file when a part
 arrives, is tested or is replaced. The design is in [RIG.md](RIG.md), the build steps in [BUILD.md](BUILD.md).
 

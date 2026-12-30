@@ -1,5 +1,8 @@
 # Building the first rig for EPM2Mod on a Raspberry Pi
 
+**Update 2026-12-30:** a relay in the USB cable's 5 V wire works as an unplug and a plug, measured on the camera
+([`NOTES.md`](NOTES.md), addendum on the relay). The wiring that was built is in the same section: relay on pin 13 (GPIO27), lamp on pin 11 (GPIO17).
+
 Written 2026-12-08, after `RIG.md` in this folder. This covers only the core of that study's Tier 1. That core is the hands and
 the power, so that a computer can update the camera, start a test and recover from a hang. Nothing here is built or
 bought. Labels are as before. **Manual** is the E-PM2 manual with its page. **Project** is this repository's notes.
