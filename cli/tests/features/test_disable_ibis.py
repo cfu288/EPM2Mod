@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from fanout import Profile
 from featurecases import case
-from featurelab import GRAY, Lab
+from featurelab import Lab
 
+from epm2mod.cammenu import GRAY
 from epm2mod.testcases import CAMERA, EMULATOR
 
 

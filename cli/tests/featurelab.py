@@ -14,7 +14,7 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Concatenate, ParamSpec
@@ -23,32 +23,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "emulator"))
 import emuenv  # type: ignore[import-not-found]  # noqa: E402
 
 from epm2mod import camlink, camrun, camshell, scriptlab  # noqa: E402
+from epm2mod.cammenu import Menu  # noqa: E402
 from epm2mod.errors import UnavailableError  # noqa: E402
 from epm2mod.eventlog import Dictionary, load_dictionary  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
 from support import ROOT  # noqa: E402
 from fakecam import ALLOW, device_info  # noqa: E402
 
-#: GUI states (their high byte) with live view on: shooting, movie mode, the wait of interval shooting
-LIVE_VIEW = (0x51, 0x53, 0x5B)
-#: The mode screen's places (the first byte of data-model block 99).
-SETUP_PLACE = 10
-PLACES = {"ART": 2, "iAUTO": 3, "SCN": 4, "movie": 5, "P": 6, "A": 7, "S": 8, "M": 9}
-COLUMN = range(6, 10)  # P, A, S, M: one column
-RING = 6  # the columns of the mode screen, which RIGHT and LEFT go around: ART, iAUTO, SCN, movie, P to M, SETUP
-#: The mode dial's state for each shooting mode.
-DIALS = {"P": 1, "A": 2, "S": 3, "M": 4, "movie": 10, "SCN": 42, "iAUTO": 49, "ART": 51}
-#: The states of a menu row.
 P = ParamSpec("P")
-GRAY, NORMAL, SELECTED = 0, 1, 2
-#: page block -> (first row, row size, rows at most, offset of the state, of the text id, of the value's text id)
-ROWS = {
-    15: (4, 36, 8, 2, 4, 0),
-    36: (76, 38, 12, 6, 10, 12),
-    57: (76, 38, 12, 6, 12, 0),
-}
-PICKER = 38
-MODE_SCREEN = 99
 ARROWS = ("UP", "DOWN", "LEFT", "RIGHT")
 #: ``Lab.press`` holds a key for ``HOLD`` ms: the firmware reads the keys every 10 ms. The GUI has handled the key when it does
 #: nothing for this long (ms). On 5000 presses its pauses within one key were at most 30 after an arrow and 138 after another
@@ -64,10 +46,6 @@ class LabStopped(Exception):
     """The emulated camera faulted or refused a request."""
 
 
-class NoRow(Exception):
-    """A menu page has no such row, or the row is gray."""
-
-
 def serve() -> subprocess.Popen[str]:
     """Start a lab server (emulator/boot/lab-serve.mjs)."""
     env = dict(os.environ, OM_EMU_MODEL="E101", OM_EMU_DIR=emuenv.require_om_emu())
@@ -80,7 +58,7 @@ def serve() -> subprocess.Popen[str]:
     )
 
 
-class Lab:
+class Lab(Menu):
     """One emulated camera, started and in live view. ``texts``: the English texts by id, which rows are named by."""
 
     #: The build's Debug Log dictionary (``event_words``), for ``expect_event``.
@@ -134,6 +112,27 @@ class Lab:
         if "error" in answer:
             raise LabStopped(f"{op}: {answer['error']}")
         return answer["ok"]
+
+    def gui(self) -> int:
+        """The GUI state."""
+        return int(self.ask("gui"))
+
+    def block(self, n: int) -> list[int]:
+        """The bytes of a block of the menu's data."""
+        return list(self.ask("block", n=n))
+
+    def page(self) -> tuple[int, list[int]]:
+        """The block of the menu page that shows, and its bytes."""
+        block, data = self.ask("page")
+        return int(block), list(data)
+
+    def peek(self, at: int, n: int) -> bytes:
+        """The camera's memory."""
+        return bytes(self.ask("peek", at=at, n=n))
+
+    def save_myset(self, n: int, values: Mapping[int, int]) -> None:
+        """Save Myset n: the settings now with ``values`` over them."""
+        self.ask("myset", n=n, values=dict(values))
 
     def saw(self, what: str, value: object) -> None:
         """Keep a value that a check judged (``measured``)."""
@@ -222,124 +221,6 @@ class Lab:
     def dial(self) -> int:
         """The mode dial's state: 1-4 P, A, S, M, 49 iAUTO, 51 ART, 10 movie, 53-56 Myset1-4."""
         return int(self.ask("dial"))
-
-    def live_view(self) -> None:
-        """Press MENU until live view shows. In ART and SCN the camera starts on its list, which MENU leaves."""
-        for _ in range(8):
-            if self.ask("gui") >> 8 in LIVE_VIEW:
-                return
-            self.press("MENU")
-        raise LabStopped(f"no live view: GUI state 0x{self.ask('gui'):04X}")
-
-    def rows(self) -> list[tuple[int, int, int]]:
-        """The rows of the menu page: (text id, state, text id of the value beside it)."""
-        block, b = self.ask("page")
-        if block == PICKER:
-            return [(b[2] | b[3] << 8, SELECTED, 0)]
-        first, size, most, state, text, value = ROWS[block]
-        most = b[2] if block == 15 else most
-        found = []
-        for at in range(first, first + most * size, size):
-            if at + size > len(b):
-                break
-            word = [b[at + o] | b[at + o + 1] << 8 for o in (text, value)]
-            if word[0]:
-                found.append((word[0], b[at + state], word[1] if value else 0))
-        return found
-
-    def select(self, text: str) -> None:
-        """Put the cursor on the row, or the picker on the value, whose English text is ``text``."""
-        ids = {i for i, t in enumerate(self.texts) if t == text}
-        assert ids, f"no text {text!r} in the firmware"
-        seen: list[int] = []
-        for _ in range(90):
-            rows = self.rows()
-            here = next((r[0] for r in rows if r[1] == SELECTED), 0)
-            if here in ids:
-                return
-            if any(r[0] in ids and r[1] == GRAY for r in rows):
-                raise NoRow(f"{text} is gray")
-            if here in seen[:1] and len(seen) > 1:
-                break
-            seen.append(here)
-            below = (
-                [r[0] for r in rows[[r[1] for r in rows].index(SELECTED) :]]
-                if here
-                else []
-            )
-            listed = [r[0] for r in rows]
-            up = ids & set(listed) and not ids & set(below)
-            self.press("UP" if up else "DOWN")
-        raise NoRow(f"no row {text}: {[self.texts[i] for i in seen]}")
-
-    def open_menu(self, tab: str) -> None:
-        """From live view, open the full menu with the cursor on a tab's rows."""
-        self.live_view()
-        self.press("MENU", opens=[MODE_SCREEN])
-        for _ in range(8):
-            here = self.ask("block", n=MODE_SCREEN)[0]
-            if here == SETUP_PLACE:
-                break
-            self.press(_toward(here, SETUP_PLACE))
-        else:
-            raise NoRow("the mode screen has no SETUP")
-        self.press("OK", opens=[15])
-        if any(state == SELECTED for _, state, _ in self.rows()):
-            self.press("LEFT")
-        for _ in range(8):
-            b = self.ask("block", n=15)
-            if self.texts[b[0] | b[1] << 8] == tab:
-                break
-            self.press("DOWN")
-        else:
-            raise NoRow(f"the menu has no tab {tab}")
-        self.press("RIGHT")
-
-    def place(self, name: str) -> None:
-        """From live view, open the mode screen and move to a shooting mode's place (iAUTO's holds the Mysets)."""
-        want = PLACES[name]
-        self.live_view()
-        self.press("MENU", opens=[MODE_SCREEN])
-        for _ in range(12):
-            here = self.ask("block", n=MODE_SCREEN)[0]
-            if here == want:
-                return
-            if here in COLUMN and want in COLUMN:
-                self.press("DOWN" if here < want else "UP")
-            else:
-                self.press(_toward(here, want))
-        raise NoRow(f"the mode screen does not reach {name}")
-
-    def mode(self, name: str) -> None:
-        """Choose a shooting mode on the mode screen from live view."""
-        self.place(name)
-        self.press("OK")
-        if name in ("ART", "SCN"):
-            self.press("OK")
-        self.live_view()
-
-    def menu(self, tab: str, *rows: str, choose: str | None = None) -> None:
-        """Go to a row by its texts from live view; with ``choose``, set that value and go back to live view."""
-        self.open_menu(tab)
-        for i, row in enumerate(rows):
-            self.select(row)
-            if i + 1 < len(rows) or choose is not None:
-                self.press("RIGHT", opens=[*ROWS, PICKER])
-        if choose is not None:
-            self.select(choose)
-            self.press("OK")
-            self.live_view()
-
-
-def _column(place: int) -> int:
-    """The column of a place of the mode screen, from the left."""
-    return {SETUP_PLACE: 5}.get(place, min(place, COLUMN.start) - 2)
-
-
-def _toward(here: int, want: int) -> str:
-    """The arrow of the shorter way from one place of the mode screen to another."""
-    right = (_column(want) - _column(here)) % RING
-    return "RIGHT" if 2 * right <= RING else "LEFT"
 
 
 def eventually(

@@ -18,9 +18,10 @@ from feature_checks import (
     show_custom_menu,
 )
 from featurecases import ON_CAMERA, CameraCase, case
-from featurelab import DIALS, GRAY, Lab
+from featurelab import Lab
 
 from epm2mod import camrecipes
+from epm2mod.cammenu import DIALS, GRAY
 from epm2mod.testcases import CAMERA, EMULATOR
 
 

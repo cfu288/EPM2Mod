@@ -15,7 +15,8 @@ from fakecam import FakeCamera
 
 import envs
 from conftest import stop_on_signals
-from epm2mod import camlink, cammovie, camprim, camrestore
+from epm2mod import camlink, cammovie, camprim, camrecipes, camrestore
+from epm2mod.camera import Camera, File
 
 pytestmark = pytest.mark.filterwarnings("ignore")
 
@@ -102,7 +103,7 @@ def test_a_second_ctrl_c_waits_for_the_restore(tmp_path: Path, monkeypatch: pyte
         env.close()
     assert camera.settings[78] == [1, 1]
     assert (tmp_path / "restore.txt").is_file()
-    assert ("live", 0x200) in link.log  # the session ended after the restore
+    assert ("end",) in link.log  # the session ended after the restore
 
 
 @pytest.mark.usefixtures("session_signals")
@@ -229,20 +230,25 @@ def test_the_session_end_puts_the_menu_place_back(tmp_path: Path, monkeypatch: p
 
 
 
+def keep(link: Any, size: int, copy: Path) -> None:
+    """``envs.keep_and_delete`` for the file of the copy's name, which the camera lists with ``size`` bytes."""
+    handle = next(h for h, n in link.handles.items() if n == copy.name)
+    envs.keep_and_delete(Camera(camrecipes.Cam(link)), File(handle, copy.name, size), copy)
+
+
 def test_a_file_kept_for_the_record_leaves_the_card(tmp_path: Path) -> None:
     """e2e run 2: the normal movie left its 42 MB movie on the owner's card. The record keeps a whole copy, and the
     card loses the file; a short copy keeps the file on the card."""
     camera = FakeCamera()
     camera.card["PC140022.MOV"] = b"m" * 900
     link = camera.link()
-    handle = next(h for h, n in link.handles.items() if n == "PC140022.MOV")
-    assert envs.keep_and_delete(link, handle, 900, tmp_path / "PC140022.MOV") == 0x2001
+    keep(link, 900, tmp_path / "PC140022.MOV")
     assert (tmp_path / "PC140022.MOV").read_bytes() == b"m" * 900
     assert "PC140022.MOV" not in camera.card
     camera.card["PC140023.MOV"] = b"m" * 900
     link = camera.link()
-    handle = next(h for h, n in link.handles.items() if n == "PC140023.MOV")
-    assert envs.keep_and_delete(link, handle, 901, tmp_path / "PC140023.MOV") == 0  # short: kept
+    with pytest.raises(RuntimeError, match="still on the card"):  # short: kept
+        keep(link, 901, tmp_path / "PC140023.MOV")
     assert "PC140023.MOV" in camera.card
 
 
@@ -253,9 +259,9 @@ def test_a_copy_that_differs_keeps_the_file(tmp_path: Path, monkeypatch: pytest.
     camera = FakeCamera()
     camera.card["PC140024.MOV"] = b"m" * 900
     link = camera.link()
-    handle = next(h for h, n in link.handles.items() if n == "PC140024.MOV")
     monkeypatch.setattr(Path, "read_bytes", lambda _: b"x" * 900)
-    assert envs.keep_and_delete(link, handle, 900, tmp_path / "PC140024.MOV") == 0
+    with pytest.raises(RuntimeError, match="still on the card"):
+        keep(link, 900, tmp_path / "PC140024.MOV")
     assert "PC140024.MOV" in camera.card and not any(e[0] == "delete" for e in link.log)
 
 
@@ -379,12 +385,12 @@ def test_evidence_collision_preserves_both_copies(tmp_path: Path) -> None:
     """An earlier file of the same size cannot stand in for this run's evidence."""
     camera = FakeCamera({"P1.JPG": b"new"})
     link = camera.link()
-    handle = next(h for h, name in link.handles.items() if name == "P1.JPG")
     old = tmp_path / "P1.JPG"
     old.write_bytes(b"old")
-    assert envs.keep_and_delete(link, handle, 3, old) == 0
+    with pytest.raises(RuntimeError, match="still on the card"):
+        keep(link, 3, old)
     copy = envs.evidence_path(tmp_path, old.name)
-    assert envs.keep_and_delete(link, handle, 3, copy) == 0x2001
+    keep(link, 3, copy)
     assert old.read_bytes() == b"old" and copy.read_bytes() == b"new"
 
 

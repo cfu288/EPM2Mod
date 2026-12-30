@@ -25,6 +25,7 @@ from fakecam import FakeCamera, FakeLink
 from featurecases import CameraCase, NotRun, case
 
 from epm2mod import camcard, camempty, camlink, cammovie, camprim, camrecipes, camrestore, macptp, testcases
+from epm2mod.camera import Camera
 from epm2mod.errors import UnavailableError
 
 pytestmark = pytest.mark.filterwarnings("ignore")
@@ -162,14 +163,13 @@ def test_a_copy_that_fails_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     """The case fails, and its photo still leaves the card at its end, after a good copy."""
     world, real, failed = made(tmp_path, monkeypatch), envs.keep_and_delete, []
 
-    def copy_(*args: Any) -> int:
+    def copy_(*args: Any) -> None:
         if not failed:
             failed.append(1)
             raise OSError("no space left on device")
-        return real(*args)
+        real(*args)
 
-    for module in (envs, featurecases):
-        monkeypatch.setattr(module, "keep_and_delete", copy_, raising=False)
+    monkeypatch.setattr(envs, "keep_and_delete", copy_)
     before = mine(world.camera)
     outcome, why, _ = world.case(case_of(a_photo))
     assert outcome == "failed" and "no space left" in why
@@ -361,8 +361,7 @@ def test_my_own_file_stays(world: World) -> None:
 
 def test_a_photo_that_cannot_be_removed(session: Session, world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """The case fails and names the file, the next case runs, and so does the end."""
-    for module in (envs, featurecases):
-        monkeypatch.setattr(module, "keep_and_delete", lambda *_: 0x200F, raising=False)
+    monkeypatch.setattr(camprim, "delete_object", lambda *_: 0x200F)
     assert session.run(BUTTON, case_of(a_photo)) == "failed"
     reason = testcases.load(session.folder, BUTTON)["attempts"][-1]["reason"]
     assert "P1010101.JPG: it is still on the card (answer 0x200F)" in reason  # not a photo to judge
@@ -699,7 +698,7 @@ def test_a_script_with_other_letters_is_mine(world: World) -> None:
     """The card's names have no upper and lower case: an open would replace it."""
     world.camera.card[card.FILE.lower()] = b"my script"
     with pytest.MonkeyPatch.context() as patch:  # the made-up card has names of capitals only
-        patch.setattr(envs, "whole_root", lambda link: [card.FILE.lower()], raising=False)
+        patch.setattr(Camera, "root_files", lambda *_, **__: [card.FILE.lower()])
         outcome, why, _ = world.case(case_of(lambda c: c.env.write_card_file(card.FILE, card.DATA), 0))
     assert outcome == "failed" and "FileExistsError" in why
 

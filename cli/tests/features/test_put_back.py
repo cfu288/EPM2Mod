@@ -26,7 +26,7 @@ def test_session_end(c: CameraCase) -> None:
     c.lab.mode("S" if mine["dial"] == A else "A")
     dial = c.lab.dial()
     c.require("another shooting mode than mine", dial != mine["dial"], dial)
-    if camcard.can_write(lambda at, n: bytes(c.lab.ask("peek", at=at, n=n))):
+    if camcard.can_write(c.lab.peek):
         c.env.write_card_file(*WRITTEN)
     c.measure("what the end of a session reports as left", c.env.back(), [])
     now_all = c.env.state()

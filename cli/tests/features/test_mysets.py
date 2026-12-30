@@ -6,7 +6,6 @@ import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from cameralab import card_flags
 from fanout import Profile
 from feature_checks import (
     FN,
@@ -25,9 +24,11 @@ from feature_checks import (
     ready,
 )
 from featurecases import CameraCase, NotRun, case
-from featurelab import DIALS, Lab, eventually
+from featurelab import Lab, eventually
 
 from epm2mod import camrecipes
+from epm2mod.camera import card_flags
+from epm2mod.cammenu import DIALS
 from epm2mod.testcases import CAMERA, EMULATOR
 
 #: What the cases save in each Myset: exposure compensation, WB, AF target, highlight, shooting mode (3 P, 4 A, 5 S).
@@ -38,8 +39,7 @@ SAVED: dict[int, dict[int, int]] = {
     4: {2: -85, 9: 0, 85: 31, 384: 1, 43: 4},
 }
 MYSETS_FOR_IAUTO, ON = 442, 1
-#: The mode that the mode screen's place of iAUTO offers: 16 to 19 for Myset1 to Myset4.
-OFFERED = 0x7F00E0DC
+
 #: The GUI state of live view; a recording has another one.
 LIVE_VIEW = 0x5100
 #: The mode dial's state with Myset1 on; the others follow it.
@@ -64,7 +64,7 @@ def give(
     """Exactly these Mysets saved, as ``SAVED``; Fn and the movie button on a Myset; the Mysets on the mode screen."""
     lab.ask("put", values={999 + n: 0 for n in range(1, 9)})
     for n in mysets:
-        lab.ask("myset", n=n, values=SAVED[n])
+        lab.save_myset(n, SAVED[n])
     values = {MYSETS_FOR_IAUTO: int(screen)}
     if fn:
         values[FN_FUNCTION] = MYSET1 + fn - 1
@@ -113,16 +113,6 @@ def is_on(lab: Lab, n: int) -> None:
     lab.saw(f"Myset{n}", f"mode dial {dial}, settings {got}")
     assert dial == MYSET1_DIAL + n - 1, f"Myset{n} is not on: mode dial {dial}"
     assert got == SAVED[n], f"Myset{n} is on with {got}, saved {SAVED[n]}"
-
-
-def choose(lab: Lab, n: int) -> None:
-    """Load Myset n from the mode screen, in the place of iAUTO."""
-    lab.place("iAUTO")
-    for _ in range(4):
-        if lab.ask("peek", at=OFFERED, n=1)[0] == 15 + n:
-            break
-        lab.press("DOWN")
-    lab.press("OK")
 
 
 def nothing_happens(lab: Lab, key: str, refused: str = "") -> None:
@@ -208,7 +198,7 @@ def test_save(lab: Lab, p: Profile) -> None:
 def test_load_on_the_mode_screen(lab: Lab, p: Profile) -> None:
     """A Myset that I choose on the mode screen loads with what I saved in it, its shooting mode included."""
     for n in SAVED:
-        choose(lab, n)
+        lab.myset(n)
         is_on(lab, n)
         lab.live_view()
 
@@ -223,7 +213,7 @@ def test_load_on_the_mode_screen(lab: Lab, p: Profile) -> None:
 def test_leave_on_the_mode_screen(lab: Lab, p: Profile) -> None:
     """MENU, OK leaves the Myset and brings my settings back."""
     dial, before = lab.dial(), lab.table()
-    choose(lab, 2)
+    lab.myset(2)
     if not lab.until(lambda: lab.dial() == MYSET1_DIAL + 1):
         raise NotRun(f"Myset2 did not load: mode dial {lab.dial()}")
     lab.live_view()
@@ -242,7 +232,7 @@ def test_leave_on_the_mode_screen(lab: Lab, p: Profile) -> None:
 def test_fn_leaves_a_myset_from_the_mode_screen(lab: Lab, p: Profile) -> None:
     """Fn leaves a Myset that I chose on the mode screen, and brings my settings back."""
     dial, before = lab.dial(), lab.table()
-    choose(lab, 1)
+    lab.myset(1)
     is_on(lab, 1)
     lab.press(FN)
     left(lab, dial, before)
@@ -282,7 +272,7 @@ def test_only_saved_mysets_are_offered(lab: Lab, p: Profile) -> None:
     lab.place("iAUTO")
     offered = set()
     for _ in range(4):
-        offered.add(lab.ask("peek", at=OFFERED, n=1)[0] - 15)
+        offered.add(lab.offered())
         lab.press("DOWN")
     lab.live_view()
     lab.saw("offered", sorted(offered))
@@ -661,7 +651,7 @@ def reset_on_screen(lab: Lab, p: Profile) -> None:
 )
 def test_reset_basic_with_a_myset_on_by_the_mode_screen(lab: Lab, p: Profile) -> None:
     """Reset, Basic with a Myset on by the mode screen leaves the Myset and gives the default settings."""
-    as_reset_without_a_myset(lab, 2, lambda: choose(lab, 2))
+    as_reset_without_a_myset(lab, 2, lambda: lab.myset(2))
 
 
 # ---- on the camera

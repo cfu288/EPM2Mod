@@ -1,15 +1,18 @@
-"""How the camera cases read a file of the card's root (``envs.card_file``)."""
+"""How the camera cases read a file of the card's root (``Camera.read_file``)."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any, cast
 
 import pytest
-from envs import card_file
 
-from epm2mod import camprim
+from epm2mod import camprim, camrecipes
+from epm2mod.camera import Camera
+from epm2mod.errors import UnavailableError
 
 DATA = bytes(range(256)) * 4
+CAMERA = Camera(camrecipes.Cam(cast(Any, None)))
 
 
 def answers(monkeypatch: pytest.MonkeyPatch, lost: Callable[[int], bool]) -> None:
@@ -31,11 +34,11 @@ def answers(monkeypatch: pytest.MonkeyPatch, lost: Callable[[int], bool]) -> Non
 def test_a_sector_with_a_lost_row_is_read_again(monkeypatch: pytest.MonkeyPatch) -> None:
     """Without it the bytes after the row shift, and a good file looks wrong."""
     answers(monkeypatch, lambda n: n == 1)
-    assert card_file(None, "A.BIN") == DATA
+    assert CAMERA.read_file("A.BIN") == DATA
 
 
 def test_a_sector_that_never_comes_whole_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """It says so and gives no bytes."""
     answers(monkeypatch, lambda n: n > 0)
-    with pytest.raises(AssertionError, match="sector 101: 31 of 32 rows"):
-        card_file(None, "A.BIN")
+    with pytest.raises(UnavailableError, match="sector 101: 31 of 32 rows"):
+        CAMERA.read_file("A.BIN")

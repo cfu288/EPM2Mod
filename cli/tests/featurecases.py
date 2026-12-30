@@ -42,16 +42,14 @@ from envs import (
     ROOT,
     STOCK_ERRORS,
     clock_unset,
-    root_files,
 )
 from fanout import Profile
-from featurelab import DIALS, Lab, event_words, serve
+from featurelab import Lab, event_words, serve
 
 import emuenv  # type: ignore[import-not-found]  # featurelab puts emulator/ on the path
 
 from epm2mod import (
     camempty,
-    camlink,
     camprim,
     camrecipes,
     camrestore,
@@ -61,6 +59,8 @@ from epm2mod import (
     scriptlab,
     testcases,
 )
+from epm2mod.camera import Camera
+from epm2mod.cammenu import DIALS
 from epm2mod.paths import RepoPaths
 from epm2mod.pipeline import build_image, load_specs
 from epm2mod.stock import read_stock
@@ -650,8 +650,6 @@ BATTERY = 50
 #: The file that camera cases write into the card's root: a camera script's place, which no photographer uses, and its
 #: bytes, by which it is known (envs.CameraEnv.clear).
 WRITTEN = ("EPM2CMD.BIN", b"".join(n.to_bytes(4, "big") for n in range(1000)))
-#: The longest wait for a photo's bytes on the card (s): a 60" exposure and its noise reduction (camrun.SHOT_WAIT).
-SAVED = camrun.SHOT_WAIT
 
 
 #: The menu texts of the loaded language (a table of addresses), and the text of each ART entry's name by its Picture Mode.
@@ -731,7 +729,7 @@ class CameraCase:
             with self.env.released():
                 yield
         finally:  # also after a failure: the camera is put back over the new link
-            self.lab.link = self.env.link
+            self.lab.cam.link = self.env.link
             if (
                 self.env.link is not None
             ):  # else it did not come back, or another one did
@@ -1101,7 +1099,8 @@ class Body:
 
     def root(self) -> list[str]:
         """The names of the files in the card's root."""
-        return root_files(self.link)
+        names: list[str] = self.env.camera.root_files()
+        return names
 
     def found(self) -> dict[str, Any]:
         """The state in which the session found the camera."""
@@ -1132,10 +1131,7 @@ class Body:
 
     def shutter_count(self, link: Any) -> int:
         """The shutter count."""
-        answer = camprim.sdk_api(link, "l06")
-        found = re.search(r"API_MAINTENANCE_RELEASE\s+0x([0-9A-Fa-f]+)", answer)
-        assert found, f"no shutter count: {answer[:120]}"
-        return int(found[1], 16)
+        return Camera(camrecipes.Cam(link)).shutter_count()
 
     def collect(
         self,
@@ -1152,27 +1148,16 @@ class Body:
         Raises:
             AssertionError: there are more shots than ``count`` or fewer, so one may be the owner's: none was removed.
         """
-        before = camprim.object_handles(self.link)
-        self.env.expect(count, kinds)
-        files_to_come = count * len(self.env.made["kinds"])
-        act()
-        new: set[int] = set()
-        start = time.monotonic()
-        while time.monotonic() - start < SAVED:
-            case.log("")
-            case.lab.wait(camrun.POLL)
-            if camrun.recording(self.link):
-                start = time.monotonic()
-                continue
-            if camrecipes.sync_objects(self.cam) != camlink.OK:
-                continue
-            found = camprim.object_handles(self.link) - before
-            if found != new:
-                new, start = found, time.monotonic()
-            if len(new) >= files_to_come:
-                break
-        infos = {h: camprim.object_info(self.link, h) for h in sorted(new)}
-        files = {h: (i.name, i.size) for h, i in infos.items() if not i.folder}
+
+        def shoot() -> int:
+            """Do ``act``; the number of files to come."""
+            self.env.expect(count, kinds)
+            files_to_come: int = count * len(self.env.made["kinds"])
+            act()
+            return files_to_come
+
+        new = case.lab.new_files(shoot, meanwhile=lambda: case.log(""))
+        files = {f.handle: (f.name, f.size) for f in new}
         if keep:
             self.env.own(files)
             handles = {n: h for h, (n, _) in files.items()}

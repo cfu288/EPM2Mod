@@ -280,8 +280,8 @@ def test_the_soak_counts_until_the_streaming_code_changes(tmp_path: Path) -> Non
 
     soak, movie = after("tests/envs.py", "class", "class")
     for file, old, new in (
-        ("tests/features/test_webcam.py", '"start (a normal movie)"', '"start"'),
-        ("tests/envs.py", "MOVIE_OPEN = (5", "MOVIE_OPEN = (4, 5"),
+        ("tests/features/test_webcam.py", "c.lab.movie(10)", "c.lab.movie(11)"),
+        ("src/epm2mod/camera.py", "MOVIE_OPEN = (5", "MOVIE_OPEN = (4, 5"),
         ("tests/featurecases.py", "BATTERY = 50", "BATTERY = 49"),
     ):
         now = after(file, old, new)
@@ -368,7 +368,7 @@ def test_what_a_camera_case_depends_on() -> None:
         "cli/tests/featurecases.py:Body.collect",
         "cli/tests/featurecases.py:exif",
         "cli/tests/featurecases.py:CameraCase.finish",
-        "cli/tests/cameralab.py:CameraLab.select",
+        "cli/src/epm2mod/camera.py:Camera.select",
         "cli/src/epm2mod/camrecipes.py:take_photo",
         "data/cam/allow.json",
     ):

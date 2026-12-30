@@ -29,8 +29,9 @@ from feature_checks import (
     spec,
 )
 from featurecases import ON_CAMERA, CameraCase, NotRun, case
-from featurelab import DIALS, Lab, eventually
+from featurelab import Lab, eventually
 
+from epm2mod.cammenu import DIALS
 from epm2mod.testcases import CAMERA, EMULATOR
 
 #: setting 451 -> the distance Preset MF sends the lens to, in mm.
@@ -201,7 +202,7 @@ def in_p(lab: Lab, p: Profile) -> None:
     if lab.dial() != DIALS["P"]:
         lab.mode("P")
     lab.ask("put", values={999 + n: 0 for n in range(1, 9)})
-    lab.ask("myset", n=1, values={291: S_AF, 677: 0})
+    lab.save_myset(1, {291: S_AF, 677: 0})
     lab.ask("put", values={MOVIE_FUNCTION: MYSET1})
 
 

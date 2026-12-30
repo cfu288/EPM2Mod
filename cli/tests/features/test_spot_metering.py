@@ -8,8 +8,9 @@ from pathlib import Path
 from fanout import Profile
 from feature_checks import EXPOSURE, S_AF, focus_mode, show_custom_menu
 from featurecases import ON_CAMERA, CameraCase, NotRun, case
-from featurelab import Lab, NoRow
+from featurelab import Lab
 
+from epm2mod.cammenu import NoRow
 from epm2mod.testcases import CAMERA, EMULATOR
 
 #: Metering (1: spot), the kind of spot metering (0 Spot, 1 Hilight, 2 Shadow), and the rows' settings.

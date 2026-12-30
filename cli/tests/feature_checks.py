@@ -8,7 +8,9 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from fanout import Profile
-from featurelab import DIALS, Lab, eventually
+from featurelab import Lab, eventually
+
+from epm2mod.cammenu import DIALS
 
 ROOT = Path(__file__).resolve().parents[2]
 

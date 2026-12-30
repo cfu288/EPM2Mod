@@ -15,8 +15,9 @@ from feature_checks import (
     show_custom_menu,
 )
 from featurecases import NotRun, case
-from featurelab import PICKER, ROWS, SELECTED, Lab
+from featurelab import Lab
 
+from epm2mod.cammenu import PICKER, ROWS, SELECTED
 from epm2mod.testcases import EMULATOR
 
 #: The high byte of the menu's GUI state.
@@ -137,7 +138,7 @@ def myset_on(lab: Lab, p: Profile) -> None:
     """Myset1 on, by Fn: it holds S."""
     before(lab, p)
     lab.ask("put", values={1000 + n: 0 for n in range(8)})
-    lab.ask("myset", n=1, values={2: 0, 24: 5, 43: 5, 447: 1, 448: 0})
+    lab.save_myset(1, {2: 0, 24: 5, 43: 5, 447: 1, 448: 0})
     lab.ask("put", values={FN_FUNCTION: MYSET1})
     lab.key(FN, 1500)
     assert lab.dial() == 53, f"Myset1 is not on: mode dial {lab.dial()}"

@@ -23,7 +23,6 @@ from typing import Any, NoReturn
 import pytest
 
 from epm2mod import (
-    camcard,
     camempty,
     camlink,
     camprim,
@@ -33,6 +32,7 @@ from epm2mod import (
     camshell,
     macptp,
 )
+from epm2mod.camera import FILES_OF, Camera, File
 from epm2mod.errors import Epm2ModError, UnavailableError
 from epm2mod.fileio import write_json
 
@@ -184,7 +184,7 @@ class Recorded:
 def let_go(link: Any) -> None:
     """Release the keys that a stopped step holds (``Recorded.down``)."""
     for key in reversed(list(link.down)):
-        camprim.shell(link, f"ui key {key} 1")
+        camprim.ui_key(link, camprim.Key(int(key.removeprefix("skey "))), 1)
 
 
 #: What the flight recorder peeks each second: name -> (uncached address, bytes). V = the firmware code that reads or
@@ -308,36 +308,6 @@ class AnotherCamera(Epm2ModError):
     """The camera on the cable is not the one of this session. Nothing was written on it."""
 
 
-#: The files of one shot, by what ``camrecipes.picture_quality`` says of the camera's image quality.
-FILES_OF = {"both": ("JPG", "ORF"), "raw": ("ORF",), "jpeg": ("JPG",)}
-
-
-#: MOV_TASK's states (cammovie.MOV_STATE) in which a movie is not whole on the card yet: 5 starts, 6 records, 10 and 11
-#: close the file. In 10 the card is idle and the refresh answers "done", without the movie (camera 2026-12-26, 5 of 8).
-MOVIE_OPEN = (5, 6, 10, 11)
-
-
-def sync(cam: camrecipes.Cam) -> None:
-    """Bring the camera's list up to the card, once a movie is closed. An old list says nothing about which files are new.
-    0x2019 is "not now, ask again", which the camera answers for some seconds after a movie.
-    """
-    from epm2mod import cammovie
-
-    for _ in range(30):
-        state = camprim.peek(cam.link, cammovie.MOV_STATE, 4)
-        if int.from_bytes(state, "little") not in MOVIE_OPEN:
-            break
-        cam.wait(0.5)
-    else:
-        raise RuntimeError("the camera is still recording or closing a movie")
-    for _ in range(10):
-        answer = camrecipes.sync_objects(cam)
-        if answer == camlink.OK:
-            return
-        cam.wait(1.0)
-    raise RuntimeError(f"cannot refresh the camera's list of files: 0x{answer:04X}")
-
-
 class CameraEnv(Env):
     """The E-PM2 over the cable, on the machine it is plugged into: the cable runner, with our session in USB mode MTP
     shooting from the computer (live 1) so the camera shows still live view, keys and the shell answer. The camera is
@@ -407,8 +377,8 @@ class CameraEnv(Env):
                 self, REPORTS / f"flight-{stamp}.jsonl", self.words
             )
         self.found = self.mode  # the USB mode the session gives back at its end
-        #: the files in the camera's list when a case began, by object, and the link they came from
-        self.listed: dict[int, tuple[str, int]] = {}
+        #: the files in the camera's list when a case began, and the link they came from
+        self.listed: list[File] = []
         self.listed_on: Any = None
         #: what the case that runs has on the card (``begin``); None between the cases
         self.made: dict[str, Any] | None = None
@@ -503,7 +473,7 @@ class CameraEnv(Env):
                     saved["mysets"] = None
                 left = differs(saved, now)
                 if (made := saved.get("made")) is not None:
-                    there = {n.upper() for n in root_files(self.link)}
+                    there = {n.upper() for n in self.camera.root_files()}
                     left += [n for n in made["root"] if n.upper() in there]
                     names = Counter(name for name, _ in self.files().values())
                     was = Counter(name for name, _ in made["before"])
@@ -557,6 +527,13 @@ class CameraEnv(Env):
             self.link = camrecipes.restart_camera(cam, "mtp", self.opener)
             self.cam = camrecipes.Cam(self.link, say=self.said.append)
         self.mark(f"battery after the restart: {camrecipes.read_power(self.cam)}")
+
+    @property
+    def camera(self) -> Camera:
+        """The Python API on the session's link."""
+        assert self.cam is not None, "no link in this USB mode"
+        self.cam.link = self.link
+        return Camera(self.cam, self.mode, shooting=True)
 
     def alive(self) -> bool:
         """The link still answers."""
@@ -653,26 +630,17 @@ class CameraEnv(Env):
     @contextlib.contextmanager
     def released(self) -> Iterator[None]:
         """Close our link while a check runs the shipped CLI or app, which opens its own; open it again after."""
-        from epm2mod import camprim
-
         self.recover_battery()
         self.mark("link released")
-        with self.lock:
-            with contextlib.suppress(Exception):  # the link may be gone already
-                camprim.live(self.link, 0x200)
-            self.link.close()
-            self.link = None
+        with self.lock:  # the flight recorder reads no link from here on
+            camera, old, self.link = self.camera, self.link, None
         try:
-            yield
-        finally:
-            with self.lock:
-                self.link = self.opener("mtp")
-                if self.cam is None:
-                    self.cam = camrecipes.Cam(self.link, say=self.said.append)
-                else:  # the same Cam: a settings_for block around this one writes back over the new link
-                    self.cam.link = self.link
-                camrecipes.start_shooting(self.cam)
-            self.mark("link back")
+            with camera.released(self.opener):
+                yield
+        finally:  # a camera that did not come back leaves no link
+            if camera.link is not old:
+                self.link = camera.link
+                self.mark("link back")
 
     def state(self) -> dict[str, Any]:
         """The settings, the Mysets and the shooting mode now (``camrestore.read``); empty while the link is released or in a mode without a shell."""
@@ -705,15 +673,14 @@ class CameraEnv(Env):
     def files(self, fresh: bool = False) -> dict[int, tuple[str, int]]:
         """The files in the camera's list: object -> (name, size). Those of before the case are read once; ``fresh``: all are
         read now."""
-        known = self.listed if self.listed_on is self.link and not fresh else {}
-        out = {}
-        for handle in camprim.object_handles(self.link):
-            if handle not in known:
-                info = camprim.object_info(self.link, handle)
-                if info.folder:
-                    continue
-            out[handle] = known.get(handle) or (info.name, info.size)
-        return out
+        known = self.listed if self.listed_on is self.link and not fresh else ()
+        return {f.handle: (f.name, f.size) for f in self.camera.files(known)}
+
+    def list_files(self) -> None:
+        """Refresh the camera's list and keep its files as ``listed``."""
+        self.camera.sync()
+        known = self.listed if self.listed_on is self.link else ()
+        self.listed, self.listed_on = self.camera.files(known), self.link
 
     def whole_card(self) -> tuple[Counter[str], int]:
         """(the names of the files with bytes in them, the free bytes), once two readings 2 s apart are the same: a file can
@@ -724,10 +691,9 @@ class CameraEnv(Env):
         """
         last = None
         for _ in range(10):
-            sync(self.cam)  # type: ignore[arg-type]
-            self.listed, self.listed_on = self.files(), self.link
+            self.list_files()
             now = (
-                Counter(name for name, size in self.listed.values() if size),
+                Counter(f.name for f in self.listed if f.size),
                 camprim.free_bytes(self.link),
             )
             if now == last:
@@ -759,11 +725,10 @@ class CameraEnv(Env):
         in the picture folders and in the ``root_before``; ``to_come``, how many shots or movies it makes now and has not
         found yet, each with a file of each of the ``kinds``; ``found``, those that are its own by that number; ``root``, what it writes there by name.
         """
-        sync(self.cam)  # type: ignore[arg-type]
-        self.listed, self.listed_on = self.files(), self.link
+        self.list_files()
         self.made = {
-            "before": sorted([n, s] for n, s in self.listed.values()),
-            "root_before": sorted(root_files(self.link)),
+            "before": sorted([f.name, f.size] for f in self.listed),
+            "root_before": sorted(self.camera.root_files()),
             "to_come": 0,
             "kinds": [],
             "found": [],
@@ -786,15 +751,14 @@ class CameraEnv(Env):
 
         Raises:
             FileExistsError: the card has one of that name, which is the owner's.
-            RuntimeError: the camera's list of the root may not be whole, so nobody knows. Nothing was written.
+            UnavailableError: the camera's list of the root may not be whole, so nobody knows. Nothing was written.
         """
         assert self.made is not None, "no case runs"
-        if name.upper() in {n.upper() for n in whole_root(self.link)}:
+        if name.upper() in {n.upper() for n in self.camera.root_files(whole=True)}:
             raise FileExistsError(name)
         self.made["root"][name] = {"data": data.hex(), "whole": False}
         self.save()
-        with self.link.lock:  # the flight recorder reads on this link too
-            camcard.write_file(self.link.wrap, name, data)
+        self.camera.write_card([(name, data)])
         self.made["root"][name]["whole"] = True
         self.save()
 
@@ -833,7 +797,7 @@ class CameraEnv(Env):
         # an empty movie of a webcam session goes at the next start of the webcam
         was = Counter(name for name, size in self.made["before"] if size)
         gone = sorted((was - now).elements())
-        gone += sorted(set(self.made["root_before"]) - set(root_files(self.link)))
+        gone += sorted(set(self.made["root_before"]) - set(self.camera.root_files()))
         return (
             f"files from before the test are missing, so this may be another card and nothing was removed: {some(gone)}"
             if gone
@@ -845,7 +809,8 @@ class CameraEnv(Env):
 
         Raises:
             AssertionError: they may not be the case's (``own``), or the card is another one: none was removed.
-            RuntimeError: the camera did not remove one, or its copy was not whole.
+            RuntimeError: the copy of one is not whole, so it stays.
+            UnavailableError: the camera did not remove one.
         """
         if not new:
             return {}
@@ -855,11 +820,7 @@ class CameraEnv(Env):
         out = {}
         for handle, (name, size) in sorted(new.items()):
             copy = evidence_path(REPORTS / "cases", name)
-            answer = keep_and_delete(self.link, handle, size, copy)
-            if answer != camlink.OK:
-                raise RuntimeError(
-                    f"{name}: it is still on the card (answer 0x{answer:04X})"
-                )
+            keep_and_delete(self.camera, File(handle, name, size), copy)
             out[name] = copy
             self.moved.append(name)
         return out
@@ -873,7 +834,7 @@ class CameraEnv(Env):
         left: list[str] = []
         first = len(self.moved)
         try:
-            sync(self.cam)  # type: ignore[arg-type]
+            self.camera.sync()
             if self.made["root"] and (why := self.other_card()):
                 return [], [why]
             for name in list(self.made["root"]):
@@ -907,15 +868,14 @@ class CameraEnv(Env):
         assert self.made is not None
         entry = self.made["root"][name]
         data = bytes.fromhex(entry["data"])
-        there = {n.upper(): n for n in root_files(self.link)}
-        if name.upper() not in there:
+        if name.upper() not in {n.upper() for n in self.camera.root_files()}:
             return ""
-        got = card_file(self.link, name)
+        got = self.camera.read_file(name)
         if got != data and (entry["whole"] or not data.startswith(got)):
             return "it holds other bytes than the test wrote, so it stays"
-        with self.link.lock:
-            camcard.remove(self.link.wrap, name)
-        still = name.upper() in {n.upper() for n in root_files(self.link)}
+        with contextlib.suppress(UnavailableError):  # the list below says it
+            self.camera.remove_file(name)
+        still = name.upper() in {n.upper() for n in self.camera.root_files()}
         return "it is still there" if still else ""
 
     def back(self) -> list[str]:
@@ -995,8 +955,6 @@ class CameraEnv(Env):
                 self.flight.stop()
             if self.state_file is None:  # nothing was changed
                 with contextlib.suppress(Exception):
-                    camprim.live(self.link, 0x200)
-                with contextlib.suppress(Exception):
                     self.link.close()
                 return []
             left = self.back() if self.alive() else self.recover()
@@ -1031,8 +989,6 @@ class CameraEnv(Env):
                     camrestore.save(self.link)
                 else:
                     self.switch(self.found)  # the restart ends our session
-                    return
-            camprim.live(self.link, 0x200)
         finally:
             if self.link is not None:
                 self.link.close()
@@ -1100,45 +1056,28 @@ def evidence_path(folder: Path, name: str) -> Path:
     return path
 
 
-def keep_and_delete(link: Any, handle: int, size: int, path: Path) -> int:
+def keep_and_delete(camera: Camera, file: File, path: Path) -> None:
     """Copy one file of the card into ``path`` (the record), then delete it from the card, as every other e2e test
-    puts the card back (e2e run 2: the normal movie left a 42 MB movie on the owner's card); return DeleteObject's
-    answer. The file stays on the card (answer 0) when the copy is short or the saved copy's sha256 differs from the
-    bytes read; ``camprim.delete_object`` refuses a folder."""
-    data = camprim.read_object(link, handle, size)
+    puts the card back (e2e run 2: the normal movie left a 42 MB movie on the owner's card).
+
+    Raises:
+        RuntimeError: the copy is short, the saved copy's sha256 differs from the bytes read, or ``path`` exists. The
+            file stays on the card.
+        UnavailableError: the camera did not remove it.
+    """
+    data = camera.read_file(file)
     path.parent.mkdir(parents=True, exist_ok=True)
-    if len(data) != size:
-        return 0
+    stays = f"{file.name}: it is still on the card"
+    if len(data) != file.size:
+        raise RuntimeError(f"{stays}: only {len(data)} of {file.size} bytes were read")
     try:
         with path.open("xb") as output:
             output.write(data)
     except FileExistsError:
-        return 0
+        raise RuntimeError(f"{stays}: {path} exists") from None
     if hashlib.sha256(path.read_bytes()).digest() != hashlib.sha256(data).digest():
-        return 0
-    return camprim.delete_object(link, handle)
-
-
-def root_files(link: Any) -> list[str]:
-    """The files of the card's root (``file ls -l``), which the camera's MTP list never holds (e2e camera run 2,
-    2026-12-14: EPM2LOOK.BIN, which Load Looks applied, and the run's screen grabs were not in it).
-    """
-    camprim.shell(link, "file cd /")
-    return re.findall(
-        r"^0x[0-9A-Fa-f]{2}\s.*\s([^\s/]+)\s*$", camprim.file_ls_l(link), re.M
-    )
-
-
-def whole_root(link: Any) -> list[str]:
-    """``root_files``, when the camera read all of the root: its list ends with status 0, and a second one is the same."""
-    camprim.shell(link, "file cd /")
-    lists = [camprim.file_ls_l(link).rstrip() for _ in range(2)]
-    if lists[0] != lists[1] or not lists[0].endswith("status = 0x0000"):
-        raise RuntimeError(
-            f"the camera's list of the card's root is not whole, so nothing was written: {lists[0][-60:]!r}"
-        )
-    # the rows as ``root_files`` reads them, from the list that was checked
-    return re.findall(r"^0x[0-9A-Fa-f]{2}\s.*\s([^\s/]+)\s*$", lists[0], re.M)
+        raise RuntimeError(f"{stays}: its copy differs")
+    camera.remove_file(file)
 
 
 def webcam_movies(serial: str) -> list[str]:
@@ -1195,47 +1134,3 @@ def after_a_kill(start: Callable[[], CameraEnv]) -> CameraEnv:
         for copy in copies.values():
             copy.unlink(missing_ok=True)
     return env
-
-
-def card_file(link: Any, file: str) -> bytes:
-    """The bytes of a file of the card's root, read by the camera's shell, as camera run 060 (2026-12-22) read
-    EPM2LOG.BIN: the MTP list never holds a root file (``root_files``). ``file ls -l`` gives the file's first cluster
-    and size, and a folder's row the cluster size; ``file rawread -c CLUSTER 0`` the cluster's first sector (its
-    ``LBA:``); ``file rawread`` each sector."""
-    camprim.shell(link, "file cd /")
-    rows = re.findall(
-        r"^0x[0-9A-Fa-f]{2}\s+(\d+)\s+(\d+)\s.*\s(\S+)\s*$",
-        camprim.file_ls_l(link),
-        re.M,
-    )
-    files = {name.upper(): (int(first), int(size)) for first, size, name in rows}
-    if file.upper() not in files:
-        raise AssertionError(f"{file} is not on the card")
-    first, size = files[file.upper()]
-    cluster = next(int(size) for _, size, name in rows if name.endswith("/"))
-    # shortcut: one cluster only (no FAT chain read); EPM2LOOK.BIN is 11988 bytes, a cluster 131072 on the camera
-    if not size:
-        return b""
-    assert size <= cluster, f"{file}: {size} bytes span clusters, and only one is read"
-    found = re.search(r"LBA:\s*(\d+)", camprim.file_rawread_c(link, first, 0))
-    assert found, f"{file}: the camera gave no LBA for cluster {first}"
-    data = bytearray()
-    for sector in range(int(found[1]), int(found[1]) + (size + 511) // 512):
-        for _ in range(3):  # a lost row of the answer would shift all that follows
-            answer = camprim.file_rawread(link, sector)
-            assert (
-                "status = 0x0000" in answer
-            ), f"{file}: sector {sector}: {answer[:80]}"
-            rows = re.findall(
-                r"^[0-9a-fA-F]{4} \| ((?:[0-9a-fA-F]{2} +){15}[0-9a-fA-F]{2})",
-                answer,
-                re.M,
-            )
-            if len(rows) == 32:
-                break
-        else:
-            raise AssertionError(
-                f"{file}: sector {sector}: {len(rows)} of 32 rows read"
-            )
-        data += bytes.fromhex(" ".join(rows))
-    return bytes(data[:size])

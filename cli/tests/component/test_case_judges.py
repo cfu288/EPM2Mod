@@ -10,10 +10,11 @@ from unittest import mock
 import pytest
 from cameralab import CameraLab
 from fakecam import FakeCamera
-from featurelab import LabStopped
 from features import test_light_box as light_box
 from features import test_spot_metering as spot
 from PIL import Image
+
+from epm2mod.camrecipes import CardBusy
 
 import featurecases
 
@@ -124,7 +125,7 @@ def test_fn_waits_for_the_card(flag: int, busy: tuple[float, float]) -> None:
     lab = CameraLab(link, wait, lambda: now[0])
     if busy[1] > 30:
         with pytest.raises(
-            LabStopped, match="Fn not pressed: a .* used the card for 30 s"
+            CardBusy, match="Fn not pressed: a .* used the card for 30 s"
         ):
             lab.key("CUSTOM2")
         assert ("shell", "ui key skey 11 0") not in link.log

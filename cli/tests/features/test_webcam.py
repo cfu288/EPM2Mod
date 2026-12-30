@@ -248,14 +248,11 @@ def button(env: Any, say: Any) -> str:
         enlarged = camprim.gui_state(link) == live
         # MENU closes Magnify, and a half press leaves any menu
         for key in (camprim.Key.MENU,) * enlarged + (camprim.Key.SHUTTER_HALF,):
-            for level in (0, 1):
-                camprim.ui_key(link, key, level)
-                cam.wait(camrun.PACE)
+            camrecipes.press_key(link, key, cam.wait, camrun.PACE)
+            cam.wait(camrun.PACE)
         lab.until(lambda: camprim.gui_state(link) == live)
         return "magnifies" if enlarged else "does nothing"
     finally:
-        with contextlib.suppress(UnavailableError):
-            camprim.live(link, 0x200)
         link.close()
 
 
@@ -407,29 +404,15 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
 def test_normal_movie(c: CameraCase) -> None:
     """A movie that I record with the movie button, with the cable in, is saved whole on the card (the test itself gives the
     button this function)."""
-    link, cam = c.env.link, c.env.cam
-    before = web.movies(link)
-    recorder = cammovie.MovieRecorder(link, cam)
     c.start(cammovie.RECORD_SETTINGS)
-    recorder._wait_state(cammovie.RECORD_STATES, cammovie.LIVE_WAIT)
-    recorder._rearm()  # live view was open before the button got this function
     c.env.expect(1, ("MOV",))
-    recorder._press_start("start (a normal movie)")
-    began = time.monotonic()
-    c.lab.wait(10)
-    recorder._press("stop (a normal movie)")
-    took = time.monotonic() - began
-    c.lab.until(lambda: len(web.movies(link)) > len(before), 30)
-    camrecipes.wait_card_idle(cam, 30.0)
-    new = {n: v for n, v in web.movies(link).items() if n not in before}
+    new = c.lab.movie(10)
     c.measure("new movies", len(new), 1)
-    moved = c.env.move({handle: (name, size) for name, (handle, size) in new.items()})
-    c.measure("the movie read back whole and deleted", [*moved], [*new])
-    for name, copy in moved.items():
-        c.check(
-            "the movie",
-            cammovie.movie_verdicts(new[name][1], took, copy.read_bytes()),
-        )
+    moved = c.env.move({f.handle: (f.name, f.size) for f in new})
+    c.measure("the movie read back whole and deleted", [*moved], [f.name for f in new])
+    for file in new:
+        data = moved[file.name].read_bytes()
+        c.check("the movie", cammovie.movie_verdicts(file.size, 10, data))
 
 
 @case(

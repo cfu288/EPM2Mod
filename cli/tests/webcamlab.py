@@ -32,6 +32,7 @@ from epm2mod import (
     camtether,
     camwebcam,
 )
+from epm2mod.camera import Camera
 
 
 def _free_port() -> int:
@@ -78,7 +79,7 @@ def empty_movies(link: Any) -> list[camempty.Movie]:
     out every file of size 0 that came since the camera was plugged in, so it passed with such files on the card
     (camera 2026-12-25)."""
     cam = camrecipes.Cam(link)
-    envs.sync(cam)  # until it answers: the scan asks once
+    Camera(cam).sync()  # until it answers: the scan asks once
     found = camempty.scan(cam)
     if found is None:
         raise RuntimeError("the camera did not scan its card")
@@ -169,13 +170,10 @@ def list_ram_check(before: bytes, after: bytes) -> tuple[str, bool, str]:
 
 def movies(link: Any) -> dict[str, tuple[int, int]]:
     """The card's MOV files over MTP: name -> (handle, size)."""
-    envs.sync(camrecipes.Cam(link))
-    out = {}
-    for handle in camprim.object_handles(link):
-        info = camprim.object_info(link, handle)
-        if info.name.upper().endswith(".MOV"):
-            out[info.name] = (handle, info.size)
-    return out
+    camera = Camera(camrecipes.Cam(link))
+    camera.sync()
+    files = [f for f in camera.files() if f.name.upper().endswith(".MOV")]
+    return {f.name: (f.handle, f.size) for f in files}
 
 
 #: The Backlit LCD time the screen check sets (s; setting 161), and how long it reads the timer after each event.
@@ -290,9 +288,7 @@ class ScreenWatch:
         with (
             camshell.deferred_signals()
         ):  # a press without its release leaves the button held
-            camprim.ui_key(link, camprim.Key.SHUTTER_HALF, 0)
-            time.sleep(0.25)
-            camprim.ui_key(link, camprim.Key.SHUTTER_HALF, 1)
+            camrecipes.press_key(link, camprim.Key.SHUTTER_HALF, time.sleep, 0.25)
         on = self.until(1, 5.0)
         lit()
         off = None if on is None else self.until(0, SCREEN_DARK)

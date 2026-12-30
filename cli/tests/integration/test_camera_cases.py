@@ -19,13 +19,15 @@ from typing import Any
 import fanout
 import pytest
 from PIL import Image
-from cameralab import TEXT_IDS, CameraLab
-from envs import FILES_OF, ROOT, Recorded, held_is_left, let_go
+from cameralab import CameraLab
+from envs import ROOT, Recorded, held_is_left, let_go
 from feature_checks import UTILITY, spec
 from featurecases import MF, Bench, Body, CameraCase, run_camera
 from featurelab import Lab, LabLink, event_words
 
 from epm2mod import camprim, camrecipes, camrestore, camrun
+from epm2mod.camera import FILES_OF
+from epm2mod.cammenu import TEXT_IDS
 from epm2mod.testcases import CARD
 
 pytestmark = pytest.mark.on("emulator")

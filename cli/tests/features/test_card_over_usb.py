@@ -7,7 +7,7 @@ import sys
 import time
 from typing import Any
 
-from envs import ROOT, card_file, root_files
+from envs import ROOT
 from featurecases import WRITTEN, Bench, CameraCase, boot_lab, case
 
 from epm2mod import camcard, camrecipes
@@ -103,20 +103,19 @@ def test_a_refusal_changes_nothing(bench: Bench) -> list[str]:
 def write_and_remove(c: CameraCase) -> dict[str, Any]:
     """Write ``FILE``, read it back and remove it; what was found. The camera's file system may keep a change of the
     directory for a moment before the card has it."""
-    link = c.env.link
-    can = camcard.can_write(lambda at, n: bytes(c.lab.ask("peek", at=at, n=n)))
+    can = camcard.can_write(c.lab.peek)
     c.require("a firmware that writes card files", can, can)
-    names = root_files(link)
+    names = c.lab.root_files()
     c.require(f"no {FILE} on the card", FILE not in map(str.upper, names), names)
     c.env.write_card_file(FILE, DATA)
-    c.lab.until(lambda: FILE in root_files(link))
+    c.lab.until(lambda: FILE in c.lab.root_files())
     camrecipes.wait_card_idle(c.env.cam)
     began = time.monotonic()
     wrong = c.notes.setdefault("reads that differ", [])
 
     def same() -> bool:
         """The card has the bytes; a read that differs goes into the notes: its time and its bytes."""
-        got = card_file(link, FILE)
+        got = c.lab.read_file(FILE)
         if got != DATA:
             wrong.append({"s": round(time.monotonic() - began, 1), "bytes": got.hex()})
         return got == DATA
@@ -125,12 +124,12 @@ def write_and_remove(c: CameraCase) -> dict[str, Any]:
         return {
             "same": False,
             "before": sorted(names),
-            "after": sorted(root_files(link)),
+            "after": sorted(c.lab.root_files()),
         }
-    with link.lock:
-        camcard.remove(link.wrap, FILE)
-    c.lab.until(lambda: FILE not in root_files(link))
-    return {"same": True, "before": sorted(names), "after": sorted(root_files(link))}
+    c.lab.remove_file(FILE)
+    c.lab.until(lambda: FILE not in c.lab.root_files())
+    after = sorted(c.lab.root_files())
+    return {"same": True, "before": sorted(names), "after": after}
 
 
 @case(

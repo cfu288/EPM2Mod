@@ -19,10 +19,11 @@ import pytest
 import fanout
 from envs import ROOT
 from feature_checks import FN, FN_ROW, UTILITY, show_custom_menu
-from featurelab import DIALS, Lab, LabLink
+from featurelab import Lab, LabLink
 from featurecases import Bench
 
 from epm2mod import camrecipes, camrestore
+from epm2mod.cammenu import DIALS
 from epm2mod.errors import UnavailableError
 
 sys.path.insert(0, str(ROOT / "cli" / "tests" / "features"))
