@@ -1,63 +1,99 @@
 # Color pipeline of a still picture
 
-The E-PM2 image processor (TruePic VI) has no 3D lookup table (LUT), so a film simulation cannot be a single LUT file. Instead, the camera runs raw sensor data through a fixed chain of eight stages: white balance, color matrix, six-axis hue and saturation, tone curves, look curve, saturation, 12-region adjustment, and JPEG encoding. To fit a new film simulation, debug a color shift, or build a color feature, you need to know what each stage can change, in what order they run, and where their tables live in firmware.
+When you take a photo with the Olympus PEN E-PM2, the camera turns the raw sensor data into a JPEG in eight steps. This page calls them stages: white balance, color matrix, six-axis hue and saturation, tone curves, look curve, saturation, 12-region adjustment, and JPEG encoding. A film simulation is a set of numbers for some of these stages.
 
-When you load a film simulation from a look pack (`EPM2LOOK.BIN`, the file that carries them), it takes the place of one of Olympus's 12 art filters. The camera's menu entry maps to an art code, a single byte that each stage uses to pick its table. Your film simulation writes values into stages 2 through 6 and disables stage 7. Those values are the art matrix (a second 3×3 color matrix for the chosen art filter), six-axis values, three tone curves, identity look curve, saturation gain, and chroma curves. Because Olympus did not publish this pipeline, the project worked it out by reading firmware and changing one stage at a time on the camera.
+A photo editor can apply a whole look with one 3D lookup table (LUT), a table that gives an output color for each input color. The camera's image processor, TruePic VI, has no 3D LUT, so a film simulation cannot be a single LUT file. This page is for people who fit a new film simulation, debug a color shift, or build a color feature. It says what each stage can change, in what order the stages run, and where their tables are in the firmware.
 
-For how film simulations are fitted and how close they get, see [film-emulation.md](film-emulation.md). For the binary file that carries the values, see [look-file-format.md](../reference/look-file-format.md). See [film-looks.md](../guide/film-looks.md) for using them on the camera, and [feasibility.md](feasibility.md) for color features on other cameras.
+EPM2Mod, an unofficial firmware for this camera, loads film simulations from the memory card. The file that carries them is called a look pack (`EPM2LOOK.BIN`). Each film simulation takes the place of one of Olympus's 12 art filters in the camera's menu. It sets stages 2 through 6 and turns off stage 7. It contains:
 
-Because these findings come from both live camera tests and reverse engineering, each claim carries an evidence label:
+- **Art matrix**: a second 3 × 3 color matrix, which the camera combines with its own.
+- **Six-axis values**: hue and saturation changes for six color directions.
+- **Three tone curves**: brightness and contrast, separately for red, green, and blue.
+- **Saturation gain and chroma curves**: how colorful the picture is.
+
+For the look curve in stage 5, every film simulation uses the firmware's identity table, which leaves brightness almost unchanged.
+
+Olympus did not publish this pipeline. The project worked it out by reading the firmware and by changing one stage at a time on the camera. Each claim carries an evidence label:
 
 - **[C]** confirmed on the camera.
 - **[R]** read from firmware code or tables (not exercised on the camera).
 - **[I]** inferred.
 
-Verify any claim without **[C]** before basing a design on it, because earlier experiment notes can be wrong.
+Verify any claim without **[C]** before you base a design on it, because earlier experiment notes can be wrong.
+
+Related pages:
+
+- [film-looks.md](../guide/film-looks.md): use film simulations on the camera.
+- [film-emulation.md](film-emulation.md): how film simulations are fitted and how close they get.
+- [look-file-format.md](../reference/look-file-format.md): the binary file that carries the values.
+- [feasibility.md](feasibility.md): color features on other cameras.
 
 ## 1. Stages
 
-This section lists the eight stages in processing order, the data each stage reads, and what a film simulation writes into it. The stage order is **[C]** for stages 1 through 6, verified by modifying each stage individually and measuring the resulting JPEGs (`../../experiments/2026-11-09-film-portra/NOTES.md` §27–30 and `../../experiments/2026-11-20-film-camera-round/NOTES.md`).
+The camera first corrects the raw colors for the light (stage 1). It then mixes red, green, and blue, and adjusts six color directions (stages 2 and 3). Tone curves set brightness and contrast (stage 4). Stage 7 can then change only selected colors, such as a bright blue sky. The camera handles brightness and color separately: one more curve for brightness (stage 5), and the saturation controls for color (stage 6). Stage 8 writes the JPEG.
 
-| # | Stage | Data it uses | What it does to a pixel | What a film simulation writes there |
-|---|---|---|---|---|
-| 1 | White balance | 3 gains | multiplies raw R, G, B | nothing (the camera's WB setting) |
-| 2 | Color matrix × art matrix (0x7E56C603) | 3 × 3 matrix, s16, rows sum to 256 | mixes R, G, and B for an overall color shift and saturation | the film simulation's art matrix (the EXIF ColorMatrix is the product) |
-| 3 | Six-axis (0x7E56D1C3) | 6 saturation + 6 hue values (s16) | adjusts saturation and hue per hue direction (red, yellow, green, cyan, blue, and magenta, 60° apart), blending between axes | the film simulation's 12 values |
-| 4 | Tone curves (0x7E56B790) | per channel a table of 256 × u16 (8 tables per record) | brightness and contrast per channel, color casts that depend on brightness | the film simulation's three curves |
-| 5 | Look curve on luma (brightness, Y) (0x7E56E837) | 256 × u16 | one more brightness curve on luma | the identity table 0x7E75B8F0 |
-| 6 | Saturation gain (0x7E56DC71), chroma curves (0x7E5662D9) | a gain pair, plus two curves of points and slopes on Cb and Cr (the blue-difference and red-difference chroma channels) | how strongly color shows, as a function of its strength | the film simulation's gain and two curves (where the chroma curves sit among stages 5 and 6 is [I]) |
-| 7 | 12-region hue, saturation and lightness (builder 0x7E56E186) | a table of 3028 bytes (§3) | selective changes to colors that fall in up to 12 regions | **no table**: every film code gets a table with every record off (`stock-films-structure-4`), Olympus filters keep theirs **[C]** |
-| 8 | JPEG | camera settings | sharpening, noise reduction, 8-bit Y/Cb/Cr | nothing |
+| Stage | What it does to the photo | Does a film simulation change it? |
+|---|---|---|
+| 1. White balance | Multiplies raw red (R), green (G), and blue (B), each by its own number | No. The camera's white balance setting applies. |
+| 2. Color matrix × art matrix | Mixes R, G, and B for an overall color shift and saturation | Yes. It sets the art matrix. |
+| 3. Six-axis | Adjusts saturation and hue in six color directions (red, yellow, green, cyan, blue, and magenta, 60° apart), and blends between them | Yes. It sets 12 values: 6 for saturation and 6 for hue. |
+| 4. Tone curves | Sets brightness and contrast for each channel. Different curves for R, G, and B give a color cast that depends on brightness. | Yes. It sets three curves. |
+| 5. Look curve | Applies one more curve to luma (Y), the brightness of a pixel | Yes. It selects the identity table, which leaves luma almost unchanged. |
+| 6. Saturation gain and chroma curves | Sets how colorful the picture is. The gain multiplies all colors by the same amount. The curves can treat pale and strong colors differently. | Yes. It sets the gain and two curves. |
+| 7. 12-region hue, saturation, and lightness | Changes only the colors that fall in up to 12 regions ([section 3](#3-the-12-region-stage)) | It turns the stage off. Olympus's art filters keep theirs. |
+| 8. JPEG | Applies sharpening and noise reduction, and saves 8-bit Y/Cb/Cr | No. The camera's settings apply. |
 
-The firmware has two processing chains: pipe A for stills and RAW Data Edit (the camera's own raw developer) **[I]**, and pipe B for live view and standard movie, which skips stage 7 **[R]** (`../../experiments/2026-11-11-caduceus-review/05-imaging-pipeline-and-limits.md` §2 L3). There is no 3D lookup table anywhere in the color uploads **[R]** (L1).
+Cb and Cr are the two color channels (chroma): the blue difference and the red difference. Together with Y, they describe a color as brightness plus color.
+
+**The numbers are names, not the exact order.** Stages 1 through 6 run in the order of their numbers. Stage 7 runs after the tone curves and before the look curve **[C]**. Whether it runs before or after the saturation gain is unresolved. Both can be true, because stages 5 and 6 work side by side in our [camera model](lut-fitter.md#4-model-the-cameras-color-pipeline): stage 5 changes only Y, and stage 6 changes only Cb and Cr.
+
+### Firmware details and evidence
+
+The labels again: **[C]** is confirmed on the camera, **[R]** is read from the firmware, and **[I]** is inferred.
+
+The order of stages 1 through 6 is **[C]**. We changed each stage on its own and measured the JPEGs ([film-portra notes](../../experiments/2026-11-09-film-portra/NOTES.md), sections 27–30, and [film camera round](../../experiments/2026-11-20-film-camera-round/NOTES.md)). For the position of stage 7, see [section 3](#3-the-12-region-stage). Where sharpening and noise reduction run within stage 8 is unknown: no note measures it.
+
+Each address in the second column is the firmware function that selects or builds the stage's data. In the data types, `s16` is a signed 16-bit integer and `u16` is an unsigned 16-bit integer.
+
+| # | Function | Data the stage uses | What a film simulation writes |
+|---|---|---|---|
+| 1 | | 3 gains (multipliers), one per channel | nothing |
+| 2 | 0x7E56C603 | 3 × 3 matrix, `s16`, rows sum to 256 (256 stands for 1.0) | the art matrix. The `ColorMatrix` in the JPEG's EXIF data is the product of the camera's matrix and the art matrix. |
+| 3 | 0x7E56D1C3 | 6 saturation and 6 hue values, `s16` | the 12 values |
+| 4 | 0x7E56B790 | per channel, a table of 256 × `u16` (8 tables per record) | the three curves |
+| 5 | 0x7E56E837 | 256 × `u16` | the address of the identity table, 0x7E75B8F0 |
+| 6 | 0x7E56DC71 (gain), 0x7E5662D9 (chroma curves) | a pair of gains, one for Cb and one for Cr, and two curves of points and slopes, one for Cb and one for Cr | the gain and the two curves |
+| 7 | 0x7E56E186 (builder) | a table of 3,028 bytes ([section 3](#3-the-12-region-stage)) | a table with every record off (`stock-films-structure-4`) **[C]** |
+| 8 | | camera settings | nothing |
+
+- **Stage 4, 8 tables per record.** A record is the list of tables for one channel: 4 variants, with 2 tables each. A mode byte selects the variant, and a flag selects the table **[R]**. What the four variants are for is not traced. A film simulation has one curve per channel, and the loader writes it in all 8 places ([film-portra notes](../../experiments/2026-11-09-film-portra/NOTES.md), sections 14.1 and 16.4; [structure.py](../../gen/stock-films/structure.py)).
+- **Stage 5, identity table.** The table is not an exact identity. Above luma 208 of 255, it darkens highlights a little, by at most 28 steps on the table's scale of 1,023 ([film-portra notes](../../experiments/2026-11-09-film-portra/NOTES.md), section 25.3).
+- **Stage 6, chroma curves.** A curve gives a new Cb or Cr value for each old one. Points say where a segment starts, and slopes say how steep it is. Where the chroma curves sit among stages 5 and 6 is **[I]**.
+- **Stage 7, `stock-films-structure-4`.** This is the name of the firmware patch that gives the art filters room for film simulations. [Section 2](#2-from-a-menu-entry-to-the-stages) describes it.
+
+The firmware has two processing chains, called pipes. Pipe A makes stills and runs RAW Data Edit, which develops raw files in the camera **[I]**. Pipe B makes live view and standard movies, and skips stage 7 **[R]**. The firmware never sends a 3D lookup table to the image processor with its color tables **[R]**. Both facts are limits L3 and L1 in the [review of the imaging pipeline](../../experiments/2026-11-11-caduceus-review/05-imaging-pipeline-and-limits.md#2-real-limits), section 2.
 
 ## 2. From a menu entry to the stages
 
-When you pick an ART filter in the camera menu, the firmware translates your choice into an art code and routes each stage to the right tables. This section traces that dispatch path and shows how a film simulation replaces a stock filter.
+When you choose an ART filter in the menu, the camera turns your choice into a single byte, the art code. Each stage looks up the art code to find its own table. A film simulation uses this path: the menu entry leads to one art code, its film code, and the tables for that code belong to the film simulation.
 
-**Art code [R].** A menu entry maps to a stored Picture Mode value (100 to 120). `art_GetFilterType` (`0x7E71BD94`, jump table `0x7E854A24`) converts that value and its type (I, II, or III) into a single byte, the art code. It stores that byte at `+79` in job parameters, the block of values the firmware hands to every stage for one picture. Each stage dispatches on that byte:
+This happens when the camera loads the look pack. For each menu entry in the look pack, the loader (the part of EPM2Mod that reads the look pack) does two things:
 
-| Stage | Dispatch [R] |
-|---|---|
-| 2, art matrix | four compares in code (0x7E56C6A5): codes 70, 79 → 0x7E768F46; 102, 103 → 0x7E768F58; otherwise none |
-| 3, six-axis | jump table 0x7E78C254, index code − 9 |
-| 4, tone curves | hash 0x7E78C154 (32 entries, key = code − 70; key 0 means empty, so code 70 cannot have an entry; codes 71–170 only) → a handler that loads a record of 8 tables per channel. Only two stock handlers give R, G and B different tables (0x7E56B7F8, 0x7E56B82A) |
-| 5, look curve | jump table 0x7E78C8E4, index code − 8 |
-| 6, saturation; chroma curves | jump tables 0x7E78C514 and 0x7E78AEA4, index code − 69 |
-| 7, 12-region | hash 0x7E78C6E4 (key code − 8), else a default by picture mode |
+1. It writes the film simulation's tables to the camera's memory (RAM).
+2. It switches the entry's routing words. These are the numbers in the lookup tables of the firmware that lead from the menu entry to its stage tables.
 
-Other routines also switch on the art code:
+An entry that the look pack leaves out gets its stock routing words back, so it is Olympus's filter again.
 
-- Effect filter pixel programs after development (ART task `0x7E729E25`)
-- Cross Process scene-adaptive hue routine (`0x7E5460F0`)
-- Pale&Light Color white-balance shift
+The camera saves a number for each entry, the stored value. The entries need three kinds of switch:
 
-**How a film simulation runs today [R, camera-tested as a whole 2026-11-18, 2026-11-20, 2026-11-21].** `stock-films-structure-4` (`gen/stock-films/structure.py`) assigns each ART entry a dedicated film code. When a look pack lists an entry, the loader switches its routing words and writes its tables into a RAM block at `0x7E4D1000 + 0x3200 × entry`. That RAM block holds tone tables for stills and live view, plus saturation, six-axis, chroma, and matrix data. Any entry left out of the look pack restores its stock routing words.
+- **In place**, for filters that change only color: the entry keeps its stored value and has a stock art code as its film code. The loader switches the words of that code.
+- **Routed**, for three filters that add an effect: the entry keeps its stored value. The loader points the value's routing words at a film code.
+- **Hidden value**, for filters whose stored value the firmware itself tests: the camera stores another number for the entry, one that no stock menu entry uses. The arrow in the table shows the change. The menu entry stays in its place.
 
 | Entry | Stored value | Film code | Kind |
 |---|---|---|---|
-| Pop Art | 100 | 79 | in place (the stock code's words are switched) |
-| Soft Focus | 101 | 75 | routed (the value's routing words point at a film code) |
+| Pop Art | 100 | 79 | in place |
+| Soft Focus | 101 | 75 | routed |
 | Pale&Light Color | 102 | 71 | in place |
 | Light Tone | 103 | 72 | in place |
 | Grainy Film | 104 → 111 | 94 | hidden value |
@@ -69,60 +105,70 @@ Other routines also switch on the art code:
 | Key Line | 119 → 115 | 156 | hidden value |
 | Watercolor | 120 → 118 | 159 | hidden value |
 
-Each film code has dedicated stubs:
+### Facts a fit relies on
 
-- A tone stub with three separate channel records for R, G, and B.
-- Saturation, six-axis, and chroma stubs pointing to the RAM block.
-- A matrix chain and the identity look curve through stub `LKID` (before `films-look-exif` on 2026-11-20, film simulations inherited the Cross Process I S-curve).
-- A 12-region table with every record disabled (before `films-twelve-off` on 2026-11-21, they inherited Natural's table A).
+These facts are **[C]**:
 
-For design details, see `../../experiments/2026-11-18-stock-filters/design.md`. The generator uses `0x7E4D1000` with `0x3200` per entry, superseding the older `0x7E4D8000` / `0x2000` address in the design note.
+- The camera rounds the product of its color matrix and the art matrix the same way every time, and writes it to the JPEG EXIF `ColorMatrix`. The [fitter](lut-fitter.md), the program that finds a film simulation's numbers, predicts this value exactly, which verifies each build.
+- The base tone table, the stage 4 table that Natural uses, compresses highlights and is not neutral. A film simulation's tables are its curves applied to this base table, so the curves compensate for it.
+- The 5300 K preset and Auto WB share the same color matrix. Only the white balance gains differ (read from EXIF on 2026-11-20).
 
-**Facts a fit relies on [C].**
+### How the firmware finds each table
 
-- The camera rounds the product of its color matrix and art matrix deterministically and writes it to the JPEG EXIF `ColorMatrix`. The fitter predicts this value exactly to verify each build.
-- The base tone table compresses highlights and is not neutral, so each film simulation's curves compensate for it.
-- The 5300 K preset and Auto WB share the same color matrix, and only the WB gains differ (read from EXIF on 2026-11-20).
+**Art code [R].** The camera stores an ART menu entry as a Picture Mode value from 100 to 120. The function `art_GetFilterType` (0x7E71BD94, jump table 0x7E854A24) turns that value and the filter type (I, II, or III, from the camera's Filter Type setting) into the art code. The firmware keeps the art code at byte 79 of the job parameters, the block of values that it hands to every stage for one picture. The notes write this position as `job+79`.
+
+| Stage | How it finds its table from the art code [R] |
+|---|---|
+| 2, art matrix | Four comparisons in code (0x7E56C6A5). Codes 70 and 79 use the matrix at 0x7E768F46, and codes 102 and 103 use the one at 0x7E768F58. Other codes have no art matrix, so the camera's own matrix applies alone. |
+| 3, six-axis | Jump table 0x7E78C254, index code − 9 |
+| 4, tone curves | Hash table 0x7E78C154 (32 entries, key = code − 70, codes 71–170 only). Key 0 means empty, so code 70 cannot have an entry. The entry leads to a handler that loads a record of 8 tables per channel. Only two stock handlers give R, G, and B different tables (0x7E56B7F8 and 0x7E56B82A). |
+| 5, look curve | Jump table 0x7E78C8E4, index code − 8 |
+| 6, saturation gain and chroma curves | Jump tables 0x7E78C514 (gain) and 0x7E78AEA4 (chroma curves), index code − 69 |
+| 7, 12-region | Hash table 0x7E78C6E4 (key = code − 8), or a default by picture mode |
+
+Other routines also use the art code:
+
+- The effect filters' pixel programs, which run after development (ART task 0x7E729E25)
+- Cross Process's hue routine, which adapts to the scene (0x7E5460F0)
+- Pale&Light Color's white balance shift
+
+While an entry has a film simulation, the loader switches off the last two **[R]**.
+
+### What each film code has
+
+The patch `stock-films-structure-4` ([structure.py](../../gen/stock-films/structure.py)) gives each ART entry its own film code **[R, camera-tested as a whole 2026-11-18, 2026-11-20, 2026-11-21]**. The film simulation's tables are in a RAM block at `0x7E4D1000 + 0x3200 × entry`: tone tables for stills and live view, plus saturation, six-axis, chroma, and matrix data.
+
+A stub is a short piece of code that hands a stage the address of its table. Each film code has:
+
+- A tone stub with three separate records, for R, G, and B.
+- Saturation, six-axis, and chroma stubs that point to the RAM block.
+- A matrix chain, the code that selects the art matrix in RAM.
+- The stub `LKID`, which selects the identity look curve. Builds before `films-look-exif` (2026-11-20) used the S-curve of Cross Process I instead.
+- A 12-region table with every record off. Builds before `films-twelve-off` (2026-11-21) used Natural's table A instead.
+
+For the reasons behind this design, see the [design note](../../experiments/2026-11-18-stock-filters/design.md). The note gives an older RAM address, 0x7E4D8000 with 0x2000 per entry. The generator, `structure.py`, uses 0x7E4D1000 with 0x3200 per entry.
 
 ## 3. The 12-region stage
 
-Stage 7 is a hardware 12-region hue, saturation, and lightness (HSL) stage that only runs on still pictures. This section covers how the firmware picks its tables, how the 3,028-byte table is laid out, and why film simulations currently turn it off.
+Stage 7 changes some colors and leaves the others alone. For example, it can make a bright blue sky paler without touching a dark blue jacket. It has up to 12 regions. Each region selects pixels by hue, by how colorful they are (chroma), and by brightness (luma). For the pixels inside, it shifts the hue and changes saturation and lightness. The stage runs only on still pictures, in the image processor's hardware.
 
-**What it does.** For pixels whose color falls inside one of up to 12 regions, the processor shifts hue and changes saturation and lightness. The CPU only uploads the table **[R]**.
+**Film simulations turn this stage off.** Olympus's firmware has no settings of this stage for the film codes, so they would get those of the Natural picture mode. These change the film simulation's colors: warmer yellows, darker cyans, and paler bright skies. On the camera, they cost 0.07–0.10 ΔE on natural colors ([model calibration](../../experiments/2026-11-20-model-calibration/NOTES.md), section 6). ΔE is a measured color difference, and about 1 is the smallest difference visible side by side.
 
-**Table selection [R].** Table A is at `0x7E76C3C8` (sRGB) and Table B is at `0x7E76CF9C` (Adobe RGB). Selector `0x7E56E661` looks up the art code (`job+79`) in hash table `0x7E78C6E4` (64 slots with linear probing and `key = art code − 8`). If no entry matches, it falls back to a Picture Mode default (`0x7E56A8B7`).
+A film simulation could also have a 12-region table of its own. The look of a film often needs changes that the six fixed axes of stage 3 cannot make, such as Velvia darkening blue skies or Kodachrome darkening reds. Most of the remaining error on the ColorChecker test chart (1.3–2.5 ΔE) is in these colors. But three fitted tables that we tested on the camera improved the ColorChecker by only about 0.1 ΔE. Our formulas for the stage explain only part of a real table. For Natural, they miss 1.8 codes of a 2.7-code change. A code here is one step of an 8-bit value, 0–255. Per-film tables must wait for a better model ([model calibration](../../experiments/2026-11-20-model-calibration/NOTES.md), section 6).
 
-- Natural, i-Enhance, Custom, Monotone, Vivid, and Portrait use Table A.
-- Gentle Sepia, Key Line, Cross Process II, and Watercolor have their own tables.
-- Dramatic Tone uses a separate path.
-- Since `films-twelve-off`, every film code uses `OFFDESC` (enable mask `0`) so no region acts, while stock art filters keep their original tables.
-- Table B serves Adobe RGB, so film simulations never use it because ART mode locks color space to sRGB (manual p. 66).
-- A second builder (`0x7E55E2CE`) prebuilds a fixed list of tables at start-up, and its consumers are not traced.
+### Six-axis and 12-region compared
 
-**Binary layout [R].** A descriptor holds `{table, 12 ISO-weight pointers}` (52 bytes), where each ISO weight (a factor per ISO step) is flat `256` so record values pass unchanged. The table is 3,028 bytes:
-
-1. Twelve records of 28 bytes each.
-2. Seven 16-point curves per record (`point = level << 8 | signed slope`) stored as two groups of five arrays (records 0–5 and 6–11).
-3. A 12-bit enable mask at offset `+3024`.
-
-Builder `0x7E56E186` writes six words per record to the engine and passes ten curve pointers:
-
-| Bytes | Field | Meaning |
+| | Six-axis (stage 3) | 12-region (stage 7) |
 |---|---|---|
-| 0–1, 2–3 | hue start, hue width | an arc of the color wheel: hue = atan2(Cr, Cb), 32768 = 360° [C] |
-| 4–5, 6–7 | chroma start, width | how saturated a pixel must be: about 6 units per 8-bit Cb/Cr radius [C, one hue off] |
-| 8–9, 10–11 | luma start, width | how bright a pixel must be: 4.05 × 8-bit Y [C] |
-| 12–13 | hue shift | 32768 = 360° within about 3° up to ±30° [C]; larger shifts fall short |
-| 14–15 | saturation change | added to the chroma radius, about 0.24 codes per unit on the probe's tables [C] |
-| 16–17 | lightness change | added to Y, about 0.24 codes per unit (L / 4) on the probe's tables [C] |
-| 18–19, 26–27 | none | never read by the builder [R] |
-| 20–25 | multiplier and shift of the hue, chroma and luma windows | width × multiplier >> shift = 256 in every stock record [R] |
+| Space | before the tone curves | Y/Cb/Cr after them [I] |
+| Regions | 6 fixed axes, 60° apart | 12, each with its own arc |
+| Selects by | hue | hue, chroma, and luma |
+| Changes | hue, saturation | hue, saturation, lightness |
+| Live view, movie | yes | no (pipe B) [R] |
 
-Curve roles **[I]** from stock tables: `c5` is luma, `c0` and `c3` weight saturation along hue and chroma, `c2` weights lightness along chroma, and `c4` weights hue shift along chroma. `c1` and `c6` weight lightness and hue shift along hue (which is which is unknown).
+### Example: Natural's table
 
-**Per-pixel behavior** (camera probe, `../../experiments/2026-11-20-twelve-region/NOTES.md` §8). The stage runs in Y/Cb/Cr after the tone curves and before the look curve **[C]** (order relative to saturation gain is unresolved). Hue is the angle of `(Cb, Cr)`, chroma is its radius, and luma is `Y` **[C]**. Window edges are hard **[C]** and curves weight the effect inside each window **[I]**. Overlapping records add **[C]** and records disabled in the mask have no effect **[C]**. Saturation adds to chroma radius and lightness adds to `Y` **[C]** (real tables fit smaller constants, which remains open).
-
-**Natural's Table A [R]** (mask `0x38F`, records 0–3 and 7–9 enabled). Color names assume `hue = atan2(Cr, Cb)` (record 2 centers on 289.5°, pure cyan is 288.7°) **[I]**:
+Olympus's table for Natural (table A) uses seven of the 12 regions. Each row is one region, called a record **[R]**:
 
 | Record | Hue arc | Color | Chroma | Luma | Hue | Sat | Light |
 |---|---|---|---|---|---|---|---|
@@ -134,24 +180,61 @@ Curve roles **[I]** from stock tables: `c5` is luma, `c0` and `c3` weight satura
 | 8 | 151–195° | yellow, bright | 102–646 | 744–1020 | −8° | +80 | +64 |
 | 9 | 147–216° | pale yellow-green | 5–101 | 83–1106 | +18° | −8 | 0 |
 
-Before `films-twelve-off`, every film simulation inherited these shifts: warmer yellows, darker cyans, and paler bright skies. On the camera, Table A cost 0.07–0.10 ΔE on natural colors (`../../experiments/2026-11-20-model-calibration/NOTES.md` §6), where ΔE is a measured color difference and about 1 is the smallest difference visible side by side.
+The first five columns say which pixels the record selects, and the last three say what it changes. Hue is the angle on the color wheel, `atan2(Cr, Cb)`. The color names assume this formula: record 2 centers on 289.5°, and pure cyan is 288.7° **[I]**. Chroma, luma, saturation, and lightness are in the units of the table, which [Table layout](#table-layout) explains. The enable mask, which says which records are on, is `0x38F`: records 0–3 and 7–9.
 
-**Six-axis and 12-region compared**
+### What the camera does with each pixel
 
-| | Six-axis (stage 3) | 12-region (stage 7) |
+A camera probe (a test build with special tables) measured these rules ([12-region notes](../../experiments/2026-11-20-twelve-region/NOTES.md), section 8):
+
+- **Position.** The stage runs in Y/Cb/Cr after the tone curves and before the look curve **[C]**. Its order relative to the saturation gain is unresolved.
+- **Selection.** Hue is the angle of (Cb, Cr), chroma is its radius, and luma is Y **[C]**. The edges of a region are hard: a pixel is inside or outside **[C]**. Curves weight the effect inside each region **[I]**.
+- **Change.** Saturation adds to the chroma radius, and lightness adds to Y **[C]**. Real tables fit smaller constants than the probe's tables, and the reason is open.
+- **Several records.** Where records overlap, their changes add **[C]**. A record that is off in the enable mask has no effect **[C]**.
+
+### How the firmware selects a table
+
+The CPU only uploads the table; the image processor does the work **[R]**. Table A is at 0x7E76C3C8 (for sRGB) and table B is at 0x7E76CF9C (for Adobe RGB). The selector 0x7E56E661 looks up the art code (`job+79`) in the hash table 0x7E78C6E4 (64 slots, linear probing, key = art code − 8). If no entry matches, it uses a default by Picture Mode (0x7E56A8B7) **[R]**:
+
+- Natural, i-Enhance, Custom, Monotone, Vivid, and Portrait use table A.
+- Gentle Sepia, Key Line, Cross Process II, and Watercolor have their own tables.
+- Dramatic Tone uses a separate path.
+- Every film code uses `OFFDESC`, a descriptor whose table has the enable mask 0, so no region acts. This has been true since the `films-twelve-off` build. Stock art filters keep their original tables.
+- Film simulations never use table B, because ART mode locks the color space to sRGB (manual p. 66).
+- A second builder (0x7E55E2CE) prepares a fixed list of tables at startup. What uses them is not traced.
+
+### Table layout
+
+The firmware reaches a table through a descriptor of 52 bytes: `{table, 12 ISO-weight pointers}`. An ISO weight is a factor per ISO step. All of them are 256, so the values in the records pass unchanged. The table has 3,028 bytes **[R]**:
+
+1. Twelve records of 28 bytes each.
+2. Seven curves of 16 points for each record (`point = level << 8 | signed slope`). Two groups of five arrays store them, for records 0–5 and records 6–11. In each group, two arrays hold 32-bit entries and three hold 16-bit entries.
+3. The enable mask, 12 bits, at offset +3024.
+
+The builder 0x7E56E186 writes six words per record to the image processor, and passes pointers to the ten curve arrays. The fields of a record are:
+
+| Bytes | Field | Meaning |
 |---|---|---|
-| Space | before the tone curves | Y/Cb/Cr after them [I] |
-| Regions | 6 fixed axes, 60° apart | 12, each with its own arc |
-| Selects by | hue | hue, chroma and luma |
-| Changes | hue, saturation | hue, saturation, lightness |
-| Live view, movie | yes | no (pipe B) [R] |
+| 0–1, 2–3 | hue start, hue width | an arc of the color wheel: hue = atan2(Cr, Cb), 32768 = 360° [C] |
+| 4–5, 6–7 | chroma start, width | how saturated a pixel must be: about 6 units per 8-bit Cb/Cr radius [C, one hue off: the edge measured at 158° does not fit] |
+| 8–9, 10–11 | luma start, width | how bright a pixel must be: 4.05 × 8-bit Y [C] |
+| 12–13 | hue shift | 32768 = 360° within about 3° up to ±30° [C]; larger shifts fall short |
+| 14–15 | saturation change | added to the chroma radius, about 0.24 codes per unit on the probe's tables [C] |
+| 16–17 | lightness change | added to Y, about 0.24 codes per unit (a quarter of the value L) on the probe's tables [C] |
+| 18–19, 26–27 | none | never read by the builder [R] |
+| 20–25 | multiplier and shift of the hue, chroma, and luma windows | width × multiplier >> shift = 256 in every stock record [R] |
 
-A film's signature often requires selective shifts that six fixed axes cannot express, such as Velvia darkening blue skies or Kodachrome darkening reds. Most of the remaining ColorChecker error (1.3–2.5 ΔE) sits in these colors. Three fitted per-film tables tested on the camera improved ColorChecker scores by only about 0.1 ΔE. Because current rules explain only part of a real table (1.8 of a 2.7-code change left over on Natural), per-film 12-region tables wait for a better model (`../../experiments/2026-11-20-model-calibration/NOTES.md` §6).
+The notes call the seven curves `c0` to `c6`. Their roles are **[I]**, from stock tables:
+
+- `c5` is luma.
+- `c0` and `c3` weight saturation, along hue and along chroma.
+- `c2` weights lightness along chroma.
+- `c4` weights the hue shift along chroma.
+- `c1` and `c6` weight lightness and the hue shift along hue. Which is which is unknown.
 
 ## 4. Limits that no table changes
 
-Even with full control of the pipeline tables, hardware quantization and gamut clipping bound how closely a JPEG can match a target look. Keep these limits in mind before trying to tune away remaining error:
+Some differences between a JPEG and a target look remain, no matter what you write in the tables. Know these limits before you try to tune the remaining error away. As in section 3, about 1 ΔE is the smallest difference visible side by side.
 
-- Natural colors have a floor of about 0.8 ΔE caused by 8-bit JPEG quantization and camera rounding **[C]**.
-- Out-of-gamut colors (where a channel goes negative after the color matrix) are darkened by the tone curves and clipped in chroma, leaving 11–17 ΔE error for every film simulation and 14–22 ΔE for stock Natural **[C]**.
-- Live view and movies run stages 1 through 6 only.
+- **Ordinary colors: about 0.8 ΔE.** This is the floor for natural colors. It comes from the 8-bit JPEG and the camera's rounding **[C]**.
+- **Very strong colors: a large error.** Some colors are out of gamut: they are so strong that a channel goes negative after the color matrix. The tone curves darken them, and the camera limits their chroma. The error is 11–17 ΔE for every film simulation and 14–22 ΔE for stock Natural **[C]**. For example, stock Natural renders one strong magenta as RGB 161, 0, 204. A calculation without these effects gives 255, 0, 253 ([film-portra notes](../../experiments/2026-11-09-film-portra/NOTES.md), section 45.1).
+- **Live view and movies: no 12-region stage.** They run stages 1 through 6 only. Film simulations turn stage 7 off, so for them this makes no difference today.
