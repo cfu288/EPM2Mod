@@ -107,3 +107,23 @@ The Raspberry Pi drove these camera test runs over USB mode MTP. One answer was 
 A small LED panel lights the scene for focus tests. GPIO17 (pin 11) drives it through one 220 Ω resistor, with its ground on pin 9. The panel's long leg goes to the resistor and its short leg to ground. [`lamp/lamp.sh`](lamp/lamp.sh) switches it on or off.
 
 The panel lay on the table in the picture and faced the lens. The camera focused twice of 2 tries with the lamp off and twice of 2 with it on, at ISO 3200 and f/2.8 (V). The shutter time was 1/32 s and 1/40 s with the lamp off, and 1/50 s with it on (V). Part of that can come from the bright panel in the picture (I). Whether the lamp lets the camera focus after dark is unknown (U).
+
+## Addendum 2026-12-30: a relay that unplugs the USB cable
+
+An Adafruit 4409 relay switches the red 5 V wire of a USB extension cable between the Pi and the camera. The other wires of the cable stay whole. The red wire goes through COM and NC, so the camera has the 5 V while the Pi is off. The relay's signal is on GPIO27 (pin 13), its power on pin 17 (3.3 V) and its ground on pin 20. [`relay/wiring.py`](relay/wiring.py) draws all the wiring.
+
+**Cutting the 5 V works as an unplug, and giving it back works as a plug (V).** The earlier guess in `BUILD.md`, that the camera senses the plug itself, was wrong.
+
+| Cut | Result |
+|---|---|
+| 10 s, 5 s, 40 s and 12 s, from the USB screen | The camera left USB and came back by itself about 2 to 4 s after the 5 V returned, 4 of 4 (V) |
+| During the 12 s cut | No answer to a USB request each 1.5 s, and the camera's Debug Log then had a new session (V) |
+| During the 40 s cut | The camera's screen was off (V, owner). The Pi still listed the camera until the 5 V returned (V) |
+
+So a program must ask the camera for an answer, because the Pi's device list can be out of date.
+
+**A card script runs with nobody at the camera (V).** [`relay/card_run.py`](relay/card_run.py) puts the script on the card and arms it (setting 448 = 2), cuts the 5 V, presses ON/OFF with the servo, waits, presses again, and gives the 5 V back. The camera then comes back in USB mode Storage, because the root of the card reads at about 1 KB/s over MTP. `Light Box.two_photos` passed this way twice. The second run followed the removal of the older screen copies from the card, because the camera keeps the old date on a file that it writes again.
+
+**The Pi restarted three times during camera tests with this cable (V).** Nothing was logged before each restart. After the third one, the reset register read 0x20, which names the watchdog and not a loss of power (I). No undervoltage was recorded (V). The Pi alone ran at full load for 3 minutes without a restart (V). Photo reads through this cable failed with an I/O error twice: the first read of all, and after 220 good reads of one photo (V). Whether the opened cable causes the restarts is unknown (U). The next probe is the same photo reads with the camera's cable plugged directly into the Pi.
+
+Not tested: an unplug in live view, while tethering and in a webcam session.

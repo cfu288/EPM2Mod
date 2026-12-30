@@ -8,34 +8,28 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 
 ### Camera API and tests
 
-- [ ] **Finish the `Camera` class** (branch `camera-api-2`): all methods are written, and all emulator tests pass. Next is one full camera run on the Pi, then the push.
-- [ ] **Test each `Camera` method** in the emulator and on the camera. A check fails when a method has no test.
-- [ ] **Add the last methods, found in the project history:** `take_off()` for new photos, `photo_info()`, `focus()`, `film()`, `load_looks()`, `clock()`, `expose()`, large files in `read_file()`, waiting in `connect()`, and `logging()`. Then no more methods until the full camera run.
 - [ ] **Check the screen's picture in the camera tests:** live view is not black, menus match the emulator, and a failed test saves a screenshot.
-- [ ] **Run all camera tests once on the Raspberry Pi** with webcam-19, after the items above. The faster way out of movie mode and interval shooting is in the same branch.
-- [ ] **Push the result to `main`**, with the test records and the updated guides for developers.
 
 ### Features from GitHub issues
 
-- [ ] **Myset Cycle on the Fn button** ([#99](https://github.com/cfu288/EPM2Mod/issues/99), branch `myset-cycle-2`): built, and part of the test build `myset-20`, which passes all emulator tests. Next is the camera test: 15 cases with no person.
+- [ ] **Myset Cycle on the Fn button** ([#99](https://github.com/cfu288/EPM2Mod/issues/99), branch `myset-cycle-2`): built, and part of the test build `myset-21`, which passes all emulator tests. Next is the camera test: 15 cases with no person.
 - [ ] **Mysets by Lens** ([#187](https://github.com/cfu288/EPM2Mod/issues/187), branch `lens-myset-2`): built and passed in the emulator. Next is the camera test: 5 cases with no person, then 4 lens changes by hand.
-- [ ] **Install one test build with both** (`myset-20`) and run its camera tests. Needs the owner at the camera, and later for the lens changes.
-- [ ] **Sharpness in RAW Data Edit** ([#186](https://github.com/cfu288/EPM2Mod/issues/186), branch `raw-edit-sharpness`), -2 to +2, with a value each for Custom1 and Custom2: built and passed in the emulator. Next is the camera test, which needs no person: develop RAWs, then look at how strong the effect is. A Contrast row is left out, because it does nothing on film simulations.
+- [ ] **Install one test build with both** (`myset-21`) and run its camera tests, after Sharpness. The lens changes need the owner.
+- [ ] **Show photos in playback with the USB cable in** (branch `feat/playback-cable`): built, emulator only. Install it after the Mysets.
+- [ ] **Sharpness in RAW Data Edit** ([#186](https://github.com/cfu288/EPM2Mod/issues/186), branch `raw-edit-sharpness`), -2 to +2, with a value each for Custom1 and Custom2: on the test camera, and the developed photos show each step. Next are its two camera cases, then the release cases that are due.
 - [ ] **Check whether the present contrast is strong enough** for #186. This needs no new firmware: develop one RAW with a film simulation, once with highlights and shadows at 0 and once at +4 and -4.
 - [ ] **Panasonic aperture ring** ([#3](https://github.com/cfu288/EPM2Mod/issues/3), branch `pana-ring`): on hold (owner, 2026-12-30), because no Panasonic lens with a ring is here to test it. The test build is made and passes all emulator tests.
 
 ### Film simulations and LUTs
 
 - [ ] **Refine a LUT on the camera with one command** (branch `lut-refine`): fit it with the model, develop the synthetic RAW, measure, and fit again until it stops improving.
-- [ ] **Decide whether to refine the camera model further**, from measurements on film simulations left out of the fit.
 
 ### Test rig
 
-- [ ] **Install firmware with the rig:** the servo presses ON/OFF twice, 10 minutes after `camera flash` starts the update. Nobody needs to be there (owner, 2026-12-29). First, test the servo's press again with the cable in, where ON/OFF only lights the screen.
-- [ ] **Cut the USB power with a relay.** Needs a USB extension cable to cut.
-- [ ] **Cut the dummy battery's power with a relay**, to restart a frozen camera, and never during an update. Needs a photo of the dummy battery's plug.
-- [ ] **Make a stand for the LED panel.** The panel works: the Pi switches it with `lamp.sh on` and `off` (GPIO17, pin 11, through 220 Ω). It must stay out of the picture and light the focus target.
-- [ ] **Test the lamp after dark, and add a detailed target.** If the camera cannot focus with the lamp on, drive the panel from 5 V through a transistor.
+- [ ] **Press ON/OFF at the end of `camera flash`.** The first hands-free install worked on 2026-12-30, with the presses sent by hand 10 minutes after the write or when the screen says OK.
+- [ ] **Make the USB relay a command** that tests can use (`experiments/2026-12-29-test-rig/relay/`). The relay works as an unplug and a plug. First find why the Pi restarts in camera tests with the opened extension cable: read photos with the camera plugged directly into the Pi.
+- [ ] **Unplug in live view, while tethering and in a webcam session**, with the relay.
+- [ ] **Cut the dummy battery's power with the second relay**, to restart a frozen camera, and never during an update. Needs to know the plug at the wall end of its cable.
 
 ## Release
 
