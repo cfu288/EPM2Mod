@@ -133,6 +133,8 @@ sha256: `bec3729e52e4efb16df6b02f5b89e74dd1efee6d787b03b62bd0910469b32bf0`, with
 | First 64 KB of the JPEG at 0 | byte for byte webcam-19's, for Natural and for an ART entry |
 | JPEG at -2 and +2 | tag 0x0506 has the value |
 | Mysets, Reset Basic, Reset Full | the first two leave both values, the last sets both to 0 |
+| All release cases of every feature, few start settings | 2,182 cases. 2,078 passed in the full run. The other 104 pass in a second run of their three test files: 101 needed the five case differences that webcam-19 declares too (`docs/release-tests/raw-edit-sharpness-1.json`), and 3 expected the wrong value in SCN |
+| [Current] in SCN | records sharpness -1, and 0 in the other shooting modes, the same on webcam-19 and on this build (29 start settings each) |
 | Console comparison | 1,686 lines against stock. All 11 lines of p03 and p05 to p11 differ, as declared. Another 32 lines (`sdk api n01` to `n34`, `flash running`, `speed` and `trace`) differ too and are not declared in `test_console.py`; they differ in the same way on webcam-19, and this build equals webcam-19 there. So `test_console_as_stock` fails on this build because of webcam-19 |
 
 ### Limits of the lab
