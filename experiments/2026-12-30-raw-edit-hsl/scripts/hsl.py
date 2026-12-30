@@ -18,6 +18,7 @@ import tables as T  # noqa: E402
 NAMES = ("red", "orange", "yellow", "green", "aqua", "blue", "purple", "magenta")
 NODES = ((5,), (6,), (7, 8), (10,), (13,), (15, 16), (17,), (18,))  # the 22.5-degree nodes where a color has full weight
 STEPS = 5
+LEVEL = 538  # a curve level for 1/6 of a step, times 256: the full level 63 at STEPS; the feature has 7 steps and 384
 # the most of each, for the pluses and for the minuses: degrees; 1/4 codes of chroma at chroma 128; 1/4 codes of luma
 H, S, L = (20.0, 20.0), (256, 512), (120, 120)
 KC, KY = 4.0, 4.0  # units of the chroma and luma windows for one 8-bit code
@@ -47,7 +48,7 @@ L_CHROMA = [0, 21, 42] + [63] * 14  # full at chroma 192, 48 codes
 def signed_record(values):
     """The other encoding: one record for both signs, with levels of -63 to 63 (U: whether the camera reads them so)."""
     node = np.rint(6 * weights()) @ np.asarray(values)
-    lev = (node.astype(int) * 538 + 128) >> 8
+    lev = (node.astype(int) * LEVEL + 128) >> 8
     lev[:, 1] = np.where(lev[:, 1] > 0, lev[:, 1] >> 1, lev[:, 1])  # the effect is that of the minuses, twice the pluses'
     slot = {k: T.points([*(v % 256), v[0] % 256], [*np.diff(v), v[0] - v[-1]]) for k, v in zip((1, 0, 6), lev.T)}
     slot |= {4: T.points(H_CHROMA), 3: T.points(S_CHROMA), 2: T.points(L_CHROMA)}
@@ -78,7 +79,7 @@ def records(values, amp=(H, S, L), nodes=NODES):
     node = np.rint(6 * weights(nodes)) @ np.asarray(values)  # -30 to 30, as the firmware code has it
     out = []
     for k, sign in enumerate((1, -1)):
-        lev = (np.maximum(sign * node, 0).astype(int) * 538 + 128) >> 8  # 0 to 63
+        lev = (np.maximum(sign * node, 0).astype(int) * LEVEL + 128) >> 8  # 0 to 63
         slot = {1: closed(lev[:, 0]), 0: closed(lev[:, 1]), 6: closed(lev[:, 2])}
         slot |= {4: T.points(H_CHROMA), 3: T.points(S_CHROMA), 2: T.points(L_CHROMA)}
         out.append(T.Rec(dh=sign * amp[0][k] * T.DEG, ds=sign * amp[1][k], dl=sign * amp[2][k], slot=slot, msov={"hue": (128, 14)}))
