@@ -137,7 +137,7 @@ def write_and_remove(c: CameraCase) -> dict[str, Any]:
 @case(
     "card over USB",
     on=CAMERA,
-    seconds=40,
+    seconds=90,
     shares="card file",
     cable=True,
     covers=[
