@@ -56,7 +56,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 262 | Unknown; changed with 295 by keys in live view | 10 before, 45 after RAW Data Edit's keys landed in live view; columns 1 and 2 only | unknown | unknown | camera (e2e run 2, release-3); meaning unknown |
 | 273 | Level Gauge: MENU → SETUP → Custom Menu → D → ▶/Info Settings → LV-Info → Level Gauge | 0 = Off, 1 = On | u8, 0 | 3 | camera, lab |
 | 291 | AF Mode, Still Picture (Custom Menu A) | 0 = S-AF, 1 = MF | u8, 0 | 3 (4 when info 109 = 2) | camera, lab |
-| 293 | The built-in edit of RAW Data Edit (build raw-edit-probe-1 only; unused in others) | 0 = none, 1 to 20 = an edit ([list](../../experiments/2026-12-30-raw-edit-hsl/PROBE.md)); 60 acts as 0 | u8, 60 | none | lab |
+| 293 | The built-in edit of RAW Data Edit (builds raw-edit-probe-1 and raw-edit-probe-2 only; unused in others) | 0 = none; 1 to 20 = an edit of the [first build](../../experiments/2026-12-30-raw-edit-hsl/PROBE.md), 1 to 13 of the [second](../../experiments/2026-12-30-raw-edit-hsl/PROBE-2.md); 60 acts as 0 | u8, 60 | none | lab |
 | 295 | Live Control's cursor (inferred: a Live Control ISO change writes it) | 10 before, 45 after RAW Data Edit's keys landed in live view; columns 1 and 2 only | unknown | unknown | lab (sdk-api), camera (e2e run 2, release-3) |
 | 314 | Gradation's key, second store | Same as 105 | unknown | unknown | lab (menu diff and develop, webcam-5, 2026-12-14) |
 | 318 | Unknown | Firmware list: 0, 2, 1. A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |

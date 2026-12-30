@@ -45,14 +45,16 @@ RUN:
     mov (4,a0),d0
     call TAKEOF,[d2],8
     mov a0,a3
-    mov d2,d0
-    asl 3,d0
-    mov LIST-8,a2
+    mov 12,d0
+    mul d2,d0
+    mov LIST-12,a2
     add d0,a2                    # the variant's values
     mov (a2),d0
     mov d0,(EDIT)
     mov (4,a2),d0
     mov d0,(WEIGHTS)
+    mov (8,a2),d1
+    mov d1,(PICTURE)             # the weight of the picture, and the threshold in the upper half
     movbu (MODE,a3),d1           # variant, row, Picture Mode
     asl 8,d1
     or d3,d1
@@ -69,12 +71,6 @@ RUN:
 1:  mov (a2),d0
     mov d0,(20,sp)               # Olympus's or the film simulation's table
     mov d0,a0
-    movbu (EDIT+3),d1
-    and 32,d1
-    beq 1f
-    mov (STANDARD),d0            # Natural's table also for a film simulation
-    mov d0,a0
-1:
     call EDITED,[d2,d3,a2,a3],40
     mov TABLE,d0
     mov a2,a0
@@ -221,23 +217,26 @@ EDITED:
     inc d2
     cmp 8,d2
     bne 2b
-    clr d2                       # the record
-3:  mov (TABLE+3024),d0          # d3 = 0 the pluses, 1 the minuses
-    mov 1,d1
-    asl d2,d1
-    mov d0,a0
-    and d1,d0
-    bne 4f                       # Olympus's
-    mov a0,d0
-    or d1,d0
+# Regions 0 to 5 are one group and 6 to 11 the other. Of each group the hardware takes only the first region that a color is in,
+# and it adds the two (camera, raw-edit-probe-1). So the pluses are in one group and the minuses in the other.
+    movbu (EDIT+3),d0
+    and 64,d0
+    beq 3f
+    mov (TABLE+3024),d0          # one record for both signs, and Olympus's first group stays
+    and 0x3F,d0
+    or 0x40,d0
     mov d0,(TABLE+3024)
+    mov 6,d2
+    mov 2,d3
+    bra 4f
+3:  mov 0x41,d0
+    mov d0,(TABLE+3024)
+    clr d2
+    clr d3
     call RECORD,[d2,d3],36
-    inc d3
-    cmp 2,d3
-    beq 8f
-4:  inc d2
-    cmp 12,d2
-    bne 3b
+    mov 6,d2
+    mov 1,d3
+4:  call RECORD,[d2,d3],36
 8:  mov TABLE,a0
     clr d0
     mov 757,d1
@@ -256,7 +255,7 @@ EDITED:
     call log_put,[],0
     ret [d2,d3,a2,a3],40
 
-# d2 = the record, d3 = 0 the pluses, 1 the minuses
+# d2 = the record, d3 = 0 the pluses, 1 the minuses, 2 both with signed levels
 RECORD:
     mov d3,(8,sp)
     mov 28,d0
@@ -273,7 +272,12 @@ RECORD:
     bne 1b
     cmp 0,d3
     beq 2f
-    mov (MINUS),d0               # the hue shift and the saturation, then the lightness
+    cmp 2,d3
+    bne 1f
+    mov 512,d0                   # the saturation of the minuses; LEVEL halves the pluses
+    movhu d0,(-14,a2)
+    bra 2f
+1:  mov (MINUS),d0               # the hue shift and the saturation, then the lightness
     mov d0,(-16,a2)
     movhu (MINUS+4),d0
     movhu d0,(-12,a2)
@@ -336,7 +340,7 @@ RECORD:
     call CURVE,[d2,d3,a2,a3],40  # lightness over hue
     ret [d2,d3],36
 
-# a0 = the first point, d0 = bytes between points, a1 = the first color's value, d2 = 1 for the minuses
+# a0 = the first point, d0 = bytes between points, a1 = the first color's value, d2 = as d3 of RECORD
 CURVE:
     mov d0,(8,sp)
     mov a0,a2
@@ -360,7 +364,7 @@ CURVE:
     bne 1b
     ret [d2,d3,a2,a3],40
 
-# d3 = a node, a3 = the first color's value; (12) of CURVE's frame = the sign. d0 = the level, 0 to 63; keeps a2, a3
+# d3 = a node, a3 = the first color's value; (12) of CURVE's frame = the sign. d0 = the level, 0 to 63 or -63 to 63; keeps a2, a3
 LEVEL:
     mov (32,sp),d0
     mov d0,(8,sp)
@@ -392,6 +396,8 @@ LEVEL:
     mov (8,sp),d1
     cmp 0,d1
     beq 2f
+    cmp 2,d1
+    beq 3f
     not d0
     inc d0
 2:  cmp 0,d0
@@ -401,7 +407,16 @@ LEVEL:
     mul d1,d0
     add 128,d0
     asr 8,d0
-    ret [d2,d3],20
+    mov (8,sp),d1
+    cmp 2,d1
+    bne 4f
+    cmp 0,d0
+    ble 4f
+    mov VALUES+1,a0
+    cmp a0,a3
+    bne 4f
+    asr 1,d0
+4:  ret [d2,d3],20
 
 
 # Star Light's place: all passes of the grain. a0 = the request, a1 = the module's state, as in every pass
@@ -411,8 +426,8 @@ GRAIN:
     call PASSES,[d2,d3,a2,a3],28
     ret [],4
 
-# Soft Focus's third pass: change the small blurred picture (packed Y Cb Y Cr) to a red glow of its bright areas, and go on
-# with Olympus's pass
+# Soft Focus's third pass: change the small blurred picture (4 bytes for a pixel: Y, Cb, Cr, 0) to a red glow of its bright
+# areas, and go on with Olympus's pass
 GLOW:
     movm [d2,d3,a2,a3],(sp)
     add -16,sp
@@ -425,40 +440,35 @@ GLOW:
     mov (32,a1),a0
     movhu (a0),d3
     movhu (2,a0),d0
-    mul d0,d3
-    lsr 1,d3                     # pairs of pixels
-    mov (19360,a2),d0            # the pair in the middle, as the camera made it
+    mul d0,d3                    # pixels
+    mov (38720,a2),d0       # the pixel in the middle, as the camera made it
     mov d0,a3
+    movhu (PICTURE+2),d0
+    mov d0,a0
     mov 0,a1
-1:  mov (a2),d0
-    mov d0,d1
-    extbu d1
-    lsr 16,d0
-    extbu d0
-    add -%(threshold)d,d1
-    bge 2f
-    clr d1
-2:  add -%(threshold)d,d0
-    bge 3f
+1:  movbu (a2),d0
+    sub a0,d0
+    bgt 2f
     clr d0
-3:  add d0,d1                    # s = the brightness over the threshold, of both pixels: Y = s, Cr = 128 + 3/4 s, Cb = 128 - 7/16 s
-    beq 4f
-    inc a1
-4:  mov d1,d2
-    asl 3,d2
+    bra 3f
+2:  inc a1
+    add d0,d0                    # s = twice the brightness over the threshold, 160 at most
+    cmp 160,d0
+    ble 3f
+    mov 160,d0
+3:  mov d0,d1                    # Y = s, Cb = 128 - 7/16 s, Cr = 128 + 3/4 s
+    asl 3,d1
+    sub d0,d1
+    lsr 4,d1
+    asl 8,d1
+    mov d0,d2
+    add d2,d2
+    add d0,d2
+    lsr 2,d2
+    asl 16,d2
     sub d1,d2
-    lsr 4,d2
-    asl 8,d2
-    mov d1,d0
-    add d0,d0
-    add d1,d0
-    lsr 2,d0
-    asl 24,d0
-    sub d2,d0
-    add d1,d0
-    asl 16,d1
-    add d1,d0
-    add 0x80008000,d0
+    add d2,d0
+    add 0x00808000,d0
     mov d0,(a2)
     inc4 a2
     add -1,d3
@@ -482,7 +492,26 @@ NOISE_ADD:
     mov a1,a3
     mov (28,a3),d3
     movhu (WEIGHTS),d2
-    mov 0x600000,d0              # this pass and Olympus's copy are done
+    mov 0x200000,d0
+    bra ADD
+
+# In place of that copy: the same noise again, 32 pixels to the side, with the negative weight. The two have the same mean, so
+# the picture does not get brighter. Without the flag the weight is 0. U: whether the adder takes a negative weight.
+NOISE_TAKE:
+    movm [d2,d3,a2,a3],(sp)
+    add -48,sp
+    mov a0,a2
+    mov a1,a3
+    mov (28,a3),d3
+    add 64,d3
+    clr d2
+    movbu (EDIT+3),d0
+    and 128,d0
+    beq 1f
+    movhu (WEIGHTS),d2
+    not d2
+    inc d2
+1:  mov 0x400000,d0
     bra ADD
 
 # Soft Focus's fourth pass, with weights that add
@@ -529,12 +558,15 @@ ADD:
     mov d0,(12,a0)
     clr d0
     movbu d0,(37,a0)
-    mov 256,d0
-    movhu d0,(32,a0)
-    movhu d2,(34,a0)
     mov (24,sp),d1
-    cmp 0x600000,d1
-    bne 2f
+    mov 256,d0
+    cmp 0x200000,d1
+    bne 1f
+    movhu (PICTURE),d0
+1:  movhu d0,(32,a0)
+    movhu d2,(34,a0)
+    cmp 0x200000,d1
+    blt 2f
     mov 16,d0                    # only in Olympus's grain pass
     movbu d0,(36,a0)
 2:  mov a2,a0

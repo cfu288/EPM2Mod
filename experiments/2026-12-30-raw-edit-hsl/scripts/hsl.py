@@ -2,7 +2,7 @@
 
     uv run python experiments/2026-12-30-raw-edit-hsl/scripts/hsl.py    the self-check and the gradient tables of NOTES.md
 
-Research code. The rules of `stage` are fitted to camera JPEGs (NOTES.md section 4). Colors are 8-bit YCbCr codes.
+Research code. The rules of `stage` are fitted to camera JPEGs (NOTES.md section 4, PROBE-2.md). Colors are 8-bit YCbCr codes.
 """
 
 from __future__ import annotations
@@ -44,6 +44,35 @@ H_CHROMA = [0, 32] + [63] * 15  # full at chroma 128, 32 codes
 L_CHROMA = [0, 21, 42] + [63] * 14  # full at chroma 192, 48 codes
 
 
+def signed_record(values):
+    """The other encoding: one record for both signs, with levels of -63 to 63 (U: whether the camera reads them so)."""
+    node = np.rint(6 * weights()) @ np.asarray(values)
+    lev = (node.astype(int) * 538 + 128) >> 8
+    lev[:, 1] = np.where(lev[:, 1] > 0, lev[:, 1] >> 1, lev[:, 1])  # the effect is that of the minuses, twice the pluses'
+    slot = {k: T.points([*(v % 256), v[0] % 256], [*np.diff(v), v[0] - v[-1]]) for k, v in zip((1, 0, 6), lev.T)}
+    slot |= {4: T.points(H_CHROMA), 3: T.points(S_CHROMA), 2: T.points(L_CHROMA)}
+    return T.Rec(dh=H[0] * T.DEG, ds=S[1], dl=L[0], slot=slot, msov={"hue": (128, 14)})
+
+
+def edited_table(base: bytes, values, signed=False) -> bytes:
+    """The table of raw-edit-probe-2: one record in each group and none of the base's, or one signed record in the second group
+    behind the base's first group."""
+    recs = [None] * 12
+    if signed:
+        recs[6] = signed_record(values)
+    else:
+        recs[0], recs[6] = records(values)
+    new, out = T.encode(recs, 0), bytearray(base)
+    for i in (i for i, r in enumerate(recs) if r):
+        g, j = divmod(i, 6)
+        a = T.GROUP[g]
+        for at, n in ((28 * i, 28), *((a[k] + 64 * j, 64) for k in (0, 1)), *((a[k] + 32 * j, 32) for k in (2, 3, 4))):
+            out[at : at + n] = new[at : at + n]
+    mask = int.from_bytes(base[T.MASK_AT : T.MASK_AT + 2], "little") & 0x3F | 0x40 if signed else 0x41
+    out[T.MASK_AT : T.MASK_AT + 4] = mask.to_bytes(4, "little")
+    return bytes(out)
+
+
 def records(values, amp=(H, S, L), nodes=NODES):
     """values: colors x (hue, saturation, luminance), -STEPS to STEPS. -> the record of the pluses and that of the minuses."""
     node = np.rint(6 * weights(nodes)) @ np.asarray(values)  # -30 to 30, as the firmware code has it
@@ -78,7 +107,7 @@ def per_color(values, shape, amp=(H, S, L), centers=None, half=None):
 
 def decoded(recs):
     """The records as the stage gets them: through the table's bytes."""
-    recs = [*recs, *[None] * (12 - len(recs))]
+    recs = [recs[0], *[None] * 5, recs[1], *[None] * 5] if len(recs) == 2 else [*recs, *[None] * (12 - len(recs))]
     return T.decode(T.encode(recs, sum(1 << i for i, r in enumerate(recs) if r)))
 
 
@@ -88,17 +117,23 @@ def _curve(points, p):
     return np.where((p >= 0) & (p < 256), points[i, 0] + points[i, 1] * (p - 16 * i) / 16, 0) / 64
 
 
-def stage(table, y, cb, cr, whole=True):
-    """The 12-region stage. All records read the input color; a record's lightness reads the hue that it shifted.
+def stage(table, y, cb, cr, whole=True, levels="signed", every=False):
+    """The 12-region stage. All records read the input color; a record's lightness reads the hue that it shifted. Records 0 to 5
+    are one group and 6 to 11 the other: a color takes only the first record of a group that it is in, and the two add up.
 
     whole: the position in a window is a whole number, 0 to 255 (the bad case; not measured). False: it is exact.
+    levels: how the hardware reads a curve level of 128 to 255: "signed", "unsigned" or "zero" (not measured).
+    every: all records add up, as this model had it before the camera run of 2026-12-30.
     """
     chroma, hue = np.hypot(cb, cr), np.degrees(np.arctan2(cr, cb)) + 0.13
     dh = ds = dl = 0.0
+    taken = np.zeros((2, *np.shape(chroma)), bool)
     for i, r in enumerate(table["recs"]):
         if not table["mask"] >> i & 1:
             continue
-        (hw, cw, lw), ms, c = r["win"], r["ms"], r["curves"]
+        (hw, cw, lw), ms, c = r["win"], r["ms"], r["curves"].copy()
+        high = c[..., 0] > 127
+        c[..., 0] -= {"signed": 256 * high, "unsigned": 0, "zero": c[..., 0] * high}[levels]
 
         def at(v, w, k, turn=None):
             d = v - w[0] if turn is None else np.mod(np.floor(v) - w[0], turn)
@@ -106,7 +141,10 @@ def stage(table, y, cb, cr, whole=True):
             return np.where((d >= 0) & ((d <= w[1]) | (w[1] == 0)), np.floor(p) if whole else p, -1)
 
         around = lambda a: at(a * T.DEG, hw, 0, T.HUE_TURN)  # noqa: E731
-        pc, wy = at(chroma * KC, cw, 1), _curve(c[5], at(y * KY, lw, 2))
+        pc, py = at(chroma * KC, cw, 1), at(y * KY, lw, 2)
+        inside = (around(hue) >= 0) & (pc >= 0) & (py >= 0)
+        wy = _curve(c[5], py) * (inside & ~taken[i // 6] | every)
+        taken[i // 6] |= inside
         turn = _curve(c[1], around(hue)) * _curve(c[4], pc) * wy * r["eff"][0] / T.DEG
         dh = dh + turn
         ds = ds + _curve(c[0], around(hue)) * _curve(c[3], pc) * wy * r["eff"][1] / 4

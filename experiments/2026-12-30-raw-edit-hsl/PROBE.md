@@ -1,6 +1,7 @@
 # The camera probe for color, grain, and halation edits in RAW Data Edit (2026-12-30)
 
-Build `raw-edit-probe-1`, label 2027.03.23, on webcam-19. No camera has run it. It has no menu rows: setting 293 chooses one of 20
+Build `raw-edit-probe-1`, label 2027.03.23, on webcam-19. It ran on the camera on 2026-12-30:
+[PROBE-2.md](PROBE-2.md) has the results and the next build. This text is from before that run. The build has no menu rows: setting 293 chooses one of 20
 built-in edits for Custom1 and Custom2. It replaces the design of [NOTES.md](NOTES.md) sections 3, 8, and 10 that needs code in
 segment 1.
 

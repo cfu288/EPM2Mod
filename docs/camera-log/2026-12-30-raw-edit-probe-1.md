@@ -6,5 +6,6 @@
 
 The run, its limits, and what each result means are in section 4 of
 [PROBE.md](../../experiments/2026-12-30-raw-edit-hsl/PROBE.md).
+The causes of the failures are in [PROBE-2.md](../../experiments/2026-12-30-raw-edit-hsl/PROBE-2.md).
 
 This is the first build that runs code in the place of the PENPAL commands p13 to p31, segment 2 at 0x7E9BA8A4.

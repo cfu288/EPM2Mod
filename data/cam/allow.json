@@ -1827,7 +1827,7 @@
    "values": []
   },
   "293": {
-   "name": "the variant of the build raw-edit-probe-1 (0 none, 1 to 20 its built-in edits, 60 the ROM default, which is none; written and read back in the lab, 2026-12-30); no other build uses it",
+   "name": "the variant of the builds raw-edit-probe-1 and -2 (0 none, 1 to 20 a built-in edit, 60 the ROM default, which is none; written and read back in the lab, 2026-12-30); no other build uses it",
    "values": [
     0,
     1,

@@ -1,22 +1,20 @@
-"""The camera run of raw-edit-probe-1: develop the synthetic RAW with every variant over the USB cable, then judge the JPEGs.
+"""The camera run of raw-edit-probe-2: develop the synthetic RAW with every variant over the USB cable, then judge the JPEGs.
 
     uv run python experiments/2026-12-30-raw-edit-hsl/scripts/camera_run.py run LUTC9999.ORF OUT
     uv run python experiments/2026-12-30-raw-edit-hsl/scripts/camera_run.py judge OUT
     uv run python experiments/2026-12-30-raw-edit-hsl/scripts/camera_run.py self-check OUT
 
-run: LUTC9999.ORF is the file of make_raw.py (the camera takes a RAW under this name only). OUT gets the JPEGs and log.json, then
-the judge runs. The camera is in USB mode MTP with Debug Log On and in live view. The run loads its own look pack: Portra 400 in ART1,
-and in ART3 an entry with Natural's own values (`look_pack`). It puts the look pack and every setting back and removes its files.
-judge: again from OUT, without the camera. The limits are in `judge` below, and PROBE.md says what a failure means.
+run: LUTC9999.ORF is the file of make_raw.py (the camera takes a RAW under this name only). The camera is in USB mode MTP with
+Debug Log On and in live view. OUT gets the JPEGs and log.json. The run loads its own look pack, Portra 400 in ART1, puts the old one
+and every setting back, and removes its files. It needs no assembler and little memory, so a small computer can do it.
+judge: from OUT, on a computer with 4 GB of free memory and Olympus's firmware in its cache. The limits are in `judge` below, and PROBE-2.md says what a failure means.
 self-check: the judge on pictures that the model makes. Right ones must pass and mixed-up ones must fail.
 """
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import re
-import struct
 import sys
 from pathlib import Path
 from typing import Any
@@ -30,45 +28,31 @@ sys.path.insert(0, str(HERE))
 import hsl  # noqa: E402
 import make_raw  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("probe", ROOT / "gen" / "raw-edit-probe" / "mkspec.py")
-assert _spec and _spec.loader
-P = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(P)
+sys.path.insert(0, str(ROOT / "gen" / "raw-edit-probe"))
+import variants as P  # noqa: E402
 
 VARIANT = 293
-NATURAL, FILM, NEUTRAL = 2, 100, 102  # the Picture Modes: Natural, ART1 and ART3
+NATURAL, FILM = 2, 100  # the Picture Modes: Natural and ART1
 #: The only name under which the camera takes a RAW over USB.
 CARD_RAW = "LUTC9999.ORF"
 #: The longest wait for a preview, in seconds.
 DEVELOPS = 20
 PREVIEW = 10  # s; the preview was on the screen 12 s after OK at the latest (2026-12-30)
-LAST = 19  # the edits; variant 20 is Natural's color table, for `TABLE_JOBS`
 #: The words that a development changes and must put back: address -> Olympus's word (the two tables: any word outside the copy).
 STOCK = {P.STAR: 0xFFFF, P.STAR + 4: 0x10000, P.STAR + 8: 0x7E71E76D, P.STAR + 12: 0x1FFFF, P.SOFT + 0x20: P.ENLARGE, P.SOFT + 0x2C: P.SOFT_ADD}  # fmt: skip
-#: The sums of Natural's table that the emulator logged for variants 1 to 10 (scripts/probecheck.py).
-SUMS = dict(enumerate("BDEFDA9A 0EA3979D 1EA7879D 1EA7879D 16A58F9D F2A3979D 1EA66B9D 88A5019D 5DC3F77D CFA6B69D".split(), 1))
 
 
 def plan() -> list[tuple[str, int, str]]:
     """The developments for one Picture Mode: name of the JPEG, variant, row."""
-    edits = [("%02d" % n, n, "Custom1") for n in range(LAST + 1)]  # 0, then all-zero values, then the edits
-    return [("current-before", 0, "Current"), *edits, ("00-again", 0, "Custom1"), ("current-after", LAST, "Current")]
-
-
-#: The test of Natural's color table: the entry with Natural's values, without the table (as film simulations are) and with it.
-TABLE_JOBS = [("00", 0, "Custom1"), ("20", 20, "Custom1")]
+    return [*(("%02d" % n, n, "Custom1") for n in range(len(P.VARIANTS) + 1)), ("00-again", 0, "Custom1")]
 
 
 def look_pack() -> bytes:
-    """Portra 400 in ART1. In ART3 the values that give the image engine Natural's settings in the emulator, but for the table."""
-    from epm2mod.looks import lookfile, records
+    """Portra 400 in ART1."""
+    from epm2mod.looks import records
     from epm2mod.paths import RepoPaths
 
-    x = [0, 0, 0, 0, 64, 128, 192] + [255] * 9
-    chroma = bytes([*x, *x, *[0] * 4, *[128] * 13, *x, *x, *[0] * 4, *[128] * 12])  # Natural's straight lines
-    line, axis = tuple(range(1024)), (0, 3, 0, 0, 0, 0)
-    neutral = lookfile.ColourLook(2, "NATURAL", 282, axis, axis, (256, 0, 0, 0, 256, 0, 0, 0, 256), chroma, (line, line, line))
-    return lookfile.pack([*records.pack_choices(RepoPaths(ROOT), ["ART1=portra-400"])[1], neutral])
+    return records.pack_choices(RepoPaths(ROOT), ["ART1=portra-400"])[0]
 
 
 def run(raw: Path, out: Path) -> None:
@@ -79,7 +63,6 @@ def run(raw: Path, out: Path) -> None:
 
     if out.exists():
         sys.exit(f"{out} exists: give a new folder")
-    coverage = ROOT / "emulator" / "testraw" / "PB130001.ORF"
     with Camera.connect(RepoPaths(ROOT), wait=20) as camera, camera.restored() as left:
         out.mkdir(parents=True)
         old = camera.load_looks(look_pack())
@@ -87,20 +70,15 @@ def run(raw: Path, out: Path) -> None:
         folders = [i.name for h in camprim.object_handles(camera.link) if (i := camprim.object_info(camera.link, h)).folder]
         folder = max(f for f in folders if re.fullmatch(r"\d{3}[^/\\]{5}", f))
         try:
-            for source, to, jobs in (
-                (raw, out, {NATURAL: plan(), FILM: plan(), NEUTRAL: TABLE_JOBS}),
-                (coverage, out / "coverage", {NATURAL: TABLE_JOBS[:1], NEUTRAL: TABLE_JOBS}),
-            ):
-                remove_raw(camera)
-                camera.write_card([(f"DCIM/{folder}/{CARD_RAW}", source.read_bytes())])
-                camera.restart()  # playback lists the RAW after a restart
-                for mode, some in jobs.items():
-                    develop(camera, to, mode, some)
+            remove_raw(camera)
+            camera.write_card([(f"DCIM/{folder}/{CARD_RAW}", raw.read_bytes())])
+            camera.restart()  # playback lists the RAW after a restart
+            for mode in (NATURAL, FILM):
+                develop(camera, out, mode, plan())
         finally:
             remove_raw(camera)
             camera.load_looks(old)
     print("not put back:", left or "nothing")
-    sys.exit(judge(out))
 
 
 def remove_raw(camera: Any) -> None:
@@ -141,7 +119,7 @@ def visit(camera: Any, out: Path, mode: int, jobs: list[tuple[str, int, str]]) -
     kept = out / "log.json"
     log: dict[str, dict] = json.loads(kept.read_text()) if kept.exists() else {}
     made: dict[str, Any] = {}
-    values = {**DEVELOP, 111: NATURAL if mode == NEUTRAL else mode, 509: mode, 511: 0, VARIANT: 0}
+    values = {**DEVELOP, 111: mode, 509: mode, 511: 0, VARIANT: 0}
     camera.live_view()  # after a restart the camera shows its USB screen
     with camrecipes.settings_for(cam, values) as restored:
         camrecipes.to_raw_data_edit(cam)
@@ -172,7 +150,7 @@ def visit(camera: Any, out: Path, mode: int, jobs: list[tuple[str, int, str]]) -
                     raise SystemExit(f"{mode}-{name}: {len(files)} new JPEGs")
                 (made[name],) = files
                 camera.until(lambda: False, 3)
-            words = {hex(a): camera.word(a) for a in (*STOCK, P.SYMS["STANDARD"], P.SYMS["FILM"])}
+            words = {hex(a): camera.word(a) for a in (*STOCK, P.STANDARD, P.FILM)}
             log[f"{mode}-{name}"] = {"log": [r for r in records if r.get("event", "").startswith("raw_probe")], "words": words}
             kept.write_text(json.dumps(log, indent=1))
         camdevelop.leave_menu(cam, "leave the menu")
@@ -202,15 +180,50 @@ def bins(area: np.ndarray, across: int, down: int) -> np.ndarray:
     return area.reshape(3, h // down, down, w // across, across).mean((2, 4))
 
 
-def edited(x: np.ndarray, n: int, whole: bool) -> np.ndarray:
-    """The model's colors for variant ``n``."""
-    values, flags = P.VARIANTS[n - 1][:2]
-    v = np.tile(values, (8, 1))
-    if flags & 3 == P.EVERY_SECOND:
+def values(n: int) -> np.ndarray:
+    """The 24 values of a variant."""
+    one, flags = P.VARIANTS[n - 1][:2]
+    v = np.tile(one, (8, 1))
+    if flags & P.EVERY_SECOND:
         v[1::2] *= -1
-    if flags & 3 == P.BLUE:
+    if flags & P.BLUE:
         v[np.arange(8) != 5] = 0
-    return np.array(hsl.stage(hsl.decoded(hsl.records(v)), *x, whole))
+    return v
+
+
+def stock_table(mode: int) -> bytes:
+    """Natural's color table, from the firmware of the computer's cache; a film simulation has none."""
+    if mode == FILM:
+        return bytes(hsl.T.TABLE_BYTES)
+    from epm2mod.container import parse
+
+    blk = parse(next((ROOT / "firmware" / "stock").rglob("*1600*")).read_bytes()).blocks[0].payload
+    return blk[0x7E76C3C8 - 0x7E421020 :][: hsl.T.TABLE_BYTES]
+
+
+def curves(x: np.ndarray, back: bool = False) -> np.ndarray:
+    """The chroma curves of the film simulation, which come after the color stage; or the way back."""
+    from epm2mod.looks import lookfile
+
+    look = next(one for one in lookfile.unpack(look_pack()) if one.slot == 0)
+    knots = np.frombuffer(look.chroma, np.uint8).astype(float)  # type: ignore[union-attr]
+    out = x.copy()
+    for k, at in ((1, 0), (2, 49)):
+        a, b = knots[at : at + 11], knots[at + 16 : at + 27]
+        out[k] = np.interp(x[k] + 128, *((b, a) if back else (a, b))) - 128
+    return out
+
+
+def edited(x: np.ndarray, n: int, mode: int, levels: str = "signed") -> np.ndarray:
+    """The model's colors for a variant, from those of the same development without an edit."""
+    base, table = stock_table(mode), hsl.T.decode
+    z = curves(x, back=True) if mode == FILM else x
+    now = table(base)
+    for _ in range(12 * (mode == NATURAL)):  # the color before Olympus's regions
+        z = z - (np.array(hsl.stage(now, *z)) - x)
+    after = table(hsl.edited_table(base, values(n), bool(P.VARIANTS[n - 1][1] & P.SIGNED)))
+    y = np.array(hsl.stage(after, *z, levels=levels))
+    return curves(y) if mode == FILM else y
 
 
 def in_range(x: np.ndarray) -> np.ndarray:
@@ -225,24 +238,33 @@ GRADIENTS = ("wheel 100", "wheel 40", "sky", "sunset", "skin", "leaves")
 
 def color(before: np.ndarray, after: np.ndarray, n: int, mode: int) -> list[tuple[str, float, float, float]]:
     """The checks of a per-color edit: (name, measured, least, most)."""
-    x, y = (np.concatenate([bins(part(p, a), 10, 10).reshape(3, -1) for a in GRADIENTS], 1) for p in (before, after))
-    good = in_range(x) & in_range(y) & (x[0] < 205)
-    x, y = x[:, good], y[:, good]
-    want = edited(x, n, False) - x
-    rest = [float(np.sqrt(np.square(edited(x, n, whole) - y).mean())) for whole in (True, False)]
-    print("      model with whole positions misses %.2f codes, with exact ones %.2f, the change is %.2f" % (*rest, np.sqrt(np.square(y - x).mean())))
+    x, y = (np.concatenate([bins(part(p, a), 110, 10).reshape(3, -1) for a in GRADIENTS], 1) for p in (before, after))
+    q = edited(x, n, mode)
+    good = in_range(x) & in_range(y) & in_range(q) & (x[0] < 205)
+
+    def rest(model: np.ndarray) -> float:
+        return float(np.sqrt(np.square(model - y)[:, good].mean()))
+
+    print("      the change is %.2f codes" % rest(x))
+    if P.VARIANTS[n - 1][1] & P.SIGNED:
+        print("      with levels read as unsigned %.2f, with minuses as zero %.2f" % tuple(rest(edited(x, n, mode, k)) for k in ("unsigned", "zero")))
+    want = q - x
     out = [
-        ("size of the change, 1 = the model's", float((want * (y - x)).sum() / np.square(want).sum()), 0.8, 1.2),
-        ("rest after the model, codes", min(rest), 0, 3 if mode == NATURAL else 2),
+        ("size of the change, 1 = the model's", float((want * (y - x))[:, good].sum() / np.square(want[:, good]).sum()), 0.9, 1.15),
+        ("rest after the model, codes", rest(q), 0, 1 if mode == FILM else 2),
     ]
-    step = max(np.sqrt(np.square(np.diff(bins(part(after, a), 8, 110)[:, 0], axis=1)).sum(0)).max() for a in GRADIENTS)
-    return [*out, ("largest step in a gradient, codes", float(step), 0, 3.5), grays(before, after)]
-
-
-def grays(before: np.ndarray, after: np.ndarray) -> tuple[str, float, float, float]:
-    """The largest move of a gray step in Cb or Cr."""
-    d = np.diff([bins(part(p, "gray steps", 0)[:, 80:180, 90 + 0 :], 277, 100)[1:, 0] for p in (before, after)], axis=0)
-    return ("grays: largest move in Cb or Cr", float(abs(d).max()), 0, 1)
+    # the model of the same small blocks gives the steps that the edit itself makes. In the first run the smooth edits of ART1
+    # were up to 4 codes over it and the hard borders in Natural 7 to 14
+    steps = []
+    for a in GRADIENTS:
+        old, new = (bins(part(p, a), 8, 110)[:, 0] for p in (before, after))
+        model = edited(old, n, mode)
+        ok = in_range(old) & in_range(new) & in_range(model)
+        size = [np.sqrt(np.square(np.diff(p, axis=1)).sum(0)) for p in (new, model)]
+        steps.append(float(np.max((size[0] - size[1])[ok[1:] & ok[:-1]], initial=0)))
+    old, new = (bins(part(p, "gray steps", 0)[:, 80:180, 90:], 277, 100)[:, 0] for p in (before, after))
+    off = abs(new - edited(old, n, mode))[1:, old[0] < 205].max()
+    return [*out, ("steps in a gradient, more than the model's, codes", max(steps), 0, 6), ("grays: Cb and Cr off the model, codes", float(off), 0, 1.5)]
 
 
 def noise(picture: np.ndarray) -> tuple[float, float, float]:
@@ -262,21 +284,6 @@ def spots(before: np.ndarray, after: np.ndarray) -> float:
     return float((after[0] < before[0] - 12).mean() * 100)
 
 
-def off(natural: np.ndarray, other: np.ndarray) -> tuple[float, float]:
-    """How far a picture is from Natural's: rms in codes, and the mean hue difference of its yellow-greens (CIELAB 90 to 120 degrees)."""
-    from epm2mod.lutfit import srgb_to_lab
-
-    def lab(x: np.ndarray) -> Any:
-        y, cb, cr = x
-        return srgb_to_lab(*np.clip([y + 1.402 * cr, y - 0.344136 * cb - 0.714136 * cr, y + 1.772 * cb], 0, 255))
-
-    (_, a, b), (_, c, d) = lab(natural), lab(other)
-    hue = np.degrees(np.arctan2(b, a))
-    green = (hue > 90) & (hue < 120) & (np.hypot(a, b) > 15)
-    turn = (np.degrees(np.arctan2(d, c)) - hue + 180) % 360 - 180
-    return float(np.sqrt(np.square(other - natural).mean())), float(turn[green].mean())
-
-
 def judge(out: Path) -> int:
     """Print each check with its limit; 1 when one fails."""
     log = json.loads((out / "log.json").read_text()) if (out / "log.json").exists() else {}
@@ -288,68 +295,38 @@ def judge(out: Path) -> int:
         failed += not ok
         print("  %-4s %-40s %s, limit %s to %s" % ("ok" if ok else "FAIL", name, round(value, 2) if isinstance(value, float) else value, low, high))
 
-    for mode in sorted({int(p.name.split("-")[0]) for p in out.glob("*.jpg")} - {NEUTRAL}):
+    for mode in sorted({int(p.name.split("-")[0]) for p in out.glob("*.jpg")}):
         files = {p.stem.split("-", 1)[1]: p for p in out.glob(f"{mode}-*.jpg")}
         zero = load(files["00"])
-        glow = {}
-        for name in ("01", "00-again", "current-after"):
-            if name in files:
-                other = load(files["current-before"]) if name == "current-after" else zero
-                print(f"{mode} {name}")
-                check("pixels that differ from before", int((load(files[name]) != other).any(0).sum()), 0, 0)
-        for n in range(2, LAST + 1):
+        if "00-again" in files:
+            print(f"{mode} 00-again")
+            check("pixels that differ from before", int((load(files["00-again"]) != zero).any(0).sum()), 0, 0)
+        for n, (hue_sat_lum, flags, grain, halo, picture, threshold) in enumerate(P.VARIANTS, 1):
             if "%02d" % n not in files:
                 continue
             got = load(files["%02d" % n])
-            values, flags, grain, halo = P.VARIANTS[n - 1]
-            print(f"{mode} {n:02d} {values} flags {flags} grain {grain} halation {halo}")
+            print(f"{mode} {n:02d} {hue_sat_lum} flags {flags} grain {grain} halation {halo} picture {picture} threshold {threshold}")
             both = bool(flags & P.GRAIN and flags & P.HALO)
-            if any(values) and not both:
+            if any(hue_sat_lum) and not both:
                 for one in color(zero, got, n, mode):
                     check(*one)
             if flags & P.GRAIN:
-                (m0, s0, _), (m1, s1, low) = noise(zero), noise(got)
-                added = max(s1 * s1 - s0 * s0, 0) ** 0.5
-                if grain == 0:
-                    move = max(float(abs(part(got, a).mean((1, 2)) - part(zero, a).mean((1, 2))).max()) for a in make_raw.AREAS if a.startswith("flat"))
-                    check("flat areas: largest move of Y, Cb, Cr", move, 0, 1)
-                    check("chroma of the wheel, 1 = as before", float(np.hypot(*part(got, "wheel 100")[1:]).mean() / np.hypot(*part(zero, "wheel 100")[1:]).mean()), 0.95, 1.05)  # fmt: skip
-                else:
-                    share = grain / 64
-                    check("noise that the grain adds, codes", added, 2.5 * share, 7.5 * share)
-                    if not both:
-                        check("brightness that the grain adds, codes", m1 - m0, 0, 12 * share)
-                        check("grays: largest move in Cb or Cr", grays(zero, got)[1], 0, 1.5)
-                check("darkest thousandth of the white area", low, 200, 255)
+                (m0, s0, _), (m1, s1, _) = noise(zero), noise(got)
+                share = grain / 64 * (2**0.5 if flags & P.CANCEL else 1)
+                check("noise that the grain adds, codes", max(s1 * s1 - s0 * s0, 0) ** 0.5, 3.5 * share, 7 * share)
+                if not both:
+                    check("brightness that the grain adds, codes", m1 - m0, -1.5, 1.5)
+                    wheel = [float(np.hypot(*part(p, "wheel 40")[1:]).mean()) for p in (zero, got)]
+                    check("chroma of the wheel, 1 = as before", wheel[1] / wheel[0], 0.93, 1.03)
             if flags & P.HALO:
                 y, cb, cr = (float(v) for v in ring(got) - ring(zero))
-                glow[n] = y
-                if halo == 0:
-                    check("light beside the bright area, codes", abs(y), 0, 1)
-                else:
-                    check("light beside the bright area, codes", y, 3, 120)
-                    if flags & P.TINT:
-                        check("its red (Cr), codes", cr, 1.5, 60)
-                    else:
-                        check("its color (Cb, Cr), codes", max(abs(cb), abs(cr)), 0, 2)
-                if flags & P.TINT and not both:  # below the threshold nothing glows
-                    move = float(abs(part(got, "flat dark", 200) - part(zero, "flat dark", 200)).mean())
-                    check("an area with no bright spot near, codes", move, 0, 1)
-                if not both:
+                check("light beside the bright area, codes", y, 1.5, 120)
+                check("its red (Cr), codes", cr, 1, 90)
+                check("its blue (Cb), codes", cb, -60, 0)
+                if not both:  # below the threshold nothing glows
+                    move = max(float(abs(part(got, a, 200) - part(zero, a, 200)).mean()) for a in ("flat dark", "flat middle"))
+                    check("areas under the threshold, codes", move, 0, 1)
                     check("spots darker than before, percent", spots(zero, got), 0, 0.1)
-        if {17, 18} <= set(glow):
-            check("light of 18 against 17", glow[18] / max(glow[17], 0.1), 1.4, 2.4)
-    for folder in (out, out / "coverage"):
-        three = [folder / name for name in ("2-00.jpg", "102-00.jpg", "102-20.jpg")]
-        if all(p.exists() for p in three):
-            natural, without, with_table = (bins(load(p), 96, 72).reshape(3, -1) for p in three)
-            print(f"an entry with Natural's values against Natural, {'coverage RAW' if folder != out else 'synthetic RAW'}")
-            print("       without Natural's table: rest %.2f codes, yellow-green hue %.1f degrees off" % off(natural, without))
-            rest, hue = off(natural, with_table)
-            check("with Natural's table: rest, codes", rest, 0, 0.5)
-            check("with it: yellow-green hue, degrees off", hue, -0.5, 0.5)
-    if (out / "coverage" / "log.json").exists():
-        log |= {f"{k} (coverage)": v for k, v in json.loads((out / "coverage" / "log.json").read_text()).items()}
     for name, one in log.items():
         failed += logged(name, one)
     print("%d checks failed" % failed)
@@ -358,11 +335,11 @@ def judge(out: Path) -> int:
 
 def logged(name: str, one: dict) -> int:
     """The words are back, and the log has the records of the development."""
-    mode, what = name.removesuffix(" (coverage)").split("-", 1)
+    mode, what = name.split("-", 1)
     bad = [a for a, w in one["words"].items() if int(a, 16) in STOCK and STOCK[int(a, 16)] != w]
     bad += [a for a, w in one["words"].items() if int(a, 16) not in STOCK and w == P.RAM]
     variant = int(what) if what.isdigit() else 0
-    by = {}
+    by: dict[str, list] = {}
     for r in one["log"]:
         by.setdefault(r["event"][len("raw_probe_") :], []).append(r)
     if not variant:
@@ -371,21 +348,18 @@ def logged(name: str, one: dict) -> int:
     else:
         if not by.get("start") or len(by["start"]) != len(by.get("end", [])):
             bad.append("%d starts, %d ends" % (len(by.get("start", [])), len(by.get("end", []))))
-        flags = P.VARIANTS[variant - 1][1]
-        adds = bool(flags & P.GRAIN) + bool(flags & P.HALO)
+        color, flags = P.VARIANTS[variant - 1][:2]
+        adds = 2 * bool(flags & P.GRAIN) + bool(flags & P.HALO)
         if len(by.get("add", [])) != adds:
             bad.append("%d adds, not %d" % (len(by.get("add", [])), adds))
-        tables = {(r["args"]["records"]["before"], r["args"]["sum"]) for r in by.get("table", [])}
-        if int(mode) == NATURAL and variant in SUMS and tables and tables != {("0x038F", "0x" + SUMS[variant])}:
-            bad.append(f"table {tables}")
-        if variant == 20:
-            if tables != {("0x038F", "0x" + SUMS[1])}:
-                bad.append(f"not Natural's table: {tables}")
-        elif int(mode) != NATURAL and any(int(b, 16) for b, _ in tables):
-            bad.append("the ART entry has no film simulation")
+        stock = 0x38F if int(mode) == NATURAL else 0
+        after = (stock & 0x3F | 0x40 if flags & P.SIGNED else 0x41) if any(color) else stock
+        masks = {tuple(int(r["args"]["records"][k], 16) for k in ("before", "after")) for r in by.get("table", [])}
+        if masks != {(stock, after)}:
+            bad.append(f"regions in use {[tuple(map(hex, m)) for m in masks]}, not {(hex(stock), hex(after))}")
         ms = [(b["time_us"] - a["time_us"]) // 1000 for a, b in zip(by.get("start", []), by.get("end", []))]
-        middle = [hex(struct.unpack(">I", struct.pack("<I", int(r["args"]["middle"], 16)))[0]) for r in by.get("glow", [])]
-        print(f"  {name}: preview and JPEG {ms} ms" + (f", middle of the small picture (Y Cb Y Cr) {middle}, pairs {[r['args']['pairs'] for r in by['glow']]}" if middle else ""))  # fmt: skip
+        glow = [(r["args"]["middle"], r["args"]["pixels"]) for r in by.get("glow", [])]
+        print(f"  {name}: preview and JPEG {ms} ms" + (f", (middle of the small picture as 0 Cr Cb Y, pixels over the threshold) {glow}" if glow else ""))
     if bad:
         print(f"  FAIL {name}: " + "; ".join(map(str, bad)))
     return bool(bad)
@@ -397,40 +371,41 @@ def self_check(out: Path) -> None:
     import io
 
     picture = np.clip(make_raw.rgb(), 0, 255)[8:3464, 16:4624]
-    base = np.moveaxis(np.array(hsl.ycc(np.moveaxis(picture, 2, 0).reshape(3, -1))).reshape(3, 3456, 4608), 0, 0).astype(np.float32)
+    base = np.array(hsl.ycc(np.moveaxis(picture, 2, 0).reshape(3, -1))).reshape(3, 3456, 4608).astype(np.float32)
     rng = np.random.default_rng(0)
-    grain = np.abs(rng.normal(0, 20, base[0].shape)) + 8
-    light = Image.fromarray(np.uint8(np.maximum(base[0] - P.THRESHOLD, 0) * 2)).reduce(8).filter(ImageFilter.GaussianBlur(8))
-    light = np.asarray(light.resize((4608, 3456), Image.Resampling.BILINEAR), np.float32)
+    first, second = (np.abs(rng.normal(0, 33, base[0].shape)) for _ in range(2))  # mean 26, spread 20, as the camera's
     for sub in ("right", "wrong"):
         (out / sub).mkdir(parents=True, exist_ok=True)
 
-    def make(n: int) -> np.ndarray:
+    def make(n: int, levels: str = "signed") -> np.ndarray:
         """What the camera should give for a variant."""
-        values, flags, g, h = P.VARIANTS[n - 1] if n else ((0, 0, 0), 0, 0, 0)
-        x = edited(base.reshape(3, -1), n, False).reshape(base.shape) if any(values) else base.copy()
-        x[0] += grain * g / 256
-        glow = light * h / 256
-        x += [glow, -glow * (7 / 16) * bool(flags & P.TINT), glow * 0.75 * bool(flags & P.TINT)]
+        x = base.copy()
+        if n:
+            color, flags, grain, halo, picture, threshold = P.VARIANTS[n - 1]
+            if any(color):
+                x = edited(base.reshape(3, -1), n, FILM, levels).reshape(base.shape)
+            x[0] = x[0] * picture / 256 + first * grain / 256 - second * grain / 256 * bool(flags & P.CANCEL)
+            light = Image.fromarray(np.uint8(np.clip((x[0] - threshold) * 2 * bool(halo), 0, 160))).reduce(8).filter(ImageFilter.GaussianBlur(8))
+            glow = np.asarray(light.resize((4608, 3456), Image.Resampling.BILINEAR), np.float32) * halo / 256
+            x += [glow, -glow * 7 / 16, glow * 0.75]
         return np.uint8(np.clip(np.rint(x + np.array([0, 128, 128])[:, None, None]), 0, 255))
 
-    some = (0, 1, 2, 9, 11, 12, 13, 16, 17, 18)
+    def save(sub: str, n: int, pixels: np.ndarray) -> None:
+        Image.fromarray(np.moveaxis(pixels, 0, 2), "YCbCr").save(out / sub / f"100-{n:02d}.jpg", quality=95, subsampling=1)
+
+    some = (0, 1, 2, 5, 7, 8, 11, 12, 13)
     for n in some:
-        image = Image.fromarray(np.moveaxis(make(n), 0, 2), "YCbCr")
-        image.save(out / "right" / f"100-{n:02d}.jpg", quality=95, subsampling=1)
-    for n, other in zip(some[1:], (2, 0, 2, 12, 0, 12, 0, 16, 0)):
-        (out / "wrong" / f"100-{n:02d}.jpg").write_bytes((out / "right" / f"100-{other:02d}.jpg").read_bytes())
+        save("right", n, make(n))
+    for n, other in zip(some[1:], (2, 0, None, 5, 0, 8, 0, 11)):
+        if other is None:
+            save("wrong", n, make(n, "unsigned"))
+        else:
+            (out / "wrong" / f"100-{n:02d}.jpg").write_bytes((out / "right" / f"100-{other:02d}.jpg").read_bytes())
     (out / "wrong" / "100-00.jpg").write_bytes((out / "right" / "100-00.jpg").read_bytes())
-    turned = base + np.stack([0 * base[0], 0.05 * base[2], -0.05 * base[1]])  # the hue 3 degrees off, as without Natural's table
-    for sub, twenty in (("right", base), ("wrong", turned)):
-        for name, x in (("2-00", base), ("102-00", turned), ("102-20", twenty)):
-            pixels = np.uint8(np.clip(np.rint(x + np.array([0, 128, 128])[:, None, None]), 0, 255))
-            Image.fromarray(np.moveaxis(pixels, 0, 2), "YCbCr").save(out / sub / f"{name}.jpg", quality=95, subsampling=1)
     assert judge(out / "right") == 0
     with contextlib.redirect_stdout(said := io.StringIO()):
         judge(out / "wrong")
-    assert said.getvalue().count("FAIL with ") == 2  # Natural's table: rest and hue
-    groups = re.split(r"\n(?=100 |an entry)", said.getvalue())
+    groups = re.split(r"\n(?=100 )", said.getvalue())
     passed = [g.splitlines()[0] for g in groups if "FAIL" not in g]
     print(said.getvalue())
     assert not passed, passed

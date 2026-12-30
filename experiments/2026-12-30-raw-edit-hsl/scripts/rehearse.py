@@ -1,6 +1,6 @@
 """Rehearse the camera run (camera_run.py) in the emulator: all its developments for one Picture Mode, by the same keys.
 
-    uv run python experiments/2026-12-30-raw-edit-hsl/scripts/rehearse.py IMAGE.BIN LUTC9999.ORF WORK 2|100|102
+    uv run python experiments/2026-12-30-raw-edit-hsl/scripts/rehearse.py IMAGE.BIN LUTC9999.ORF WORK 2|100
 
 WORK: a new scratch folder outside the repository. The JPEGs hold no real picture, so only their number, the Debug Log and the
 restored words are checked. A picture buffer that an edit does not give back shows here: the next preview does not come.
@@ -55,7 +55,7 @@ def main(image: Path, raw: Path, work: Path, mode: int) -> int:
     camera.read_file = lambda _: b""  # type: ignore[method-assign]
     camera.remove_file = lambda _: None  # type: ignore[method-assign]
     camera.restart = restart  # type: ignore[method-assign]
-    plan = camera_run.TABLE_JOBS if mode == camera_run.NEUTRAL else camera_run.plan()
+    plan = camera_run.plan()
     camera_run.develop(camera, work / "out", mode, plan)
     labs[-1].lab.process.kill()
     log = json.loads((work / "out" / "log.json").read_text())

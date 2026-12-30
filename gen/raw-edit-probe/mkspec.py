@@ -1,11 +1,12 @@
-"""Write the spec raw-edit-probe, the log spec and dictionary, and the build raw-edit-probe-1: webcam-19 with built-in edits
+"""Write the spec raw-edit-probe, the log spec and dictionary, and the build raw-edit-probe-2: webcam-19 with built-in edits
 of RAW Data Edit for one camera test. A probe, not a feature: setting 293 chooses the edit, and there are no menu rows.
 
     uv run python gen/raw-edit-probe/mkspec.py WORKDIR
     WORKDIR  scratch folder for the assembler files (outside the repository)
 
 The code (probe.s) is in the bytes of the `sdk api` handlers p13 to p31 of the PENPAL accessory (segment 2). The image has no
-change in segment 1. Addresses and evidence: experiments/2026-12-30-raw-edit-hsl/PROBE.md.
+change in segment 1. Addresses and evidence: experiments/2026-12-30-raw-edit-hsl/PROBE-2.md. The files of raw-edit-probe-1 stay as they were flashed: the generator that
+wrote them is in commit 6aa29d0a4.
 """
 
 import importlib.util
@@ -17,6 +18,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 for _p in (
+    "gen/raw-edit-probe",
     "gen/log-menu",
     "gen/lss-menu",
     "gen",
@@ -25,6 +27,9 @@ for _p in (
     sys.path.insert(0, os.path.join(ROOT, _p))
 import common as C  # noqa: E402
 import labcheck  # noqa: E402  (the constants of the two color records)
+from variants import (  # noqa: E402
+    BASE_BUILD, BUILD, ENLARGE, FILM, LABEL, RAM, SOFT, SOFT_ADD, STANDARD, STAR, VARIANTS,
+)  # fmt: skip
 
 _spec = importlib.util.spec_from_file_location(
     "runner", os.path.join(ROOT, "gen", "card-runner", "mkspec.py")
@@ -32,44 +37,8 @@ _spec = importlib.util.spec_from_file_location(
 runner = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(runner)  # its strict reference test of the `sdk api` handlers
 
-NAME, BASE_BUILD, BUILD, LABEL = (
-    "raw-edit-probe",
-    "webcam-19",
-    "raw-edit-probe-1",
-    "2027.03.23",
-)
+NAME = "raw-edit-probe-2"
 FIRST, LAST = "p13", "p31"  # p32 and p33 are the Saturation row's
-RAM = 0xBE4F7800  # free memory behind the card runner's and the frame list's, through the uncached view
-STAR, SOFT = (
-    0x7E856DC8,
-    0x7E857E5C,
-)  # the pass tables of Star Light and Soft Focus: {done before, not yet done, function}
-ENLARGE, SOFT_ADD = 0x7E7218C0, 0x7E721A55
-THRESHOLD = 200  # brightness of the small picture at which the glow starts
-ALL, EVERY_SECOND, BLUE, GRAIN, HALO, TINT, NATURAL = 0, 1, 2, 4, 8, 16, 32
-#: What each value of setting 293 does: ((hue, saturation, luminance), flags, grain weight, halation weight) of 256.
-VARIANTS = (
-    ((0, 0, 0), ALL, 0, 0),
-    ((5, 0, 0), ALL, 0, 0),
-    ((0, 5, 0), ALL, 0, 0),
-    ((0, -5, 0), ALL, 0, 0),
-    ((0, 0, 5), ALL, 0, 0),
-    ((5, 0, 0), EVERY_SECOND, 0, 0),
-    ((0, 5, 0), EVERY_SECOND, 0, 0),
-    ((0, 0, 5), EVERY_SECOND, 0, 0),
-    ((0, 0, -5), BLUE, 0, 0),
-    ((5, -4, 3), EVERY_SECOND, 0, 0),
-    ((0, 0, 0), GRAIN, 0, 0),
-    ((0, 0, 0), GRAIN, 64, 0),
-    ((0, 0, 0), GRAIN, 128, 0),
-    ((0, 0, 0), GRAIN, 256, 0),
-    ((0, 0, 0), HALO, 0, 0),
-    ((0, 0, 0), HALO, 0, 128),
-    ((0, 0, 0), HALO | TINT, 0, 128),
-    ((0, 0, 0), HALO | TINT, 0, 256),
-    ((5, -4, 3), EVERY_SECOND | GRAIN | HALO | TINT, 64, 128),
-    ((0, 0, 0), NATURAL, 0, 0),  # a film simulation with Natural's color table
-)
 SITES = {
     ".run": (0x7E948EE8, "ddb7d9bbffc00c"),
     ".check": (0x7EACF7EF, "dd3300bbff0004"),
@@ -81,13 +50,13 @@ WHAT = {
 }
 SYMS = {
     "VARIANT": 293, "ROW": 527, "GETINFO": 0x7E67F822, "SEND": 0x7E50689F, "TAKEOF": 0x7E94BDF0,
-    "MODE": 0x405F, "EFFECTS": 0x42F3, "STANDARD": 0x7E78B884, "FILM": 0x7EE40728, "KEY": 0x605100C8,
-    "TABLE": RAM, "VALUES": RAM + 3028, "EDIT": RAM + 3052, "WEIGHTS": RAM + 3056,
+    "MODE": 0x405F, "EFFECTS": 0x42F3, "STANDARD": STANDARD, "FILM": FILM, "KEY": 0x605100C8,
+    "TABLE": RAM, "VALUES": RAM + 3028, "EDIT": RAM + 3052, "WEIGHTS": RAM + 3056, "PICTURE": RAM + 3060,
     "PASSES": 0x7E7285A4, "ENLARGE": ENLARGE, "FREE": 0x7E5072FB, "FREE_PICTURE": 0x7E7294D2,
     "ADDER_FREE": 0x7E72955C, "ADDER": 0x7E728D14, "SIZE": 0x7E729047, "ADDER_SET": 0x7E728D95, "ADDER_RUN": 0x7E722610,
     "FILE_NAME": 0x7E85808C,
 }  # fmt: skip
-#: Olympus's grain passes that stay: {done before, not yet done, function}; NOISE_ADD does 0x200000 and 0x400000.
+#: Olympus's grain passes that stay: {done before, not yet done, function}; NOISE_ADD and NOISE_TAKE replace two.
 GRAIN_PASSES = (
     (0x0000FFFF, 0x00010000, "0x7E722A83"),
     (0x0001FFFF, 0x00020000, "0x7E722B38"),
@@ -95,6 +64,7 @@ GRAIN_PASSES = (
     (0x0007FFFF, 0x00080000, "0x7E7230E3"),
     (0x000FFFFF, 0x00100000, "0x7E72328B"),
     (0x001FFFFF, 0x00200000, "NOISE_ADD"),
+    (0x003FFFFF, 0x00400000, "NOISE_TAKE"),
     (0x007FFFFF, 0x00800000, "0x7E7235DC"),
     (0x00FFFFFF, 0x01000000, "0x7E723683"),
     (0x7FFFFFFF, 0x80000000, "0x7E7236E0"),
@@ -123,11 +93,11 @@ EVENTS = [
           {"name": "sum", "format": "hex"}]),
         ("end", "The development ended and the edit is taken away. result = the answer of the camera's own request; table = the color table of the next job",
          [{"name": "result", "format": "dec"}, {"name": "table", "format": "hex"}]),
-        ("add", "The adder starts: pass = 0x600000 the grain, 0x80000 the halation; weight of 256",
-         [{"name": "pass", "format": "hex"}, {"name": "weight", "format": "dec"}]),
-        ("glow", "The small picture is a glow now: pairs = its pairs of pixels over the threshold; middle = the four bytes of "
-         "the pair in its middle before the change",
-         [{"name": "pairs", "format": "dec"}, {"name": "middle", "format": "hex"}]),
+        ("add", "The adder starts: pass = 0x200000 the grain, 0x400000 the same noise again, moved by 32 pixels, 0x80000 the halation; weight of 256",
+         [{"name": "pass", "format": "hex"}, {"name": "weight", "format": "sdec"}]),
+        ("glow", "The small picture is a glow now: pixels = its pixels over the threshold; middle = the four bytes of the pixel "
+         "in its middle before the change (Y, Cb, Cr, 0 from the lowest byte)",
+         [{"name": "pixels", "format": "dec"}, {"name": "middle", "format": "hex"}]),
     ))
 ]  # fmt: skip
 
@@ -144,7 +114,7 @@ def data():
         )
     ]  # fmt: skip
     out += ["LIST:"] + [
-        ".byte %d,%d,%d,%d\n.short %d,%d" % (*v, f, g, h) for v, f, g, h in VARIANTS
+        ".byte %d,%d,%d,%d\n.short %d,%d,%d,%d" % (*v, f, *rest) for v, f, *rest in VARIANTS
     ]
     return "\n".join(out)
 
@@ -171,7 +141,7 @@ def main():
     with open(os.path.join(HERE, "probe.s")) as fh:
         asm = fh.read() % (
             {e["name"].rsplit("_", 1)[1]: e["id"] for e in EVENTS}
-            | {"data": data(), "last": len(VARIANTS), "blue": 5, "threshold": THRESHOLD}
+            | {"data": data(), "last": len(VARIANTS), "blue": 5}
         )
     syms, section = C.link_asm(
         work, "probe", asm, [(".text", at)] + [(k, a) for k, (a, _) in SITES.items()], at,
@@ -199,7 +169,7 @@ def main():
     C.spec(
         NAME,
         "A probe for one camera test, not a feature. Setting 293 = 1 to %d gives a RAW development with Custom1 or Custom2 one "
-        "of the built-in edits of gen/raw-edit-probe/mkspec.py: hue, saturation and luminance of eight colors, grain with a "
+        "of the built-in edits of gen/raw-edit-probe/variants.py: hue, saturation and luminance of eight colors, grain with a "
         "weight, a glow of the bright areas. Every other value of the setting, and every other development, changes nothing. "
         "%d B from 0x%08X in place of the PENPAL developer commands `sdk api` %s to %s (segment 2), and two calls in segments "
         "2 and 3. Nothing in segment 1. Needs the specs of data/builds/%s.json before it, and a log spec after it."
