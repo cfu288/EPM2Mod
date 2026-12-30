@@ -163,6 +163,10 @@ class Lab(Menu):
             ready()
         self.started(settled)
 
+    def flash_state(self, state: Path) -> None:
+        """Write to ``state`` what a start finds after a restart with no power-off."""
+        self.ask("flash", file=str(state))
+
     def until(self, done: Callable[[], bool], timeout: float = 3.0) -> bool:
         """Let the camera run until ``done`` holds; False after ``timeout`` s of its time."""
         for _ in range(round(timeout / 0.2)):
@@ -278,7 +282,7 @@ class LabLink:
                 raise UnavailableError("the cable is out")
         self.sent.append(line)
         if line == "file reboot":
-            self.lab.ask("flash", file=str(self.scratch / "reboot.json"))
+            self.lab.flash_state(self.scratch / "reboot.json")
             self.lab.start["state"] = str(self.scratch / "reboot.json")
             self.lab.ask("boot", **self.lab.start)
             self.lab.ask("run", ms=self.lab.start_ms)

@@ -140,6 +140,8 @@ class FakeCamera:
         self.dial = 1  # the mode dial's stored state (1 P), and the clock
         self.clock = "2026/12/25 12:00:00"
         self.mysets = [0] * camrestore.MYSET_VALUES
+        self.links = [0] * 11  # Mysets by Lens: 4 links of 2 words, 2 words of its state, the signature
+        self.links_in_flash = [0] * 11
         #: the menu (0x5701): 0 the top menu (its entry: 0 the shooting modes, 1 SETUP), 1 the full menu, 2 to 5 Edit,
         #: Sel. Image, the RAW menu and RAW Data Edit's list (V lab, webcam-5, 2026-12-14); the full menu's
         #: remembered tab and row (camrecipes.MENU_TAB and MENU_ROW; row 255 the tab column)
@@ -397,6 +399,10 @@ class FakeLink:
             return struct.pack("<HHI", camrestore.MYSETS, camrestore.MYSET_VALUES, MYSETS_AT)
         if address == MYSETS_AT + 0x40000000:
             return struct.pack(f"<{camrestore.MYSET_VALUES}I", *self.camera.mysets)
+        if address == camrestore.TAGS + 8 * (camrestore.LINKS_TAG[0] >> 4):
+            return struct.pack("<HHI", *camrestore.LINKS_TAG)
+        if address == camrestore.LINKS_AT + 0x40000000:
+            return struct.pack("<11I", *self.camera.links)
         for start, data in self.camera.memory.items():
             if start <= address and address + length <= start + len(data):
                 return data[address - start : address - start + length]
@@ -503,9 +509,14 @@ class FakeLink:
             return f"Cnt:1(dec), Addr:604131B0(hex)\n-- [0] = {self.camera.dial:08X}(hex)\n"
         if line == "sdk api E01":
             return f"DateCtrl::getCurrentDateTime, 0\n{self.camera.clock}\nAPI_SUCCESS"
-        put = re.fullmatch(r"prm setval ([0-9a-f]{4})?(85d4|9954) ([0-9a-f]+)", line)
+        if line == camrestore.SAVE_LINKS:
+            self.camera.links_in_flash = list(self.camera.links)
+            return self.camera.psave_answer
+        put = re.fullmatch(r"prm setval ([0-9a-f]{4})?(85d4|9954|e014) ([0-9a-f]+)", line)
         if put and put[2] == "9954":
             self.camera.dial = int(put[3], 16)
+        elif put and put[2] == "e014":
+            self.camera.links[int(put[1], 16) - 0x33D4] = int(put[3], 16)
         elif put:
             self.camera.mysets[int(put[1], 16)] = int(put[3], 16)
         words = line.split()

@@ -44,7 +44,7 @@ flowchart TD
 | `mysets/iauto-art-scn` | iAUTO, ART or SCN | Press the button | Nothing | [Probe] |
 | `mysets/movie-mode` | Movie mode | Press Fn | Nothing | [Guide] |
 | `mysets/movie-mode-movie-button` | Movie mode | Press the movie button that has a Myset | Nothing. No recording starts either | [Probe] |
-| `mysets/movie-records` | A movie records | Press Fn | Unknown | None |
+| `mysets/movie-records` | A movie starts, records or ends | Press Fn | Nothing | [Cycle tests], [cycle notes] |
 | `mysets/movie-in-myset` | Myset on | Record a movie | Unknown | None |
 | `mysets/menu-open` | A menu is open | Press Fn | Nothing | [Tests] |
 | `mysets/playback-press` | Playback | Press Fn | Nothing | [Probe] |
@@ -84,6 +84,10 @@ saved Mysets.
 [screen notes]: ../../../../experiments/2026-12-07-myset-issue40/NOTES.md
 
 [touch notes]: ../../../../experiments/2026-12-10-myset-touch/NOTES.md
+
+[cycle tests]: ../test_myset_cycle.py
+
+[cycle notes]: ../../../../experiments/2026-12-14-myset-cycle/NOTES.md
 
 [probe]: #probes
 

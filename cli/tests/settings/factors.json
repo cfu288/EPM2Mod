@@ -10,7 +10,7 @@
   "Fn Function": {"Direct": {"47": 15132}, "Myset1": {"47": 2263}, "Preset MF": {"47": 621}, "MF": {"47": 88}, "Off": {"47": 2000}},
   "movie button": {"REC": {"48": 44}, "Magnify": {"48": 2267}, "Myset1": {"48": 2263}, "MF": {"48": 88}, "Off": {"48": 2000}},
   "Mysets for iAUTO": {"Off": {"442": 0}, "On": {"442": 1}},
-  "menu language": {"English": {"1009": 1}, "Japanese": {"1009": 0}, "German": {"1009": 4}},
+  "menu language": {"English": {"1009": 1}, "Japanese": {"1009": 0}, "Spanish": {"1009": 4}},
   "menu help box": {"On": {"433": 1}, "Off": {"433": 0}},
   "clock": {"set": {}, "unset": {"clock": false}},
   "card": {"in": {}, "none": {"card": false}},

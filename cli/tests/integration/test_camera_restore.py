@@ -8,6 +8,7 @@ shooting mode, the camera has the second camera's settings again, also after it 
 from __future__ import annotations
 
 import shutil
+import struct
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -230,6 +231,25 @@ def test_a_snapshot_in_another_mode(camera: Camera, name: str) -> None:
     assert not camera.differ()
     assert camera.lab.dial() == DIALS[name]
     camera.lab.live_view()
+
+
+def test_the_links_to_lenses(camera: Camera) -> None:
+    """The lenses that were linked to my Mysets are linked again after a restore, also when the camera then restarts without a
+    power-off."""
+
+    def put(links: bytes) -> None:
+        camera.lab.ask("poke", at=camrestore.LINKS_AT, bytes=[*links])
+
+    mine = struct.pack("<IHHIHH", 0x10020000, 17, 17, 0x10070000, 45, 45).ljust(40, b"\0") + b"MLN1"
+    put(mine)
+    camera.saved = camrestore.take(camera.link, "mtp")
+    put(bytes(camrestore.LINKS_SIZE))
+    assert camera.differ() == {camrestore.LINKS}
+    assert not camera.restore().left
+    with pytest.raises(UnavailableError):
+        camera.link.shell("file reboot")
+    assert not camera.differ()
+    assert camrestore.read_links(camera.link) == mine.hex()
 
 
 @pytest.mark.starts("all")
