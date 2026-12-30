@@ -39,9 +39,9 @@ CANNOT_REACH = (
     "The camera cannot change colors as strongly as your LUT does. Strong colors come out closer to the "
     "camera's own colors."
 )
-#: Why a LUT is refused, and the way past the refusal (the page's cube cubeAdvice, with the command's option).
 #: The page's note for a LUT whose grays look like those of a LUT for log footage (the page's cube cubeAdvice).
 MAYBE_LOG = "{name} may be made for log footage. If it is, the result will be wrong. Choose the sRGB file if there is one."
+#: Why a LUT is refused, and the way past the refusal (the page's cube cubeAdvice, with the command's option).
 REFUSED_LINEAR = (
     "{name} is made for pictures with a linear tone curve (FujifilmCameraProfiles), not for finished pictures,"
     " so the result would be wrong."
