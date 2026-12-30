@@ -113,7 +113,9 @@ example `not_on_camera="it needs the camera switched off and on"`.
 
 For what each feature does in every state, and at every event such as a mode change or a pulled cable, see its [state
 chart](../../cli/tests/features/states). To name the transitions that a case checks, list their IDs from the chart, as in
-`covers=["snap_focus/fn-back"]`. A case without `covers` is allowed, and so is a transition that no case checks.
+`covers=["snap_focus/fn-back"]`. A case without `covers` is allowed, and so is a transition that no case checks, except in the chart `camera_api.md`.
+
+Every public `Camera` method needs a test case. Add a `camera_api/METHOD` row (using hyphens instead of underscores) to `cli/tests/features/states/camera_api.md`, and list that row in the `covers` field of the verifying case, even if the case belongs to another feature. `cli/tests/unit/test_camera_api_covered.py` fails if any public method lacks coverage.
 
 To choose tests, use these options from `cli/`. They work together, and with a file name:
 
@@ -232,6 +234,8 @@ of what is left and exits with a failure, and the passes of that run do not coun
 Don't take photos or change the card while the cases run. A new photo on the card counts as a test's only when there are
 exactly as many as the test makes. When there is one more, the suite removes none of them, goes on, and names them at the end.
 The run then exits with a failure, but its passes count.
+
+When a camera test case fails, the suite saves a picture of the camera screen to `build/test-reports/camera/cases/screen-DATE-TIME.png` before restoring the camera, and names that file under `the screen when it failed` in the case notes. Because the photo can show your room, never commit it (`build/` is ignored by Git). No picture is taken during a firmware update.
 
 When a case fails, find the cause before you run it again. Add it to `fixes` in the case's file, under the `sha256` of the
 failed attempt:

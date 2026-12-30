@@ -243,8 +243,8 @@ Version 4 scripts can dump display memory to up to eight card files (`EPM2S<n><p
 |---|---|---|
 | A | `shell file memdump EPM2S1A.BIN be1f4200 2150400` | Three display planes (2 pages each: menus/icons, shade, AF frames) |
 | B | `shell file memdump EPM2S1B.BIN 605afaf4 1184` | Palettes for the first two planes |
-| D | `shell file memdump EPM2S1D.BIN be016000 883200` | Background picture behind the top menu plus source 720 × 480 JPEG |
-| E | `shell file memdump EPM2S1E.BIN bd73e000 3145728` | Two pages of the video plane |
+| D | `shell file memdump EPM2S1D.BIN be016000 883200` | The last still picture behind a menu, and its source 720 × 480 JPEG |
+| E | `shell file memdump EPM2S1E.BIN bd73e000 3145728` | Two pages of the video plane, one of which the screen shows |
 | F | `shell file memdump EPM2S1F.BIN 60505f40 512` | Display driver state |
 | C, G, H | See `file memdump` in the [camera shell reference](../reference/camera-shell.md#file) | Diagnostic tables not needed for screenshots |
 
@@ -452,4 +452,4 @@ Review these constraints before you write a script, run it on hardware, or ship 
 - **Debug Log after USB.** After a USB session, the camera writes no log until you switch it off and on. Switch the camera off and on before a hand test that needs the log, as the taps after the `myset-panel-13` run left no record this way ([record](../release-tests/myset-panel-13.md)).
 - **Clean up and recovery.** Delete `EPM2CMD.BIN` from the card when finished. To go back from a runner build, flash `runner-2` or stock firmware ([install.md](../user/install.md)).
 - **Release guard.** `epm2mod release check` refuses any build with `"developer_tool": true` unless you pass `--developer-tool`.
-- **Open questions from screen dumps.** Whether the display shows buffer `0xBE016000` or a video page is unknown, and the cause of `NO_FAT_CHAIN ??` lines before `status = 0x0000` is also unknown. Frame plane colors are not in any dump, and live view was not copied on a camera.
+- **Open questions from screen dumps.** The cause of `NO_FAT_CHAIN ??` lines before `status = 0x0000` is unknown. The screen shows a video page, not buffer `0xBE016000`, and the frame colors come from the firmware ([camshot.py](../../cli/src/epm2mod/camshot.py)).

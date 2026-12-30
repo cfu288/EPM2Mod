@@ -17,6 +17,12 @@ Use this table to pick the tool for your task.
 | Check which build the camera runs, and its battery | [`epm2mod camera state`](commands-camera.md#camera-state) |
 | Read the Debug Log | [`epm2mod camera log`](commands-camera.md#camera-log) |
 | Read or change a setting | [`epm2mod camera get`](commands-camera.md#camera-get), [`set`](commands-camera.md#camera-set) |
+| Move photos from the card to your computer | [`epm2mod camera take-off`](commands-camera.md#camera-take-off) |
+| Save a picture of the camera's screen | [`epm2mod camera screenshot`](commands-camera.md#camera-screenshot) |
+| Check the focus and exposure without taking a photo | [`epm2mod camera focus`](commands-camera.md#camera-focus) |
+| Identify the attached lens | [`epm2mod camera lens`](commands-camera.md#camera-lens) |
+| List the film simulations in the ART menu | [`epm2mod camera looks`](commands-camera.md#camera-looks) |
+| Read or set the camera's date and time | [`epm2mod camera clock`](commands-camera.md#camera-clock) |
 | Restart the camera without touching it | [`epm2mod camera restart`](commands-camera.md#camera-restart) |
 | Automate several steps from a computer | [Python library](#use-python) |
 | Test playback, or anything else that the USB cable gets in the way of | [Camera script](camera-scripts.md) |
@@ -92,7 +98,7 @@ with Camera.connect(RepoPaths(Path("/path/to/epm2-tools"))) as camera:
         Path(file.name).write_bytes(camera.read_file(file))
 ```
 
-`Camera` provides methods with the same names as these `epm2mod camera` commands: `get`, `set`, `restart`, `state`, `battery`, `log`, `snapshot`, `restore`, and `webcam`.
+`Camera` provides methods with the same names as these `epm2mod camera` commands: `battery`, `clock`, `flash`, `focus`, `get`, `lens`, `log`, `looks`, `restart`, `restore`, `screenshot`, `set`, `snapshot`, `state`, `take_off`, and `webcam`.
 
 Use these additional methods on `Camera`:
 
@@ -111,11 +117,32 @@ Use these additional methods on `Camera`:
 | Delete a file on the card (no undo) | `remove_file(file)` |
 | Wait for a condition (returns `False` after 8 seconds) | `until(lambda: camera.get(6).current == 0)` |
 | Give the camera to another program temporarily | `with camera.released():` |
+| Wait up to 60 seconds until the camera is plugged in, then open it | `with Camera.connect(paths, wait=60) as camera:` |
+| Restore settings, Mysets, and shooting mode when the block ends, even after an error | `with camera.restored() as left:` |
+| Set shutter time (s), ISO, and exposure compensation (EV) | `expose(shutter=1/250, iso=800, bias=0.7)` |
+| Half-press the shutter button to get focus lock, ISO, aperture, and shutter time | `focus()` |
+| Read the exposure, film simulation, and lens name of a photo on the card | `photo_info(file)` |
+| Move files from the card to a folder after comparing the copies | `take_off(files, Path("photos"))` |
+| Read free space on the card in bytes | `free_bytes()` |
+| Read a Myset's contents without loading it | `read_myset(1)` |
+| List the 12 names in the ART menu | `looks()` |
+| Select a film simulation or filter by name | `film("Portra 400")` |
+| Load a look pack and get the previous one back as bytes | `old = load_looks(Path("EPM2LOOK.BIN").read_bytes())` |
+| Develop a RAW file in the camera with RAW Data Edit | `develop(raw, {}, "ART BKT")` |
+| Capture the screen as a Pillow image | `screenshot()` |
+| Identify the lens | `lens()` |
+| Read backlight, live view, battery, free memory, and temperature | `health()` |
+| Read or set the camera's date and time | `clock()`, `clock(set=datetime.now())` |
+| Collect Debug Log records during a block | `with camera.logging(paths) as records:` |
+| Update the firmware | `Camera.flash(...)` |
 
 Keep these details in mind when you write Python code:
 
 - The first key press, photo, or movie opens live view for this computer. You do not need to call `live_view()` first.
 - `press` waits until the camera handles each key, so you do not need `time.sleep` between keys.
+- `load_looks` replaces the film simulations in the camera. Save the returned bytes so you can restore the previous film simulations with `load_looks(old)`.
+- `develop` works only on the last picture on the card.
+- Inside `with camera.logging(paths)`, wait with `camera.until` instead of `time.sleep`. The log is read during these waits, and the camera keeps only its last 512 records per processor.
 - `movie` presses the movie button, so its function must be REC (setting `48` at `44`).
 - `menu`, `mode`, and `myset` look up rows by ID, so they work with any camera menu language. Use the English row names in your code. `TEXT_IDS` in [cli/src/epm2mod/cammenu.py](../../cli/src/epm2mod/cammenu.py) lists the known rows; add any missing row there.
 

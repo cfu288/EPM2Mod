@@ -10,7 +10,7 @@ Follow these steps to flash a build over USB. Your camera must already run EPM2M
 
 1. Turn the camera off, connect its USB cable to the computer, and turn the camera on. On the camera's USB screen, select **MTP** and press **OK**.
 2. Run `uv run epm2mod camera flash BUILD`, where `BUILD` is the name of a build description in `data/builds/`. Add `--disable-ibis` if the camera's image stabilizer is broken.
-3. When the command asks whether you can see the camera's screen lit, check the camera. Type **y** only if the screen is lit. Any other answer stops the command before it writes anything.
+3. The command turns on the camera backlight, checks that it is on before writing anything, and stops if it is not. Watch the camera screen to monitor the update progress.
 4. When the camera displays the update result screen, press **ON/OFF**. The command then reads and checks the camera's firmware version.
 5. To check the version on the camera, go to **MENU → SETUP → Setup Menu (wrench tab) → Firmware**.
 
