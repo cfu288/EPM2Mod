@@ -53,9 +53,10 @@ from fast checks on a computer to the one expensive step: running on the camera.
 7. **Camera log before the flash.** A person adds a log entry with the sha256 and the status
    **Candidate, not flashed.** so the record exists even if the flash fails. See
    [camera testing rule](conventions.md#camera-testing-rule).
-8. **Camera test.** A person flashes the build. A camera script runs the test automatically on the camera.
-   `epm2mod script read` converts its Debug Log into a `PASS ID` or `FAIL ID` line for each criterion. This removes human
-   judgment from the result. See [script read](../reference/cli.md#epm2mod-script-read).
+8. **Camera test.** A person flashes the build. The camera cases then run over the USB cable with
+   `uv run pytest --on camera --when release --due --build NAME --sha256 HEX`; see [On the camera](#on-the-camera). Each
+   case computes pass or fail from what it measures, so no person judges the result. The few cases that need the cable
+   out run as a card script; see [A case that a card script runs](#a-case-that-a-card-script-runs).
 9. **Camera log after the flash.** A person updates the same entry with the result. `tools/camera_evidence.py` later
    rejects any tested build that lacks a passing row. See [camera log](../camera-log/README.md).
 10. **Pin.** `epm2mod build pin NAME --date DATE --sha256 HEX` records the camera test and marks the build as the one
@@ -74,6 +75,13 @@ checks one behavior of one feature, as in "Fn loads the Myset I chose, and Fn ag
 one reason to fail, so its name tells you what broke. The decorator also says where the test can run and when:
 
 ```python
+from fanout import Profile
+from featurecases import CameraCase, case
+from featurelab import Lab
+
+from epm2mod.testcases import CAMERA, EMULATOR, SOAK
+
+
 @case("mysets", on=(EMULATOR, CAMERA))
 def test_fn(lab: Lab, p: Profile) -> None:
     """Fn loads the Myset I chose, and Fn again brings my settings back."""
@@ -315,11 +323,50 @@ def test_stays_on(lab: Lab, p: Profile) -> None:
     assert lab.ask("get", id=447) == 1, "the Debug Log is off"
 ```
 
-Pass a `cli/tests/settings/features.json` feature first and a `given` setup function to `case`; `lab` presses keys and
-reads settings on the emulator and camera. To run only this case in the emulator, run
-`uv run pytest --on emulator -k test_stays_on` from the `cli` folder. Until `docs/release-tests/baseline.json` has its
-result, a new case fails with `the last release has no result for this start`. When no other message shows, the check
-passed; update the baseline after a release as [In the emulator](#in-the-emulator) describes.
+Pass a feature from `cli/tests/settings/features.json` as the first argument to `case`, and pass a `given` setup
+function that prepares the camera. `lab` is the camera that the case runs on: a `Lab` (`cli/tests/featurelab.py`) in the
+emulator and a `CameraLab` (`cli/tests/cameralab.py`) on a camera. Both implement these methods, so one test runs in
+both places. On a camera, they call the methods of `Camera` ([Use Python](camera-automation.md#use-python)), whose
+docstrings state what each method waits for:
+
+| Call | What it does |
+| --- | --- |
+| `lab.press("MENU RIGHT")` | Presses the keys and waits after each one until the camera handles it. |
+| `lab.key("CUSTOM2", 1500)` | Presses the key and waits at least that many milliseconds. Use this to check that a key does nothing. |
+| `lab.live_view()` | Returns to live view. |
+| `lab.menu("Custom Menu", "Button/Dial", "Button Function", "Function", choose="Myset1")` | Opens a menu row by its English texts and sets a value. |
+| `lab.mode("A")` | Chooses a shooting mode. |
+| `lab.save_myset(1, {2: 170})`, `lab.myset(1)` | Saves a Myset with these settings and loads it on the mode screen. |
+| `lab.dial()` | Returns the state of the mode dial. |
+| `lab.until(lambda: lab.dial() == 53)` | Waits until the function returns true, and returns `False` if it never does. |
+| `lab.ask("get", id=447)`, `lab.ask("put", values={447: 1})` | Reads and writes settings directly, without the menu. |
+| `lab.peek(address, 4)` | Reads the camera's memory. |
+
+On a camera, `lab.menu` knows only the rows in `TEXT_IDS` of `cli/src/epm2mod/cammenu.py`. Add any new row there; the
+emulator test `test_the_text_ids` checks it against the firmware.
+
+A case that needs a photo, a file, or a restart takes a `CameraCase` (`cli/tests/featurecases.py`) instead of `lab` and
+`p`, with `on=CAMERA`: `def test_name(c: CameraCase)`. `c.start({...})` sets the start state, `c.photo(...)` takes a
+photo and compares its values, `c.measure(...)` records a measured value beside the expected one, and `c.lab` is the
+camera.
+
+To run only this case in the emulator, run `uv run pytest --on emulator -k test_stays_on` from the `cli` folder. Until
+`docs/release-tests/baseline.json` has its result, a new case fails with `the last release has no result for this start`.
+When no other message appears, the check passes; update the baseline after a release as
+[In the emulator](#in-the-emulator) describes.
+
+### The first camera record of a new case
+
+A new case with `CAMERA` has no camera result, so `uv run epm2mod release status NAME` lists it as due and a release
+waits for it.
+
+1. Rehearse the case in the emulator first; see [Before a case runs on a camera](#before-a-case-runs-on-a-camera).
+2. Plug in the camera with build `NAME` in USB mode MTP, and run
+   `uv run pytest --on camera -k test_stays_on --build NAME --sha256 HEX` from `cli/`. `HEX` is the sha256 of the image
+   on the camera.
+3. The run creates `docs/camera-runs/cases/FEATURE.CASE.json` with spaces in the feature name replaced by hyphens (for
+   this case, `Debug-Log.stays_on.json`). You do not need any other command.
+4. Commit that file with the case, even if the case fails. `release status` then shows the result.
 
 ### Putting the camera back
 

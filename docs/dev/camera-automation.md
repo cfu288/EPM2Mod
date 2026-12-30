@@ -72,34 +72,59 @@ Reading a setting changes nothing on the camera. To change a setting, use [`came
 
 ## Use Python
 
-The `Camera` class in [cli/src/epm2mod/camera.py](../../cli/src/epm2mod/camera.py) is the Python API. Start with `Camera`. Its methods have the same names as these `epm2mod camera` commands: `get`, `set`, `restart`, `state`, `battery`, `log`, `snapshot`, and `restore`.
+The `Camera` class in [cli/src/epm2mod/camera.py](../../cli/src/epm2mod/camera.py) is the Python API. Each method docstring states what the method waits for, what it returns, and which errors it raises. Read the docstrings in that file or run `uv run python -m pydoc epm2mod.camera.Camera`.
 
-The following sample reads ISO, opens live view, presses INFO, and takes a photo. The `with` block closes the connection when the block ends, even if an error occurs.
+The following sample reads ISO, presses INFO, takes a photo, and copies the photo to the current folder. The photo also stays on the card. The `with` block closes the connection when the block ends, even if an error occurs.
 
 Replace `/path/to/epm2-tools` with the path to your clone, save the file as `/path/to/photo.py`, and run `uv run python /path/to/photo.py` from the repository root:
 
 ```python
 from pathlib import Path
 
-from epm2mod import camprim, camrecipes
 from epm2mod.camera import Camera
 from epm2mod.paths import RepoPaths
 
 with Camera.connect(RepoPaths(Path("/path/to/epm2-tools"))) as camera:
     print(camera.get(6).current)  # 6 is ISO; 0 means Auto
-    camrecipes.start_shooting(camera.cam)  # live view opens, so keys and photos work
-    camprim.ui_key(camera.link, camprim.Key.INFO, 0)  # press INFO
-    camprim.ui_key(camera.link, camprim.Key.INFO, 1)  # release it
-    camrecipes.take_photo(camera.cam)
-    camrecipes.wait_card_idle(camera.cam)
+    camera.press("INFO")
+    for file in camera.photo():
+        print(file.name, file.size)
+        Path(file.name).write_bytes(camera.read_file(file))
 ```
 
-`Camera` has no methods for keys or photos yet, so the sample calls two lower-level modules:
+`Camera` provides methods with the same names as these `epm2mod camera` commands: `get`, `set`, `restart`, `state`, `battery`, `log`, `snapshot`, `restore`, and `webcam`.
 
-- Use `camrecipes` when `Camera` does not do what you need. Its functions check the camera's state before they act.
-- Use `camprim` for a single camera operation.
+Use these additional methods on `Camera`:
 
-Keys and photos require live view, which `start_shooting` opens. The camera treats a key as held until you release it, so call `ui_key` with `0` to press a key and `1` to release it.
+| To do this | Call |
+| --- | --- |
+| Press keys (`camprim.Key` names) | `press("MENU RIGHT OK")` |
+| Open live view | `live_view()` |
+| Choose a shooting mode | `mode("A")` |
+| Change a menu row by its English text | `menu("Custom Menu", "Button/Dial", "Button Function", "Function", choose="Myset1")` |
+| Save a Myset with current settings (for example, exposure compensation setting `2` at `170`) | `save_myset(1, {2: 170})` |
+| Load a Myset | `myset(1)` |
+| Take a photo and return the new files | `photo()` |
+| Record a 10-second movie and return the new files | `movie(10)` |
+| List files on the card | `files()` |
+| Copy a file from the card | `read_file(file)` |
+| Delete a file on the card (no undo) | `remove_file(file)` |
+| Wait for a condition (returns `False` after 8 seconds) | `until(lambda: camera.get(6).current == 0)` |
+| Give the camera to another program temporarily | `with camera.released():` |
+
+Keep these details in mind when you write Python code:
+
+- The first key press, photo, or movie opens live view for this computer. You do not need to call `live_view()` first.
+- `press` waits until the camera handles each key, so you do not need `time.sleep` between keys.
+- `movie` presses the movie button, so its function must be REC (setting `48` at `44`).
+- `menu`, `mode`, and `myset` look up rows by ID, so they work with any camera menu language. Use the English row names in your code. `TEXT_IDS` in [cli/src/epm2mod/cammenu.py](../../cli/src/epm2mod/cammenu.py) lists the known rows; add any missing row there.
+
+When `Camera` cannot do what you need yet, use the lower-level modules and pass them `camera.cam` or `camera.link`:
+
+- `camrecipes` provides functions that check the camera's state before they act.
+- `camprim` provides one function for each single camera operation.
+
+If a second place needs the same operation, add a method to `Camera`.
 
 ## USB modes
 
