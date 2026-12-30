@@ -131,8 +131,8 @@ sha256: `060e0432492abd61eeaa959e699fb6885228e7c9a2ed1789cc9bbd24f043c3e2`, with
 | boot-test, update-path-test, free space | pass for both images. The free-space check notes that the code area is new |
 | Menu comparison with webcam-19 | standard image 3,202 screens, Disable IBIS image 2,933: no screen differs. It does not open RAW Data Edit |
 | `emulator/artbkt-test` | pass |
-| `test_raw_saturation.py`, all start settings | 253 runs pass |
-| The two camera cases, rehearsed in the emulator with all start settings | 58 runs pass |
+| `test_raw_saturation.py`, all start settings | 263 runs pass |
+| The two camera cases, rehearsed in the emulator with all start settings | 48 runs pass |
 | All release cases of every feature | Disable IBIS image: 2,298 pass. Standard image: 2,294 pass, and 4 skip because they need Disable IBIS |
 | Strip screenshots | the row shows "Saturation -2" to "Saturation +2", its picture and a bar with five steps. The other rows are as before |
 | Console comparison | the lines of p32 and p33 differ, as declared, and those of Sharpness. The other 32 are the ones that webcam-19 changes too, so `test_console_as_stock` fails on this build as it does on webcam-19 |
