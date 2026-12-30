@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from fanout import Profile
-from feature_checks import FN, FN_FUNCTION, MYSET1, log_on, ready, with_card
+from feature_checks import FN, FN_FUNCTION, MYSET1, in_pasm, log_on, ready, with_card
 from featurecases import CameraCase, case
 from featurelab import Lab
 from PIL import Image, ImageStat
@@ -294,7 +294,7 @@ def reset(lab: Lab, basic: bool) -> None:
     on=EMULATOR,
     new=True,
     not_on_camera="it resets the camera",
-    starts=with_card,
+    starts=in_pasm,
     covers=["raw_saturation/reset"],
 )
 def test_reset(lab: Lab, p: Profile) -> None:
