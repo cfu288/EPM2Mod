@@ -226,7 +226,7 @@ To look up a color in a 3D LUT with `n` steps per side ([`apply_cube`](../../cli
 4. Average the 8 entries, weighted by how close each one is (trilinear interpolation).
 5. Limit the result to 0–1 and multiply by 255. Do not round it.
 
-For the example patch, `cross-process.cube` turns Natural `[148, 82, 56]` into the target `[159.9, 76.8, 79.9]`. If the LUT expects F-Log2 or F-Log2C footage, the fitter first converts it to a LUT for sRGB input.
+For the example patch, `cross-process.cube` turns Natural `[148, 82, 56]` into the target `[159.9, 76.8, 79.9]`. If the LUT expects F-Log2 or F-Log2C footage, the fitter first converts it to a LUT for Natural pictures. The conversion takes Natural's contrast off again, because a log LUT brings its own. Without that step, a gray three stops below middle gray comes out near code 9 in place of 24 with a LUT that has the contrast of film.
 
 The website uses the Natural colors stored in `lut-model.json`. A camera check uses the Natural JPEG from the same run.
 

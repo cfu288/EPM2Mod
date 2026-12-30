@@ -1,3 +1,4 @@
+import json from '../../../../../../data/films/lut-model.json'
 import { films } from '../films'
 import { lessMeasured } from './accuracy'
 import { decodeBase64, NAME_BYTES, nameProblem } from '../lookfile'
@@ -14,11 +15,12 @@ import {
   parseCube,
   parseHald,
   readLut,
+  sceneLight,
 } from './cube'
 import * as d from './dmath'
 import { bandOf, gradeOf, hueDistance, membersOf, score } from './groups'
 import { swatchPatches } from './preview'
-import { renormalise } from './model'
+import { M5300, renormalise } from './model'
 import { encodeColourLook } from './record'
 
 const cube2 = (rows: string) => `TITLE "t"\n# comment\nLUT_3D_SIZE 2\n${rows}`
@@ -360,11 +362,16 @@ describe('readLut', () => {
   const LUTS = import.meta.glob<string>('../../test/luts/*.cube', { query: '?raw', import: 'default', eager: true })
   const logLut = LUTS['../../test/luts/dimmed-white_F-Log2C.cube'] ?? ''
   const reference = parseCube(LUTS['../../test/luts/dimmed-white.cube'] ?? '')
-  /** The largest channel difference from the dimmed white: on 33 grays, and its mean on 512 colours of a fixed grid. */
+  /** A Natural value as the sRGB value of the scene's light, which is what the log LUT was made for. */
+  const scene = (v: number) => {
+    const y = Math.min(sceneLight(v), 1)
+    return y <= 0.0031308 ? 12.92 * y : 1.055 * y ** (1 / 2.4) - 0.055
+  }
+  /** The largest channel difference from the dimmed white of the scene: on 33 grays, and its mean on 512 colours of a fixed grid. */
   const errors = (cube: ReturnType<typeof parseCube>) => {
     const diff = (r: number, g: number, b: number) => {
       const a = applyCube(cube, r, g, b)
-      const e = applyCube(reference, r, g, b)
+      const e = applyCube(reference, scene(r), scene(g), scene(b))
       return Math.max(...a.map((v, c) => Math.abs(v - (e[c] ?? 0))))
     }
     const grays = Math.max(...Array.from({ length: 33 }, (_, i) => diff(i / 32, i / 32, i / 32)))
@@ -377,6 +384,17 @@ describe('readLut', () => {
     expect(
       ['XH2S_F-Log2C_to_ETERNA.cube', 'flog2_provia.cube', 'FLog2 C.cube', 'Provia sRGB.cube'].map(logCurveOf),
     ).toEqual(['F-Log2C', 'F-Log2', 'F-Log2C', null])
+  })
+
+  it('takes the contrast of Natural off, so that a log LUT does not darken shadows twice', () => {
+    const { u, jpg, kind } = json.patches
+    const grays = kind.flatMap((k, i) => (k === 6 ? [i] : [])).filter((i) => (jpg[3 * i + 1] ?? 0) < 220)
+    expect(grays.length).toBeGreaterThan(80)
+    for (const i of grays) {
+      // the test RAW gives middle gray, 0.18, the value 264 after the color matrix (docs/dev/lut-fitter.md, step 1)
+      const light = ([3, 4, 5].reduce((s, m, c) => s + (M5300[m] ?? 0) * (u[3 * i + c] ?? 0), 0) / 264) * 0.18
+      expect(Math.abs(sceneLight((jpg[3 * i + 1] ?? 0) / 255) - light)).toBeLessThan(0.002 + 0.04 * light)
+    }
   })
 
   it('converts a LUT for F-Log2C footage to sRGB input, which the fit takes', () => {

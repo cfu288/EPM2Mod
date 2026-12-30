@@ -67,18 +67,25 @@ class LogInput(unittest.TestCase):
     LUTS = WEB / "packages" / "ui" / "src" / "test" / "luts"
 
     def errors(self, name: str) -> tuple[float, float]:
-        """Read the F-Log2C test LUT under `name`; return its largest gray and its mean colour miss of the dimmed white."""
-        cube = fit_lut_lm.read_lut(name, (self.LUTS / "dimmed-white_F-Log2C.cube").read_text())[0]
-        reference = fit_lut_lm.parse_cube((self.LUTS / "dimmed-white.cube").read_text())
+        """Read the F-Log2C test LUT under `name` and apply it to Natural's patches. Return the largest gray miss and the
+        mean color miss of the same log LUT on the scene's light, which is what the LUT is made for."""
+        text = (self.LUTS / "dimmed-white_F-Log2C.cube").read_text()
+        cube, log = fit_lut_lm.read_lut(name, text)[0], fit_lut_lm.parse_cube(text)
+        patches = json.loads((support.ROOT / "data" / "films" / "lut-model.json").read_text())["patches"]
+        kind = np.array(patches["kind"])
+        natural = np.array(patches["jpg"], float).reshape(-1, 3) / 255
+        # the test RAW gives middle gray, 0.18, the value 264 after the color matrix (docs/dev/lut-fitter.md, step 1)
+        matrix = np.array(fit_lut_lm.M5300, float).reshape(3, 3)
+        scene = np.array(patches["u"], float).reshape(-1, 3) @ matrix.T / 264 * 0.18
+        to_gamut = np.array(fit_lut_lm.TO_GAMUT["F-Log2C"]).reshape(3, 3)
 
-        def diff(r: float, g: float, b: float) -> float:
-            got, want = fit_lut_lm.apply_cube(cube, r, g, b), fit_lut_lm.apply_cube(reference, r, g, b)
-            return max(abs(x - y) for x, y in zip(got, want))
+        def miss(kinds: list[int], step: int) -> np.ndarray:
+            picked = np.flatnonzero(np.isin(kind, kinds))[::step]
+            got = [fit_lut_lm.apply_cube(cube, *natural[i]) for i in picked]
+            code = [[fit_lut_lm.flog2(max(v, 0)) for v in to_gamut @ np.maximum(scene[i], 0)] for i in picked]
+            return np.abs(np.array(got) - [fit_lut_lm.apply_cube(log, *c) for c in code]).max(1)
 
-        grays = max(diff(i / 32, i / 32, i / 32) for i in range(33))
-        v = [(i + 0.5) / 8 for i in range(8)]
-        colours = [diff(r, g, b) for r in v for g in v for b in v]
-        return grays, sum(colours) / len(colours)
+        return float(miss([6], 1).max()), float(miss([5], 16).mean())
 
     def test_an_f_log2c_lut_is_converted_to_srgb_input(self) -> None:
         text = (self.LUTS / "dimmed-white_F-Log2C.cube").read_text()
@@ -87,13 +94,13 @@ class LogInput(unittest.TestCase):
         self.assertEqual(converted, "F-Log2C")
         self.assertTrue(fit_lut_lm.for_finished_pictures(cube))
         grays, colours = self.errors("dimmed-white_F-Log2C.cube")
-        self.assertLess(grays, 0.05)
-        self.assertLess(colours, 0.04)
+        self.assertLess(grays, 0.03)
+        self.assertLess(colours, 0.02)
 
     def test_the_name_gives_the_primaries(self) -> None:
         grays, colours = self.errors("dimmed-white_F-Log2.cube")
-        self.assertLess(grays, 0.05)
-        self.assertGreater(colours, 0.1)
+        self.assertLess(grays, 0.03)
+        self.assertGreater(colours, 0.02)
 
     def test_a_log_lut_of_an_unknown_curve_is_left_as_it_is(self) -> None:
         text = (self.LUTS / "dimmed-white_F-Log2C.cube").read_text()

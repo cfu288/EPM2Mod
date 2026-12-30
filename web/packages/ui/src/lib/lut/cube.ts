@@ -1,6 +1,5 @@
 // .cube LUT files (Adobe/Resolve): a 1-D table, a 3-D table, or a 1-D shaper followed by a 3-D table (Resolve).
 import { NAME_BYTES } from '../lookfile'
-import { pow24 } from './dmath'
 
 /** One table of a .cube file: `size` points per side, RGB triples with red changing fastest (3-D). */
 interface Table {
@@ -234,8 +233,21 @@ function flog2(x: number): number {
   return x >= cut ? c * Math.log10(a * x + b) + d : e * x + f
 }
 
-function decode(v: number): number {
-  return v <= 0.04045 ? v / 12.92 : pow24((v + 0.055) / 1.055)
+/**
+ * The scene's light (0.18 is middle gray) at 33 even steps of Natural's gray, black to white: the gray patches of
+ * data/films/lut-model.json. Natural darkens shadows more than the sRGB curve does.
+ */
+export const NATURAL_LIGHT = [
+  0.0, 0.008, 0.0163, 0.0244, 0.0342, 0.0443, 0.0558, 0.0681, 0.0801, 0.0917, 0.1059, 0.1191, 0.1324, 0.1473, 0.1626,
+  0.18, 0.199, 0.2218, 0.2434, 0.2721, 0.2999, 0.3304, 0.3635, 0.4028, 0.4444, 0.4914, 0.5642, 0.6629, 0.8258, 1.0314,
+  1.3462, 1.8375, 2.2886,
+]
+
+/** The scene's light that Natural shows as the value v, 0 to 1. */
+export function sceneLight(v: number): number {
+  const p = v * (NATURAL_LIGHT.length - 1)
+  const i = Math.min(Math.floor(p), NATURAL_LIGHT.length - 2)
+  return (NATURAL_LIGHT[i] ?? 0) * (1 - (p - i)) + (NATURAL_LIGHT[i + 1] ?? 0) * (p - i)
 }
 
 /**
@@ -248,8 +260,9 @@ export function fitsFlog2(cube: Cube): boolean {
 }
 
 /**
- * The LUT for sRGB pictures that a LUT for `curve` footage gives: each sRGB colour is taken to linear light, to the
- * curve's primaries and through the curve, then through the LUT. Returns the text of a .cube file.
+ * The LUT for Natural's sRGB pictures that a LUT for `curve` footage gives: each colour is taken back to the scene's
+ * light, to the curve's primaries and through the curve, then through the LUT. A log LUT brings its own contrast, so
+ * Natural's contrast must come off first, or shadows get both. Returns the text of a .cube file.
  */
 export function toSrgbInput(cube: Cube, curve: LogCurve): string {
   const m = TO_GAMUT[curve]
@@ -258,7 +271,7 @@ export function toSrgbInput(cube: Cube, curve: LogCurve): string {
   for (let b = 0; b <= n; b++)
     for (let g = 0; g <= n; g++)
       for (let r = 0; r <= n; r++) {
-        const lin = [decode(r / n), decode(g / n), decode(b / n)]
+        const lin = [sceneLight(r / n), sceneLight(g / n), sceneLight(b / n)]
         const enc = [0, 1, 2].map((i) =>
           flog2(
             Math.max(

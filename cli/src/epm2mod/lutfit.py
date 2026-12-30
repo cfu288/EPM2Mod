@@ -224,9 +224,50 @@ def flog2(x: Any) -> Any:
     )
 
 
-def decode(v: Any) -> Any:
-    """Return the linear light of an sRGB value."""
-    return v / 12.92 if v <= 0.04045 else float(pow24(np.array((v + 0.055) / 1.055)))
+#: The scene's light (0.18 is middle gray) at 33 even steps of Natural's gray, black to white (the page's cube
+#: NATURAL_LIGHT): the gray patches of data/films/lut-model.json. Natural darkens shadows more than the sRGB curve does.
+NATURAL_LIGHT = (
+    0.0,
+    0.008,
+    0.0163,
+    0.0244,
+    0.0342,
+    0.0443,
+    0.0558,
+    0.0681,
+    0.0801,
+    0.0917,
+    0.1059,
+    0.1191,
+    0.1324,
+    0.1473,
+    0.1626,
+    0.18,
+    0.199,
+    0.2218,
+    0.2434,
+    0.2721,
+    0.2999,
+    0.3304,
+    0.3635,
+    0.4028,
+    0.4444,
+    0.4914,
+    0.5642,
+    0.6629,
+    0.8258,
+    1.0314,
+    1.3462,
+    1.8375,
+    2.2886,
+)
+
+
+def scene_light(v: Any) -> Any:
+    """Return the scene's light that Natural shows as the value v, 0 to 1 (the page's cube sceneLight)."""
+    p = v * (len(NATURAL_LIGHT) - 1)
+    i = min(math.floor(p), len(NATURAL_LIGHT) - 2)
+    return NATURAL_LIGHT[i] * (1 - (p - i)) + NATURAL_LIGHT[i + 1] * (p - i)
 
 
 def fits_flog2(cube: Any) -> Any:
@@ -236,13 +277,13 @@ def fits_flog2(cube: Any) -> Any:
 
 
 def to_srgb_input(cube: Any, curve: Any, title: Any = "LUT") -> Any:
-    """Return the .cube text of the LUT for sRGB input that a LUT for `curve` footage gives (the page's cube toSrgbInput)."""
+    """Return the .cube text of the LUT for Natural's pictures that a LUT for `curve` footage gives (the page's cube toSrgbInput)."""
     m, n = TO_GAMUT[curve], CONVERTED_SIZE - 1
     rows = [f'TITLE "{title} for sRGB"', f"LUT_3D_SIZE {CONVERTED_SIZE}"]
     for b in range(n + 1):
         for g in range(n + 1):
             for r in range(n + 1):
-                lin = [decode(r / n), decode(g / n), decode(b / n)]
+                lin = [scene_light(r / n), scene_light(g / n), scene_light(b / n)]
                 enc = [
                     flog2(
                         max(

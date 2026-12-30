@@ -34,14 +34,14 @@ REGIONS = ("natural", "skin", "highlights", "neutrals", "saturated", "gray L*", 
 
 #: The most each region may reach, per LUT: (natural, skin, highlights, neutrals, saturated, gray L* miss, bright warm,
 #: red clip %). Measured with the settings of data/films/lut-fit-settings.json (lut tune's winner) on 2026-12-13, plus
-#: 0.1 (0.3 L*, 1 percentage point of red clip).
+#: 0.1 (0.3 L*, 1 percentage point of red clip). The F-Log2C row is from 2026-12-30, when its conversion changed.
 LIMITS: dict[str, tuple[float, ...]] = {
     "bleach-bypass.cube": (0.37, 0.29, 0.15, 0.18, 0.74, 0.31, 2.22, 1.00),
     "bright-desaturating.cube": (0.54, 0.72, 0.16, 0.20, 0.91, 0.35, 2.12, 1.21),
     "colour-pop-red.cube": (1.13, 1.06, 0.37, 0.73, 4.37, 0.34, 0.10, 1.00),
     "cross-process.cube": (0.20, 0.20, 0.17, 0.14, 0.21, 0.37, 1.41, 1.22),
     "dimmed-white.cube": (0.19, 0.15, 0.13, 0.14, 0.25, 0.31, 1.45, 1.00),
-    "dimmed-white_F-Log2C.cube": (0.32, 0.29, 0.50, 0.35, 0.37, 0.37, 1.98, 1.00),
+    "dimmed-white_F-Log2C.cube": (0.34, 0.33, 0.42, 0.35, 0.58, 0.45, 0.89, 1.00),
     "faded-matte.cube": (0.22, 0.23, 0.11, 0.20, 0.44, 0.31, 1.64, 1.00),
     "hue-rotate-20.cube": (0.65, 0.23, 0.13, 0.19, 1.25, 0.31, 7.62, 1.00),
     "identity.cube": (0.14, 0.14, 0.10, 0.11, 0.21, 0.30, 0.28, 1.00),
