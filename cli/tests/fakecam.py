@@ -62,6 +62,9 @@ MYSETS_AT = 0x604049A0
 ROOT_FILE = re.compile(r"EPM2\w*\.BIN")
 #: The card's cluster in sectors, and the first sector of cluster 2 (the camera's card in runs 056 and 060).
 CLUSTER, HEAP = 256, 65536
+#: Its partition's first sector, the place of its file table in there, and the cluster of its root folder (exFAT, as cards
+#: with clusters of 128 KiB have it).
+PART, TABLE, ROOT_FOLDER = 8192, 2048, 5
 
 
 def ptp_string(text: str) -> bytes:
@@ -165,11 +168,51 @@ class FakeCamera:
         self.serial = "ABC000001"  # the body's serial (GetDeviceInfo)
         #: the answer to the wake request 0x948C: 0x2005 on a firmware before webcam-10
         self.wake_answer = camlink.OK
+        #: the clusters of a root file that does not lie in one piece
+        self.chains: dict[str, list[int]] = {}
+        #: the shutter button is halfway down; whether the lens finds something to focus on then
+        self.half, self.focuses = False, True
 
     def root_layout(self) -> dict[str, int]:
-        """{root file: first cluster}: each file 100 clusters after the one before (contiguous, no FAT chain)."""
-        names = sorted(k for k in self.card if ROOT_FILE.fullmatch(k))
-        return {name: 10 + 100 * n for n, name in enumerate(names)}
+        """{root file: first cluster}: each file 100 clusters after the one before."""
+        return {name: clusters[0] for name, clusters in self.clusters().items()}
+
+    def clusters(self) -> dict[str, list[int]]:
+        """{root file: its clusters}, in one piece without ``chains``."""
+        found = {}
+        for n, name in enumerate(sorted(k for k in self.card if ROOT_FILE.fullmatch(k))):
+            count = max(1, -(-len(self.card[name]) // (CLUSTER * 512)))
+            found[name] = self.chains.get(name) or list(range(10 + 100 * n, 10 + 100 * n + count))
+        return found
+
+    def sector(self, lba: int) -> bytes:
+        """One sector of the card: the partition table, the volume's first sector, its file table, or a root file."""
+        data = bytearray(512)
+        if lba == 0:
+            data[0x1C6:0x1CA] = PART.to_bytes(4, "little")
+        elif lba == PART:
+            data[3:11] = b"EXFAT   "
+            struct.pack_into("<5I", data, 80, TABLE, 4096, HEAP - PART, 1000, ROOT_FOLDER)
+            data[108:110] = bytes([9, 8])
+        elif PART + TABLE <= lba < HEAP:  # a file in one piece has no entries here
+            first = (lba - PART - TABLE) * 128
+            for chain in ([ROOT_FOLDER], *self.chains.values()):
+                for here, after in zip(chain, [*chain[1:], 0xFFFFFFFF]):
+                    if first <= here < first + 128:
+                        struct.pack_into("<I", data, 4 * (here - first), after)
+        elif lba == HEAP + (ROOT_FOLDER - 2) * CLUSTER:
+            for n, (name, chain) in enumerate(self.clusters().items()):
+                struct.pack_into("<B", data, 96 * n, 0x85)
+                flags = 1 if name in self.chains else 3
+                struct.pack_into("<BB18xIQ", data, 96 * n + 32, 0xC0, flags, chain[0], len(self.card[name]))
+                struct.pack_into("<B", data, 96 * n + 64, 0xC1)
+        else:
+            cluster, at = divmod(lba - HEAP, CLUSTER)
+            for name, chain in self.clusters().items():
+                if cluster + 2 in chain:
+                    start = (chain.index(cluster + 2) * CLUSTER + at) * 512
+                    data[:] = self.card[name][start : start + 512].ljust(512, b"\x00")
+        return bytes(data)
 
     def menu_key(self, code: int) -> None:
         """A key released in live view or the menu: MENU opens the top menu and closes it (camera 2026-12-14,
@@ -188,6 +231,9 @@ class FakeCamera:
         if code == 137:
             if not menu:
                 self.gui, self.under_menu, self.menu_depth, self.menu_entry = 0x5701, self.gui, 0, 0
+                if self.settings.get(449) == [1, 0] and "EPM2LOOK.BIN" in self.card:  # Load Looks at the next screen
+                    self.memory[0xA03F8000] = self.card["EPM2LOOK.BIN"]
+                    self.settings[449] = [1, 1]
             elif self.menu_depth:
                 self.menu_depth = 0
             else:
@@ -377,6 +423,14 @@ class FakeLink:
             self.camera.shoot()
         if line.startswith("ui key skey 257 "):
             self.camera.shutter = line[-1] == "0"
+        if line.startswith("ui key skey 256 "):
+            self.camera.half = line[-1] == "0"
+        if line == "sdk api M09 1":  # the camera's answer with a 17 mm lens (2026-12-28), cut to the lines that are read
+            on = self.camera.half and self.camera.focuses
+            return (
+                f"Shooting::getCondition, 0\nAPI_SUCCESS\nisFocus\t   , {int(on)}\nindicator   , {int(on)}\n"
+                f"INDICATOR_{'ON' if on else 'OFF'}\nIso         , 800\nFnumber     , 28\nshutterSpeed, 1536\n"
+            )
         # playback (0x3000): the playback key's down line opens it (e2e run 2, 018: 0x3000 before the release line),
         # with the print screen over it, as the cable is in: another playback press, INFO and a half press do nothing
         # there (lut camera-check run 2; the Mac, 018 and 028, 2026-12-15: 127 s of half presses, 0x3000), and LEFT
@@ -433,11 +487,7 @@ class FakeLink:
             return f"LBA: {HEAP + (int(sector[1]) - 2) * CLUSTER + int(sector[2])}\nstatus = 0x0000\n"
         sector = re.fullmatch(r"file rawread (\d+)", line)
         if sector:  # 32 rows of 16 bytes (allow.json's example form), of the root file that holds the sector
-            lba, data = int(sector[1]), bytes(512)
-            for name, first in layout.items():
-                start = HEAP + (first - 2) * CLUSTER
-                if start <= lba < start + 100 * CLUSTER:
-                    data = self.camera.card[name][(lba - start) * 512 :][:512].ljust(512, b"\x00")
+            data = self.camera.sector(int(sector[1]))
             rows = "".join(
                 f"{n:04x} | {data[n:n + 8].hex(' ')}  {data[n + 8:n + 16].hex(' ')}  ........\n"
                 for n in range(0, 512, 16)
@@ -478,7 +528,12 @@ class FakeLink:
     ) -> tuple[int, list[int], bytes]:
         """0x948B cardwrite, as camcard sends it: open a path, data, close, remove (``C:\\NAME``)."""
         self._alive()
-        assert self.lock.locked(), "a card write without the link's lock: another thread's read takes its answer"
+        assert self.lock.locked(), "a request without the link's lock: another thread's read takes its answer"
+        if (code, [*params]) == (0x1016, [0x5011]) and send:  # the date and time as a PTP string (camera 2026-12-22)
+            when = send[1 : 1 + 2 * send[0]].decode("utf-16-le").rstrip("\0")
+            self.log.append(("clock", when))
+            self.camera.clock = f"{when[:4]}/{when[4:6]}/{when[6:8]} {when[9:11]}:{when[11:13]}:{when[13:]}"
+            return camlink.OK, [], b""
         if code != camcard.CARD_WRITE or len(params) != 1 or send is None:
             raise PermissionError(hex(code))
         mode = params[0]

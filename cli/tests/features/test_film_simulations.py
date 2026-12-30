@@ -32,7 +32,7 @@ def load(lab: Lab) -> list[str]:
 @case(
     "film simulations",
     on=EMULATOR,
-    not_on_camera="Load Looks replaces the film simulations of the camera, and no program can put the user's back",
+    not_on_camera="camera API.looks_load_and_go_back loads a look pack on the camera and puts the old one back",
     card="looks",
     given=show_custom_menu,
     starts=with_card,
@@ -78,7 +78,7 @@ def unchanged(lab: Lab) -> None:
 @case(
     "film simulations",
     on=EMULATOR,
-    not_on_camera="Load Looks replaces the film simulations of the camera, and no program can put the user's back",
+    not_on_camera="camera API.looks_load_and_go_back loads a look pack on the camera and puts the old one back",
     given=show_custom_menu,
     covers=["film_simulations/no-file"],
 )
@@ -90,7 +90,7 @@ def test_no_look_pack(lab: Lab, p: Profile) -> None:
 @case(
     "film simulations",
     on=EMULATOR,
-    not_on_camera="Load Looks replaces the film simulations of the camera, and no program can put the user's back",
+    not_on_camera="camera API.looks_load_and_go_back loads a look pack on the camera and puts the old one back",
     card="damaged looks",
     given=show_custom_menu,
     starts=with_card,
@@ -113,7 +113,7 @@ PIN_HOLE = 105
 
 def loaded(c: CameraCase) -> dict[int, str]:
     """{setting of the ART BKT entry: film name} of the entries that hold a film simulation."""
-    names = {entry: c.film(mode) for entry, mode in ENTRIES.items()}
+    names = dict(zip(ENTRIES, c.lab.looks()))
     return {entry: name for entry, name in names.items() if name not in FILTERS}
 
 
@@ -140,7 +140,11 @@ def bracket(c: CameraCase) -> tuple[dict[int, str], list[dict[str, Any]]]:
     shares="bracket",
     uses=("ART BKT in RAW Data Edit",),
     card="looks",
-    covers=["film_simulations/art-bkt-shot"],
+    covers=[
+        "film_simulations/art-bkt-shot",
+        "camera_api/looks",
+        "camera_api/new-files",
+    ],
 )
 def test_bracket_names(c: CameraCase) -> None:
     """Each JPEG of an ART BKT shot has the name of its film simulation."""

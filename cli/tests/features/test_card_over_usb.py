@@ -13,7 +13,9 @@ from featurecases import WRITTEN, Bench, CameraCase, boot_lab, case
 from epm2mod import camcard, camrecipes
 from epm2mod.testcases import CAMERA, EMULATOR
 
-FILE, DATA = WRITTEN
+FILE = WRITTEN[0]
+#: More than one cluster of the card (128 KiB), so that the parts of a file are read in their order.
+DATA = WRITTEN[1] * 40
 #: The lab writes this one file: after a second one its card fails, not the firmware
 #: (experiments/2026-12-19-usb-card-write/NOTES.md section 4).
 LAB_FILE = "EPM2LOOK.BIN"
@@ -138,7 +140,12 @@ def write_and_remove(c: CameraCase) -> dict[str, Any]:
     seconds=40,
     shares="card file",
     cable=True,
-    covers=["card_over_usb/write"],
+    covers=[
+        "card_over_usb/write",
+        "camera_api/write-card",
+        "camera_api/read-file",
+        "camera_api/root-files",
+    ],
 )
 def test_write(c: CameraCase) -> None:
     """My computer puts a file on the card through the camera, byte for byte."""
@@ -152,7 +159,7 @@ def test_write(c: CameraCase) -> None:
     seconds=0,
     shares="card file",
     cable=True,
-    covers=["card_over_usb/remove"],
+    covers=["card_over_usb/remove", "camera_api/remove-file"],
 )
 def test_remove(c: CameraCase) -> None:
     """My computer takes that file off the card again, and no other."""

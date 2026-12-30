@@ -5,7 +5,6 @@ what it needs with ``env.need(...)``, and an environment without it skips the ch
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import json
 import os
 import re
@@ -693,7 +692,7 @@ class CameraEnv(Env):
             self.list_files()
             now = (
                 Counter(f.name for f in self.listed if f.size),
-                camprim.free_bytes(self.link),
+                self.camera.free_bytes(),
             )
             if now == last:
                 return now
@@ -808,7 +807,7 @@ class CameraEnv(Env):
 
         Raises:
             AssertionError: they may not be the case's (``own``), or the card is another one: none was removed.
-            RuntimeError: the copy of one is not whole, so it stays.
+            FileError: the copy of one is not whole, so it stays.
             UnavailableError: the camera did not remove one.
         """
         if not new:
@@ -819,7 +818,7 @@ class CameraEnv(Env):
         out = {}
         for handle, (name, size) in sorted(new.items()):
             copy = evidence_path(REPORTS / "cases", name)
-            keep_and_delete(self.camera, File(handle, name, size), copy)
+            self.camera.take_off([File(handle, name, size)], copy.parent)
             out[name] = copy
             self.moved.append(name)
         return out
@@ -1053,30 +1052,6 @@ def evidence_path(folder: Path, name: str) -> Path:
     if path.exists() or path.is_symlink():
         path = Path(tempfile.mkdtemp(dir=folder)) / name
     return path
-
-
-def keep_and_delete(camera: Camera, file: File, path: Path) -> None:
-    """Copy one file of the card into ``path`` (the record), then delete it from the card, as every other e2e test
-    puts the card back (e2e run 2: the normal movie left a 42 MB movie on the owner's card).
-
-    Raises:
-        RuntimeError: the copy is short, the saved copy's sha256 differs from the bytes read, or ``path`` exists. The
-            file stays on the card.
-        UnavailableError: the camera did not remove it.
-    """
-    data = camera.read_file(file)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    stays = f"{file.name}: it is still on the card"
-    if len(data) != file.size:
-        raise RuntimeError(f"{stays}: only {len(data)} of {file.size} bytes were read")
-    try:
-        with path.open("xb") as output:
-            output.write(data)
-    except FileExistsError:
-        raise RuntimeError(f"{stays}: {path} exists") from None
-    if hashlib.sha256(path.read_bytes()).digest() != hashlib.sha256(data).digest():
-        raise RuntimeError(f"{stays}: its copy differs")
-    camera.remove_file(file)
 
 
 def webcam_movies(serial: str) -> list[str]:

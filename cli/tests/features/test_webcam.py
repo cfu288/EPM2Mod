@@ -133,7 +133,7 @@ def judge(c: CameraCase, report: dict[str, Any], *ids: str) -> None:
     seconds=100,
     shares="stream",
     cable=True,
-    covers=["webcam/picture"],
+    covers=["webcam/picture", "camera_api/webcam", "camera_api/released"],
 )
 def test_full_hd(c: CameraCase) -> None:
     """My Mac shows the camera in Full HD at 30 frames a second."""
@@ -399,7 +399,7 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
     on=CAMERA,
     seconds=80,
     movie=True,
-    covers=["webcam/normal-movie"],
+    covers=["webcam/normal-movie", "camera_api/movie"],
 )
 def test_normal_movie(c: CameraCase) -> None:
     """A movie that I record with the movie button, with the cable in, is saved whole on the card (the test itself gives the

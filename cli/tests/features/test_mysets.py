@@ -152,7 +152,12 @@ def there_and_back(lab: Lab, key: str) -> None:
     on=(EMULATOR, CAMERA),
     seconds=90,
     given=on_fn,
-    covers=["mysets/fn-on", "mysets/fn-off"],
+    covers=[
+        "mysets/fn-on",
+        "mysets/fn-off",
+        "camera_api/save-myset",
+        "camera_api/card-free",
+    ],
 )
 def test_fn(lab: Lab, p: Profile) -> None:
     """Fn loads the Myset I chose, and Fn again brings my settings back."""
@@ -193,7 +198,7 @@ def test_save(lab: Lab, p: Profile) -> None:
     on=(EMULATOR, CAMERA),
     seconds=120,
     given=on_screen,
-    covers=["mysets/screen-on"],
+    covers=["mysets/screen-on", "camera_api/myset"],
 )
 def test_load_on_the_mode_screen(lab: Lab, p: Profile) -> None:
     """A Myset that I choose on the mode screen loads with what I saved in it, its shooting mode included."""
@@ -208,7 +213,7 @@ def test_load_on_the_mode_screen(lab: Lab, p: Profile) -> None:
     on=(EMULATOR, CAMERA),
     seconds=90,
     given=on_screen,
-    covers=["mysets/screen-off"],
+    covers=["mysets/screen-off", "camera_api/dial", "camera_api/until"],
 )
 def test_leave_on_the_mode_screen(lab: Lab, p: Profile) -> None:
     """MENU, OK leaves the Myset and brings my settings back."""
@@ -265,7 +270,7 @@ def two_saved(lab: Lab, p: Profile) -> None:
     on=(EMULATOR, CAMERA),
     seconds=90,
     given=two_saved,
-    covers=["mysets/screen-lists-saved"],
+    covers=["mysets/screen-lists-saved", "camera_api/place", "camera_api/offered"],
 )
 def test_only_saved_mysets_are_offered(lab: Lab, p: Profile) -> None:
     """The mode screen offers only the Mysets that I saved."""
@@ -666,7 +671,7 @@ MIDDLE_TARGET = 17
     seconds=53,
     shutter=1,
     uses=("film simulations",),
-    covers=["mysets/photo"],
+    covers=["mysets/photo", "camera_api/read-myset"],
 )
 def test_photo_in_a_myset(c: CameraCase) -> None:
     """A photo that I take with a Myset on has the film simulation and the exposure that I saved in it."""

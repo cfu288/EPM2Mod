@@ -3,16 +3,24 @@
 from __future__ import annotations
 
 import contextlib
+import datetime
+import struct
 import threading
 from pathlib import Path
 from typing import Any, cast
 
+import fakecam
 import pytest
 from fakecam import FakeCamera
+from featurecases import case
 
-from epm2mod import camdevelop, camlink, cammovie, camprim, camrecipes, camscreen, camwebcam, cli
+from epm2mod import (
+    camcard, camconnect, camdevelop, camlink, cammovie, camphoto, camprim, camrecipes, camrun, camscreen, camshot, camwebcam, cli,
+)  # fmt: skip
 from epm2mod.camera import Camera, File, Lens
-from epm2mod.errors import NotFoundError, UnavailableError, UsageError
+from epm2mod.camcard import CardWriteError
+from epm2mod.errors import FileError, LookFileError, NotFoundError, UnavailableError, UsageError
+from epm2mod.looks import lookfile
 from epm2mod.paths import RepoPaths
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -123,12 +131,17 @@ def test_restored_names_what_does_not_go_back(camera: Camera, body: FakeCamera) 
     assert left == []
 
 
-def test_health(camera: Camera, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_health(camera: Camera, body: FakeCamera, monkeypatch: pytest.MonkeyPatch) -> None:
     """One answer; a temperature that cannot be read is None. Nothing reads the battery over the shell."""
     monkeypatch.setattr(camscreen, "read_light", lambda _: (0, 1))
     found = camera.health()
     assert found.lit and found.battery.level == 100 and "middle_set" in found.memory
     assert found.temperature is not None and found.temperature.sensor == 0x200
+    assert found.picture is False  # both pages hold one value
+    body.memory |= {page + camshot.MIDDLE[0]: bytes(range(256)) * 256 for page in camshot.PAGES}
+    assert camera.health().picture is True
+    body.gui = 0x5701
+    assert camera.health().picture is None
     assert not [line for line in sent(camera, "shell") if line.startswith("pwr")]
 
     def unread(_: Any) -> Any:
@@ -210,3 +223,240 @@ def test_develop_refuses_another_picture_before_any_key(
     with pytest.raises(camdevelop.DevelopError, match=why):
         camera.develop(File(2, raw, 1), {})
     assert not [line for line in sent(camera, "shell") if line.startswith("ui key")]
+
+
+def test_take_off_copies_compares_and_only_then_deletes(camera: Camera, body: FakeCamera, tmp_path: Path) -> None:
+    """Only the named files go; at the first one that cannot, it and the ones after it stay."""
+    body.card |= {"P1010002.JPG": b"two", "P1010003.JPG": b"three"}
+    camera.sync()
+    old, two, three = sorted(camera.files(), key=lambda f: f.name)
+    assert camera.take_off([two], tmp_path / "new") == [tmp_path / "new" / two.name]
+    assert (tmp_path / "new" / two.name).read_bytes() == b"two" and {old.name, three.name} <= set(body.card)
+    (tmp_path / old.name).write_bytes(b"mine")
+    with pytest.raises(FileError, match=f"{old.name}: it is still on the card: .* exists"):
+        camera.take_off([old, three], tmp_path)
+    assert (tmp_path / old.name).read_bytes() == b"mine" and {old.name, three.name} <= set(body.card)
+    with pytest.raises(NotFoundError, match="list has changed"):
+        camera.take_off([File(three.handle, "P1010009.JPG", three.size)], tmp_path)
+    body.card["..\\..\\out.JPG"] = b"x"
+    camera.sync()
+    out = max(camera.files(), key=lambda f: f.handle)
+    assert camera.take_off([out], tmp_path / "in") == [tmp_path / "in" / "out.JPG"]
+
+
+@case("camera API", "When the copy of my photo is not whole, the photo stays on my card.", covers=["camera_api/take-off-differs"])
+def test_a_copy_that_differs(camera: Camera, body: FakeCamera, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(camprim, "read_object", lambda *_: b"ol")
+    with pytest.raises(FileError):
+        camera.take_off(camera.files(), tmp_path)
+    assert body.card["P1010001.JPG"] == b"old"
+
+
+@case("camera API", "My program waits for a photo that the camera saves slowly.", covers=["camera_api/photo-late"])
+def test_a_photo_that_comes_late(camera: Camera, monkeypatch: pytest.MonkeyPatch) -> None:
+    real, before = camprim.object_handles, camprim.object_handles(camera.link)
+    monkeypatch.setattr(camprim, "object_handles", lambda link: real(link) if camera.cam.clock() > 40 else before)
+    assert "P1010101.JPG" in [f.name for f in camera.photo()] and camera.cam.clock() > 40
+
+
+@case("camera API", "When no photo comes, my program goes on after 150 s, with no key held.", covers=["camera_api/photo-none"])
+def test_a_photo_that_does_not_come(camera: Camera, monkeypatch: pytest.MonkeyPatch) -> None:
+    before = camprim.object_handles(camera.link)
+    monkeypatch.setattr(camprim, "object_handles", lambda _: before)
+    assert camera.photo() == [] and 150 <= camera.cam.clock() < 160
+    keys = [line for line in sent(camera, "shell") if line.startswith("ui key")]
+    assert keys and sum(k.endswith(" 0") for k in keys) == sum(k.endswith(" 1") for k in keys)
+
+
+@case("camera API", "On a screen without live view my program takes no photo and presses no key.", covers=["camera_api/not-live-view"])
+@pytest.mark.parametrize(("act", "screen"), [(Camera.photo, 0x3000), (Camera.focus, 0x3000), (Camera.focus, 0x5701)])
+def test_no_photo_without_live_view(camera: Camera, body: FakeCamera, act: Any, screen: int) -> None:
+    camera.shooting = True  # else live 1 leaves the screen
+    body.gui = screen
+    with pytest.raises(camrecipes.NotInLiveView):
+        act(camera)
+    assert not [line for line in sent(camera, "shell") if line.startswith("ui key")]
+
+
+@case("camera API", "My program gets an error for a name that is not on the card or not one of ours, and the card stays as it was.", covers=["camera_api/refused-name"])
+def test_a_wrong_name(camera: Camera, body: FakeCamera, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(camcard, "can_write", lambda _: True)
+    card = dict(body.card)
+    with pytest.raises(NotFoundError):
+        camera.read_file("EPM2LOOK.BIN")
+    with pytest.raises(CardWriteError):
+        camera.remove_file("OTHER.BIN")
+    with pytest.raises(CardWriteError):
+        camera.write_card([("OTHER.BIN", b"x")])
+    assert body.card == card
+
+
+def tiff(film: bytes = b"Portra 400\0") -> bytes:
+    """A RAW's first bytes: the two directories, with a lens's name and a made-up serial number after it."""
+    shot = [
+        (0x829A, 5, 1, struct.pack("<2I", 1, 50)), (0x8827, 3, 1, struct.pack("<H", 800)), (0x9003, 2, 20, b"2026:12:25 12:00:00\0"),
+        (0x9204, 10, 1, struct.pack("<2i", -7, 10)), (0xA434, 2, 12, b"M.17mm F1.8\0"), (0xA435, 2, 13, b"SN0123456789\0"),
+    ]  # fmt: skip
+    out = bytearray(b"IIRO\x08\0\0\0".ljust(400, b"\0"))
+    for at, rows in ((8, [(0x010E, 2, len(film), film), (0x8769, 4, 1, struct.pack("<I", 100))]), (100, shot)):
+        struct.pack_into("<H", out, at, len(rows))
+        for n, (tag, kind, count, value) in enumerate(rows):
+            struct.pack_into("<HHI", out, at + 2 + 12 * n, tag, kind, count)
+            if len(value) > 4:
+                struct.pack_into("<I", out, at + 10 + 12 * n, len(out))
+                out += value
+            else:
+                out[at + 10 + 12 * n : at + 10 + 12 * n + len(value)] = value
+    return bytes(out)
+
+
+@case("camera API", "My program gets the exposure and the lens of a photo, and never a serial number.", covers=["camera_api/photo-info"])
+@pytest.mark.parametrize("jpeg", [False, True])
+def test_photo_info(camera: Camera, body: FakeCamera, jpeg: bool) -> None:
+    """The fields of a RAW and of a JPEG; the serial number of the lens is in no answer."""
+    body.card["P1010005.JPG"] = (b"\xff\xd8\xff\xe1\0\0Exif\0\0" if jpeg else b"") + tiff()
+    camera.sync()
+    old, new = sorted(camera.files(), key=lambda f: f.name)
+    found = camera.photo_info(new)
+    assert found == camphoto.Photo("Portra 400", 800, 0.02, -0.7, "M.17mm F1.8", "2026:12:25 12:00:00")
+    assert "SN0123456789" not in repr(found)
+    with pytest.raises(FileError, match="no EXIF"):
+        camera.photo_info(old)
+    with pytest.raises(FileError, match="cannot be read"):
+        camphoto.read(tiff()[:60])
+
+
+def test_connect_waits_for_the_camera(monkeypatch: pytest.MonkeyPatch, body: FakeCamera) -> None:
+    body.down, body.usb = 2, "mtp"
+    monkeypatch.setattr(camconnect, "USB_POLL", 0)
+    monkeypatch.setattr(camlink, "connect", lambda allow, mode, restart: body.open(mode))
+    with pytest.raises(UnavailableError), Camera.connect(RepoPaths(ROOT)):
+        pass
+    with Camera.connect(RepoPaths(ROOT), wait=5) as camera:
+        assert camera.usb == "mtp" and camera.free_bytes() == body.free
+
+
+def test_logging_reads_during_the_waits(camera: Camera, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The records come in their order, the last ones after an error too, and the overwritten ones are counted."""
+
+    class Rings:
+        """Two records at each read; the second read lost some."""
+
+        lost = n = 0
+
+        def __init__(self, *_: Any) -> None: ...
+
+        def poll(self) -> list[dict[str, Any]]:
+            self.n += 2
+            self.lost += 5 * (self.n == 4)
+            return [{"event": self.n - 1}, {"event": self.n}]
+
+    monkeypatch.setattr(camrun, "Rings", Rings)
+    monkeypatch.setattr(Camera, "_events", lambda *_: None)
+    wait = camera.cam.wait
+    with contextlib.suppress(ZeroDivisionError), camera.logging(RepoPaths(ROOT)) as records:
+        assert not camera.until(lambda: False, 1.5)
+        assert [r["event"] for r in records] == [1, 2] and records.lost == 0
+        raise ZeroDivisionError
+    assert [r["event"] for r in records] == [1, 2, 3, 4] and records.lost == 5 and camera.cam.wait is wait
+
+
+def test_a_root_file_in_pieces(camera: Camera, body: FakeCamera) -> None:
+    """A file over one cluster comes by the card's file table, in the table's order."""
+    data = bytes(n * 7 % 251 for n in range(2 * 131072 + 700))
+    body.card["EPM2LOG.BIN"], body.chains["EPM2LOG.BIN"] = data, [40, 300, 7]
+    assert camera.read_file("EPM2LOG.BIN") == data
+    del body.chains["EPM2LOG.BIN"]  # in one piece
+    assert camera.read_file("EPM2LOG.BIN") == data
+    body.chains["EPM2LOG.BIN"] = [40, 300]
+    with pytest.raises(UnavailableError, match="do not lie in 2 clusters"):
+        camera.read_file("EPM2LOG.BIN")
+
+
+def test_a_root_file_without_its_table(camera: Camera, body: FakeCamera, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A table in another place is an error, and no wrong bytes."""
+    body.card["EPM2LOG.BIN"] = bytes(140000)
+    monkeypatch.setattr(fakecam, "PART", 4096)
+    monkeypatch.setattr(body, "sector", lambda lba, real=body.sector: real(lba if lba != 4096 else 0))
+    with pytest.raises(UnavailableError, match="file table cannot be read"):
+        camera.read_file("EPM2LOG.BIN")
+
+
+def test_focus(camera: Camera, body: FakeCamera, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The button goes up again, also after an error, and no photo is taken."""
+    found = camera.focus()
+    assert (found.locked, found.iso, found.aperture, found.shutter) == (True, 800, 2.8, 1 / 64)
+    body.focuses = False
+    assert not camera.focus().locked and not body.half and body.count == 0
+    body.gui = 0x5701
+    with pytest.raises(camrecipes.NotInLiveView):
+        camera.focus()
+    body.gui, before = 0x5100, len(sent(camera, "shell"))
+    monkeypatch.setattr(camprim, "sdk_api", lambda *_: "")
+    with pytest.raises(camprim.ReplyError):
+        camera.focus()
+    assert sent(camera, "shell")[before:] == ["ui key skey 256 0", "ui key skey 256 1"]
+
+
+def test_the_clock(camera: Camera, body: FakeCamera, monkeypatch: pytest.MonkeyPatch) -> None:
+    body.clock = "0000/00/00 00:00:00"
+    assert camera.clock() is None
+    when = datetime.datetime(2026, 12, 30, 1, 2, 3)
+    assert camera.clock(when) == when == camera.clock() and sent(camera, "clock") == ["20261230T010203"]
+    monkeypatch.setattr(camera.link, "request", lambda *_, **__: (0x2019, [], b""))
+    with pytest.raises(UnavailableError, match="0x2019"):
+        camera.clock(when)
+
+
+def test_expose(camera: Camera, body: FakeCamera) -> None:
+    """The nearest value of the allow-list, or nothing at all."""
+    body.settings |= {4: [2304, 2304], 6: [0, 0], 2: [0, 0]}
+    camera.expose(shutter=1 / 250, iso=800, bias=-0.7)
+    assert [body.settings[i][0] for i in (4, 6, 2)] == [2048, 2048, -170]
+    camera.expose(iso=0, bias=0)
+    assert [body.settings[i][0] for i in (4, 6, 2)] == [2048, 0, 0]
+    for wrong in ({"shutter": 30}, {"shutter": 0}, {"iso": 100}, {"iso": -1}, {"bias": 3}, {"iso": 200, "bias": 0.5}):
+        with pytest.raises(UsageError, match="not one that this program sets"):
+            camera.expose(**wrong)
+    assert [body.settings[i][0] for i in (4, 6, 2)] == [2048, 0, 0]
+
+
+def test_load_looks_gives_the_old_pack_back(camera: Camera, body: FakeCamera, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The card has its own pack again, and the returned one brings the old film simulations back."""
+    monkeypatch.setattr(camcard, "can_write", lambda _: True)
+    body.settings |= {449: [1, 1], 527: [0, 0]}
+    none, pack = lookfile.pack([]), look_pack()
+    with pytest.raises(LookFileError):
+        camera.load_looks(b"no pack")
+    assert camera.load_looks(pack) == none and "EPM2LOOK.BIN" not in body.card
+    body.card["EPM2LOOK.BIN"] = b"mine"
+    assert camera.load_looks(none) == pack and body.card["EPM2LOOK.BIN"] == b"mine"
+    monkeypatch.setattr(body, "menu_key", lambda _: None)  # the camera does not load it
+    with pytest.raises(camdevelop.DevelopError):
+        camera.load_looks(pack)
+    assert body.card["EPM2LOOK.BIN"] == b"mine"
+
+
+def look_pack() -> bytes:
+    """A look pack with one film simulation."""
+    look = lookfile.MonoLook(slot=0, name="Mine", matrix=(256, 0, 0, 0, 256, 0, 0, 0, 256), grain=(0,) * lookfile.TABLE_ENTRIES, live=(0,) * lookfile.TABLE_ENTRIES)
+    return lookfile.pack([look])
+
+
+def test_the_commands(camera: Camera, body: FakeCamera, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    """take-off, focus, clock and looks print what the methods return."""
+    monkeypatch.setattr(Camera, "connect", lambda *_, **__: contextlib.nullcontext(camera))
+    monkeypatch.setattr(Camera, "looks", lambda _: ["Portra 400", "Soft Focus"])
+
+    def run(*args: str) -> tuple[int, str]:
+        status = cli.main(["--project", str(ROOT), "camera", *args])
+        return status, capsys.readouterr().out
+
+    assert run("looks") == (0, "ART1    Portra 400\nART2    Soft Focus\n")
+    assert run("focus") == (0, "focus     locked\nISO       800\naperture  f/2.8\nshutter   0.015625 s\n")
+    assert run("clock") == (0, "2026-12-25 12:00:00\n")
+    status, now = run("clock", "--set")
+    assert status == 0 and abs(datetime.datetime.fromisoformat(now.strip()) - datetime.datetime.now()).seconds < 60
+    assert run("take-off", "P1010009.JPG", "P1010001.JPG", "-o", str(tmp_path))[0] != 0 and "P1010001.JPG" in body.card
+    assert run("take-off", "P1010001.JPG", "-o", str(tmp_path)) == (0, f"{tmp_path / 'P1010001.JPG'}\n")
+    assert "P1010001.JPG" not in body.card

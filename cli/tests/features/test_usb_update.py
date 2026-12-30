@@ -63,7 +63,7 @@ def test_no_write_before_the_check(bench: Bench) -> list[str]:
     seconds=90,
     uses=("screen over USB",),
     mac=True,
-    covers=["usb_update/whole-update"],
+    covers=["usb_update/whole-update", "camera_api/flash"],
 )
 def test_install(c: CameraCase) -> None:
     """I update the camera over USB with its screen lit, and then it runs the new version."""

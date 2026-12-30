@@ -82,7 +82,7 @@ def iso_auto(lab: Lab, p: Profile) -> None:
     on=(EMULATOR, CAMERA),
     seconds=60,
     given=show_custom_menu,
-    covers=["lowest_shutter_speed/row-stores"],
+    covers=["lowest_shutter_speed/row-stores", "camera_api/press"],
 )
 def test_the_row_stores_my_limit(lab: Lab, p: Profile) -> None:
     """The row Lowest S/S Setting keeps the shutter speed that I choose."""

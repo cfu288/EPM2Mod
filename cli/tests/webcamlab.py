@@ -477,26 +477,14 @@ def photo_in_a_webcam_session(c: Any) -> ScreenSession:
     return done
 
 
-#: The part of each video page that is read: its middle. Live view draws the two pages in turn.
-VIDEO_PAGES, VIDEO_PART = camshot.PAGES, (0x78000, 0x10000)
-
-
-def has_picture(link: Any) -> bool:
-    """Whether live view has a picture: False when a video page holds one value (camera 2026-12-28)."""
-    start, size = VIDEO_PART
-    parts = [link.peek(page + start, size) for page in VIDEO_PAGES]
-    # every other byte is brightness; the noise of the sensor gives a dark room more than 3 values
-    return min(len(set(p[::2])) for p in parts) > 3
-
-
 def live_view_after(env: Any) -> str:
     """What live view shows 3 s after another program ended its session: "a picture" or "black"
-    (``has_picture``). The link sends no live, which brings the picture back (camera 2026-12-28).
+    (``camshot.has_picture``). The link sends no live, which brings the picture back (camera 2026-12-28).
     """
     link = env.opener("mtp")
     try:
         time.sleep(3)
-        return "a picture" if has_picture(link) else "black"
+        return "a picture" if camshot.has_picture(link.peek) else "black"
     finally:
         link.close()
 

@@ -19,12 +19,15 @@ Example:
 from __future__ import annotations
 
 import contextlib
+import itertools
+import math
 import re
 import struct
 import threading
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from pathlib import Path
+from datetime import datetime
+from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Any
 
 from . import (
@@ -34,6 +37,7 @@ from . import (
     camflash,
     camlink,
     cammovie,
+    camphoto,
     camprim,
     camrecipes,
     camrestore,
@@ -44,11 +48,22 @@ from . import (
     scriptlab,
 )
 from .builds import with_label
-from .cammenu import MODE_SCREEN, PICKER, ROWS, SELECTED, Menu, texts_by_id
+from .cammenu import (
+    DIALS,
+    LIVE_VIEW,
+    MODE_SCREEN,
+    PICKER,
+    ROWS,
+    SELECTED,
+    Menu,
+    NoRow,
+    texts_by_id,
+)
 from .camlink import NOT_SUPPORTED, StartError, Transport
 from .catalogue import Locator
-from .errors import Epm2ModError, NotFoundError, UnavailableError, UsageError
-from .eventlog import load_dictionary
+from .errors import Epm2ModError, FileError, NotFoundError, UnavailableError, UsageError
+from .eventlog import Dictionary, load_dictionary
+from .looks import lookfile
 from .paths import RepoPaths
 
 if TYPE_CHECKING:
@@ -98,8 +113,34 @@ LENS_READY, LENS_ID, LENS_FOCAL = 0x604F651E, 0x604F67B0, 0x604F67DC
 LENS_MAKERS = {0: "Olympus", 1: "Sigma", 2: "Panasonic", 3: "Leica", 5: "Tamron"}
 #: A row of ``file ls -l``: the first cluster, the size and the name.
 LISTED = re.compile(r"^0x[0-9A-Fa-f]{2}\s+(\d+)\s+(\d+)\s.*\s(\S+)\s*$", re.M)
+#: The bytes of one sector of the card.
+SECTOR = 512
 #: USB Mode (setting 82): 4 MTP and 0 Storage connect with no selection screen at the next plug-in; 255 asks.
 USB_MODES = {"mtp": 4, "storage": 0, "auto": 255}
+
+
+#: The menu texts of the loaded language (a table of addresses), and the text of each ART entry's name by its Picture
+#: Mode. A film simulation that Load Looks puts in an entry replaces that text.
+TEXT_TABLE = 0x7FF3D000
+ART_TEXTS = dict(
+    zip(
+        (*range(100, 110), 119, 120),
+        (67, 68, 66, 65, 64, 69, 61, 60, 63, 62, 1452, 1717),
+    )
+)
+#: The data block of the ART list, which has the text of the entry under the cursor; the list's places (ART BKT is 13).
+ART_LIST, ART_PLACES = 49, 13
+#: Where the firmware keeps the look pack that it loaded last, byte for byte (data/specs/card-looks-10.json), and its name
+#: on the card.
+LOOK_STORE, LOOK_PACK = 0x603F8000, "EPM2LOOK.BIN"
+#: The camera's date and time as a PTP property, and stock's operation that sets one (camera 2026-12-22).
+DATE_TIME, SET_PROPERTY = 0x5011, 0x1016
+#: The longest that ``focus`` waits for the camera's autofocus (s).
+FOCUS_WAIT = 4.0
+#: How often ``logging`` reads the Debug Log during a wait (s). A ring holds 512 records.
+LOG_EVERY = 1.0
+#: The settings that ``expose`` writes, and the steps of each in one stop.
+SHUTTER, ISO, BIAS, STOP = 4, 6, 2, 256
 
 
 @dataclass(frozen=True)
@@ -135,9 +176,12 @@ class File:
 
 @dataclass(frozen=True)
 class Health:
-    """What ``Camera.health`` read. ``temperature`` is None when the camera's answer could not be read."""
+    """What ``Camera.health`` read. ``picture`` says whether live view has a picture and is not black, and is None on
+    another screen. ``temperature`` is None when the camera's answer could not be read.
+    """
 
     lit: bool
+    picture: bool | None
     battery: camrecipes.Power
     memory: dict[str, int]
     temperature: camrecipes.Temperature | None
@@ -153,6 +197,25 @@ class Lens:
     model: bytes
     name: str
     focal: tuple[int, int]
+
+
+@dataclass(frozen=True)
+class Focus:
+    """What ``Camera.focus`` found: whether the focus locked, and the ISO, the aperture (2.8 for f/2.8), and the shutter
+    time in seconds that the camera chose. ``aperture`` is None without a lens that tells it.
+    """
+
+    locked: bool
+    iso: int
+    aperture: float | None
+    shutter: float
+
+
+class LogRecords(list[dict[str, Any]]):
+    """The Debug Log records that ``Camera.logging`` gives, in the order they were written."""
+
+    #: how many records the camera overwrote before they were read
+    lost = 0
 
 
 def card_flags(camera: Menu) -> dict[str, int]:
@@ -200,15 +263,24 @@ class Camera(Menu):
         mode: str = "mtp",
         restart: bool = True,
         say: Callable[[str], None] = print,
+        wait: float = 0,
     ) -> Iterator[Camera]:
         """Open the camera for a ``with`` block and close it when the block ends, on an error too.
 
-        The arguments are those of ``camconnect.open_link``.
+        With ``wait``, try again every 0.5 s for that many seconds until the camera opens, such as while somebody plugs it
+        in. The other arguments are those of ``camconnect.open_link``.
 
         Raises:
             UnavailableError: no camera in that mode, or no shell for it on this computer.
         """
-        mode, link = camconnect.open_link(data, mode, restart)
+
+        def opener(wanted: str) -> camlink.PtpTransport:
+            """One try, which also says in which mode the camera is."""
+            nonlocal mode
+            mode, link = camconnect.open_link(data, wanted, restart)
+            return link
+
+        link = camconnect.open_when_ready(opener, mode, wait)
         camera = cls(camrecipes.Cam(link, say=say), mode)
         if isinstance(data, RepoPaths):
             camera.states = camrestore.state_ids(data.cam_restore)
@@ -347,16 +419,72 @@ class Camera(Menu):
             NotFoundError: no such build, or no build matches the camera's label.
             UnavailableError: the link failed.
         """
-        if build is None:
-            label = cammovie.firmware_label(self.link.peek)
-            found = with_label(checkout, label) if label else []
-            if not found:
-                raise NotFoundError(
-                    f"no build has the camera's label {label or '(none)'}: give --build"
-                )
-            build = found[0]
-        words = load_dictionary(scriptlab.build_events(checkout, checkout.build(build)))
+        words = self._events(checkout, build)
         return camrun.read_log(self.link, words, since)
+
+    @contextlib.contextmanager
+    def logging(
+        self, checkout: RepoPaths, build: str | None = None
+    ) -> Iterator[LogRecords]:
+        """Collect the Debug Log records that the camera writes during the ``with`` block.
+
+        The setting Debug Log must be On. The log is read at each wait of this class, at most once a second, and again when
+        the block ends, also after an error. Wait with ``until`` in the block, because the camera keeps only its last 512
+        records of each processor. ``lost`` of the list says how many were overwritten. Do not restart the camera in the
+        block. ``build`` is as for ``log``.
+
+        Raises:
+            NotFoundError: no such build, or no build matches the camera's label.
+            UnavailableError: the link failed.
+        """
+        rings = camrun.Rings(self.link, self._events(checkout, build))
+        records, wait, last = LogRecords(), self.cam.wait, self.cam.clock()
+
+        def read() -> None:
+            """Add what is new."""
+            records.extend(rings.poll())
+            records.lost = rings.lost
+
+        def wait_and_read(seconds: float) -> None:
+            """Wait, and read the log when it is time to."""
+            nonlocal last
+            wait(seconds)
+            if self.cam.clock() - last >= LOG_EVERY:
+                read()
+                last = self.cam.clock()
+
+        self.cam.wait = wait_and_read
+        try:
+            yield records
+        finally:
+            self.cam.wait = wait
+            read()
+
+    def clock(self, set: datetime | None = None) -> datetime | None:
+        """Return the camera's date and time, or None when its clock is not set. Write ``set`` first if given.
+
+        Writing needs USB mode MTP. A camera whose battery was out for a long time has no date and time, and Time Lapse
+        Settings is then gray.
+
+        Raises:
+            UnavailableError: the camera did not take the time, or the link failed.
+        """
+        self._open_session()
+        if set is not None:
+            text = f"{set:%Y%m%dT%H%M%S}\0"
+            link: Any = self.link
+            with link.lock:
+                answer, _, _ = link.wrap.request(
+                    SET_PROPERTY,
+                    [DATE_TIME],
+                    send=bytes([len(text)]) + text.encode("utf-16-le"),
+                )
+            if answer != camlink.OK:
+                raise UnavailableError(
+                    f"the camera did not take the time (answer 0x{answer:04X})"
+                )
+        now = camshell.parse_clock(camprim.sdk_api(self.link, "E01"))
+        return datetime.strptime(now, "%Y/%m/%d %H:%M:%S") if now else None
 
     def battery(self) -> camrecipes.Battery:
         """Return the battery level in percent and its raw voltages.
@@ -368,7 +496,8 @@ class Camera(Menu):
         return camrecipes.read_battery(self.cam)
 
     def health(self) -> Health:
-        """Return whether the backlight is on, the battery, the memory pools, and the temperatures.
+        """Return whether the backlight is on, whether live view has a picture, the battery, the memory pools, and the
+        temperatures.
 
         Opens our session if this one has none. The battery is read from memory, because ``battery``'s shell command can
         leave the camera's battery level at 1. Compare the memory pools before and after a task to find a leak.
@@ -382,7 +511,11 @@ class Camera(Menu):
         with contextlib.suppress(camprim.ReplyError):
             temperature = camrecipes.read_temperature(self.cam)
         memory = camrecipes.read_heap(self.cam)
-        return Health(bool(lit), camrecipes.read_power(self.cam), memory, temperature)
+        live = self.gui() >> 8 in LIVE_VIEW
+        picture = camshot.has_picture(self.peek) if live else None
+        return Health(
+            bool(lit), picture, camrecipes.read_power(self.cam), memory, temperature
+        )
 
     def lens(self) -> Lens | None:
         """Return the maker, model, name, and focal range of the attached lens, or None when no lens is attached.
@@ -457,6 +590,46 @@ class Camera(Menu):
                     )
                 raise
         return done
+
+    def expose(
+        self,
+        shutter: float | None = None,
+        iso: int | None = None,
+        bias: float | None = None,
+    ) -> None:
+        """Set the shutter time in seconds, the ISO, and the exposure compensation in EV; leave out what stays.
+
+        ``iso`` 0 is Auto. The camera uses ``shutter`` in S and M, and ``bias`` in all modes but M. Each value must be one that
+        the allow-list has, so shutter times are whole stops from 1/4 s to 1/4000 s and ``bias`` is -0.7, -0.3, 0, 0.3, 0.7
+        or 1. Every value is checked before the first write and read back after it.
+
+        Raises:
+            UsageError: a value is not one of these; nothing was written.
+            SettingNotSet: a value did not read back.
+            UnavailableError: the link failed.
+        """
+        wanted: dict[int, float] = {}
+        if shutter is not None:
+            wanted[SHUTTER] = -STOP * math.log2(shutter) if shutter > 0 else math.inf
+        if iso is not None:
+            # setting 6 is 0 for Auto and 6 stops for ISO 200
+            stops = math.log2(iso / 200) if iso > 0 else math.inf
+            wanted[ISO] = STOP * (6 + stops) if iso else 0
+        if bias is not None:
+            wanted[BIAS] = STOP * bias
+        values = {}
+        for info, want in wanted.items():
+            listed = self.link.guard.allow.values.get(info, frozenset())
+            near = min(listed, key=lambda value: abs(value - want), default=None)
+            # the names of the values are rounded: 1/60 s is 1/64 s, and 0.3 EV is 1/3 EV
+            if near is None or abs(near - want) > STOP / 8:
+                name = {SHUTTER: "shutter time", ISO: "ISO", BIAS: "compensation"}
+                given = {SHUTTER: shutter, ISO: iso, BIAS: bias}
+                raise UsageError(
+                    f"the {name[info]} {given[info]} is not one that this program sets"
+                )
+            values[info] = near
+        self.set(values)
 
     def can_set(self, setting: Setting) -> bool:
         """Return whether ``set`` can write ``setting`` on a later connection.
@@ -663,15 +836,11 @@ class Camera(Menu):
         Raises:
             UnavailableError: the link failed, or the list is incomplete when ``whole`` is true.
         """
-        camprim.shell(self.link, "file cd /")
-        listed = camprim.file_ls_l(self.link).rstrip()
-        if whole and (
-            camprim.file_ls_l(self.link).rstrip() != listed
-            or not listed.endswith("status = 0x0000")
-        ):
-            raise UnavailableError(
-                f"the camera's list of the card's root is not whole: {listed[-60:]!r}"
-            )
+        if whole:
+            listed = self._root_list(2)
+        else:
+            camprim.shell(self.link, "file cd /")
+            listed = camprim.file_ls_l(self.link)
         return [name for _, _, name in LISTED.findall(listed) if "/" not in name]
 
     def read_file(self, file: File | str) -> bytes:
@@ -708,47 +877,215 @@ class Camera(Menu):
             if not camcard.remove(link.wrap, file):
                 raise UnavailableError(f"{file}: it is still on the card")
 
+    def take_off(self, files: Iterable[File], folder: Path) -> list[Path]:
+        """Copy ``files`` into ``folder``, delete each from the card, and return the paths of the copies.
+
+        Pass each ``File`` from ``files``. A file is deleted only after its copy was read back and is equal in size and
+        content to what the camera sent. On any difference it stays on the card, and so do the files after it. A file that
+        ``folder`` already has is never replaced.
+
+        Raises:
+            FileError: ``folder`` already has a file of that name, or the copy is not whole.
+            NotFoundError: the camera's list has another file under that number.
+            UnavailableError: the camera did not delete it, or the link failed.
+        """
+        copies = []
+        for file in files:
+            stays = f"{file.name}: it is still on the card"
+            info = camprim.object_info(self.link, file.handle)
+            if (info.name, info.size) != (file.name, file.size):
+                raise NotFoundError(f"{stays}: the camera's list has changed")
+            data = self.read_file(file)
+            if len(data) != file.size:
+                raise FileError(
+                    f"{stays}: only {len(data)} of {file.size} bytes were read"
+                )
+            # the name comes from the card: it must not lead out of the folder
+            path = folder / PurePath(file.name.replace("\\", "/")).name
+            folder.mkdir(parents=True, exist_ok=True)
+            try:
+                with path.open("xb") as output:
+                    output.write(data)
+            except FileExistsError:
+                raise FileError(f"{stays}: {path} exists") from None
+            if path.read_bytes() != data:
+                raise FileError(f"{stays}: its copy differs")
+            self.remove_file(file)
+            copies.append(path)
+        return copies
+
+    def photo_info(self, file: File) -> camphoto.Photo:
+        """Return what a photo on the card records: film simulation, ISO, shutter time, exposure compensation, lens, time.
+
+        Reads the first 64 KB of the file. It never reads the lens's serial number.
+
+        Raises:
+            FileError: ``file`` is not a JPEG or a RAW of the camera.
+            UnavailableError: the link failed.
+        """
+        size = min(file.size, camphoto.HEAD)
+        return camphoto.read(camprim.read_object(self.link, file.handle, size))
+
+    def free_bytes(self) -> int:
+        """Return the free space on the card in bytes.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        return camprim.free_bytes(self.link)
+
     def _read_root(self, name: str) -> bytes:
         """Read a file of the card's root by the camera's shell (camera run 060, 2026-12-22): the MTP list never holds
         one. ``file ls -l`` gives the file's first cluster and size, and a folder's row the cluster size; ``file
         rawread -c CLUSTER 0`` the cluster's first sector (its ``LBA:``); ``file rawread`` each sector.
         """
-        camprim.shell(self.link, "file cd /")
-        rows = LISTED.findall(camprim.file_ls_l(self.link))
+        rows = LISTED.findall(self._root_list(1))
         files = {name.upper(): (int(first), int(size)) for first, size, name in rows}
         if name.upper() not in files:
             raise NotFoundError(f"{name} is not on the card")
         first, size = files[name.upper()]
         if not size:
             return b""
-        cluster = next(int(size) for _, size, name in rows if name.endswith("/"))
-        # shortcut: one cluster only (no FAT chain read); EPM2LOOK.BIN is 11988 bytes, a cluster 131072 on the camera
-        if size > cluster:
-            raise UnavailableError(
-                f"{name}: {size} bytes span clusters, and only one is read"
-            )
+        # a card without a folder does not tell its cluster size here, and the file table then does
+        cluster = next((int(size) for _, size, name in rows if name.endswith("/")), 0)
         found = re.search(r"LBA:\s*(\d+)", camprim.file_rawread_c(self.link, first, 0))
         if not found:
             raise UnavailableError(f"{name}: the camera gave no LBA for its start")
-        data = bytearray()
-        for sector in range(int(found[1]), int(found[1]) + (size + 511) // 512):
-            for _ in range(3):  # a lost row of the answer would shift all that follows
-                answer = camprim.file_rawread(self.link, sector)
-                if "status = 0x0000" not in answer:
-                    raise UnavailableError(f"{name}: sector {sector}: {answer[:80]}")
-                lines = re.findall(
-                    r"^[0-9a-fA-F]{4} \| ((?:[0-9a-fA-F]{2} +){15}[0-9a-fA-F]{2})",
-                    answer,
-                    re.M,
-                )
-                if len(lines) == 32:
-                    break
-            else:
+        start, each, clusters = int(found[1]), cluster // SECTOR, [first]
+        if size > cluster:
+            each, clusters = self._clusters(name, first, start)
+            if len(clusters) != -(-size // (each * SECTOR)):
                 raise UnavailableError(
-                    f"{name}: sector {sector}: {len(lines)} of 32 rows read"
+                    f"{name}: {size} bytes do not lie in {len(clusters)} clusters"
                 )
-            data += bytes.fromhex(" ".join(lines))
-        return bytes(data[:size])
+        sectors = [
+            start + (n - first) * each + sector
+            for n in clusters
+            for sector in range(each)
+        ]
+        data = b"".join(
+            self._sector(name, sector) for sector in sectors[: -(-size // SECTOR)]
+        )
+        return data[:size]
+
+    def _root_list(self, alike: int) -> str:
+        """Return ``file ls -l`` of the card's root, whole and ``alike`` times in a row the same; four reads at most."""
+        camprim.shell(self.link, "file cd /")
+        listed: list[str] = []
+        for _ in range(4):
+            listed.append(camprim.file_ls_l(self.link).rstrip())
+            last = listed[-alike:]
+            if len(last) == alike and len({*last}) == 1:
+                if last[0].endswith("status = 0x0000"):
+                    return last[0]
+        raise UnavailableError(
+            f"the camera's list of the card's root is not whole: {listed[-1][-60:]!r}"
+        )
+
+    def _sector(self, name: str, sector: int) -> bytes:
+        """Read one sector of the card, which belongs to the file ``name``."""
+        # a lost row of the answer would shift all that follows, and the emulator's card fails a read now and then
+        for _ in range(3):
+            answer = camprim.file_rawread(self.link, sector)
+            lines = re.findall(
+                r"^[0-9a-fA-F]{4} \| ((?:[0-9a-fA-F]{2} +){15}[0-9a-fA-F]{2})",
+                answer,
+                re.M,
+            )
+            if len(lines) == 32 and "status = 0x0000" in answer:
+                return bytes.fromhex(" ".join(lines))
+        raise UnavailableError(
+            f"{name}: sector {sector}: {len(lines)} of 32 rows read: {answer[:80]}"
+        )
+
+    def _clusters(self, name: str, first: int, start: int) -> tuple[int, list[int]]:
+        """Return the sectors of a cluster, and the clusters of a file of the root in their order, from the card's file
+        table (FAT16, FAT32 or exFAT). ``start`` is the first sector of cluster ``first``.
+        """
+        boot, part = self._sector(name, 0), 0
+        if not {boot[3:8], boot[54:57], boot[82:85]} & {b"EXFAT", b"FAT"}:
+            part = int.from_bytes(boot[0x1C6:0x1CA], "little")  # a partition table
+            boot = self._sector(name, part)
+        size, end, root = 4, 0x0FFFFFF8, 0
+        if boot[3:8] == b"EXFAT":
+            table, _, heap, _, root = struct.unpack_from("<5I", boot, 80)
+            each = 1 << boot[109]
+        else:
+            each, table, tables, roots = struct.unpack_from("<BHBH", boot, 13)
+            length = struct.unpack_from("<I", boot, 36)[0]
+            if boot[82:85] != b"FAT":
+                size, end, length = 2, 0xFFF8, struct.unpack_from("<H", boot, 22)[0]
+            heap = table + tables * length + -(-32 * roots // SECTOR)
+        # a file table that is not where this has it gives another place for the file
+        if start != part + heap + (first - 2) * each:
+            raise UnavailableError(
+                f"{name}: it spans clusters, and the card's file table cannot be read"
+            )
+        read: dict[int, bytes] = {}
+
+        def chain(here: int) -> Iterator[int]:
+            """The clusters from ``here`` on, by the table."""
+            seen = set()
+            while 2 <= here & 0x0FFFFFFF < end and here not in seen:
+                seen.add(here)
+                yield here
+                sector, at = divmod(here * size, SECTOR)
+                if sector not in read:
+                    read[sector] = self._sector(name, part + table + sector)
+                here = int.from_bytes(read[sector][at : at + size], "little")
+
+        for n in chain(root) if root else ():
+            for sector in range(each):
+                rows = self._sector(name, part + heap + (n - 2) * each + sector)
+                for at in range(0, SECTOR, 32):
+                    if rows[at] == 0:
+                        raise UnavailableError(f"{name}: not in the card's root")
+                    flags, begin, bytes_ = struct.unpack_from("<xB18xIQ", rows, at)
+                    # exFAT: a file in one piece has no entries in the table
+                    if rows[at] == 0xC0 and begin == first:
+                        if flags & 2:
+                            count = -(-bytes_ // (each * SECTOR))
+                            return each, list(range(first, first + count))
+                        return each, list(chain(first))
+        return each, list(chain(first))
+
+    def focus(self) -> Focus:
+        """Press the shutter button halfway, and return whether the focus locked and the exposure that the camera chose.
+
+        Wait until the focus locks, for 4 s (``FOCUS_WAIT``) at most. Then release the button, also after an error. No photo
+        is taken. In manual focus, nothing locks.
+
+        Raises:
+            NotInLiveView: the camera shows a menu or playback screen; no key was sent.
+            ReplyError: the camera's answer has no exposure.
+            UnavailableError: the link failed.
+        """
+        self._shoot()
+        if (state := self.gui()) >> 8 not in LIVE_VIEW:
+            raise camrecipes.NotInLiveView(
+                "no focus: the camera does not show live view",
+                {"GUI state": state},
+                "close the menu or the playback screen on the camera, then try again",
+            )
+
+        def condition() -> str:
+            """What the camera says of the focus and the exposure."""
+            return camprim.sdk_api(self.link, "M09 1")
+
+        try:
+            camprim.ui_key(self.link, camprim.Key.SHUTTER_HALF, 0)
+            locked = self.until(lambda: "INDICATOR_ON" in condition(), FOCUS_WAIT)
+            answer = condition()
+        finally:
+            camprim.ui_key(self.link, camprim.Key.SHUTTER_HALF, 1)
+        found = dict(re.findall(r"^(\w+)\s*, (-?\d+)\s*$", answer, re.M))
+        try:
+            iso, tenths, speed = (
+                int(found[name]) for name in ("Iso", "Fnumber", "shutterSpeed")
+            )
+        except KeyError as missing:
+            raise camprim.ReplyError(f"no {missing} in the camera's answer") from None
+        return Focus(locked, iso, tenths / 10 or None, 2 ** (-speed / STOP))
 
     def photo(self, count: int = 1) -> list[File]:
         """Take a photo with one shutter press and return the saved files.
@@ -761,7 +1098,7 @@ class Camera(Menu):
             The new files, or an empty list when autofocus found nothing to focus on.
 
         Raises:
-            NotInLiveView: the camera shows a menu or playback screen; no key was sent.
+            NotInLiveView: the camera shows neither live view nor a menu, such as in playback; no key was sent.
             UnavailableError: the link failed.
         """
         self._shoot()
@@ -999,6 +1336,102 @@ class Camera(Menu):
                 raise UnavailableError(f"Myset{n} was not written")
         for flag in (999 + n, 1003 + n):
             self._granted([f"app Set_CameraInfo {flag} 1"])
+
+    def read_myset(self, n: int) -> dict[int, int]:
+        """Return the settings that Myset ``n`` (1 to 4) holds, by id. The Myset is not loaded.
+
+        A Myset that was never saved holds values that mean nothing: ``get(999 + n)`` is 1 for a saved one.
+
+        Raises:
+            UnavailableError: the settings store is not where this firmware has it, or the link failed.
+        """
+        values = camrestore.unpack(camrestore.read_mysets(self.link))
+        size = camrestore.LAST_STORED + 1
+        mine = values[2 * size * n : 2 * size * n + size]
+        return {info: v - (v >> 31 << 32) for info, v in enumerate(mine)}
+
+    def looks(self) -> list[str]:
+        """Return the names of the 12 entries of the ART menu, ART1 to ART12: a film simulation, or Olympus's own filter.
+
+        Reads camera memory only.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        table, names = self.word(TEXT_TABLE), []
+        for text_id in ART_TEXTS.values():
+            text = self.peek(self.word(table + 4 * text_id), 80)
+            # what follows the name's end may be no text at all, so decode only the name
+            units = [text[i : i + 2] for i in range(0, len(text), 2)]
+            name = itertools.takewhile(lambda unit: unit != b"\0\0", units)
+            names.append(b"".join(name).decode("utf-16-le").strip())
+        return names
+
+    def load_looks(self, pack: bytes) -> bytes:
+        """Replace the film simulations in the camera with those of a look pack, and return the pack that they came from.
+
+        ``pack`` is the bytes of an ``EPM2LOOK.BIN``. Keep the returned bytes: ``load_looks`` with them puts the film
+        simulations back as they were, and a camera with Olympus's own filters gives a pack that brings those back.
+        The pack goes to the card, the camera loads it from there, and the card gets its own ``EPM2LOOK.BIN`` back, also after
+        an error. Needs USB mode MTP. Wait for the camera to load it, 15 s at most for each of 3 tries.
+
+        Raises:
+            LookFileError: ``pack`` is not a look pack; nothing was written.
+            DevelopError: the camera did not load the pack in 3 tries.
+            NotInLiveView: the camera shows another screen; nothing was loaded.
+            UnavailableError: the firmware does not support card writes over USB, a write failed, or the link failed.
+        """
+        lookfile.unpack(pack)
+        self._shoot()
+        before = self._look_pack()
+        on_card = LOOK_PACK in self.root_files(whole=True)
+        had = self.read_file(LOOK_PACK) if on_card else None
+        try:
+            if had != pack:
+                self.write_card([(LOOK_PACK, pack)])
+            # when the camera cannot read the card, it keeps the old pack and says nothing (emulator: a read fails now
+            # and then)
+            for _ in range(3):
+                camdevelop.load_card_looks(self.cam, "load looks")
+                if self._look_pack() == pack:
+                    break
+            else:
+                raise camdevelop.DevelopError(
+                    "the camera did not load the look pack from its card in 3 tries"
+                )
+        finally:
+            if had is None:
+                self.remove_file(LOOK_PACK)
+            elif had != pack:
+                self.write_card([(LOOK_PACK, had)])
+        return before
+
+    def film(self, name: str) -> None:
+        """Select ART mode and its entry ``name``, one of ``looks``, through the mode screen; return to live view.
+
+        Raises:
+            NoRow: the ART menu has no such entry; no key was pressed when ``looks`` has none.
+            NotInLiveView: live view does not show after 8 presses of MENU.
+            UnavailableError: the link failed.
+        """
+        names = self.looks()
+        if name not in names:
+            raise NoRow(f"no {name!r} in the ART menu: it has {', '.join(names)}")
+        want = names.index(name) + 1
+        if self.dial() == DIALS["ART"]:
+            self.mode("P")  # from ART itself, OK opens no list
+        self.place("ART")
+        self.press("OK")
+        for _ in range(ART_PLACES):
+            here = self.block(ART_LIST)[0]
+            if here == want:
+                break
+            down = (want - here) % ART_PLACES
+            self.press("DOWN" if 2 * down <= ART_PLACES else "UP")
+        else:
+            raise NoRow(f"the ART menu does not reach {name}")
+        self.press("OK")
+        self.live_view()
 
     def dial(self) -> int:
         """Return the mode dial's state.
@@ -1323,6 +1756,25 @@ class Camera(Menu):
         """Say which values of a setting the allow-list holds."""
         listed = sorted(self.link.guard.allow.values.get(info, ()))
         return f" (values it takes: {', '.join(map(str, listed))})" if listed else ""
+
+    def _events(self, checkout: RepoPaths, build: str | None) -> Dictionary:
+        """Return the event dictionary of ``build``, or of the build with the camera's label."""
+        if build is None:
+            label = cammovie.firmware_label(self.link.peek)
+            found = with_label(checkout, label) if label else []
+            if not found:
+                raise NotFoundError(
+                    f"no build has the camera's label {label or '(none)'}: give --build"
+                )
+            build = found[0]
+        return load_dictionary(scriptlab.build_events(checkout, checkout.build(build)))
+
+    def _look_pack(self) -> bytes:
+        """Return the look pack that the camera holds: one without film simulations when it holds none."""
+        head = self.peek(LOOK_STORE, 12)
+        if head[:4] != lookfile.MAGIC:
+            return lookfile.pack([])
+        return self.peek(LOOK_STORE, int.from_bytes(head[8:12], "little"))
 
     def _open_session(self) -> None:
         """Open our session without shooting: over MTP the shell answers only then."""

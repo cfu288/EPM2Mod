@@ -38,6 +38,8 @@ FRAMES = (
 )
 #: The two video pages, 1024 x 768 pixels of 2 bytes, and the bytes of the lines that show.
 PAGES, PAGE_SIZE, PAGE_VISIBLE = (0xBD73E000, 0xBD8BE000), 0x180000, 2048 * H
+#: The part of each video page that ``has_picture`` reads: its middle. Live view draws the two pages in turn.
+MIDDLE = (0x78000, 0x10000)
 #: The page that the picture resizer drew last, which is the one that shows. In 9 of 9 dumps with a menu's own picture to
 #: compare it with, this was the right page. The word at 0xA0505F40 names the last still picture, also in live view.
 SHOWN = 0xA05060A4
@@ -56,6 +58,13 @@ def read(peek: Callable[[int, int], bytes]) -> tuple[bytes, bytes, bytes]:
     shown = int.from_bytes(peek(SHOWN, 4), "little")
     page = shown if shown in PAGES else PAGES[0]
     return planes, palettes, peek(page, PAGE_VISIBLE)
+
+
+def has_picture(peek: Callable[[int, int], bytes]) -> bool:
+    """Return whether live view has a picture: False when a video page holds one value (camera 2026-12-28)."""
+    start, size = MIDDLE
+    # every other byte is brightness; the noise of the sensor gives a dark room more than 3 values
+    return min(len(set(peek(page + start, size)[::2])) for page in PAGES) > 3
 
 
 def compose(planes: bytes, palettes: bytes, video: Any) -> Any:

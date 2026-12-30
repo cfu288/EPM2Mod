@@ -161,15 +161,15 @@ def test_a_key_whose_release_was_stopped_counts_as_down() -> None:
 
 def test_a_copy_that_fails_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The case fails, and its photo still leaves the card at its end, after a good copy."""
-    world, real, failed = made(tmp_path, monkeypatch), envs.keep_and_delete, []
+    world, real, failed = made(tmp_path, monkeypatch), Camera.take_off, []
 
-    def copy_(*args: Any) -> None:
+    def copy_(*args: Any) -> list[Path]:
         if not failed:
             failed.append(1)
             raise OSError("no space left on device")
-        real(*args)
+        return real(*args)
 
-    monkeypatch.setattr(envs, "keep_and_delete", copy_)
+    monkeypatch.setattr(Camera, "take_off", copy_)
     before = mine(world.camera)
     outcome, why, _ = world.case(case_of(a_photo))
     assert outcome == "failed" and "no space left" in why

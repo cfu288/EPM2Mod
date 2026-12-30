@@ -23,7 +23,7 @@ import io
 import json
 import subprocess
 import time
-from collections.abc import Callable, Container, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -70,12 +70,8 @@ DEVELOP: dict[int, int] = {
     469: 1,
     527: 0,
 }
-#: Load Looks (Custom Menu J): 0 loads the card's EPM2LOOK.BIN at the next GUI state, and the camera then writes 1.
-LOAD_LOOKS = 449
 #: USB Mode (setting 82).
 USB_MODE = camrecipes.USB_MODE
-#: The longest wait for the look pack to load after MENU, MENU (the release test waited 8 s, camera 2026-12-10).
-LOAD_WAIT = 15.0
 #: How long the card may take to mount once the camera is back.
 MOUNT_WAIT = 60.0
 #: The most mean ΔE2000 between this run's Natural JPEG and the reading of the model data.
@@ -588,8 +584,8 @@ def storage_finish(cam: camrecipes.Cam, usb: UsbMode, reload: bool) -> None:
         camprim.set_setting(link, USB_MODE, value, stored=stored)
     cam.say(f"USB Mode written back to {usb[0]} (stored), {usb[1]} (current)")
     if reload:
-        camprim.set_setting(link, LOAD_LOOKS, 0, stored=True)
-        camprim.set_setting(link, LOAD_LOOKS, 0, stored=False)
+        camprim.set_setting(link, camdevelop.LOAD_LOOKS, 0, stored=True)
+        camprim.set_setting(link, camdevelop.LOAD_LOOKS, 0, stored=False)
         cam.say(
             "Load Looks 0: the camera loads the card's look pack at its next screen"
         )
@@ -712,19 +708,13 @@ def mount_waiting(
             waited += 2.0
 
 
-#: Into the menu: with Load Looks 0 the new GUI state loads the card's pack (the script: key MENU MENU, wait 8).
-OPEN_MENU = (
-    camdevelop.Step("MENU: the menu", camprim.Key.MENU, 0.6, {camdevelop.MENU_STATE}),
-)
-
-
 def start_session(cam: camrecipes.Cam) -> set[int]:
     """Open our session, list the camera's objects, start the cable-in shooting session (live 0x101) and wait for live
     view; return the object handles.
 
     Raises:
         StartError: the camera does not shoot for this computer.
-        CheckError: no live view.
+        DevelopError: no live view.
     """
     camrecipes.open_session(cam)
     before = camprim.object_handles(cam.link)
@@ -743,12 +733,12 @@ def walk(cam: camrecipes.Cam) -> list[bytes]:
     the menu, then go by the menu path to ART BKT's Yes / No and leave the menu; log the screen after every key.
 
     Raises:
-        CheckError: a screen was not as expected (the walk then leaves the menu if it can).
+        DevelopError: a screen was not as expected (the walk then leaves the menu if it can).
     """
     start_session(cam)
     place = camrecipes.menu_cursor(cam)
     try:
-        camdevelop.navigate(cam, OPEN_MENU, "walk")
+        camdevelop.navigate(cam, camdevelop.OPEN_MENU, "walk")
         camdevelop.leave_menu(cam, "walk: leave the menu")
         cam.say(f"walk: back in live view, {camdevelop.screen(cam)}")
         try:
@@ -768,23 +758,15 @@ def develop(cam: camrecipes.Cam) -> list[bytes]:
     (``Camera.develop``, with the settings of ``DEVELOP``), and return the JPEGs in the order they were saved.
 
     Raises:
-        CheckError: a screen, the look pack's load or the development is not as expected, or the JPEGs do not all
+        CheckError: the test RAW is not on the card.
+        DevelopError: a screen, the look pack's load or the development is not as expected, or the JPEGs do not all
             come.
         StartError: the camera does not shoot for this computer.
         UnavailableError: the link failed.
     """
     link = cam.link
     handles = start_session(cam)
-    camprim.set_setting(link, LOAD_LOOKS, 0, stored=False)
-    camdevelop.navigate(cam, OPEN_MENU, "develop")
-    camdevelop.leave_menu(cam, "develop: leave the menu")
-    start = cam.clock()
-    while camprim.get_setting(link, LOAD_LOOKS, stored=False) != 1:
-        if cam.clock() - start >= LOAD_WAIT:
-            raise CheckError(
-                f"Load Looks still reads 0 after {LOAD_WAIT:.0f} s: the look pack did not load"
-            )
-        cam.wait(0.5)
+    camdevelop.load_card_looks(cam, "develop")
     cam.say(f"develop: look pack loaded, {camdevelop.screen(cam)}")
     camera = Camera(cam, shooting=True)
     # the last picture of the card's last picture folder, so among the last in the list

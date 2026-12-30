@@ -24,7 +24,7 @@ def answers(monkeypatch: pytest.MonkeyPatch, lost: Callable[[int], bool]) -> Non
         rows = [f"{at:04x} | {data[at:at + 16].hex(' ')}" for at in range(0, 512, 16) if not (skip and at == 48)]
         return "\n".join(["status = 0x0000", *rows])
 
-    listing = "0x10 2 131072 x DCIM/\n0x20 5 1024 x A.BIN"
+    listing = "0x10 2 131072 x DCIM/\n0x20 5 1024 x A.BIN\nstatus = 0x0000"
     monkeypatch.setattr(camprim, "shell", lambda *_: "")
     monkeypatch.setattr(camprim, "file_ls_l", lambda _: listing)
     monkeypatch.setattr(camprim, "file_rawread_c", lambda *_: "LBA: 100")

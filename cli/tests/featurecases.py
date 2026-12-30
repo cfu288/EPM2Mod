@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
-import itertools
 import json
 import os
 import re
@@ -50,6 +49,7 @@ import emuenv  # type: ignore[import-not-found]  # featurelab puts emulator/ on 
 
 from epm2mod import (
     camempty,
+    camphoto,
     camprim,
     camrecipes,
     camrestore,
@@ -59,7 +59,7 @@ from epm2mod import (
     scriptlab,
     testcases,
 )
-from epm2mod.camera import Camera
+from epm2mod.camera import ART_TEXTS, Camera
 from epm2mod.cammenu import DIALS
 from epm2mod.paths import RepoPaths
 from epm2mod.pipeline import build_image, load_specs
@@ -386,8 +386,8 @@ def case(
         shutter: how many times it presses the shutter on the camera.
         shares: the name of what it shares with other camera cases (``CameraCase.once``).
         uses: the other features it needs on the camera.
-        covers: the ids of the transitions in the feature's state chart that it checks, in order. It is for the reader:
-            nothing that runs or counts follows it.
+        covers: the ids of the transitions in the state charts that it checks, in order: those of its feature, and
+            ``camera_api/METHOD`` for a method of ``Camera`` that it proves (unit/test_camera_api_covered.py).
         mac: it runs on a Mac only.
         cable: it looks at the USB link itself, so it has no rehearsal in the emulator.
         movie: it records a movie, which the emulator cannot.
@@ -652,15 +652,6 @@ BATTERY = 50
 WRITTEN = ("EPM2CMD.BIN", b"".join(n.to_bytes(4, "big") for n in range(1000)))
 
 
-#: The menu texts of the loaded language (a table of addresses), and the text of each ART entry's name by its Picture Mode.
-#: A film simulation that Load Looks puts in an entry replaces that text.
-TEXT_TABLE = 0x7FF3D000
-ART_TEXTS = dict(
-    zip(
-        (*range(100, 110), 119, 120),
-        (67, 68, 66, 65, 64, 69, 61, 60, 63, 62, 1452, 1717),
-    )
-)
 #: What a JPEG without a film simulation has as its ImageDescription, and the names of Olympus's own filters.
 NO_FILM = "OLYMPUS DIGITAL CAMERA"
 #: Setting 25, the focus mode in use, in MF.
@@ -796,19 +787,11 @@ class CameraCase:
         Olympus's own text outside ART."""
         if picture_mode not in ART_TEXTS:
             return NO_FILM
-        table = self.lab.word(TEXT_TABLE)
-        text = self.lab.peek(self.lab.word(table + 4 * ART_TEXTS[picture_mode]), 80)
-        # what follows the name's end may be no text at all, so decode only the name
-        units = [text[i : i + 2] for i in range(0, len(text), 2)]
-        name = itertools.takewhile(lambda unit: unit != b"\0\0", units)
-        return b"".join(name).decode("utf-16-le").strip()
+        return self.lab.looks()[list(ART_TEXTS).index(picture_mode)]
 
     def myset(self, n: int) -> dict[int, int]:
         """The settings stored in Myset n, by id."""
-        values = camrestore.unpack(camrestore.read_mysets(self.env.link))
-        block = 2 * (camrestore.LAST_STORED + 1)
-        mine = values[block * n : block * n + camrestore.LAST_STORED + 1]
-        return {i: v - (v >> 31 << 32) for i, v in enumerate(mine)}
+        return self.lab.read_myset(n)
 
     def log(self, event: str) -> list[dict[str, Any]]:
         """The Debug Log's records of an event since the case began."""
@@ -1148,7 +1131,7 @@ class Body:
                 bool(size) or name not in webcam
                 for name, size in self.env.files().values()
             ),
-            "free bytes": camprim.free_bytes(self.link),
+            "free bytes": self.env.camera.free_bytes(),
         }
 
     def shutter_count(self, link: Any) -> int:
@@ -1246,27 +1229,16 @@ def taken(head: bytes) -> str:
 
 
 def exif(path: Path) -> dict[str, Any]:
-    """The values of a JPEG that the cases judge: ``film`` (ImageDescription), ``iso``, ``seconds`` and ``bias`` (EV)."""
-    from PIL import Image
-
+    """The values of a JPEG that the cases judge."""
     if path.suffix.upper() != ".JPG":
         return {}
-    data = Image.open(path).getexif()
-    shot = data.get_ifd(0x8769)
-
-    def number(tag: int) -> float | None:
-        """A fraction as a number."""
-        value = shot.get(tag)
-        return None if value is None else round(float(value), 4)
-
-    return {
-        "film": str(data.get(0x010E, "")).strip(),
-        "iso": shot.get(0x8827),
-        "seconds": number(0x829A),
-        "bias": number(0x9204),
-        "taken": str(shot.get(0x9003, "")),
-        "white balance": white_balance(path.read_bytes()),
+    data = path.read_bytes()
+    found = {
+        **dataclasses.asdict(camphoto.read(data)),
+        "white balance": white_balance(data),
     }
+    # a fraction such as 1/3 EV, as the cases compare it
+    return {k: round(v, 4) if isinstance(v, float) else v for k, v in found.items()}
 
 
 def white_balance(jpeg: bytes) -> list[int]:

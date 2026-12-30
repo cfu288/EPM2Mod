@@ -54,7 +54,6 @@ from .errors import (
     INTERRUPTED,
     BuildCheckError,
     BuildError,
-    CheckError,
     Epm2ModError,
     FileError,
     NotFoundError,
@@ -1027,6 +1026,59 @@ COMMANDS: dict[str, Command] = {
             True,
             "",
             ("epm2mod camera lens",),
+            {},
+            {6: "no camera in USB mode MTP, no agent, or a firmware without usb-tools"},
+        ),
+        Command(
+            "camera take-off",
+            DEVELOPERS,
+            "Copy photos and movies from the card into a folder, compare each copy with the card's file, and then delete "
+            "the file from the card. A file whose copy is not equal stays on the card. Over USB mode MTP.",
+            "the path of each copy",
+            False,
+            "deletes the named files from the card, each one after its copy was compared",
+            ("epm2mod camera take-off PC300012.JPG PC300012.ORF -o photos",),
+            {},
+            {
+                4: "the folder has a file of that name, or a copy is not whole; the file is still on the card",
+                6: "no camera in USB mode MTP, no agent, or the camera did not delete a file",
+            },
+        ),
+        Command(
+            "camera focus",
+            DEVELOPERS,
+            "Press the shutter button halfway and show whether the focus locked, and the ISO, the aperture and the "
+            "shutter speed that the camera chose. Takes no photo.",
+            "a line each for focus (locked or not locked), ISO, aperture and shutter time in seconds",
+            True,
+            "",
+            ("epm2mod camera focus",),
+            {},
+            {
+                6: "no camera in USB mode MTP, no agent, or the camera does not show live view"
+            },
+        ),
+        Command(
+            "camera clock",
+            DEVELOPERS,
+            "Show the camera's date and time. --set writes this computer's date and time to the camera first.",
+            "the date and time, or not set",
+            False,
+            "with --set, writes the camera's date and time",
+            ("epm2mod camera clock", "epm2mod camera clock --set"),
+            {},
+            {
+                6: "no camera in USB mode MTP, no agent, or the camera did not take the time"
+            },
+        ),
+        Command(
+            "camera looks",
+            DEVELOPERS,
+            "Show what the 12 entries of the ART menu hold: a film simulation, or Olympus's own filter. Reads memory only.",
+            "a line for each entry, ART1 to ART12, with its name",
+            True,
+            "",
+            ("epm2mod camera looks",),
             {},
             {6: "no camera in USB mode MTP, no agent, or a firmware without usb-tools"},
         ),
@@ -2645,6 +2697,56 @@ def _cam_lens(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+def _cam_take_off(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera take-off``: move the named files from the card into a folder."""
+    from .camera import Camera
+
+    with Camera.connect(ctx.checkout(), say=_hint) as camera:
+        listed = {file.name: file for file in camera.files()}
+        if gone := [name for name in args.files if name not in listed]:
+            raise NotFoundError(f"not in the camera's list of files: {', '.join(gone)}")
+        for name in dict.fromkeys(args.files):
+            for path in camera.take_off([listed[name]], Path(args.output)):
+                print(path)
+    return 0
+
+
+def _cam_focus(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera focus``: a half press, and what the camera chose."""
+    from .camera import Camera
+
+    with Camera.connect(ctx.checkout(), say=_hint) as camera:
+        found = camera.focus()
+    aperture = "unknown" if found.aperture is None else f"f/{found.aperture:g}"
+    print(f"focus     {'locked' if found.locked else 'not locked'}")
+    print(f"ISO       {found.iso}")
+    print(f"aperture  {aperture}")
+    print(f"shutter   {found.shutter:.5g} s")
+    return 0
+
+
+def _cam_clock(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera clock``: read the date and time, and write them first with ``--set``."""
+    from datetime import datetime
+
+    from .camera import Camera
+
+    with Camera.connect(ctx.checkout(), say=_hint) as camera:
+        now = camera.clock(datetime.now() if args.set else None)
+    print("not set" if now is None else now)
+    return 0
+
+
+def _cam_looks(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera looks``: the names of the ART menu."""
+    from .camera import Camera
+
+    with Camera.connect(ctx.checkout(), restart=False, say=_hint) as camera:
+        for n, name in enumerate(camera.looks(), 1):
+            print(f"ART{n:<4} {name}")
+    return 0
+
+
 def _cam_state(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera state``: the USB mode from the bus, and over MTP the label, the GUI state and the
     battery, read by peek."""
@@ -3312,6 +3414,10 @@ HANDLERS: dict[str, Handler] = {
     "camera battery": _cam_battery,
     "camera screenshot": _cam_screenshot,
     "camera lens": _cam_lens,
+    "camera take-off": _cam_take_off,
+    "camera focus": _cam_focus,
+    "camera clock": _cam_clock,
+    "camera looks": _cam_looks,
     "camera state": _cam_state,
     "camera wait": _cam_wait,
     "camera log": _cam_log,
@@ -3890,6 +3996,26 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         )
     elif command == "camera screenshot":
         parser.add_argument("file", metavar="FILE", help="the PNG file to write")
+    elif command == "camera take-off":
+        parser.add_argument(
+            "files",
+            metavar="NAME",
+            nargs="+",
+            help="a file's name on the card, such as PC300012.JPG",
+        )
+        parser.add_argument(
+            "-o",
+            "--output",
+            metavar="FOLDER",
+            default=".",
+            help="the folder for the copies; default: this folder",
+        )
+    elif command == "camera clock":
+        parser.add_argument(
+            "--set",
+            action="store_true",
+            help="write this computer's date and time to the camera first",
+        )
     elif command == "camera state":
         parser.add_argument(
             "--expect-build",

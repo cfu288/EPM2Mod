@@ -128,7 +128,17 @@ def in_a_grayed_mode(lab: Lab, p: Profile) -> None:
     seconds=70,
     given=show_custom_menu,
     starts=lambda p: not grayed(p),
-    covers=["spot_metering/row-stores"],
+    covers=[
+        "spot_metering/row-stores",
+        "camera_api/menu",
+        "camera_api/open-menu",
+        "camera_api/select",
+        "camera_api/rows",
+        "camera_api/ids",
+        "camera_api/page",
+        "camera_api/block",
+        "camera_api/live-view",
+    ],
 )
 def test_the_row_stores_on(lab: Lab, p: Profile) -> None:
     """The row Spot of Spot Metering keeps On."""

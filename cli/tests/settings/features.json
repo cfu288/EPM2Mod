@@ -157,6 +157,10 @@
    "specs": [],
    "depends": {}
   },
+  "camera API": {
+   "specs": [],
+   "depends": {}
+  },
   "USB update": {
    "accepted": {"camera": "the write needs a person who sees that the screen is lit; each install runs the test install of tests/features/test_usb_update.py (webcam-17: docs/camera-runs/2026-12-25-webcam-17-update.json)"},
    "specs": ["usb-flash-mtp"],

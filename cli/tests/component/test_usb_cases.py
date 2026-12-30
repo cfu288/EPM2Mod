@@ -5,6 +5,7 @@ rehearsal before a camera runs them."""
 from __future__ import annotations
 
 import dataclasses
+import io
 import json
 import subprocess
 import sys
@@ -23,13 +24,17 @@ import webcamlab
 from cameralab import CameraLab
 from fakecam import FakeCamera
 from featurecases import Body, CameraCase, run_camera
+from PIL import Image
+from PIL.TiffImagePlugin import IFDRational
 
 from epm2mod import (
-    camlink, cammovie, camprim, camrecipes, camrun, camshot, camtether, camwebcam, codedeps, macptp, testcases,
+    camconnect, camdevelop, camlink, cammovie, camprim, camrecipes, camrun, camscreen, camshot, camtether, camwebcam, codedeps, macptp, testcases,
 )  # fmt: skip
+from epm2mod import camera as camera_module
 from epm2mod.errors import UnavailableError
 
 sys.path.insert(0, str(envs.ROOT / "cli" / "tests" / "features"))
+import test_camera_api as api  # noqa: E402
 import test_card_over_usb as card  # noqa: E402
 import test_raw_art_bkt as raw_edit  # noqa: E402
 import test_screen_over_usb as screen  # noqa: E402
@@ -55,8 +60,8 @@ class World:
     def __init__(self, tmp_path: Path, patch: pytest.MonkeyPatch, mine: dict[int, int] | None = None) -> None:
         """``mine``: the owner's own settings."""
         self.camera = camera = FakeCamera({"P1010001.JPG": b"old"})
-        for page in webcamlab.VIDEO_PAGES:  # live view shows a picture
-            camera.memory[page + webcamlab.VIDEO_PART[0]] = bytes(range(256)) * (webcamlab.VIDEO_PART[1] // 256)
+        for page in camshot.PAGES:  # live view shows a picture
+            camera.memory[page + camshot.MIDDLE[0]] = bytes(range(256)) * (camshot.MIDDLE[1] // 256)
         camera.usb, camera.gui, camera.quality = "mtp", 0x5100, ()
         camera.settings |= {i: [0, 0] for i in featurecases.START}
         camera.settings |= {i: [0, 0] for i in (25, 43, 45, 48, 82, 161, 405, *featurecases.MODE)}
@@ -66,7 +71,7 @@ class World:
         self.commands: list[list[str]] = []
         self.journal = tmp_path / "camera-restore.json"
         patch.setattr(envs, "REPORTS", tmp_path)
-        for module in (featurecases, webcam):
+        for module in (featurecases, webcam, api):
             patch.setattr(module, "REPORTS", tmp_path)
         patch.setattr(macptp, "JOURNAL", self.journal)
         patch.setattr(macptp, "open_mtp", lambda allow: camera.open("mtp"))
@@ -136,8 +141,8 @@ def test_a_fault_of_the_stream_fails_its_own_case(world: World, fault: dict[str,
 
 def test_a_black_live_view_after_the_webcam(world: World) -> None:
     """One value in one of the two pages is a black screen (camera 2026-12-28)."""
-    start, size = webcamlab.VIDEO_PART
-    world.camera.memory[webcamlab.VIDEO_PAGES[1] + start] = bytes([11, 128]) * (size // 2)
+    start, size = camshot.MIDDLE
+    world.camera.memory[camshot.PAGES[1] + start] = bytes([11, 128]) * (size // 2)
     found = verdicts(world, STREAM)
     assert [name for name, outcome in found.items() if outcome != "passed"] == ["test_ends_when_asked"]
 
@@ -161,7 +166,7 @@ def test_live_view_behind_the_icons(
         world.camera.memory = {k: v for k, v in world.camera.memory.items() if k not in (*camshot.PAGES, *started)}
         world.camera.memory |= dict.fromkeys(camshot.PAGES, page)
 
-    started = [page + webcamlab.VIDEO_PART[0] for page in camshot.PAGES]
+    started = [page + camshot.MIDDLE[0] for page in camshot.PAGES]
     white = (15 << 24 | 0x8080FF).to_bytes(4, "little")
     world.camera.memory |= {camshot.PLANES: bytes(camshot.PLANES_SIZE), camshot.PALETTES: white * 296}
     shows(before)
@@ -550,8 +555,8 @@ def test_the_raw_that_the_camera_develops(world: World, monkeypatch: pytest.Monk
     """The films are right in both, and only the time says of which RAW the JPEGs are."""
     camera, step = world.camera, world.camera.step
     camera.settings |= {i: [0, 0] for i in (6, 111, 363, 509, 511, 527, *raw_edit.ART_ENTRIES)}
-    names = [featurecases.NO_FILM, "One", "Two"]
-    monkeypatch.setattr(CameraCase, "film", lambda self, mode: {raw_edit.PIN_HOLE: names[1], 100: names[1], 101: names[2]}[mode])
+    names = [featurecases.NO_FILM, "One"]
+    monkeypatch.setattr(CameraCase, "film", lambda self, mode: {raw_edit.PIN_HOLE: names[1], 100: names[1]}[mode])
 
     def step_with_time() -> None:
         """A RAW on the card has the time of its shot, as the camera writes it."""
@@ -560,32 +565,102 @@ def test_the_raw_that_the_camera_develops(world: World, monkeypatch: pytest.Monk
             if name.endswith(".ORF") and b"2026:" not in data:
                 camera.card[name] = b"2026:12:26 10:00:05\0" + data[20:]
 
-    def oks(lab: CameraLab, keys: str) -> None:
-        """DOWN moves the cursor; the second OK, Yes, makes the JPEGs."""
-        if keys == "DOWN":
-            camera.settings[527] = [camera.settings[527][0] + 1] * 2
-            return
-        pressed.extend(keys.split())
-        if len(pressed) == 2:
-            for n in range(3 if camera.settings[527][0] == raw_edit.ART_BKT else 1):
-                camera.number += 1
-                film = names[n if test is raw_edit.test_bracket_names else 1]
-                data = f"{time}\0{film}\0".encode().ljust(3000)
-                camera.card[f"P101{camera.number:04d}.JPG"] = data
-                camera.free -= len(data)
+    def develop(_: Any, row: str) -> int:
+        """The JPEGs of one row."""
+        count = 2 if row == "ART BKT" else 1
+        for n in range(count):
+            camera.number += 1
+            film = names[n if test is raw_edit.test_bracket_names else 1]
+            data = f"{time}\0{film}\0".encode().ljust(3000)
+            camera.card[f"P101{camera.number:04d}.JPG"] = data
+            camera.free -= len(data)
+        return count
 
     def exif(path: Path) -> dict[str, Any]:
         """The two values of the made-up JPEG that this case reads."""
         when, film, _ = path.read_bytes().split(b"\0")
         return {"taken": when.decode(), "film": film.decode()}
 
-    pressed: list[str] = []
     monkeypatch.setattr(camera, "step", step_with_time)
-    monkeypatch.setattr(camrecipes, "to_raw_data_edit", lambda cam: None)
-    monkeypatch.setattr(CameraLab, "press", oks)
+    monkeypatch.setattr(camdevelop, "develop", develop)
     monkeypatch.setattr(featurecases, "exif", exif)
     found, why, case = world.case(test)
     assert found == outcome, why
     film, *others = [m for m in case.measures if m["measured"] != m["expected"]] or [None]
     assert not others and (film is None or "the time of my RAW" in film["field"]), why
     assert sorted(camera.card) == ["P1010001.JPG"]
+
+
+#: A lens as the camera's memory has it, up to where its serial number starts.
+LENS = {camera_module.LENS_READY + 0x40000000: b"\1\0", camera_module.LENS_ID + 0x40000000: bytes([0, 1, 0x22, 0, 0, 0]) + b"M.17mm F1.8".ljust(32, b"\0"),
+        camera_module.LENS_FOCAL + 0x40000000: b"\x11\0\x11\0"}  # fmt: skip
+
+
+@pytest.mark.parametrize("wrong", [{}, {"part": 8}, {"lens": "Another"}, {"iso": 200}], ids=str)
+def test_the_photo_of_the_camera_api(world: World, monkeypatch: pytest.MonkeyPatch, wrong: dict[str, Any]) -> None:
+    """The case passes with a photo as the made-up camera set it, and fails with another exposure or lens."""
+    camera = world.camera
+    camera.memory |= LENS
+    camera.settings |= {i: [0, 0] for i in (2, 4, 6)}
+    step = camera.step
+
+    def saved() -> None:
+        """The save, with a real JPEG."""
+        before = set(camera.card)
+        step()
+        for name in set(camera.card) - before:
+            exif = Image.Exif()
+            exif[0x010E] = "OLYMPUS DIGITAL CAMERA"
+            exif.get_ifd(0x8769).update({
+                api.EXPOSURE_TIME: IFDRational(1, wrong.get("part", 60)), api.F_NUMBER: IFDRational(28, 10), api.ISO_SPEED: wrong.get("iso", camera.settings[6][0] and 800),
+                api.TAKEN: camera.clock.replace("/", ":"), api.COMPENSATION: IFDRational(7, 10), api.LENS_NAME: wrong.get("lens", "M.17mm F1.8"),
+            })  # fmt: skip
+            out = io.BytesIO()
+            Image.new("L", (64, 48)).save(out, "JPEG", exif=exif)
+            camera.free += len(camera.card[name]) - len(out.getvalue())
+            camera.card[name] = out.getvalue()
+
+    monkeypatch.setattr(camera, "step", saved)
+    outcome, why, _ = world.case(api.test_a_photo)
+    assert outcome == ("failed" if wrong else "passed"), why
+    assert set(camera.card) == {"P1010001.JPG"} and camera.clock.startswith("2026/12/25 12")
+
+
+@pytest.mark.parametrize("forgets", [False, True])
+def test_the_restart_of_the_camera_api(world: World, monkeypatch: pytest.MonkeyPatch, forgets: bool) -> None:
+    """The case passes when the camera restarts and the program's changes are put back, and fails when one is not."""
+    camera, dial = world.camera, [1]
+    camera.settings[2] = [0, 0]
+    camera.flash = {i: v[0] for i, v in camera.settings.items()}
+    monkeypatch.setattr(camlink, "connect", lambda allow, mode, restart=True: camera.open(mode))
+    monkeypatch.setattr(camlink, "connect_any", lambda allow: ("mtp", camera.open("mtp")))
+    monkeypatch.setattr(camconnect, "USB_POLL", 0)
+    monkeypatch.setattr(camconnect, "usb_mode", lambda *_: camera.usb)
+    camera.memory[cammovie.LABEL] = "2027.02.15".encode("utf-16-le")
+    monkeypatch.setattr(camprim, "nolimit", lambda _: camlink.OK)
+    monkeypatch.setattr(camera_module.Camera, "mode", lambda self, name: dial.__setitem__(0, camera_module.DIALS[name]))
+    monkeypatch.setattr(camera_module.Camera, "dial", lambda self: dial[0])
+    records = iter([[{"event": "gui_state", "time_us": 9e6, "args": {}}], [{"event": "boot", "time_us": 2e6, "args": {}}]])
+    monkeypatch.setattr(camera_module.Camera, "log", lambda *_, **__: (next(records), (0, 0), 0))
+    restore = camera_module.Camera.restore
+
+    def put_back(self: Any, *args: Any) -> Any:
+        dial[0] = 1
+        done = restore(self, *args)
+        if forgets:
+            camera.settings[2] = [170, 170]
+        return done
+
+    monkeypatch.setattr(camera_module.Camera, "restore", put_back)
+    outcome, why, _ = world.case(api.test_a_restart)
+    assert outcome == ("failed" if forgets else "passed"), why
+
+
+def test_the_backlight_of_the_camera_api(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(CameraLab, "press", lambda *_: None)  # the made-up camera has no menu data
+    light = iter([1, 1, 0, 0, *[1] * 999])
+    monkeypatch.setattr(camscreen, "read_light", lambda _: (0, next(light)))
+    outcome, why, _ = world.case(api.test_the_backlight)
+    assert outcome == "passed", why
+    monkeypatch.setattr(camscreen, "read_light", lambda _: (0, 1))
+    assert world.case(api.test_the_backlight)[0] == "failed"

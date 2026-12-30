@@ -143,8 +143,8 @@ class LutCamera(fakecam.FakeCamera):
         if live:
             if code == k.MENU:
                 self.gui, self.level, self.right = 0x5701, "top", False  # a new GUI state: Load Looks 0 loads the pack
-                if self.settings[lutcheck.LOAD_LOOKS][1] == 0 and (self.top / "EPM2LOOK.BIN").exists():
-                    self.settings[lutcheck.LOAD_LOOKS] = [1, 1]
+                if self.settings[camdevelop.LOAD_LOOKS][1] == 0 and (self.top / "EPM2LOOK.BIN").exists():
+                    self.settings[camdevelop.LOAD_LOOKS] = [1, 1]
                     self.loaded = True
             return
         if self.gui != 0x5701:

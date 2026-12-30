@@ -1357,10 +1357,10 @@ epm2mod camera usb-switch storage
 
 ### epm2mod camera flash
 
-Write a build's firmware into the camera after its start-up checks, then read its label to prove it: over USB mode MTP when the running build has the update operations there, else by its card in USB mode Storage and a card update that the owner starts on the camera. No admin rights. Over MTP it holds the screen lock, so no other program switches the camera's backlight off, sets Backlit LCD to Hold so the screen stays lit, switches the backlight on, and writes only after you answer y on the terminal that you can see the camera's screen lit. It puts the camera's Backlit LCD value back at the end (after an update, once the camera is back in USB mode MTP), or prints the command that does it.
+Write a build's firmware into the camera after its start-up checks, then read its label to prove it: over USB mode MTP when the running build has the update operations there, else by its card in USB mode Storage and a card update that the owner starts on the camera. No admin rights. Over MTP it holds the screen lock, so no other program switches the camera's backlight off, sets Backlit LCD to Hold so the screen stays lit, switches the backlight on, and writes only when the camera reads its backlight as on. Press ON/OFF twice when the camera's screen shows the end of the update. It puts the camera's Backlit LCD value back at the end (after an update, once the camera is back in USB mode MTP), or prints the command that does it.
 
 ```
-epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--mac USER@HOST:DIR] [--image-on-stdin LABEL] [--confirm-only] [BUILD]
+epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--mac USER@HOST:DIR] [--image-on-stdin LABEL] [BUILD]
 ```
 
 - Output: a line per step on stderr; the camera log gets a row before and after.
@@ -1373,10 +1373,9 @@ epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--mac USER@HOST
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
 | `--mac USER@HOST:DIR` | run the start-up checks here, then send only the image over ssh to the computer the camera is on, where DIR is a checkout, and write it there |  |
 | `--image-on-stdin LABEL` | the camera's side of --mac: read the image on stdin, which the sending command checked, and prove the write by LABEL (none for Olympus's firmware) |  |
-| `--confirm-only` | a test of the screen question: ask it on the camera's side and exit, 0 for y and 5 otherwise; opens no camera link and writes nothing |  |
 
 - Exit 3: no such build, or its image is not made yet.
-- Exit 5: a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu comparison), the camera runs an unknown build or one without the USB operations, the battery is under 80 %, another program held the screen lock, the backlight did not switch on, or the answer to the screen question was not y (nothing was sent).
+- Exit 5: a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu comparison), the camera runs an unknown build or one without the USB operations, the battery is under 80 %, another program held the screen lock, or the backlight did not switch on (nothing was sent).
 - Exit 6: no camera in USB mode MTP, the camera did not show its USB screen (GUI state 0x6003 to 0x6005) before the upload, the camera refused a step before the write, the card did not mount, the camera did not come back, or it came back with another label.
 
 Examples:
@@ -1403,6 +1402,135 @@ Examples:
 
 ```sh
 epm2mod camera battery
+```
+
+### epm2mod camera screenshot
+
+Save what the camera's screen shows as a PNG file, over USB mode MTP. Reads memory only and writes nothing to the card.
+
+```
+epm2mod camera screenshot [-h] FILE
+```
+
+- Output: the PNG file, 720 x 480 pixels.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `FILE` | the PNG file to write |  |
+
+- Exit 6: no camera in USB mode MTP, no agent, a firmware without usb-tools, a movie or a webcam session is running, or numpy or Pillow is missing.
+
+Examples:
+
+```sh
+epm2mod camera screenshot SCREEN.png
+```
+
+### epm2mod camera lens
+
+Show the lens on the camera: its maker, its name, its focal length and its model code. Reads memory only, and never the lens's serial number.
+
+```
+epm2mod camera lens [-h]
+```
+
+- Output: a line each for maker, name, focal length in mm and model; no lens when none is attached.
+- Needs: a checkout. Network: never.
+
+- Exit 6: no camera in USB mode MTP, no agent, or a firmware without usb-tools.
+
+Examples:
+
+```sh
+epm2mod camera lens
+```
+
+### epm2mod camera take-off
+
+Copy photos and movies from the card into a folder, compare each copy with the card's file, and then delete the file from the card. A file whose copy is not equal stays on the card. Over USB mode MTP.
+
+```
+epm2mod camera take-off [-h] [-o FOLDER] NAME [NAME ...]
+```
+
+- Output: the path of each copy.
+- Needs: no checkout. Network: deletes the named files from the card, each one after its copy was compared.
+
+| Argument | What | Default |
+|---|---|---|
+| `NAME` | a file's name on the card, such as PC300012.JPG |  |
+| `-o, --output FOLDER` | the folder for the copies; default: this folder | . |
+
+- Exit 4: the folder has a file of that name, or a copy is not whole; the file is still on the card.
+- Exit 6: no camera in USB mode MTP, no agent, or the camera did not delete a file.
+
+Examples:
+
+```sh
+epm2mod camera take-off PC300012.JPG PC300012.ORF -o photos
+```
+
+### epm2mod camera focus
+
+Press the shutter button halfway and show whether the focus locked, and the ISO, the aperture and the shutter speed that the camera chose. Takes no photo.
+
+```
+epm2mod camera focus [-h]
+```
+
+- Output: a line each for focus (locked or not locked), ISO, aperture and shutter time in seconds.
+- Needs: a checkout. Network: never.
+
+- Exit 6: no camera in USB mode MTP, no agent, or the camera does not show live view.
+
+Examples:
+
+```sh
+epm2mod camera focus
+```
+
+### epm2mod camera clock
+
+Show the camera's date and time. --set writes this computer's date and time to the camera first.
+
+```
+epm2mod camera clock [-h] [--set]
+```
+
+- Output: the date and time, or not set.
+- Needs: no checkout. Network: with --set, writes the camera's date and time.
+
+| Argument | What | Default |
+|---|---|---|
+| `--set` | write this computer's date and time to the camera first |  |
+
+- Exit 6: no camera in USB mode MTP, no agent, or the camera did not take the time.
+
+Examples:
+
+```sh
+epm2mod camera clock
+epm2mod camera clock --set
+```
+
+### epm2mod camera looks
+
+Show what the 12 entries of the ART menu hold: a film simulation, or Olympus's own filter. Reads memory only.
+
+```
+epm2mod camera looks [-h]
+```
+
+- Output: a line for each entry, ART1 to ART12, with its name.
+- Needs: a checkout. Network: never.
+
+- Exit 6: no camera in USB mode MTP, no agent, or a firmware without usb-tools.
+
+Examples:
+
+```sh
+epm2mod camera looks
 ```
 
 ### epm2mod camera state

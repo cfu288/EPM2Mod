@@ -17,6 +17,7 @@ import envs
 from conftest import stop_on_signals
 from epm2mod import camlink, cammovie, camprim, camrecipes, camrestore
 from epm2mod.camera import Camera, File
+from epm2mod.errors import Epm2ModError
 
 pytestmark = pytest.mark.filterwarnings("ignore")
 
@@ -231,9 +232,9 @@ def test_the_session_end_puts_the_menu_place_back(tmp_path: Path, monkeypatch: p
 
 
 def keep(link: Any, size: int, copy: Path) -> None:
-    """``envs.keep_and_delete`` for the file of the copy's name, which the camera lists with ``size`` bytes."""
+    """``Camera.take_off`` for the file of the copy's name, which the camera lists with ``size`` bytes."""
     handle = next(h for h, n in link.handles.items() if n == copy.name)
-    envs.keep_and_delete(Camera(camrecipes.Cam(link)), File(handle, copy.name, size), copy)
+    Camera(camrecipes.Cam(link)).take_off([File(handle, copy.name, size)], copy.parent)
 
 
 def test_a_file_kept_for_the_record_leaves_the_card(tmp_path: Path) -> None:
@@ -247,7 +248,7 @@ def test_a_file_kept_for_the_record_leaves_the_card(tmp_path: Path) -> None:
     assert "PC140022.MOV" not in camera.card
     camera.card["PC140023.MOV"] = b"m" * 900
     link = camera.link()
-    with pytest.raises(RuntimeError, match="still on the card"):  # short: kept
+    with pytest.raises(Epm2ModError, match="still on the card"):  # short: kept
         keep(link, 901, tmp_path / "PC140023.MOV")
     assert "PC140023.MOV" in camera.card
 
@@ -260,7 +261,7 @@ def test_a_copy_that_differs_keeps_the_file(tmp_path: Path, monkeypatch: pytest.
     camera.card["PC140024.MOV"] = b"m" * 900
     link = camera.link()
     monkeypatch.setattr(Path, "read_bytes", lambda _: b"x" * 900)
-    with pytest.raises(RuntimeError, match="still on the card"):
+    with pytest.raises(Epm2ModError, match="still on the card"):
         keep(link, 900, tmp_path / "PC140024.MOV")
     assert "PC140024.MOV" in camera.card and not any(e[0] == "delete" for e in link.log)
 
@@ -387,7 +388,7 @@ def test_evidence_collision_preserves_both_copies(tmp_path: Path) -> None:
     link = camera.link()
     old = tmp_path / "P1.JPG"
     old.write_bytes(b"old")
-    with pytest.raises(RuntimeError, match="still on the card"):
+    with pytest.raises(Epm2ModError, match="still on the card"):
         keep(link, 3, old)
     copy = envs.evidence_path(tmp_path, old.name)
     keep(link, 3, copy)

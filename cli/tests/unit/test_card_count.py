@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from featurecases import Body
 
-from epm2mod import camempty, camprim
+from epm2mod import camempty
 
 
 def test_an_empty_movie_that_the_webcam_deletes_does_not_count(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -15,9 +15,9 @@ def test_an_empty_movie_that_the_webcam_deletes_does_not_count(monkeypatch: pyte
     Any other file that goes does change it."""
     noted = [("PC280295.MOV", 0, 0)]
     monkeypatch.setattr(camempty, "noted", lambda *_: noted)
-    monkeypatch.setattr(camprim, "free_bytes", lambda _: 100)
     files = {1: ("PC280001.JPG", 5), 2: ("PC280295.MOV", 0), 3: ("PC280100.MOV", 0)}
-    body = SimpleNamespace(link=None, env=SimpleNamespace(serial="", files=lambda: files))
+    camera = SimpleNamespace(free_bytes=lambda: 100)
+    body = SimpleNamespace(link=None, env=SimpleNamespace(serial="", files=lambda: files, camera=camera))
     before = Body.card(body)  # type: ignore[arg-type]
     del files[2]
     noted.clear()

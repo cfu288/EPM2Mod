@@ -168,6 +168,33 @@ def key_step(name: str, key: camprim.Key, pause: float) -> Step:
     return Step(name, key, pause, {MENU_STATE})
 
 
+#: Load Looks (Custom Menu J): 0 loads the card's EPM2LOOK.BIN at the next GUI state, and the camera then writes 1.
+LOAD_LOOKS = 449
+#: The longest wait for the look pack to load after MENU, MENU (the release test waited 8 s, camera 2026-12-10).
+LOAD_WAIT = 15.0
+#: Into the menu: with Load Looks 0 the new GUI state loads the card's pack (the script: key MENU MENU, wait 8).
+OPEN_MENU = (Step("MENU: the menu", camprim.Key.MENU, 0.6, {MENU_STATE}),)
+
+
+def load_card_looks(cam: camrecipes.Cam, what: str) -> None:
+    """From live view, have the camera load the look pack on its card, and wait until it says that it did.
+
+    Raises:
+        DevelopError: a screen was not as expected, or the camera did not load the pack in ``LOAD_WAIT`` s.
+        UnavailableError: the link failed.
+    """
+    camprim.set_setting(cam.link, LOAD_LOOKS, 0, stored=False)
+    navigate(cam, OPEN_MENU, what)
+    leave_menu(cam, f"{what}: leave the menu")
+    start = cam.clock()
+    while camprim.get_setting(cam.link, LOAD_LOOKS, stored=False) != 1:
+        if cam.clock() - start >= LOAD_WAIT:
+            raise DevelopError(
+                f"Load Looks still reads 0 after {LOAD_WAIT:.0f} s: the look pack did not load"
+            )
+        cam.wait(0.5)
+
+
 def to_yes_no(cam: camrecipes.Cam, row: str, what: str) -> None:
     """From live view, by the manual's menu path to RAW Data Edit (``camrecipes.to_raw_data_edit``), then to the Yes / No
     of ``row``. The arrows go by RAW Data Edit's cursor (setting 527), so its remembered row does not matter.

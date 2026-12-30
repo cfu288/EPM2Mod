@@ -169,6 +169,43 @@ Each photo you take with the camera's shutter button is written into `~/tether` 
 
 If the cable comes out, the command waits for the camera and reconnects when you plug it back in. A photo taken while the cable was out lands after the reconnect. This reconnect behavior is tested with a made-up camera only, not yet on hardware. `--report FILE` writes what the run did, with a PASS or FAIL line for each check. The design and its test plans are in [experiments/2026-12-13-tether-rebuild/DESIGN.md](../../experiments/2026-12-13-tether-rebuild/DESIGN.md).
 
+## camera take-off
+
+Run `uv run epm2mod camera take-off PC300012.JPG PC300012.ORF -o /path/to/photos` to move files from the card to a folder. Without `-o`, it uses the current folder. It prints the path of each copy.
+
+For each file, the command copies it, reads the copy back and compares it, and only then deletes the file from the card. Deleting cannot be undone. If a copy is not whole, or if the folder already has a file of that name, the command stops with exit status 4; that file and the ones after it stay on the card. It never replaces a file in the folder.
+
+To copy photos as you shoot and keep them on the card, use [camera tether](#camera-tether).
+
+## camera focus
+
+Run `uv run epm2mod camera focus` to press the shutter button halfway, wait up to 4 seconds for focus, and release the button without taking a photo. Close the menu or playback first, or the command exits with status 6.
+
+It prints the focus result and exposure settings, for example:
+
+```text
+focus     locked
+ISO       800
+aperture  f/2.8
+shutter   0.015625 s
+```
+
+It prints `not locked` when autofocus finds nothing. In manual focus, it is always `not locked`.
+
+## camera screenshot
+
+Run `uv run epm2mod camera screenshot /path/to/screen.png` to save what the camera's screen shows as a 720 x 480 pixel PNG. It works in live view, with a menu open, and on a photo in playback, showing icons and menus as the screen has them. It needs numpy and Pillow, which `uv sync` installs.
+
+It takes about a second, reads memory only, and writes nothing to the card. It exits with status 6 while a movie records or a webcam session runs.
+
+Keep the file out of git, because the picture can show your room and Olympus's images. With the cable out, a camera script can copy the screen to the card; see [Copy the screen to the card](camera-scripts.md#copy-the-screen-to-the-card).
+
+## camera looks
+
+Run `uv run epm2mod camera looks` to print the 12 entries of the camera's ART menu, one per line, such as `ART1    Portra 400`: a film simulation or Olympus's own filter.
+
+Use it to see which look pack the camera has loaded. It reads memory only. To load a look pack from Python, use `load_looks`; see [Use Python](camera-automation.md#use-python).
+
 ## camera agent
 
 Use `camera agent` on macOS when you need to reach the camera in USB mode MTP over ssh or from another program. Install the per-user agent once from a Terminal of the Mac's login session:
@@ -186,6 +223,25 @@ The Mac app owns the agent while it runs. When it starts, the app stops any serv
 ## camera battery
 
 Use `camera battery` to check the charge before a long run. Connect the camera in USB mode MTP and run `uv run epm2mod camera battery`. It prints the level in percent and the raw voltage readings `vbat16` and `vbat8`. Because the percentage stays at 100 for most of a charge, the raw readings show discharge first.
+
+## camera lens
+
+Run `uv run epm2mod camera lens` to print the lens's maker, name, focal length, and model code:
+
+```text
+maker  Olympus
+name   OLYMPUS M.17mm F1.8
+focal  17 mm
+model  00 01 22 00
+```
+
+It prints `no lens` when no lens is attached or when the lens has no electronic contacts. The model code is the same for all copies of a lens, and the command never reads the lens's serial number. It reads memory only.
+
+## camera clock
+
+Run `uv run epm2mod camera clock` to print the camera's date and time, or `not set`.
+
+Pass `--set` to write the computer's date and time to the camera first. Set the clock when the battery was out for a long time: without a date, **Time Lapse Settings** is gray in the menu.
 
 ## camera state
 
@@ -235,7 +291,7 @@ Each step prints a `usb-switch:` line on stderr. On macOS without root, a switch
 
 Use `camera flash` to write a firmware build into the camera over the USB cable. Make the image and run `uv run epm2mod camera flash NAME --disable-ibis`, or run `uv run epm2mod camera flash --olympus-firmware` to restore Olympus's firmware. Start with the camera in USB mode MTP.
 
-When the camera is on another computer, run the command where you made the image and add `--mac USER@HOST:/path/to/epm2-tools`. Start-up checks run on your computer, and only the image goes over ssh to the camera's computer. The command runs ssh with `-t`, so the confirmation prompt appears on your terminal. Type `y` only after the question appears. An agent running this command must use a pseudo-terminal and type `y` into it, because input typed early does not count.
+When the camera is connected to another computer, run the command where you built the image and pass `--mac USER@HOST:/path/to/epm2-tools`. Startup checks run locally, and only the image is sent over SSH to the camera's host.
 
 Before opening the camera, the command runs start-up checks on the exact image: hookcheck, boot-test with the build's declared differences, update-path-test, and the menu comparison for builds that change menus. A pass is cached by the image's sha256 so the same image is not checked twice. Olympus's firmware and camera-tested builds skip these checks.
 
@@ -247,10 +303,10 @@ The command sends nothing and refuses in three cases:
 
 Next, it adds a "before" row to the camera log and takes one of two routes, neither of which needs admin rights:
 
-- **MTP.** If the running build has MTP update operations, the command uploads the image with Olympus's update operations. Before uploading, it takes the screen lock (`flashlock`, the `flash.lock` file in the menu bar app's folder) so `camprim.backlight` does not turn the backlight off. It sends `sdk api A11 1` and asks in the terminal whether you see the camera's screen lit. It writes nothing unless it has the lock, the `API_SUCCESS` answer, and your `y`. The camera verifies the uploaded image before writing once. Builds from `webcam-10` onward also turn the backlight on right before the update starts (`usb_fw_screen` in the Debug Log). When the screen shows the update has ended, press ON/OFF to switch off, then ON/OFF again.
+- **MTP.** If the running build supports MTP update operations, the command uploads the image using Olympus's update operations. Before uploading, it takes the screen lock (`flashlock`, the `flash.lock` file in the menu bar app's folder) so other programs cannot turn off the backlight, then turns the backlight on and keeps it on. It writes only when the camera reads its backlight as on. The camera verifies the uploaded image before writing once, and builds from `webcam-10` onward also turn on the backlight right before the update starts (`usb_fw_screen` in the Debug Log). When the screen shows the update has ended, press **ON/OFF** to turn the camera off, then press **ON/OFF** again; the command then restores the Backlit LCD setting.
 - **Card.** Otherwise, the command switches the camera to USB mode Storage, copies the update file to the card like `epm2mod install`, and prints your manual steps: unplug the cable, start the card update on the camera, and plug the cable back in under MTP.
 
-The command waits up to 30 minutes for the camera in MTP, checks the label, exits 0 only if it matches the build, and logs the result.
+The command waits up to a day for the camera in MTP, checks the label, exits 0 only if it matches the build, and logs the result.
 
 ## camera webcam
 

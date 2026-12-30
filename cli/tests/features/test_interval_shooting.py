@@ -89,7 +89,7 @@ def test_off_brings_my_settings_back(lab: Lab, p: Profile) -> None:
     seconds=70,
     given=on,
     starts=can_wait,
-    covers=["interval_shooting/mode-ends"],
+    covers=["interval_shooting/mode-ends", "camera_api/mode"],
 )
 def test_another_mode_ends_it(lab: Lab, p: Profile) -> None:
     """A change to iAUTO ends the wait."""

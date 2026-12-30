@@ -65,12 +65,16 @@ def test_picture_behind_the_icons(c: CameraCase) -> None:
     planes, palettes, _ = camshot.read(link.peek)
     drawn = int((camshot.compose(planes, palettes, (0, 0, 0)).max(axis=2) > 200).sum())
     c.require("the icons show", drawn > ICONS, f"{drawn} bright pixels")
-    picture = web.has_picture(link)
+    picture = camshot.has_picture(link.peek)
     if not picture:
         # a fault or a dark room: opening live view again brings back a picture that went black (camera 2026-12-28)
         camprim.live(link, 1)
         c.lab.wait(3)
-        why = "a picture" if web.has_picture(link) else "black again after live 1"
+        why = (
+            "a picture"
+            if camshot.has_picture(link.peek)
+            else "black again after live 1"
+        )
         c.require("light for the lens", why == "a picture", why)
     c.measure("live view behind the icons", picture, True)
 

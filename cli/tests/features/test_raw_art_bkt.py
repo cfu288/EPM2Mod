@@ -113,7 +113,7 @@ def developed(c: CameraCase, row: str, films: list[str]) -> None:
     shutter=1,
     uses=("film simulations",),
     card="raw",
-    covers=["raw_art_bkt/names"],
+    covers=["raw_art_bkt/names", "camera_api/develop"],
 )
 def test_bracket_names(c: CameraCase) -> None:
     """Each JPEG of ART BKT has the name of its film simulation."""
@@ -130,7 +130,7 @@ def test_bracket_names(c: CameraCase) -> None:
     shutter=1,
     uses=("film simulations",),
     card="raw",
-    covers=["raw_art_bkt/custom1"],
+    covers=["raw_art_bkt/custom1", "camera_api/develop"],
 )
 def test_custom1_name(c: CameraCase) -> None:
     """A RAW that I develop with Custom1 becomes a JPEG with the name of Custom1's film simulation."""
