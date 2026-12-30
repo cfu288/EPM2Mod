@@ -16,7 +16,17 @@ Loop 2 (fit each LUT many times)
                           └──► Anchor next fit or tune fitter settings
 ```
 
-Throughout this walkthrough, we measure color differences in ΔE2000, a perceptual distance metric where 1.0 is roughly the smallest difference a human eye can spot side by side. To keep every stage concrete, we will follow one skin-tone patch at grid row 25, column 14 through the entire pipeline using real numbers from the `cross-process.cube` fit in the camera check of 2026-12-15.
+Every comparison in this guide is between two RGB colors of the same patch. We convert both to CIELAB and compute the CIEDE2000 color difference (ΔE2000). A value of 1 is about the smallest difference you can see side by side. [Step 6](#6-compare-two-colors) gives the exact calculation.
+
+There are three colors to compare for each patch:
+
+| Color | Where it comes from |
+|---|---|
+| Target | The LUT, applied to the patch ([step 5](#5-make-a-target-color-for-each-patch)) |
+| Model | The camera model, with the fitted stage values ([step 4](#4-model-the-cameras-color-pipeline)) |
+| Camera | The JPEG that the camera makes with the same stage values ([step 3](#3-read-the-patches-from-the-jpegs)) |
+
+The guide follows one skin patch, at grid row 25, column 14, through every step. Its numbers come from the `cross-process.cube` fit in the camera check of 2026-12-15.
 
 ## Part 1: From the synthetic RAW to the website's fitter
 
@@ -24,12 +34,65 @@ Throughout this walkthrough, we measure color differences in ΔE2000, a perceptu
 
 Historically, on 2026-11-09 to 11, we tried fitting Portra 400 from photographs of a physical color chart. The light, the lens, and the white balance introduced color errors as large as the differences we were trying to measure. On 2026-11-12, we replaced the physical chart with a synthetic RAW file (`PB120001.ORF`, redesigned the same day as `PB130001.ORF`) where we choose every pixel value directly in code, eliminating optical and lighting errors completely.
 
-To build `PB130001.ORF`, [make_mock2.py](../../experiments/2026-11-09-film-portra/make_mock2.py) generates a 4,640 × 3,472 image divided into a 96 × 72 grid of 48 × 48-pixel flat patches. Of the 6,912 patches, 108 are white markers placed every 8 rows and columns to help locate the grid later. The remaining patches hold 3,535 natural colors, 1,000 held-out natural colors that the fitter never sees, gray ramps, near-grays, skin tones, a ColorChecker chart at five exposures, and saturated colors near the edge of what the camera can display.
+[make_mock2.py](../../experiments/2026-11-09-film-portra/make_mock2.py) generates a 4,640 × 3,472 image. It is divided into a 96 × 72 grid of flat patches, each 48 × 48 pixels. The first patch starts at pixel (16, 8). Of the 6,912 patches, 108 are white markers, one at every 8th row and column. The other 6,804 are the test colors.
+
+#### Choose the colors
+
+We want the fit to be best where photographs have most of their colors, and where the eye notices errors first. So most patches are ordinary, muted colors, and grays and skin tones have their own groups. The strong colors show where the camera reaches its limits.
+
+Each color starts as linear sRGB, where 0.18 is middle gray. "EV" counts stops from the starting brightness, so +1 EV doubles the value.
+
+| Kind | Patches | Colors | Purpose |
+|---|---|---|---|
+| 5 | 3,535 | Random natural colors, seed 1 | The main group to fit |
+| 9 | 1,000 | Random natural colors, seed 2 | Never fitted: tests the fit on new colors |
+| 6 | 132 | Gray: 120 levels from −5 to +2.5 EV, and 12 from +2.7 to +3.95 EV | Tone and neutral grays |
+| 2 | 512 | Gray: 256 levels of `3790 × (i / 255)²`, twice | Fine steps from black to clipping |
+| 3 | 576 | Near-grays: 12 levels from −4 to +2.5 EV, 12 hues, chroma 0.03, 0.06, 0.10, 0.16 | Small color casts |
+| 7 | 336 | ColorChecker 24 (after November 2014) at −2, −1, 0, +1, +2 EV, three copies; the third has no +2 EV | Known reference colors |
+| 8 | 45 | 5 mixes from the dark to the light ColorChecker skin patch, at 9 exposures from −2 to +2 EV | Skin tones |
+| 10 | 300 | Random saturated colors | Limits of the camera's color range |
+| 1 | 343 | 7 × 7 × 7 cube of `3790 × (i / 6)²` | Coarse coverage of all colors |
+| 4 | 25 | The same middle gray | Evenness across the frame |
+
+Kinds 1, 2, 4, and 10 are set directly as white-balanced sensor values (`u`, defined in the next section), from 0 to 3,790. The random natural colors come from this function, called with `n = 4000, seed = 1` and `n = 3000, seed = 2`:
+
+```python
+def natural(n, seed):
+    rng = np.random.default_rng(seed)
+    base = 0.36 * 2 ** rng.uniform(-3.5, 2.0, n)      # brightness: -2.5 to +3 EV
+    rng.uniform(-2, 2, n)                             # unused, but keeps the random sequence the same
+    hue = rng.uniform(0, 2 * np.pi, n)                # every hue is equally likely
+    chroma = rng.beta(1.2, 3.5, n) * 0.9              # mostly muted, a few strong
+    d = np.stack([np.cos(hue), np.cos(hue - 2.094), np.cos(hue + 2.094)], 1)
+    return base[:, None] * np.clip(1 + chroma[:, None] * d, 0.02, None)
+```
+
+Colors with a channel above `0.18 × 2^2.6` (1.09) are dropped, because they are too close to clipping. That leaves 3,535 of the 4,000. Of the second set, the first 1,000 that remain are used.
+
+The near-grays use the same hue formula: `level × (1 + chroma × d)`. The saturated colors use NumPy's generator with seed 20261113, which then also shuffles the patches over the grid. The color cube and 400 of the kind 9 patches fill the border first, because the lens correction crops part of it.
+
+#### Convert the colors to sensor values
+
+The camera multiplies the sensor values by its white balance, and then by its color matrix. To choose what comes out, do both in reverse:
+
+```python
+M5300 = np.array([[418, -140, -22], [-56, 360, -48], [14, -132, 374]]) / 256
+WB = np.array([520 / 256, 1.0, 470 / 256])
+
+v = linear_srgb / 0.18 * 264                 # 264: the value that Natural renders as middle gray, code 118
+u = np.linalg.inv(M5300) @ v                 # white-balanced sensor values
+raw = np.round(np.clip(u, 0, 3790) / WB)     # whole numbers, above the black level
+```
+
+The example patch is the dark ColorChecker skin color at +0.5 EV. Its RAW value is `[141, 178, 69]`.
+
+#### Write the RAW file
 
 The script then writes the RAW file in four steps:
 
-1. Convert each patch from linear sRGB to sensor values, with the inverse of the camera's 5300 K color matrix (`M5300`) and white-balance multipliers (`[520/256, 1.0, 470/256]`).
-2. Write those values into an RG/GB Bayer pattern, the grid of red, green, and blue filters on the sensor. Add the black level of the sensor, 255.
+1. Write the values into an RG/GB Bayer pattern, the grid of red, green, and blue filters on the sensor.
+2. Add the black level of the sensor, 255.
 3. Compress the pixels with [orfcodec.py](../../experiments/2026-11-09-film-portra/orfcodec.py).
 4. Put the header of a real E-PM2 RAW file in front.
 
@@ -42,7 +105,7 @@ export ORF_DONOR=../../emulator/testraw/PB130001.ORF
 uv run --no-project --with numpy --with scipy --with numba --with pillow --with colour-science python make_mock2.py
 ```
 
-Running these commands reproduces [PB130001.ORF](../../emulator/testraw/PB130001.ORF) identically. In this file, our example skin patch at row 25, column 14 starts with a RAW RGB value of `[141.0, 178.0, 69.0]` above the 255 black level.
+Running these commands reproduces [PB130001.ORF](../../emulator/testraw/PB130001.ORF) identically.
 
 ### 2. Develop the synthetic RAW in the camera
 
@@ -50,15 +113,17 @@ To observe how the camera transforms known RAW inputs into JPEGs under different
 
 Load a look pack containing film simulations with known stage values onto the camera ([commands-look.md](commands-look.md)), and copy `PB130001.ORF` to `DCIM/100OLYMP` on the memory card. Set Picture Mode to **Natural**, White Balance to **Auto**, Gradation to **Normal**, Noise Filter to **Off**, Image quality to **LF**, and exposure compensation, Highlight, and Shadow to `0`. Develop the file using **RAW Data Edit → ART BKT** ([guide](../guide/art-bkt.md)), which writes one JPEG in Natural and one JPEG for each active film simulation in about 34 seconds.
 
-In our example run, the camera applied white-balance gains of `[2.03125, 1.0, 1.8359375]` to the sensor data, turning row 25, column 14 from `[141.0, 178.0, 69.0]` into the white-balanced input `u = [286.0, 178.0, 127.0]`. In the Natural JPEG, this patch came out as RGB `[148.0, 82.0, 56.0]`.
+In our example run, the camera applied the white-balance gains `[2.03125, 1.0, 1.8359375]`. They turn the RAW value `[141, 178, 69]` of the example patch into `u = [286.4, 178.0, 126.7]`. In the Natural JPEG, this patch came out as RGB `[148.0, 82.0, 56.0]`.
 
 ### 3. Read the patches from the JPEGs
 
 You cannot sample fixed pixel coordinates from the camera's JPEGs because the camera crops the sensor frame and corrects lens distortion, shifting patches by up to 87 pixels from their nominal grid positions. You must locate where each patch actually landed before measuring its color.
 
-[testraw.py](../../cli/src/epm2mod/testraw.py) recovers the grid by drawing the brightness predicted by the layout at quarter resolution and matching 7 × 7-patch blocks against the JPEG using normalized cross-correlation (a template-matching score that finds the best sub-pixel alignment). It fits a smooth 5th-degree polynomial to those block shifts, dropping outliers four times, and then reads the median of the central 20 × 20 JPEG pixels inside each patch.
+[testraw.py](../../cli/src/epm2mod/testraw.py) recovers the grid by drawing the brightness predicted by the layout at quarter resolution and matching 7 × 7-patch blocks against the JPEG using normalized cross-correlation (a template-matching score that finds the best sub-pixel alignment). It fits a smooth 5th-degree polynomial to those block shifts, dropping outliers four times.
 
-The output is a table pairing every patch's white-balanced RAW input `u` with its measured JPEG RGB output. For row 25, column 14, `u = [286.0, 178.0, 127.0]` pairs with Natural JPEG `[148.0, 82.0, 56.0]`.
+The color of a patch is the median of its central 20 × 20 JPEG pixels, taken for red, green, and blue separately. The median ignores stray pixels, and the margin keeps out the neighboring patches. A patch that the crop cuts off has no color and is left out.
+
+The output is a table pairing every patch's white-balanced RAW input `u` with its measured JPEG RGB output. For row 25, column 14, `u = [286.4, 178.0, 126.7]` pairs with Natural JPEG `[148.0, 82.0, 56.0]`.
 
 ### 4. Model the camera's color pipeline
 
@@ -105,13 +170,105 @@ cr_out = ev_bytes(128.0 + (r0 - y) * 0.713, cr_curve)
 rgb_out = ycc2rgb(y, cb_out, cr_out)
 ```
 
-We fitted the unknown constants—the exposure constant `K`, saturation per gain step (`satPerGain`), `clamp`, and the 12 six-axis direction vectors (`xv`)—using least squares against measured JPEGs. [calib_model.py](../../experiments/2026-11-09-film-portra/calib_model.py) ran the initial fits, and [calib_off.py](../../experiments/2026-11-20-model-calibration/scripts/calib_off.py) ran the final calibration across 31 film simulations. On film simulations held out from fitting, our model is off by 0.6 ΔE2000 on average, with 95% of patches within 1.3. [export_lut_model.py](../../web/scripts/export_lut_model.py) saves these constants and the measured Natural patches to `data/films/lut-model.json`; the website loads that JSON alongside the two Olympus tables read from the user's own firmware file.
+We fitted the unknown constants—the exposure constant `K`, saturation per gain step (`satPerGain`), `clamp`, and the 12 six-axis direction vectors (`xv`)—using least squares against measured JPEGs. [calib_model.py](../../experiments/2026-11-09-film-portra/calib_model.py) ran the initial fits, and [calib_off.py](../../experiments/2026-11-20-model-calibration/scripts/calib_off.py) ran the final calibration across 31 film simulations. On film simulations held out from fitting, our model is off by 0.6 ΔE2000 on average, with 95% of patches within 1.3. [export_lut_model.py](../../web/scripts/export_lut_model.py) saves these constants and the measured Natural patches to `data/films/lut-model.json`; the website loads that JSON alongside the two Olympus tables read from your firmware file.
 
-For our example patch `u = [286.0, 178.0, 127.0]`, passing the fitted `cross-process.cube` settings (`gain = 279`, `S = [7, 5, -5, -2, -6, 5]`, `H = [0, 3, -1, -4, 4, -4]`, and matrix × 128 `[204, -64, -12, -28, 180, -24, 8, -64, 184]`) through this model outputs RGB `[158.9, 76.6, 80.3]`.
+For our example patch `u = [286.4, 178.0, 126.7]`, passing the fitted `cross-process.cube` settings (`gain = 279`, `S = [7, 5, -5, -2, -6, 5]`, `H = [0, 3, -1, -4, 4, -4]`, and matrix × 128 `[204, -64, -12, -28, 180, -24, 8, -64, 184]`) through this model outputs RGB `[158.9, 76.6, 80.3]`.
 
-### 5. Fit a LUT on the website or CLI
+### 5. Make a target color for each patch
 
-You expect a LUT to change your photo the way it changes any picture. So the fitter defines the target color of every patch by applying the LUT to that patch's color in the Natural JPEG (`LUT(Natural)`). If the LUT expects F-Log2 or F-Log2C footage, the fitter converts it to sRGB input first. For our example patch, applying `cross-process.cube` to Natural `[148.0, 82.0, 56.0]` gives a target RGB of `[159.9, 76.8, 79.9]`.
+The target is the color that a patch should have in the finished JPEG. No photograph or film scan is involved: we compute every target by looking up the patch in a reference LUT. What goes into the lookup depends on the LUT.
+
+#### Targets for your own LUT
+
+A LUT for finished pictures takes an sRGB picture and returns an sRGB picture. So the input is the patch's color in the Natural JPEG:
+
+```text
+target = LUT(Natural JPEG color / 255) × 255
+```
+
+To look up a color in a 3D LUT with `n` steps per side ([`apply_cube`](../../cli/src/epm2mod/lutfit.py)):
+
+1. Limit each channel to 0–1. If the file also has a 1D table, apply that first.
+2. Scale each channel to a table position: `p = (x − DOMAIN_MIN) / (DOMAIN_MAX − DOMAIN_MIN) × (n − 1)`.
+3. Take the 8 table entries around that position. In a `.cube` file, red changes fastest: entry `r + n × (g + n × b)`.
+4. Average the 8 entries, weighted by how close each one is (trilinear interpolation).
+5. Limit the result to 0–1 and multiply by 255. Do not round it.
+
+For the example patch, `cross-process.cube` turns Natural `[148, 82, 56]` into the target `[159.9, 76.8, 79.9]`. If the LUT expects F-Log2 or F-Log2C footage, the fitter first converts it to a LUT for sRGB input.
+
+The website uses the Natural colors stored in `lut-model.json`. A camera check uses the Natural JPEG from the same run.
+
+#### Targets for the film simulations in the catalog
+
+Most film simulations in the catalog come from a program that simulates film, such as [spektrafilm](https://github.com/andreavolpato/spektrafilm). For Portra 400, it computes the negative and the print on Kodak Portra Endura paper, and saves the result as a 33-step LUT:
+
+```sh
+spektrafilm-lut build --film kodak_portra_400 --print kodak_portra_endura --input vlog --output srgb --resolution 33
+```
+
+This LUT expects light from the scene, not a finished picture. So the input is the patch's RAW value, and the Natural JPEG is not used:
+
+1. Undo the sensor conversion: `linear_srgb = M5300 @ u / 264 × 0.18`. Set negative values to 0. Middle gray in the scene is then middle gray for the film.
+2. Convert linear sRGB to V-Gamut, the color space of V-Log, with this matrix:
+
+   ```text
+   [0.58523, 0.32266, 0.09220]
+   [0.07853, 0.81966, 0.10178]
+   [0.02277, 0.11422, 0.86296]
+   ```
+
+3. Apply the V-Log curve to each channel: `5.6 × x + 0.125` below 0.01, otherwise `0.241514 × log10(x + 0.00873) + 0.598206`.
+4. Look up the result in the LUT, as described earlier. The output is the sRGB target.
+
+The example patch with the Portra 400 LUT gives:
+
+| Step | Red | Green | Blue |
+|---|---|---|---|
+| Linear sRGB | 0.245 | 0.112 | 0.074 |
+| V-Log | 0.427 | 0.382 | 0.347 |
+| Target | 134.2 | 75.5 | 48.8 |
+
+[fit_film2.py](../../experiments/2026-11-09-film-portra/fit_film2.py) uses these targets. The catalog film simulations from Fujifilm Camera Profiles and RawTherapee use the first method, because their LUTs expect a finished picture ([film-emulation.md](film-emulation.md)).
+
+### 6. Compare two colors
+
+The same calculation compares any two of the target, model, and camera colors. Both colors must belong to the same patch. For each of them, `srgb_to_lab` in [lutfit.py](../../cli/src/epm2mod/lutfit.py) does the following:
+
+1. Limit each channel to 0–255 and divide by 255.
+2. Undo the sRGB curve: `c / 12.92` up to 0.04045, otherwise `((c + 0.055) / 1.055)^2.4`.
+3. Convert to XYZ with the sRGB matrix for D65:
+
+   ```text
+   X = 0.4124564 R + 0.3575761 G + 0.1804375 B
+   Y = 0.2126729 R + 0.7151522 G + 0.0721750 B
+   Z = 0.0193339 R + 0.1191920 G + 0.9503041 B
+   ```
+
+4. Divide X by 0.95047 and Z by 1.08883, the D65 white. Then apply `f(t) = ∛t` above 216/24389, otherwise `f(t) = (24389/27 × t + 16) / 116`.
+5. Compute `L = 116 f(Y) − 16`, `a = 500 (f(X) − f(Y))`, and `b = 200 (f(Y) − f(Z))`.
+
+Then `de2000` computes the standard CIEDE2000 formula from the two Lab colors, with `kL = kC = kH = 1`. To test your own version, compare Lab `(50, 2.6772, −79.7751)` with `(50, 0, −82.7485)`: the result is 2.0425.
+
+The example patch has these colors:
+
+| Color | RGB | Lab |
+|---|---|---|
+| Natural | 148.0, 82.0, 56.0 | 42.18, 24.98, 27.12 |
+| Target | 159.9, 76.8, 79.9 | 43.24, 34.69, 14.49 |
+| Model | 158.9, 76.6, 80.3 | 43.05, 34.49, 14.00 |
+| Camera | 161.0, 76.0, 81.0 | 43.27, 35.67, 13.90 |
+
+Each pair answers a different question:
+
+| Pair | Question | Example patch |
+|---|---|---|
+| Model and target | How close can the fitter get? | 0.33 |
+| Camera and model (`camera-model`) | Does the model predict the camera? | 0.56 |
+| Camera and target (`camera-LUT`) | How close is the finished JPEG to the LUT? | 0.65 |
+
+To score a whole picture, `score` takes the mean and the 95th percentile of ΔE2000 over the patches of each color group. A group is defined by the target color or the patch kind: for example, skin tones are kind 8, and saturated colors have a target chroma of 30 or more. The score leaves out kinds 1, 4, and 10. It includes the 1,000 kind 9 patches, which the fit never uses.
+
+### 7. Fit a LUT on the website or CLI
 
 The fitter searches over 82 numbers representing the camera's five adjustable stages:
 
@@ -129,17 +286,27 @@ The website runs [fit.ts](../../web/packages/ui/src/lib/lut/fit.ts), and the CLI
 uv run epm2mod lut convert Look.cube -o look.npz
 ```
 
-Both use Levenberg-Marquardt (a standard nonlinear least-squares solver) to minimize the weighted ΔE2000 between the model's prediction and the LUT target. Each patch contributes one residual:
+Both use Levenberg-Marquardt (a standard nonlinear least-squares solver) to bring the model close to the target on all patches at once. Each patch contributes one residual:
 
 ```text
-residual = sqrt(weight) × ΔE2000(model(u, candidate values), LUT(Natural))
+residual = sqrt(weight) × ΔE2000(model(u, candidate values), target)
 ```
 
-Patch weights prioritize visible neutral and skin accuracy: 150 for main grays, 60 for ColorChecker skin patches, 20 for other ColorChecker patches, the skin series, and the dense gray ramp, 4 for near-grays, 1 for natural colors, and 0.25 for gamut-edge colors. The camera cannot reach a few of the colors. To keep them from distorting the rest, the solver uses a soft-L1 loss with scale `3.0`, which counts large errors less than plain squares do. It also adds small penalties that keep the tone curves smooth, the chroma curve slopes gentle, and the six-axis values modest.
+The weights make grays and skin tones count most:
 
-To avoid local minima, the solver runs up to 300 evaluations from each of three starting points—neutral values, the grays of the LUT as tone curves, and the Portra 400 simulation—and keeps the best result. The camera stores the matrix, six-axis values, and chroma curves as integers, so the fitter rounds them (`quantise` and `renormalise`). It then runs up to 100 more evaluations on the tone curves and gain alone, to make up for the rounding.
+| Patches | Weight |
+|---|---|
+| Gray, kind 6 | 150 |
+| ColorChecker, kind 7 | 60 for the two skin patches, 20 for the others |
+| Skin series, kind 8, and fine grays, kind 2 | 20 |
+| Near-grays, kind 3 | 4 |
+| Natural colors, kind 5 | 1 |
+| Saturated colors, kind 10 | 0.25 |
+| Kinds 1, 4, and 9 | Not fitted |
 
-At the end of this fit for `cross-process.cube`, the model predicts `[158.9, 76.6, 80.3]` for row 25, column 14, which is 0.33 ΔE2000 from the LUT target `[159.9, 76.8, 79.9]`.
+The camera cannot reach a few of the colors. To keep them from distorting the rest, the solver uses a soft-L1 loss with scale `3.0`, which counts large errors less than plain squares do. It also adds small penalties that keep the tone curves smooth, the chroma curve slopes gentle, and the six-axis values modest.
+
+The result can depend on where the search starts. So the solver runs up to 300 evaluations from each of three starting points and keeps the best result. The starting points are neutral values, the grays of the LUT as tone curves, and the Portra 400 simulation. The camera stores the matrix, six-axis values, and chroma curves as integers, so the fitter rounds them (`quantise` and `renormalise`). It then runs up to 100 more evaluations on the tone curves and gain alone, to make up for the rounding.
 
 ## Part 2: Closing the loop with the camera
 
@@ -153,9 +320,9 @@ uv run epm2mod lut camera-check --log LOG
 
 It uploads 12 fitted test LUTs to the camera, develops `PB130001.ORF` with ART BKT, reads the 13 resulting JPEGs, and restores your original camera settings and look pack. Before scoring the LUTs, it compares the new Natural JPEG against the Natural patches stored in `lut-model.json`; if the difference exceeds 1.0 ΔE2000, a camera setting is wrong and the command stops.
 
-For each color group, the check reports two numbers: `camera-model`, which compares the camera's JPEG to the model's prediction, and `camera-LUT`, which compares the camera's JPEG to the LUT target. If `camera-model` is high, the model needs correction. If `camera-model` is low but `camera-LUT` is high, either the camera's fixed stages cannot reach the LUT's colors or the fitter's settings need tuning.
+For each color group, the check reports the mean `camera-model` and `camera-LUT` differences ([step 6](#6-compare-two-colors)). If `camera-model` is high, the model needs correction. If `camera-model` is low but `camera-LUT` is high, either the camera's fixed stages cannot reach the LUT's colors or the fitter's settings need tuning.
 
-In the camera check of 2026-12-15, all 12 test LUTs passed. `camera-model` ranged from 0.56 to 0.75 across all colors. `camera-LUT` was 0.63 for the identity LUT, which changes nothing. It was 2.63 for teal-orange, which asks for more than the camera's stages can do. For our example patch in `cross-process.cube`, the camera JPEG measured `[161.0, 76.0, 81.0]`, giving a `camera-model` error of 0.56 ΔE2000 against `[158.9, 76.6, 80.3]` and a `camera-LUT` error of 0.65 ΔE2000 against `[159.9, 76.8, 79.9]`.
+In the camera check of 2026-12-15, all 12 test LUTs passed. `camera-model` ranged from 0.56 to 0.75 across all colors. `camera-LUT` was 0.63 for the identity LUT, which changes nothing. It was 2.63 for teal-orange, which asks for more than the camera's stages can do.
 
 ### 2. Check your own LUT on the camera
 
