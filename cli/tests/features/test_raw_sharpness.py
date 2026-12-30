@@ -267,7 +267,7 @@ def recorded(path: str) -> int | None:
     uses=("film simulations",),
     card="raw",
     covers=["raw_sharpness/develop"],
-    camera_only=("sharpness of the JPEGs", "detail"),
+    camera_only=("the log", "sharpness of the JPEGs", "detail"),
 )
 def test_film_simulation(c: CameraCase) -> None:
     """One RAW, developed with Custom1 and a film simulation at -2 and at +2, shows more detail at +2."""
@@ -285,7 +285,7 @@ def test_film_simulation(c: CameraCase) -> None:
     shutter=1,
     card="raw",
     covers=["raw_sharpness/develop"],
-    camera_only=("sharpness of the JPEGs",),
+    camera_only=("the log", "sharpness of the JPEGs"),
 )
 def test_custom2(c: CameraCase) -> None:
     """A JPEG that I develop with Custom2 has the Sharpness of Custom2, not of Custom1."""
