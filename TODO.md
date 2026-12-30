@@ -34,7 +34,8 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 - [ ] **Install firmware with the rig:** the servo presses ON/OFF twice, 10 minutes after `camera flash` starts the update. Nobody needs to be there (owner, 2026-12-29). First, test the servo's press again with the cable in, where ON/OFF only lights the screen.
 - [ ] **Cut the USB power with a relay.** Needs a USB extension cable to cut.
 - [ ] **Cut the dummy battery's power with a relay**, to restart a frozen camera, and never during an update. Needs a photo of the dummy battery's plug.
-- [ ] **Add a lamp and a detailed target** for focus and exposure tests at night.
+- [ ] **Make a stand for the LED panel.** The panel works: the Pi switches it with `lamp.sh on` and `off` (GPIO17, pin 11, through 220 Ω). It must stay out of the picture and light the focus target.
+- [ ] **Test the lamp after dark, and add a detailed target.** If the camera cannot focus with the lamp on, drive the panel from 5 V through a transistor.
 
 ## Release
 

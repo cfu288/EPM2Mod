@@ -101,3 +101,9 @@ The Raspberry Pi drove these camera test runs over USB mode MTP. One answer was 
 - **Late answer:** In test `webcam.movie_button_on_magnify`, one answer did not come within 5 s while the test removed its movie. It arrived at the next read (V). Why the answer was late is unknown (U). Fix `a9c9a5af2` read once more after a timeout. It gave each call its own number, even when the call failed. It discarded any answer with the number of an earlier call.
 - **After both fixes:** A run of 27 tests on the same day had no USB failure (V). That was too few to show that the cause was gone.
 - **If it happens again:** Note which operation ran just before, the card's state, and the time until the answer came.
+
+## Addendum 2026-12-30: a lamp that the Pi switches
+
+A small LED panel lights the scene for focus tests. GPIO17 (pin 11) drives it through one 220 Ω resistor, with its ground on pin 9. The panel's long leg goes to the resistor and its short leg to ground. [`lamp/lamp.sh`](lamp/lamp.sh) switches it on or off.
+
+The panel lay on the table in the picture and faced the lens. The camera focused twice of 2 tries with the lamp off and twice of 2 with it on, at ISO 3200 and f/2.8 (V). The shutter time was 1/32 s and 1/40 s with the lamp off, and 1/50 s with it on (V). Part of that can come from the bright panel in the picture (I). Whether the lamp lets the camera focus after dark is unknown (U).
