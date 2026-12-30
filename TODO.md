@@ -20,7 +20,7 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 - [ ] **Myset Cycle on the Fn button** ([#99](https://github.com/cfu288/EPM2Mod/issues/99), branch `myset-cycle-2`): built, and part of the test build `myset-20`. Explain the failures of its own emulator run first.
 - [ ] **Mysets by Lens** ([#187](https://github.com/cfu288/EPM2Mod/issues/187), branch `lens-myset-2`): built and passed in the emulator. Next is the camera test: 5 cases with no person, then 4 lens changes by hand.
 - [ ] **Install one test build with both** (`myset-20`) and run its camera tests. Needs the owner at the camera, and later for the lens changes.
-- [ ] **Sharpness in RAW Data Edit** ([#186](https://github.com/cfu288/EPM2Mod/issues/186), branch `raw-edit-sharpness`), with a value each for Custom1 and Custom2. Find out first whether it can work. The code goes in the PENPAL commands `sdk api p01` to `p34`, and PENPAL itself keeps working (owner, 2026-12-28).
+- [ ] **Sharpness in RAW Data Edit** ([#186](https://github.com/cfu288/EPM2Mod/issues/186), branch `raw-edit-sharpness`), -2 to +2, with a value each for Custom1 and Custom2: built and passed in the emulator. Next is the camera test, which needs no person: develop RAWs, then look at how strong the effect is. A Contrast row is left out, because it does nothing on film simulations.
 - [ ] **Check whether the present contrast is strong enough** for #186. This needs no new firmware: develop one RAW with a film simulation, once with highlights and shadows at 0 and once at +4 and -4.
 - [ ] **Panasonic aperture ring** ([#3](https://github.com/cfu288/EPM2Mod/issues/3), branch `pana-ring`): the test build is made and passes its own emulator tests. Next, run all emulator tests on it, then its camera test with an Olympus lens (one photo). Send it to the tester who has the lens only after the owner agrees.
 
@@ -38,6 +38,7 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 
 ## Bugs to look into
 
+- **Explain 32 console lines that differ in webcam-19** (`sdk api n01` to `n34`, `flash running`, `speed` and `trace`). `test_console.py` fails on them because they are not declared. The USB update uses the place of `n28` to `n34` on purpose; the reason for the others is not written down.
 - **Time Lapse Settings is Off after a restart on the camera, and On in the emulator.** Camera run 091 on 2026-12-28 (webcam-18): the row was switched On with the clock set, then the camera restarted over USB. It went to the shooting screen, not to the USB screen, and the setting was Off in the first read. Not known: when it went Off, and whether Olympus's firmware does the same. An event that logs setting 482 at start-up would show it.
 - **The start with a lost clock (`interval-clock`) has run in the emulator only.** On the camera it needs a pull of the battery or the DC coupler.
 
