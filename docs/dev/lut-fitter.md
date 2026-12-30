@@ -1,6 +1,6 @@
 # How we fit film simulations and LUTs
 
-The camera cannot run a 3D LUT directly. Instead, it processes every photo through a fixed chain of color stages ([colour-pipeline.md](colour-pipeline.md)), so a film simulation is simply a set of numbers for those stages. The LUT fitter on the website searches for the stage numbers that match your LUT as closely as possible. One fit tries thousands of candidate settings. Trying them on the camera is impractical, because developing one batch of 13 JPEGs takes about 34 seconds. Instead, the website uses a mathematical model of the camera's color pipeline, built once from a synthetic RAW file and verified against real camera JPEGs.
+The camera cannot run a 3D LUT directly. Instead, it processes every photo through a fixed chain of color stages ([colour-pipeline.md](colour-pipeline.md)), so a film simulation is simply a set of numbers for those stages. The LUT fitter on the website searches for the stage numbers that match your LUT as closely as possible. One fit tries thousands of candidate settings. Trying them on the camera is impractical, because developing one batch of 13 JPEGs takes about 34 seconds. Instead, the website uses a mathematical model of the camera's color pipeline, built first from photos of a color chart, then corrected with a synthetic RAW file.
 
 ```text
 Loop 1: build the model of the camera

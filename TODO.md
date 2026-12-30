@@ -24,6 +24,11 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 - [ ] **Check whether the present contrast is strong enough** for #186. This needs no new firmware: develop one RAW with a film simulation, once with highlights and shadows at 0 and once at +4 and -4.
 - [ ] **Panasonic aperture ring** ([#3](https://github.com/cfu288/EPM2Mod/issues/3), branch `pana-ring`): the test build is made and passes all emulator tests. Next is its camera test with an Olympus lens (one photo). Send it to the tester who has the lens only after the owner agrees.
 
+### Film simulations and LUTs
+
+- [ ] **Refine a LUT on the camera with one command** (branch `lut-refine`): fit it with the model, develop the synthetic RAW, measure, and fit again until it stops improving.
+- [ ] **Decide whether to refine the camera model further**, from measurements on film simulations left out of the fit.
+
 ### Test rig
 
 - [ ] **Install firmware with the rig:** the servo presses ON/OFF twice, 10 minutes after `camera flash` starts the update. Nobody needs to be there (owner, 2026-12-29). First, test the servo's press again with the cable in, where ON/OFF only lights the screen.
