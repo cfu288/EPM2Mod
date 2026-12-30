@@ -135,6 +135,10 @@ uv run python gen/usb-onoff/mkspec.py "$work/usb-onoff"
 # then raw-edit-sharpness on webcam-19: Sharpness for the RAW Data Edit slots; it writes its log dictionary and the build
 # raw-edit-sharpness-1
 uv run python gen/raw-edit-sharpness/mkspec.py "$work/raw-edit-sharpness"
+# then raw-edit-saturation on raw-edit-sharpness-1: Saturation for the RAW Data Edit slots; it writes its log dictionary
+# and the build raw-edit-saturation-1
+uv run python gen/raw-edit-saturation/mkspec.py "$work/raw-edit-saturation"
+
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may

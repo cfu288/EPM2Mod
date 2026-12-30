@@ -34,6 +34,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 27 | Playback display | Stock list is 0, 4, 7, 8, 10; 11 is the step before Light Box | u8, 0 | none | code (the list); camera (toggles 0 and 7 in release-3); meaning of each value unknown |
 | 28 | Live view display (cycled by INFO) | 0 = Image Only, 1 = shooting information (the start value), 11 = Level Gauge, 14 = histogram | u8, 5 | 3 | lab (screens, 2026-12-25) |
 | 35 | Unknown | Firmware list: 0, 1, 16 | u8, 0 | 3 (4 when info 109 = 1 or 2) | unknown |
+| 37 | RAW Data Edit, Custom1's Saturation (builds with raw-edit-saturation; unused in others) | 0, 1, 2; 254 is -2, 255 is -1 | u8, 0 | none | lab |
 | 40 | AF target area | 0 = a single target, 2 = all targets | u8, 0 | unknown | lab (the test cases) |
 | 43 | Shooting mode | 3 = P, 4 = A, 5 = S, 6 = M | u8, 0 | 3 | camera (3), lab (4, 5, 6: MENU from live view in P, then one, two, or three DOWN and OK) |
 | 45 | Movie quality, size (with 405 and 694) | 6 = 1920 × 1080, 3 = 1280 × 720, 4 = 640 × 480 | unknown | unknown | code ([movie notes](../../experiments/2026-11-08-feature-map/sections/10c-movie.md)); camera value 6 |
@@ -89,6 +90,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 549 | Drive companion | 1 with Sequential H, 0 with Single | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab |
 | 555 | Drive | 0 = Single, 2 = Sequential H. Write 549 and 625 along with it, as the live control does | u8, 0 | 3 (4 when info 109 = 1 or 2) | camera, lab |
 | 566 | Unknown | unknown | u8, 0 | 3 (4 when info 109 = 2) | unknown |
+| 583 | RAW Data Edit, Custom2's Saturation (builds with raw-edit-saturation; unused in others) | 0, 1, 2; 254 is -2, 255 is -1 | u8, 0 | none | lab |
 | 593 | Spot: MENU → SETUP → Custom Menu → E → Spot Metering → Spot | 0 = Off, 1 = On | u8, 0 | 3 (myset-coverage) | camera, lab |
 | 607 | The kind of spot metering in use | 0 = Spot, 1 = Spot Hilight, 2 = Spot Shadow | u8, 0 | unknown | lab (the test cases) |
 | 616 | Unknown | Resetting Myset1 sets its Myset bank value to the default | u8, 0 | 3 (4 when info 109 = 2) | camera (the Reset effect); meaning unknown |

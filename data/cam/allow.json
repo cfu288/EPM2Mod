@@ -1640,6 +1640,16 @@
     1
    ]
   },
+  "37": {
+   "name": "RAW Data Edit, Custom1's Saturation, an unsigned byte: 254 is -2, 255 is -1 (the row's keys wrote these values in the lab, raw-edit-saturation-1)",
+   "values": [
+    0,
+    1,
+    2,
+    254,
+    255
+   ]
+  },
   "40": {
    "name": "AF area, 0 a single target, 2 all targets (written and read back in both stores, the GUI answering: lab 2026-12-25)",
    "values": [
@@ -2230,6 +2240,16 @@
    "values": [
     0,
     2
+   ]
+  },
+  "583": {
+   "name": "RAW Data Edit, Custom2's Saturation, an unsigned byte: 254 is -2, 255 is -1 (the row's keys wrote these values in the lab, raw-edit-saturation-1)",
+   "values": [
+    0,
+    1,
+    2,
+    254,
+    255
    ]
   },
   "593": {
