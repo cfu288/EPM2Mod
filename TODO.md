@@ -2,6 +2,35 @@
 
 Open work. When an item is done, move its result to the camera log or the README and delete the item here.
 
+## In progress
+
+Started by 2026-12-30. Delete an item when its work is on `main`, or move what is left of it to a section below.
+
+### Camera API and tests
+
+- [ ] **Finish the `Camera` class** (branch `camera-api-2`). Menus, Mysets, photos, movies, files, screenshots, `restored()` and `health()` are written. Still to do: `lens()`, `flash()` and `develop()`.
+- [ ] **Test each `Camera` method** in the emulator and on the camera. A check fails when a method has no test.
+- [ ] **Search the project history** for camera tasks that `Camera` does not cover, and add the useful ones.
+- [ ] **Check the screen's picture in the camera tests:** live view is not black, menus match the emulator, and a failed test saves a screenshot.
+- [ ] **Run all camera tests once on the Raspberry Pi** with webcam-19, after the items above. The faster way out of movie mode and interval shooting is in the same branch.
+- [ ] **Push the result to `main`**, with the test records and the updated guides for developers.
+
+### Features from GitHub issues
+
+- [ ] **Myset Cycle on the Fn button** ([#99](https://github.com/cfu288/EPM2Mod/issues/99), branch `myset-cycle-2`): move it to webcam-19 and test it in the emulator.
+- [ ] **Mysets by Lens** ([#187](https://github.com/cfu288/EPM2Mod/issues/187), branch `lens-myset-2`): the same, with as few lens changes by hand as possible.
+- [ ] **Install one test build with both** (`myset-20`) and run its camera tests. Needs the owner at the camera, and later for the lens changes.
+- [ ] **Sharpness in RAW Data Edit** ([#186](https://github.com/cfu288/EPM2Mod/issues/186), branch `raw-edit-sharpness`), with a value each for Custom1 and Custom2. Find out first whether it can work. The code goes in the PENPAL commands `sdk api p01` to `p34`, and PENPAL itself keeps working (owner, 2026-12-28).
+- [ ] **Check whether the present contrast is strong enough** for #186. This needs no new firmware: develop one RAW with a film simulation, once with highlights and shadows at 0 and once at +4 and -4.
+- [ ] **Panasonic aperture ring** ([#3](https://github.com/cfu288/EPM2Mod/issues/3), branch `pana-ring`): find out whether it can work, then make a test build for the tester who has the lens. Send it only after the owner agrees.
+
+### Test rig
+
+- [ ] **Install firmware with the rig:** the servo presses ON/OFF at the end of `camera flash`. The owner is there the first time.
+- [ ] **Cut the USB power with a relay.** Needs a USB extension cable to cut.
+- [ ] **Cut the dummy battery's power with a relay**, to restart a frozen camera, and never during an update. Needs a photo of the dummy battery's plug.
+- [ ] **Add a lamp and a detailed target** for focus and exposure tests at night.
+
 ## Release
 
 - **Firmware: myset_press reads 'before' after the leave.** The record is written in the wrong order. Camera run 061b on 2026-12-23 shows it: the leave was right, but its record said no_change before=1. No test case reads that record.
@@ -22,11 +51,8 @@ The owner approved these on 2026-12-28.
 
 ## Experiments after the release
 
-- **More edits in RAW Data Edit, for Custom1 and Custom2.** Start with sharpening, then saturation, fade and split toning, individual colors, vignette, grain, and halation (`experiments/2026-12-28-raw-edit-options/NOTES.md`). First probe, with no new firmware: develop one RAW photo with a film simulation, once with highlights and shadows at 0 and once at +4 and -4. This shows whether the present contrast is strong enough. The edits belong in RAW Data Edit, where Custom1 and Custom2 each store their own settings, and not in the film simulations (owner, 2026-12-28). In a film simulation, a user can't tell whether a change is permanent or whether it affects the other film simulations. [Issue #186](https://github.com/cfu288/EPM2Mod/issues/186) asks for the edits in each film simulation. Put the code in the PENPAL test commands `sdk api p01` to `p34` (0x7E9BA29F to 0x7E9BB7A3, 5,380 B in segment 2). The owner approved this use on 2026-12-28. PENPAL itself keeps working.
-- **Restart the camera over the cable without unplugging it.** Probe: send `file reboot` over the cable (branch `exp/usb-reboot-probe`, `experiments/2026-12-14-usb-reboot/NOTES.md`). This passes when the camera comes back in the stored USB Mode within 20 s with the cable still plugged in.
-- **Flash over USB without holding a button.** The stock update operations 0x911C, 0x9125, 0x9119, 0x9121, 0x9122, and 0x9123 respond in Storage mode (`experiments/2026-12-11-usb-live-view/SELF-FLASH.md` on branch `feat/usb-live-view`). First probe: send 0x911C and the read-only check 0x9121 FirmwareCheck.
+- **More edits in RAW Data Edit after sharpness:** saturation, fade and split toning, individual colors, vignette, grain, and halation (`experiments/2026-12-28-raw-edit-options/NOTES.md`). They belong in RAW Data Edit and not in the film simulations, where a user can't tell whether a change is permanent or affects other film simulations (owner, 2026-12-28).
 - **Wake the camera on a timer with the cable unplugged.** Probe: send `per rtc setalrm_s 30` (probe B in `experiments/2026-12-11-usb-live-view/HANDS-FREE.md` on branch `feat/usb-live-view`).
-- **Write files to the card over MTP without root.** Built as 0x948B in webcam-9 (#181). Next: the camera probe, task 050 step 1c.
 - **Fix the boot lab's card writes.** In the lab, stock firmware with no EPM2Mod code stops a growing file. It stops at 4,608 B in 512 B writes and near 145 KB in 16 KiB writes. The SD model answers every command with status 0 (`experiments/2026-12-19-usb-card-write/NOTES.md` section 4). Until this is fixed, no lab can prove a card write sequence. Next: trace the file layer above the SD driver (owner callback 0x7E5B42FC).
 - **Shorten the webcam's photo pause below 5 s.** The owner accepted 5.07-5.50 s as a known issue for the webcam release (2026-12-15). Queue 012c measured the camera ending the session's recording (0.57 s) and saving the photo (1.55 s) first. Next, run the same script on webcam-2 (queue task blocked/012b). On webcam-2 the pause was 4.26-4.46 s, so this run tells the firmware from the camera.
 - **Show the webcam picture in OBS.** Next: verify via OBS's websocket that OBS displays the camera's picture.
@@ -39,11 +65,6 @@ The owner approved these on 2026-12-28.
 
 ## Myset
 
-- **Cycle through the saved Mysets with Fn (issue 99), after the webcam release.** Branch `feat/myset-cycle` adds Myset
-  Cycle to Fn Function. It is based on myset-panel-14 and has not run on the camera. Rebase it on the released webcam
-  build. Move its 499 B block from 0x7E79978F, which `usb-tools-12` now uses. Merge its text-table patch with
-  `card-looks-11` and regenerate its log dictionary. Then rerun the emulator checks and update camera task 009. Add a
-  check of Fn while a movie records.
 - **Save the interval shooting settings in a Myset.** A Myset now stores Preset MF distance, Lowest S/S Setting, the
   three Spot Metering rows and Peaking (`docs/guide/mysets.md`). The interval shooting settings are not checked. To check
   them, set them and save a Myset. Then change them and load the Myset.
