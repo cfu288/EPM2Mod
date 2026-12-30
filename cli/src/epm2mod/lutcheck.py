@@ -92,8 +92,6 @@ DEVELOP_WAIT = 180.0
 #: and 9 read 0 at 0xBEBB2CC8: the address of the older ART BKT spec, not built. RAW Data Edit's saves
 #: leave the media-writing flag 0 (lut-check run 4, camera 2026-12-14: 0 rises in 180 s while 13 JPEGs saved).
 RUN_STATE = 0xBEBB2CF4
-#: The time between a key's press and its release (s).
-KEY_HOLD = 0.1
 #: How long the card may take to mount once the camera is back.
 MOUNT_WAIT = 60.0
 #: The most mean ΔE2000 between this run's Natural JPEG and the reading of the model data.
@@ -724,10 +722,7 @@ def mount_waiting(
 
 def press(cam: camrecipes.Cam, key: camprim.Key, pause: float = 0.0) -> int:
     """Press and release a key as a hand does, wait ``pause`` s, and return the GUI state, which is logged."""
-    for level in (0, 1):
-        if level:
-            cam.wait(KEY_HOLD)
-        camprim.ui_key(cam.link, key, level)
+    camrecipes.press_key(cam.link, key, cam.wait)
     if pause:
         cam.wait(pause)
     state = camprim.gui_state(cam.link)
@@ -743,16 +738,12 @@ def wait_state(
     Raises:
         CheckError: the state is not in ``want`` after ``timeout`` (the message holds the state read).
     """
-    start = cam.clock()
-    while True:
-        state = camprim.gui_state(cam.link)
-        if state in want:
-            return state
-        if cam.clock() - start >= timeout:
-            raise CheckError(
-                f"{what}: the camera shows GUI state 0x{state:04X} after {timeout:.0f} s"
-            )
-        cam.wait(camrecipes.POLL)
+    state = camrecipes.wait_gui(cam, want, timeout)
+    if state not in want:
+        raise CheckError(
+            f"{what}: the camera shows GUI state 0x{state:04X} after {timeout:.0f} s"
+        )
+    return state
 
 
 def wait_saves(cam: camrecipes.Cam, timeout: float) -> int:
@@ -880,26 +871,25 @@ RAW_CURSOR = 527
 class Step:
     """One key of the navigation, as the card script that developed the test RAW on the camera presses it
     (the LUT camera check's card script of feat/lut-camera-check, camera 2026-12-13; regression-shipped steps LOOK and ABK,
-    camera 2026-12-10): the key, how long it is held, the script's wait after it, and the GUI states it must give
+    camera 2026-12-10): the key, the script's wait after it, and the GUI states it must give
     (None: any)."""
 
     name: str
     key: camprim.Key
-    hold: float
     pause: float
     want: Container[int] | None
 
 
 _K = camprim.Key
 #: Into the menu: with Load Looks 0 the new GUI state loads the card's pack (the script: key MENU MENU, wait 8).
-OPEN_MENU = (Step("MENU: the menu", _K.MENU, KEY_HOLD, 0.6, {MENU_STATE}),)
+OPEN_MENU = (Step("MENU: the menu", _K.MENU, 0.6, {MENU_STATE}),)
 #: RAW Data Edit's row ART BKT (Current, Custom1, Custom2, ART BKT, No): V lab, webcam-5, 2026-12-14.
 ART_BKT_ROW = 3
 
 
 def key_step(name: str, key: camprim.Key, pause: float) -> Step:
     """A key of the menu path: every screen of it is the menu sub-app's (0x5701, V lab)."""
-    return Step(name, key, KEY_HOLD, pause, {MENU_STATE})
+    return Step(name, key, pause, {MENU_STATE})
 
 
 def to_art_bkt(cam: camrecipes.Cam, what: str) -> None:
@@ -937,11 +927,11 @@ def to_art_bkt(cam: camrecipes.Cam, what: str) -> None:
 
 
 #: Yes: the development starts.
-YES = (Step("OK: Yes", _K.OK, KEY_HOLD, 0.0, {MENU_STATE}),)
+YES = (Step("OK: Yes", _K.OK, 0.0, {MENU_STATE}),)
 #: Reset / No after the development: No (the script's step END: key DOWN OK, wait 2).
 NO_RESET = (
-    Step("DOWN: No", _K.DOWN, KEY_HOLD, 0.6, {MENU_STATE}),
-    Step("OK: No (do not reset)", _K.OK, KEY_HOLD, 2.0, {MENU_STATE}),
+    Step("DOWN: No", _K.DOWN, 0.6, {MENU_STATE}),
+    Step("OK: No (do not reset)", _K.OK, 2.0, {MENU_STATE}),
 )
 
 
@@ -964,10 +954,7 @@ def navigate(
         CheckError: a step did not give its GUI state (nothing more is pressed).
     """
     for step in steps:
-        for level in (0, 1):
-            if level:
-                cam.wait(step.hold)
-            camprim.ui_key(cam.link, step.key, level)
+        camrecipes.press_key(cam.link, step.key, cam.wait)
         if log:
             watch(cam, step.pause, f"{what}: {step.name}")
         elif step.pause:

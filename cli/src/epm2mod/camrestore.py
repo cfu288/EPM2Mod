@@ -301,9 +301,7 @@ def choose_mode(cam: Cam, dial: int) -> None:
                 "choose the shooting mode on the camera",
             )
         for one in keys:
-            camprim.ui_key(cam.link, one, 0)
-            cam.wait(camrun.HOLD)
-            camprim.ui_key(cam.link, one, 1)
+            camrecipes.press_key(cam.link, one, cam.wait)
             cam.wait(camrun.PACE)
             if one == key.MENU:
                 cam.wait(MODE_WAIT)

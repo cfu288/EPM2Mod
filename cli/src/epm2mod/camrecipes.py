@@ -12,9 +12,9 @@ import math
 import re
 import struct
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Container, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 
 from . import camlink, camprim
 from .camlink import BUILD, OK, OPEN_ONLY, StartError, Transport
@@ -581,14 +581,13 @@ def start_shooting(cam: Cam) -> None:
             f"live answered 0x{answer:04X}, so the camera does not shoot for this computer: flash {BUILD}"
         )
     start = cam.clock()
-    while (state := camprim.gui_state(cam.link)) not in LIVE_VIEW_STATES:
-        if cam.clock() - start >= LIVE_WAIT:
-            raise NotInLiveView(
-                f"live 1: no live view after {LIVE_WAIT:g} s",
-                {"GUI state": state},
-                "close the menu or the playback screen on the camera, then plug the camera in again",
-            )
-        cam.wait(POLL)
+    state = wait_gui(cam, LIVE_VIEW_STATES, LIVE_WAIT)
+    if state not in LIVE_VIEW_STATES:
+        raise NotInLiveView(
+            f"live 1: no live view after {LIVE_WAIT:g} s",
+            {"GUI state": state},
+            "close the menu or the playback screen on the camera, then plug the camera in again",
+        )
     cam.say(f"live 1: live view (GUI 0x{state:04X}) after {cam.clock() - start:.2f} s")
 
 
@@ -844,8 +843,8 @@ TAB_COLUMN = 255
 PLAYBACK_TAB, EDIT_ROW = 2, 2
 #: The most arrow presses to reach a tab or a row.
 MOST_MOVES = 8
-#: How long a menu key is held, and the longest wait for the menu's screen after it (s).
-MENU_HOLD, MENU_WAIT = 0.1, 10.0
+#: How long a key is held, and the longest wait for the menu's screen after a menu key (s).
+KEY_HOLD, MENU_WAIT = 0.1, 10.0
 #: The longest wait for the cursor to move after an arrow (s).
 STEP_WAIT = 2.0
 
@@ -854,25 +853,53 @@ class WalkError(CameraStateError):
     """A screen, a tab or a row of a menu path was not as expected: no further key was pressed."""
 
 
+def wait_gui(cam: Cam, want: Container[int], timeout: float) -> int:
+    """Wait until the GUI state is in ``want``, for ``timeout`` s at most; return the last state read, so the caller
+    compares it with ``want``.
+
+    Raises:
+        UnavailableError: the link failed.
+    """
+    start = cam.clock()
+    while (state := camprim.gui_state(cam.link)) not in want:
+        if cam.clock() - start >= timeout:
+            break
+        cam.wait(POLL)
+    return state
+
+
+def press_key(
+    link: Transport, key: Key, wait: Callable[[float], None], hold: float = KEY_HOLD
+) -> None:
+    """Press ``key``, hold it for ``hold`` s with ``wait``, and release it. It does not wait for what the key does.
+
+    Raises:
+        PermissionError: the allow-list refused the line; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
+    levels: tuple[Literal[0], Literal[1]] = (0, 1)
+    for level in levels:
+        if level:
+            wait(hold)
+        if key == Key.PLAYBACK:  # its own entry of the allow-list
+            camprim.ui_key_playback(link, level)
+        else:
+            camprim.ui_key(link, key, level)
+
+
 def menu_key(cam: Cam, key: Key, pause: float, what: str) -> None:
     """Press ``key`` as a hand does, wait ``pause`` s, then wait for the menu's screen (``MENU_STATE``).
 
     Raises:
         WalkError: the menu's screen did not come within ``MENU_WAIT`` s.
     """
-    camprim.ui_key(cam.link, key, 0)
-    cam.wait(MENU_HOLD)
-    camprim.ui_key(cam.link, key, 1)
+    press_key(cam.link, key, cam.wait)
     cam.wait(pause)
-    start = cam.clock()
-    while (state := camprim.gui_state(cam.link)) != MENU_STATE:
-        if cam.clock() - start >= MENU_WAIT:
-            raise WalkError(
-                f"{what}: no menu screen",
-                {"GUI state": state},
-                "leave with a half press",
-            )
-        cam.wait(POLL)
+    state = wait_gui(cam, (MENU_STATE,), MENU_WAIT)
+    if state != MENU_STATE:
+        raise WalkError(
+            f"{what}: no menu screen", {"GUI state": state}, "leave with a half press"
+        )
     cam.say(f"{what} → GUI state 0x{state:04X}")
 
 
@@ -973,16 +1000,12 @@ def to_menu_place(cam: Cam, tab: int, row: int) -> None:
             {"tab": now, "row": at, "wanted tab": tab, "wanted row": row},
             "leave with a half press",
         )
-    camprim.ui_key(cam.link, Key.SHUTTER_HALF, 0)
-    cam.wait(MENU_HOLD)
-    camprim.ui_key(cam.link, Key.SHUTTER_HALF, 1)
-    start = cam.clock()
-    while (state := camprim.gui_state(cam.link)) not in LIVE_VIEW_STATES:
-        if cam.clock() - start >= MENU_WAIT:
-            raise WalkError(
-                "the half press did not leave the menu", {"GUI state": state}, "MENU"
-            )
-        cam.wait(POLL)
+    press_key(cam.link, Key.SHUTTER_HALF, cam.wait)
+    state = wait_gui(cam, LIVE_VIEW_STATES, MENU_WAIT)
+    if state not in LIVE_VIEW_STATES:
+        raise WalkError(
+            "the half press did not leave the menu", {"GUI state": state}, "MENU"
+        )
     cam.say(
         f"menu place tab {tab} row {row}; half press: live view, GUI state 0x{state:04X}"
     )

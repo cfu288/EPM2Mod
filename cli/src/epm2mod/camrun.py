@@ -57,8 +57,7 @@ RING_RECORDS = 512
 RING_MAGIC = b"EPL1"
 #: The card runner's default wait after each key (camscript: ``pace``), seconds.
 PACE = 0.3
-#: The time a key is held down, seconds (the recipes' KEY_GAP is the same order).
-HOLD = 0.1
+
 #: The status of a run that the cable runner stopped: a refused line, a lost link or a lost screen (the card runner's
 #: 0 is a run that ended).
 REFUSED = 1
@@ -238,14 +237,14 @@ def to_live_view(
             and state not in STARTING
             and presses < MENU_PRESSES
         ):
-            _press(link, camprim.Key.MENU, wait)
+            camrecipes.press_key(link, camprim.Key.MENU, wait)
             presses += 1
             wait(pace)
             lag = pace
             while lag < MENU_LAG and camprim.gui_state(link) == state:
                 wait(POLL)
                 lag += POLL
-            waited += lag + HOLD
+            waited += lag + camrecipes.KEY_HOLD
             if state in NO_MENU and camprim.gui_state(link) == state:
                 break
         else:
@@ -282,13 +281,6 @@ def recording(link: Transport) -> bool:
     state = camprim.gui_state(link)
     capturing = state >> 8 == STILL_LIVE_VIEW >> 8 and state != STILL_LIVE_VIEW
     return capturing or camprim.media_writing(link)
-
-
-def _press(link: Transport, key: camprim.Key, wait: Callable[[float], None]) -> None:
-    """One press and release of ``key``."""
-    camprim.ui_key(link, key, 0)
-    wait(HOLD)
-    camprim.ui_key(link, key, 1)
 
 
 def run(
@@ -347,7 +339,7 @@ def run(
             elif op.kind == "wait":
                 wait(op.args[0] / 1000)
             elif op.kind == "key":
-                _press(link, camprim.Key(op.args[0]), wait)
+                camrecipes.press_key(link, camprim.Key(op.args[0]), wait)
                 wait(pace)
             elif op.kind in ("down", "up"):
                 camprim.ui_key(
