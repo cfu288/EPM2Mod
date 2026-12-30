@@ -3,17 +3,19 @@
 The camera cannot run a 3D LUT directly. Instead, it processes every photo through a fixed chain of color stages ([colour-pipeline.md](colour-pipeline.md)), so a film simulation is simply a set of numbers for those stages. The LUT fitter on the website searches for the stage numbers that match your LUT as closely as possible. One fit tries thousands of candidate settings. Trying them on the camera is impractical, because developing one batch of 13 JPEGs takes about 34 seconds. Instead, the website uses a mathematical model of the camera's color pipeline, built once from a synthetic RAW file and verified against real camera JPEGs.
 
 ```text
-Loop 1 (build the model once)
-  Synthetic RAW ──► Camera (ART BKT) ──► Read patches ──► Fit model constants
-        ▲                                                        │
-        └────────── Check with camera-check & refit-model ───────┘
+Loop 1: build the model of the camera
+  Reference: the camera's JPEG.  Solve for: the constants of the model.
 
-Loop 2 (fit each LUT many times)
-  Model + LUT ──► Search 82 stage values ──► Website / CLI fit
-                                                  │
-                  (Optional) Camera check ◄───────┘
-                          │
-                          └──► Anchor next fit or tune fitter settings
+  Synthetic RAW + known stage values ──► Camera ──► JPEG ──┐
+                                   └───► Model ──► color ──┴──► Compare ──► Change the model, repeat
+
+Loop 2: fit a LUT or film simulation
+  Reference: the target color.  Solve for: the 82 stage values.  The model stays fixed.
+
+  Synthetic RAW + trial stage values ──► Model ──► color ──┐
+  LUT ───────────────────────────────────────► target ─────┴──► Compare ──► Change the values, repeat
+
+  Then: load the values ──► Camera ──► JPEG ──► correct the next fit
 ```
 
 Every comparison in this guide is between two RGB colors of the same patch. We convert both to CIELAB and compute the CIEDE2000 color difference (ΔE2000). A value of 1 is about the smallest difference you can see side by side. [Step 6](#6-compare-two-colors) gives the exact calculation.
@@ -136,6 +138,23 @@ The output is a table pairing every patch's white-balanced RAW input `u` with it
 
 To test thousands of candidate settings in a fraction of a second, you need a formula that reproduces the camera's color stages in exact order. While the camera's base tone table (`base`) and look table (`ident`) come directly from the Olympus firmware, several scaling and clamping constants are not stored in those tables and must be fitted to real camera measurements.
 
+#### How we built the first model
+
+The model is not a trained black box. It repeats the stages that the camera's own code runs, in the same order. Only a few constants are fitted. We found the stages one at a time, by predicting a JPEG and looking at what the prediction got wrong:
+
+1. **Collect known inputs and outputs.** On 2026-11-09, we took 36 shots of a color chart on a monitor, with the firmware's color tables unchanged. Each shot gave a RAW file (the input) and a JPEG (the output). The shots covered different exposures, picture modes, and contrast settings.
+2. **Find the first stages.** The JPEG's EXIF data gives the white balance and the color matrix. After we applied both to the RAW values, all three channels of the 11 Natural shots fell on one tone curve. The remaining error was 1.07 of 255 levels.
+3. **Find the tone curves.** Several curve tables in the firmware fitted that curve about equally well. So we traced the code that selects them. It applies one base table, and then a second table (the look table) that depends on the picture mode.
+4. **Test the tone model.** We fitted one constant, `K`, on Natural. The model then predicted the grays of Vivid, Portrait, High Key, Low Key, and Contrast ±2 to within 0.5–1.1 levels. Muted was off by 1.6–1.9.
+5. **Add saturation.** With one saturation number for each mode, colors in Natural were off by 1.22 ΔE2000 on average.
+6. **Add the six-axis stage.** We flashed a test build with large six-axis values and developed the same RAW before and after. The change showed what each value does. It also showed that this stage runs before the tone curves, not after them.
+7. **Replace the photos with the synthetic RAW.** It removed the measurement error and covered extreme colors, so smaller mistakes in the model became visible. The three rules after the code in the next section came from it.
+8. **Fit the constants again.** We used many film simulations, and tested the result on ones that the fit had not seen.
+
+The first film simulations were fitted with a rough model, so the camera did not match the prediction. Those misses showed which stage was wrong or missing. The [notes](../../experiments/2026-11-09-film-portra/NOTES.md) (sections 10 to 12, 16 to 21, 25, and 45) have every measurement.
+
+#### The model in code
+
 The model runs in two functions in [lutfit.py](../../cli/src/epm2mod/lutfit.py). First, `render_pre` applies the color matrix, six-axis hue and saturation, tone curves, and saturation gain:
 
 ```python
@@ -177,7 +196,7 @@ cr_out = ev_bytes(128.0 + (r0 - y) * 0.713, cr_curve)
 rgb_out = ycc2rgb(y, cb_out, cr_out)
 ```
 
-We fitted the unknown constants—the exposure constant `K`, saturation per gain step (`satPerGain`), `clamp`, and the 12 six-axis direction vectors (`xv`)—using least squares against measured JPEGs. [calib_model.py](../../experiments/2026-11-09-film-portra/calib_model.py) ran the initial fits, and [calib_off.py](../../experiments/2026-11-20-model-calibration/scripts/calib_off.py) ran the final calibration across 31 film simulations. On film simulations held out from fitting, our model is off by 0.6 ΔE2000 on average, with 95% of patches within 1.3. [export_lut_model.py](../../web/scripts/export_lut_model.py) saves these constants and the measured Natural patches to `data/films/lut-model.json`; the website loads that JSON alongside the two Olympus tables read from your firmware file.
+We fitted the unknown constants—the exposure constant `K`, saturation per gain step (`satPerGain`), `clamp`, and the 12 six-axis direction vectors (`xv`, 36 numbers)—using least squares against measured JPEGs. [calib_model.py](../../experiments/2026-11-09-film-portra/calib_model.py) ran the initial fits, and [calib_off.py](../../experiments/2026-11-20-model-calibration/scripts/calib_off.py) ran the final calibration across 31 film simulations. On film simulations held out from fitting, our model is off by 0.6 ΔE2000 on average, with 95% of patches within 1.3. [export_lut_model.py](../../web/scripts/export_lut_model.py) saves these constants and the measured Natural patches to `data/films/lut-model.json`; the website loads that JSON alongside the two Olympus tables read from your firmware file.
 
 For our example patch `u = [286.4, 178.0, 126.7]`, passing the fitted `cross-process.cube` settings (`gain = 279`, `S = [7, 5, -5, -2, -6, 5]`, `H = [0, 3, -1, -4, 4, -4]`, and matrix × 128 `[204, -64, -12, -28, 180, -24, 8, -64, 184]`) through this model outputs RGB `[158.9, 76.6, 80.3]`.
 
@@ -366,25 +385,46 @@ uv run python score_lut.py JPEG_FOLDER 1 Look.cube look.npz
 
 ### 3. Correct and repeat
 
-When the camera's JPEG reveals a gap, you can use those measurements in two ways.
+The model is close to the camera, but not exact. So the first JPEG from the camera misses the target by a little more than the model said. One more fit, corrected with that JPEG, removes most of what the model got wrong. We refined most of the film simulations in the catalog this way.
 
-To refine a single film simulation—the method we used to build most of the catalog's V-Log film simulations—you anchor the next fit to the camera's actual JPEG instead of relying on the model alone. In [fit_film2.py](../../experiments/2026-11-09-film-portra/fit_film2.py) (`--anchor READING OLD_FIT.npz`), the fitter inverts the previous chroma curves on unclipped pixels (`Jpre`) and predicts each candidate's output as:
+Call the first stage values A, and the corrected ones B:
 
-```text
-prediction = measured JPEG color + (model with the new values − model with the old values)
-```
+1. **Measure A.** Load A onto the camera, develop `PB130001.ORF`, and read the patches.
+2. **Compute the correction for each patch.** It is what the model got wrong: `correction = camera(A) − model(A)`.
+3. **Fit again, starting from A.** Use the same targets and weights, but add the correction to every prediction: `corrected prediction = model(new values) + correction`. The result is B.
+4. **Measure B.** Load B onto the camera, develop the RAW again, and compare the JPEG with the target.
+5. **Decide whether to repeat.** Stop when another fit predicts little gain. One round is usually enough.
 
-Because the model's bias appears in both model terms, it cancels out, leaving only the small step between the old and new settings dependent on the model. You develop the new fit, measure again, and stop when the camera matches the prediction and the next fit predicts no useful gain. One round is usually enough; gray ramps stop improving first because the camera quantizes output to 8 bits.
+This works because B is close to A. The model makes nearly the same mistake for both, so the correction measured with A also holds for B.
+
+For the example patch, the numbers are:
+
+| | Red | Green | Blue |
+|---|---|---|---|
+| Target | 159.9 | 76.8 | 79.9 |
+| Model with A | 158.9 | 76.6 | 80.3 |
+| Camera with A | 161.0 | 76.0 | 81.0 |
+| Correction (camera − model) | +2.1 | −0.6 | +0.7 |
+| What the model must give with B (target − correction) | 157.8 | 77.4 | 79.2 |
+
+The last row is arithmetic to show the idea: we did not refit this LUT. A fit also cannot move one patch alone. It looks for the 82 values that bring all corrected patches closest to their targets.
+
+[fit_film2.py](../../experiments/2026-11-09-film-portra/fit_film2.py) does this with `--anchor READING OLD_FIT.npz`. Two details matter if you write your own:
+
+- **Clipped patches get no correction.** If a channel in the JPEG is 2 or lower, or 253 or higher, its true value is unknown. The fit uses the model alone for that patch.
+- **The correction is applied before the chroma curves.** They are the last stage, and B has different ones. So undo A's chroma curves on the JPEG color, add the change in the model up to that stage, and then apply B's chroma curves.
+
+This is the correction round for Portra 400 on the camera:
 
 | Portra 400, mean ΔE2000 | Natural colors | Near-grays | Gray ramp |
 |---|---|---|---|
-| Measured | 1.47 | 1.56 | 1.32 |
-| Next fit, predicted | 1.30 | 1.14 | 0.52 |
-| Next fit, measured | 1.31 | 1.10 | 0.77 |
+| A, measured | 1.47 | 1.56 | 1.32 |
+| B, predicted | 1.30 | 1.14 | 0.52 |
+| B, measured | 1.31 | 1.10 | 0.77 |
 
-`lut convert` and the website do not use anchored refits; they fit once against the model.
+`lut convert` and the website fit once, with the model alone. They do not do this correction.
 
-To improve every LUT at once when `camera-model` exceeds its limit, refit the shared model constants (`K`, `satPerGain`, and `clamp`) from a camera-check JPEG folder:
+A correction helps one film simulation. If many of them miss in the same way, the model is wrong, so go back to Loop 1 and fix the model. When `camera-model` exceeds its limit, refit its constants (`K`, `satPerGain`, and `clamp`) from a camera-check JPEG folder:
 
 ```sh
 uv run epm2mod lut refit-model JPEG_FOLDER -o model.json
