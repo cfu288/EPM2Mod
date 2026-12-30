@@ -1846,6 +1846,33 @@
    "name": "setting 262: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
+  "293": {
+   "name": "the variant of the builds raw-edit-probe-1 and -2 (0 none, 1 to 20 a built-in edit, 60 the ROM default, which is none; written and read back in the lab, 2026-12-30); no other build uses it",
+   "values": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    60
+   ]
+  },
   "295": {
    "name": "setting 295: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
@@ -2216,14 +2243,19 @@
    ]
   },
   "509": {
-   "name": "RAW Data Edit, Custom1's Picture Mode (105 ART6: its picker wrote tag 0xDF31 = 105 in the playback harness, release-test NOTES)",
+   "name": "RAW Data Edit, Custom1's Picture Mode (105 ART6: its picker wrote tag 0xDF31 = 105 in the playback harness, release-test NOTES; 2 Natural, 100 ART1 and 102 ART3 developed in the lab with raw-edit-probe-1, 2026-12-30)",
    "values": [
+    2,
+    100,
+    102,
     105
    ]
   },
   "510": {
-   "name": "RAW Data Edit, Custom2's Picture Mode (as 509 for Custom1)",
+   "name": "RAW Data Edit, Custom2's Picture Mode (as 509 for Custom1; 2 and 100 too)",
    "values": [
+    2,
+    100,
     105
    ]
   },
