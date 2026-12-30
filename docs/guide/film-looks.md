@@ -96,9 +96,12 @@ With [ART BKT](art-bkt.md#setup) while shooting, one shutter press saves one JPE
 | Futuristic Bleak | `futuristic-bleak` | Futuristic Bleak (RawTherapee Film Simulation Collection) | Creative |
 | Moonlight | `moonlight` | Moonlight (RawTherapee Film Simulation Collection) | Creative |
 | Smokey | `smokey` | Smokey (RawTherapee Film Simulation Collection) | Creative |
+| Positive Film | `positive-film` | Ricoh GR III Positive Film (GR III measurements by ThomasHMD) | Color slide |
 <!-- END GENERATED: films -->
 
 Nostalgic Neg. and Classic Neg. and Bleach Bypass come from [Fujifilm Camera Profiles](https://github.com/abpy/FujifilmCameraProfiles) by abpy. They are for non-commercial use only ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). Fujifilm does not make or endorse them.
+
+Positive Film comes from measurements of a Ricoh GR III in [retro-ingenierie-boitiers](https://github.com/ThomasHMD/retro-ingenierie-boitiers) by ThomasHMD. It is for non-commercial use only ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). Ricoh does not make or endorse it.
 
 The film simulations from the [RawTherapee Film Simulation Collection](https://rawpedia.rawtherapee.com/Film_Simulation) are by Pat David, Pavlov Dmitry, and Michael Ezra ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). Their film names only indicate which film each one approximates, and the owners of those names do not make or endorse them.
 

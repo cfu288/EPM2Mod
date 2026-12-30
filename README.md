@@ -148,5 +148,6 @@ The code and documentation of EPM2Mod are under the [MIT License](LICENSE). Mate
 
 - Most film simulations are adapted from [spektrafilm](https://github.com/andreavolpato/spektrafilm) and the RawTherapee Film Simulation Collection, under CC BY-SA 4.0.
 - Nostalgic Neg., Classic Neg., and Bleach Bypass are adapted from Fujifilm Camera Profiles, under CC BY-NC-SA 4.0. You can't use them commercially.
+- Positive Film is adapted from [retro-ingenierie-boitiers](https://github.com/ThomasHMD/retro-ingenierie-boitiers) by ThomasHMD, under CC BY-NC-SA 4.0. You can't use it commercially.
 
 For the full list of sources and terms, see [NOTICE.md](NOTICE.md).
