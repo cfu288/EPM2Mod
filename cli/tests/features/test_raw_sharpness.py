@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import struct
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -223,14 +224,19 @@ def detail(path: str) -> float:
     )
 
 
-def developed(c: CameraCase, slot: int, settings: list[int]) -> list[dict[str, Any]]:
-    """Develop the card's last picture, a RAW, with a slot at each Sharpness; the JPEGs. After a save the camera offers Reset,
+def developed(
+    c: CameraCase,
+    slot: int,
+    settings: list[int],
+    way: Callable[[camrecipes.Cam], None] = camrecipes.to_raw_data_edit,
+) -> list[dict[str, Any]]:
+    """Develop the card's last picture, a RAW, with a slot at each Sharpness; the JPEGs. ``way``: from live view to the list. After a save the camera offers Reset,
     which goes back to the list with the same RAW and the same row."""
     c.wrote |= {CURSOR, 159, 681}
 
     def press() -> None:
-        """The menu's way to RAW Data Edit and the row; for each value OK for the preview, Yes, and Reset."""
-        camrecipes.to_raw_data_edit(c.env.cam)
+        """The way to RAW Data Edit and the row; for each value OK for the preview, Yes, and Reset."""
+        way(c.env.cam)
         steps = slot - c.lab.ask("get", id=CURSOR)
         for _ in range(abs(steps)):
             c.lab.press("DOWN" if steps > 0 else "UP")

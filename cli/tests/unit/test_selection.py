@@ -67,11 +67,16 @@ def test_a_camera_run_leaves_out_the_soak_and_what_needs_a_person() -> None:
 
 
 def test_no_run_takes_a_case_of_a_card_script() -> None:
-    """The cable changes what it looks at, also when its file is named."""
-    script = nodes(CAMERA, (CARD,))
-    assert script
-    for more in ((), ("--when", RELEASE), sorted(script)):
-        assert not functions(taken("--on", CAMERA, *more)) & script
+    """The cable changes what it looks at. No case has ``CARD`` now, so the marks of this one are made up."""
+    import conftest
+
+    def item(when: str) -> Any:
+        marks = {"on": (CAMERA,), "case": ("Light Box",), "when": (when,)}
+        return SimpleNamespace(get_closest_marker=lambda name: SimpleNamespace(args=marks[name]))
+
+    for when in ("", RELEASE):
+        assert not conftest.selected(item(CARD), [CAMERA], when, [])
+        assert conftest.selected(item(""), [CAMERA], when, [])
 
 
 def test_a_camera_run_is_one_test_at_a_time() -> None:

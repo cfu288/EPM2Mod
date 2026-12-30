@@ -9,6 +9,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+import cardexample
 import pytest
 
 import support
@@ -422,7 +423,8 @@ def test_covers_is_read_and_changes_no_run() -> None:
 
 def test_a_release_needs_the_case_of_a_card_script(monkeypatch: pytest.MonkeyPatch) -> None:
     """Without a record it is due, and the table says that no session runs it."""
-    case = next(c for c in testcases.cases(ROOT) if c.when == testcases.CARD)
+    cardexample.add(monkeypatch)
+    case = cardexample.CASE
     monkeypatch.setattr(testcases, "cases", lambda root: [case])
     monkeypatch.setattr(testcases, "load", lambda root, name: {"case": name, "attempts": [], "fixes": {}})
     (row,) = testcases.rows(ROOT, "webcam-17")
@@ -431,9 +433,10 @@ def test_a_release_needs_the_case_of_a_card_script(monkeypatch: pytest.MonkeyPat
     assert testcases.table(ROOT, "webcam-17")[-1].endswith(f"cable out: {case.id}.")
 
 
-def test_the_script_of_a_case_is_part_of_its_code() -> None:
+def test_the_script_of_a_case_is_part_of_its_code(monkeypatch: pytest.MonkeyPatch) -> None:
     """A changed script makes the result due; a change of what drives the camera over the cable does not."""
-    case = next(c for c in testcases.cases(ROOT) if c.when == testcases.CARD)
+    cardexample.add(monkeypatch)
+    case = cardexample.CASE
     found = testcases.reached(codedeps.Code(ROOT), case)
     assert testcases.card_script(case).relative_to(ROOT).as_posix() in found and "cli/tests/cardrun.py:measured" in found
     assert not [k for k in found if "CameraEnv" in k or "run_camera" in k]
