@@ -38,7 +38,6 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 
 ## Bugs to look into
 
-- **The start-up checks skip the menu comparison for a Disable IBIS image.** `BuildDescription.with_no_stabilizer` drops `menu_differs`, and `camflash.startup_checks` then runs no menu comparison and prints no line about it (found 2026-12-30 with raw-edit-sharpness-1). Until it is fixed, run the checks on the standard image of the same build too.
 - **Explain 32 console lines that differ in webcam-19** (`sdk api n01` to `n34`, `flash running`, `speed` and `trace`). `test_console.py` fails on them because they are not declared. The USB update uses the place of `n28` to `n34` on purpose; the reason for the others is not written down.
 - **Time Lapse Settings is Off after a restart on the camera, and On in the emulator.** Camera run 091 on 2026-12-28 (webcam-18): the row was switched On with the clock set, then the camera restarted over USB. It went to the shooting screen, not to the USB screen, and the setting was Off in the first read. Not known: when it went Off, and whether Olympus's firmware does the same. An event that logs setting 482 at start-up would show it.
 - **The start with a lost clock (`interval-clock`) has run in the emulator only.** On the camera it needs a pull of the battery or the DC coupler.

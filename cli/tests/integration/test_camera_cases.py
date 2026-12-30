@@ -285,7 +285,11 @@ def run(
         profile.settings[info][:] = [value] * 4  # type: ignore[index]
     if test.card.startswith("raw"):
         # displays that wait for a picture, which the lab does not decode
-        off = {i: [0] * 4 for i in (27, 254, 255, 256)}
+        zero = [27, 254, 255, 256]
+        if test.card == "raw":
+            # with all eight Mysets saved, the lab does not open the picture of Sel. Image; the camera does
+            zero += range(1000, 1008)
+        off = {i: [0] * 4 for i in zero}
         profile = dataclasses.replace(profile, settings={**profile.settings, **off})
     start: dict[str, Any] = {
         "state": bench.state(profile),
