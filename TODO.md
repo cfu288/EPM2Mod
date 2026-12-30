@@ -29,9 +29,7 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 ### Test rig
 
 - [ ] **Press ON/OFF at the end of `camera flash`.** The first hands-free install worked on 2026-12-30, with the presses sent by hand 10 minutes after the write or when the screen says OK.
-- [ ] **Make the USB relay a command** that tests can use (`experiments/2026-12-29-test-rig/relay/`). The relay works as an unplug and a plug. First replace the extension cable: its soldered data wires drop the link, and the direct cable does not. Cut only the red wire of the next one.
-- [ ] **Unplug in live view, while tethering and in a webcam session**, with the relay.
-- [ ] **Cut the dummy battery's power with the second relay**, to restart a frozen camera, and never during an update. Needs to know the plug at the wall end of its cable.
+- [ ] **Test an unplug by hand** when a change touches it: Light Box (`two_photos`), and an unplug in live view, while tethering and in a webcam session. The rig gets no USB relay and no battery relay (owner, 2026-12-30): both were rarely needed. What was measured is in `experiments/2026-12-29-test-rig/NOTES.md`.
 
 ## Release
 
