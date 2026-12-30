@@ -1,5 +1,5 @@
 {
- "about": "The shell lines that `epm2mod camera` may send to an E-PM2 over USB (ADJ op 0x902B sub-op 15). Each line ran in the emulator's boot lab with no setting change, no card write and the GUI still answering, except where its class says otherwise (SETTING, KEY, CARD). The placeholders are defined in cli/src/epm2mod/camshell.py, which also holds the lines that are never sent and checks them first. Source: data/cam/family.tsv and experiments/2026-12-07-sdk-api/NOTES.md sections 8 to 12. The fields args, why, use, output and example of each line, and sdk_examples, feed the reference in docs/dev/camera-shell.md (epm2mod repo generate). sdk_query_args holds the arguments each sdk api query ran with in the lab; a query without an entry is sent without one. info_ids holds the 736 info ids that `app tool getmodeinfo` lists, the same on the camera (camera-2, 2026-12-07) and in the lab. memdump.lengths holds the lengths that ran in the lab.",
+ "about": "The shell lines that `epm2mod camera` may send to an E-PM2 over USB (ADJ op 0x902B sub-op 15). Each line ran in the emulator's boot lab with no setting change, no card write and the GUI still answering, except where its class says otherwise (SETTING, KEY, CARD). The placeholders are defined in cli/src/epm2mod/camshell.py, which also holds the lines that are never sent and checks them first. Source: data/cam/family.tsv and experiments/2026-12-07-sdk-api/NOTES.md sections 8 to 12. The fields args, why, use, output and example of each line, and sdk_examples, feed the reference in docs/reference/camera-shell.md (epm2mod repo generate). sdk_query_args holds the arguments each sdk api query ran with in the lab; a query without an entry is sent without one. info_ids holds the 736 info ids that `app tool getmodeinfo` lists, the same on the camera (camera-2, 2026-12-07) and in the lab. memdump.lengths holds the lengths that ran in the lab.",
  "lines": [
   {
    "line": "app evstat <keyword>",
@@ -125,7 +125,7 @@
    "use": "Read one setting by its info id before and after an action",
    "output": "`value:` and the value in decimal",
    "returns": [
-    {"field": "value:", "type": "decimal integer, signed", "meaning": "the setting's value; its meaning is in the Settings table of docs/reference/camera-api.md"}
+    {"field": "value:", "type": "decimal integer, signed", "meaning": "the setting's value; its meaning is in the Settings table of docs/reference/camera-shell.md"}
    ],
    "example": "> app Get_CameraInfo 6\nvalue:0",
    "example_source": "camera 2026-12-07"
@@ -749,7 +749,7 @@
    "line": "ui key skey 135 <bit>",
    "class": "KEY",
    "what": "presses (0) or releases (1) the playback key in UI_IN, as a hand press does: the camera opens playback on the card's last picture (GUI state 0x3000)",
-   "evidence": "V camera 2026-12-10: the card runner sent ui key skey 135 0 and 1 and the camera opened playback and developed the RAW with RAW Data Edit (the release test script regression-shipped, step ABK, run 3); V camera 2026-12-13: the same lines in the lut-check card script developed the test RAW. The deny-list entry it was in rests on a lab-only fault: playback faulted the emulator's shell (docs/dev/camera-shell.md). V camera 2026-12-14 over the cable, in the cable-in shooting session: it opened playback, GUI 0x3000 (lut camera-check run 2, experiments/2026-12-01-lut-camera-test/results/README.md). GUI state 0x3000 on every playback screen: V lab (webcam-5, emulator/boot/artbkt.mjs with GUI=1, 2026-12-14)",
+   "evidence": "V camera 2026-12-10: the card runner sent ui key skey 135 0 and 1 and the camera opened playback and developed the RAW with RAW Data Edit (the release test script regression-shipped, step ABK, run 3); V camera 2026-12-13: the same lines in the lut-check card script developed the test RAW. The deny-list entry it was in rests on a lab-only fault: playback faulted the emulator's shell (docs/reference/camera-shell.md). V camera 2026-12-14 over the cable, in the cable-in shooting session: it opened playback, GUI 0x3000 (lut camera-check run 2, experiments/2026-12-01-lut-camera-test/results/README.md). GUI state 0x3000 on every playback screen: V lab (webcam-5, emulator/boot/artbkt.mjs with GUI=1, 2026-12-14)",
    "args": [
     {
      "name": "bit",
@@ -1453,7 +1453,7 @@
    "use": "The same reading as `app Get_CameraInfo`",
    "output": "`value:` and the value",
    "returns": [
-    {"field": "value:", "type": "decimal integer, signed", "meaning": "the setting's value; its meaning is in the Settings table of docs/reference/camera-api.md"}
+    {"field": "value:", "type": "decimal integer, signed", "meaning": "the setting's value; its meaning is in the Settings table of docs/reference/camera-shell.md"}
    ],
    "example": "> mcon Get_CameraInfo 6\nvalue:0",
    "example_source": "lab 2026-12-07"

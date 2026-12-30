@@ -325,7 +325,7 @@ state event list 0x605a01f8
 
 - **Arguments:** `info` (decimal): one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists
 - **Prints:** `value:` and the value in decimal
-- **Answer fields:** `value:` (decimal integer, signed): the setting's value; its meaning is in the Settings table
+- **Answer fields:** `value:` (decimal integer, signed): the setting's value; its meaning is in the Settings table of docs/reference/camera-shell.md
 - **When to use it:** Read one setting by its info id before and after an action
 - **Changes:** none
 - **Evidence:** V lab; V camera 2026-12-07 (camera-1: info 6)
@@ -1059,7 +1059,7 @@ state = 00000000
   - `state =` (8 hex digits): the level written: 0 pressed, 1 released
 - **When to use it:** Send 0 then 1. With the cable in, the camera's print screen covers playback, and INFO does nothing there (camera, webcam-17, 2026-12-26). Not in the emulator: playback faults its shell
 - **Changes:** what the hand key does: the menus may change settings or write a card file (lab)
-- **Evidence:** V camera 2026-12-10: the card runner sent ui key skey 135 0 and 1 and the camera opened playback and developed the RAW with RAW Data Edit (the release test script regression-shipped, step ABK, run 3); V camera 2026-12-13: the same lines in the lut-check card script developed the test RAW. The deny-list entry it was in rests on a lab-only fault: playback faulted the emulator's shell. V camera 2026-12-14 over the cable, in the cable-in shooting session: it opened playback, GUI 0x3000 (lut camera-check run 2, experiments/2026-12-01-lut-camera-test/results/README.md). GUI state 0x3000 on every playback screen: V lab (webcam-5, emulator/boot/artbkt.mjs with GUI=1, 2026-12-14)
+- **Evidence:** V camera 2026-12-10: the card runner sent ui key skey 135 0 and 1 and the camera opened playback and developed the RAW with RAW Data Edit (the release test script regression-shipped, step ABK, run 3); V camera 2026-12-13: the same lines in the lut-check card script developed the test RAW. The deny-list entry it was in rests on a lab-only fault: playback faulted the emulator's shell (docs/reference/camera-shell.md). V camera 2026-12-14 over the cable, in the cable-in shooting session: it opened playback, GUI 0x3000 (lut camera-check run 2, experiments/2026-12-01-lut-camera-test/results/README.md). GUI state 0x3000 on every playback screen: V lab (webcam-5, emulator/boot/artbkt.mjs with GUI=1, 2026-12-14)
 
 `ui key skey 135 <bit>`, camera 2026-12-10:
 
@@ -1769,7 +1769,7 @@ Asks the mode controller, which owns the shooting mode, for settings and for the
 
 - **Arguments:** `info` (decimal): one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists
 - **Prints:** `value:` and the value
-- **Answer fields:** `value:` (decimal integer, signed): the setting's value; its meaning is in the Settings table
+- **Answer fields:** `value:` (decimal integer, signed): the setting's value; its meaning is in the Settings table of docs/reference/camera-shell.md
 - **When to use it:** The same reading as `app Get_CameraInfo`
 - **Changes:** none
 - **Evidence:** V lab

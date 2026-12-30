@@ -418,10 +418,7 @@ def cam_reference_block(paths: RepoPaths, folder: Path) -> str:
         for entry in group:
             out += _command(entry, kept.get(entry["line"], "no"))
     out += _sdk_queries(paths, data, folder)
-    text = "\n".join(out).lstrip("\n") + "\n"
-    # shortcut: the allow-list still names the two pages that this reference replaced, because an edit there makes 75
-    # camera results due (codedeps); drop this when the allow-list next changes
-    return re.sub(r" (?:of |\()[a-z/]+/camera-(?:api|shell)\b[.]md\)?", "", text)
+    return "\n".join(out).lstrip("\n") + "\n"
 
 
 def _sdk_queries(paths: RepoPaths, data: dict[str, Any], folder: Path) -> list[str]:
