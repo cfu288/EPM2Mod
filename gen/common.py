@@ -160,7 +160,10 @@ def extend_dictionary(specs, new_events, note_fn, spec_name, feature, changes=No
     existing = {e["id"] for e in d["events"]}
     for ev in new_events:
         assert ev["id"] not in existing, ev["id"]
-    events = d["events"] + [dict(copy.deepcopy(ev), spec=spec_name, feature=feature) for ev in new_events]
+    events = d["events"] + [
+        {**copy.deepcopy(ev), "spec": ev.get("spec", spec_name), "feature": ev.get("feature", feature)}
+        for ev in new_events
+    ]
     for name, change in (changes or {}).items():
         next(e for e in events if e["name"] == name).update(change)
     bid = build_id(events)
@@ -177,6 +180,35 @@ def extend_dictionary(specs, new_events, note_fn, spec_name, feature, changes=No
     )
     print("wrote", os.path.relpath(out, ROOT))
     return bytes.fromhex(old), bid
+
+
+def log_spec(name, specs, build, generator, flush_range=(0x7EBF2BE4, 0x7EBF2DF8)):
+    """Write data/specs/<name>.json, the last spec of ``build`` after ``specs``: the build id of a log dictionary with the
+    ``_events`` of the specs after the last one with a build id. Two features whose own specs hold no build id can then be
+    in one build, or each in its own."""
+    loaded = [(x, json.load(open(os.path.join(ROOT, x)))) for x in specs]
+    last = max(i for i, (_, s) in enumerate(loaded) if "_build_id" in s)
+    new = [(x, s) for x, s in loaded[last + 1 :] if "_events" in s]
+    events = [ev for _, s in new for ev in s["_events"]]
+    names = ", ".join(x for x, _ in new)
+    blk = image(specs)[0]
+    o = Ops(blk)
+    old_id, bid = extend_dictionary(
+        specs,
+        events,
+        lambda old, prev: "The dictionary of data/builds/%s.json: the events of data/logdict/events-%s.json (%s) and of %s. "
+        "Written by %s." % (build, old, prev, names, generator),
+        name,
+        "log",
+    )
+    patch_build_id(o, blk, old_id, bid, flush_range)
+    spec(
+        name,
+        "The log's block header names the dictionary data/logdict/events-%s.json, which has the events of %s. Needs the "
+        "specs of data/builds/%s.json before it." % (bid.hex(), names, build),
+        o.ops,
+        _build_id=bid.hex(),
+    )
 
 
 def write_build(build_name, desc):
