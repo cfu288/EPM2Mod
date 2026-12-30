@@ -41,6 +41,7 @@ NATURAL, FILM, NEUTRAL = 2, 100, 102  # the Picture Modes: Natural, ART1 and ART
 CARD_RAW = "LUTC9999.ORF"
 #: The longest wait for a preview, in seconds.
 DEVELOPS = 20
+PREVIEW = 10  # s; the preview was on the screen 12 s after OK at the latest (2026-12-30)
 LAST = 19  # the edits; variant 20 is Natural's color table, for `TABLE_JOBS`
 #: The words that a development changes and must put back: address -> Olympus's word (the two tables: any word outside the copy).
 STOCK = {P.STAR: 0xFFFF, P.STAR + 4: 0x10000, P.STAR + 8: 0x7E71E76D, P.STAR + 12: 0x1FFFF, P.SOFT + 0x20: P.ENLARGE, P.SOFT + 0x2C: P.SOFT_ADD}  # fmt: skip
@@ -141,6 +142,7 @@ def visit(camera: Any, out: Path, mode: int, jobs: list[tuple[str, int, str]]) -
     log: dict[str, dict] = json.loads(kept.read_text()) if kept.exists() else {}
     made: dict[str, Any] = {}
     values = {**DEVELOP, 111: NATURAL if mode == NEUTRAL else mode, 509: mode, 511: 0, VARIANT: 0}
+    camera.live_view()  # after a restart the camera shows its USB screen
     with camrecipes.settings_for(cam, values) as restored:
         camrecipes.to_raw_data_edit(cam)
         for name, variant, row in jobs:
@@ -152,15 +154,20 @@ def visit(camera: Any, out: Path, mode: int, jobs: list[tuple[str, int, str]]) -
                 for _ in range(abs(steps)):
                     camrecipes.menu_key(cam, key.DOWN if steps > 0 else key.UP, 0.6, "to " + row)
                 camrecipes.menu_key(cam, key.OK, 0, f"OK: {mode}-{name}, the preview")
-                last = "raw_probe_end" if variant and row == "Custom1" else "iso_frame"  # iso_frame: any development
-                if not camera.until(lambda: any(r.get("event") == last for r in records), DEVELOPS):
+                edit = bool(variant) and row == "Custom1"
+                if not edit:  # the camera logs no record at the end of a development without an edit, unlike the emulator
+                    camera.until(lambda: False, PREVIEW)
+                elif not camera.until(lambda: any(r.get("event") == "raw_probe_end" for r in records), DEVELOPS):
                     print(f"{mode}-{name}: no preview after {len(made)} JPEGs")
                     break
                 camera.until(lambda: False, 3)
                 seen = [tuple(r["args"]["use"][k] for k in ("variant", "row", "mode")) for r in records if r.get("event") == "raw_probe_start"]
-                if seen != ([(variant, 1, mode)] if last == "raw_probe_end" else []):
+                if seen != ([(variant, 1, mode)] if edit else []):
                     raise SystemExit(f"{mode}-{name}: the preview's log says {seen}")
                 files = camera.new_files(lambda: camrecipes.menu_key(cam, key.OK, 0, "OK: Yes") or 1)
+                if made and not files:
+                    print(f"{mode}-{name}: no JPEG after {len(made)} others")
+                    break
                 if len(files) != 1:
                     raise SystemExit(f"{mode}-{name}: {len(files)} new JPEGs")
                 (made[name],) = files
