@@ -170,7 +170,8 @@ def test_zero(lab: Lab, p: Profile) -> None:
 )
 def test_current(lab: Lab, p: Profile) -> None:
     """A JPEG that I develop with [Current] does not get the Sharpness of the slots."""
-    assert develop(lab) == 0
+    # the scene of the SCN start has sharpness -1, on webcam-19 too
+    assert develop(lab) == (-1 if p.levels.get("shooting mode") == "SCN" else 0)
 
 
 @case(
