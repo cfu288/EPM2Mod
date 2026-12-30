@@ -584,6 +584,7 @@ def test_the_raw_that_the_camera_develops(world: World, monkeypatch: pytest.Monk
     monkeypatch.setattr(camera, "step", step_with_time)
     monkeypatch.setattr(camdevelop, "develop", develop)
     monkeypatch.setattr(featurecases, "exif", exif)
+    monkeypatch.setattr(camera_module.camphoto, "read", lambda data: SimpleNamespace(taken=data.split(b"\0")[0].decode()))
     found, why, case = world.case(test)
     assert found == outcome, why
     film, *others = [m for m in case.measures if m["measured"] != m["expected"]] or [None]
@@ -640,7 +641,7 @@ def test_the_restart_of_the_camera_api(world: World, monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(camprim, "nolimit", lambda _: camlink.OK)
     monkeypatch.setattr(camera_module.Camera, "mode", lambda self, name: dial.__setitem__(0, camera_module.DIALS[name]))
     monkeypatch.setattr(camera_module.Camera, "dial", lambda self: dial[0])
-    records = iter([[{"event": "gui_state", "time_us": 9e6, "args": {}}], [{"event": "boot", "time_us": 2e6, "args": {}}]])
+    records = iter([[{"event": "gui_state", "time_us": 9e6, "cpu": 0, "seq": 1, "args": {}}], [{"event": "boot", "time_us": 2e6, "cpu": 0, "seq": 2, "args": {}}]])
     monkeypatch.setattr(camera_module.Camera, "log", lambda *_, **__: (next(records), (0, 0), 0))
     restore = camera_module.Camera.restore
 

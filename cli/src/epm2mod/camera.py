@@ -247,6 +247,8 @@ class Camera(Menu):
         self.texts = texts_by_id()
         #: the settings that the camera changes by itself, for ``restored`` (``camrestore.state_ids``)
         self.states: Mapping[int, str] = {}
+        #: this session wrote a picture to the card, which playback lists only after a restart
+        self.unlisted = False
         #: the block of the menu page that showed last
         self.shown = 15
 
@@ -661,6 +663,7 @@ class Camera(Menu):
         link = camrecipes.restart_camera(self.cam, self.usb, self._opener())
         if link is not None:
             self.cam.link = link
+        self.unlisted = False
 
     def usb_mode(self, mode: str | None = None) -> tuple[str, int]:
         """Return the ``USB_MODES`` name and value of USB Mode, writing ``mode`` first if given.
@@ -772,6 +775,7 @@ class Camera(Menu):
             self.cam.say(f"over USB: {name} ({len(data)} bytes)")
             with link.lock:
                 camcard.write_file(link.wrap, name, data)
+            self.unlisted |= name.upper().startswith("DCIM/")
 
     def files(self, known: Iterable[File] = ()) -> list[File]:
         """Return the photos and movies in the camera's list.
@@ -1148,21 +1152,27 @@ class Camera(Menu):
     ) -> list[File]:
         """Develop ``raw`` in the camera with a row of RAW Data Edit, and return the new JPEG as a list of one file.
 
-        ``raw`` must be the last picture on the card, because the menu opens that one. ``row`` is ``Current``,
+        ``raw`` must be the last picture on the card, because the menu opens that one. The camera restarts first if
+        ``write_card`` wrote a picture, because its playback does not list that picture before. ``row`` is ``Current``,
         ``Custom1``, ``Custom2``, or ``ART BKT``, which returns one JPEG as the camera is set and one for each film
         simulation that is on. ``values`` are written before the development and put back after it, also after an error.
         The menu's cursor goes back too, but the camera remembers ``row``.
         Wait until every JPEG is on the card, 180 s at most for ART BKT and 150 s (``SAVED``) for another row.
 
         Raises:
-            DevelopError: ``raw`` is not a RAW file or not the last picture, a screen was not as expected, or a JPEG
-                or an old value is missing after it.
+            CameraStateError: the camera had to restart first and cannot (see ``restart``).
+            DevelopError: ``raw`` is not a RAW file or not the last picture, a screen was not as expected, a JPEG
+                or an old value is missing after it, or the camera developed another picture (its JPEGs stay on the
+                card).
+            FileError: ``raw`` holds no photo data of the camera; nothing was developed.
             NotInLiveView: the camera shows another screen; no key was sent.
             PermissionError: the allow-list refuses a value; nothing was developed.
             UnavailableError: the link failed.
         """
         if not raw.name.upper().endswith(".ORF"):
             raise camdevelop.DevelopError(f"{raw.name} is not a RAW file")
+        if self.unlisted:
+            self.restart()
         self._shoot()
         last = camprim.object_info(self.link, max(camprim.object_handles(self.link)))
         # by the running number; the same one is the JPEG that the camera saved with the RAW
@@ -1170,6 +1180,11 @@ class Camera(Menu):
             raise camdevelop.DevelopError(
                 f"{raw.name} is not the last picture on the card, {last.name} is"
             )
+        # a restart gives the files other handles
+        mine = [f for f in self.files() if f.name == raw.name]
+        if not mine:
+            raise camdevelop.DevelopError(f"{raw.name} is not on the card")
+        taken = self.photo_info(mine[-1]).taken
         place = camrecipes.menu_cursor(self.cam)
         count = 0
 
@@ -1195,6 +1210,12 @@ class Camera(Menu):
         if left or len(made) < count:
             raise camdevelop.DevelopError(
                 "; ".join([f"{len(made)} of {count} JPEGs are new on the card", *left])
+            )
+        # a JPEG that the camera develops keeps the time of its RAW
+        if other := [f.name for f in made if self.photo_info(f).taken != taken]:
+            raise camdevelop.DevelopError(
+                f"the camera developed another picture, not {raw.name}: {', '.join(other)}. "
+                "Restart the camera, then develop again"
             )
         return made
 

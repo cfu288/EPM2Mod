@@ -301,6 +301,12 @@ class CameraCheck(unittest.TestCase):
         filler = [cls.natural] * (lutcheck.JPEGS - 1 - len(cls.slots))
         cls.jpegs = [cls.natural, *(jpeg(p) for p in cls.predicted), *filler]
 
+    def setUp(self) -> None:
+        # the made-up RAW and JPEGs hold no time, by which Camera.develop checks them (test_camera_actions)
+        same = mock.patch("epm2mod.camphoto.read", return_value=mock.Mock(taken="2026:11:09 14:54:20"))
+        same.start()
+        self.addCleanup(same.stop)
+
     def check(
         self,
         card: FakeCard,

@@ -225,6 +225,39 @@ def test_develop_refuses_another_picture_before_any_key(
     assert not [line for line in sent(camera, "shell") if line.startswith("ui key")]
 
 
+@pytest.mark.parametrize("listed", [True, False])
+def test_develop_lists_my_raw_first_and_refuses_the_jpeg_of_another(
+    camera: Camera, body: FakeCamera, monkeypatch: pytest.MonkeyPatch, listed: bool
+) -> None:
+    """Playback lists a RAW written over USB after a restart; without one the camera develops the picture before it."""
+    monkeypatch.setattr(camcard, "can_write", lambda _: True)
+    restarts: list[str] = []
+    mine, name = tiff(), "LUTC9999.ORF"
+    camera.write_card([(f"DCIM/100OLYMP/{name}", mine)])
+    body.card[name] = mine
+    camera.sync()
+    [raw] = [f for f in camera.files() if f.name == name]
+
+    def restart() -> None:
+        restarts.append(name)
+        camera.unlisted = False
+
+    def developed(cam: camrecipes.Cam, row: str) -> int:
+        other = mine.replace(b"2026:12:25", b"2026:12:14")
+        body.card["P1010010.JPG"] = b"\xff\xd8\xff\xe1\0\0Exif\0\0" + (mine if listed else other)
+        return 1
+
+    monkeypatch.setattr(camera, "restart", restart)
+    monkeypatch.setattr(camdevelop, "develop", developed)
+    monkeypatch.setattr(camdevelop, "leave_menu", lambda *_: None)
+    if listed:
+        assert [f.name for f in camera.develop(raw, {})] == ["P1010010.JPG"]
+    else:
+        with pytest.raises(camdevelop.DevelopError, match="another picture, not LUTC9999.ORF: P1010010.JPG"):
+            camera.develop(raw, {})
+    assert restarts == [name] and "P1010010.JPG" in body.card
+
+
 def test_take_off_copies_compares_and_only_then_deletes(camera: Camera, body: FakeCamera, tmp_path: Path) -> None:
     """Only the named files go; at the first one that cannot, it and the ones after it stay."""
     body.card |= {"P1010002.JPG": b"two", "P1010003.JPG": b"three"}
