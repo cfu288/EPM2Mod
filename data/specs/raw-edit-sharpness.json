@@ -16,7 +16,7 @@
     },
     {
      "name": "value",
-     "format": "dec"
+     "format": "sdec"
     }
    ],
    "spec": "raw-edit-sharpness",
@@ -34,7 +34,7 @@
     },
     {
      "name": "value",
-     "format": "dec"
+     "format": "sdec"
     }
    ],
    "spec": "raw-edit-sharpness",
@@ -52,7 +52,7 @@
     },
     {
      "name": "value",
-     "format": "dec"
+     "format": "sdec"
     }
    ],
    "spec": "raw-edit-sharpness",
