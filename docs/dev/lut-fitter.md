@@ -15,7 +15,13 @@ Loop 2: fit a LUT or film simulation
   Synthetic RAW + trial stage values ──► Model ──► color ──┐
   LUT ───────────────────────────────────────► target ─────┴──► Compare ──► Change the values, repeat
 
-  Then: load the values ──► Camera ──► JPEG ──► correct the next fit
+Loop 3: correct the fit with the camera (optional)
+  Reference: the same target color.  Solve for: the same 82 stage values.
+
+  Values from Loop 2 ──► Camera ──► JPEG ──► Compare with target ──► Good enough: stop
+                           ▲                          │
+                           │                          ▼
+                           └── New values ◄── Fit again, corrected with the JPEG
 ```
 
 Every comparison in this guide is between two RGB colors of the same patch. We convert both to CIELAB and compute the CIEDE2000 color difference (ΔE2000). A value of 1 is about the smallest difference you can see side by side. [Step 6](#6-compare-two-colors) gives the exact calculation.
