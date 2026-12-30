@@ -65,6 +65,22 @@ DECLARED = {
             "sdk api m02",
         )
     },
+    **{
+        line: "Sharpness in RAW Data Edit has its code in the place of this command of the PENPAL accessory"
+        for line in (
+            "sdk api p03",
+            "sdk api p03 1 1 1 1",
+            "sdk api p05",
+            "sdk api p05 1 1 1 1",
+            "sdk api p06",
+            "sdk api p07",
+            "sdk api p08",
+            "sdk api p09",
+            "sdk api p09 1 1 1 1",
+            "sdk api p10",
+            "sdk api p11",
+        )
+    },
 }
 MASK = re.compile(r"0x[0-9a-fA-F]+|\b[0-9a-fA-F]{5,}\b|\b\d{4,}\b")
 

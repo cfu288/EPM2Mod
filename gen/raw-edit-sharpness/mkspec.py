@@ -41,7 +41,7 @@ ORDER = ((0x7F001E2C, 0x7F001E50), 4, 9, (0x7EDF4A45, 0x7EDF4A5E))
 ICONS = ((0x7F002674, 0x7F002704), 16, 9, (0x7EDF5B93, 0x7EDF5BA4))
 LABELS = ((0x7F0030C0, 0x7F003108), 12, 6, (0x7EDF6857, 0x7EDF6865))
 BARS = ((0x7F003150, 0x7F003204), 20, 9, (0x7EDF6A2A, 0x7EDF6A3D))
-# the four places that hold a number of rows: (address of `mov 9,d0` or `cmp N,d2`, its first byte, N)
+# the five places that hold the rows of a table: (address of `mov 9,d0` or `cmp N,d2`, its first byte, N)
 COUNTS = (
     (0x7EDF4A4A, 0x80, 9),
     (0x7EDF4A63, 0x80, 9),

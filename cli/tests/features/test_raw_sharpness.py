@@ -1,0 +1,278 @@
+"""Sharpness on the Custom1 and Custom2 strips of RAW Data Edit (experiments/2026-12-30-raw-edit-sharpness/NOTES.md)."""
+
+from __future__ import annotations
+
+import base64
+import struct
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from fanout import Profile
+from feature_checks import log_on, with_card
+from featurecases import CameraCase, case
+from featurelab import Lab
+from PIL import Image, ImageChops, ImageStat
+from test_raw_art_bkt import (
+    ART_BKT,
+    CURSOR,
+    CUSTOM1,
+    CUSTOM1_MODE,
+    PIN_HOLE,
+    playback,
+)
+
+from epm2mod import camrecipes, camrun
+from epm2mod.testcases import CAMERA, EMULATOR
+
+FEATURE = "Sharpness in RAW Data Edit"
+CURRENT, CUSTOM2 = 0, 2
+#: The Sharpness of Custom1 and of Custom2, and the setting that keeps the row of each strip.
+SHARP = {CUSTOM1: 632, CUSTOM2: 633}
+ROW = {CUSTOM1: 528, CUSTOM2: 529}
+#: Why the emulator's cases do not run on the camera.
+TWIN = "it needs a RAW and a stand-in for the image engine; Sharpness in RAW Data Edit.film_simulation does it on the camera"
+
+
+def on_row(row: int, **values: int):  # type: ignore[no-untyped-def]
+    """A set-up: playback, with the cursor of RAW Data Edit on ``row``; the strips open on Sharpness, Custom1 has an ART
+    entry, and ``custom1`` and ``custom2`` are the slots' Sharpness."""
+
+    def given(lab: Lab, p: Profile) -> None:
+        lab.ask(
+            "put",
+            values={
+                CUSTOM1_MODE: PIN_HOLE,
+                ROW[CUSTOM1]: SHARP[CUSTOM1],
+                ROW[CUSTOM2]: SHARP[CUSTOM2],
+                SHARP[CUSTOM1]: values.get("custom1", 0),
+                SHARP[CUSTOM2]: values.get("custom2", 0),
+            },
+        )
+        playback(lab, p)
+        for _ in range(ART_BKT - row):
+            lab.key("UP")
+
+    return given
+
+
+def logged(lab: Lab, p: Profile) -> None:
+    """A set-up: the cursor on Custom1 as ``on_row``, with Debug Log On since then (``playback``: not from the start)."""
+    on_row(CUSTOM1)(lab, p)
+    lab.live_view()
+    log_on(lab)
+    for key, wait in (("PLAY", 1500), ("OK", 900), ("OK", 1500)):
+        lab.key(key, wait)
+    for _ in range(CUSTOM1 - lab.ask("get", id=CURSOR)):
+        lab.key("DOWN")
+
+
+def sharpness(jpeg: bytes) -> int:
+    """The sharpness that the camera developed a JPEG with (Olympus's CameraSettings tag 0x0506)."""
+    note = jpeg.index(b"OLYMPUS\0II")
+
+    def value(folder: int, wanted: int) -> int:
+        """The value or the place of a tag in a folder of the maker note."""
+        (rows,) = struct.unpack_from("<H", jpeg, note + folder)
+        for n in range(rows):
+            tag, _, _, v = struct.unpack_from("<HHII", jpeg, note + folder + 2 + 12 * n)
+            if tag == wanted:
+                return int(v)
+        raise AssertionError(f"no tag {wanted:#x}")
+
+    at = note + value(value(12, 0x2020), 0x0506)
+    return int(struct.unpack_from("<h", jpeg, at)[0])
+
+
+def values(lab: Lab) -> list[int]:
+    """The Sharpness of Custom1 and of Custom2."""
+    return [lab.ask("get", id=i) for i in SHARP.values()]
+
+
+def develop(lab: Lab) -> int:
+    """OK for the preview, then Yes; the sharpness that the new JPEG records."""
+    lab.key("OK", 8000)
+    lab.key("OK", 15000)
+    (made,) = [f for f in lab.ask("files") if f.endswith(".JPG")]
+    found = sharpness(base64.b64decode(lab.ask("file", path=made)))
+    lab.saw("sharpness of the JPEG", found)
+    return found
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=on_row(CUSTOM1, custom2=1),
+    starts=with_card,
+    covers=["raw_sharpness/step", "raw_sharpness/limit"],
+)
+def test_the_keys(lab: Lab, p: Profile) -> None:
+    """RIGHT and LEFT on the row Sharpness of Custom1 go from -2 to +2, and Custom2 keeps its own value."""
+    lab.key("RIGHT")
+    lab.key("RIGHT RIGHT RIGHT")
+    most = values(lab)
+    lab.key("LEFT LEFT LEFT LEFT LEFT")
+    lab.saw("Custom1 and Custom2", (most, values(lab)))
+    assert (most, values(lab)) == ([2, 1], [-2, 1])
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=on_row(CUSTOM1, custom1=2),
+    starts=with_card,
+    covers=["raw_sharpness/develop"],
+)
+def test_a_film_simulation(lab: Lab, p: Profile) -> None:
+    """A JPEG that I develop with Custom1 and a film simulation has the Sharpness of Custom1."""
+    assert develop(lab) == 2
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=on_row(CUSTOM1),
+    starts=with_card,
+    covers=["raw_sharpness/develop"],
+)
+def test_zero(lab: Lab, p: Profile) -> None:
+    """At 0, a JPEG that I develop with a film simulation has the sharpness of before: 0."""
+    assert develop(lab) == 0
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=on_row(CURRENT, custom1=2, custom2=2),
+    starts=with_card,
+    covers=["raw_sharpness/current"],
+)
+def test_current(lab: Lab, p: Profile) -> None:
+    """A JPEG that I develop with [Current] does not get the Sharpness of the slots."""
+    assert develop(lab) == 0
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=logged,
+    starts=with_card,
+    covers=["raw_sharpness/preview"],
+)
+def test_a_new_preview(lab: Lab, p: Profile) -> None:
+    """After I change Sharpness, OK makes a new preview with the new value. The log shows each step."""
+    with lab.expect_event("raw_sharp_row", setting=632, value=0):
+        lab.key("RIGHT")
+    with lab.expect_event("raw_sharp_use", setting=632, value=0):
+        lab.key("OK", 8000)
+    lab.key("MENU", 1500)  # back to the strip
+    with lab.expect_event("raw_sharp_set", setting=632, value=1):
+        lab.key("RIGHT")
+    with lab.expect_event("raw_sharp_use", setting=632, value=1):
+        lab.key("OK", 8000)
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera="it needs the camera switched off and on",
+    starts=with_card,
+    covers=["raw_sharpness/off-on"],
+)
+def test_kept(lab: Lab, p: Profile) -> None:
+    """The Sharpness of both slots is there after I switch the camera off and on."""
+    lab.ask("put", values={SHARP[CUSTOM1]: 2, SHARP[CUSTOM2]: -2})
+    with tempfile.TemporaryDirectory() as folder:
+        lab.restart(Path(folder) / "state.json")
+    assert values(lab) == [2, -2]
+
+
+def detail(path: str) -> float:
+    """How much neighboring pixels of a photo differ in brightness, on average."""
+    picture = Image.open(path).convert("L")
+    return float(
+        ImageStat.Stat(
+            ImageChops.difference(picture, ImageChops.offset(picture, 1, 0))
+        ).mean[0]
+    )
+
+
+def developed(c: CameraCase, slot: int, setting: int) -> dict[str, Any]:
+    """Develop the card's last picture, a RAW, with a slot at a Sharpness; the JPEG."""
+    c.put({SHARP[slot]: setting})
+    c.wrote |= {CURSOR, 159, 681}
+    before = len(c.log("raw_sharp_use"))
+
+    def press() -> None:
+        """The menu's way to RAW Data Edit, the row, Yes."""
+        camrun.to_live_view(c.env.link, c.lab.wait, camrun.PACE)
+        camrecipes.to_raw_data_edit(c.env.cam)
+        steps = slot - c.lab.ask("get", id=CURSOR)
+        for _ in range(abs(steps)):
+            c.lab.press("DOWN" if steps > 0 else "UP")
+        c.lab.press("OK OK")
+
+    (photo,) = c.take(1, press, kinds=("JPG",))
+    used = [r["args"] for r in c.log("raw_sharp_use")[before:]]
+    c.measure(
+        f"the log at {setting:+d}",
+        used[-1:],
+        [{"setting": SHARP[slot], "value": setting}],
+    )
+    try:
+        found: int | None = sharpness(Path(photo["path"]).read_bytes())
+    except ValueError:  # the rehearsal's photo has no maker note
+        found = None
+    c.measure(f"sharpness of the JPEG at {setting:+d}", found, setting)
+    return photo
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=150,
+    shutter=1,
+    uses=("film simulations",),
+    card="raw",
+    covers=["raw_sharpness/develop"],
+    camera_only=("sharpness of the JPEG", "detail"),
+)
+def test_film_simulation(c: CameraCase) -> None:
+    """One RAW, developed with Custom1 and a film simulation at -2, 0 and +2, shows more detail at each step."""
+    c.start({10: 4, 111: 2, 363: 0, CUSTOM1_MODE: PIN_HOLE, 511: 0})
+    c.take(1, keep=True)
+    seen = [detail(developed(c, CUSTOM1, v)["path"]) for v in (-2, 0, 2)]
+    c.notes["detail at -2, 0 and +2"] = seen
+    c.measure("detail rises", seen[0] < seen[1] < seen[2], True)
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=75,
+    shutter=1,
+    card="raw",
+    covers=["raw_sharpness/develop"],
+    camera_only=("sharpness of the JPEG",),
+)
+def test_custom2(c: CameraCase) -> None:
+    """A JPEG that I develop with Custom2 has the Sharpness of Custom2, not of Custom1."""
+    c.start({10: 4, 111: 2, 363: 0, SHARP[CUSTOM1]: 2, 510: PIN_HOLE, 512: 0})
+    c.take(1, keep=True)
+    developed(c, CUSTOM2, -1)
