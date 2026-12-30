@@ -25,7 +25,7 @@ _spec = importlib.util.spec_from_file_location("runner", os.path.join(ROOT, "gen
 runner = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(runner)  # its strict reference test of the `sdk api` handlers
 
-NAME, BASE_BUILD, BUILD, LABEL = "raw-edit-sharpness", "webcam-19", "raw-edit-sharpness-1", "2027.03.17"
+NAME, BASE_BUILD, BUILD, LABEL = "raw-edit-sharpness", "webcam-19", "raw-edit-sharpness-1", "2027.03.18"
 RUNS = (
     ("p03", "p03"),
     ("p05", "p11"),
@@ -64,7 +64,7 @@ WHAT = {
     ".set": "after a key changed a row's value: CONTROLLER -> SET, which logs raw_sharp_set first",
 }
 TARGETS = {"LOADER": 0x7E94216B, "GETINFO": 0x7E67F822, "ALLOC": 0x7EBA62E3, "CONTROLLER": 0x7E9C9E9A}
-ARGS = [{"name": "setting", "format": "dec"}, {"name": "value", "format": "dec"}]
+ARGS = [{"name": "setting", "format": "dec"}, {"name": "value", "format": "sdec"}]
 EVENTS = [
     {
         "id": 2840 + i,
