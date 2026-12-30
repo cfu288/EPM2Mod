@@ -81,6 +81,39 @@ DECLARED = {
             "sdk api p11",
         )
     },
+    **{
+        line: "raw-edit-probe-1, a build for one camera test, has its code in the place of this command of the PENPAL accessory"
+        for line in (
+            "sdk api p13",
+            "sdk api p13 1 1 1 1",
+            "sdk api p14",
+            "sdk api p15",
+            "sdk api p16",
+            "sdk api p17",
+            "sdk api p17 1 1 1 1",
+            "sdk api p18",
+            "sdk api p19",
+            "sdk api p19 1 1 1 1",
+            "sdk api p20",
+            "sdk api p20 1 1 1 1",
+            "sdk api p21",
+            "sdk api p22",
+            "sdk api p23",
+            "sdk api p23 1 1 1 1",
+            "sdk api p24",
+            "sdk api p25",
+            "sdk api p25 1 1 1 1",
+            "sdk api p26",
+            "sdk api p27",
+            "sdk api p28",
+            "sdk api p28 1 1 1 1",
+            "sdk api p29",
+            "sdk api p30",
+            "sdk api p30 1 1 1 1",
+            "sdk api p31",
+            "sdk api p31 1 1 1 1 1",
+        )
+    },
 }
 MASK = re.compile(r"0x[0-9a-fA-F]+|\b[0-9a-fA-F]{5,}\b|\b\d{4,}\b")
 

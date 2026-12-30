@@ -1,0 +1,346 @@
+{
+ "name": "raw-edit-probe",
+ "description": "A probe for one camera test, not a feature. Setting 293 = 1 to 20 gives a RAW development with Custom1 or Custom2 one of the built-in edits of gen/raw-edit-probe/mkspec.py: hue, saturation and luminance of eight colors, grain with a weight, a glow of the bright areas. Every other value of the setting, and every other development, changes nothing. 1824 B from 0x7E9BA8A4 in place of the PENPAL developer commands `sdk api` p13 to p31 (segment 2), and two calls in segments 2 and 3. Nothing in segment 1. Needs the specs of data/builds/webcam-19.json before it, and a log spec after it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_events": [
+  {
+   "id": 2860,
+   "name": "raw_probe_start",
+   "level": "info",
+   "doc": "A RAW development with a built-in edit starts. use.variant = setting 293, use.row = 1 Custom1, 2 Custom2, use.mode = the Picture Mode; weight.grain and weight.halation of 256",
+   "args": [
+    {
+     "name": "use",
+     "format": "hex",
+     "fields": [
+      {
+       "name": "variant",
+       "shift": 0,
+       "bits": 8,
+       "format": "dec"
+      },
+      {
+       "name": "row",
+       "shift": 8,
+       "bits": 8,
+       "format": "dec"
+      },
+      {
+       "name": "mode",
+       "shift": 16,
+       "bits": 8,
+       "format": "dec"
+      }
+     ]
+    },
+    {
+     "name": "weight",
+     "format": "hex",
+     "fields": [
+      {
+       "name": "grain",
+       "shift": 0,
+       "bits": 16,
+       "format": "dec"
+      },
+      {
+       "name": "halation",
+       "shift": 16,
+       "bits": 16,
+       "format": "dec"
+      }
+     ]
+    }
+   ],
+   "spec": "raw-edit-probe",
+   "feature": "raw"
+  },
+  {
+   "id": 2861,
+   "name": "raw_probe_table",
+   "level": "info",
+   "doc": "The color table of the development: records.before and records.after = its records in use, one bit each; sum = the sum of its 757 words",
+   "args": [
+    {
+     "name": "records",
+     "format": "hex",
+     "fields": [
+      {
+       "name": "before",
+       "shift": 0,
+       "bits": 16,
+       "format": "hex"
+      },
+      {
+       "name": "after",
+       "shift": 16,
+       "bits": 16,
+       "format": "hex"
+      }
+     ]
+    },
+    {
+     "name": "sum",
+     "format": "hex"
+    }
+   ],
+   "spec": "raw-edit-probe",
+   "feature": "raw"
+  },
+  {
+   "id": 2862,
+   "name": "raw_probe_end",
+   "level": "info",
+   "doc": "The development ended and the edit is taken away. result = the answer of the camera's own request; table = the color table of the next job",
+   "args": [
+    {
+     "name": "result",
+     "format": "dec"
+    },
+    {
+     "name": "table",
+     "format": "hex"
+    }
+   ],
+   "spec": "raw-edit-probe",
+   "feature": "raw"
+  },
+  {
+   "id": 2863,
+   "name": "raw_probe_add",
+   "level": "info",
+   "doc": "The adder starts: pass = 0x600000 the grain, 0x80000 the halation; weight of 256",
+   "args": [
+    {
+     "name": "pass",
+     "format": "hex"
+    },
+    {
+     "name": "weight",
+     "format": "dec"
+    }
+   ],
+   "spec": "raw-edit-probe",
+   "feature": "raw"
+  },
+  {
+   "id": 2864,
+   "name": "raw_probe_glow",
+   "level": "info",
+   "doc": "The small picture is a glow now: pairs = its pairs of pixels over the threshold; middle = the four bytes of the pair in its middle before the change",
+   "args": [
+    {
+     "name": "pairs",
+     "format": "dec"
+    },
+    {
+     "name": "middle",
+     "format": "hex"
+    }
+   ],
+   "spec": "raw-edit-probe",
+   "feature": "raw"
+  }
+ ],
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x599884",
+   "expect": "fafe54fea004c2483e2210fccce0cbbf7e4204fcccaf79bf7e420898dd2355b4ff000c98dd5e27feff3014fcdc50c1bf7edd5127feff3014fcdccab2c07edd4427feff3014fcdcdab2c07eccb2003df8200c210cfccc39b4bf7e42044708ddfc54b4ff000c580ca001c9443cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540dd3d64b4ff2004fcdd4fb2c07e800b98dded63b4ff30088001ca46a002c9483cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540ddf763b4ff2004fcdd5ab2c07e800b98dda763b4ff30088002fa919801ca11fcdc5d0fc07edd8526feff3014ca35cdf9530004f008f1e9f82a30fcccc30f9a7e04f0f282fccc0d040500dd2a3cfbff800488dd9026feffb01c88ddb560feff800800fafeac01dfa008cfa0f8fefccdb9530004f008fcddc30f9a7ef82a3400f0f282fccc0e040500ddec3bfbff800488dd5226feffb01c88dd7760feff800800dfa00ccfa0f8fefccd7f530004f008fcddc30f9a7ef82a3800f0f282fccc0f040500ddb23bfbff800488dd1826feffb01c88dd3d60feff800800dfa00ccfa0f8fefccd45530004f008fcddc30f9a7ef82a3c00f0f282fccc10040500dd783bfbff800488ddde25feffb01c88dd0360feff800800dfa00ccfa0fafe54fea004c2483e2210fccce0cbbf7e4204fcccfd79bf7e420898dd3253b4ff000c98dd6d25feff3014fcdc50c1bf7edd6025feff3014fcdccab2c07edd5325feff3014fcdcdab2c07eccb2003df8200c210cfccc39b4bf7e42044708dd0b53b4ff000c580ca001c9443cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540dd4c62b4ff2004fcdd4fb2c07e800b98ddfc61b4ff30088001ca46a002c9483cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540dd0662b4ff2004fcdd4fb2c07e800b98ddb661b4ff30088002fa919801ca11fcdc5d0fc07edd9424feff3014ca35cd08520004f008f1e9f82a40fcccc30f9a7e04f0f282fccc11040500dd393afbff800488dd9f24feffb01c88ddc45efeff800800fafeac01dfa008cfa0f8fefccdc8510004f008fcddc30f9a7ef82a4400f0f282fccc12040500ddfb39fbff800488dd6124feffb01c88dd865efeff800800dfa00ccfa0fafe54fea004c23a3e2210fccceab2c07e4204fccc257abf7e420898ddb551b4ff000c98ddf023feff3014fcdcc473bf7edde323feff3014fcdc02b3c07eca293df8200c210cfccc39b4bf7e42044708dd9c51b4ff000c580ca000c806a010c711fcdc11b3c07eddad23feff3014ca398501f104fa919c01cd19510004f0083df82a48fad11001f0f282fccc13040500dd4e39fbff800488ddb423feffb01c88ddd95dfeff800800fafeac01dfa008cfa0fafeecfea004c2473e2210fccce0cbbf7e4204fccc3d7abf7e420898dd0451b4ff000c98dd3f23feff3014fcdc50c1bf7edd3223feff3014fcdccab2c07edd2523feff3014fcdcdab2c07eca633df8200c210cfccc39b4bf7e42044708ddde50b4ff000c580ca001c91d3efad21001800afa9210018014fa9211018028fa9212018050ca1fa002c9213efad21001800cfa9210018017fa921101802cfa9212018055fa921301ca11fcdc5d0fc07eddb522feff3014ca2dcd2950000499f008f82a4cf0f282fccc14040500dd6238fbff800488ddc822feffb01c88dded5cfeff800800fafe1401dfa008cf80f8fefccdf14f0004f004f82550f0f182fccc15040500dd2b38fbff800488dd9122feffb01c88ddb65cfeff800800df8008cfa0f8fef8cdbe4f0004f0083df82a5451f0f282fccc16040500ddf637fbff800488dd5c22feffb01c88dd815cfeff8008f8bc04fcdcce45c07edd4422feffb01c00dfa010cfb0fafe30f5a004c2423e2210fccc1eb3c07e4204fccc7a7abf7e420898dda04fb4ff000c98dddb21feff3014fcdc38b3c07eddce21feff3014fcdc40b3c07eddc121feff3014cc8b003df8200c210cfccc42babf7e42044708dd7f4fb4ff000ccd1d4f0004f8bc0c3ef1d9290ef0083ff82a58fad310019df0f2f1e2fccc17040500dd4837fbff8004f1d8ddad21feffb01cf1d8ddd15bfeff8008f8bc0efcdc5eb3c07edd9421feffb01cf8bc0e08a8c32188fcdc68b3c07edd7f21feffb01c9ccdd5f2b00cf8bc0e48fad39c00a2c0e300fafed00adfb00ccfa0f8fef8cd9f4e0004f0083df82a5c51f0f282fccc18040500ddd736fbff800488dd3d21feffb01c88dd625bfeff8008f8bc04fcdcce45c07edd2521feffb01c00dfa010cfb0fafe30f5a004c2423e2210fccc1eb3c07e4204fcccac7abf7e420898dd814eb4ff000c98ddbc20feff3014fcdc38b3c07eddaf20feff3014fcdc40b3c07edda220feff3014cc8b003df8200c210cfccc42babf7e42044708dd604eb4ff000ccdfe4d0004f8bc0c3ef1d9290ef0083ff82a60fad310019df0f2f1e2fccc19",
+   "new": "dd7e4fccff000482fccc25010000dd704fccff000414e8df80084208460c4310fccc25010000dd584fccff00041482aa00c905cc6801aa14c705cc6101fccc0f020000dd3b4fccff00041483af00c905cc4b01af02c705cc44015c10f80004dded14f9ff80089388f8c003fcde1caf9b7ef16272fc81ec834fbef80204fc81f0834fbefc475f400000f8c108f21df8c108f219f1e02c2c0bddf5ebb0ff0000fcde84b8787efc435f400000a064c008fcde2807e47e724214f1e0fca9ef834fbef8e120c80afca484b8787ef1e0cdf700f028fccc00784fbe98cdd2000004fcdddcae9b7e8a06f001f80104cdc0000004210c2affc9f2fcdcf3420000f17c3d21188506f040f05100f050414529ffc9f5fcdcf3420000f17cfca9ef834fbe84f8c402f8e001f8500584f8c403f8e001f85001f8e10cc8068001f050cd7b0000045808590c5c10ddb5beb4ffc00c82581498cd5a000004fcdddcae9b7e8f06f001f80108cd48000004210c2bffc9f2fcdcf3420000f17c3d21188506f041f050414529ffc9f8cd31000004f002892c2e0bddfdeab0ff000088dff0405808590c5c10dd5abeb4ffc00cdff04060fcd00000004060df0004fcdc720151602cff00f050df0004fcde00784fbe2df5027062505229ffc9fafca4d0834fbe42080cfca4ec834fbefce0ffffff00c87708fcded4834fbefca9ef834fbef8e103a502c90904aa05c8048502a501c90689f8e101fcddec834fbe9f03f04110a500c80ca501c907f23040ca0300f052454923ffbf00c9e748aa08c9be08fca4d0834fbe8501f299f1e0f204c916f1d0f214fc81d0834fbecd3d00c0244caf02c80748aa0cc9d9fcdc00784fbe002df50278e85029ffc9fbf1e059081dfca4d0834fbef8c010f2112c2d0bdd08eab0ff0000dff0284e08801cf248f1e2fcd200784fbefcdd0cae9b7e85077162515229ffc9faaf00c814fca428ae9b7ef812f0fcac2cae9b7ef872f404aa06c0072afa2d4005f8c205f1e5fcd150794fbef169470cf169471008fcdc30ae9b7e88a008c304800854f31088545d10f161fa158001fcdc54ae9b7e88a002c3048002e0f49088e05d0cf161fa7500032d003ffa75c00348aa10c9c25a085c10fcddd5834fbe8004cd2c00f0285c102002fcddd4834fbe8004cd1b00f0285c0cfad08004fcddd6834fbe8002cd0800f028dfc024420892974a0c0ccd2500c014824ccd1e00c01481f108f8e0fff8c208f218f0725808f16286af10c9e6dff02858204208f8e30ffcdc5aae9b7ef43c8cf8e0078503f241f407108df8c506c80344868506f109f244f8c703f8e3078503f24df41711f249e45908a500c805f23040a000c203002d1a02f244fac08000f8c808dfc014f8fefcfccc6cae9b7edd1dd9d6fff01cdf0004cff0f8fef04308470cfca8ef834fbef8e010c868f82918f82120f06cf86002f243f8c701fa02a04bf1e39500728115f8c41014fac138ffc20304fac038ffc20300e1c8034586f8c203f106f8c604f8c20884e0e4f8c402f8c018f108e4f8c110e4fcc00080008062522bffc9c1f1d59c2c300bdd2de8b0ff00005c085d0cf8fe10cef0dcac6bd6ffcff0f8fed09297f80f1cfcaef0834fbefccc00006000ca41cff0f8fed09297f80320a000c80ff1e0ddbac5b4ff000400f81320f80314a000c810f86602dd7ce7d6ffc00c00f81314f80f18fcaef2834fbefccc0000080042188002dde8e7d6ffc00c1ca001c8078001cc86005918f1e82c2f0bdda5e7b0ff0000fccc00000010dd7bdfd6ffa00c4314fccc00000010f8100c00f850252c0001f87020f878225918fcc900006000c9078010f850249820503d211cdd7ae2d6ff300cf8024c42043d211c4708f803248d5c14ddb1dfd6fff014fccc8c80857e420458182d9c015c1499dd1578d6fff040f8064cf81724dff040000000ff7f0000ff030000ff031c07000178000000800e800980090000e4f800fe88ff00001500080015150808152a0810003f0818003f0820003f0828003f0830003f0738003f003f20001f20003f05060747c7000102029a0363e304ac050000ffff000000000100832a727effff010000000200382b727effff030000000400822d727effff070000000800e330727effff0f00000010008b32727effff1f000000200019ad9b7effff7f0000008000dc35727effffff00000000018336727effffff7f00000080e036727effffffffc86d857e00000000ffff0000cc6d857e0000000000000100d06d857e7eac9b7e6de7717ed46d857effffffffffff01007c7e857e91ac9b7ec018727e887e857e31ad9b7e551a727e00000000000000000500000000000000000500000000000000fb00000000000000000500000000000500000100000000000500010000000000000501000000000000fb020000000005fc0301000000000000000400000000000000044000000000000004800000000000000400010000000000080000000000000008000080000000001800008000000000180000000105fc031d400080000000002000000000",
+   "_addr": "0x7E9BA8A4",
+   "_note": "probe.s: code, constants and the list of 20 variants, 1824 B in the bytes of `sdk api` handlers"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A04",
+   "expect": "a2a89b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A24",
+   "_note": "`sdk api` table, p13's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A10",
+   "expect": "e5a99b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A30",
+   "_note": "`sdk api` table, p14's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A1C",
+   "expect": "1faa9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A3C",
+   "_note": "`sdk api` table, p15's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A28",
+   "expect": "59aa9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A48",
+   "_note": "`sdk api` table, p16's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A34",
+   "expect": "93aa9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A54",
+   "_note": "`sdk api` table, p17's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A40",
+   "expect": "d6ab9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A60",
+   "_note": "`sdk api` table, p18's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A4C",
+   "expect": "10ac9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A6C",
+   "_note": "`sdk api` table, p19's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A58",
+   "expect": "c1ac9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A78",
+   "_note": "`sdk api` table, p20's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A64",
+   "expect": "adad9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A84",
+   "_note": "`sdk api` table, p21's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A70",
+   "expect": "e0ad9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A90",
+   "_note": "`sdk api` table, p22's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A7C",
+   "expect": "25ae9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A9C",
+   "_note": "`sdk api` table, p23's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A88",
+   "expect": "ffae9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AA8",
+   "_note": "`sdk api` table, p24's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A94",
+   "expect": "44af9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AB4",
+   "_note": "`sdk api` table, p25's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AA0",
+   "expect": "1eb09b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AC0",
+   "_note": "`sdk api` table, p26's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AAC",
+   "expect": "63b09b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9ACC",
+   "_note": "`sdk api` table, p27's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AB8",
+   "expect": "a8b09b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AD8",
+   "_note": "`sdk api` table, p28's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AC4",
+   "expect": "56b19b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AE4",
+   "_note": "`sdk api` table, p29's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AD0",
+   "expect": "9bb19b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AF0",
+   "_note": "`sdk api` table, p30's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8ADC",
+   "expect": "c3b29b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AFC",
+   "_note": "`sdk api` table, p31's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x527EC8",
+   "expect": "ddb7d9bbffc00c",
+   "new": "ddd6190700f040",
+   "_addr": "0x7E948EE8",
+   "_note": "play_rec_raw_edit, the call that sends a RAW development and waits for it: -> RUN, which puts the edit in place before it and takes it away after it"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x6AE7CF",
+   "expect": "dd3300bbff0004",
+   "new": "ddb5b0eeff8008",
+   "_addr": "0x7EACF7EF",
+   "_note": "change check of the preview: the kelvin value -> CHECK, which adds the variant"
+  }
+ ]
+}

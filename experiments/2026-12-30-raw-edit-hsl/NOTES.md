@@ -7,6 +7,9 @@ The edit must work on top of the film simulation or Picture Mode of the slot.
 table in RAM, and the next development gets Olympus's again. No camera has run it. The picture itself is computed with a
 model that is fitted to camera JPEGs, because the emulator does not run the image hardware.
 
+**Sections 3, 8, 10, and risk 3 of section 12 are out of date.** The edit needs no code in segment 1, and its space is found. See
+[PROBE.md](PROBE.md) for the new design, the probe build, and the camera run.
+
 Labels: **V** verified, **I** inferred, **U** unknown. "V code" is read in the stock v1.6 bytes. "V emulator" is seen in a run
 of webcam-19 with the prototype. "V camera data" is computed from JPEGs that the camera made in November.
 
