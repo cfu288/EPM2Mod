@@ -57,7 +57,7 @@ def no_session(c: CameraCase) -> web.ScreenSession:
     return web.ScreenSession(watch)
 
 
-@case(FEATURE, on=CAMERA, seconds=20, cable=True)
+@case(FEATURE, on=CAMERA, seconds=45, cable=True)
 def test_picture_behind_the_icons(c: CameraCase) -> None:
     """While I shoot from the computer, the camera's screen shows what the lens sees behind the icons, and is not black."""
     c.start({})

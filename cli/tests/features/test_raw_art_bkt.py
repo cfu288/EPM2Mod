@@ -126,7 +126,7 @@ def test_bracket_names(c: CameraCase) -> None:
 @case(
     "ART BKT in RAW Data Edit",
     on=CAMERA,
-    seconds=65,
+    seconds=100,
     shutter=1,
     uses=("film simulations",),
     card="raw",

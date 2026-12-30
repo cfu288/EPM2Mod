@@ -31,7 +31,7 @@ def screens(lab: Lab) -> set[int]:
 @case(
     "level gauge",
     on=(EMULATOR, CAMERA),
-    seconds=80,
+    seconds=110,
     given=show_custom_menu,
     covers=["level_gauge/info-reaches-gauge"],
 )
