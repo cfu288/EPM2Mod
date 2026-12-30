@@ -233,6 +233,10 @@ def card_flags(camera: Menu) -> dict[str, int]:
     return flags
 
 
+#: the GUI states of the camera as it opens live view: no screen yet, and the first one of live view
+OPENING = (0x0002, 0x5000)
+
+
 class Camera(Menu):
     """An open camera. ``connect`` opens it; ``state``, ``usb_switch`` and ``webcam`` open it themselves."""
 
@@ -1731,10 +1735,12 @@ class Camera(Menu):
             )
 
     def _shoot(self) -> None:
-        """Open our session with live view, unless it holds it already."""
+        """Open our session with live view, unless it holds it already, and wait until live view is open."""
         if not self.shooting:
             camrecipes.start_shooting(self.cam)
             self.shooting = True
+        # just after it connects the camera can leave live view once more and open it again (camera 2026-12-30)
+        self.until(lambda: self.gui() not in OPENING, camrecipes.LIVE_WAIT)
 
     def _granted(self, lines: list[str]) -> None:
         """Send lines that only save a Myset, past the allow-list."""

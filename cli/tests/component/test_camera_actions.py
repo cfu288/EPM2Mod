@@ -431,6 +431,15 @@ def test_focus(camera: Camera, body: FakeCamera, monkeypatch: pytest.MonkeyPatch
     assert sent(camera, "shell")[before:] == ["ui key skey 256 0", "ui key skey 256 1"]
 
 
+def test_focus_waits_while_live_view_opens(camera: Camera, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The states that the camera showed just after it connected (camera 2026-12-30)."""
+    states = iter([0x5100, 0x0002, 0x0002, 0x5000])  # start_shooting reads the first
+    real = camprim.gui_state
+    monkeypatch.setattr(camprim, "gui_state", lambda link: next(states, None) or real(link))
+    camera.shooting = False
+    assert camera.focus().locked and next(states, None) is None
+
+
 def test_the_clock(camera: Camera, body: FakeCamera, monkeypatch: pytest.MonkeyPatch) -> None:
     body.clock = "0000/00/00 00:00:00"
     assert camera.clock() is None
