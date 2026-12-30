@@ -50,7 +50,7 @@ PC_STATE, MTP = 0x605EFE80, 2
 NO_HANDS = "a person has to change the lens"
 LAB = "the lab changes the cable, the USB mode or the clock by itself; gen/playback-cable/PLAN.md names the camera case or says why there is none"
 #: The Debug Log's record of the choice: USB mode 2 is MTP, and photos 1 is no print screen.
-PHOTOS = {"what": {"mode": 2, "photos": 1}, "webcam": 0}
+PHOTOS = {"mode": 2, "photos": 1, "webcam": 0}
 
 
 def lab(bench: Bench) -> list[str]:
@@ -234,7 +234,7 @@ def live(lab: Lab) -> bool:
 
 def photos_show(lab: Lab) -> None:
     """PLAY opens playback, and not the print screen, which has the same GUI state."""
-    with lab.expect_event("playback_usb", mode=2, photos=1, webcam=0):
+    with lab.expect_event("playback_usb", **PHOTOS):
         lab.key("PLAY", 1500)
     assert lab.until(lambda: lab.gui() == PLAYBACK), hex(lab.gui())
 
@@ -453,7 +453,15 @@ def leave_playback(c: CameraCase, how: str) -> None:
 
 def choices(c: CameraCase) -> list[Any]:
     """What the camera chose at each press of PLAY since the case began."""
-    return [r["args"] for r in c.log("playback_usb")]
+    records = [r["args"] for r in c.log("playback_usb")]
+    return [
+        {
+            "mode": r["what"]["mode"],
+            "photos": r["what"]["photos"],
+            "webcam": r["webcam"],
+        }
+        for r in records
+    ]
 
 
 @case(
