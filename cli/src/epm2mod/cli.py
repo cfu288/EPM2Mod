@@ -2506,7 +2506,7 @@ def _cam_restart(args: argparse.Namespace, ctx: Context) -> int:
 
     with Camera.connect(ctx.checkout(), say=_hint) as camera:
         camera.restart()
-        mode = camera.mode
+        mode = camera.usb
     if args.json:
         _document(args.command_name, True, usb=mode)
     else:
@@ -2762,7 +2762,8 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera webcam`` until Ctrl-C, SIGTERM, SIGHUP, ``--stop-file`` or ``--seconds``."""
     import threading
 
-    from . import camconnect, camlink, cammovie, camwebcam, macptp, testplan
+    from . import camtether, camwebcam, testplan
+    from .camera import Camera
 
     checkout = ctx.checkout()
     decoder = camwebcam.Decoder(args.width)
@@ -2779,80 +2780,32 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
                     stop.set()
 
         threading.Thread(target=watch, daemon=True).start()
-    latest, report = camwebcam.Latest(), camwebcam.Report()
-    server = camwebcam.serve(latest, report, args.port)
-
-    def say(text: str) -> None:
-        """A line on stderr."""
-        print(text, file=sys.stderr, flush=True)
-
-    say(
-        f"webcam: OBS Media Source http://127.0.0.1:{args.port}/stream.mjpg, "
-        f"Browser source http://127.0.0.1:{args.port}/"
+    report = camwebcam.Report()
+    folder = Path(args.tether).expanduser() if args.tether else None
+    photos = Camera.webcam(
+        checkout,
+        decoder,
+        report,
+        stop,
+        args.port,
+        seconds=args.seconds,
+        segment=args.segment,
+        folder=folder,
+        shots=args.shoot,
+        save=Path(args.report) if args.report else None,
+        say=_hint,
     )
-
-    def open_link() -> camlink.Transport:
-        """The camera over MTP; its USB product id goes into the report."""
-        _, link = camconnect.open_link(checkout)
-        report.product = link.product
-        return link
-
-    if args.shoot and not args.tether:
-        raise UsageError("--shoot needs --tether DIR")
-    report.requested_photos = args.shoot
-    session = camwebcam.Session() if args.tether else None
-    tethered: list[Any] = []  # the tether's report, once it ended
-    if session is not None:
-        from . import camtether
-
-        def unused() -> camlink.Transport:
-            """A stream run uses the stream's link."""
-            raise AssertionError("a tether run on the stream opens no link")
-
-        tether = camtether.Tether(
-            unused, Path(args.tether).expanduser(), say=_hint, stream=session
-        )
-        tether.shots_asked = args.shoot
-
-        def ride() -> None:
-            """The tether run, until its shots landed or the stream ends."""
-            try:
-                tethered.append(tether.run(first_wait=None))
-            except Exception as error:  # the stream goes on; the report says why
-                _hint(f"tether: {error}")
-
-        riding = threading.Thread(target=ride, daemon=True)
-        riding.start()
-    try:
-        camwebcam.run(
-            lambda: cammovie.open_recorder(open_link, say, journal=macptp.JOURNAL),
-            decoder,
-            latest,
-            report,
-            stop,
-            seconds=args.seconds,
-            say=say,
-            segment=args.segment,
-            session=session,
-        )
-    finally:
-        server.shutdown()
-        if session is not None:
-            tether.stop()
-            riding.join(10)
-        if args.report:
-            report.save(Path(args.report))
-    if session is None:
+    if folder is None:
         return 0
-    checks = list(camtether.verdict(tethered[0], args.shoot)) if tethered else []
+    checks = list(camtether.verdict(photos, args.shoot)) if photos else []
     checks += [
         v
         for v in camwebcam.verdicts(json.loads(json.dumps(report.snapshot())))
         if v[0] == "W13"
     ]
-    print(f"{len(tethered[0].files) if tethered else 0} files written")
+    print(f"{len(photos.files) if photos else 0} files written")
     print("\n".join(testplan.verdict_lines(checks)))
-    return 0 if tethered and all(passed for _, passed, _ in checks) else DIFFERS
+    return 0 if photos and all(passed for _, passed, _ in checks) else DIFFERS
 
 
 def _cam_commands(args: argparse.Namespace, ctx: Context) -> int:

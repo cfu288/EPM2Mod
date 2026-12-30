@@ -601,5 +601,7 @@ class FakeLink:
         return out
 
     def close(self) -> None:
-        """End the session."""
+        """End the session, as camlink.PtpTransport does."""
+        if self.lived and not self.closed:
+            self.log.append(("end",))
         self.closed = True

@@ -363,6 +363,7 @@ class App:
     def _read_label(self) -> None:
         """Open the camera, read its build label and whether it has tethering, close it. A camera that did not open is read
         again at the next call."""
+        from . import camrecipes
         from .camera import Camera
 
         try:
@@ -371,7 +372,7 @@ class App:
             self.reading = False
             return
         try:
-            label, self.tethers = Camera(link).firmware()
+            label, self.tethers = Camera(camrecipes.Cam(link)).firmware()
             self.label = label
         except (UnavailableError, PermissionError):
             pass
