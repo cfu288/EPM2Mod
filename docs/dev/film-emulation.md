@@ -2,7 +2,7 @@
 
 The Olympus PEN E-PM2 has no 3D lookup table (LUT), a table that maps input colors to output colors. Instead, EPM2Mod approximates each film simulation by fitting parameters for the camera's built-in color stages so the camera JPEG matches a target software rendering. Across 31 color film simulations measured on the camera, natural colors land at a median ΔE (the size of a color difference, where 1 to 2 is visible only side by side) of 1.04 from their target.
 
-You can use these simulations or build one from a LUT on the website by following the [film simulations guide](../guide/film-looks.md). For details on other parts of the system, see [colour-pipeline.md](colour-pipeline.md) for the hardware stages, [commands-lut.md](commands-lut.md) for the LUT fitter command, and [look-file-format.md](../reference/look-file-format.md) for the `EPM2LOOK.BIN` file format.
+You can use these simulations or build one from a LUT on the website by following the [film simulations guide](../guide/film-looks.md). For details on other parts of the system, see [colour-pipeline.md](colour-pipeline.md) for the hardware stages, [lut-fitter.md](lut-fitter.md) for the fitting process step by step, [commands-lut.md](commands-lut.md) for the LUT fitter command, and [look-file-format.md](../reference/look-file-format.md) for the `EPM2LOOK.BIN` file format.
 
 Building and verifying a simulation follows four steps:
 

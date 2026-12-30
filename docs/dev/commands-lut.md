@@ -9,7 +9,7 @@ The website runs the same fitter in the browser under "Create a film simulation 
 - `lut camera-check` tests the fitter's predictions on a real camera.
 - `lut refit-model` corrects the camera model using the JPEGs from a camera check.
 
-For how the fitting method works, see [film-emulation.md](film-emulation.md). For all command-line flags, see the [command-line reference](../reference/cli.md#epm2mod-lut).
+For how the fitting method works, see [lut-fitter.md](lut-fitter.md). For all command-line flags, see the [command-line reference](../reference/cli.md#epm2mod-lut).
 
 ## lut convert
 
