@@ -110,7 +110,7 @@ The panel lay on the table in the picture and faced the lens. The camera focused
 
 ## Addendum 2026-12-30: a relay that unplugs the USB cable
 
-An Adafruit 4409 relay switches the red 5 V wire of a USB extension cable between the Pi and the camera. The other wires of the cable stay whole. The red wire goes through COM and NC, so the camera has the 5 V while the Pi is off. The relay's signal is on GPIO27 (pin 13), its power on pin 17 (3.3 V) and its ground on pin 20. [`relay/wiring.py`](relay/wiring.py) draws all the wiring.
+An Adafruit 4409 relay switches the red 5 V wire of a USB extension cable between the Pi and the camera. The other wires were cut too, and each was soldered back to itself (owner). The red wire goes through COM and NC, so the camera has the 5 V while the Pi is off. The relay's signal is on GPIO27 (pin 13), its power on pin 17 (3.3 V) and its ground on pin 20. [`relay/wiring.py`](relay/wiring.py) draws all the wiring.
 
 **Cutting the 5 V works as an unplug, and giving it back works as a plug (V).** The earlier guess in `BUILD.md`, that the camera senses the plug itself, was wrong.
 
@@ -124,6 +124,17 @@ So a program must ask the camera for an answer, because the Pi's device list can
 
 **A card script runs with nobody at the camera (V).** [`relay/card_run.py`](relay/card_run.py) puts the script on the card and arms it (setting 448 = 2), cuts the 5 V, presses ON/OFF with the servo, waits, presses again, and gives the 5 V back. The camera then comes back in USB mode Storage, because the root of the card reads at about 1 KB/s over MTP. `Light Box.two_photos` passed this way twice. The second run followed the removal of the older screen copies from the card, because the camera keeps the old date on a file that it writes again.
 
-**The Pi restarted three times during camera tests with this cable (V).** Nothing was logged before each restart. After the third one, the reset register read 0x20, which names the watchdog and not a loss of power (I). No undervoltage was recorded (V). The Pi alone ran at full load for 3 minutes without a restart (V). Photo reads through this cable failed with an I/O error twice: the first read of all, and after 220 good reads of one photo (V). Whether the opened cable causes the restarts is unknown (U). The next probe is the same photo reads with the camera's cable plugged directly into the Pi.
+**The Pi restarted three times during camera tests with this cable (V).** Nothing was logged before each restart. After the third one, the reset register read 0x20, which names the watchdog and not a loss of power (I). No undervoltage was recorded (V). The Pi alone ran at full load for 3 minutes without a restart (V). Photo reads through this cable failed with an I/O error twice: the first read of all, and after 220 good reads of one photo (V). 
+
+**The repaired cable is a bad data link (V).** On the same day, the Pi read the camera's screen, a photo and one state in turn:
+
+| Cable | Power for the camera's USB | Good reads | Errors |
+|---|---|---|---|
+| Relay cable, one photo only | 5 V 0.3 A of its own | 4,951 in 30 min | 0 |
+| Relay cable, mixed reads | 5 V 0.3 A of its own | about 40 s, then a drop. The kernel wrote "disabled by hub (EMI?)" | 1 |
+| The same after the rig was unplugged and plugged in again | not recorded | 4 in 8 min | 48 |
+| The camera's cable straight into the Pi's adapter | the Pi | 525 in 10 min | 0 |
+
+A change in how the program splits long reads made no difference: 24 errors with it and 24 without it. The Pi recorded no undervoltage. So the camera tests run with the direct cable, and only tests that need an unplug wait for a better one. In the next relay cable, cut the red wire only, and leave the twisted green and white pair and the shield whole. Whether the bad link also caused the Pi's restarts is likely but not proven (I): none happened with the direct cable in 2 hours, which included 24 camera cases and a firmware update.
 
 Not tested: an unplug in live view, while tethering and in a webcam session.

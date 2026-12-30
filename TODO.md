@@ -12,22 +12,24 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 
 ### Features from GitHub issues
 
-- [ ] **Myset Cycle on the Fn button** ([#99](https://github.com/cfu288/EPM2Mod/issues/99), branch `myset-cycle-2`): built, and part of the test build `myset-21`, which passes all emulator tests. Next is the camera test: 15 cases with no person.
-- [ ] **Mysets by Lens** ([#187](https://github.com/cfu288/EPM2Mod/issues/187), branch `lens-myset-2`): built and passed in the emulator. Next is the camera test: 5 cases with no person, then 4 lens changes by hand.
-- [ ] **Install one test build with both** (`myset-21`) and run its camera tests, after Sharpness. The lens changes need the owner.
+- [ ] **Myset Cycle on the Fn button** ([#99](https://github.com/cfu288/EPM2Mod/issues/99)) and **Mysets by Lens** ([#187](https://github.com/cfu288/EPM2Mod/issues/187), both on branch `lens-myset-2`): all 21 camera cases passed on 2026-12-30. Open: 4 lens changes by hand.
 - [ ] **Show photos in playback with the USB cable in** (branch `feat/playback-cable`): built, emulator only. Install it after the Mysets.
-- [ ] **Sharpness in RAW Data Edit** ([#186](https://github.com/cfu288/EPM2Mod/issues/186), branch `raw-edit-sharpness`), -2 to +2, with a value each for Custom1 and Custom2: on the test camera, and the developed photos show each step. Next are its two camera cases, then the release cases that are due.
+- [ ] **Sharpness in RAW Data Edit** ([#186](https://github.com/cfu288/EPM2Mod/issues/186), branch `raw-edit-sharpness`), -2 to +2, with a value each for Custom1 and Custom2: its camera cases passed on 2026-12-30.
+- [ ] **One build with Sharpness and both Myset features** (branch `next-release`): build it, install it, and run every camera test once from the Pi.
+- [ ] **More edits for Custom1 and Custom2** in RAW Data Edit (#186), with no code in segment 1: Saturation (branch `raw-edit-saturation`, built, emulator only), hue, saturation and luminance for 8 colors (`raw-edit-hsl`), grain and halation (`grain-halation-study`), and the strength of the film simulation. One probe build shows the last three on real photos first.
 - [ ] **Check whether the present contrast is strong enough** for #186. This needs no new firmware: develop one RAW with a film simulation, once with highlights and shadows at 0 and once at +4 and -4.
 - [ ] **Panasonic aperture ring** ([#3](https://github.com/cfu288/EPM2Mod/issues/3), branch `pana-ring`): on hold (owner, 2026-12-30), because no Panasonic lens with a ring is here to test it. The test build is made and passes all emulator tests.
 
 ### Film simulations and LUTs
 
+- [ ] **Test Natural's 12-region table in film simulations made from LUTs** (branch `lut-score`): they are matched to Natural but switch this table off, which likely causes most of the error in foliage. It is part of the probe build of `raw-edit-hsl`.
+- [ ] **Positive Film** (branch `positive-film`), fitted to measurements of a Ricoh GR III: develop it on the camera, and render its menu name preview.
 - [ ] **Refine a LUT on the camera with one command** (branch `lut-refine`): fit it with the model, develop the synthetic RAW, measure, and fit again until it stops improving.
 
 ### Test rig
 
 - [ ] **Press ON/OFF at the end of `camera flash`.** The first hands-free install worked on 2026-12-30, with the presses sent by hand 10 minutes after the write or when the screen says OK.
-- [ ] **Make the USB relay a command** that tests can use (`experiments/2026-12-29-test-rig/relay/`). The relay works as an unplug and a plug. First find why the Pi restarts in camera tests with the opened extension cable: read photos with the camera plugged directly into the Pi.
+- [ ] **Make the USB relay a command** that tests can use (`experiments/2026-12-29-test-rig/relay/`). The relay works as an unplug and a plug. First replace the extension cable: its soldered data wires drop the link, and the direct cable does not. Cut only the red wire of the next one.
 - [ ] **Unplug in live view, while tethering and in a webcam session**, with the relay.
 - [ ] **Cut the dummy battery's power with the second relay**, to restart a frozen camera, and never during an update. Needs to know the plug at the wall end of its cable.
 
