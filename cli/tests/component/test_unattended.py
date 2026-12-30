@@ -19,8 +19,8 @@ SRC = HERE.parent / "src" / "epm2mod"
 CASES = sorted((HERE / "features").glob("*.py"))
 HELPERS = [HERE / f"{n}.py" for n in ("conftest", "envs", "support", "webcamlab", "featurecases", "cameralab")] + CASES
 #: Names that ask a person or wait for one: the terminal's question and its texts, input, the wait for the cable.
-ASKS = {"ask_owner", "input", "getpass", "wait_usb", "tell", "SCREEN_QUESTION", "PRESSES"}
-#: The same in a string: the terminal, a line for the owner, and the command that asks (``epm2mod camera flash``).
+ASKS = {"input", "getpass", "wait_usb", "tell", "PRESSES"}
+#: The same in a string: the terminal, a line for the owner, and the command that needs a person's presses (``epm2mod camera flash``).
 SAYS = re.compile(r"/dev/tty|\bOWNER\b|^flash$|\[y/N\]")
 
 Node = tuple[Path, str]

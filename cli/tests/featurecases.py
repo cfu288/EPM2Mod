@@ -818,7 +818,7 @@ class CameraCase:
     def take(
         self,
         count: int,
-        press: Callable[[], None] | None = None,
+        press: Callable[[], object] | None = None,
         keep: bool = False,
         kinds: Sequence[str] = (),
     ) -> list[dict[str, Any]]:
@@ -845,7 +845,7 @@ class CameraCase:
         self,
         field: str,
         expected: list[Mapping[str, Any]],
-        press: Callable[[], None] | None = None,
+        press: Callable[[], object] | None = None,
         kinds: Sequence[str] = (),
     ) -> None:
         """``take`` a photo for each of ``expected``, and measure the values that each must have, as one measure."""
@@ -1159,7 +1159,7 @@ class Body:
         self,
         case: CameraCase,
         count: int,
-        act: Callable[[], None],
+        act: Callable[[], object],
         keep: bool = False,
         kinds: Sequence[str] = (),
     ) -> list[dict[str, Any]]:

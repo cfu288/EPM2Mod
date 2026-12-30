@@ -6,12 +6,7 @@ from __future__ import annotations
 import datetime
 import fcntl
 import hashlib
-import os
-import pty
-import select
 import sys
-import threading
-import time
 from pathlib import Path
 
 import pytest
@@ -22,6 +17,7 @@ from fakecam import ALLOW, FakeCamera, FakeLink  # noqa: E402
 from support import firmware_code, make_container  # noqa: E402
 
 from epm2mod import camflash, camlink, camprim, camrecipes, cards, cardio, camshell, flashlock  # noqa: E402
+from epm2mod.camera import Camera  # noqa: E402
 from epm2mod.errors import CheckError, UnavailableError  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
 from featurecases import case  # noqa: E402
@@ -70,19 +66,18 @@ class Bench:
             today=lambda: datetime.date(2026, 12, 18),
             checks=self.checks,
             screen_lock=tmp / "flash.lock",
-            confirm=self.confirm,
+            on_off=lambda: self.said.append("ON/OFF"),
         )
-        #: the owner's answer to the screen question, and what was true each time it was asked
-        self.answer = True
-        self.asked: list[dict[str, object]] = []
+        #: what was true each time the flash read the backlight
+        self.looks: list[dict[str, object]] = []
+        self.camera.looked = self.look
         self.checked: list[str] = []
         self.check_fails = False
 
-    def confirm(self, question: str) -> bool:
-        """The owner looks at the camera and answers ``answer``."""
+    def look(self) -> None:
+        """The flash reads the backlight."""
         with flashlock.free(self.host.screen_lock) as free:
-            self.asked.append({"backlight": self.camera.backlight, "lock free": free, "ops": list(self.ops())})
-        return self.answer
+            self.looks.append({"backlight": self.camera.backlight, "lock free": free, "ops": list(self.ops())})
 
     def checks(self, data: object, image: camflash.Image, say: object) -> None:
         """The start-up checks, made up: the emulator runs only inside the real command (pre-flash), never here."""
@@ -187,15 +182,10 @@ def test_the_usb_screen_is_allowed_and_said_before_each_step(tmp_path: Path) -> 
     assert bench.said.count("flash: GUI state 0x6005") == 2 and bench.camera.written == IMAGE
 
 
-def test_live_view_after_the_owners_answer_stops_the_upload(tmp_path: Path) -> None:
+def test_live_view_after_the_light_check_stops_the_upload(tmp_path: Path) -> None:
     bench = Bench(tmp_path, mtp_ops=True)
-    answer = bench.confirm
-
-    def confirm(question: str) -> bool:
-        bench.camera.gui = 0x5100  # a webcam session started while the owner looked
-        return answer(question)
-
-    bench.host.confirm = confirm
+    # a webcam session started meanwhile
+    bench.camera.looked = lambda: setattr(bench.camera, "gui", 0x5100)
     with pytest.raises(camrecipes.FlashFailed, match="0x5100"):
         camflash.flash(DATA, image(), bench.host)
     assert camlink.FIRMUP_INFO not in bench.ops() and camlink.FIRMUP_SPLIT not in bench.ops()
@@ -271,7 +261,7 @@ def test_flash_on_checks_here_and_sends_only_the_image(monkeypatch: pytest.Monke
     assert checked == ["test-build"]
     (copy, sent), (flash, _) = calls
     assert copy[:2] == ["ssh", "USER@HOST"] and sent == IMAGE
-    # the camera's side runs on a terminal, so the owner can answer the screen question there
+    # the camera's side runs on a terminal, so that Ctrl-C there ends it
     assert flash[:3] == ["ssh", "-t", "USER@HOST"]
     assert "camera flash test-build --image-on-stdin 2027.02.99 < /tmp/tmp.abc" in flash[3]
 
@@ -372,32 +362,34 @@ def test_the_card_route_over_mtp_when_the_running_build_writes_card_files(tmp_pa
     assert bench.ops() == [camlink.FIRMUP_MODE]
     assert any("Press and hold OK" in line for line in bench.said)
 
-# ---- the screen gate: the write over MTP goes only with the lock held, the backlight on and the owner's yes
+# ---- the screen gate: the write over MTP goes only with the lock held, the backlight read as on
 
 
-def test_the_write_goes_with_the_backlight_on_and_the_owners_yes(tmp_path: Path) -> None:
+def test_the_write_goes_with_the_backlight_on(tmp_path: Path) -> None:
     """A camera whose backlight was switched off: the flash switches it on before anything is uploaded."""
     bench = Bench(tmp_path, mtp_ops=True)
     bench.camera.backlight = 0
     camflash.flash(DATA, image(), bench.host)
     assert bench.camera.lit_at_write == 1 and bench.camera.written == IMAGE
-    (asked,) = bench.asked
-    # asked once, with the backlight already on, the lock held, and nothing but the probe sent yet: the probe
-    # (0x911C) goes first, so webcam-10's firmware holds the screen on from before the question (usb-screen, action 8)
-    assert asked == {"backlight": 1, "lock free": False, "ops": asked["ops"]} and set(asked["ops"]) == {camlink.FIRMUP_MODE}
+    (look,) = bench.looks
+    # read once, with the backlight already on, the lock held, and nothing but the probe sent yet: the probe
+    # (0x911C) goes first, so webcam-10's firmware holds the screen on from before the reading (usb-screen, action 8)
+    assert look == {"backlight": 1, "lock free": False, "ops": look["ops"]} and set(look["ops"]) == {camlink.FIRMUP_MODE}
+    # the caller presses ON/OFF once the camera left USB to write
+    assert bench.said.index("ON/OFF") == bench.said.index("flash: written; the camera left USB to update itself") + 1
     with flashlock.free(bench.host.screen_lock) as free:
         assert free  # the lock is let go once the camera is back
 
 
-@pytest.mark.parametrize("answer", ["no", "backlight refused", "lock held"])
-@case("USB update", "Without a lit screen and my yes, nothing is written.", covers=["usb_update/answer-no"])
-def test_no_write_without_the_lock_the_backlight_and_a_yes(tmp_path: Path, answer: str) -> None:
+@pytest.mark.parametrize("fault", ["dark", "backlight refused", "lock held"])
+@case("USB update", "Without a lit screen, nothing is written.", covers=["usb_update/screen-dark"])
+def test_no_write_without_the_lock_and_a_lit_screen(tmp_path: Path, fault: str) -> None:
     """Each failed part of the gate stops the flash before the upload: nothing goes to the camera's flash."""
     bench = Bench(tmp_path, mtp_ops=True)
     other = None
-    if answer == "no":
-        bench.answer = False
-    elif answer == "backlight refused":
+    if fault == "dark":  # the camera says yes and stays dark
+        bench.camera.looked = lambda: setattr(bench.camera, "backlight", 0)
+    elif fault == "backlight refused":
         bench.camera.backlight_answer = "CameraCommon::ctrlLcdBacklight, 1\nAPI_ERROR_FAILED"
     else:
         other = open(bench.host.screen_lock, "w")  # another program holds the lock and never lets go
@@ -406,7 +398,7 @@ def test_no_write_without_the_lock_the_backlight_and_a_yes(tmp_path: Path, answe
         camflash.flash(DATA, image(), bench.host)
     assert set(bench.ops()) == {camlink.FIRMUP_MODE} and bench.camera.written is None
     if other is not None:
-        assert bench.asked == [] and bench.now >= camflash.LOCK_WAIT
+        assert bench.looks == [] and bench.now >= camflash.LOCK_WAIT
         other.close()
 
 
@@ -416,13 +408,12 @@ def test_no_backlight_off_while_the_flash_holds_the_lock(tmp_path: Path, monkeyp
     bench = Bench(tmp_path, mtp_ops=True)
     offs: list[str] = []
 
-    def owner(question: str) -> bool:
+    def another() -> None:
         with pytest.raises(PermissionError, match="screen lock"):
             camprim.backlight(bench.camera.connected, 0)
         offs.append("refused")
-        return True
 
-    bench.host.confirm = owner
+    bench.camera.looked = another
     camflash.flash(DATA, image(), bench.host)
     assert offs == ["refused"] and bench.camera.lit_at_write == 1
     link = bench.open_link("mtp")
@@ -463,19 +454,13 @@ def test_the_flash_waits_for_a_backlight_send_on_its_way(tmp_path: Path) -> None
     assert waits == [0.2]
 
 
-# ---- Backlit LCD: Hold while the owner looks and the camera updates, the camera's own value back on every path
+# ---- Backlit LCD: Hold while the camera updates, the camera's own value back on every path
 
 
 def _watch_backlit(bench: Bench) -> list[list[int]]:
-    """Record setting 161 (stored, current) each time the owner is asked."""
+    """Record setting 161 (stored, current) each time the flash reads the backlight."""
     seen: list[list[int]] = []
-    answer = bench.confirm
-
-    def confirm(question: str) -> bool:
-        seen.append(list(bench.camera.settings[camflash.BACKLIT_LCD]))
-        return answer(question)
-
-    bench.host.confirm = confirm
+    bench.camera.looked = lambda: seen.append(list(bench.camera.settings[camflash.BACKLIT_LCD]))
     return seen
 
 
@@ -490,14 +475,14 @@ def test_backlit_lcd_is_hold_for_the_write_and_back_after_the_restart(tmp_path: 
     assert said.index("flash: written;") < said.index("setting 161 written back to 8 (stored) and 8 (current)")
 
 
-@pytest.mark.parametrize("path", ["answered n", "backlight refused", "lock held", "check failed", "Ctrl-C"])
+@pytest.mark.parametrize("path", ["dark", "backlight refused", "lock held", "check failed", "Ctrl-C"])
 def test_backlit_lcd_is_back_when_nothing_is_written(tmp_path: Path, path: str) -> None:
     bench = Bench(tmp_path, mtp_ops=True)
     bench.camera.settings[camflash.BACKLIT_LCD] = [30, 30]
     other = None
     error: type[BaseException] = CheckError
-    if path == "answered n":
-        bench.answer = False
+    if path == "dark":
+        bench.camera.looked = lambda: setattr(bench.camera, "backlight", 0)
     elif path == "backlight refused":
         bench.camera.backlight_answer = "CameraCommon::ctrlLcdBacklight, 1\nAPI_ERROR_FAILED"
     elif path == "lock held":
@@ -508,10 +493,10 @@ def test_backlit_lcd_is_back_when_nothing_is_written(tmp_path: Path, path: str) 
         error = camrecipes.FlashFailed
     else:
 
-        def interrupt(question: str) -> bool:
+        def interrupt() -> None:
             raise KeyboardInterrupt
 
-        bench.host.confirm = interrupt
+        bench.camera.looked = interrupt
         error = KeyboardInterrupt
     with pytest.raises(error):
         camflash.flash(DATA, image(), bench.host)
@@ -568,102 +553,10 @@ def test_another_camera_after_the_write_keeps_its_own_backlit_lcd(tmp_path: Path
     assert any("may still be Hold, not 8 s" in line for line in bench.said)
 
 
-# ---- the owner's answer on a real terminal (a pseudo-terminal): a terminal is not seekable
-
-
-def _read_until(fd: int, marker: bytes) -> bytes:
-    """Read the terminal's other side until ``marker`` shows (the question), at most 10 s."""
-    seen, end = b"", time.monotonic() + 10
-    while marker not in seen and time.monotonic() < end:
-        if select.select([fd], [], [], 0.1)[0]:
-            seen += os.read(fd, 1024)
-    return seen
-
-
-@pytest.mark.parametrize("typed, answer", [(b"y\n", True), (b"yes\n", True), (b"n\n", False), (b"\n", False)])
-def test_the_owner_answers_on_a_terminal(typed: bytes, answer: bool) -> None:
-    """The question shows on the terminal, and the answer typed after it decides."""
-    master, slave = os.openpty()
-    result: list[bool] = []
-    asking = threading.Thread(target=lambda: result.append(camflash.ask_owner("Lit?", os.ttyname(slave))))
-    asking.start()
-    assert b"Lit? [y/N] " in _read_until(master, b"[y/N] ")
-    os.write(master, typed)
-    asking.join(10)
-    os.close(master), os.close(slave)
-    assert result == [answer]
-
-
-def test_a_y_typed_before_the_question_does_not_count() -> None:
-    """Only an answer to this question counts: input waiting before it is dropped."""
-    master, slave = os.openpty()
-    os.write(master, b"y\n")
-    time.sleep(0.2)
-    result: list[bool] = []
-    asking = threading.Thread(target=lambda: result.append(camflash.ask_owner("Lit?", os.ttyname(slave))))
-    asking.start()
-    _read_until(master, b"[y/N] ")
-    os.write(master, b"n\n")
-    asking.join(10)
-    os.close(master), os.close(slave)
-    assert result == [False]
-
-
-def test_the_camera_side_of_mac_reads_the_y_from_its_terminal_not_its_stdin(tmp_path: Path) -> None:
-    """As ssh -t runs the camera's side: a pseudo-terminal as its controlling terminal and stdin from the image file
-    (`< FILE`). The operator types y on the terminal after the question shows; the image's bytes never answer."""
-    image_file = tmp_path / "image.bin"
-    image_file.write_bytes(b"y\n" * 100)  # stdin that would say yes if it were read
-    pid, master = pty.fork()
-    if pid == 0:  # the camera's side
-        try:
-            fd = os.open(image_file, os.O_RDONLY)
-            os.dup2(fd, 0)
-            os._exit(0 if camflash.ask_owner(camflash.SCREEN_QUESTION) else 1)
-        finally:
-            os._exit(2)
-    shown = _read_until(master, b"[y/N] ")
-    os.write(master, b"y\n")
-    _, status = os.waitpid(pid, 0)
-    os.close(master)
-    assert camflash.SCREEN_QUESTION.encode() in shown
-    assert os.waitstatus_to_exitcode(status) == 0
-
-
-@pytest.mark.parametrize("typed, status", [(b"y\n", 0), (b"n\n", 5)])
-def test_confirm_only_asks_on_the_terminal_and_opens_no_camera(tmp_path: Path, typed: bytes, status: int) -> None:
-    """``--confirm-only`` on the camera's side of --mac: the question shows on the terminal, y exits 0 and n 5, and
-    no camera link opens (there is no camera here)."""
-    image_file = tmp_path / "image.bin"
-    image_file.write_bytes(b"y\n" * 100)
-    pid, master = pty.fork()
-    if pid == 0:
-        try:
-            os.dup2(os.open(image_file, os.O_RDONLY), 0)
-            os.chdir(ROOT)
-            argv = ["camera", "flash", "test-build", "--image-on-stdin", "none", "--confirm-only"]
-            os.execv(sys.executable, [sys.executable, "-m", "epm2mod", *argv])
-        finally:
-            os._exit(2)
-    assert b"[y/N] " in _read_until(master, b"[y/N] ")
-    os.write(master, typed)
-    _, code = os.waitpid(pid, 0)
-    os.close(master)
-    assert os.waitstatus_to_exitcode(code) == status
-
-
-def test_flash_on_passes_confirm_only_to_the_camera_side(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[list[str]] = []
-
-    class Done:
-        returncode = 0
-        stdout = b"/tmp/tmp.abc\n"
-
-    def run(argv: list[str], input: bytes = b"", capture_output: bool = False) -> Done:
-        calls.append(argv)
-        return Done()
-
-    monkeypatch.setattr(camflash, "startup_checks", lambda data, img, say: None)
-    monkeypatch.setattr(camflash.subprocess, "run", run)
-    assert camflash.flash_on(DATA, image(), "USER@HOST:/path/to/dir", lambda text: None, confirm_only=True) == 0
-    assert "--image-on-stdin 2027.02.99 --confirm-only < /tmp/tmp.abc" in calls[1][3]
+def test_camera_flash_gives_the_callers_step_to_the_flash(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``Camera.flash`` adds nothing of its own: the image, the ON/OFF step and ``checked`` reach ``camflash``."""
+    got: list[object] = []
+    monkeypatch.setattr(camflash, "flash", lambda data, img, host, checked: got.extend((data, img, host.on_off, host.log, checked)))
+    step, firmware = lambda: None, image()
+    Camera.flash(DATA, firmware, step, checked=True)
+    assert got == [DATA, firmware, step, DATA.camera_log, True]

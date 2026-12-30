@@ -13,7 +13,8 @@ The steps, each of which stops the flash before anything is written:
 Then one of three routes, all without admin rights. When the running build answers GetFirmwareUpdateMode in USB mode
 MTP, the write goes over MTP (``camrecipes.flash``) behind the screen gate (``screen_lit``): the command holds the
 screen lock (``flashlock``), so the menu bar app and the webcam server send no backlight off; it sets Backlit LCD to
-Hold (``hold_backlit``), switches the backlight on, and the owner confirms that the screen is lit. The owner presses ON/OFF twice when the update screen shows its end. Otherwise the card
+Hold (``hold_backlit``), switches the backlight on, and reads back that it is on. The caller's step (``Host.on_off``)
+presses ON/OFF twice when the update screen shows its end. Otherwise the card
 route: when the running build writes card files over MTP (``camcard``), the camera writes the update file to its own
 card; for an older build the command switches the camera to USB mode Storage over MTP and copies the update file to
 the card as the card update does. Then the owner starts the update on the camera (``card_steps``) and plugs the camera
@@ -41,6 +42,7 @@ from . import (
     cammovie,
     camprim,
     camrecipes,
+    camscreen,
     cardio,
     flashlock,
 )
@@ -73,14 +75,14 @@ LOCK_WAIT = 30.0
 #: Backlit LCD (setting 161, seconds; 255 Hold). The stock timer switched the screen off 8 s after the flash lit it,
 #: as the screen lock stops only a host's off (camera task 061, 2026-12-22); with Hold it stayed lit 15 min.
 BACKLIT_LCD, HOLD = 161, 255
-#: The owner's question before the write over MTP.
-SCREEN_QUESTION = "Look at the camera: is its screen lit, so you can see the update and its end screen? Type y if it is"
+#: The longest that the backlight takes to come on after the camera said that it switched it (s).
+LIGHT_WAIT = 2.0
 #: The plug-in in USB mode MTP (the camera's USB screen; with USB Mode at Storage there is none).
 MTP_REPLUG = (
     "switch the camera off, plug the cable in, switch the camera on and choose MTP on its USB screen. If it "
     "connects as Storage with no USB screen, set MENU → SETUP → gears tab → U → USB Mode → Auto first"
 )
-#: The owner's step after the write.
+#: The two presses after the write, as a person's step.
 PRESSES = (
     "when the camera's screen shows that the update ended, press ON/OFF (the camera switches off), "
     "then press ON/OFF again"
@@ -116,6 +118,8 @@ class Host:
     eject: Callable[[Path], None]
     #: The camera log folder.
     log: Path
+    #: Called once the camera left USB to write: press ON/OFF twice when its screen shows the end, or tell a person to.
+    on_off: Callable[[], None]
     say: Callable[[str], None] = print
     wait: Callable[[float], None] = time.sleep
     clock: Callable[[], float] = time.monotonic
@@ -128,43 +132,34 @@ class Host:
     )
     #: The screen lock that the flash over MTP holds (``flashlock``).
     screen_lock: Path = field(default_factory=flashlock.lock_path)
-    #: Asks the owner a yes or no question and waits for the answer: True only for yes (``ask_owner``).
-    confirm: Callable[[str], bool] = field(default=lambda question: ask_owner(question))
 
 
-def ask_owner(question: str, tty: str = "/dev/tty") -> bool:
-    """Ask ``question`` on the terminal ``tty`` and wait with no time limit; return True only for y or yes. With no
-    terminal, return False.
-
-    The terminal, not stdin, answers: over ``--mac`` stdin is the image file. ssh -t gives the camera's side a
-    terminal and carries each key typed on the sending side's terminal to it, so an operator who drives the command
-    in a pseudo-terminal types y there after the question shows. Input typed before the question is dropped
-    (``termios.tcflush``), so only an answer to this question counts. A terminal is not seekable, so it is opened
-    once to read and once to write (``r+`` raises io.UnsupportedOperation).
-    """
-    try:
-        with open(tty) as answer, open(tty, "w") as out:
-            with contextlib.suppress(ImportError, OSError):
-                import termios
-
-                termios.tcflush(answer.fileno(), termios.TCIFLUSH)
-            out.write(f"{question} [y/N] ")
-            out.flush()
-            return answer.readline().strip().lower() in ("y", "yes")
-    except OSError:
-        return False
+def host(
+    data: RepoPaths, on_off: Callable[[], None], say: Callable[[str], None]
+) -> Host:
+    """The ``Host`` of the camera on this computer."""
+    allow = camconnect.allow_list(data)
+    return Host(
+        open_link=lambda mode: camlink.connect(allow, mode),
+        products=camconnect.usb_products,
+        card=mount_card,
+        eject=cardio.eject,
+        log=data.camera_log,
+        on_off=on_off,
+        say=say,
+    )
 
 
 @contextlib.contextmanager
 def screen_lit(link: PtpTransport, host: Host) -> Iterator[camlink.ScreenLit]:
-    """Hold the screen lock, switch the backlight on and get the owner's yes; yield the proof the write needs.
+    """Hold the screen lock, switch the backlight on and read that it is on; yield the proof the write needs.
 
     The lock stays held until the block ends, so no backlight off goes while the camera updates
     (``flashlock``). This is the only place that makes a ``camlink.ScreenLit``, and a unit test fails otherwise.
 
     Raises:
-        CheckError: another program held the lock, the camera did not switch the backlight on, or the owner did
-            not answer yes; nothing was written.
+        CheckError: another program held the lock, or the camera did not switch the backlight on or does not read as
+            lit; nothing was written.
         UnavailableError: the link failed.
     """
     with flashlock.hold(host.screen_lock, LOCK_WAIT, host.wait, host.clock):
@@ -173,11 +168,14 @@ def screen_lit(link: PtpTransport, host: Host) -> Iterator[camlink.ScreenLit]:
             raise CheckError(
                 f"the camera did not switch its backlight on ({answer.strip()!r}): nothing was written"
             )
-        host.say("flash: the screen lock is held and the backlight is on")
-        if not host.confirm(SCREEN_QUESTION):
-            raise CheckError(
-                "the owner did not confirm that the camera's screen is lit: nothing was written"
-            )
+        start = host.clock()
+        while (light := camscreen.read_light(link)) != (0, 1):
+            if host.clock() - start >= LIGHT_WAIT:
+                raise CheckError(
+                    f"the camera's screen is not lit (held off {light[0]}, backlight {light[1]}): nothing was written"
+                )
+            host.wait(0.2)
+        host.say("flash: the screen lock is held and the backlight reads on")
         yield camlink.ScreenLit()
 
 
@@ -366,11 +364,9 @@ def flash_on(
     image: Image,
     target: str,
     say: Callable[[str], None],
-    confirm_only: bool = False,
 ) -> int:
     """Check ``image`` here (``startup_checks``, unless it is known), then send only the image over ssh to ``target``
     (``USER@HOST:DIR``, a checkout on the computer the camera is on) and run the camera's side of the flash there.
-    ``confirm_only``: the camera's side only asks the screen question (``--confirm-only``), a test of the terminals.
 
     Returns:
         The exit status of the camera's side.
@@ -388,8 +384,7 @@ def flash_on(
     say(
         f"flash: {image.name} sha256 {image.sha}: {why or 'start-up checks passed'}; sending it to {host}"
     )
-    # the image goes to a file there first: the camera's side asks the owner on its terminal (``ask_owner``), so
-    # that ssh needs a terminal (-t), and the y typed on this side's terminal reaches it
+    # the image goes to a file there first, so that ssh can have a terminal (-t): Ctrl-C here then ends the camera's side
     sent = subprocess.run(
         ["ssh", host, 'f=$(mktemp) && cat > "$f" && echo "$f"'],
         input=image.data,
@@ -400,7 +395,7 @@ def flash_on(
     file = shlex.quote(sent.stdout.decode().strip())
     remote = (
         f"cd {shlex.quote(folder)} && uv run --no-sync epm2mod camera flash {shlex.quote(image.name)} "
-        f"--image-on-stdin {shlex.quote(image.label or 'none')}{' --confirm-only' if confirm_only else ''} < {file}; "
+        f"--image-on-stdin {shlex.quote(image.label or 'none')} < {file}; "
         f"s=$?; rm -f {file}; exit $s"
     )
     return subprocess.run(["ssh", "-t", host, remote]).returncode
@@ -453,7 +448,7 @@ def _flash_link(
             host.say(
                 "flash: the running build has the update operations in USB mode MTP"
             )
-            # Hold first: the stock timer would switch the screen off while the owner looks
+            # Hold first: the stock timer would switch the screen off during the write
             saved = hold_backlit(cam)
             try:
                 lit = gate.enter_context(screen_lit(link, host))
@@ -482,7 +477,8 @@ def _flash_link(
     if over_mtp:
         try:
             camconnect.wait_usb("none", 30, host.products, host.wait, host.clock)
-            host.say(f"flash: written; {PRESSES}")
+            host.say("flash: written; the camera left USB to update itself")
+            host.on_off()
             camconnect.wait_usb("any", BACK_WAIT, host.products, host.wait, host.clock)
             back = camconnect.open_when_ready(
                 host.open_link, "mtp", BACK_WAIT, host.wait, host.clock

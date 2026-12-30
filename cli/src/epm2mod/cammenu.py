@@ -1,7 +1,7 @@
 """The camera's screens, by their names: a menu row, a shooting mode, live view.
 
 ``Menu`` holds the way through the screens, which goes by what the camera shows and not by a fixed list of keys.
-``camera.Camera`` is a ``Menu`` over the cable, and the tests have one in the emulator (``cli/tests/featurelab.py``).
+``camera.Camera`` is a ``Menu`` over the cable, and the tests have one in the emulator.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ MODE_SCREEN = 99
 #: The Myset that the mode screen offers in the place of iAUTO: this byte less 15.
 OFFERED = 0x7F00E0DC
 #: The ids of the English menu texts that ``Camera`` finds rows by. To reach another row, add its text here;
-#: cli/tests/integration/test_camera_cases.py compares the ids with the firmware's.
+#: a test compares the ids with the firmware's.
 TEXT_IDS: dict[str, list[int]] = {
     "Reset/Myset": [225],
     "Myset1": [357, 604],

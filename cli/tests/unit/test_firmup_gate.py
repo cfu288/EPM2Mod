@@ -95,14 +95,14 @@ def test_the_recipe_is_called_only_with_the_gates_proof() -> None:
     assert made, f"the proof {proof.id} does not come from screen_lit"
 
 
-def test_the_gate_holds_the_lock_lights_the_screen_and_asks_before_it_yields() -> None:
-    """screen_lit takes flashlock.hold, sends the backlight on and asks host.confirm, in that order, before its yield."""
+def test_the_gate_holds_the_lock_lights_the_screen_and_reads_it_before_it_yields() -> None:
+    """screen_lit takes flashlock.hold, sends the backlight on and reads the light, in that order, before its yield."""
     fn = functions("camflash.py")["screen_lit"]
     order = []
     for n in ast.walk(fn):
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute):
-            if n.func.attr in ("hold", "backlight", "confirm"):
+            if n.func.attr in ("hold", "backlight", "read_light"):
                 order.append((n.lineno, n.func.attr))
         if isinstance(n, ast.Yield):
             order.append((n.lineno, "yield"))
-    assert [k for _, k in sorted(order)] == ["hold", "backlight", "confirm", "yield"], order
+    assert [k for _, k in sorted(order)] == ["hold", "backlight", "read_light", "yield"], order

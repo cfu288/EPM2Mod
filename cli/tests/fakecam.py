@@ -42,7 +42,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 from pathlib import Path
 
-from epm2mod import camcard, camlink, camprim, camrecipes, camrestore, camshell
+from epm2mod import camcard, camlink, camprim, camrecipes, camrestore, camscreen, camshell
 from epm2mod.cammovie import LABEL
 from epm2mod.errors import UnavailableError
 
@@ -156,6 +156,8 @@ class FakeCamera:
         self.backlight = 1
         self.backlight_answer = "CameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS"
         self.lit_at_write: int | None = None
+        #: called when a program reads whether the backlight is on (``camscreen.read_light``)
+        self.looked: Callable[[], object] = lambda: None
         #: the shutter button is down; what a press of it saves
         self.shutter = False
         #: the files of a shot; empty: as the settings of the image quality say
@@ -334,6 +336,9 @@ class FakeLink:
             return bytes(raw[:length])
         if address in (camrecipes.MENU_TAB, camrecipes.MENU_ROW):
             return bytes([self.camera.tab if address == camrecipes.MENU_TAB else self.camera.row])
+        if address == camscreen.POWER_TABLE:
+            self.camera.looked()
+            return bytes([self.camera.backlight] * length)
         if address == camprim.GUI_STATE:
             gui = 0x0002 if self.camera.starting else 0x5101 if self.camera.capturing else self.camera.gui
             if self.camera.closing and gui == 0x5100:

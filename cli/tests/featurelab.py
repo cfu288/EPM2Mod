@@ -12,6 +12,7 @@ import contextlib
 import functools
 import json
 import os
+import struct
 import subprocess
 import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -28,7 +29,7 @@ from epm2mod.errors import UnavailableError  # noqa: E402
 from epm2mod.eventlog import Dictionary, load_dictionary  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
 from support import ROOT  # noqa: E402
-from fakecam import ALLOW, device_info  # noqa: E402
+from fakecam import ALLOW, STORAGE, device_info, object_info  # noqa: E402
 
 P = ParamSpec("P")
 ARROWS = ("UP", "DOWN", "LEFT", "RIGHT")
@@ -251,13 +252,17 @@ def eventually(
 
 class LabLink:
     """A ``camlink.Transport`` to a lab: the camera layers' shell lines, memory reads and restarts reach the firmware in
-    the emulator. The lab has no USB, card list or lens, so ``read`` answers only the serial.
+    the emulator. The lab has no USB: ``read`` answers the serial, and the names of the files that the firmware has on its
+    card, without their sizes.
     """
 
     def __init__(self, lab: Lab, scratch: Path, serial: str = "LAB000001") -> None:
         self.lab, self.scratch, self.serial = lab, scratch, serial
         self.guard = camshell.Guard(ALLOW, may_grab=True)
         self.sent: list[str] = []
+        self.names: list[str] = (
+            []
+        )  #: the files on the lab's card in the order that the list got them
         #: raise a link error at this many lines from now (a cable pulled halfway); None: never
         self.fail_after: int | None = None
 
@@ -286,9 +291,22 @@ class LabLink:
         return bytes(self.lab.ask("peek", at=at, n=length))
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
-        """The camera's DeviceInfo; no other operation."""
-        assert code == 0x1001, hex(code)
-        return camlink.OK, device_info(self.serial)
+        """The camera's DeviceInfo, and its list of files, which is always fresh."""
+        if code == 0x1001:
+            return camlink.OK, device_info(self.serial)
+        if code == 0x1008:
+            return camlink.OK, object_info(self.names[params[0] - 1], 0)
+        assert code in (camlink.OBJSYNC, 0x1004, 0x1007), hex(code)
+        if code == 0x1004:
+            return camlink.OK, struct.pack("<II", 1, STORAGE)
+        self.names += sorted(  # a file of the root is in no camera's list
+            {f.rsplit("/", 1)[-1] for f in self.lab.ask("files") if "/DCIM/" in f}
+            - {*self.names}
+        )
+        n = len(self.names)
+        return camlink.OK, (
+            struct.pack(f"<{n + 1}I", n, *range(1, n + 1)) if code == 0x1007 else b""
+        )
 
     def live(self, parameter: int) -> int:
         """The lab's session is always open."""

@@ -971,8 +971,8 @@ COMMANDS: dict[str, Command] = {
             "over USB mode MTP when the running build has the update operations there, else by its card in USB mode "
             "Storage and a card update that the owner starts on the camera. No admin rights. Over MTP it holds the "
             "screen lock, so no other program switches the camera's backlight off, sets Backlit LCD to Hold so the "
-            "screen stays lit, switches the backlight on, and writes only after you answer y on the terminal that you "
-            "can see the camera's screen lit. It puts the camera's Backlit LCD value back at the end (after an update, "
+            "screen stays lit, switches the backlight on, and writes only when the camera reads its backlight as on. "
+            "Press ON/OFF twice when the camera's screen shows the end of the update. It puts the camera's Backlit LCD value back at the end (after an update, "
             "once the camera is back in USB mode MTP), or prints the command that does it.",
             "a line per step on stderr; the camera log gets a row before and after",
             True,
@@ -986,8 +986,8 @@ COMMANDS: dict[str, Command] = {
                 3: "no such build, or its image is not made yet",
                 5: "a start-up check failed on the image (hookcheck, boot-test, update-path-test or the menu "
                 "comparison), the camera runs an unknown build or one without the USB operations, the battery "
-                "is under 80 %, another program held the screen lock, the backlight did not switch on, or the "
-                "answer to the screen question was not y (nothing was sent)",
+                "is under 80 %, another program held the screen lock, or the backlight did not switch on "
+                "(nothing was sent)",
                 6: "no camera in USB mode MTP, the camera did not show its USB screen (GUI state 0x6003 to 0x6005) before the upload, the camera refused a step before the write, the card did not mount, "
                 "the camera did not come back, or it came back with another label",
             },
@@ -1017,6 +1017,18 @@ COMMANDS: dict[str, Command] = {
                 6: "no camera in USB mode MTP, no agent, a firmware without usb-tools, a movie or a webcam session is "
                 "running, or numpy or Pillow is missing"
             },
+        ),
+        Command(
+            "camera lens",
+            DEVELOPERS,
+            "Show the lens on the camera: its maker, its name, its focal length and its model code. Reads memory only, "
+            "and never the lens's serial number.",
+            "a line each for maker, name, focal length in mm and model; no lens when none is attached",
+            True,
+            "",
+            ("epm2mod camera lens",),
+            {},
+            {6: "no camera in USB mode MTP, no agent, or a firmware without usb-tools"},
         ),
         Command(
             "camera state",
@@ -2559,7 +2571,8 @@ def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam_flash(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera flash``: the checks, the write, the owner's presses, and the label after."""
-    from . import camconnect, camflash, camlink, cardio
+    from . import camflash
+    from .camera import Camera
 
     checkout = ctx.checkout()
     if args.image_on_stdin is not None:
@@ -2575,32 +2588,19 @@ def _cam_flash(args: argparse.Namespace, ctx: Context) -> int:
     else:
         image = camflash.resolve(checkout, args.build, args.no_stabilizer)
     if args.mac:
-        status = camflash.flash_on(
-            checkout, image, args.mac, _hint, confirm_only=args.confirm_only
-        )
-        if status == 0 and args.confirm_only:
-            print("confirm-only: the owner answered y; nothing was written")
-        elif status == 0:
+        status = camflash.flash_on(checkout, image, args.mac, _hint)
+        if status == 0:
             print(
                 f"flashed {image.name}: the camera reads label {image.label or 'none'}"
             )
         return status
-    if args.confirm_only:
-        # the test of the screen question over the real terminals: no camera link opens
-        if not camflash.ask_owner(camflash.SCREEN_QUESTION):
-            raise CheckError("confirm-only: the owner did not answer y")
-        print("confirm-only: the owner answered y; nothing was written")
-        return 0
-    allow = camconnect.allow_list(checkout)
-    host = camflash.Host(
-        open_link=lambda mode: camlink.connect(allow, mode),
-        products=camconnect.usb_products,
-        card=camflash.mount_card,
-        eject=cardio.eject,
-        log=checkout.camera_log,
+    Camera.flash(
+        checkout,
+        image,
+        lambda: _hint(f"flash: {camflash.PRESSES}"),
+        checked=args.image_on_stdin is not None,
         say=_hint,
     )
-    camflash.flash(checkout, image, host, checked=args.image_on_stdin is not None)
     print(f"flashed {image.name}: the camera reads label {image.label or 'none'}")
     return 0
 
@@ -2625,6 +2625,23 @@ def _cam_screenshot(args: argparse.Namespace, ctx: Context) -> int:
         picture = camera.screenshot()
     picture.save(args.file, "PNG")
     print(f"wrote {args.file}")
+    return 0
+
+
+def _cam_lens(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera lens``: the lens on the camera."""
+    from .camera import Camera
+
+    with Camera.connect(ctx.checkout(), restart=False, say=_hint) as camera:
+        lens = camera.lens()
+    if lens is None:
+        print("no lens")
+        return 0
+    short, long = lens.focal
+    print(f"maker  {lens.maker}")
+    print(f"name   {lens.name}")
+    print(f"focal  {short}{f'-{long}' if long != short else ''} mm")
+    print(f"model  {lens.model.hex(' ').upper()}")
     return 0
 
 
@@ -3294,6 +3311,7 @@ HANDLERS: dict[str, Handler] = {
     "camera flash": _cam_flash,
     "camera battery": _cam_battery,
     "camera screenshot": _cam_screenshot,
+    "camera lens": _cam_lens,
     "camera state": _cam_state,
     "camera wait": _cam_wait,
     "camera log": _cam_log,
@@ -3869,12 +3887,6 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             metavar="LABEL",
             help="the camera's side of --mac: read the image on stdin, which the sending command checked, and "
             "prove the write by LABEL (none for Olympus's firmware)",
-        )
-        parser.add_argument(
-            "--confirm-only",
-            action="store_true",
-            help="a test of the screen question: ask it on the camera's side and exit, 0 for y and 5 otherwise; "
-            "opens no camera link and writes nothing",
         )
     elif command == "camera screenshot":
         parser.add_argument("file", metavar="FILE", help="the PNG file to write")

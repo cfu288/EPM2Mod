@@ -25,7 +25,7 @@ from PIL import Image
 
 import fakecam
 
-from epm2mod import camlink, camprim, camrecipes, lutcheck, lutfit, testraw
+from epm2mod import camdevelop, camlink, camprim, camrecipes, lutcheck, lutfit, testraw
 
 ROOT = support.ROOT
 LAYOUT = testraw.load_layout(ROOT / "data" / "films" / "pb130001-layout.json")
@@ -99,7 +99,7 @@ class LutCamera(fakecam.FakeCamera):
       (tab 2) → Edit (row 2) → OK, Sel. Image → OK, the RAW menu → OK, RAW Data Edit's list at setting 527's row →
       ART BKT (row 3) → OK, Yes: 13 JPEGs with the EXIF white balance of setting 9 (``WB_EXIF``), one save every few
       link calls. The media-writing flag stays 0 (lut-check run 4, camera 2026-12-14; emulator, webcam-5). The run
-      state (lutcheck.RUN_STATE) reads ACT 1 from the OK on ART BKT, K counts the saves and ACT goes 0 after the last
+      state (camdevelop.RUN_STATE) reads ACT 1 from the OK on ART BKT, K counts the saves and ACT goes 0 after the last
       (emulator, webcam-7); without ``state_seen`` it reads 0 all through, as runs 5 and 9 read it. Every screen is 0x5701 (V lab, webcam-5, 2026-12-14).
       It develops only with the look pack loaded, the test RAW on the card and Image quality LF (10 = 2).
     """
@@ -120,7 +120,7 @@ class LutCamera(fakecam.FakeCamera):
         self.half_leaves, self.menu_leaves = True, False
         #: the menu: its level, the cursor bytes (tab, row; 255 the tab column) and a list's cursor
         self.level, self.right, self.menu_tab, self.menu_row, self.cursor = "", False, 0, 255, 0
-        #: the ART BKT run's ACT and K (lutcheck.RUN_STATE)
+        #: the ART BKT run's ACT and K (camdevelop.RUN_STATE)
         self.act, self.saves, self.state_seen = 0, 0, True
 
     def restart(self) -> None:
@@ -176,7 +176,7 @@ class LutCamera(fakecam.FakeCamera):
         elif level == "picker" and code == k.OK and "LUTC9999.ORF" in self.card:
             self.level = "rawmenu"
         elif level == "rawmenu" and code == k.OK:
-            self.level, self.cursor = "rawlist", self.settings[lutcheck.RAW_CURSOR][1]
+            self.level, self.cursor = "rawlist", self.settings[camdevelop.RAW_CURSOR][1]
         elif level == "rawlist":
             if code in (k.DOWN, k.UP):
                 self.cursor = max(0, min(4, self.cursor + (1 if code == k.DOWN else -1)))
@@ -219,13 +219,13 @@ class LutLink(fakecam.FakeLink):
 
     def peek(self, address: int, length: int) -> bytes:
         camera = self.camera
-        if address == lutcheck.RUN_STATE and camlink.peek_allowed(address, length):
+        if address == camdevelop.RUN_STATE and camlink.peek_allowed(address, length):
             self._alive()
             seen = camera.state_seen  # type: ignore[attr-defined]
             return bytes([camera.act, 2, camera.saves, 0] if seen else 4)  # type: ignore[attr-defined]
-        if address in (lutcheck.MENU_TAB, lutcheck.MENU_ROW):
+        if address in (camrecipes.MENU_TAB, camrecipes.MENU_ROW):
             self._alive()
-            return bytes([camera.menu_tab if address == lutcheck.MENU_TAB else camera.menu_row])  # type: ignore[attr-defined]
+            return bytes([camera.menu_tab if address == camrecipes.MENU_TAB else camera.menu_row])  # type: ignore[attr-defined]
         return super().peek(address, length)
 
     def live(self, parameter: int) -> int:
@@ -584,7 +584,7 @@ class CameraCheck(unittest.TestCase):
         (spec,) = [s for s in specs if "raw-edit-art-bkt" in s]
         symbols = json.loads((ROOT / spec).read_text())["_symbols"]
         uncached = [int(symbols[n], 16) + 0x40000000 for n in ("ACT", "PH", "K")]
-        self.assertEqual(uncached, [lutcheck.RUN_STATE + i for i in range(3)])
+        self.assertEqual(uncached, [camdevelop.RUN_STATE + i for i in range(3)])
 
     def test_the_camera_card_on_macos_is_found_by_dcim_and_the_camera_disk_not_by_name(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

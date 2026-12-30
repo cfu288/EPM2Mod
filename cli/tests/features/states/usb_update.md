@@ -5,25 +5,25 @@ Your computer installs a new firmware over the cable, so you do not use the card
 ```mermaid
 flowchart TD
     start["USB screen, MTP"]
-    ask["Screen lit<br/>the command asks<br/>if I can read it"]
+    light["Screen lit<br/>the command reads<br/>that it is on"]
     upload["Image goes into<br/>the camera's memory,<br/>and the camera checks it"]
     write["Writing<br/>do not unplug"]
     done["New version runs"]
     stopped["Stopped<br/>nothing is written"]
-    start -->|"Start the update"| ask
-    ask -->|"y or yes"| upload
+    start -->|"Start the update"| light
+    light -->|"The backlight is on"| upload
     upload -->|"The image is good"| write
     write -->|"ON/OFF at the end"| done
     start -->|"Low battery,<br/>live view, or no<br/>EPM2Mod label"| stopped
-    ask -->|"Any other<br/>answer"| stopped
+    light -->|"The screen<br/>is dark"| stopped
     upload -->|"Cable out, or<br/>damaged image"| stopped
 ```
 
 | ID | From | Event | To | Source |
 |---|---|---|---|---|
-| `usb_update/ask` | USB screen, MTP, battery 80 % or more | Start the update | The camera's screen lights and stays lit, and the command asks if I can read it. Nothing is uploaded yet | [Guide], [command tests] |
-| `usb_update/answer-yes` | The command asks | y or yes | The image goes into the camera's memory, and the camera checks it | [Command tests] |
-| `usb_update/answer-no` | The command asks | Any other answer, or the screen cannot be lit | Nothing is uploaded and nothing is written | [Command tests] |
+| `usb_update/light` | USB screen, MTP, battery 80 % or more | Start the update | The camera's screen lights and stays lit, and the command reads that it is on. Nothing is uploaded yet | [Guide], [command tests] |
+| `usb_update/screen-lit` | The command reads the backlight | It is on | The image goes into the camera's memory, and the camera checks it | [Command tests] |
+| `usb_update/screen-dark` | The command reads the backlight | It is off | Nothing is uploaded and nothing is written | [Command tests] |
 | `usb_update/write` | The camera checks the image | The image is good | The camera writes the firmware once, with its screen lit | [Command tests] |
 | `usb_update/check-fails` | The camera checks the image | The image is damaged | Nothing is written | [Command tests] |
 | `usb_update/write-without-check` | The camera has not checked the image | A program asks for the write | The camera refuses | [Tests] |

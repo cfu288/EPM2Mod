@@ -4,7 +4,7 @@ Start here. The commands of ``epm2mod camera`` and the local app's server call t
 and print results, so a method and its command have the same name.
 
 A method opens what it needs: our session for a setting, live view for a key, a photo or a movie. The way through the
-menus is ``cammenu.Menu``'s. The tests on the camera use this class too (``cli/tests/cameralab.py``).
+menus is ``cammenu.Menu``'s. The tests on the camera use this class too.
 
 For something that ``Camera`` does not do yet, call ``camrecipes`` or ``camprim`` with ``camera.cam`` or
 ``camera.link``. Add a method once a second caller needs it.
@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any
 from . import (
     camcard,
     camconnect,
+    camdevelop,
     camflash,
     camlink,
     cammovie,
@@ -89,6 +90,12 @@ USB_FILE = 0x602B1FA8
 #: The firmware's media object: word 0x78 of it leads to its state, whose word 0x20 is 1 while a photo is written
 #: (stock 1.6, 0x7E97A35E).
 MEDIA = 0x602B1FF0
+#: The lens driver's data (experiments/2026-12-26-lens-myset/NOTES.md 2.4): 1 while they are complete, the id and the name
+#: after it (bytes 0 to 5 and 6 to 37, 0x7E526A4E prints them), and the two focal lengths. The serial number starts after
+#: these, at 0x604F67E0: nothing here reads it.
+LENS_READY, LENS_ID, LENS_FOCAL = 0x604F651E, 0x604F67B0, 0x604F67DC
+#: The makers by the id's first byte, as ExifTool's Olympus LensType has them.
+LENS_MAKERS = {0: "Olympus", 1: "Sigma", 2: "Panasonic", 3: "Leica", 5: "Tamron"}
 #: A row of ``file ls -l``: the first cluster, the size and the name.
 LISTED = re.compile(r"^0x[0-9A-Fa-f]{2}\s+(\d+)\s+(\d+)\s.*\s(\S+)\s*$", re.M)
 #: USB Mode (setting 82): 4 MTP and 0 Storage connect with no selection screen at the next plug-in; 255 asks.
@@ -134,6 +141,18 @@ class Health:
     battery: camrecipes.Power
     memory: dict[str, int]
     temperature: camrecipes.Temperature | None
+
+
+@dataclass(frozen=True)
+class Lens:
+    """The lens that ``Camera.lens`` found. ``model`` is the lens's own four bytes, which two copies of a lens share: maker,
+    an unknown byte, model, variant. ``focal`` is its shortest and longest focal length in mm.
+    """
+
+    maker: str
+    model: bytes
+    name: str
+    focal: tuple[int, int]
 
 
 def card_flags(camera: Menu) -> dict[str, int]:
@@ -220,6 +239,33 @@ class Camera(Menu):
             power = camrecipes.read_power(camera.cam)
         builds = tuple(with_label(checkout, label)) if label else ()
         return State(usb, label, builds, gui, power.level, power.source)
+
+    @classmethod
+    def flash(
+        cls,
+        data: RepoPaths,
+        image: camflash.Image,
+        on_off: Callable[[], None],
+        checked: bool = False,
+        say: Callable[[str], None] = print,
+    ) -> None:
+        """Write the firmware ``image`` into the camera over USB, and prove it by the camera's label after the restart.
+
+        Before the write, it checks the image, the running build, the battery, that the USB screen shows, and that the
+        screen's backlight is on. It adds lines to the camera log. ``camflash.resolve`` makes the image of a
+        build. ``checked`` says that another computer ran the start-up checks on this image.
+
+        The camera needs two presses of ON/OFF after the write, once its screen shows the end of the update.
+        ``on_off`` is called when the camera left USB to write: press the button there, or tell a person to. Then wait
+        up to a day (``camflash.BACK_WAIT``) for the camera. A build without the update operations is updated from its
+        card, and ``say`` names the steps for the person instead of ``on_off``.
+
+        Raises:
+            CheckError: a check of the image or the camera failed, or the backlight is not on; nothing was written.
+            FlashFailed: the camera refused a step before the write, or does not show its USB screen.
+            UnavailableError: no camera, it did not come back, or it runs another label after the write.
+        """
+        camflash.flash(data, image, camflash.host(data, on_off, say), checked)
 
     @classmethod
     def usb_switch(
@@ -337,6 +383,31 @@ class Camera(Menu):
             temperature = camrecipes.read_temperature(self.cam)
         memory = camrecipes.read_heap(self.cam)
         return Health(bool(lit), camrecipes.read_power(self.cam), memory, temperature)
+
+    def lens(self) -> Lens | None:
+        """Return the maker, model, name, and focal range of the attached lens, or None when no lens is attached.
+
+        Reads camera memory only and never the lens's serial number. A lens with no electric contacts counts as none.
+        A lens that was just attached counts as none until the camera has all of its data.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+
+        def ready() -> bool:
+            """The camera has the data of a lens."""
+            return self.peek(LENS_READY, 2) == b"\x01\x00"
+
+        # the driver clears the word before the data, so data read between two 1s are of one lens
+        if not ready():
+            return None
+        found, focal = self.peek(LENS_ID, 38), self.peek(LENS_FOCAL, 4)
+        if not ready():
+            return None
+        name = found[6:].split(b"\0")[0].decode("ascii", "replace").strip()
+        short, long = struct.unpack("<2H", focal)
+        maker = LENS_MAKERS.get(found[0], f"unknown ({found[0]})")
+        return Lens(maker, found[:4], name, (short, long))
 
     def get(self, info: int) -> Setting:
         """Return the setting with id ``info``.
@@ -734,6 +805,61 @@ class Camera(Menu):
                 break
         infos = {h: camprim.object_info(self.link, h) for h in sorted(new)}
         return [File(h, i.name, i.size) for h, i in infos.items() if not i.folder]
+
+    def develop(
+        self, raw: File, values: Mapping[int, int], row: str = camdevelop.ROWS[0]
+    ) -> list[File]:
+        """Develop ``raw`` in the camera with a row of RAW Data Edit, and return the new JPEG as a list of one file.
+
+        ``raw`` must be the last picture on the card, because the menu opens that one. ``row`` is ``Current``,
+        ``Custom1``, ``Custom2``, or ``ART BKT``, which returns one JPEG as the camera is set and one for each film
+        simulation that is on. ``values`` are written before the development and put back after it, also after an error.
+        The menu's cursor goes back too, but the camera remembers ``row``.
+        Wait until every JPEG is on the card, 180 s at most for ART BKT and 150 s (``SAVED``) for another row.
+
+        Raises:
+            DevelopError: ``raw`` is not a RAW file or not the last picture, a screen was not as expected, or a JPEG
+                or an old value is missing after it.
+            NotInLiveView: the camera shows another screen; no key was sent.
+            PermissionError: the allow-list refuses a value; nothing was developed.
+            UnavailableError: the link failed.
+        """
+        if not raw.name.upper().endswith(".ORF"):
+            raise camdevelop.DevelopError(f"{raw.name} is not a RAW file")
+        self._shoot()
+        last = camprim.object_info(self.link, max(camprim.object_handles(self.link)))
+        # by the running number; the same one is the JPEG that the camera saved with the RAW
+        if not last.folder and last.name[4:8] > raw.name[4:8]:
+            raise camdevelop.DevelopError(
+                f"{raw.name} is not the last picture on the card, {last.name} is"
+            )
+        place = camrecipes.menu_cursor(self.cam)
+        count = 0
+
+        def keys() -> int:
+            """The development; how many files to wait for."""
+            nonlocal count
+            count = camdevelop.develop(self.cam, row)
+            return count
+
+        try:
+            with camrecipes.settings_for(self.cam, values) as restored:
+                try:
+                    made = self.new_files(keys)
+                except BaseException:
+                    camdevelop.back_out(self.cam, "develop: leave the menu")
+                    raise
+                if row != camdevelop.ART_BKT:  # which left the menu already
+                    camdevelop.leave_menu(self.cam, "develop: leave the menu")
+        finally:
+            camdevelop.put_back_menu(self.cam, place, "develop")
+        self.cam.say(f"develop: {len(made)} new JPEGs on the card")
+        left = [f"setting {r.info} was {r.saved}" for r in restored if not r.ok]
+        if left or len(made) < count:
+            raise camdevelop.DevelopError(
+                "; ".join([f"{len(made)} of {count} JPEGs are new on the card", *left])
+            )
+        return made
 
     def movie(self, seconds: float) -> list[File]:
         """Record a movie for ``seconds`` and return its file.

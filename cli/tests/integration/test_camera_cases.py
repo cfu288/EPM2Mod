@@ -153,7 +153,7 @@ class Rehearsal(Body):
         self,
         case: CameraCase,
         count: int,
-        act: Callable[[], None],
+        act: Callable[[], object],
         keep: bool = False,
         kinds: Sequence[str] = (),
     ) -> list[dict[str, Any]]:
@@ -170,6 +170,16 @@ class Rehearsal(Body):
                 case.lab.ask("get", id=25) != MF
             ):  # the emulator does not focus: the frame goes to the middle target
                 self.link.lab.ask("put", values={337: 0})
+        elif (
+            self.raw
+        ):  # the lab develops only when the Debug Log was Off from its start
+            lab = self.link.lab
+            lab.ask("put", values={447: 0})
+            lab.restart(self.link.folder / "state.json")
+            lab.ask("engine")
+            lab.live_view()
+            act()
+            lab.ask("put", values={447: 1})
         else:
             act()
             self.link.wait(20.0)
@@ -272,13 +282,10 @@ def run(
     card = bench.card(test.card)
     for info, value in (quality or {}).items():
         profile.settings[info][:] = [value] * 4  # type: ignore[index]
-    if test.card.startswith(
-        "raws"
-    ):  # displays that wait for a picture, which the lab does not decode
-        profile = dataclasses.replace(
-            profile,
-            settings={**profile.settings, **{i: [0] * 4 for i in (27, 254, 255, 256)}},
-        )
+    if test.card.startswith("raw"):
+        # displays that wait for a picture, which the lab does not decode
+        off = {i: [0] * 4 for i in (27, 254, 255, 256)}
+        profile = dataclasses.replace(profile, settings={**profile.settings, **off})
     start: dict[str, Any] = {
         "state": bench.state(profile),
         "card": str(card),

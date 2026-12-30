@@ -10,8 +10,8 @@ from typing import Any, cast
 import pytest
 from fakecam import FakeCamera
 
-from epm2mod import camlink, cammovie, camprim, camrecipes, camscreen, camwebcam
-from epm2mod.camera import Camera, File
+from epm2mod import camdevelop, camlink, cammovie, camprim, camrecipes, camscreen, camwebcam, cli
+from epm2mod.camera import Camera, File, Lens
 from epm2mod.errors import NotFoundError, UnavailableError, UsageError
 from epm2mod.paths import RepoPaths
 
@@ -136,3 +136,77 @@ def test_health(camera: Camera, monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(camrecipes, "read_temperature", unread)
     assert camera.health().temperature is None
+
+
+#: The lens driver's memory from its id on: id, name, more bytes, the focal lengths, and then the lens's serial number.
+SERIAL = b"SN0123456789"
+DRIVER = bytes.fromhex("000002100000") + b"OLYMPUS M.17mm F1.8".ljust(38, b"\0") + bytes((17, 0, 17, 0)) + SERIAL
+
+
+def attach(body: FakeCamera, data: bytes = DRIVER) -> None:
+    """Put a lens on the made-up camera."""
+    body.memory[0xA04F651E], body.memory[0xA04F67B0] = b"\1\0", data
+
+
+def test_the_lens(camera: Camera, body: FakeCamera) -> None:
+    assert camera.lens() is None
+    attach(body)
+    lens = camera.lens()
+    assert lens == Lens("Olympus", bytes((0, 0, 2, 16)), "OLYMPUS M.17mm F1.8", (17, 17))
+    body.memory[0xA04F67B0] = b"\x09" + DRIVER[1:]
+    found = camera.lens()
+    assert found is not None and found.maker == "unknown (9)"
+
+
+def test_a_lens_that_goes_meanwhile_is_none(camera: Camera, body: FakeCamera, monkeypatch: pytest.MonkeyPatch) -> None:
+    attach(body)
+    real = camprim.peek
+
+    def peek(link: Any, at: int, n: int) -> bytes:
+        got = real(link, at, n)
+        if at == 0xA04F67DC:
+            body.memory[0xA04F651E] = b"\0\0"
+        return got
+
+    monkeypatch.setattr(camprim, "peek", peek)
+    assert camera.lens() is None
+
+
+def test_the_lens_serial_number_never_leaves_the_camera(
+    camera: Camera, body: FakeCamera, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """No read touches its bytes, and no answer, error, log or output of the command holds it. A name without an end
+    does not run on into it."""
+    attach(body, DRIVER[:6] + b"X" * 38 + DRIVER[44:])
+    reads: list[tuple[int, int]] = []
+    link = cast(Any, camera.link)
+    real, start = link.peek, 0xA04F67B0 + DRIVER.index(SERIAL)
+    monkeypatch.setattr(link, "peek", lambda at, n: reads.append((at, at + n)) or real(at, n))
+    seen = repr(camera.lens())
+    monkeypatch.setattr(Camera, "connect", lambda *_, **__: contextlib.nullcontext(camera))
+    assert cli.main(["--project", str(ROOT), "camera", "lens"]) == 0
+    link.gone = True
+    with pytest.raises(UnavailableError) as error:
+        camera.lens()
+    out = capsys.readouterr()
+    assert "Olympus" in out.out and "17 mm" in out.out
+    assert reads and all(end <= start or at >= start + len(SERIAL) for at, end in reads)
+    for text in (seen, out.out, out.err, str(error.value), repr(link.log)):
+        assert SERIAL.decode() not in text and SERIAL.hex() not in text
+
+
+@pytest.mark.parametrize(
+    ("raw", "card", "why"),
+    [
+        ("P1010001.JPG", {}, "is not a RAW file"),
+        ("P1010002.ORF", {"P1010002.ORF": b"r", "P1010003.JPG": b"j"}, "P1010003.JPG is"),
+    ],
+)
+def test_develop_refuses_another_picture_before_any_key(
+    body: FakeCamera, raw: str, card: dict[str, bytes], why: str
+) -> None:
+    body.card.update(card)
+    camera = Camera(camrecipes.Cam(body.link(), lambda _: None, lambda _: None))
+    with pytest.raises(camdevelop.DevelopError, match=why):
+        camera.develop(File(2, raw, 1), {})
+    assert not [line for line in sent(camera, "shell") if line.startswith("ui key")]

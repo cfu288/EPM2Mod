@@ -295,8 +295,7 @@ class FlightRecorder:
 
 
 def tell(text: str, tty: str = "/dev/tty") -> None:
-    """Write ``text`` on the terminal, past pytest's capture (the question of ``camflash.ask_owner`` goes there too);
-    to stderr with no terminal."""
+    """Write ``text`` on the terminal, past pytest's capture; to stderr with no terminal."""
     try:
         with open(tty, "w") as out:
             out.write(text + "\n")

@@ -1106,7 +1106,7 @@ def flash(cam: Cam, link: FirmupLink, image: bytes, lit: camlink.ScreenLit) -> N
     """Write ``image`` into the camera's flash over USB: upload it, let the camera check it, then send the write once.
 
     The write operation goes only after the camera's own check of this upload passed in this session, and only with
-    ``lit``, the proof that the owner sees the lit screen (``camflash.screen_lit``). It is the same recipe in USB mode
+    ``lit``, the proof that the screen is lit (``camflash.screen_lit``). It is the same recipe in USB mode
     MTP (a build that registers the operations there) and Storage; only the link differs.
 
     Raises:

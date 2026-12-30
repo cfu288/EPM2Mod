@@ -85,10 +85,10 @@ FIRMUP_OPS = (
 
 
 class ScreenLit:
-    """The proof that the owner sees the camera's lit screen, which the write ``FIRMUP_WRITE`` needs.
+    """The proof that the camera's screen is lit, which the write ``FIRMUP_WRITE`` needs.
 
-    Only ``camflash.screen_lit`` makes one: it holds the screen lock, switched the backlight on and has the owner's
-    yes. A unit test fails when other code makes one or sends the write without it.
+    Only ``camflash.screen_lit`` makes one: it holds the screen lock, switched the backlight on and read that it
+    is on. A unit test fails when other code makes one or sends the write without it.
     """
 
 
