@@ -38,10 +38,11 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 
 ## Bugs to look into
 
-- **Decide whether 20 printing commands come back.** Since webcam-19, `sdk api` n01 to n12, n26 and n28 to n34
-  (CustomPrint) do nothing. `usb-screen-7`, `snap-focus-2`, `usb-card-write-2`, `usb-flash-mtp`, `usb-flash-screen` and
-  `myset-reset-basic` have their code there. The owner's decision of 2026-12-09 keeps every stock command working, and of
-  2026-12-28 allows only p01 to p34. Until this is settled, `test_console.py` fails on 29 lines.
+- **Decide whether 20 printing commands come back.** In webcam-19 and the builds after it, `sdk api` n01 to n12, n26 and
+  n28 to n34 (CustomPrint) do nothing. `usb-screen-7`, `snap-focus-2`, `usb-card-write-2`, `usb-flash-mtp`,
+  `usb-flash-screen` and `myset-reset-basic` have their code there. The owner's decision of 2026-12-09 keeps every stock
+  command working, and the one of 2026-12-28 allows only p01 to p34. Until this is settled, `test_console.py` fails on 29
+  lines: 28 of these commands, and `n13 1 1 1 1`, which works alone but prints values that n12 leaves.
 - **Time Lapse Settings is Off after a restart on the camera, and On in the emulator.** Camera run 091 on 2026-12-28 (webcam-18): the row was switched On with the clock set, then the camera restarted over USB. It went to the shooting screen, not to the USB screen, and the setting was Off in the first read. Not known: when it went Off, and whether Olympus's firmware does the same. An event that logs setting 482 at start-up would show it.
 - **The start with a lost clock (`interval-clock`) has run in the emulator only.** On the camera it needs a pull of the battery or the DC coupler.
 
