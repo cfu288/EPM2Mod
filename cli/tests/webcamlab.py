@@ -309,13 +309,15 @@ def webcam(
     lines: list[str],
     steps: Callable[[camwebcam.Session, list[Any], threading.Event], None],
     use: Callable[[Any], Any] = lambda link: link,
+    report: camwebcam.Report | None = None,
 ) -> camwebcam.Report:
     """A webcam session as the shipped command runs it, with ``steps`` (the session, its links, its stop event) in a thread
-    of their own once the stream runs; their end stops the session. ``use`` gets each link.
+    of their own once the stream runs; their end stops the session. ``use`` gets each link. ``report``: for steps that wait for what it records.
     """
     from epm2mod import macptp
 
-    report, stop, session = camwebcam.Report(), threading.Event(), camwebcam.Session()
+    report = report or camwebcam.Report()
+    stop, session = threading.Event(), camwebcam.Session()
     links: list[Any] = []
 
     def open_link() -> Any:

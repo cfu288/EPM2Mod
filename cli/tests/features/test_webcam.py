@@ -36,6 +36,8 @@ STREAM_S, SPAN = 42, 25.0
 #: Another function of the movie button (48; Magnify) and a Motion JPEG movie quality (45, 405), which a webcam cannot record with,
 #: and the GUI's states in a recording.
 MINE, RECORDING = {48: 2267, 45: 3, 405: 1}, (0x5301, 0x5302)
+#: The most time (s) from the stream's return to its first decoded picture. A Pi Zero W took over 4 s once (2026-12-30).
+PICTURE_BACK = 20
 AS_MINE = "with Magnify on the movie button and Motion JPEG as the movie quality"
 WEBCAM = [sys.executable, "-m", "epm2mod", "camera", "webcam", "--port", str(web.PORT)]
 #: A viewer makes the webcam decode each picture, which a small test computer cannot do in time (Pi Zero W: 3 of 30 a second,
@@ -355,13 +357,18 @@ def test_picture_back_after_a_photo(c: CameraCase) -> None:
 @case(
     "webcam",
     on=CAMERA,
-    seconds=90,
+    seconds=110,
     cable=True,
     covers=["webcam/camera-off"],
 )
 def test_back_after_the_camera_left(c: CameraCase) -> None:
     """When the camera goes off in the middle of the stream and comes back, the picture comes back by itself."""
     lines: list[str] = []
+    report = camwebcam.Report()
+
+    def after() -> list[Any]:
+        """The frames that were decoded after the stream came back."""
+        return [f for f in report.frames for _, up in report.reconnects if f[2] > up]
 
     def steps(session: Any, links: list[Any], stop: threading.Event) -> None:
         """A restart over the cable stands in for a pulled one."""
@@ -380,18 +387,22 @@ def test_back_after_the_camera_left(c: CameraCase) -> None:
             return links[-1]
 
         c.restarts(links[-1], restart)
-        stop.wait(4)
+        back = time.monotonic()
+        while not after() and time.monotonic() < back + PICTURE_BACK:
+            time.sleep(0.2)
+        c.notes["seconds from the stream to its first picture"] = round(
+            time.monotonic() - back, 1
+        )
 
     # the restart has no power-off save, so it brings back what is in the flash: the case's start state, saved here
     camrestore.save(c.env.link)
     with c.released():
-        report = web.webcam(c.env.env, lines, steps)
+        web.webcam(c.env.env, lines, steps, report=report)
     c.notes["the last lines"] = lines[-4:]
     if not report.frames:
         raise NotRun(f"no stream: {lines[-3:]}")
     c.measure("the camera left and came back", len(report.reconnects), 1)
-    after = [f for f in report.frames for _, up in report.reconnects if f[2] > up]
-    c.measure("frames after it", bool(after), True)
+    c.measure("frames after it", bool(after()), True)
 
 
 @case(
