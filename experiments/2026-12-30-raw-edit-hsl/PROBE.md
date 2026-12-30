@@ -66,8 +66,9 @@ The Debug Log has `raw_probe_start`, `raw_probe_table` (records in use, sum of t
 | Check | Result |
 |---|---|
 | `scripts/probecheck.py`: each edit in Natural and in a film simulation, preview and JPEG | The table equals the Python encoder's, the passes and weights are the planned ones, Olympus's words are back, and every picture buffer is given back |
-| The same with a write-back data cache in the emulator: edits 1, 12, 16, 19, and 20 in the film simulation | pass |
+| The same with a write-back data cache in the emulator: edits 1, 12, 16, 19, and 20 in the film simulation | pass. One of 13 runs stopped after edit 0 and gave no answer for 13 minutes. The same command passed in 3 of 3 repeats, so the cause is U |
 | The red step on a random picture | equal to the formula, 9,600 of 9,600 pairs |
+| The console commands of the changed area, against stock | Only the commands p13 to p31 of the probe and those that webcam-19 already replaced answer differently |
 | [Current] with edit 2 chosen, and Custom1 at 60 | Olympus's table |
 | The entry with Natural's values and edit 20, against Natural | The image engine gets the same settings: all stages, curves, and the color table. One slope after the last chroma point (255) differs, because the look pack has no place for it; no color reaches it (I) |
 | `scripts/rehearse.py`: the 48 developments of the synthetic RAW | 48 JPEGs, all logs right |
