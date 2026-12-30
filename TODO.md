@@ -22,7 +22,7 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 - [ ] **Install one test build with both** (`myset-20`) and run its camera tests. Needs the owner at the camera, and later for the lens changes.
 - [ ] **Sharpness in RAW Data Edit** ([#186](https://github.com/cfu288/EPM2Mod/issues/186), branch `raw-edit-sharpness`), with a value each for Custom1 and Custom2. Find out first whether it can work. The code goes in the PENPAL commands `sdk api p01` to `p34`, and PENPAL itself keeps working (owner, 2026-12-28).
 - [ ] **Check whether the present contrast is strong enough** for #186. This needs no new firmware: develop one RAW with a film simulation, once with highlights and shadows at 0 and once at +4 and -4.
-- [ ] **Panasonic aperture ring** ([#3](https://github.com/cfu288/EPM2Mod/issues/3), branch `pana-ring`): find out whether it can work, then make a test build for the tester who has the lens. Send it only after the owner agrees.
+- [ ] **Panasonic aperture ring** ([#3](https://github.com/cfu288/EPM2Mod/issues/3), branch `pana-ring`): the test build is made and passes its own emulator tests. Next, run all emulator tests on it, then its camera test with an Olympus lens (one photo). Send it to the tester who has the lens only after the owner agrees.
 
 ### Test rig
 
