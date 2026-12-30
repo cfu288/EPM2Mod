@@ -26,7 +26,7 @@ from featurecases import MF, Bench, Body, CameraCase, run_camera
 from featurelab import Lab, LabLink, event_words
 
 from epm2mod import camprim, camrecipes, camrestore, camrun
-from epm2mod.camera import FILES_OF
+from epm2mod.camera import FILES_OF, Camera
 from epm2mod.cammenu import TEXT_IDS
 from epm2mod.testcases import CARD
 
@@ -194,6 +194,9 @@ class Rehearsal(Body):
 
     def write_card_file(self, name: str, data: bytes) -> None:
         pass
+
+    def screenshot(self, camera: Camera) -> str:
+        return ""  # test_screenshot.py
 
     def clear(self) -> tuple[list[str], list[str]]:
         return [], []

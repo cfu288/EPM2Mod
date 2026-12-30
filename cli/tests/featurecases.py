@@ -758,12 +758,20 @@ class CameraCase:
             self.env.kept[HOME] = self.env.state()
         self.state = self.env.kept[HOME]
 
+    def keep_screen(self) -> None:
+        """Save what the camera's screen shows, for a case that fails. It can show the room, so it stays out of git. A
+        screenshot that cannot be taken changes no result."""
+        try:
+            self.notes["the screen when it failed"] = self.env.screenshot(self.lab)
+        except Exception as error:
+            self.notes["the screen when it failed"] = f"no screenshot: {error}"
+
     def health(self, when: str) -> None:
-        """Note the camera's memory and temperatures, for the test report. An answer that cannot be read fails no case."""
-        self.notes.setdefault("memory", {})[when] = camrecipes.read_heap(self.env.cam)
-        with contextlib.suppress(camprim.ReplyError):
-            found = dataclasses.asdict(camrecipes.read_temperature(self.env.cam))
-            self.notes.setdefault("temperature", {})[when] = found
+        """Note the camera's memory, temperatures, backlight and battery, for the test report."""
+        found = dataclasses.asdict(self.lab.health())
+        for name, value in found.items():
+            if value is not None:  # an answer that cannot be read fails no case
+                self.notes.setdefault(name, {})[when] = value
 
     def start(self, values: Mapping[int, int]) -> None:
         """Put the camera in the case's start state: mode P, ``START`` and ``values``. The AF mode takes effect at a
@@ -983,6 +991,9 @@ def run_camera(
         reason, stopped = str(why_not), True
     except Exception as error:
         reason, stopped = f"{type(error).__name__}: {error}", not began
+    wrong = [m for m in case.measures if m["measured"] != m["expected"]]
+    if began and case.state is not None and (wrong or reason) and not stopped:
+        case.keep_screen()
     try:
         if case.state is not None:
             case.finish()
@@ -1078,6 +1089,17 @@ class Body:
     def write_card_file(self, name: str, data: bytes) -> None:
         """Write a file into the card's root, which ``clear`` removes."""
         self.env.write_card_file(name, data)
+
+    def screenshot(self, camera: Camera) -> str:
+        """Save the camera's screen beside the other files of the cases; its name. None while a firmware is installed."""
+        if self.env.installs:
+            return "no screenshot: a firmware update"
+        picture = camera.screenshot()
+        folder = REPORTS / "cases"
+        folder.mkdir(parents=True, exist_ok=True)
+        name = time.strftime("screen-%Y%m%d-%H%M%S.png", time.gmtime())
+        picture.save(folder / name)
+        return name
 
     def expect(self, shots: int, kinds: Sequence[str] = ()) -> None:
         """The case makes this many shots or movies now, by another way than ``collect``."""

@@ -37,7 +37,9 @@ from . import (
     camrecipes,
     camrestore,
     camrun,
+    camscreen,
     camshell,
+    camshot,
     scriptlab,
 )
 from .builds import with_label
@@ -49,6 +51,8 @@ from .eventlog import load_dictionary
 from .paths import RepoPaths
 
 if TYPE_CHECKING:
+    from PIL.Image import Image
+
     from . import camtether, camwebcam
 
 #: The names of ``Camera.press``: ``camprim.Key``'s, and the emulator's for three of them.
@@ -122,6 +126,16 @@ class File:
     size: int
 
 
+@dataclass(frozen=True)
+class Health:
+    """What ``Camera.health`` read. ``temperature`` is None when the camera's answer could not be read."""
+
+    lit: bool
+    battery: camrecipes.Power
+    memory: dict[str, int]
+    temperature: camrecipes.Temperature | None
+
+
 def card_flags(camera: Menu) -> dict[str, int]:
     """What uses the card -> the address of the flag that is 1 meanwhile. With one of them 1, stock starts none of the button
     functions Myset1 to Myset4, one-touch WB, flash/drive and Live Guide, and the press is lost (its check 0x7ECD1D04;
@@ -149,6 +163,8 @@ class Camera(Menu):
         """
         self.cam, self.usb, self.shooting = cam, usb, shooting
         self.texts = texts_by_id()
+        #: the settings that the camera changes by itself, for ``restored`` (``camrestore.state_ids``)
+        self.states: Mapping[int, str] = {}
         #: the block of the menu page that showed last
         self.shown = 15
 
@@ -175,6 +191,8 @@ class Camera(Menu):
         """
         mode, link = camconnect.open_link(data, mode, restart)
         camera = cls(camrecipes.Cam(link, say=say), mode)
+        if isinstance(data, RepoPaths):
+            camera.states = camrestore.state_ids(data.cam_restore)
         try:
             yield camera
         finally:
@@ -302,6 +320,23 @@ class Camera(Menu):
         """
         self._open_session()
         return camrecipes.read_battery(self.cam)
+
+    def health(self) -> Health:
+        """Return whether the backlight is on, the battery, the memory pools, and the temperatures.
+
+        Opens our session if this one has none. The battery is read from memory, because ``battery``'s shell command can
+        leave the camera's battery level at 1. Compare the memory pools before and after a task to find a leak.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        self._open_session()
+        _, lit = camscreen.read_light(self.link)
+        temperature = None
+        with contextlib.suppress(camprim.ReplyError):
+            temperature = camrecipes.read_temperature(self.cam)
+        memory = camrecipes.read_heap(self.cam)
+        return Health(bool(lit), camrecipes.read_power(self.cam), memory, temperature)
 
     def get(self, info: int) -> Setting:
         """Return the setting with id ``info``.
@@ -443,6 +478,40 @@ class Camera(Menu):
             return camrestore.restore(self.cam, saved, self.usb, states, self._opener())
         finally:
             self.shooting &= self.link is link  # else the camera restarted
+
+    @contextlib.contextmanager
+    def restored(self) -> Iterator[list[str]]:
+        """Put the camera back when the ``with`` block ends, also after an error.
+
+        Reads the settings, the Mysets, the shooting mode, and the names of the files on the card before the block.
+        After the block, ``restore`` writes back what changed, which can restart the camera. The list that ``with``
+        returns is empty until then. It then has a line for each value that did not go back, each new file, and each
+        missing file. No file is removed. Needs USB mode MTP.
+
+        The values are only in this program's memory. If the block can lose the camera, save ``snapshot`` to a file
+        first, and put the camera back with ``epm2mod camera restore``.
+
+        Raises:
+            CameraStateError: the camera records a movie or cannot refresh its list of files.
+            UnavailableError: the link failed or the camera did not save, so the camera may still have changed values.
+        """
+
+        def card() -> set[str]:
+            """The names of all files."""
+            self.sync()
+            return {file.name for file in self.files()} | set(self.root_files())
+
+        self._open_session()
+        left: list[str] = []
+        saved, had = camrestore.read(self.link, self.usb), card()
+        try:
+            yield left
+        finally:
+            left += self.restore(saved, self.states).left
+            self._open_session()
+            has = card()
+            left += [f"new on the card: {name}" for name in sorted(has - had)]
+            left += [f"gone from the card: {name}" for name in sorted(had - has)]
 
     def write_card(self, files: Iterable[tuple[str, bytes]]) -> None:
         """Write each (card path, bytes) pair in ``files`` to the camera's card over MTP.
@@ -698,6 +767,21 @@ class Camera(Menu):
         self.until(lambda: bool(new()), 30)
         camrecipes.wait_card_idle(self.cam, 30.0)
         return new()
+
+    def screenshot(self) -> Image:
+        """Return what the camera's screen shows, as a Pillow image of 720 x 480 pixels.
+
+        Reads camera memory only, about 1.8 MB. It needs no live view, writes no file to the card, and waits for
+        nothing. Live view goes on during the read, so a picture that moves can be torn.
+
+        Raises:
+            UnavailableError: a movie or a webcam session is running, numpy or Pillow is missing, or the link failed.
+        """
+        if self.word(cammovie.MOV_STATE) in MOVIE_OPEN:
+            raise UnavailableError(
+                "no screenshot: the camera records a movie or streams as a webcam"
+            )
+        return camshot.image(camshot.compose(*camshot.read(self.peek)))
 
     def shutter_count(self) -> int:
         """Return the total number of shots the camera has taken.

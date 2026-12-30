@@ -11,6 +11,7 @@ from feature_checks import INFO_SETTINGS, show_custom_menu, with_card
 from featurecases import case
 from featurelab import Lab
 
+from epm2mod import camshot
 from epm2mod.testcases import CAMERA, CARD, EMULATOR
 
 #: The value of setting 27 on the Light Box display, and the INFO presses that pass every display of playback.
@@ -67,8 +68,8 @@ def test_info_skips_the_light_box_when_off(lab: Lab, p: Profile) -> None:
 #: The two video pages that playback draws in turn, as the script copies them (part E): 1,024 pixels of 2 bytes a row, of
 #: which the display shows 720 x 480. The word of the picture resizer that holds the page it drew last (0x605060A4), in the
 #: copy of its job (part F). Camera runs of 2026-12-11 and 2026-12-27.
-PAGES, PAGE_BYTES, ROW = 0xBD73E000, 0x180000, 2048
-PAGE_WORD = 0x605060A4 - 0x60505F40
+PAGES, PAGE_BYTES, ROW = camshot.PAGES[0], camshot.PAGE_SIZE, 2048
+PAGE_WORD = camshot.SHOWN - 0xA0505F40
 #: The outer pixels on each side that a 4:3 photo on the whole display leaves black, and that the Light Box fills.
 OUTER = 88
 

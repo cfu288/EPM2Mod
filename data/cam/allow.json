@@ -1275,7 +1275,7 @@
   {
    "line": "file memdump EPM2S<grab>F.BIN 60505f40 512",
    "class": "CARD",
-   "what": "writes 512 bytes of the display driver's state to EPM2S<grab>F.BIN: the word at offset 0 is the address of the video page the screen shows",
+   "what": "writes 512 bytes of the display driver's state to EPM2S<grab>F.BIN: the word at offset 0x164 is the address of the video page the screen shows",
    "evidence": "V lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; the word equals the display controller's register +0x3C after each of three picture loads (experiments/2026-12-08-screen-grab/NOTES.md section 6); V camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at five stops of the mode screen, and the card file has the length asked for",
    "args": [
     {

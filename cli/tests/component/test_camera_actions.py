@@ -10,7 +10,7 @@ from typing import Any, cast
 import pytest
 from fakecam import FakeCamera
 
-from epm2mod import camlink, cammovie, camrecipes, camwebcam
+from epm2mod import camlink, cammovie, camprim, camrecipes, camscreen, camwebcam
 from epm2mod.camera import Camera, File
 from epm2mod.errors import NotFoundError, UnavailableError, UsageError
 from epm2mod.paths import RepoPaths
@@ -96,3 +96,43 @@ def test_the_webcam_saves_its_report_when_it_fails(
         Camera.webcam(*start, seconds=5, folder=tmp_path, save=out, say=said.append)
     assert ran["seconds"] == 5 and ran["session"] is not None and out.is_file()
     assert said[0].startswith("webcam: OBS Media Source")
+
+
+def test_restored_puts_the_settings_back_and_names_the_files(camera: Camera, body: FakeCamera) -> None:
+    """After an error too. A new file and a missing one stay as they are."""
+    body.settings[6] = [1536, 1536]
+    with pytest.raises(ValueError, match="mine"), camera.restored() as left:
+        assert left == []
+        camera.set({6: 0})
+        assert body.settings[6] == [0, 0]
+        body.card["P1010002.JPG"] = b"new"
+        camera.remove_file(camera.files()[0])
+        raise ValueError("mine")
+    assert body.settings[6] == [1536, 1536]
+    assert left == ["new on the card: P1010002.JPG", "gone from the card: P1010001.JPG"]
+
+
+def test_restored_names_what_does_not_go_back(camera: Camera, body: FakeCamera) -> None:
+    body.settings[6] = [1536, 1536]
+    with camera.restored() as left:
+        body.settings[6] = [0, 0]
+        body.stuck.add(6)
+    assert len(left) == 1 and "setting 6" in left[0]
+    with camera.restored() as left:
+        pass
+    assert left == []
+
+
+def test_health(camera: Camera, monkeypatch: pytest.MonkeyPatch) -> None:
+    """One answer; a temperature that cannot be read is None. Nothing reads the battery over the shell."""
+    monkeypatch.setattr(camscreen, "read_light", lambda _: (0, 1))
+    found = camera.health()
+    assert found.lit and found.battery.level == 100 and "middle_set" in found.memory
+    assert found.temperature is not None and found.temperature.sensor == 0x200
+    assert not [line for line in sent(camera, "shell") if line.startswith("pwr")]
+
+    def unread(_: Any) -> Any:
+        raise camprim.ReplyError("no field")
+
+    monkeypatch.setattr(camrecipes, "read_temperature", unread)
+    assert camera.health().temperature is None

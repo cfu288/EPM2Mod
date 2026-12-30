@@ -25,7 +25,7 @@ from fakecam import FakeCamera
 from featurecases import Body, CameraCase, run_camera
 
 from epm2mod import (
-    camlink, cammovie, camprim, camrecipes, camrun, camtether, camwebcam, codedeps, macptp, testcases,
+    camlink, cammovie, camprim, camrecipes, camrun, camshot, camtether, camwebcam, codedeps, macptp, testcases,
 )  # fmt: skip
 from epm2mod.errors import UnavailableError
 
@@ -140,6 +140,45 @@ def test_a_black_live_view_after_the_webcam(world: World) -> None:
     world.camera.memory[webcamlab.VIDEO_PAGES[1] + start] = bytes([11, 128]) * (size // 2)
     found = verdicts(world, STREAM)
     assert [name for name, outcome in found.items() if outcome != "passed"] == ["test_ends_when_asked"]
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "outcome"),
+    [
+        (range(16, 60), None, "passed"),  # a dark room: the noise of the sensor
+        ([11], range(16, 60), "failed"),  # black until live view opens again
+        ([11], [11], "not run"),  # a lens cap
+    ],
+)
+def test_live_view_behind_the_icons(
+    world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, before: Any, after: Any, outcome: str
+) -> None:
+    """A black live view fails, and a room with no light does not. The failed case leaves a screenshot, which is not in git."""
+
+    def shows(values: Any) -> None:
+        line = bytes(x for y in values for x in (y, 128))
+        page = (line * (camshot.PAGE_SIZE // len(line) + 1))[: camshot.PAGE_SIZE]
+        world.camera.memory = {k: v for k, v in world.camera.memory.items() if k not in (*camshot.PAGES, *started)}
+        world.camera.memory |= dict.fromkeys(camshot.PAGES, page)
+
+    started = [page + webcamlab.VIDEO_PART[0] for page in camshot.PAGES]
+    white = (15 << 24 | 0x8080FF).to_bytes(4, "little")
+    world.camera.memory |= {camshot.PLANES: bytes(camshot.PLANES_SIZE), camshot.PALETTES: white * 296}
+    shows(before)
+    live = camprim.live
+
+    def opened(link: Any, parameter: int) -> int:
+        if after:
+            shows(after)
+        return live(link, parameter)
+
+    test = screen.test_picture_behind_the_icons
+    with monkeypatch.context() as patch:
+        patch.setattr(screen.camprim, "live", opened)
+        got, why, c = world.case(test)
+    assert got == outcome, why
+    kept = [f.name for f in (tmp_path / "cases").glob("screen-*.png")] if (tmp_path / "cases").exists() else []
+    assert kept == ([c.notes["the screen when it failed"]] if outcome == "failed" else [])
 
 
 #: A real session, as ``epm2mod camera webcam --report`` wrote it.

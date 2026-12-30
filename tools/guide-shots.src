@@ -2,7 +2,7 @@
 # 2026-12-11): 1 live view in ART1 (a film simulation) after an AF half press, 2 MF live view with the peaking lines,
 # focused by AF first, 3 and 4 playback after five and six INFO presses (Light Box: run 2's four presses showed
 # simple, overall, histogram and Shadow/Highlight; part I copies the memory area HIGH_ISO, which playback showed). Two LN JPEGs in S-AF+MF.
-# Stops 1 and 2: `tools/shot2png.py --video DIR N OUT.png`. It starts in P, A, S or M and ends with Natural, AF Mode
+# Each stop: `tools/shot2png.py DIR N OUT.png`. It starts in P, A, S or M and ends with Natural, AF Mode
 # S-AF+MF and ISO Auto; host/restore.txt writes back RAW (22), the playback display (27) and setting 1034.
 test     guide-shots
 build    myset-panel-14

@@ -1004,6 +1004,21 @@ COMMANDS: dict[str, Command] = {
             {6: "no camera in USB mode MTP, no agent, or a firmware without usb-tools"},
         ),
         Command(
+            "camera screenshot",
+            DEVELOPERS,
+            "Save what the camera's screen shows as a PNG file, over USB mode MTP. Reads memory only and writes nothing "
+            "to the card.",
+            "the PNG file, 720 x 480 pixels",
+            True,
+            "",
+            ("epm2mod camera screenshot SCREEN.png",),
+            {},
+            {
+                6: "no camera in USB mode MTP, no agent, a firmware without usb-tools, a movie or a webcam session is "
+                "running, or numpy or Pillow is missing"
+            },
+        ),
+        Command(
             "camera state",
             DEVELOPERS,
             "Show the camera's state: its USB mode, and over USB mode MTP the build label of its firmware (as on "
@@ -2602,6 +2617,17 @@ def _cam_battery(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+def _cam_screenshot(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera screenshot``: save the camera's screen as a PNG file."""
+    from .camera import Camera
+
+    with Camera.connect(ctx.checkout(), restart=False, say=_hint) as camera:
+        picture = camera.screenshot()
+    picture.save(args.file, "PNG")
+    print(f"wrote {args.file}")
+    return 0
+
+
 def _cam_state(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera state``: the USB mode from the bus, and over MTP the label, the GUI state and the
     battery, read by peek."""
@@ -3267,6 +3293,7 @@ HANDLERS: dict[str, Handler] = {
     "camera usb-switch": _cam_usb_switch,
     "camera flash": _cam_flash,
     "camera battery": _cam_battery,
+    "camera screenshot": _cam_screenshot,
     "camera state": _cam_state,
     "camera wait": _cam_wait,
     "camera log": _cam_log,
@@ -3849,6 +3876,8 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             help="a test of the screen question: ask it on the camera's side and exit, 0 for y and 5 otherwise; "
             "opens no camera link and writes nothing",
         )
+    elif command == "camera screenshot":
+        parser.add_argument("file", metavar="FILE", help="the PNG file to write")
     elif command == "camera state":
         parser.add_argument(
             "--expect-build",
