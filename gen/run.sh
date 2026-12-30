@@ -148,6 +148,10 @@ uv run python gen/myset/mkspec_both.py
 uv run python gen/playback-cable/mkspec.py "$work/playback-cable"
 # then every feature for the next release on webcam-19; it writes the log spec, the log dictionary and the build next-release-2
 uv run python gen/next-release/mkspec.py
+# then raw-edit-saturation on raw-edit-sharpness-1: Saturation for the RAW Data Edit slots; it writes its log dictionary
+# and the build raw-edit-saturation-2
+uv run python gen/raw-edit-saturation/mkspec.py "$work/raw-edit-saturation"
+
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may

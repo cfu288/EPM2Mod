@@ -121,6 +121,13 @@
     "shooting mode": {}, "Picture Mode": {}, "RAW Data Edit cursor": {}, "image quality": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}, "clock": {}
    }
   },
+  "Saturation in RAW Data Edit": {
+   "specs": ["raw-edit-saturation", "raw-edit-saturation-log"],
+   "code": "gen/raw-edit-saturation/saturation.s, spec raw-edit-saturation",
+   "depends": {
+    "shooting mode": {}, "Picture Mode": {}, "RAW Data Edit cursor": {}, "image quality": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}, "clock": {}
+   }
+  },
   "film simulations": {
    "specs": ["looks-menu-4", "stock-films-structure-4", "card-looks-11", "artbkt-names"],
    "code": "gen/stock-films/loader.s, specs card-looks-11, looks-menu-4",
