@@ -162,27 +162,38 @@ Camera, no person, in the same file:
 
 Only the camera can show how strong a step looks, and whether strong colors clip at +2.
 
-## 7. Results, emulator (build raw-edit-saturation-1, label 2027.03.22)
+## 7. Results, emulator (build raw-edit-saturation-2, label 2027.03.24)
 
-sha256: `060e0432492abd61eeaa959e699fb6885228e7c9a2ed1789cc9bbd24f043c3e2`, with Disable IBIS
-`f641ea7ff7aec3726e016975e0f3e7764a08abf9be38748515fae7ecd32f8b9c`. No camera has run this build.
+sha256: `1ef7629b4318d3d7717cebfac8df358c47c0e5260918777622637edae851e392`, with Disable IBIS
+`a41189090a3ce130f108520c3a178e07a9b99fe0b389ca4a47dfd74535d4ff85`. No camera has run this build. The results are verified in
+the emulator.
 
 | Check | Result |
 |---|---|
+| Kernel and segment 1 against raw-edit-sharpness-1 | 0 bytes differ. Against webcam-19 segment 1 has 13 changed bytes, all of them Sharpness's value records |
 | hookcheck | pass for both images: 114 early-to-late transfers, 0 new |
-| boot-test, update-path-test, free space | pass for both images. The free-space check notes that the code area is new |
+| boot-test, update-path-test, free space | pass for both images |
 | Menu comparison with webcam-19 | standard image 3,202 screens, Disable IBIS image 2,933: no screen differs. It does not open RAW Data Edit |
 | `emulator/artbkt-test` | pass |
-| `test_raw_saturation.py`, all start settings | 263 runs pass |
-| The two camera cases, rehearsed in the emulator with all start settings | 48 runs pass |
-| All release cases of every feature | Disable IBIS image: 2,298 pass. Standard image: 2,294 pass, and 4 skip because they need Disable IBIS |
-| Strip screenshots | the row shows "Saturation -2" to "Saturation +2", its picture and a bar with five steps. The other rows are as before |
-| Console comparison | the lines of p32 and p33 differ, as declared, and those of Sharpness. The other 32 are the ones that webcam-19 changes too, so `test_console_as_stock` fails on this build as it does on webcam-19 |
+| Saturation, Sharpness and ART BKT cases, all start settings | 429 runs pass |
+| The camera cases, rehearsed in the emulator with all start settings | 96 runs pass |
+| All release cases of every feature | standard image: 2,402 pass in one run, and 4 skip because they need Disable IBIS. Disable IBIS image: 2,305 pass in the full run, and the other 101 in a second run of their files (see below) |
+| The pair of the film simulation | it has its first value again after the preview, the saved JPEG, MENU, PLAY, the shutter button, a failed development and a power-off |
+| Console comparison | the lines of p01 differ, as declared. The other 32 are the ones that webcam-19 changes too, so `test_console_as_stock` fails on this build as it does on webcam-19 |
 | Reset and Mysets | Reset Basic and a Myset leave both values, Reset Full sets both to 0 |
 
-Limits of the lab: it has no image hardware, so it shows the gains and not a picture. After two developments of one RAW, a third
-one renders nothing there (`experiments/2026-12-30-raw-edit-sharpness/NOTES.md`, section 10), so the rehearsal does not prove
-that the third development of the camera case works.
+The first full run of the release cases failed in 101 runs on each image. All 101 are the case differences that webcam-19 declares too, and
+`docs/release-tests/raw-edit-saturation-2.json` did not declare them yet. It does now, and they pass.
+
+On the standard image `color_strength` failed too, with three start settings: the lab stopped at 0x801E. The screen task calls
+through an empty entry in a list of screen parts (0x7ECF3F7B). It depends on the moment of the MENU key, to 1 ms. With one
+sequence of keys and 37 moments, webcam-19 stopped at three moments, raw-edit-sharpness-1 at three and this build at four (of 36).
+So neither Saturation nor Sharpness is the cause. The case now presses MENU 50 ms later. Whether a camera can do this is
+unknown.
+
+Limits of the lab: it has no image hardware, so it shows the gains and not a picture. It takes no photo: "live view" and "the next
+photo" are the image stage, run directly. It has no data cache either, so only a camera can show that the image stage reads
+the scaled pair.
 
 ## 8. Strength (opacity of a film simulation): design, not built
 
