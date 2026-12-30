@@ -225,6 +225,19 @@ def test_develop_refuses_another_picture_before_any_key(
     assert not [line for line in sent(camera, "shell") if line.startswith("ui key")]
 
 
+def test_files_of_one_name_in_two_folders(body: FakeCamera) -> None:
+    """The camera numbers a new folder from 0001 again: each file has its folder, and only the last picture is developed."""
+    body.folders |= {"108OLYMP", "109OLYMP"}
+    body.card.clear()
+    body.card |= {"108OLYMP": b"", "108OLYMP/P1010002.ORF": b"r", "109OLYMP": b"", "109OLYMP/P1010001.ORF": b"n"}
+    camera = Camera(camrecipes.Cam(body.link(), lambda _: None, lambda _: None))
+    files = {f.path: f for f in camera.files()}
+    assert {*files} == {"108OLYMP/P1010002.ORF", "109OLYMP/P1010001.ORF"}
+    assert camera.files(files.values()) == camera.files()
+    with pytest.raises(camdevelop.DevelopError, match="P1010002.ORF is not the last picture on the card, P1010001.ORF is"):
+        camera.develop(files["108OLYMP/P1010002.ORF"], {})
+
+
 @pytest.mark.parametrize("listed", [True, False])
 def test_develop_lists_my_raw_first_and_refuses_the_jpeg_of_another(
     camera: Camera, body: FakeCamera, monkeypatch: pytest.MonkeyPatch, listed: bool

@@ -31,6 +31,7 @@ flowchart TD
 | `put_back/usb-mode` | The camera was in USB mode Storage | The session ends | It is in that mode again. With USB Mode on Auto, the camera asks at the next plug-in | [Session tests] |
 | `put_back/menu-place` | A session moved the cursor of the menu | The session ends | The menu opens where I left it | [Signal tests] |
 | `put_back/file-of-a-test` | A test left its file on the card | The session ends | The file is gone | [Tests], [session tests] |
+| `put_back/same-name` | My card has a photo with the name that the camera gives the next one, in another folder | A case takes that photo | Only the photo of the case goes. Mine stays | [Session tests] |
 | `put_back/not-sure` | A test runs | I take a photo, or change the card | No new file is removed, the case fails and names them, and the next case runs. The session fails and names them at its end | [Session tests] |
 | `put_back/webcam-movies` | A webcam test ran | The session ends | It names the empty movies that stay on the card until the webcam starts again after the next plug-in | [Session tests] |
 | `put_back/ctrl-c` | A case runs | Ctrl-C, also twice | The same as at the session's end | [Session tests], [signal tests] |

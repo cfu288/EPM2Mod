@@ -83,11 +83,13 @@ def device_info(serial: str) -> bytes:
     return head + bytes(2) + arrays + b"".join(ptp_string(t) for t in texts)
 
 
-def object_info(name: str, size: int, folder: bool = False) -> bytes:
+def object_info(
+    name: str, size: int, folder: bool = False, parent: int = 0
+) -> bytes:
     """An ObjectInfo dataset with the fields the layers read."""
     fmt = 0x3001 if folder else 0x3801
     head = struct.pack("<IHHI", STORAGE, fmt, 0, size) + bytes(26)
-    return head + struct.pack("<IHII", 0, 0, 0, 0) + ptp_string(name)
+    return head + struct.pack("<IHII", parent, 0, 0, 0) + ptp_string(name)
 
 
 class Frozen(UnavailableError):
@@ -615,7 +617,13 @@ class FakeLink:
             return 0x2009, b""
         data = self.camera.card[name]
         if code == 0x1008:
-            return camlink.OK, object_info(name, len(data), name in self.camera.folders)
+            # a card entry "109OLYMP/P1.JPG" is in the folder "109OLYMP", an entry of its own
+            folder, _, last = name.rpartition("/")
+            last = last if folder in self.camera.folders else name
+            parent = {n: h for h, n in self.handles.items()}.get(folder, 0)
+            return camlink.OK, object_info(
+                last, len(data), name in self.camera.folders, parent
+            )
         offset, most = params[1], params[2]
         if name in self.camera.short_reads and offset:
             return camlink.OK, b""
