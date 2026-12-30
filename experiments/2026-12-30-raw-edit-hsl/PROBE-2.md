@@ -1,7 +1,7 @@
 # The first camera run and the second probe build (2026-12-30)
 
 `raw-edit-probe-1` ran on the camera: 51 developments, 51 JPEGs, no freeze. Section 1 gives the cause of each failure. Section 2
-describes `raw-edit-probe-2`, label 2027.03.26, which has not run on a camera. [PROBE.md](PROBE.md) describes the first build.
+describes `raw-edit-probe-2`, label 2027.03.26, and section 6 has its camera results. [PROBE.md](PROBE.md) describes the first build.
 
 Labels: **V** verified, **I** inferred, **U** unknown. A code is one step of 0 to 255 in Y, Cb, or Cr.
 
@@ -109,9 +109,26 @@ too: 12 can show a repeated pattern, because it uses the noise twice.
 
 If the camera freezes, remove the battery. Only setting 293 is stored, and the changed words are only in RAM.
 
-## 5. The feature with today's knowledge
+## 5. The feature as expected before the run
 
 - **Color:** hue, saturation, and luminance for 8 colors work in a film simulation. Edits upward are measured, and edits downward follow
   from the rule (I). Natural and the other Picture Modes work with encoding A (I), and keep more of their colors with B if it passes.
 - **Grain:** a strength works, and needs a correction of the brightness.
 - **Halation:** the blur and its strength work. The bright areas and the red follow from the format (I).
+
+## 6. Camera results of the second run (2026-12-30)
+
+30 developments, 30 JPEGs, no freeze, and nothing stayed changed. 13 checks missed their limits. V camera.
+
+| Edits | Result | Decision |
+|---|---|---|
+| 1 to 4, encoding A | Size 0.98 to 1.02 of the plan. Rest 0.2 to 1.2 codes. Grays within 1.1 codes. One miss: edit 1 in ART1 has a rest of 1.16 with a limit of 1 | Encoding A is the feature's |
+| 5, 6, 7, encoding B | 6 and 7 pass, and 5 fails with a rest of 13.1 codes and steps of 77 in Natural. Levels below 0 work, but not next to levels above 0 | Encoding B is out |
+| 8, 9: glow over 200 | Right in Natural. In ART1 only 0.7 to 0.9 codes of light, because its white is 219 | The start follows the picture's white |
+| 10: glow over 150 | Light and red are right. The limit for areas under the start fails (27 codes in Natural, 13 in ART1), because the flat area of the RAW is brighter than 150 there (I) | As above |
+| 8 to 10, bright area | The bright area itself turns orange (seen in the JPEGs) | The glow must leave the source |
+| 11: darker picture under the grain | Brightness -2.2 and -1.7 codes, color 0.95 | Out |
+| 12: second noise pass with a negative weight | Brightness +0.3 codes, color 1.00, noise 7.0 codes | This is the feature's grain |
+| 13: all together | Noise, light, and red are right in both | The three work in one development |
+
+A preview takes 0.42 s with a color edit, 1.06 s with halation, 1.38 s with grain, and 2.03 s with both.
