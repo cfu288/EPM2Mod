@@ -107,7 +107,7 @@ Use these additional methods on `Camera`:
 | Press keys (`camprim.Key` names) | `press("MENU RIGHT OK")` |
 | Open live view | `live_view()` |
 | Choose a shooting mode | `mode("A")` |
-| Change a menu row by its English text | `menu("Custom Menu", "Button/Dial", "Button Function", "Function", choose="Myset1")` |
+| Change a menu row by its English text (`@A01E@` is the Fn icon) | `menu("Custom Menu", "Button/Dial", "Button Function", "@A01E@Function", choose="Myset1")` |
 | Save a Myset with current settings (for example, exposure compensation setting `2` at `170`) | `save_myset(1, {2: 170})` |
 | Load a Myset | `myset(1)` |
 | Take a photo and return the new files | `photo()` |

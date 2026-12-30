@@ -338,7 +338,7 @@ docstrings state what each method waits for:
 | `lab.press("MENU RIGHT")` | Presses the keys and waits after each one until the camera handles it. |
 | `lab.key("CUSTOM2", 1500)` | Presses the key and waits at least that many milliseconds. Use this to check that a key does nothing. |
 | `lab.live_view()` | Returns to live view. |
-| `lab.menu("Custom Menu", "Button/Dial", "Button Function", "Function", choose="Myset1")` | Opens a menu row by its English texts and sets a value. |
+| `lab.menu("Custom Menu", "Button/Dial", "Button Function", "@A01E@Function", choose="Myset1")` | Opens a menu row by its English texts and sets a value. `@A01E@` is the Fn icon. |
 | `lab.mode("A")` | Chooses a shooting mode. |
 | `lab.save_myset(1, {2: 170})`, `lab.myset(1)` | Saves a Myset with these settings and loads it on the mode screen. |
 | `lab.dial()` | Returns the state of the mode dial. |
