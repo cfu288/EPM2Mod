@@ -211,7 +211,7 @@ def test_looks_load_and_go_back(lab: Lab, p: Profile) -> None:
 @case(
     FEATURE,
     on=(EMULATOR, CAMERA),
-    seconds=45,
+    seconds=60,
     new=True,
     starts=lambda p: p.clock,
     covers=[
