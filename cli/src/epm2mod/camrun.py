@@ -91,8 +91,8 @@ STARTING = (0x0002, 0x5000)
 #: The screen that says to remove the USB cable (Cancel on the print screen). In the firmware only the cable's removal
 #: leaves it; over the cable only a restart does (074, 2026-12-26: ``prm psave 8`` and ``file reboot``).
 REMOVE_CABLE = 0x600B
-#: Movie mode's live view and interval shooting's wait for the shutter button. MENU does not leave them: each of five camera
-#: cases waited ``LIVE_WAIT`` there (104, 2026-12-29).
+#: Movie mode's live view and interval shooting's wait for the shutter button. MENU opens the menu there, and the next MENU
+#: comes back to the same screen: each of five camera cases waited ``LIVE_WAIT`` (104, 110 and 113, 2026-12-29).
 NO_MENU = (0x5300, 0x5B00)
 
 
@@ -220,15 +220,15 @@ def to_live_view(
     """Bring the camera to still live view (0x5100) as the card runner's start and end do: wait while a shot is under
     way (0x51xx) or live view starts (``STARTING``), leave playback and the USB screen (``leave_playback``), press MENU
     from any other screen (at most ``MENU_PRESSES``), for at most ``LIVE_WAIT`` s of waits. From ``REMOVE_CABLE`` it
-    returns at once: only a restart (``camrecipes.restart_camera``) leaves that screen. From ``NO_MENU`` it returns after
-    one MENU press that changes nothing.
+    returns at once: only a restart (``camrecipes.restart_camera``) leaves that screen. From ``NO_MENU`` it opens and
+    closes the menu once, which leaves interval shooting's wait when that is off, and returns when the screen is the same.
 
     Returns:
         The GUI state at the end and the MENU presses sent.
     """
     waited, presses = 0.0, 0
     while (state := camprim.gui_state(link)) != STILL_LIVE_VIEW and waited < LIVE_WAIT:
-        if state == REMOVE_CABLE:
+        if state == REMOVE_CABLE or (state in NO_MENU and presses):
             break
         if in_playback(state) or state == USB_SCREEN:
             waited += leave_playback(link, wait)
@@ -245,8 +245,6 @@ def to_live_view(
                 wait(POLL)
                 lag += POLL
             waited += lag + camrecipes.KEY_HOLD
-            if state in NO_MENU and camprim.gui_state(link) == state:
-                break
         else:
             wait(POLL)
             waited += POLL

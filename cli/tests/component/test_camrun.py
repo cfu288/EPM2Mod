@@ -141,13 +141,13 @@ def test_a_run_left_in_a_menu_starts_from_still_live_view() -> None:
 
 
 def test_no_still_live_view_ends_the_run_with_the_card_runners_status_5() -> None:
-    """A camera that never shows still live view runs no operation: status 5, as the card runner after 120 s."""
+    """A camera that never shows still live view runs no operation: status 5, as the card runner."""
     camera = FakeCamera()  # 0x5300: MENU opens and closes the mode screen, never 0x5100
     link = camera.link()
     run, notes = camrun.run(link, source("  key OK\n  expect state == 0x5100 [A]\n"), FORM, WORDS, wait=lambda _: None)
     assert run.status == camrun.NO_LIVE_VIEW and run.results == {}
     assert "no still live view" in notes.stopped
-    assert sum(x == ("shell", "ui key skey 137 1") for x in link.log) == camrun.MENU_PRESSES
+    assert sum(x == ("shell", "ui key skey 137 1") for x in link.log) == 2
 
 
 def test_a_screen_grab_is_written_over_mtp_in_each_run() -> None:
@@ -252,6 +252,19 @@ def test_a_screen_that_menu_does_not_leave_costs_one_press(state: int) -> None:
     camera, waits = still(), []
     camera.gui, camera.menu_key = state, lambda *_: None
     assert camrun.to_live_view(camera.link(), waits.append, camrun.PACE) == (state, 1)
+    assert sum(waits) < 5
+
+
+@pytest.mark.parametrize("state", camrun.NO_MENU)
+def test_a_screen_that_the_menu_comes_back_to_costs_two_presses(state: int) -> None:
+    """113 on the Pi: MENU opened the menu (0x5701) and closed it again, eight times, and then ``LIVE_WAIT`` ran out."""
+    camera, waits = still(), []
+
+    def menu(*_: object) -> None:
+        camera.gui = state if camera.gui == 0x5701 else 0x5701
+
+    camera.gui, camera.menu_key = state, menu
+    assert camrun.to_live_view(camera.link(), waits.append, camrun.PACE) == (state, 2)
     assert sum(waits) < 5
 
 
