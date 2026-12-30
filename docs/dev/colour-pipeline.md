@@ -32,6 +32,8 @@ Related pages:
 
 The camera first corrects the raw colors for the light (stage 1). It then mixes red, green, and blue, and adjusts six color directions (stages 2 and 3). Tone curves set brightness and contrast (stage 4). Stage 7 can then change only selected colors, such as a bright blue sky. The camera handles brightness and color separately: one more curve for brightness (stage 5), and the saturation controls for color (stage 6). Stage 8 writes the JPEG.
 
+<img src="../images/pipeline-order.png" width="440" alt="The stages from the raw sensor data to the JPEG. Stage 1, white balance, corrects for the light. Stage 2, the color matrix and art matrix, mixes red, green, and blue. Stage 3, six-axis, adjusts six color directions. Stage 4, the tone curves, sets brightness and contrast. Stage 7, 12-region, changes selected colors only. Then stage 5, the look curve, adjusts brightness, side by side with stage 6, saturation, which sets color strength. That stage 7 comes before stage 6 is assumed. Stage 8 sharpens, reduces noise, and saves the JPEG. A film simulation supplies the values of stages 2 to 6 and switches off stage 7. Camera settings apply to stages 1 and 8.">
+
 | Stage | What it does to the photo | Does a film simulation change it? |
 |---|---|---|
 | 1. White balance | Multiplies raw red (R), green (G), and blue (B), each by its own number | No. The camera's white balance setting applies. |
@@ -165,6 +167,10 @@ A film simulation could also have a 12-region table of its own. The look of a fi
 | Selects by | hue | hue, chroma, and luma |
 | Changes | hue, saturation | hue, saturation, lightness |
 | Live view, movie | yes | no (pipe B) [R] |
+
+The color wheels show the difference. Each arc on the right is the hue range of one record in the [example](#example-naturals-table).
+
+<img src="../images/pipeline-wheel.png" width="560" alt="Two color wheels. On the left, stage 3: six fixed directions, marked with dots on the ring, are red, yellow, green, cyan, blue, and magenta. On the right, stage 7: up to 12 ranges, placed anywhere. Seven arcs of different widths show the ranges that Olympus's Natural picture mode uses: three overlap at yellow, two overlap at cyan, one is at red, and one is at blue-violet.">
 
 ### Example: Natural's table
 
