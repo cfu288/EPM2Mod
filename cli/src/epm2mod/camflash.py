@@ -46,7 +46,7 @@ from . import (
     cardio,
     flashlock,
 )
-from .builds import BuildDescription, all_descriptions
+from .builds import NO_STABILIZER, BuildDescription, all_descriptions
 from .camlink import PtpTransport
 from .camrecipes import Cam
 from .errors import (
@@ -301,8 +301,9 @@ def startup_checks(data: RepoPaths, image: Image, say: Callable[[str], None]) ->
         lines += check_in_emulator(
             data, image_path(data, image.name), description.boot_differs
         )
-        if description.menu_differs is not None:
-            base = image.name.removesuffix("-no-stabilizer")
+        # the version for a broken stabilizer has the menus of its build, whose description declares them
+        base = image.name.removesuffix(NO_STABILIZER)
+        if data.build(base).menu_differs is not None:
             menus = subprocess.run(
                 [str(data.location("menu_check_tool")), "flash", base],
                 cwd=data.root,
@@ -314,6 +315,8 @@ def startup_checks(data: RepoPaths, image: Image, say: Callable[[str], None]) ->
                     f"the menu comparison failed: {menus.stdout[-2000:]}{menus.stderr[-2000:]}"
                 )
             lines.append("menu comparison: pass")
+        else:
+            lines.append("menu comparison: not run, the build declares no changed menu")
     except Epm2ModError as error:
         if isinstance(error, CheckError):
             raise
