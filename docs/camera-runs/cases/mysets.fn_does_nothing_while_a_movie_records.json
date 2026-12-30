@@ -566,5 +566,10 @@
    "sha256": "16e148b4c287f3592b32000b431b32b4284d2ea690b47ef280b402e13e8347a8"
   }
  ],
- "fixes": {}
+ "fixes": {
+  "ac68f2879a0f7c5f9f081df7e3396134e862dbee4fa4d55c36821483d94de8bd": {
+   "cause": "The case looked for the first frame 1 s after the press of the movie button, which was too early, and it left the movie recording. It now waits up to 10 s, and it always ends the movie",
+   "commit": "ef3a5d168"
+  }
+ }
 }

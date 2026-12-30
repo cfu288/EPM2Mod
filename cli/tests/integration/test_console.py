@@ -81,6 +81,11 @@ DECLARED = {
             "sdk api p11",
         )
     },
+    **{
+        line: "`flash running` prints without end, also after the next lines; only the place where one line's text ends "
+        "moves by a byte or a loop, and the joined text is as on stock"
+        for line in ("flash running", "flash speed", "flash trace")
+    },
 }
 MASK = re.compile(r"0x[0-9a-fA-F]+|\b[0-9a-fA-F]{5,}\b|\b\d{4,}\b")
 
