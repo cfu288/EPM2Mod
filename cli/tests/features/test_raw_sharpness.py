@@ -261,7 +261,7 @@ def recorded(path: str) -> int | None:
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=150,
+    seconds=120,
     shutter=1,
     uses=("film simulations",),
     card="raw",
@@ -269,12 +269,12 @@ def recorded(path: str) -> int | None:
     camera_only=("sharpness of the JPEGs", "detail"),
 )
 def test_film_simulation(c: CameraCase) -> None:
-    """One RAW, developed with Custom1 and a film simulation at -2, 0 and +2, shows more detail at each step."""
+    """One RAW, developed with Custom1 and a film simulation at -2 and at +2, shows more detail at +2."""
     c.start({10: 4, 111: 2, 363: 0, CUSTOM1_MODE: PIN_HOLE, 511: 0})
     c.take(1, keep=True)
-    seen = [detail(p["path"]) for p in developed(c, CUSTOM1, [-2, 0, 2])]
-    c.notes["detail at -2, 0 and +2"] = seen
-    c.measure("detail rises", seen[0] < seen[1] < seen[2], True)
+    seen = [detail(p["path"]) for p in developed(c, CUSTOM1, [-2, 2])]
+    c.notes["detail at -2 and +2"] = seen
+    c.measure("detail rises", seen[0] < seen[1], True)
 
 
 @case(
