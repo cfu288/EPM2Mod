@@ -10,7 +10,7 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 
 - [ ] **Finish the `Camera` class** (branch `camera-api-2`). Menus, Mysets, photos, movies, files, screenshots, `restored()` and `health()` are written. Still to do: `lens()`, `flash()` and `develop()`.
 - [ ] **Test each `Camera` method** in the emulator and on the camera. A check fails when a method has no test.
-- [ ] **Search the project history** for camera tasks that `Camera` does not cover, and add the useful ones.
+- [ ] **Add the last methods, found in the project history:** `take_off()` for new photos, `photo_info()`, `focus()`, `film()`, `load_looks()`, `clock()`, `expose()`, large files in `read_file()`, waiting in `connect()`, and `logging()`. Then no more methods until the full camera run.
 - [ ] **Check the screen's picture in the camera tests:** live view is not black, menus match the emulator, and a failed test saves a screenshot.
 - [ ] **Run all camera tests once on the Raspberry Pi** with webcam-19, after the items above. The faster way out of movie mode and interval shooting is in the same branch.
 - [ ] **Push the result to `main`**, with the test records and the updated guides for developers.
