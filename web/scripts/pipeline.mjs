@@ -79,10 +79,9 @@ const AXES = {
 const axes = Object.entries(AXES).map(([name, [r, g, b]]) => {
   const y = 0.299 * r + 0.587 * g + 0.114 * b
   const deg = (Math.atan2(0.713 * (r - y), 0.564 * (b - y)) * 180) / Math.PI
-  const [x, yy] = at(deg, 84)
+  const [x, yy] = at(deg, 82)
   const [dotX, dotY] = at(deg, 132)
-  return `<path d="M ${SIZE / 2} ${SIZE / 2} L ${xy(deg, 46)}" stroke="#000" stroke-width="3"/>
-<circle cx="${dotX}" cy="${dotY}" r="7" fill="#000" stroke="#fff" stroke-width="3"/>
+  return `<circle cx="${dotX}" cy="${dotY}" r="7" fill="#000" stroke="#fff" stroke-width="3"/>
 <text x="${x}" y="${yy + 8}" class="axis">${name}</text>`
 })
 // a region takes the innermost track where it overlaps no other
@@ -98,7 +97,7 @@ const regions = rows.map(([, from, end]) => {
 const svg = (body) => `<svg width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">${body}</svg>`
 const wheel = `<div class="pair"><div><h2>Stage 3: six fixed directions</h2>${svg(ring(132) + axes.join(''))}</div>
 <div><h2>Stage 7: up to 12 ranges, placed anywhere</h2>${svg(ring(84) + regions.join(''))}
-<p>Each arc is one range. Olympus's Natural picture mode uses these seven.</p></div></div>`
+<p>Each arc is one range of colors. Olympus's Natural picture mode uses these seven.</p></div></div>`
 
 const font = (file) => `file://${path.join(WEB, 'node_modules/@fontsource', file)}`
 const page = (body) => `<!doctype html><html><head><meta charset="utf-8"><style>
