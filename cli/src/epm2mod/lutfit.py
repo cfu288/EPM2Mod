@@ -225,7 +225,7 @@ def flog2(x: Any) -> Any:
 
 
 #: The scene's light (0.18 is middle gray) at 33 even steps of Natural's gray, black to white (the page's cube
-#: NATURAL_LIGHT): the gray patches of data/films/lut-model.json. Natural darkens shadows more than the sRGB curve does.
+#: NATURAL_LIGHT): the gray patches of the camera model. Natural darkens shadows more than the sRGB curve does.
 NATURAL_LIGHT = (
     0.0,
     0.008,
