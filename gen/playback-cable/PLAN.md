@@ -53,7 +53,7 @@ also asks for `playback_usb` with mode 2, photos 1 and webcam 0.
 | PLAY shows my photos, and LEFT and RIGHT browse | E1, E3 | `play_shows_my_photos` | 0x3000 at 2 s, after RIGHT and after LEFT; one `playback_usb` {2, 1, 0}; the file list can be read |
 | PLAY, a half press and MENU each go back | E4, E5, E6, E16 | `back_to_live_view` | Live view after each of the three |
 | The newest file is a movie, and PLAY stays in playback | None: the lab reads a movie as a photo | `a_movie_is_the_newest_file` | 0x3000 at 2 s and 4 s, `playback_usb` {2, 1, 0}, then live view after PLAY |
-| INFO goes through the displays that it has without the cable | E1.1, E1.2, `info_goes_through_the_displays` (both) | The same case | Setting 27 after each of six presses: the list of the lab without the cable; 11 is in it with the Light Box row On, and not with it Off |
+| INFO goes through the displays that it has without the cable | E1.1, E1.2 | `info_goes_through_the_displays` | The displays (setting 27) until 0 comes back: 0 and 4, with 8, 7, 10 and 11 when setting 254, 255, 256 and the Light Box row are On |
 | The Light Box shows two photos side by side | None: the lab decodes no pictures | `Light Box.two_photos` | Setting 27 is 11, and the outer 88 pixels on the left and on the right each have more than 16 byte values |
 | My next photo after playback arrives on the computer | Rehearsal only: the lab takes no picture | `photo_after_playback` | 1 new photo |
 | The computer opens live view while a photo shows | E7 | `the_computer_works_in_playback` | Live view after `live 1` |
