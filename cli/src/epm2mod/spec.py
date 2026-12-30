@@ -427,7 +427,9 @@ def _check_kept_bytes(
 
     Only a byte that is still the stock byte is kept: a later spec's ``expect``
     of such a byte matches by accident. A byte that an earlier spec changed is
-    protected by the ``expect`` of the spec that changes it next.
+    protected by the ``expect`` of the spec that changes it next. An operation
+    that puts all its bytes back to stock gives the whole range back, so no spec
+    keeps a byte of it any more.
 
     Args:
         kept: for each (block, offset) that a spec covered without a change,
@@ -441,6 +443,11 @@ def _check_kept_bytes(
         SpecError: if ``op`` changes a byte that another spec keeps.
     """
     if not isinstance(op, BytesOp):
+        return
+    end = op.offset + len(op.new)
+    if op.new != op.expect and op.new == stock[op.block][op.offset : end]:
+        for offset in range(op.offset, end):
+            kept.pop((op.block, offset), None)
         return
     for position, (old, new) in enumerate(zip(op.expect, op.new)):
         place = (op.block, op.offset + position)

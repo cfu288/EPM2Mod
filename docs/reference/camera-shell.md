@@ -34,7 +34,6 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 27 | Playback display | Stock list is 0, 4, 7, 8, 10; 11 is the step before Light Box | u8, 0 | none | code (the list); camera (toggles 0 and 7 in release-3); meaning of each value unknown |
 | 28 | Live view display (cycled by INFO) | 0 = Image Only, 1 = shooting information (the start value), 11 = Level Gauge, 14 = histogram | u8, 5 | 3 | lab (screens, 2026-12-25) |
 | 35 | Unknown | Firmware list: 0, 1, 16 | u8, 0 | 3 (4 when info 109 = 1 or 2) | unknown |
-| 37 | RAW Data Edit, Custom1's Saturation (builds with raw-edit-saturation; unused in others) | 0, 1, 2; 254 is -2, 255 is -1 | u8, 0 | none | lab |
 | 40 | AF target area | 0 = a single target, 2 = all targets | u8, 0 | unknown | lab (the test cases) |
 | 43 | Shooting mode | 3 = P, 4 = A, 5 = S, 6 = M | u8, 0 | 3 | camera (3), lab (4, 5, 6: MENU from live view in P, then one, two, or three DOWN and OK) |
 | 45 | Movie quality, size (with 405 and 694) | 6 = 1920 × 1080, 3 = 1280 × 720, 4 = 640 × 480 | unknown | unknown | code ([movie notes](../../experiments/2026-11-08-feature-map/sections/10c-movie.md)); camera value 6 |
@@ -70,6 +69,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 414 to 424 | ART BKT entries Pop Art (ART1) to Key Line (ART11) | 0 = Off, 1 = On | u8; 1 for 424, else 0 | 3 | camera, lab |
 | 433 | Menu help box | 1 = On (stock default), 0 = Off (press INFO on a menu while the help box is open) | u8, 1 | none | camera (release run 1), lab |
 | 442 | Mysets for iAUTO: MENU → SETUP → Custom Menu → B. Button/Dial → Mysets for iAUTO | 0 = Off, 1 = On | u8, 1 | none | camera, lab |
+| 446 | RAW Data Edit, Custom1's Saturation plus 1 (builds with raw-edit-saturation; unused in others) | 0, 1, 2, 3; 255 is -2, 1 is 0 | u8, 1 | none | lab |
 | 447 | Debug Log (Custom Menu J) | 0 = Off, 1 = On | u8, 0 | none | camera, lab |
 | 448 | Run Custom Script: MENU → SETUP → Custom Menu → J. Utility → Run Custom Script | 0 arms a run at the next live view; 1 = Off; 2 is the stored arm written over USB (runs once at the next live view, then the camera writes 1) | u8, 0 | none | camera (arm scripts), lab |
 | 449 | Load Looks: MENU → SETUP → Custom Menu → J. Utility → Load Looks | 0 loads EPM2LOOK.BIN at the next GUI state; 1 after the load | u8, 0 | none | camera, lab |
@@ -88,9 +88,9 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 512 | RAW Data Edit, Custom2's ART companion | Same as 363 | u8, 0 | none | code |
 | 527 | RAW Data Edit's cursor | 0 = first row, 1 = second row; remembered by the camera | u16, 0 | none | camera |
 | 549 | Drive companion | 1 with Sequential H, 0 with Single | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab |
+| 550 | RAW Data Edit, Custom2's Saturation plus 1 (builds with raw-edit-saturation; unused in others) | 0, 1, 2, 3; 255 is -2, 1 is 0 | u8, 1 | none | lab |
 | 555 | Drive | 0 = Single, 2 = Sequential H. Write 549 and 625 along with it, as the live control does | u8, 0 | 3 (4 when info 109 = 1 or 2) | camera, lab |
 | 566 | Unknown | unknown | u8, 0 | 3 (4 when info 109 = 2) | unknown |
-| 583 | RAW Data Edit, Custom2's Saturation (builds with raw-edit-saturation; unused in others) | 0, 1, 2; 254 is -2, 255 is -1 | u8, 0 | none | lab |
 | 593 | Spot: MENU → SETUP → Custom Menu → E → Spot Metering → Spot | 0 = Off, 1 = On | u8, 0 | 3 (myset-coverage) | camera, lab |
 | 607 | The kind of spot metering in use | 0 = Spot, 1 = Spot Hilight, 2 = Spot Shadow | u8, 0 | unknown | lab (the test cases) |
 | 616 | Unknown | Resetting Myset1 sets its Myset bank value to the default | u8, 0 | 3 (4 when info 109 = 2) | camera (the Reset effect); meaning unknown |

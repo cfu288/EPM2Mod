@@ -26,7 +26,9 @@ flowchart TD
 | `raw_saturation/preview` | The slot's settings | OK | A new preview with the new Saturation | [Notes] |
 | `raw_saturation/develop` | RAW Data Edit | The slot, Yes | A JPEG with the slot's Saturation | [Notes] |
 | `raw_saturation/current` | RAW Data Edit | Current, Yes | A JPEG without the Saturation of a slot | [Notes] |
-| `raw_saturation/art-bkt` | RAW Data Edit | ART BKT, Yes | JPEGs of film simulations without a Saturation: not that of a slot, not that of the Picture Mode in use | [Notes] |
+| `raw_saturation/art-bkt` | RAW Data Edit | ART BKT, Yes | JPEGs of film simulations with their own colors | [Notes] |
+| `raw_saturation/next` | A development with a slot ended | Current, live view or a photo | The film simulation has its own colors | [Notes] |
+| `raw_saturation/stop` | A development with a slot runs | A key, power-off or an error | The film simulation has its own colors after it | [Notes] |
 | `raw_saturation/off-on` | Any | Switch the camera off and on | Both values stay | [Notes] |
 | `raw_saturation/reset` | Any | Reset Full | Both values are 0. Reset Basic leaves them | [Notes] |
 | `raw_saturation/myset` | Any | Load a Myset | Both values stay | [Notes] |

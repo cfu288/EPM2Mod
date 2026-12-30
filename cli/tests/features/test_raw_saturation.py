@@ -29,23 +29,32 @@ from epm2mod import camrecipes
 from epm2mod.testcases import CAMERA, EMULATOR
 
 FEATURE = "Saturation in RAW Data Edit"
-#: The Saturation of Custom1 and of Custom2: unsigned bytes, so -2 reads 254 and -1 reads 255.
-SATURATION = {CUSTOM1: 37, CUSTOM2: 583}
+#: The Saturation of Custom1 and of Custom2: unsigned bytes that hold the value plus 1, because their default is 1.
+SATURATION = {CUSTOM1: 446, CUSTOM2: 550}
 NATURAL = 2
+#: ART 6 of the card "raw looks": the film simulation Kodachrome.
+FILM = 105
 #: The saturation of the Picture Mode in use.
 IN_USE = 59
 #: Where the camera keeps the two color gains of the picture that it develops (V lab, the notes).
 GAINS = 0x60504454
+#: Load Looks: 0 is On.
+LOAD_LOOKS = 449
+#: Where the two gains are of the film simulations in ART 6 and ART 1 (card-looks), of Watercolor (ART 12) and of ART 2.
+PAIRS = {FILM: 0x7E4E3A00, 100: 0x7E4D4000, 120: 0x7E7696F0}
+ART2 = 0x7E76969C
+#: The image stage that reads the gains of the Picture Mode, its end, and the art code of a film simulation in ART 6.
+STAGE, STAGE_END, FILM_CODE = 0x7E56DC71, 0x7E56DD9B, 92
 #: Why the emulator's cases do not run on the camera.
 TWIN = "it needs a RAW and a stand-in for the image engine; Saturation in RAW Data Edit.film_simulation does it on the camera"
 
 
 def byte(value: int) -> int:
     """How the setting keeps a Saturation."""
-    return value & 0xFF
+    return value + 1 & 0xFF
 
 
-def on_row(row: int, mode: int = PIN_HOLE, **values: int):  # type: ignore[no-untyped-def]
+def on_row(row: int, mode: int = PIN_HOLE, looks: bool = False, **values: int):  # type: ignore[no-untyped-def]
     """A set-up: playback, with the cursor of RAW Data Edit on ``row``; the strips open on Saturation, Custom1 has the
     Picture Mode ``mode``, and ``custom1`` and ``custom2`` are the slots' Saturation."""
 
@@ -54,6 +63,7 @@ def on_row(row: int, mode: int = PIN_HOLE, **values: int):  # type: ignore[no-un
             "put",
             values={
                 CUSTOM1_MODE: mode,
+                LOAD_LOOKS: int(not looks),
                 ROW[CUSTOM1]: SATURATION[CUSTOM1],
                 ROW[CUSTOM2]: SATURATION[CUSTOM2],
                 SATURATION[CUSTOM1]: byte(values.get("custom1", 0)),
@@ -97,10 +107,7 @@ def saturation(jpeg: bytes) -> int:
 
 def values(lab: Lab) -> list[int]:
     """The Saturation of Custom1 and of Custom2."""
-    return [
-        int.from_bytes(bytes([lab.ask("get", id=i)]), "little", signed=True)
-        for i in SATURATION.values()
-    ]
+    return [(lab.ask("get", id=i) + 128) % 256 - 129 for i in SATURATION.values()]
 
 
 def develop(lab: Lab, jpegs: int = 1) -> list[int]:
@@ -164,34 +171,154 @@ def test_zero(lab: Lab, p: Profile) -> None:
     assert develop(lab) == [0]
 
 
+def pair(lab: Lab, at: int = PAIRS[FILM]) -> tuple[int, ...]:
+    """The two gains of an ART entry at an address: by default those of the film simulation."""
+    return struct.unpack("<2H", lab.peek(at, 4))
+
+
+def gains(lab: Lab) -> tuple[int, ...]:
+    """What the image stage made from the two gains of the last development."""
+    return struct.unpack("<2h", lab.peek(GAINS, 4))
+
+
+def staged(gain: tuple[int, ...]) -> tuple[int, int]:
+    """What the image stage makes from two gains."""
+    return gain[0] * 144 >> 8, gain[1] * 182 >> 8
+
+
+STAGE_ONLY = "it reads the gains that the emulator's image stage gets"
+
+
 @case(
     FEATURE,
     on=EMULATOR,
     new=True,
-    not_on_camera="it reads the gains that the emulator's image stage gets",
-    card="raw",
-    given=on_row(CUSTOM1),
+    not_on_camera=STAGE_ONLY,
+    card="raw looks",
+    given=on_row(CUSTOM1, FILM, looks=True),
     starts=no_display,
     covers=["raw_saturation/develop"],
 )
 def test_color_strength(lab: Lab, p: Profile) -> None:
-    """With a film simulation, each step of Saturation changes the color gains by 10 percent, and 0 leaves them."""
+    """With a film simulation or an Olympus filter, each step of Saturation changes the color gains by 10 percent, 0
+    leaves them, and each preview leaves the film simulation as it was."""
+    for mode, at in PAIRS.items():
+        lab.ask("put", values={CUSTOM1_MODE: mode})
+        zero = pair(lab, at)
+        seen = {}
+        for value in (0, -2, -1, 1, 2, 0):
+            lab.ask("put", values={SATURATION[CUSTOM1]: byte(value)})
+            lab.key("OK", 8000)
+            seen[value] = gains(lab)
+            assert pair(lab, at) == zero
+            lab.key("MENU", 2000)
+        lab.saw(f"gains of the Picture Mode {mode}", seen)
+        assert min(zero) > 100 and seen[0] == staged(zero)
+        for value, found in seen.items():
+            for gain, plain in zip(found, staged(zero), strict=True):
+                assert abs(gain - plain * (10 + value) / 10) <= 1.5
 
-    def gains(value: int) -> tuple[int, ...]:
-        """The two gains of a preview with this Saturation."""
-        lab.ask("put", values={SATURATION[CUSTOM1]: byte(value)})
-        lab.key("OK", 8000)
-        found = struct.unpack("<2h", lab.peek(GAINS, 4))
-        lab.key("MENU", 2000)
-        return found
 
-    zero = gains(0)
-    seen = {value: gains(value) for value in (-2, -1, 1, 2, 0)}
-    lab.saw("gains", seen)
-    assert min(zero) > 100 and seen[0] == zero
-    for value, found in seen.items():
-        for gain, plain in zip(found, zero, strict=True):
-            assert abs(gain - plain * (10 + value) / 10) <= 1
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw looks",
+    given=on_row(CUSTOM1, FILM, looks=True, custom1=2),
+    starts=no_display,
+    covers=["raw_saturation/next"],
+)
+def test_the_next_pictures(lab: Lab, p: Profile) -> None:
+    """After I develop with Custom1 at +2, [Current] with the same film simulation, live view and the next photo have the
+    film simulation's own colors. My Picture Mode is at +2 too, so that the camera sees the same two values again.
+    """
+    own = pair(lab)
+    lab.key("OK", 8000)
+    strong = gains(lab)
+    lab.key("MENU", 2000)
+    lab.key("UP", 800)
+    lab.ask("put", values={111: FILM, IN_USE: 2})
+    lab.key("OK", 8000)
+    current = gains(lab)
+    lab.key("MENU", 2000)
+    lab.live_view()
+    # the lab takes no pictures: run the stage as live view and a photo do
+    d = lab.ask(
+        "piece", at=STAGE, to=STAGE_END, regs={1: FILM_CODE, 4: 0x18000, 5: 0x18002}
+    )
+    lab.saw("own, Custom1, [Current], the stage", (own, strong, current, d[1:3]))
+    assert staged(own) != strong and staged(own) == current == (d[1], d[2])
+
+
+def halfway(lab: Lab) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """OK for a preview that stops for 4 s in the image stage: the film simulation's gains before it and in it."""
+    own = pair(lab)
+    lab.ask("slow", at=STAGE, ms=4000)
+    lab.key("OK", 500)
+    during = pair(lab)
+    assert during != own
+    return own, during
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera="it needs a development that stops halfway",
+    card="raw looks",
+    given=on_row(CUSTOM1, FILM, looks=True, custom1=2),
+    starts=no_display,
+    covers=["raw_saturation/stop"],
+)
+def test_a_key_during_a_development(lab: Lab, p: Profile) -> None:
+    """When I press MENU, PLAY and the shutter button while a development runs, the film simulation has its own colors
+    after it."""
+    own, _ = halfway(lab)
+    for key in ("MENU", "PLAY", "S1"):
+        lab.key(key, 200)
+    lab.ask("run", ms=8000)
+    assert pair(lab) == own
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera="it needs a development that fails",
+    card="raw looks",
+    given=on_row(CUSTOM1, FILM, looks=True, custom1=2),
+    starts=no_display,
+    covers=["raw_saturation/stop"],
+)
+def test_a_failed_development(lab: Lab, p: Profile) -> None:
+    """When a development fails, the film simulation has its own colors after it."""
+    own, _ = halfway(lab)
+    # the answer of the development, on its way to RAW Data Edit: error 9
+    lab.ask("watch", at=0x7E50698E, name="failed", set={0: 9})
+    lab.ask("run", ms=8000)
+    assert pair(lab) == own
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera="it switches the camera off",
+    card="raw looks",
+    given=on_row(CUSTOM1, FILM, looks=True, custom1=2),
+    starts=no_display,
+    covers=["raw_saturation/stop"],
+)
+def test_power_off_during_a_development(lab: Lab, p: Profile) -> None:
+    """When I switch the camera off while a development runs, the film simulation has its own colors before the camera is
+    off, and after the next start."""
+    own, _ = halfway(lab)
+    lab.key("POWER", 8000)
+    off = pair(lab)
+    with tempfile.TemporaryDirectory() as folder:
+        lab.restart(Path(folder) / "state.json")
+    assert (off, pair(lab)) == (own, own)
 
 
 @case(
@@ -213,7 +340,7 @@ def test_current(lab: Lab, p: Profile) -> None:
 def bracket(lab: Lab, p: Profile) -> None:
     """A set-up: Natural with its own saturation at +2, one ART BKT entry On, the cursor on ART BKT."""
     on = list(ART_ENTRIES)[1]
-    lab.ask("put", values={111: NATURAL, IN_USE: 2, SATURATION[CUSTOM1]: 2})
+    lab.ask("put", values={111: NATURAL, IN_USE: 2, SATURATION[CUSTOM1]: byte(2)})
     lab.ask("put", values={363: 0, **{i: int(i == on) for i in ART_ENTRIES}})
     playback(lab, p)
     lab.ask("put", values={IN_USE: 2})
@@ -223,15 +350,17 @@ def bracket(lab: Lab, p: Profile) -> None:
     FEATURE,
     on=EMULATOR,
     new=True,
-    not_on_camera="it needs a RAW and a stand-in for the image engine",
+    not_on_camera=STAGE_ONLY,
     card="raw",
     given=bracket,
     starts=no_display,
     covers=["raw_saturation/art-bkt"],
 )
 def test_art_bkt(lab: Lab, p: Profile) -> None:
-    """In ART BKT, a film simulation gets neither the saturation of my Picture Mode nor that of a slot."""
-    assert develop(lab, 2) == [2, 0]
+    """In ART BKT, an ART entry gets neither the saturation of my Picture Mode nor that of a slot. The JPEG records that of
+    my Picture Mode, as Olympus's firmware does."""
+    assert develop(lab, 2) == [2, 2]
+    assert gains(lab) == staged(pair(lab, ART2))
 
 
 @case(
@@ -254,8 +383,9 @@ def test_a_new_preview(lab: Lab, p: Profile) -> None:
     lab.key("MENU", 1500)  # back to the strip
     with lab.expect_event("raw_sat_set", setting=mine, value=-1):
         lab.key("LEFT")
-    with lab.expect_event("raw_sat_use", setting=mine, value=-1):
-        lab.key("OK", 8000)
+    with lab.expect_event("raw_sat_gain", used=253, now=281):
+        with lab.expect_event("raw_sat_use", setting=mine, value=-1):
+            lab.key("OK", 8000)
 
 
 @case(
@@ -268,7 +398,7 @@ def test_a_new_preview(lab: Lab, p: Profile) -> None:
 )
 def test_kept(lab: Lab, p: Profile) -> None:
     """The Saturation of both slots is there after I switch the camera off and on."""
-    lab.ask("put", values={SATURATION[CUSTOM1]: 2, SATURATION[CUSTOM2]: byte(-2)})
+    lab.ask("put", values={SATURATION[CUSTOM1]: byte(2), SATURATION[CUSTOM2]: byte(-2)})
     with tempfile.TemporaryDirectory() as folder:
         lab.restart(Path(folder) / "state.json")
     assert values(lab) == [2, -2]
@@ -299,7 +429,7 @@ def reset(lab: Lab, basic: bool) -> None:
 )
 def test_reset(lab: Lab, p: Profile) -> None:
     """Reset Basic leaves both values, and Reset Full sets them to 0."""
-    lab.ask("put", values={SATURATION[CUSTOM1]: 2, SATURATION[CUSTOM2]: byte(-2)})
+    lab.ask("put", values={SATURATION[CUSTOM1]: byte(2), SATURATION[CUSTOM2]: byte(-2)})
     reset(lab, basic=True)
     basic = values(lab)
     reset(lab, basic=False)
@@ -317,8 +447,8 @@ def test_reset(lab: Lab, p: Profile) -> None:
 )
 def test_myset(lab: Lab, p: Profile) -> None:
     """Loading a Myset leaves the Saturation of both slots, whatever the Myset was saved with."""
-    lab.save_myset(1, SAVED[1] | {SATURATION[CUSTOM1]: 1, SATURATION[CUSTOM2]: 1})
-    lab.ask("put", values={SATURATION[CUSTOM1]: 2, SATURATION[CUSTOM2]: byte(-2)})
+    lab.save_myset(1, SAVED[1] | {SATURATION[CUSTOM1]: 0, SATURATION[CUSTOM2]: 0})
+    lab.ask("put", values={SATURATION[CUSTOM1]: byte(2), SATURATION[CUSTOM2]: byte(-2)})
     lab.ask("put", values={FN_FUNCTION: MYSET1})
     lab.press(FN)
     is_on(lab, 1)
@@ -406,6 +536,8 @@ def test_film_simulation(c: CameraCase) -> None:
 )
 def test_custom2(c: CameraCase) -> None:
     """A JPEG that I develop with Custom2 has the Saturation of Custom2, not of Custom1."""
-    c.start({10: 4, 111: 2, 363: 0, SATURATION[CUSTOM1]: 2, 510: PIN_HOLE, 512: 0})
+    c.start(
+        {10: 4, 111: 2, 363: 0, SATURATION[CUSTOM1]: byte(2), 510: PIN_HOLE, 512: 0}
+    )
     c.take(1, keep=True)
     developed(c, CUSTOM2, [-1])

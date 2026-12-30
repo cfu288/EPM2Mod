@@ -136,7 +136,7 @@ uv run python gen/usb-onoff/mkspec.py "$work/usb-onoff"
 # raw-edit-sharpness-1
 uv run python gen/raw-edit-sharpness/mkspec.py "$work/raw-edit-sharpness"
 # then raw-edit-saturation on raw-edit-sharpness-1: Saturation for the RAW Data Edit slots; it writes its log dictionary
-# and the build raw-edit-saturation-1
+# and the build raw-edit-saturation-2
 uv run python gen/raw-edit-saturation/mkspec.py "$work/raw-edit-saturation"
 
 if [ "${1:-}" = "--check" ]; then

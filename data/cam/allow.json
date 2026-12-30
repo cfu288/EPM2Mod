@@ -1640,16 +1640,6 @@
     1
    ]
   },
-  "37": {
-   "name": "RAW Data Edit, Custom1's Saturation, an unsigned byte: 254 is -2, 255 is -1 (the row's keys wrote these values in the lab, raw-edit-saturation-1)",
-   "values": [
-    0,
-    1,
-    2,
-    254,
-    255
-   ]
-  },
   "40": {
    "name": "AF area, 0 a single target, 2 all targets (written and read back in both stores, the GUI answering: lab 2026-12-25)",
    "values": [
@@ -1750,6 +1740,16 @@
    "name": "setting 318: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
+  "446": {
+   "name": "RAW Data Edit, Custom1's Saturation plus 1, an unsigned byte: 255 is -2, 1 is 0, 3 is +2 (the row's keys wrote these values in the lab, raw-edit-saturation-2)",
+   "values": [
+    0,
+    1,
+    2,
+    3,
+    255
+   ]
+  },
   "483": {
    "name": "Time Lapse Settings, Frame (written and read back in both stores, the GUI answering: lab 2026-12-25)",
    "values": [
@@ -1782,6 +1782,16 @@
    "name": "RAW Data Edit, Custom2's Picture Mode companion (as 511 for Custom1)",
    "values": [
     0
+   ]
+  },
+  "550": {
+   "name": "RAW Data Edit, Custom2's Saturation plus 1, an unsigned byte: 255 is -2, 1 is 0, 3 is +2 (the row's keys wrote these values in the lab, raw-edit-saturation-2)",
+   "values": [
+    0,
+    1,
+    2,
+    3,
+    255
    ]
   },
   "607": {
@@ -2240,16 +2250,6 @@
    "values": [
     0,
     2
-   ]
-  },
-  "583": {
-   "name": "RAW Data Edit, Custom2's Saturation, an unsigned byte: 254 is -2, 255 is -1 (the row's keys wrote these values in the lab, raw-edit-saturation-1)",
-   "values": [
-    0,
-    1,
-    2,
-    254,
-    255
    ]
   },
   "593": {

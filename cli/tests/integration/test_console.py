@@ -84,6 +84,8 @@ DECLARED = {
     **{
         line: "Saturation in RAW Data Edit has its code in the place of this command of the PENPAL accessory"
         for line in (
+            "sdk api p01",
+            "sdk api p01 1 1 1 1",
             "sdk api p32",
             "sdk api p32 1 1 1 1 1",
             "sdk api p33",

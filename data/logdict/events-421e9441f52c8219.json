@@ -8,7 +8,7 @@
   "warn",
   "error"
  ],
- "note": "The dictionary of data/builds/raw-edit-saturation-1.json: the events of data/logdict/events-5d1548cd715f568e.json (data/specs/usb-onoff.json) and of data/specs/raw-edit-saturation.json. Written by gen/raw-edit-saturation/mkspec.py.",
+ "note": "The dictionary of data/builds/raw-edit-saturation-2.json: the events of data/logdict/events-5d1548cd715f568e.json (data/specs/usb-onoff.json) and of data/specs/raw-edit-saturation.json. Written by gen/raw-edit-saturation/mkspec.py.",
  "tables": {
   "bank_status": "bank_status-0adbad04",
   "card_status": "card_status-e0d07863",
@@ -141,8 +141,9 @@
   "raw_sharp_row-547c8af5",
   "raw_sharp_set-47f0caab",
   "raw_sharp_use-2ffdb901",
-  "raw_sat_row-d06c28e1",
-  "raw_sat_set-6a818226",
-  "raw_sat_use-01b19179"
+  "raw_sat_row-a943e5d8",
+  "raw_sat_set-13062829",
+  "raw_sat_use-3ae6d008",
+  "raw_sat_gain-cdff5015"
  ]
 }
