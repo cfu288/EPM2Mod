@@ -6,6 +6,9 @@
    displays, the Light Box included. I can browse, and I can go back to live view.
 2. I can print from the camera over USB as before.
 3. Tethering, the webcam and the card functions over USB work as before.
+4. After my computer deletes photos, playback and the menus show the photos that are on the card, and only those. When I then
+   erase a photo in the camera, that photo goes and no other.
+5. While I look at a photo or a menu, my computer cannot take that photo away.
 
 ## Where the camera decides (read in the stock code)
 
@@ -26,7 +29,7 @@ So one event explains both camera records of webcam-17: the print screen after t
 ## Design
 
 The build has webcam-19 as its base. `startPlay` posts event 99 only when the mode is not 2 or a webcam session holds the camera. The change is one jump and
-51 bytes of code in segment 3. Without the cable the camera does not reach it. Each press of PLAY with the cable in
+less than 100 bytes of code in segment 3. Without the cable the camera does not reach it. Each press of PLAY with the cable in
 writes the Debug Log event `playback_usb`: the USB mode, the choice and the webcam word.
 
 Other designs:
@@ -35,6 +38,40 @@ Other designs:
 - One byte in the handler of event 99. Printing from playback is gone.
 - A menu row. The USB mode already holds the answer.
 - Another cable level for the camera. It froze the camera (probe 083).
+
+## The list of photos after a delete over USB
+
+Camera, 2026-12-30, next-release-2: the computer deleted the newest photo, and PLAY then asked for a photo that was gone.
+
+The camera keeps a list of the photos on the card. Olympus reads the card again (`MOUNT`, 0x7E5B0C1A) at a start, at a card
+change, after a format and when a computer opens an MTP session. It does not after `DeleteObject`, because stock never opens
+playback with the cable in. The list of the menus, such as Sel. Image, is the same one, so stock has the fault there.
+
+`playback.s` keeps no list of its own. It has a flag and calls Olympus's own pair, the two calls that `OpenSession` makes
+(0x7F0960FE, then 0x7F096158, without which the next start gets the old list from the flash memory):
+
+| Where | What it does |
+|---|---|
+| `P_DEL`, `DeleteObject` in MTP | In live view: Olympus's handler, then the flag. While playback (GUI 0x3xxx) or a menu (0x57xx) shows: the answer 0x2019, busy, before anything is deleted |
+| `P_CW`, our card write 0x948B | The flag after each call, because it can write a RAW into a picture folder |
+| `P_PLAY`, `startPlay` | With the flag set: reads the card again before the first photo is looked up. When the camera writes a photo (list state 3), our card write has a file open, or an MTP operation holds the card, it tries again for 2 s. After that event 99 opens Olympus's print screen, and the flag stays |
+| `P_GUI`, the app task's GUI state | With the flag set and a menu or playback on the screen: the same, without a wait, at each key |
+
+`MOUNT` takes 3 ms with 60 photos and 7 ms with 600 (lab), and it writes the flash memory once. So it runs once before a
+screen that needs the list, not after each delete. It closes the open files of the card, and it does not return while a file
+number is reserved, which is why the states above are checked first.
+
+Known limits:
+
+- When `MOUNT` itself fails, the list is closed (state 1). PLAY then opens the print screen until the next start or card change.
+- A photo that is erased in the camera stays in the computer's list until the next MTP session, as on the stock camera.
+- After the newest photo is deleted, the camera can give its number to the next photo, as after a start.
+
+### Code space
+
+`playback.s` is in segment 2 and segment 3. The `sdk api` commands p04 and p34 of the PENPAL accessory, which the owner gave up
+on 2026-12-28, make room, and their table words point at a stock `clr d0; retf`. The two functions at the end of p34 stay,
+because the commands q01 and q23 use them.
 
 ## Test plan
 
@@ -63,6 +100,25 @@ also asks for `playback_usb` with mode 2, photos 1 and webcam 0.
 | 90 s with no key | E14 | None: the same code, and 90 s of camera time | 0x3000 after 90 s, then live view |
 | PLAY pressed six times quickly | `quick_presses` (both) | The same case | Never another state than 0x3000 and live view when it is quiet; one more way back ends in live view; no firmware error |
 | I pull the cable, or switch the camera off, in playback | E8, E9 | By hand, not for a release | The camera switches off |
+
+### After the computer changed the card
+
+"Read again" is the Debug Log event `photo_list` with result 0. It has the number of photos before and after.
+
+| Story | Integration | End-to-end | Pass value |
+|---|---|---|---|
+| The computer deletes the newest photo, and PLAY shows the one before it. I erase that one in the camera | D1 | `erase_after_a_delete` | Read again once, one photo fewer. 0x3000 with a picture. Exactly these two files are gone, the others have their sizes, and the oldest of my three photos has the same bytes |
+| The computer deletes, I look, and I take a photo | D1 | `photo_after_a_delete` | The new file replaces none; the others are as before |
+| The computer deletes, and I open a menu | D2 | `a_delete_waits_for_live_view` | Menu 0x57xx, read again once |
+| The computer deletes while I look at a photo or a menu | D3 | `a_delete_waits_for_live_view` | 0x2019 twice, `delete_refused` twice, the photo has the same bytes; in live view the delete works |
+| The computer deletes everything | D4 | None: it would need the owner's photos off the card | Read again once for all deletes, 0 photos, "No Picture" |
+| PLAY while the camera writes a photo for more than 2 s | D5 | None: no key sequence keeps the camera writing | Not read, photos 0, event 99; the next PLAY shows 4 photos |
+| The computer deletes, I look, and the camera starts again | D6 | `a_start_after_a_delete` | The same number of photos, 0x3000 with a picture |
+| The computer writes a file | D7 | None: no case of the suite writes into a photo folder | Read again once, the same number |
+| Nothing was deleted | D1 | `play_shows_my_photos` | Not read again |
+
+next-release-2 is the control: the lab shows the fault there. After a delete it keeps 5 photos and looks up number 5, and it
+deletes a photo while that photo shows (2026-12-30).
 
 ### What stays as it was
 
@@ -114,6 +170,10 @@ to E7, E14 and E16 run one after the other on the same camera:
 | E14 | 90 s without a key, then PLAY | Playback stays, then 0x5100 |
 | E15 | Empty card, PLAY twice | No event 99, then 0x5100 |
 | E16 | PLAY six times | Playback and live view take turns |
+
+The D lines start with five photos in two folders, the newest a RAW with its JPEG, and with an open MTP session. The lab has no
+USB, so it calls the handlers of `OpenSession`, `DeleteObject` and the card write by itself, in the console's task. D5 sets the
+list's state to 3 by hand.
 
 What the lab makes up:
 

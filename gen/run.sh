@@ -144,9 +144,9 @@ uv run python gen/myset/mkspec_lens.py "$work/myset-lens"
 # then both on webcam-19, for one camera test; it writes myset-21-log, its log dictionary and the build myset-21
 uv run python gen/myset/mkspec_both.py
 # then playback-cable on webcam-19: with the cable in and the camera in MTP, the playback button shows the photos; it writes
-# its log dictionary and the build playback-cable-2
+# its log dictionary and the build playback-cable-3
 uv run python gen/playback-cable/mkspec.py "$work/playback-cable"
-# then every feature for the next release on webcam-19; it writes the log spec, the log dictionary and the build next-release-2
+# then every feature for the next release on webcam-19; it writes the log spec, the log dictionary and the build next-release-3
 uv run python gen/next-release/mkspec.py
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }

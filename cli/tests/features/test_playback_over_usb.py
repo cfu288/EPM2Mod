@@ -30,8 +30,8 @@ from test_raw_sharpness import ROW as STRIP
 from test_raw_sharpness import SHARP, develop, developed, no_display
 from test_raw_art_bkt import CURSOR, CUSTOM1, CUSTOM1_MODE, PIN_HOLE
 
-from epm2mod import cammovie, camprim, camrecipes, camrestore, camrun
-from epm2mod.camera import HOLD
+from epm2mod import camlink, cammovie, camprim, camrecipes, camrestore, camrun
+from epm2mod.camera import HOLD, File
 from epm2mod.testcases import CAMERA, EMULATOR
 
 FEATURE = "playback over USB"
@@ -210,6 +210,75 @@ def test_rule_no_cable(bench: Bench) -> list[str]:
 )
 def test_rule_empty_card(bench: Bench) -> list[str]:
     """With an empty card, PLAY opens playback and goes back to live view."""
+    return lab(bench)
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="playback-cable",
+    not_on_camera=LAB,
+    lines=(
+        "D1 ",
+        "D4 ",
+        "D7 ",
+    ),
+    covers=["playback_over_usb/deleted"],
+)
+def test_rule_deleted(bench: Bench) -> list[str]:
+    """After my computer deletes photos or writes a file to the card, PLAY shows the photos that are on the card, and only those."""
+    return lab(bench)
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="playback-cable",
+    not_on_camera=LAB,
+    lines=("D2 ",),
+    covers=["playback_over_usb/deleted-menu"],
+)
+def test_rule_deleted_menu(bench: Bench) -> list[str]:
+    """After my computer deletes the newest photo, a menu starts from the photos that are on the card."""
+    return lab(bench)
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="playback-cable",
+    not_on_camera=LAB,
+    lines=("D3 ",),
+    covers=["playback_over_usb/delete-refused"],
+)
+def test_rule_delete_waits(bench: Bench) -> list[str]:
+    """While a photo or a menu shows, my computer deletes nothing, and the camera says that it is busy."""
+    return lab(bench)
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="playback-cable",
+    not_on_camera=LAB,
+    lines=("D5 ",),
+    covers=["playback_over_usb/list-busy"],
+)
+def test_rule_list_busy(bench: Bench) -> list[str]:
+    """While the camera writes a photo, PLAY never opens an old list of photos."""
+    return lab(bench)
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="playback-cable",
+    not_on_camera=LAB,
+    lines=("D6 ",),
+    covers=["playback_over_usb/deleted-start"],
+)
+def test_rule_deleted_start(bench: Bench) -> list[str]:
+    """After a delete, PLAY and a start, PLAY shows only photos that are on the card."""
     return lab(bench)
 
 
@@ -720,3 +789,183 @@ def test_a_snapshot_has_the_new_settings(c: CameraCase) -> None:
     c.measure("what the restore left", left, [])
     now = c.env.state()["settings"]
     c.measure("the settings after it", {i: now[str(i)][:2] for i in ids}, was)
+
+
+def mine(c: CameraCase, count: int) -> list[File]:
+    """Take ``count`` photos, which stay on the card; their files, the oldest first. The Debug Log starts again after it."""
+    names = [name for _ in range(count) for name in on_card(c, c.take(1, keep=True))]
+    c.log("")
+    c.records.clear()
+    listed = {f.path: f for f in c.lab.files()}
+    return [listed[name] for name in names]
+
+
+def on_card(c: CameraCase, shots: list[dict[str, Any]]) -> list[str]:
+    """The path of the file of each shot, the newest of its name."""
+    return [
+        max(
+            (f for f in c.lab.files() if f.name == shot["name"]), key=lambda f: f.handle
+        ).path
+        for shot in shots
+    ]
+
+
+def card(c: CameraCase) -> dict[str, int]:
+    """The files on the card, path -> size, from a new session: the camera's list for the computer keeps a photo that was
+    erased in the camera until then."""
+    with c.released():
+        pass
+    return {f.path: f.size for f in c.lab.files()}
+
+
+def lists(c: CameraCase) -> list[tuple[int, int]]:
+    """Each time the camera read its list of photos again since the case began: its result, and how many photos went."""
+    records = [r["args"] for r in c.log("photo_list")]
+    return [(r["result"], r["what"]["before"] - r["what"]["after"]) for r in records]
+
+
+def shows_a_photo(c: CameraCase) -> None:
+    """Measure that playback shows a picture."""
+    c.lab.wait(2)
+    c.measure("GUI state", c.lab.gui(), PLAYBACK)
+    colors = c.lab.screenshot().convert("RGB").getcolors(720 * 480)
+    c.measure("a picture shows", colors is None or len(colors) > 16, True)
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=90,
+    shutter=3,
+    cable=True,
+    covers=["playback_over_usb/deleted", "playback_over_usb/erase"],
+)
+def test_erase_after_a_delete(c: CameraCase) -> None:
+    """Right after three photos my computer deletes the newest. PLAY shows the one before it, I erase that in the camera, and
+    every other file on the card is as before."""
+    c.start({})
+    first, second, third = mine(c, 3)
+    before = {f.path: f.size for f in c.lab.files()}
+    data = c.lab.read_file(first)
+    c.lab.remove_file(third)
+    play(c)
+    shows_a_photo(c)
+    c.measure("the list was read again", lists(c), [(0, 1)])
+    c.require("the list is right", lists(c) == [(0, 1)], lists(c))
+    c.lab._granted(["app key e"])
+    c.lab.wait(1.5)
+    c.lab.key("UP", 900)
+    c.lab.key("OK", 1500)
+    camrecipes.wait_card_idle(c.env.cam, 30.0)
+    leave_playback(c, "PLAY")
+    now = card(c)
+    gone = sorted(before.keys() - now.keys())
+    c.measure("files that went", gone, sorted([second.path, third.path]))
+    left = {path: size for path, size in before.items() if path not in gone}
+    c.measure("the other files", now, left)
+    again = next(f for f in c.lab.files() if f.path == first.path)
+    same = c.lab.read_file(again) == data
+    c.measure("the first photo has the same bytes", same, True)
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=75,
+    shutter=3,
+    cable=True,
+    covers=["playback_over_usb/photo-after-delete"],
+)
+def test_photo_after_a_delete(c: CameraCase) -> None:
+    """After my computer deletes the newest photo and I look at the others, my next photo replaces no file."""
+    c.start({})
+    first, second = mine(c, 2)
+    data = c.lab.read_file(first)
+    c.lab.remove_file(second)
+    play(c)
+    shows_a_photo(c)
+    leave_playback(c, "PLAY")
+    c.measure("the list was read again", lists(c), [(0, 1)])
+    before = card(c)
+    (new,) = on_card(c, c.take(1, keep=True))
+    now = card(c)
+    c.measure("the new photo has a name of its own", new in before, False)
+    kept = {path: size for path, size in now.items() if path != new}
+    c.measure("the other files", kept, before)
+    again = next(f for f in c.lab.files() if f.path == first.path)
+    same = c.lab.read_file(again) == data
+    c.measure("the first photo has the same bytes", same, True)
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=60,
+    shutter=1,
+    cable=True,
+    covers=["playback_over_usb/delete-refused", "playback_over_usb/deleted-menu"],
+)
+def test_a_delete_waits_for_live_view(c: CameraCase) -> None:
+    """While a photo or a menu shows, my computer cannot delete a photo, and it stays whole. In live view it can."""
+    c.start({})
+    (photo,) = mine(c, 1)
+    data = c.lab.read_file(photo)
+
+    def answer() -> int:
+        """The camera's answer to the delete."""
+        return camprim.delete_object(c.env.link, photo.handle)
+
+    play(c)
+    answers = [answer()]
+    c.lab.key("MENU", 1500)
+    c.measure("the menu opens", c.lab.gui() >> 8, 0x57)
+    answers.append(answer())
+    leave_playback(c, "MENU")
+    c.measure("answers in playback and in the menu", answers, [camlink.BUSY] * 2)
+    c.measure("deletes in the log", len(c.log("delete_refused")), 2)
+    c.measure("the photo is whole", c.lab.read_file(photo) == data, True)
+    c.measure("answer in live view", answer(), camlink.OK)
+    c.lab.key("MENU", 1500)
+    c.measure("the menu opens again", c.lab.gui() >> 8, 0x57)
+    c.measure("the list was read again", lists(c), [(0, 1)])
+    leave_playback(c, "MENU")
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=90,
+    shutter=2,
+    cable=True,
+    covers=["playback_over_usb/deleted-start"],
+)
+def test_a_start_after_a_delete(c: CameraCase) -> None:
+    """My computer deletes the newest photo, I look at the others, and the camera starts again: PLAY shows a photo that is on
+    the card."""
+    c.start({})
+    _, second = mine(c, 2)
+    c.lab.remove_file(second)
+    play(c)
+    shows_a_photo(c)
+    leave_playback(c, "PLAY")
+    before = card(c)
+
+    def restart() -> Any:
+        """Another program restarts the camera; the suite's new link."""
+        opener = c.env.env.opener
+        with c.released():
+            cam = camrecipes.Cam(opener("mtp"), say=lambda _: None)
+            again = camrecipes.restart_camera(cam, "mtp", opener)
+            assert again is not None
+            again.close()
+        return c.env.link
+
+    c.restarts(c.env.link, restart)
+    camrun.to_live_view(c.env.link, c.lab.wait, camrun.PACE)
+    c.log("")
+    c.records.clear()
+    play(c)
+    shows_a_photo(c)
+    c.measure("the camera's choice", choices(c), [PHOTOS])
+    leave_playback(c, "PLAY")
+    c.measure("the files", card(c), before)

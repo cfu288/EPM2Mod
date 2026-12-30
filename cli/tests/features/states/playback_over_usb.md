@@ -41,6 +41,13 @@ flowchart TD
 | `playback_over_usb/lens-myset` | Playback, MTP, the Myset of my lens on | Press PLAY | Live view with the same Myset | [Plan] |
 | `playback_over_usb/raw-data-edit` | Playback on a RAW, MTP | Press OK, then OK on RAW Data Edit | RAW Data Edit, as without the cable | [Plan] |
 | `playback_over_usb/snapshot` | Live view, MTP | Save a snapshot, change settings, restore it | My settings, those of the new features included | [Plan] |
+| `playback_over_usb/deleted` | Live view, MTP, the computer deleted photos or wrote a file | Press PLAY | The photos that are on the card | [Plan] |
+| `playback_over_usb/erase` | Playback after such a delete, MTP | Erase the photo that shows | Only that photo goes | [Plan] |
+| `playback_over_usb/photo-after-delete` | Live view after such a delete and playback, MTP | Take a photo | A new file, and the others stay | [Plan] |
+| `playback_over_usb/deleted-menu` | Live view, MTP, the computer deleted photos | Press MENU | The menu, with the photos that are on the card | [Plan] |
+| `playback_over_usb/delete-refused` | Playback or a menu, MTP | The computer deletes a photo | The camera is busy, and the photo stays | [Plan] |
+| `playback_over_usb/deleted-start` | Live view, MTP, after a delete and playback | The camera starts again, then press PLAY | The photos that are on the card | [Plan] |
+| `playback_over_usb/list-busy` | Live view, MTP, after a delete, and the camera writes a photo for more than 2 s | Press PLAY | Olympus's print screen; the next PLAY shows the photos | [Plan] |
 | `playback_over_usb/card-out` | Playback, MTP | Take the card out | Olympus's USB screen (from the code, not run) | [Plan] |
 | `playback_over_usb/printer` | A printer on the cable | Press PLAY | As Olympus has it (from the code, not run) | [Plan] |
 

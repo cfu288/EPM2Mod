@@ -25,3 +25,12 @@ the label was read at 22:37:08. Every setting came back.
 | PLAY | Live view 0x5100. The settings came back, and no file was left on the card |
 
 Not tested yet: a movie as the newest file.
+
+## The camera cases of playback over USB and the Light Box
+
+Ten of the 12 cases passed. The two that failed:
+
+- `the_computer_works_in_playback`: the computer had deleted the newest photo, and PLAY then asked for that photo. The camera
+  keeps its list of photos from before the delete. [next-release-3](2026-12-30-next-release-3.md) fixes this.
+- `raw_data_edit_from_playback`: the card had two files of one name in two folders, and the suite took them for one. The suite
+  now compares the folder too.
