@@ -1,0 +1,325 @@
+{
+ "name": "raw-edit-sharpness",
+ "description": "Sharpness, -2 to +2, on the Custom1 and Custom2 strips of RAW Data Edit, before Noise Filter. Each slot keeps its own value in the dormant settings 632 and 633, 0 by default. A development with the slot adds the value to the sharpness that Olympus's loader sets, which is 0 for a film simulation. 1060 B of tables and 150 B of code from 0x7E9BA314 and 0x7E9BA504, in place of the PENPAL developer commands `sdk api` p03 and p05 to p11 (gen/raw-edit-sharpness/). Needs the specs of data/builds/webcam-19.json before it, and a log spec after it for its events.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_events": [
+  {
+   "id": 2840,
+   "name": "raw_sharp_row",
+   "level": "info",
+   "doc": "The strip of a RAW Data Edit slot opened, with its row Sharpness. setting = 632 for Custom1, 633 for Custom2. value = its Sharpness",
+   "args": [
+    {
+     "name": "setting",
+     "format": "dec"
+    },
+    {
+     "name": "value",
+     "format": "dec"
+    }
+   ],
+   "spec": "raw-edit-sharpness",
+   "feature": "raw"
+  },
+  {
+   "id": 2841,
+   "name": "raw_sharp_set",
+   "level": "info",
+   "doc": "A key set Sharpness in RAW Data Edit. setting = 632 for Custom1, 633 for Custom2. value = its Sharpness",
+   "args": [
+    {
+     "name": "setting",
+     "format": "dec"
+    },
+    {
+     "name": "value",
+     "format": "dec"
+    }
+   ],
+   "spec": "raw-edit-sharpness",
+   "feature": "raw"
+  },
+  {
+   "id": 2842,
+   "name": "raw_sharp_use",
+   "level": "info",
+   "doc": "A RAW development added the Sharpness of its RAW Data Edit slot. setting = 632 for Custom1, 633 for Custom2. value = its Sharpness",
+   "args": [
+    {
+     "name": "setting",
+     "format": "dec"
+    },
+    {
+     "name": "value",
+     "format": "dec"
+    }
+   ],
+   "spec": "raw-edit-sharpness",
+   "feature": "raw"
+  }
+ ],
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x5992F4",
+   "expect": "fafe54fea004c2553e2210fccce0cbbf7e4204fcccf078bf7e420898ddb35ab4ff000c98ddee2cfeff3014fcdc50c1bf7edde12cfeff3014fcdc07b2c07eddd42cfeff3014fcdc1fb2c07eddc72cfeff3014fcdc37b2c07ecc1a013df8200c210cfccc39b4bf7e42044708dd7f5ab4ff000c580ca001c9583cf1d2fac2100100fa9210018001fa9211018013fa9212018014fa92130100fa9214018052fa9215019a06f16a98008540ddb669b4ff2004fcdd4fb2c07e800b98dd6669b4ff3008580c8501f104fa919c0184cc9b00a002c9403cf1d2fac2100100fa9210018001fa9211018013fa921201fa92130100fa921401801ffa9215019a06f16a98008540dd5e69b4ff2004fcdd5ab2c07eca42a002c95a3cf1d2fac2100100fa9210018001fa9211018013fa921201fa92130100fa921401800bfa9215019a06f16a98008540dd1c69b4ff2004fcdd65b2c07e800b98ddcc68b4ff3008580c8501f104fa919c018002fa919801ca11fcdc5d0fc07edda02bfeff3014ca35cd14590004f008f1e9f82a08fcccc30f9a7e04f0f282fccc03040500dd4541",
+   "new": "00010000282a007fa02a007f01020000fd010000f5010000ef010000f1010000f301000003020000780200000502000007020000fd0100009c27007f13000000050200004428007f04000000070200003428007f02000000ef010100f429007f19000000f1010100f02a007f0f000000f3010100fc2a007f0f0000007802010014a39b7e0500000002020000fe010000f6010000f0010000f2010000f401000004020000790200000602000008020000fe0100009c27007f13000000060200004428007f04000000080200003428007f02000000f0010100f429007f19000000f2010100f02a007f0f000000f4010100fc2a007f0f0000007902010014a39b7e05000000f1ecf0602f7802a001c8034c9cdd467df8ffb0102c1a0bcd5800a00cfa673e40e1fa773e40dfc00c82286cdddf53ccff000410898284ddd453ccff0004e8df800882f80e1c2b682c180bcd2500a00c88dd7bbe1e000004dfc00cf86f0a2c190bcd0f00a00cdd1dfa00000004df4008facb7802c808facb7902c91a828cdd8d53ccff000410f1e28d9888dd8ff0b0ff0000f1d8dfa00c",
+   "_addr": "0x7E9BA314",
+   "_note": "row order and labels of the strip with the row Sharpness, then USE, CHECK, ROW, SET and READ of sharp.s, 410 B in the bytes of `sdk api` handlers"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x5994E4",
+   "expect": "cfa0fafef0fea004c2413e2210fccc70b2c07e4204fccc1b79bf7e420898ddc158b4ff000c98ddfc2afeff3014fcdc8ab2c07eddef2afeff3014fcdc92b2c07edde22afeff3014ca4e3df8200c210cfccc42babf7e42044708dda158b4ff000ccd3f580004f008f8bc0cf82a1018fcddc30f9a7e04f0f282fccc05040500dd6e40fbff800488ddd42afeffb01c88ddf964feff800800fafe1001dfa008cfa0f8fefccdfd570004f008fcddc30f9a7ef82a1400f0f282fccc06040500dd3040fbff800488dd962afeffb01c88ddbb64feff800800dfa00ccfa0f8fefccdc3570004f008fcddc30f9a7ef82a1800f0f282fccc07040500ddf63ffbff800488dd5c2afeffb01c88dd8164feff800800dfa00ccfa0f8fefccd89570004f008fcddc30f9a7ef82a1c00f0f282fccc08040500ddbc3ffbff800488dd222afeffb01c88dd4764feff800800dfa00ccfa0fafe54fea004c2553e2210fccca1b2c07e4204fccc6579bf7e420898dd7657b4ff000c98ddb129feff3014fcdc50c1bf7edda429feff3014fcdc07b2c07edd9729feff3014fcdc1fb2c07edd8a29feff3014fcdc37b2c07ecc07013df8200c210cfccc39b4bf7e42044708dd4257b4ff000c580ca001c94f3cf1d2fac2100100fa9210018001fa9211018013fa9212018014fa92130100fa9214018052fa9215019a06f16a98008540dd7966b4ff2004fcdd4fb2c07e800b98dd2966b4ff30088001cc9100a002c9403cf1d2fac2100100fa9210018001fa9211018013fa921201fa92130100fa921401801ffa9215019a06f16a98008540dd2a66b4ff2004fcdd5ab2c07eca42a003c9503cf1d2fac2100100fa9210018001fa9211018013fa921201fa92130100fa921401800bfa9215019a06f16a98008540dde865b4ff2004fcdd65b2c07e800b98dd9865b4ff30088002fa919801ca11fcdc5d0fc07edd7628feff3014ca35cdea550004f008f1e9f82a20fcccc30f9a7e04f0f282fccc09040500dd1b3efbff800488dd8128feffb01c88dda662feff800800fafeac01dfa008cfa0f8fefccdaa550004f008fcddc30f9a7ef82a2400f0f282fccc0a040500dddd3dfbff800488dd4328feffb01c88dd",
+   "new": "feffffff5a050000ffffffff5a050000000000005a050000010000005a050000020000005a050000feffffff7d050000ffffffff7d050000000000007d050000010000007d050000020000007d050000ef010000b41f007f7c20007f19000000f10100004421007fbc21007f0f000000f30100003422007fac22007f0f000000f50100002423007f7c23007f0b000000fd010000d423007f6c24007f13000000010200000425007f6425007f0c00000003020000c425007fec25007f05000000050200001426007f3426007f04000000070200005426007f6426007f020000007802000004a59b7e2ca59b7e05000000f50100003b000000702d007fc82d007f0b000000fd0100003e000000202e007fb82e007f13000000010200003a000000502f007fb02f007f0c00000003020000390000001030007f3830007f05000000050200003e0000006030007f8030007f04000000070200003e000000a030007fb030007f02000000ef0101003d000000000000000000000000000000f10101003c000000000000000000000000000000f30101003c0000000000000000000000000000007802010011000000000000000000000000000000f0010000b41f007f7c20007f19000000f20100004421007fbc21007f0f000000f40100003422007fac22007f0f000000f60100002423007f7c23007f0b000000fe010000d423007f6c24007f13000000020200000425007f6425007f0c00000004020000c425007fec25007f05000000060200001426007f3426007f04000000080200005426007f6426007f020000007902000004a59b7e2ca59b7e05000000f60100003b000000702d007fc82d007f0b000000fe0100003e000000202e007fb82e007f13000000020200003a000000502f007fb02f007f0c00000004020000390000001030007f3830007f05000000060200003e0000006030007f8030007f04000000080200003e000000a030007fb030007f02000000f00101003d000000000000000000000000000000f20101003c000000000000000000000000000000f40101003c0000000000000000000000000000007902010011000000000000000000000000000000",
+   "_addr": "0x7E9BA504",
+   "_note": "column icons and bars of the strip with the row Sharpness, 800 B in the bytes of `sdk api` handlers"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D898C",
+   "expect": "12a39b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF99AC",
+   "_note": "`sdk api` table, p03's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89A4",
+   "expect": "04a59b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF99C4",
+   "_note": "`sdk api` table, p05's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89B0",
+   "expect": "a1a59b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF99D0",
+   "_note": "`sdk api` table, p06's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89BC",
+   "expect": "dba59b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF99DC",
+   "_note": "`sdk api` table, p07's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89C8",
+   "expect": "15a69b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF99E8",
+   "_note": "`sdk api` table, p08's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89D4",
+   "expect": "4fa69b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF99F4",
+   "_note": "`sdk api` table, p09's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89E0",
+   "expect": "f4a79b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A00",
+   "_note": "`sdk api` table, p10's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89EC",
+   "expect": "2ea89b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A0C",
+   "_note": "`sdk api` table, p11's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D3A25",
+   "expect": "2c1e007f",
+   "new": "20a39b7e",
+   "_addr": "0x7EDF4A45",
+   "_note": "the strip's table -> its copy with the row Sharpness at 0x7E9BA320"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D4B73",
+   "expect": "7426007f",
+   "new": "54a59b7e",
+   "_addr": "0x7EDF5B93",
+   "_note": "the strip's table -> its copy with the row Sharpness at 0x7E9BA554"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D5837",
+   "expect": "c030007f",
+   "new": "48a39b7e",
+   "_addr": "0x7EDF6857",
+   "_note": "the strip's table -> its copy with the row Sharpness at 0x7E9BA348"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D5A0A",
+   "expect": "5031007f",
+   "new": "f4a59b7e",
+   "_addr": "0x7EDF6A2A",
+   "_note": "the strip's table -> its copy with the row Sharpness at 0x7E9BA5F4"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D3A3E",
+   "expect": "501e007f",
+   "new": "9ca39b7e",
+   "_addr": "0x7EDF4A5E",
+   "_note": "the strip's table -> its copy with the row Sharpness at 0x7E9BA39C"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D4B84",
+   "expect": "0427007f",
+   "new": "bca69b7e",
+   "_addr": "0x7EDF5BA4",
+   "_note": "the strip's table -> its copy with the row Sharpness at 0x7E9BA6BC"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D5845",
+   "expect": "0831007f",
+   "new": "c4a39b7e",
+   "_addr": "0x7EDF6865",
+   "_note": "the strip's table -> its copy with the row Sharpness at 0x7E9BA3C4"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D5A1D",
+   "expect": "0432007f",
+   "new": "5ca79b7e",
+   "_addr": "0x7EDF6A3D",
+   "_note": "the strip's table -> its copy with the row Sharpness at 0x7E9BA75C"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D3A2B",
+   "expect": "09",
+   "new": "0a",
+   "_addr": "0x7EDF4A4B",
+   "_note": "number of rows in the strip's table: 9 -> 10"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D3A44",
+   "expect": "09",
+   "new": "0a",
+   "_addr": "0x7EDF4A64",
+   "_note": "number of rows in the strip's table: 9 -> 10"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D4BE1",
+   "expect": "09",
+   "new": "0a",
+   "_addr": "0x7EDF5C01",
+   "_note": "number of rows in the strip's table: 9 -> 10"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D59EB",
+   "expect": "06",
+   "new": "07",
+   "_addr": "0x7EDF6A0B",
+   "_note": "number of rows in the strip's table: 6 -> 7"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D5B4A",
+   "expect": "09",
+   "new": "0a",
+   "_addr": "0x7EDF6B6A",
+   "_note": "number of rows in the strip's table: 9 -> 10"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x42ABDC",
+   "expect": "25018000949c847e000000000600010001010000",
+   "new": "780280007fa0847e000000000500010001020000",
+   "_addr": "0x7E84BBFC",
+   "_note": "values that a setting can take: the record of the dormant setting 293 -> setting 632, -2 to +2"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x42B3E8",
+   "expect": "be018000c09e847e000000000200010000010000",
+   "new": "790280007fa0847e000000000500010001020000",
+   "_addr": "0x7E84C408",
+   "_note": "values that a setting can take: the record of the dormant setting 446 -> setting 633, -2 to +2"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x520E52",
+   "expect": "f1ecf0609ccdf402b010",
+   "new": "dda6850700c00ccbcbcb",
+   "_addr": "0x7E941E72",
+   "_note": "development with Custom1 or Custom2: the loader of the slot's values -> USE, which adds the sharpness"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x6AE7CF",
+   "expect": "dd3300bbff0004",
+   "new": "dd51aceeff8008",
+   "_addr": "0x7EACF7EF",
+   "_note": "change check of the preview: the kelvin value -> CHECK, which adds the sharpness"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D3A50",
+   "expect": "dd7318dbff0004",
+   "new": "dde959bcffc00c",
+   "_addr": "0x7EDF4A70",
+   "_note": "constructor of the strip: ALLOC -> ROW, which logs raw_sharp_row first"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D4A20",
+   "expect": "dd5a44bdff0004",
+   "new": "dd324abcff4008",
+   "_addr": "0x7EDF5A40",
+   "_note": "after a key changed a row's value: CONTROLLER -> SET, which logs raw_sharp_set first"
+  }
+ ]
+}
