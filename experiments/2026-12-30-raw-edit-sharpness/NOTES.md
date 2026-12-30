@@ -4,7 +4,7 @@ This is the first part of issue 186: the photographer sets the sharpness of a fi
 the feasibility study in `experiments/2026-12-28-raw-edit-options/NOTES.md`.
 
 Labels: **V** verified, **I** inferred, **U** unknown. "V code" is read in the stock v1.6 bytes, "V emulator" is seen in a
-run. Nothing here was run on a camera.
+run. Section 11 has what the camera has shown so far.
 
 ## 1. User stories
 
@@ -146,3 +146,28 @@ webcam-19 behaves the same in each of these, so the patch is not the cause.
   cases start with the plain display. The camera passes `ART BKT in RAW Data Edit.custom1_name` on webcam-19.
 - When all eight Mysets are saved, Sel. Image does not open the RAW. The rehearsal of a case with one RAW starts with no
   saved Myset. Before, the rehearsal of `custom1_name` developed nothing and still passed.
+
+## 11. Results, camera (Disable IBIS build, 2026-12-30)
+
+The build was written over USB with `epm2mod camera flash`, and the camera started with label 2027.03.18
+(`docs/camera-log/2026-12-30-raw-edit-sharpness-1-usb.md`). So the camera runs code from the new code space.
+
+One RAW was developed six times on the camera with Custom1: once on webcam-19, then on this build at 0, -2, -1, +1 and +2.
+
+| Check | Result |
+|---|---|
+| At 0 against webcam-19 | no pixel differs |
+| Edge contrast at -2, -1, 0, +1, +2 | 9.54, 10.86, 12.33, 13.11, 14.09: it rises at each step |
+| Difference in L* between neighboring steps, on detail | 0.66, 0.65, 0.70, 0.79. The target was 1.0 for each step, and it was missed |
+| Halos | none that stand out, by eye |
+
+The limit of 1.0 L* was set before the run, as about the smallest difference that a person sees side by side. One step
+alone is under it, and two steps together are over it. The owner left the decision to this test, and the steps stay: each
+one is one step of Olympus's Sharpness in the Picture Mode menu, so the same number means the same sharpness in both menus.
+From -2 to +2 the edge contrast rises by 48 %.
+
+`Light Box.two_photos` passed on this build, run by a card script with the USB power cut by a relay
+(`experiments/2026-12-29-test-rig/NOTES.md`). The source that ran differs from the one in the repository in its first
+comment line only.
+
+Not run yet: the two camera cases of section 9, and the release cases that the build makes due.
