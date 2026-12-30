@@ -55,7 +55,7 @@ def gray(lab: Lab) -> bool:
 @case(
     "interval shooting",
     on=(EMULATOR, CAMERA),
-    seconds=180,
+    seconds=90,
     given=off,
     starts=can_wait,
     covers=["interval_shooting/on"],
