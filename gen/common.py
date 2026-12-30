@@ -211,6 +211,35 @@ def log_spec(name, specs, build, generator, flush_range=(0x7EBF2BE4, 0x7EBF2DF8)
     )
 
 
+def join_builds(base, parts, build, label, generator):
+    """Write data/builds/<build>.json, ``base`` with the features of several builds, and its log spec and dictionary.
+    ``parts``: {spec of the feature: the build of the feature alone, whose description says what it adds}. Each feature's
+    spec must apply without the others."""
+
+    def description(name):
+        return json.load(open(os.path.join(ROOT, "data", "builds", name + ".json")))
+
+    desc, screens = description(base), []
+    base_what = desc["what"].replace(desc["label"], label)
+    desc["what"] = base_what
+    for spec_name, alone in parts.items():
+        one = description(alone)
+        what = one["what"].replace(one["label"], label)
+        assert what.startswith(base_what), "%s is not on %s" % (alone, base)
+        desc["what"] += what[len(base_what):]
+        differs = one.get("menu_differs", {})
+        # a build that changes no menu screen still has the declaration of the base, against an older build
+        if differs.get("base") == base:
+            screens += differs["screens"]
+        desc["specs"].append("data/specs/%s.json" % spec_name)
+    log_spec(build + "-log", desc["specs"], build, generator)
+    desc["specs"].append("data/specs/%s-log.json" % build)
+    desc["label"] = label
+    desc["first_code"] = True
+    desc["menu_differs"] = {"base": base, "screens": screens}
+    write_build(build, desc)
+
+
 def write_build(build_name, desc):
     """Write data/builds/<build_name>.json, preserving sha256 and camera_tested right after specs, and the
     no_stabilizer variant's sha256 at the end of no_stabilizer."""

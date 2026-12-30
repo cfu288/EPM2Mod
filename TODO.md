@@ -66,10 +66,6 @@ The owner approved these on 2026-12-28.
 
 ## Myset
 
-- **Test Myset Cycle on the camera (issue 99).** The build `myset-21` has Myset Cycle and Mysets by Lens on webcam-19.
-  Run its camera cases (`cli/tests/features/test_myset_cycle.py`), then pin it and move the guide text from
-  `experiments/2026-12-14-myset-cycle/NOTES.md` section 9.6 to `docs/guide/mysets.md`.
-
 - **Save the interval shooting settings in a Myset.** A Myset now stores Preset MF distance, Lowest S/S Setting, the
   three Spot Metering rows and Peaking (`docs/guide/mysets.md`). The interval shooting settings are not checked. To check
   them, set them and save a Myset. Then change them and load the Myset.

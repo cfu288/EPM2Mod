@@ -143,6 +143,8 @@ uv run python gen/myset/mkspec_cycle.py "$work/myset-cycle"
 uv run python gen/myset/mkspec_lens.py "$work/myset-lens"
 # then both on webcam-19, for one camera test; it writes myset-21-log, its log dictionary and the build myset-21
 uv run python gen/myset/mkspec_both.py
+# then every feature for the next release on webcam-19; it writes the log spec, the log dictionary and the build next-release-1
+uv run python gen/next-release/mkspec.py
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may

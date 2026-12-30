@@ -24,7 +24,7 @@
    }
   },
   "Mysets by Lens": {
-   "specs": ["myset-lens", "myset-lens-log", "myset-21-log"],
+   "specs": ["myset-lens", "myset-lens-log", "myset-21-log", "next-release-1-log"],
    "code": "gen/myset/lens.s, spec myset-lens",
    "depends": {
     "shooting mode": {"iAUTO": "waits for P, A, S or M", "ART": "waits", "SCN": "waits", "movie": "waits"},
