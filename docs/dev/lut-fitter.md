@@ -53,7 +53,7 @@ Each color starts as linear sRGB, where 0.18 is middle gray. "EV" counts stops f
 | 8 | 45 | 5 mixes from the dark to the light ColorChecker skin patch, at 9 exposures from −2 to +2 EV | Skin tones |
 | 10 | 300 | Random saturated colors | Limits of the camera's color range |
 | 1 | 343 | 7 × 7 × 7 cube of `3790 × (i / 6)²` | Coarse coverage of all colors |
-| 4 | 25 | The same middle gray | Evenness across the frame |
+| 4 | 25 | The same gray, `0.18 × 3790` | Evenness across the frame |
 
 Kinds 1, 2, 4, and 10 are set directly as white-balanced sensor values (`u`, defined in the next section), from 0 to 3,790. The random natural colors come from this function, called with `n = 4000, seed = 1` and `n = 3000, seed = 2`:
 
@@ -70,7 +70,14 @@ def natural(n, seed):
 
 Colors with a channel above `0.18 × 2^2.6` (1.09) are dropped, because they are too close to clipping. That leaves 3,535 of the 4,000. Of the second set, the first 1,000 that remain are used.
 
-The near-grays use the same hue formula: `level × (1 + chroma × d)`. The saturated colors use NumPy's generator with seed 20261113, which then also shuffles the patches over the grid. The color cube and 400 of the kind 9 patches fill the border first, because the lens correction crops part of it.
+The near-grays use the same hue formula: `level × (1 + chroma × d)`.
+
+The saturated colors have one weak channel. Each number is drawn evenly from its range, with seed 20261113:
+
+- 100 greens and cyans: green and blue are each 0.35–1.0 of 3,790. Red is 0–0.3 of the smaller one.
+- 200 other colors: the strongest channel is 0.4–1.0 of 3,790. The second is 0.3–1.0 of the strongest, and the third 0–0.15 of it. The strongest and second channels are red and green (70), red and blue (40), blue and red (20), and green and red (70).
+
+The same generator then shuffles the patches over the grid. The color cube and 400 of the kind 9 patches fill the border first, because the lens correction crops part of it.
 
 #### Convert the colors to sensor values
 
@@ -218,7 +225,7 @@ This LUT expects light from the scene, not a finished picture. So the input is t
    ```
 
 3. Apply the V-Log curve to each channel: `5.6 × x + 0.125` below 0.01, otherwise `0.241514 × log10(x + 0.00873) + 0.598206`.
-4. Look up the result in the LUT, as described earlier. The output is the sRGB target.
+4. Look up the result in the LUT with trilinear interpolation. If the LUT's `bundle.json` gives an input gain, divide the linear values by it in step 1. The output is the sRGB target.
 
 The example patch with the Portra 400 LUT gives:
 
