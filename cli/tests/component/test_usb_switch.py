@@ -274,6 +274,23 @@ class Bulk(unittest.TestCase):
         self.assertEqual(payload[12:], b"app Get_CameraInfo 82")
         self.assertEqual(wrap.tid, 2)
 
+    def test_a_long_answer_starts_with_one_usb_request(self) -> None:
+        """The first read of a list is one USB request, and the next one asks for the rest; a peek asks for its length."""
+        text = bytes(range(256)) * 80  # 20,480 bytes
+        whole = struct.pack("<IHHI", 12 + len(text), 2, 0x1007, 0) + text
+        first, ok = camshell.ONE_REQUEST, struct.pack("<IHHI", 12, 3, 0x2001, 0)
+        inn = mock.Mock()
+        inn.read.side_effect = [whole[:first], whole[first:], ok]
+        wrap = camshell.BulkWrap(Endpoint(), inn)
+        self.assertEqual(wrap.request(0x1007, [1], receive=True, limit=1 << 20)[2], text)
+        sizes = [call.args[0] for call in inn.read.call_args_list]
+        self.assertEqual(sizes[:2], [first, len(whole) - first + 512])
+        inn.read.reset_mock()
+        inn.read.side_effect = [whole, ok]
+        wrap = camshell.BulkWrap(Endpoint(), inn)
+        wrap.request(camshell.PEEK, [0, len(text)], receive=True, limit=len(text))
+        self.assertEqual(inn.read.call_args_list[0].args[0], len(text) + 512)
+
     def test_a_late_answer_is_read_again(self) -> None:
         """The camera's answer showed only at the next read (camera task 106)."""
         inn = mock.Mock()

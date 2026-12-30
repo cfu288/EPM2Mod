@@ -242,9 +242,10 @@ def test_what_the_camera_says(lab: Lab, p: Profile) -> None:
         before and after and 4 <= (after - before).total_seconds() <= 40
     ), f"{before} {after}"
     lab.saw("the clock runs", True)
-    states = {r["args"].get("state") for r in records if r["event"] == "gui_state"}
+    # over USB the firmware logs no gui_state (gen/log-pc-off), but it logs how live view stops for the menu
+    opened = {"gui_state", "shoot_cbs"} & {r["event"] for r in records}
     lab.saw("records lost", records.lost)
-    assert records.lost == 0 and states, "no screen change in the Debug Log"
+    assert records.lost == 0 and opened, "the menu is not in the Debug Log"
     memory = health.memory
     assert (
         health.battery.level in (1, 50, 75, 100)
@@ -334,7 +335,11 @@ def test_a_photo(c: CameraCase) -> None:
     camera, hour = c.lab, datetime.timedelta(hours=1)
     c.start({291: 0})  # S-AF
     camera.expose(iso=800, bias=0.7)
-    c.wrote |= {ISO, BIAS}
+    c.wrote |= {
+        ISO,
+        BIAS,
+        337,
+    }  # the camera moves its Magnify frame (337) to the AF target when the focus locks
     now = camera.clock()
     assert now
     try:
@@ -457,7 +462,11 @@ def test_a_restart(c: CameraCase) -> None:
     )
     c.measure("shooting mode", c.lab.dial(), DIALS["P"])
     c.measure("the state says the same label", label and label in str(state), True)
-    ends = [max(r["time_us"] for r in records) for records in (before, after)]
+    # the log also holds the records of earlier starts: the last record is the one with the highest number
+    ends = [
+        max((r for r in records if r["cpu"] == 0), key=lambda r: r["seq"])["time_us"]
+        for records in (before, after)
+    ]
     c.notes["the last records (us)"] = ends
     c.measure(
         "a new start in the Debug Log",

@@ -28,7 +28,7 @@ from .camshell import RESET, Session
 from .errors import UnavailableError
 
 #: The PTP operations of the usb-tools builds: peek (usb-tools-1), live (usb-tools-2), objsync (usb-tools-6).
-PEEK, LIVE, OBJSYNC = 0x9484, 0x9487, 0x9489
+PEEK, LIVE, OBJSYNC = camshell.PEEK, 0x9487, 0x9489
 #: live's parameters (firmware ``usb_live_start``, usb-tools-6): 1 or 2 start shooting with the cable in (status 50
 #: with that parameter); with ``WRITES_OFF`` the movie a session records stays off the card until CloseSession;
 #: ``OPEN_ONLY`` opens our session without shooting; ``END_SESSION`` ends our session (ImageCaptureCore keeps the

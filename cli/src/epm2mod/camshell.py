@@ -43,6 +43,8 @@ MTP_PID = 0x012F
 SESSION_OPEN = 0x201E
 #: The four PTP operations that may be sent.
 OPEN, CLOSE, SHELL, READBACK = 0x1002, 0x1003, 0x902B, 0x902A
+#: Reads camera memory; its caller always gives the length as the limit.
+PEEK = 0x9484
 #: GetObject, a whole file in one transaction, which no link sends (``refuse_whole_file``).
 GET_OBJECT = 0x1009
 #: The capture block that op 0x902A sub-op 47 reads back (16 KiB).
@@ -750,6 +752,11 @@ class EventDrain:
         self.thread.join(timeout=2 * self.wait_ms / 1000 + 1)
 
 
+#: The most bytes that one USB request on Linux takes. libusb splits a longer read into several requests, and a short answer
+#: then cancels the rest.
+ONE_REQUEST = 16384
+
+
 class BulkWrap:
     """PTP on the bulk endpoints of the camera's still-image interface (USB mode MTP): containers, no wrapper."""
 
@@ -785,12 +792,13 @@ class BulkWrap:
         except OSError as error:  # pyusb's USBError
             raise _link_error(error) from None
 
-    def _container(self, limit: int) -> bytes:
-        """Read one container from the camera: its header gives its length."""
+    def _container(self, limit: int, first: int = 0) -> bytes:
+        """Read one container from the camera: its header gives its length. ``first``: the size of the first read, when an
+        answer can be much shorter than ``limit``."""
         got, late = b"", False
         while not got:  # a zero-length packet ends a data phase of whole packets
             try:
-                got = bytes(self.inn.read(limit + 512, timeout=5000))
+                got = bytes(self.inn.read(first or limit + 512, timeout=5000))
             except OSError as error:
                 # an answer that came late showed at the next read (camera task 106): read once more
                 if late or not _timed_out(error):
@@ -819,9 +827,11 @@ class BulkWrap:
         if send is not None:
             self.out.write(struct.pack("<IHHI", 12 + len(send), 2, code, tid) + send)
         data = b""
-        answer = self._container(limit)
+        # a peek's limit is its length. The Raspberry Pi lost the short answer to a read of 1 MiB in three runs (106, 109, 115)
+        first = 0 if code == PEEK else min(limit + 512, ONE_REQUEST)
+        answer = self._container(limit, first)
         while struct.unpack_from("<I", answer, 8)[0] < tid:  # of an earlier call
-            answer = self._container(limit)
+            answer = self._container(limit, first)
         if (
             struct.unpack_from("<H", answer, 4)[0] == 2
         ):  # a data container, then the response
