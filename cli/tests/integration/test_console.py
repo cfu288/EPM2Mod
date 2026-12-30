@@ -83,7 +83,12 @@ DECLARED = {
     },
     **{
         line: "Saturation in RAW Data Edit has its code in the place of this command of the PENPAL accessory"
-        for line in ("sdk api p32", "sdk api p33", "sdk api p33 1 1 1 1")
+        for line in (
+            "sdk api p32",
+            "sdk api p32 1 1 1 1 1",
+            "sdk api p33",
+            "sdk api p33 1 1 1 1 1",
+        )
     },
 }
 MASK = re.compile(r"0x[0-9a-fA-F]+|\b[0-9a-fA-F]{5,}\b|\b\d{4,}\b")
