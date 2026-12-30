@@ -211,7 +211,8 @@ def test_color_strength(lab: Lab, p: Profile) -> None:
             lab.key("OK", 8000)
             seen[value] = gains(lab)
             assert pair(lab, at) == zero
-            lab.key("MENU", 2000)
+            # not 2000: there the screen task of the lab stops, on webcam-19 at 2001 too
+            lab.key("MENU", 2050)
         lab.saw(f"gains of the Picture Mode {mode}", seen)
         assert min(zero) > 100 and seen[0] == staged(zero)
         for value, found in seen.items():
