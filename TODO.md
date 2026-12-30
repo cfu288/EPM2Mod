@@ -22,7 +22,7 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 - [ ] **Install one test build with both** (`myset-20`) and run its camera tests. Needs the owner at the camera, and later for the lens changes.
 - [ ] **Sharpness in RAW Data Edit** ([#186](https://github.com/cfu288/EPM2Mod/issues/186), branch `raw-edit-sharpness`), -2 to +2, with a value each for Custom1 and Custom2: built and passed in the emulator. Next is the camera test, which needs no person: develop RAWs, then look at how strong the effect is. A Contrast row is left out, because it does nothing on film simulations.
 - [ ] **Check whether the present contrast is strong enough** for #186. This needs no new firmware: develop one RAW with a film simulation, once with highlights and shadows at 0 and once at +4 and -4.
-- [ ] **Panasonic aperture ring** ([#3](https://github.com/cfu288/EPM2Mod/issues/3), branch `pana-ring`): the test build is made and passes all emulator tests. Next is its camera test with an Olympus lens (one photo). Send it to the tester who has the lens only after the owner agrees.
+- [ ] **Panasonic aperture ring** ([#3](https://github.com/cfu288/EPM2Mod/issues/3), branch `pana-ring`): on hold (owner, 2026-12-30), because no Panasonic lens with a ring is here to test it. The test build is made and passes all emulator tests.
 
 ### Film simulations and LUTs
 
