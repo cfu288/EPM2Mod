@@ -1,7 +1,7 @@
 # Hue, saturation and luminance per color in RAW Data Edit (2026-12-30)
 
-Question: can Custom1 and Custom2 each hold a hue, a saturation and a luminance value for each color, as the HSL panel of a
-photo editor, on top of the film simulation or Picture Mode of the slot?
+Question: can Custom1 and Custom2 each hold a hue, a saturation and a luminance value for each color, as in a photo editor?
+The edit must work on top of the film simulation or Picture Mode of the slot.
 
 **Answer: yes, as far as the emulator and earlier camera JPEGs can show.** A prototype gives one development its own color
 table in RAM, and the next development gets Olympus's again. No camera has run it. The picture itself is computed with a
@@ -136,8 +136,8 @@ simulations. If the camera shows the bad case in Natural, four records of half a
 
 The weight goes up from 0 at gray: to full at chroma 32 for hue, 48 for luminance and 128 for saturation. This has three
 effects. Gray stays gray. The added saturation acts as a factor. A pale color gets less luminance change than a strong one.
-On the camera, tables with such a rise left near-gray patches (chroma under 2.5) at 0.0 codes in the middle, and tables with a flat chroma curve
-moved them (V camera data). A black and white film simulation has chroma 0 in this stage, so an edit does nothing there (I).
+On the camera, tables with such a rise left gray patches (chroma under
+2.5) where they were: the median change is 0.0 codes. Tables with a flat chroma curve moved them (V camera data). A black and white film simulation has chroma 0 in this stage, so an edit does nothing there (I).
 
 One step moves a color of chroma 40 by 2.7 codes (hue), 4 to 8 (saturation) and 4.9 (luminance). So -5 to +5 has no step that
 does nothing.
@@ -187,7 +187,8 @@ What is needed for the rows:
   share the four settings, because only one strip is open. The table has no free record. Of the dormant settings only 442 and 451
   still have one that no other feature uses. So two are missing, or the look-up needs a hook. **This is the open question of the
   screen (U).**
-- Olympus has the texts Saturation, Red, Yellow and Blue. Hue, Luminance, Color, Orange, Aqua and Magenta are new.
+- Olympus has the texts Saturation, Red, Yellow and Blue. It has Green, Orange and Purple only as "G:Green" and so on. Hue,
+  Luminance, Color, Aqua and Magenta are new.
 - When Color changes, three rows must be drawn again. Whether the strip draws all rows after a key is U.
 
 **Shared with the Saturation row** (branch raw-edit-saturation): the copies of the strip's five tables and the row counts, the hook
@@ -233,7 +234,7 @@ uses Natural, then a film simulation. Do not use Pin Hole, because its white bal
 | 8. Blue: luminance -5 | the sky, as the photographer sees it |
 | 9. Random values, Natural | two records next to Olympus's seven |
 | 10. The same values, film simulation | records on an empty table |
-| 11. [Current], then live view and one photo of the synthetic scene's screen or any still scene, before and after an edit | the edit does not stay |
+| 11. [Current] before and after an edit, and a photo of one still scene before and after an edit | the edit does not reach the next job, live view or a new photo |
 
 Pass: A4 to A8 of section 2. If 5 to 7 show steps of the bad case, take the fallback of section 4. If 11 fails, the forced
 build misses a path. If 1 fails, the stub is wrong and the feature stops.

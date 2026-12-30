@@ -101,7 +101,7 @@ def stage(table, y, cb, cr, whole=True):
         (hw, cw, lw), ms, c = r["win"], r["ms"], r["curves"]
 
         def at(v, w, k, turn=None):
-            d = v - w[0] if turn is None else np.mod(v - w[0], turn)
+            d = v - w[0] if turn is None else np.mod(np.floor(v) - w[0], turn)
             p = d * ms[k][0] / 2.0 ** ms[k][1]
             return np.where((d >= 0) & ((d <= w[1]) | (w[1] == 0)), np.floor(p) if whole else p, -1)
 
@@ -187,9 +187,14 @@ def main():
                 got = ["%4.1f (%.1f)" % tuple(max(growth(t, c, whole) for t in tabs) for whole in (True, False)) for c in SCENES.values()]
                 print("%-24s %-5s %s" % (name, what, axis), "  ".join("%-9s" % g for g in got))
     print("%-32s" % "no edit", "  ".join("%4.1f     " % growth(zero, c) for c in SCENES.values()))
+    rng = np.random.default_rng(0)
+    tabs = [decoded(records(rng.integers(-5, 6, (8, 3)))) for _ in range(300)]
+    for name, whole in (("whole", True), ("exact", False)):
+        got = np.array([[growth(t, c, whole) for t in tabs] for c in SCENES.values()])
+        print("300 random edits, %s: median %s, most %s" % (name, np.median(got, 1).round(1), got.max(1).round(1)))
     print("\nhow far a hue edit can go before two hues change places (one color)")
     for top in (10, 15, 20, 22, 25, 30, 40):
-        a = np.linspace(0, 360, 3601)
+        a = np.linspace(0, 360, 361)
         worst = 9.0
         for k in range(8):
             v = np.zeros((8, 3))
@@ -197,7 +202,7 @@ def main():
             for sign in (1, -1):
                 color = np.full(a.shape, 128.0), 100 * np.cos(np.radians(a)), 100 * np.sin(np.radians(a))
                 _, cb, cr = stage(decoded(records(sign * v, ((top, top), S, L))), *color, False)
-                worst = min(worst, np.min(np.diff(np.unwrap(np.arctan2(cr, cb))) / np.radians(0.1)))
+                worst = min(worst, np.min(np.diff(np.unwrap(np.arctan2(cr, cb))) / np.radians(1)))
         print("  %d degrees: smallest hue slope %.2f" % (top, worst))
     print("\nsmallest change of one step, codes at chroma 40 and 100:")
     for axis, name in enumerate("HSL"):
