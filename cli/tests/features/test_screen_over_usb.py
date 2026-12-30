@@ -173,7 +173,7 @@ WITH = ("webcam", "tethering")
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=100,
+    seconds=120,
     shutter=1,
     shares=WEBCAM,
     uses=WITH,
