@@ -8,7 +8,7 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 
 ### Camera API and tests
 
-- [ ] **Finish the `Camera` class** (branch `camera-api-2`). Menus, Mysets, photos, movies, files, screenshots, `restored()` and `health()` are written. Still to do: `lens()`, `flash()` and `develop()`.
+- [ ] **Finish the `Camera` class** (branch `camera-api-2`): all methods are written, and all emulator tests pass. Next is one full camera run on the Pi, then the push.
 - [ ] **Test each `Camera` method** in the emulator and on the camera. A check fails when a method has no test.
 - [ ] **Add the last methods, found in the project history:** `take_off()` for new photos, `photo_info()`, `focus()`, `film()`, `load_looks()`, `clock()`, `expose()`, large files in `read_file()`, waiting in `connect()`, and `logging()`. Then no more methods until the full camera run.
 - [ ] **Check the screen's picture in the camera tests:** live view is not black, menus match the emulator, and a failed test saves a screenshot.
@@ -17,7 +17,7 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 
 ### Features from GitHub issues
 
-- [ ] **Myset Cycle on the Fn button** ([#99](https://github.com/cfu288/EPM2Mod/issues/99), branch `myset-cycle-2`): built, and part of the test build `myset-20`. Explain the failures of its own emulator run first.
+- [ ] **Myset Cycle on the Fn button** ([#99](https://github.com/cfu288/EPM2Mod/issues/99), branch `myset-cycle-2`): built, and part of the test build `myset-20`, which passes all emulator tests. Next is the camera test: 15 cases with no person.
 - [ ] **Mysets by Lens** ([#187](https://github.com/cfu288/EPM2Mod/issues/187), branch `lens-myset-2`): built and passed in the emulator. Next is the camera test: 5 cases with no person, then 4 lens changes by hand.
 - [ ] **Install one test build with both** (`myset-20`) and run its camera tests. Needs the owner at the camera, and later for the lens changes.
 - [ ] **Sharpness in RAW Data Edit** ([#186](https://github.com/cfu288/EPM2Mod/issues/186), branch `raw-edit-sharpness`), -2 to +2, with a value each for Custom1 and Custom2: built and passed in the emulator. Next is the camera test, which needs no person: develop RAWs, then look at how strong the effect is. A Contrast row is left out, because it does nothing on film simulations.
