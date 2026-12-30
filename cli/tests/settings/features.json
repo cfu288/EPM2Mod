@@ -24,7 +24,7 @@
    }
   },
   "Mysets by Lens": {
-   "specs": ["myset-lens", "myset-lens-log", "myset-21-log", "next-release-1-log"],
+   "specs": ["myset-lens", "myset-lens-log", "myset-21-log", "next-release-1-log", "next-release-2-log"],
    "code": "gen/myset/lens.s, spec myset-lens",
    "depends": {
     "shooting mode": {"iAUTO": "waits for P, A, S or M", "ART": "waits", "SCN": "waits", "movie": "waits"},
@@ -163,6 +163,10 @@
   "screen over USB": {
    "specs": ["usb-lcd", "usb-flash-screen", "usb-screen-7"],
    "depends": {}
+  },
+  "playback over USB": {
+    "specs": ["playback-cable", "playback-cable-log"],
+    "depends": {}
   },
   "card over USB": {
    "specs": ["usb-card-write-2"],

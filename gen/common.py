@@ -223,6 +223,8 @@ def join_builds(base, parts, build, label, generator):
     base_what = desc["what"].replace(desc["label"], label)
     desc["what"] = base_what
     for spec_name, alone in parts.items():
+        with open(os.path.join(ROOT, "data", "specs", spec_name + ".json")) as fh:
+            assert "_build_id" not in json.load(fh), "%s has a log dictionary of its own: give it a log spec" % spec_name
         one = description(alone)
         what = one["what"].replace(one["label"], label)
         assert what.startswith(base_what), "%s is not on %s" % (alone, base)
