@@ -174,10 +174,10 @@ function grayOut(cube: Cube, level: number): number {
 
 /**
  * Whether the LUT's grays are not those of a LUT for log footage, which makes the darkest tenth black (at most 0.014
- * in 27 such files) and middle gray bright (0.79 in the test LUT). Of 247 LUTs for finished pictures (14 files, the
- * test LUTs and the 227 color HaldCLUTs of the RawTherapee Film Simulation Collection) one makes the darkest tenth
- * black (CrispWarm), and its middle gray is 0.49. The grays cannot tell a LUT for a linear tone curve from a look:
- * see madeForLinear.
+ * in 27 such files) and middle gray bright (0.79 in the test LUT). This is a hint, not proof: a high-contrast look can
+ * have the same grays, and many log LUTs lift their blacks or keep middle gray under 0.65. So the reader gets a note
+ * (cubeAdvice) and the LUT is still fitted. The grays cannot tell a LUT for a linear tone curve from a look: see
+ * madeForLinear.
  */
 export function forFinishedPictures(cube: Cube): boolean {
   return !(grayOut(cube, 0.1) <= 0.02 && grayOut(cube, 0.5) >= 0.65)
@@ -303,7 +303,8 @@ const FUJI_CONVERSIONS: Record<string, string> = {
 }
 
 /**
- * What to tell the reader about a LUT before it is fitted, or null. `stop`: the fit would be wrong, so there is none
+ * What to tell the reader about a LUT before it is fitted, or null. `stop`: the fit would be wrong, so there is none;
+ * only a file known by its name or header stops, because the grays alone cannot prove a LUT for log footage
  * (`finished` is forFinishedPictures; `converted`, the curve of a log LUT that toSrgbInput converted; `linear`, madeForLinear). The fit reads every LUT as sRGB. A Display P3 file, known by its name only,
  * then differs by a ΔE of 0.3 to 0.7 on average (measured on six such files), so it is fitted with a note.
  */
@@ -326,8 +327,8 @@ export function cubeAdvice(
     return { stop: false, text: `${name} is made for ${converted} footage, so it is converted for sRGB pictures.` }
   if (!finished)
     return {
-      stop: true,
-      text: `${name} is not made for finished pictures. It expects log footage, so the result would be wrong.`,
+      stop: false,
+      text: `${name} may be made for log footage. If it is, the result will be wrong. Choose the sRGB file if there is one.`,
     }
   if (/display\s?p3|\bp3\b/i.test(name.replace(/[_-]/g, ' ')))
     return {

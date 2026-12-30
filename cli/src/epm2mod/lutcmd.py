@@ -1,8 +1,8 @@
 """``epm2mod lut convert`` and ``epm2mod lut tune``: fit a .cube LUT or a HaldCLUT picture as a film simulation, and
 choose the fitter's settings.
 
-``convert`` reads a LUT as the page does (a LUT for F-Log2 or F-Log2C footage is converted to sRGB input, another log
-or linear LUT is refused), fits it with the settings of the settings file, and returns a ``LutResult``:
+``convert`` reads a LUT as the page does (a LUT for F-Log2 or F-Log2C footage is converted to sRGB input, one for a linear
+tone curve is refused, and one that may be for other log footage gets a warning), fits it with the settings of the settings file, and returns a ``LutResult``:
 the scores of the colour groups that the page shows, each against ``REGION_LIMIT``, and the warnings the page shows.
 
 ``tune`` fits every LUT of a corpus with each configuration of ``GRID`` and keeps the winner by ``choose``: no LUT's
@@ -40,7 +40,8 @@ CANNOT_REACH = (
     "camera's own colors."
 )
 #: Why a LUT is refused, and the way past the refusal (the page's cube cubeAdvice, with the command's option).
-REFUSED = "{name} is not made for finished pictures. It expects log footage, so the result would be wrong."
+#: The page's note for a LUT whose grays look like those of a LUT for log footage (the page's cube cubeAdvice).
+MAYBE_LOG = "{name} may be made for log footage. If it is, the result will be wrong. Choose the sRGB file if there is one."
 REFUSED_LINEAR = (
     "{name} is made for pictures with a linear tone curve (FujifilmCameraProfiles), not for finished pictures,"
     " so the result would be wrong."
@@ -162,15 +163,13 @@ def _checked(
 
     Raises:
         LutError: unless ``finished``, if the file is a FujifilmCameraProfiles LUT for a linear tone curve (by its
-            name or header), or if the LUT's grays are those of a LUT for log footage of an unknown curve.
+            name or header).
     """
     if finished:
         return cube, None
     if lutfit.made_for_linear(name, header):
         raise LutError(REFUSED_LINEAR.format(name=name) + OVERRIDE)
     cube, _, converted = lutfit.read_table(name, cube)
-    if converted is None and not lutfit.for_finished_pictures(cube):
-        raise LutError(REFUSED.format(name=name) + OVERRIDE)
     return cube, converted
 
 
@@ -180,15 +179,16 @@ def result_of(
     fit: dict[str, Any],
     seconds: float,
     fit_file: str | None,
+    maybe_log: bool = False,
 ) -> LutResult:
-    """Return the ``LutResult`` of a fit."""
+    """Return the ``LutResult`` of a fit; ``maybe_log``: the LUT's grays look like those of a LUT for log footage."""
     regions = tuple(
         Region(
             g["id"], g["label"], g["n"], g["mean"], g["p95"], g["mean"] >= REGION_LIMIT
         )
         for g in fit["score"]["groups"]
     )
-    warnings: list[str] = []
+    warnings = [MAYBE_LOG.format(name=name)] if maybe_log else []
     shift = float(fit["highlight_shift"])
     if abs(shift) >= HIGHLIGHT_MISS:
         warnings.append(
@@ -238,7 +238,10 @@ def convert(
     seconds = time.monotonic() - started
     if out is not None:
         lutfit.save_fit(out, fit, lut.name)
-    return result_of(lut.name, converted, fit, seconds, str(out) if out else None)
+    maybe_log = not finished and not lutfit.for_finished_pictures(cube)
+    return result_of(
+        lut.name, converted, fit, seconds, str(out) if out else None, maybe_log
+    )
 
 
 # ---- tune ----

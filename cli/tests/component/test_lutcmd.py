@@ -8,6 +8,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import support
@@ -78,11 +79,21 @@ class Result(unittest.TestCase):
         )
         self.assertTrue(result.regions[1].over)
 
-    def test_a_log_lut_of_an_unknown_curve_is_refused_with_one_sentence(self) -> None:
+    def test_a_lut_that_may_be_for_log_footage_is_fitted_with_a_warning(self) -> None:
+        # a high-contrast look has the grays of a log LUT, so neither is refused
+        text = gray_lut(lambda v: min(max((v - 0.15) / 0.5, 0), 1))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "HiBW.cube"
+            path.write_text(text)
+            with mock.patch.object(lutfit, "fit_lut", return_value=fit_of([("all", 0.8)])):
+                warned = lutcmd.convert(path, {}, {}, {})
+                sure = lutcmd.convert(path, {}, {}, {}, finished=True)
+        self.assertEqual(warned.warnings, (lutcmd.MAYBE_LOG.format(name="HiBW.cube"),))
+        self.assertEqual(sure.warnings, ())
+
+    def test_a_log_lut_is_converted_only_when_its_name_gives_the_curve(self) -> None:
         text = (LUTS / "dimmed-white_F-Log2C.cube").read_text()
-        with self.assertRaises(lutcmd.LutError) as caught:
-            lutcmd.read("Look.cube", text)
-        self.assertEqual(str(caught.exception), lutcmd.REFUSED.format(name="Look.cube") + lutcmd.OVERRIDE)
+        self.assertIsNone(lutcmd.read("Look.cube", text)[1])
         self.assertEqual(lutcmd.read("Look_F-Log2C.cube", text)[1], "F-Log2C")
         self.assertIsNone(lutcmd.read("Look.cube", text, finished=True)[1])
 

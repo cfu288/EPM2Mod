@@ -836,7 +836,7 @@ epm2mod lut convert [-h] [-o FILE] [--finished-pictures] [--json] LUT
 - `fit_file`: the fit file written
 
 - Exit 1: a color group is over its limit or the website would show a note.
-- Exit 7: the file is not a .cube LUT or a HaldCLUT, or it is made for log footage or a linear tone curve.
+- Exit 7: the file is not a .cube LUT or a HaldCLUT, or it is made for a linear tone curve.
 
 Examples:
 

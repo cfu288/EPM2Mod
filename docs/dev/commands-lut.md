@@ -34,7 +34,8 @@ The command reads the LUT the same way the website does:
 
 - **HaldCLUT sizing:** It reads a HaldCLUT picture at full size and takes its level from the picture's width. A width of 512 pixels is level 8, and 1728 pixels is level 12.
 - **Log-footage conversion:** If the file name and shape show that a LUT is made for F-Log2C or F-Log2 footage, the command converts it to sRGB input first using Fujifilm's F-Log2 C data sheet.
-- **Refused LUTs:** It refuses any other LUT whose grays match log footage, and it refuses FujifilmCameraProfiles LUTs for a linear tone curve. It detects those linear LUTs by file name or header only, so a renamed file without its header is not detected.
+- **Possible log LUTs:** If the grays of any other LUT look like those of a LUT for log footage, the command fits it and prints a `warning:` line. A high-contrast look can have the same grays, so the command cannot tell the two apart. If you know the LUT is made for finished pictures, pass `--finished-pictures` to leave out the warning.
+- **Refused LUTs:** It refuses FujifilmCameraProfiles LUTs for a linear tone curve. It detects them by file name or header only, so a renamed file without its header is not detected.
 - **Overrides and output:** If you know a refused LUT is made for finished pictures, pass `--finished-pictures` to fit it anyway. On the website, press **It is made for finished pictures: fit it anyway** under the refusal. Pass `--json` to print the score and notes as a single JSON document.
 
 The command fits the LUT using the settings in `data/films/lut-fit-settings.json`, then writes the fit file and prints the per-group scores.

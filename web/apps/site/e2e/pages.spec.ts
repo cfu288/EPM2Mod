@@ -242,6 +242,16 @@ test('a HaldCLUT picture is read in the browser; one for linear pictures and a p
   await expect(page.getByText('Bright Look.png')).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(generate).toBeEnabled()
+  // a high-contrast look has the grays of a LUT for log footage: a note, and the reader can fit it
+  const contrast = (v: number) => Math.min(Math.max((v - 0.15) / 0.5, 0), 1)
+  await lut.setInputFiles({ name: 'High Contrast.png', mimeType: 'image/png', buffer: grayHald(contrast) })
+  await expect(
+    page.getByText(
+      'High Contrast.png may be made for log footage. If it is, the result will be wrong. Choose the sRGB file if there is one.',
+    ),
+  ).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(generate).toBeEnabled()
   await lut.setInputFiles({ name: 'provia_sRGB.png', mimeType: 'image/png', buffer: grayHald((v) => v ** 0.55) })
   await expect(page.getByRole('alert')).toHaveText(
     'provia_sRGB.png is made for pictures with a linear tone curve (FujifilmCameraProfiles), not for finished pictures, so the result would be wrong.',

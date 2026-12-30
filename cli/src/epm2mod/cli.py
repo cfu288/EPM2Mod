@@ -678,7 +678,7 @@ COMMANDS: dict[str, Command] = {
             },
             {
                 1: "a color group is over its limit or the website would show a note",
-                7: "the file is not a .cube LUT or a HaldCLUT, or it is made for log footage or a linear tone curve",
+                7: "the file is not a .cube LUT or a HaldCLUT, or it is made for a linear tone curve",
             },
         ),
         Command(

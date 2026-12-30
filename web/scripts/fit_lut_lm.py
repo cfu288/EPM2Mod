@@ -17,7 +17,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "cli" / "src"))
-from epm2mod import lutfit  # noqa: E402
+from epm2mod import lutcmd, lutfit  # noqa: E402
 
 
 def __getattr__(name):
@@ -50,7 +50,7 @@ if __name__ == "__main__":
     if converted:
         print(f"{a.lut.name} is made for {converted} footage, so it is converted for sRGB pictures.")
     elif not lutfit.for_finished_pictures(cube):
-        raise SystemExit(f"{a.lut.name} is not made for finished pictures. It expects log footage, so the result would be wrong.")
+        print(lutcmd.MAYBE_LOG.format(name=a.lut.name))
     fit = fit_lut(*load_inputs(), cube, a.fast, progress=lambda s, nf, c: print(f"  {s}: {nf} evaluations, cost {c:.1f}"))
     print(f"{a.lut.name}: {time.time() - t0:.0f} s; gain {fit['gain']}; S {fit['S']}; H {fit['H']}; A {fit['A']}")
     if a.out:

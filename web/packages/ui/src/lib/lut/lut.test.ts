@@ -327,9 +327,23 @@ describe('a LUT that is not made for finished pictures', () => {
       'Choose Provia to Classic Neg sRGB.cube',
     )
     expect(cubeAdvice('Look.cube', false)).toEqual({
-      stop: true,
-      text: 'Look.cube is not made for finished pictures. It expects log footage, so the result would be wrong.',
+      stop: false,
+      text: 'Look.cube may be made for log footage. If it is, the result will be wrong. Choose the sRGB file if there is one.',
     })
+  })
+
+  it('never stops a high-contrast look, whose grays can match those of a log LUT', () => {
+    const sigmoid = (v: number) => 1 / (1 + Math.exp(-12 * (v - 0.4)))
+    const curves = [
+      (v: number) => (sigmoid(v) - sigmoid(0)) / (sigmoid(1) - sigmoid(0)),
+      (v: number) => Math.min(Math.max((v - 0.15) / 0.5, 0), 1),
+      (v: number) => Math.min(Math.max((v - 0.25) / 0.35, 0), 1),
+    ]
+    for (const curve of curves) {
+      const finished = forFinishedPictures(grayLut(curve))
+      expect(finished).toBe(false)
+      expect(cubeAdvice('HiBW.cube', finished)?.stop).toBe(false)
+    }
   })
 
   it('is fitted with a note when it is a Display P3 file, and with nothing to say otherwise', () => {
@@ -383,10 +397,12 @@ describe('readLut', () => {
     expect(e.mean).toBeGreaterThan(0.1)
   })
 
-  it('leaves a log LUT of an unknown curve as it is, so the page refuses it', () => {
+  it('leaves a log LUT of an unknown curve as it is, with a note', () => {
     const read = readLut('dimmed-white.cube', logLut)
     expect(read.converted).toBeNull()
-    expect(cubeAdvice('dimmed-white.cube', forFinishedPictures(read.cube))?.stop).toBe(true)
+    expect(cubeAdvice('dimmed-white.cube', forFinishedPictures(read.cube))?.text).toContain(
+      'may be made for log footage',
+    )
   })
 })
 
