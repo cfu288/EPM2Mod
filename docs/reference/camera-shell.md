@@ -82,7 +82,9 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 486 | Time Lapse Settings, Time Lapse Movie | 0 = Off, 1 = On | u8, 0 | unknown | lab |
 | 488 | A Time Lapse value (prm 0xDE74) | Toggling Time Lapse On then Off changes it from 1 to 0 in the lab; meaning unknown | u32, 0 | none | unknown |
 | 509 | RAW Data Edit, Custom1's Picture Mode | Same as 111: 105 = ART6 | u8, 0 | none | lab (release-test playback harness) |
+| 510 | RAW Data Edit, Custom2's Picture Mode | Same as 111: 105 = ART6 | u8, 0 | none | code |
 | 511 | RAW Data Edit, Custom1's ART companion | Same as 363 | u8, 0 | none | lab |
+| 512 | RAW Data Edit, Custom2's ART companion | Same as 363 | u8, 0 | none | code |
 | 527 | RAW Data Edit's cursor | 0 = first row, 1 = second row; remembered by the camera | u16, 0 | none | camera |
 | 549 | Drive companion | 1 with Sequential H, 0 with Single | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab |
 | 555 | Drive | 0 = Single, 2 = Sequential H. Write 549 and 625 along with it, as the live control does | u8, 0 | 3 (4 when info 109 = 1 or 2) | camera, lab |
@@ -92,6 +94,8 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 616 | Unknown | Resetting Myset1 sets its Myset bank value to the default | u8, 0 | 3 (4 when info 109 = 2) | camera (the Reset effect); meaning unknown |
 | 621 | Spot Shadow: MENU → SETUP → Custom Menu → E → Spot Metering → Spot Shadow | 0 = Off, 1 = On | u8, 0 | 3 (myset-coverage) | lab (spot-menu) |
 | 625 | Drive companion | Same as 549 | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab |
+| 632 | RAW Data Edit, Custom1's Sharpness (builds with raw-edit-sharpness; unused in others) | -2 to 2 | s8, 0 | none | lab |
+| 633 | RAW Data Edit, Custom2's Sharpness (builds with raw-edit-sharpness; unused in others) | -2 to 2 | s8, 0 | none | lab |
 | 653 | Lowest S/S Setting: MENU → SETUP → Custom Menu → E → Lowest S/S Setting | List index in steps of 1/3 EV: 0 = Auto, 1 = 60", 39 = 1/100, 55 = 1/4000 | u8, 0 | 3 (myset-coverage) | camera, lab |
 | 665 | Unknown | unknown | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 672 | AF Mode S-AF+MF | 1 with AF Mode S-AF means S-AF+MF | u8, 0 | 3 (4 when info 109 = 2) | camera, lab |
