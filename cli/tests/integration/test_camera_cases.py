@@ -15,6 +15,7 @@ import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import fanout
 import pytest
@@ -319,7 +320,10 @@ def run(
             link.stop_after = stop
 
         case.ready = then_stop  # type: ignore[method-assign]
-        outcome, reason = run_camera(test.check, case, test.shares)
+        # the files of the lab's card hold no time, by which Camera.develop checks them (test_camera_actions)
+        same = mock.Mock(taken="2026:12:25 11:00:01")
+        with mock.patch("epm2mod.camphoto.read", return_value=same):
+            outcome, reason = run_camera(test.check, case, test.shares)
         # a step can fail in the put-back of the case itself: the session's end does it again
         left = case.env.back() if stop else []
         assert not left, f"{outcome}: {reason}: {left}"
