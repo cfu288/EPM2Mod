@@ -61,20 +61,30 @@ TEXTS = (1793, 1794, 1795, 1796, 1797, 1798, 1800, 1801)
 COLORS = ("Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta")
 PARTS = (": H", " S", " L", " Hue", " Saturation", " Luminance", "Grain", "Halation", "All Edits Off", "All Edits On",
          "No effect: Dramatic Tone")  # fmt: skip
-SIGNS, ON_BAR, FREE_BAR, STEP_BAR = sharp.HI_KIND, 0x3C, 0x3D, 17
-#: settings of Custom1 and Custom2; where the values are; how many; bar; 1 = the texts follow the value; 1 = a slider; the two
-#: pictures; text (a slider's text id, or the texts); the first of Olympus's 15 signs
+SIGNS, SLIDER, STEPS, PICTURES = sharp.HI_KIND + 4, 0x3C, 17, 2  # Olympus's 15 signs; the kinds of the bar
+#: Letters for the colors, as the monochrome filters and the mode dial have them, and a blue square. The second list is for the selected one.
+LETTERS = (
+    (0x4E7, 0x42B, 0x403, 0x517, 0x52B, 0x563, 0x529, 0x52D),
+    (0x502, 0x42C, 0x40F, 0x518, 0x47C, 0x448, 0x47B, 0x47E),
+)
+OFF_ON = ((0x33D, 0x554), (0x336, 0x447))
+#: settings of Custom1 and Custom2; where the values are; how many; bar; bytes between the pictures; 1 = a slider; the pictures and those of the
+#: selected row; text (a slider's text id, or the texts of the values); the first of a slider's signs, or the bytes between the texts
 ROWS = (
-    (sharp.IDS, "OLYMPUS+5", 5, STEP_BAR, 0, 1, (sharp.ICON, sharp.ICON_ON), "256", SIGNS + 40),
-    (sat.IDS, "OLYMPUS+6", 5, STEP_BAR, 0, 1, (0x560, 0x447), "227", SIGNS + 40),
-    ((SHOWN, SHOWN), "SEQ", 8, FREE_BAR, 0, 0, (0x554, 0x554), "TEXT_IDS", 0),
-    ((SHOWN + 1,) * 2, "SEQ", 15, ON_BAR, 0, 1, (0x555, 0x555), "%d" % TEXTS[1], SIGNS),
-    ((SHOWN + 2,) * 2, "SEQ", 15, ON_BAR, 0, 1, (0x561, 0x561), "%d" % TEXTS[2], SIGNS),
-    ((SHOWN + 3,) * 2, "SEQ", 15, ON_BAR, 0, 1, (0x564, 0x449), "%d" % TEXTS[3], SIGNS),
-    ((SHOWN + 4,) * 2, "SEQ+7", 8, FREE_BAR, 0, 1, (0x568, 0x446), "%d" % TEXTS[4], SIGNS + 56),
-    ((SHOWN + 5,) * 2, "SEQ+7", 8, FREE_BAR, 0, 1, (0x567, 0x44A), "%d" % TEXTS[5], SIGNS + 56),
-    ((SHOWN + 6,) * 2, "SEQ", 2, FREE_BAR, 8, 0, (0x4E7, 0x502), "TEXT_IDS+4", 0),
+    (sharp.IDS, "OLYMPUS+5", 5, STEPS, 0, 1, ("P_SHARP", "P_SHARP+4"), "256", SIGNS + 40),
+    (sat.IDS, "OLYMPUS+6", 5, STEPS, 0, 1, ("P_SAT", "P_SAT+4"), "227", SIGNS + 40),
+    ((SHOWN, SHOWN), "SEQ", 8, PICTURES, 4, 0, ("P_COLOR", "P_COLOR+32"), "TEXT_IDS", 0),
+    ((SHOWN + 1,) * 2, "SEQ", 15, SLIDER, 0, 1, ("P_HUE", "P_HUE"), "%d" % TEXTS[1], SIGNS),
+    ((SHOWN + 2,) * 2, "SEQ", 15, SLIDER, 0, 1, ("P_PALE", "P_PALE"), "%d" % TEXTS[2], SIGNS),
+    ((SHOWN + 3,) * 2, "SEQ", 15, SLIDER, 0, 1, ("P_LUM", "P_LUM+4"), "%d" % TEXTS[3], SIGNS),
+    ((SHOWN + 4,) * 2, "SEQ+7", 8, SLIDER, 0, 1, ("P_GRAIN", "P_GRAIN+4"), "%d" % TEXTS[4], SIGNS + 56),
+    ((SHOWN + 5,) * 2, "SEQ+7", 8, SLIDER, 0, 1, ("P_HALO", "P_HALO+4"), "%d" % TEXTS[5], SIGNS + 56),
+    ((SHOWN + 6,) * 2, "SEQ", 2, PICTURES, 4, 0, ("P_OFF_ON", "P_OFF_ON+8"), "TEXT_IDS+4", 4),
 )  # fmt: skip
+PICTURE_LISTS = {
+    "P_SHARP": (sharp.ICON, sharp.ICON_ON), "P_SAT": (0x560, 0x447), "P_COLOR": sum(LETTERS, ()), "P_HUE": (0x555,), "P_PALE": (0x561,),
+    "P_LUM": (0x564, 0x449), "P_GRAIN": (0x568, 0x446), "P_HALO": (0x567, 0x44A), "P_OFF_ON": sum(OFF_ON, ()),
+}  # fmt: skip
 ROW_BYTES = 28
 RAM, RAM_END = 0xBE4F7410, 0xBE4F9000  # free behind the frame list and before the log, through the uncached view
 
@@ -93,7 +103,7 @@ def layout():
             lists += 16 * n
     for name, size in (
         ("TABLE", 3028), ("VALUES", 28), ("WEIGHTS", 4), ("PAIR0", 4), ("SLOT", 4), ("SAVED", 4 * 33), ("CELLS", 64 * len(TEXTS)),
-        ("NODES", 28 * nodes), ("ORDER", 4 * (9 + len(ROWS))), ("ICONS", 16 * (9 + len(ROWS))), ("LABELS", 12 * (6 + len(ROWS))),
+        ("RECORDS", 28 * nodes), ("ORDER", 4 * (9 + len(ROWS))), ("ICONS", 16 * (9 + len(ROWS))), ("LABELS", 12 * (6 + len(ROWS))),
         ("BARS", 20 * (9 + len(ROWS))), ("LISTS", lists),
     ):  # fmt: skip
         out[name] = at
@@ -172,13 +182,14 @@ def data():
         )
     ]  # fmt: skip
     out += ["ROWS:"] + [
-        ".long %s\n.short %d, %d\n.byte %d, %d, %d, %d\n.long %#x, %#x, %s, %#x"
+        ".long %s\n.short %d, %d\n.byte %d, %d, %d, %d\n.long %s, %s, %s, %#x"
         % (raw, *ids, n, bar, step, slider, *icons, text, signs)
         for ids, raw, n, bar, step, slider, icons, text, signs in ROWS
     ]
     out += [
         "ROWS_END:",
-        "TEXT_IDS: .long %d, %d, 0, %d" % (TEXTS[0], TEXTS[6], TEXTS[7]),
+        "TEXT_IDS: .long %d, %d, %d" % (TEXTS[0], TEXTS[6], TEXTS[7]),
+        *("%s: .long %s" % (k, ", ".join(map(hex, v))) for k, v in PICTURE_LISTS.items()),
         "SEQ: .byte " + ",".join(map(str, range(15))),
         "NAMES: " + "\n".join('.asciz "%s"' % c for c in COLORS),
         "PARTS: " + "\n".join('.asciz "%s"' % p for p in PARTS),
@@ -236,6 +247,7 @@ def main():
         }).items(),
     )  # fmt: skip
     text = section(".text")
+    assert all(syms[k] == v for k, v in ram.items()), "a label of the code has the name of a place in RAM"
     assert syms["ROWS_END"] - syms["ROWS"] == ROW_BYTES * len(ROWS)
     swaps = struct.unpack("<18I", text[syms["SWAPS"] - spans[".text"][0] :][:72])
     assert all(

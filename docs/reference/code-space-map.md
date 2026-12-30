@@ -289,9 +289,9 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
 | 0x7E9B9564-0x7E9B9BF4 | 1680 | listed: experiments/2026-12-07-card-runner/NOTES.md section 3 (code, checked) | USABLE-DATA | data | 1673 | 7 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E9B9BF4-0x7E9B9C88 | 148 | listed: experiments/2026-12-04-iso-low/NOTES.md section 12.1 (code, checked) | USABLE-DATA | data | 64 | 84 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E9B9C88-0x7E9BA172 | 1258 | listed: experiments/2026-12-07-card-runner/NOTES.md section 3 (code, checked) | USABLE-DATA | data | 456 | 802 | ok | ok | ok | ok | ok | ok | - |
-| 0x7E9BA312-0x7E9BA4CA | 440 | listed: experiments/2026-12-30-raw-edit-sharpness/NOTES.md section 5 (code, checked) | USABLE-DATA | data | 410 | 30 | ok | ok | ok | ok | ok | ok | - |
-| 0x7E9BA504-0x7E9BA868 | 868 | listed: experiments/2026-12-30-raw-edit-sharpness/NOTES.md section 5 (code, checked) | USABLE-DATA | data | 800 | 68 | ok | ok | ok | ok | ok | ok | - |
-| 0x7E9BA8A2-0x7E9BB6BA | 3608 | listed: experiments/2026-12-07-card-runner/NOTES.md section 3 (code, checked) | USABLE-CODE | code | 2947 | 661 | ok | ok | ok | ok | ok | ok | code evidence: data/specs/card-runner-2.json (camera log 2026-12-08): jump at 0x7EBF2BE4 to 0x7E9BA9F3 |
+| 0x7E9BA312-0x7E9BA4CA | 440 | listed: experiments/2026-12-30-raw-edit-sharpness/NOTES.md section 5 (code, checked) | USABLE-DATA | data | 403 | 37 | ok | ok | ok | ok | ok | ok | - |
+| 0x7E9BA504-0x7E9BA868 | 868 | listed: experiments/2026-12-30-raw-edit-sharpness/NOTES.md section 5 (code, checked) | USABLE-DATA | data | 525 | 343 | ok | ok | ok | ok | ok | ok | - |
+| 0x7E9BA8A2-0x7E9BB6BA | 3608 | listed: experiments/2026-12-07-card-runner/NOTES.md section 3 (code, checked) | USABLE-CODE | code | 3310 | 298 | ok | ok | ok | ok | ok | ok | code evidence: data/specs/card-runner-2.json (camera log 2026-12-08): jump at 0x7EBF2BE4 to 0x7E9BA9F3 |
 | 0x7E9BE46D-0x7E9BEC8B | 2078 | listed: experiments/2026-12-07-card-runner/NOTES.md section 3 (code, checked) | USABLE-DATA | data | 0 | 2078 | ok | ok | ok | ok | ok | ok | - |
 | 0x7EBB1F4C-0x7EBB304C | 4352 | listed: reclaim-space row 2 (text, checked) | USABLE-CODE | code | 4317 | 35 | ok | ok | ok | ok | ok | ok | code evidence: data/specs/raw-edit-art-bkt-3.json (camera log 2026-11-27): jump at 0x7EDF7DF3 to 0x7EBB2AC4 |
 | 0x7EBF1090-0x7EBF3BAD | 11037 | listed: reclaim-space row 1 (text, checked) | USABLE-CODE | code | 10853 | 184 | ok | ok | ok | ok | ok | ok | code evidence: data/specs/log-core.json (camera log 2026-11-15): jump at 0x7ECDF6E4 to 0x7EBF2E0F |
@@ -330,13 +330,17 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/usb-screen-6.json` (current): 4 B in 0x7E9B9E04-0x7E9B9E08
   - `data/specs/usb-screen-7.json` (current): 4 B in 0x7E9B9E04-0x7E9B9E08
   - `data/specs/usb-screen.json` (current): 4 B in 0x7E9B9E04-0x7E9B9E08
-- 0x7E9BA312-0x7E9BA4CA: free 0x7E9BA312-0x7E9BA314 (2), 0x7E9BA4AE-0x7E9BA4CA (28)
+- 0x7E9BA312-0x7E9BA4CA: free 0x7E9BA312-0x7E9BA314 (2), 0x7E9BA4A7-0x7E9BA4CA (35)
   - `data/specs/card-runner.json` (superseded): 413 B in 0x7E9BA312-0x7E9BA4AF
-  - `data/specs/raw-edit-sharpness.json` (current): 410 B in 0x7E9BA314-0x7E9BA4AE
-- 0x7E9BA504-0x7E9BA868: free 0x7E9BA824-0x7E9BA868 (68)
+  - `data/specs/raw-edit-colors.json` (current): 403 B in 0x7E9BA314-0x7E9BA4A7
+  - `data/specs/raw-edit-saturation.json` (superseded): 406 B in 0x7E9BA314-0x7E9BA414, 0x7E9BA418-0x7E9BA4AE
+  - `data/specs/raw-edit-sharpness.json` (superseded): 410 B in 0x7E9BA314-0x7E9BA4AE
+- 0x7E9BA504-0x7E9BA868: free 0x7E9BA711-0x7E9BA868 (343)
   - `data/specs/card-runner.json` (superseded): 815 B in 0x7E9BA504-0x7E9BA833
-  - `data/specs/raw-edit-sharpness.json` (current): 800 B in 0x7E9BA504-0x7E9BA824
-- 0x7E9BA8A2-0x7E9BB6BA: free 0x7E9BB118-0x7E9BB156 (62), 0x7E9BB3E2-0x7E9BB3FF (29), 0x7E9BB480-0x7E9BB6BA (570)
+  - `data/specs/raw-edit-colors.json` (current): 525 B in 0x7E9BA504-0x7E9BA711
+  - `data/specs/raw-edit-saturation.json` (superseded): 832 B in 0x7E9BA504-0x7E9BA844
+  - `data/specs/raw-edit-sharpness.json` (superseded): 800 B in 0x7E9BA504-0x7E9BA824
+- 0x7E9BA8A2-0x7E9BB6BA: free 0x7E9BB590-0x7E9BB6BA (298)
   - `data/specs/card-looks-10.json` (superseded): 129 B in 0x7E9BB3FF-0x7E9BB480
   - `data/specs/card-looks-11.json` (current): 129 B in 0x7E9BB3FF-0x7E9BB480
   - `data/specs/card-runner-10.json` (current): 2166 B in 0x7E9BA8A2-0x7E9BB118
@@ -353,6 +357,10 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/myset-panel-2.json` (superseded): 652 B in 0x7E9BB156-0x7E9BB3E2
   - `data/specs/myset-panel-4.json` (current): 652 B in 0x7E9BB156-0x7E9BB3E2
   - `data/specs/myset-panel.json` (superseded): 530 B in 0x7E9BB156-0x7E9BB368
+  - `data/specs/raw-edit-colors.json` (current): 3308 B in 0x7E9BA8A4-0x7E9BB590
+  - `data/specs/raw-edit-probe-2.json` (superseded): 1932 B in 0x7E9BA8A4-0x7E9BB030
+  - `data/specs/raw-edit-probe.json` (superseded): 1824 B in 0x7E9BA8A4-0x7E9BAFC4
+  - `data/specs/raw-edit-saturation.json` (superseded): 685 B in 0x7E9BB400-0x7E9BB6AD
   - `data/specs/usb-tools-10.json` (superseded): 132 B in 0x7E9BB480-0x7E9BB504
 - 0x7EBB1F4C-0x7EBB304C: free 0x7EBB2EE8-0x7EBB2F00 (24), 0x7EBB2FE1-0x7EBB2FEC (11)
   - `data/specs/build-label-proto.json` (superseded): 96 B in 0x7EBB2FEC-0x7EBB304C
@@ -466,6 +474,10 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/peaking-mf-2.json` (current): 12 B in 0x7EBF2F20-0x7EBF2F2C
   - `data/specs/peaking-mf.json` (superseded): 35 B in 0x7EBF2F20-0x7EBF2F2C, 0x7EBF3B94-0x7EBF3BAB
   - `data/specs/playback-cable-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/raw-edit-colors-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/raw-edit-probe-2-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/raw-edit-probe-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/raw-edit-saturation-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/raw-edit-sharpness-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/snap-focus-2.json` (current): 14 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17, 0x7EBF2E98-0x7EBF2E9E
   - `data/specs/snap-focus.json` (current): 400 B in 0x7EBF1F50-0x7EBF1FBB, 0x7EBF2556-0x7EBF25D8, 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17, 0x7EBF2E98-0x7EBF2F12, 0x7EBF2FCC-0x7EBF2FED
@@ -709,14 +721,14 @@ USABLE columns count free bytes only. USED counts bytes of current specs in area
 | kernel | 0 | 10 | 1836 | 40190 | 0 |
 | segment-1 | 4779 | 38 | 12035 | 8665 | 0 |
 | data-image | 0 | 0 | 0 | 0 | 222 |
-| segment-2 | 3325 | 891 | 26433 | 66 | 0 |
+| segment-2 | 3607 | 528 | 26514 | 66 | 0 |
 | segment-3 | 197 | 0 | 8196 | 96 | 0 |
 | overlay-A | 0 | 0 | 0 | 574 | 0 |
 | overlay-B | 0 | 0 | 0 | 892 | 0 |
 | usr1-third | 0 | 0 | 0 | 156 | 0 |
 | sram-image | 0 | 0 | 0 | 32 | 663 |
 | not loaded | 0 | 0 | 0 | 0 | 1586842 |
-| **all** | 8301 | 939 | 48500 | 86153 | 1587847 |
+| **all** | 8583 | 576 | 48581 | 86153 | 1587847 |
 
 ## 5. Hand files
 
@@ -727,6 +739,6 @@ These files record manual decisions along with their evidence, so edit them inst
 | `tools/space-ledger/candidates.tsv` | 45 | start, end (exclusive), kind, status (`checked` or `auto`), source, note |
 | `tools/space-ledger/bounds.tsv` | 7 | object, bound (exclusive), reader site, expected bytes at the site, evidence |
 | `tools/space-ledger/pointer-waivers.tsv` | 76 | first site, end (exclusive), expected bytes at the first site, evidence |
-| `tools/space-ledger/superseded.tsv` | 93 | spec, superseded by, evidence |
+| `tools/space-ledger/superseded.tsv` | 97 | spec, superseded by, evidence |
 
 The full evidence text of every check is in `docs/reference/code-space-map.tsv`.

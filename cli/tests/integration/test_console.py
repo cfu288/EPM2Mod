@@ -98,7 +98,7 @@ DECLARED = {
         )
     },
     **{
-        line: "raw-edit-probe, a build for one camera test, has its code in the place of this command of the PENPAL accessory"
+        line: "the edits of RAW Data Edit have their code in the place of this command of the PENPAL accessory"
         for line in (
             "sdk api p13",
             "sdk api p13 1 1 1 1",

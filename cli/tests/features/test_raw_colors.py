@@ -1,0 +1,737 @@
+"""Edits of eight colors, Grain, Halation and All Edits on the Custom1 and Custom2 strips of RAW Data Edit
+(experiments/2026-12-30-raw-edit-colors/NOTES.md)."""
+
+from __future__ import annotations
+
+import hashlib
+from functools import partial
+import lzma
+import re
+import struct
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from fanout import Profile
+from feature_checks import FN, FN_FUNCTION, MYSET1, in_pasm, log_on, ready, spec
+from featurecases import CameraCase, case
+from featurelab import Lab
+from PIL import Image, ImageStat
+from test_mysets import SAVED, is_on
+from test_raw_art_bkt import ART_BKT, CURSOR, CUSTOM1, CUSTOM1_MODE, PIN_HOLE, playback
+from test_raw_saturation import SATURATION, reset
+from test_raw_sharpness import CUSTOM2, DEVELOPS, ROW, SHARP, no_display
+
+from epm2mod import camprim, camrecipes
+from epm2mod.lutcheck import DEVELOP
+from epm2mod.testcases import CAMERA, EMULATOR
+
+FEATURE = "Color, grain and halation in RAW Data Edit"
+CUSTOM2_MODE = 510
+NATURAL, FILM, DRAMATIC_TONE = 2, 100, 109
+#: Where the settings store has the two arrays with the edits of Custom1 and Custom2, and the bytes of one.
+ARRAYS = {CUSTOM1: 0x603A0E38 + 8 * 0x5F0 + 4, CUSTOM2: 0x603A0E38 + 8 * 0x5F1 + 4}
+ARRAY = 63
+#: The rows' settings: Color to All Edits. The place of a value in the array: 3 for each color, then grain and halation.
+COLOR, HUE, PURITY, LUMINANCE, GRAIN, HALATION, ALL_EDITS = range(15059, 15066)
+BLUE, GRAIN_AT, HALATION_AT, OFF_AT = 5, 24, 25, 26
+#: Each row's setting on the strip of Custom1, in order (the first one after the last).
+STRIP = (501, 495, 497, 499, 515, SHARP[1], SATURATION[1], *range(COLOR, ALL_EDITS + 1), 517, 519, 513, 509)  # fmt: skip
+#: The setting with the first value of Custom1, the hue of red.
+FIRST = 15003
+#: Setting 293 is 60 after Reset Full, and the first use of a strip clears the arrays then.
+CLEARED = 293
+#: The words that name the camera's color tables, 52 bytes apart, and that of the film simulations.
+TABLES = (*range(0x7E78B884, 0x7E78B884 + 52 * 32, 52), 0x7EE40728)
+#: The passes of Star Light and of Soft Focus, which make the grain and the halation.
+PASSES = ((0x7E856DC8, 16), (0x7E857E5C, 84))
+#: The image stage that a development goes through, and the word with the color table that it uses, plus 336.
+STAGE, IN_USE = 0x7E56B932, 0x6050E08C + 884
+#: Edits for the tests: the 24 color values, a grain and a halation.
+EDITS = [(7 * n) % 15 - 7 for n in range(24)] + [5, 3]
+#: The sha256 of the color table for EDITS, from the Python encoder (devcheck.py --table).
+TABLE = "606667147436ed83900e0e13f64924893f3ece0e559c9c476e94281579da9c6f"
+TWIN = "it needs a RAW and a stand-in for the image engine; Color, grain and halation in RAW Data Edit.edits does it on the camera"
+STAGE_ONLY = "it reads the numbers that the emulator's image stage gets"
+
+
+def signed(values: bytes) -> list[int]:
+    """Bytes as signed values."""
+    return list(struct.unpack(f"{len(values)}b", values))
+
+
+def edits(lab: Lab, slot: int = CUSTOM1) -> list[int]:
+    """The 24 color values, the grain, the halation, and 1 when All Edits is Off."""
+    (at,) = struct.unpack("<I", lab.peek(ARRAYS[slot], 4))
+    return signed(lab.peek(at, OFF_AT + 1))
+
+
+def store(lab: Lab, slot: int, values: list[int]) -> None:
+    """Give a slot values, as its rows do."""
+    (at,) = struct.unpack("<I", lab.peek(ARRAYS[slot], 4))
+    lab.ask("poke", at=at, bytes=[v & 255 for v in values])
+
+
+def words(lab: Lab) -> bytes:
+    """What a development with edits changes for its time."""
+    return b"".join(lab.peek(at, n) for at, n in (*((t, 4) for t in TABLES), *PASSES))
+
+
+def said(lab: Lab, row: int) -> str:
+    """The text of a row, which the camera writes to its RAM."""
+    cell = spec("raw-edit-colors")["CELLS"] + 64 * row
+    return lab.peek(cell, 64).decode("utf-16-le").split("\0")[0]
+
+
+def on_row(row: int, mode: int = PIN_HOLE, looks: bool = False, **values: list[int]):  # type: ignore[no-untyped-def]
+    """A set-up: playback, with the cursor of RAW Data Edit on ``row``; the strips open on Color, Custom1 has the
+    Picture Mode ``mode`` and Custom2 Vivid, and ``custom1`` and ``custom2`` are the slots' edits.
+    """
+
+    def given(lab: Lab, p: Profile) -> None:
+        lab.ask(
+            "put",
+            values={
+                CUSTOM1_MODE: mode,
+                CUSTOM2_MODE: 1,
+                449: int(not looks),
+                CLEARED: 0,
+                ROW[CUSTOM1]: COLOR,
+                ROW[CUSTOM2]: COLOR,
+            },
+        )
+        store(lab, CUSTOM1, values.get("custom1", [0] * ARRAY))
+        store(lab, CUSTOM2, values.get("custom2", [0] * ARRAY))
+        playback(lab, p)
+        for _ in range(ART_BKT - row):
+            lab.key("UP")
+
+    return given
+
+
+def moved(lab: Lab, old: int) -> bool:
+    """True when the cursor of Custom1's strip is on another row than ``old``."""
+    return bool(lab.ask("get", id=ROW[CUSTOM1]) != old)
+
+
+def to(lab: Lab, row: int) -> None:
+    """DOWN on the open strip of Custom1 until the cursor is on the row of a setting."""
+    for _ in STRIP:
+        here = lab.ask("get", id=ROW[CUSTOM1])
+        if here == row:
+            return
+        lab.key("DOWN")
+        lab.until(partial(moved, lab, here))
+    raise AssertionError(f"no row {row}")
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=on_row(CUSTOM1),
+    starts=no_display,
+    covers=["raw_colors/rows"],
+)
+def test_the_rows(lab: Lab, p: Profile) -> None:
+    """The strip of Custom1 has Sharpness, Saturation, Color, Hue, Saturation of the color, Luminance, Grain, Halation and
+    All Edits between the aspect ratio and Noise Filter, and Custom2 has the same."""
+    lab.key("RIGHT", 800)
+    seen = []
+    for _ in STRIP:
+        seen.append(lab.ask("get", id=ROW[CUSTOM1]))
+        lab.key("DOWN")
+    lab.saw("rows", seen)
+    first = STRIP.index(COLOR)
+    assert seen == [*STRIP[first:], *STRIP[:first]]
+    texts = [said(lab, n) for n in range(6)]
+    assert texts == ["Red: H0 S0 L0", "Red Hue", "Red Saturation", "Red Luminance", "Grain", "Halation"]  # fmt: skip
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=on_row(CUSTOM1, custom2=EDITS),
+    starts=no_display,
+    covers=["raw_colors/step", "raw_colors/limit"],
+)
+def test_the_keys(lab: Lab, p: Profile) -> None:
+    """The rows Hue, Saturation and Luminance change the chosen color alone, from -7 to +7, and Grain and Halation go from 0
+    to 7. The Color row shows the values. Custom2 keeps its own."""
+    lab.key("RIGHT", 800)
+    lab.key("RIGHT " * BLUE)
+    to(lab, HUE)
+    lab.key("RIGHT " * 9)
+    to(lab, LUMINANCE)
+    lab.key("LEFT " * 9)
+    lab.saw("text", said(lab, 0))
+    assert said(lab, 0) == "Blue: H+7 S0 L-7" and said(lab, 3) == "Blue Luminance"
+    to(lab, GRAIN)
+    lab.key("LEFT")
+    lab.key("RIGHT " * 9)
+    to(lab, HALATION)
+    lab.key("RIGHT RIGHT")
+    want = [0] * 27
+    want[3 * BLUE], want[3 * BLUE + 2] = 7, -7
+    want[GRAIN_AT], want[HALATION_AT] = 7, 2
+    lab.saw("Custom1 and Custom2", (edits(lab), edits(lab, CUSTOM2)))
+    assert edits(lab) == want
+    assert edits(lab, CUSTOM2)[:26] == EDITS
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=on_row(CUSTOM1, custom1=EDITS),
+    starts=no_display,
+    covers=["raw_colors/off", "raw_colors/on"],
+)
+def test_all_edits(lab: Lab, p: Profile) -> None:
+    """All Edits Off sets every edit of the slot to 0, Sharpness and Saturation too, and On brings them back. A new value
+    while it is Off starts from 0 and switches it On."""
+    more = (SHARP[1], SATURATION[1])
+    lab.ask("put", values={more[0]: -2, more[1]: 3})
+    lab.key("RIGHT", 800)
+    to(lab, ALL_EDITS)
+    found = []
+    for key in ("LEFT", "RIGHT", "LEFT"):
+        lab.key(key)
+        found.append((edits(lab), [lab.ask("get", id=i) for i in more]))
+    lab.saw("Off, On, Off", found)
+    off, on = ([0] * 26 + [1], [0, 1]), ([*EDITS, 0], [-2, 3])
+    assert found == [off, on, off]
+    to(lab, COLOR)
+    to(lab, HUE)
+    lab.key("RIGHT")
+    assert edits(lab) == [1] + [0] * 26
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=on_row(CUSTOM1, DRAMATIC_TONE, custom1=EDITS),
+    starts=no_display,
+    covers=["raw_colors/no-effect"],
+)
+def test_dramatic_tone(lab: Lab, p: Profile) -> None:
+    """With Dramatic Tone in the slot, the Color row says that the color edits have no effect."""
+    lab.key("RIGHT", 800)
+    lab.saw("text", said(lab, 0))
+    assert said(lab, 0) == "No effect: Dramatic Tone"
+
+
+def halfway(lab: Lab) -> tuple[bytes, bytes, bytes]:
+    """OK for a preview that stops for 4 s in the image stage. The words before it and in it, and its color table."""
+    own = words(lab)
+    lab.ask("slow", at=STAGE, ms=4000)
+    lab.key("OK", 500)
+    during = words(lab)
+    (at,) = struct.unpack("<I", during[:4])
+    return own, during, lab.peek(at, 3028)
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw looks",
+    given=on_row(CUSTOM1, FILM, looks=True, custom1=EDITS),
+    starts=no_display,
+    covers=["raw_colors/develop", "raw_colors/next"],
+)
+def test_the_color_table(lab: Lab, p: Profile) -> None:
+    """A development with a film simulation uses the color table of the slot's edits. After it [Current] with the same film
+    simulation has the camera's own again, and so do live view and a photo, which read the same words.
+    """
+    own, during, table = halfway(lab)
+    lab.saw("sha256 of the table", hashlib.sha256(table).hexdigest())
+    assert len(set(struct.unpack("<33I", during[:132]))) == 1  # in every Picture Mode
+    assert hashlib.sha256(table).hexdigest() == TABLE
+    lab.ask("run", ms=8000)
+    mine = lab.peek(IN_USE, 4)
+    assert words(lab) == own
+    lab.key("MENU", 2050)
+    lab.key("UP", 800)
+    lab.ask("put", values={111: FILM})
+    lab.key("OK", 8000)
+    current = lab.peek(IN_USE, 4)
+    assert current != mine
+    assert struct.unpack("<I", current)[0] - 336 in struct.unpack("<33I", own[:132])
+    assert words(lab) == own
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw",
+    given=on_row(CUSTOM2, custom2=EDITS),
+    starts=no_display,
+    covers=["raw_colors/develop"],
+)
+def test_custom2(lab: Lab, p: Profile) -> None:
+    """A development with Custom2 uses the color table of Custom2's edits, not of Custom1's."""
+    _, _, table = halfway(lab)
+    assert hashlib.sha256(table).hexdigest() == TABLE
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw",
+    given=on_row(CUSTOM1, NATURAL, custom2=EDITS),
+    starts=no_display,
+    covers=["raw_colors/neutral"],
+)
+def test_neutral(lab: Lab, p: Profile) -> None:
+    """With every value of the slot at 0, a development changes nothing in the camera, whatever the other slot has."""
+    own, during, _ = halfway(lab)
+    assert own == during
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera="it needs a development that stops halfway",
+    card="raw",
+    given=on_row(CUSTOM1, custom1=EDITS),
+    starts=no_display,
+    covers=["raw_colors/stop"],
+)
+def test_a_key_during_a_development(lab: Lab, p: Profile) -> None:
+    """When I press MENU, PLAY and the shutter button while a development runs, the camera has its own colors after it."""
+    own, during, _ = halfway(lab)
+    assert during != own
+    for key in ("MENU", "PLAY", "S1"):
+        lab.key(key, 200)
+    lab.ask("run", ms=8000)
+    assert words(lab) == own
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera="it needs a development that fails",
+    card="raw",
+    given=on_row(CUSTOM1, custom1=EDITS),
+    starts=no_display,
+    covers=["raw_colors/stop"],
+)
+def test_a_failed_development(lab: Lab, p: Profile) -> None:
+    """When a development fails, the camera has its own colors after it."""
+    own, during, _ = halfway(lab)
+    assert during != own
+    # the answer of the development, on its way to RAW Data Edit: error 9
+    lab.ask("watch", at=0x7E50698E, name="failed", set={0: 9})
+    lab.ask("run", ms=8000)
+    assert words(lab) == own
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera="it switches the camera off",
+    card="raw",
+    given=on_row(CUSTOM1, custom1=EDITS),
+    starts=no_display,
+    covers=["raw_colors/stop"],
+)
+def test_power_off_during_a_development(lab: Lab, p: Profile) -> None:
+    """When I switch the camera off while a development runs, it has its own colors before it is off and after the next
+    start."""
+    own, during, _ = halfway(lab)
+    assert during != own
+    lab.key("POWER", 8000)
+    off = words(lab)
+    with tempfile.TemporaryDirectory() as folder:
+        lab.restart(Path(folder) / "state.json")
+    assert (off, words(lab)) == (own, own)
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw",
+    given=on_row(ART_BKT, custom1=EDITS, custom2=EDITS),
+    starts=no_display,
+    covers=["raw_colors/next"],
+)
+def test_art_bkt(lab: Lab, p: Profile) -> None:
+    """ART BKT has no edit of a slot."""
+    own, during, _ = halfway(lab)
+    lab.ask("run", ms=15000)
+    assert own == during == words(lab)
+
+
+def logged(lab: Lab, p: Profile) -> None:
+    """A set-up: the cursor on Custom1 with edits, and Debug Log On since then (``playback``: not from the start)."""
+    on_row(CUSTOM1, custom1=EDITS)(lab, p)
+    lab.live_view()
+    log_on(lab)
+    for key, wait in (("PLAY", 1500), ("OK", 900), ("OK", 1500)):
+        lab.key(key, wait)
+    for _ in range(CUSTOM1 - lab.ask("get", id=CURSOR)):
+        lab.key("DOWN")
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=logged,
+    starts=no_display,
+    covers=["raw_colors/preview"],
+)
+def test_a_new_preview(lab: Lab, p: Profile) -> None:
+    """OK makes a new preview after I change a value of any color, and none when I changed nothing. The log shows the edits,
+    the grain with both signs and the halation."""
+    lab.key("RIGHT", 800)
+    with lab.expect_event(
+        "raw_edit_start", weight={"raw": "0x006C003C", "grain": 60, "halation": 108}
+    ):
+        with lab.expect_event("raw_edit_add", weight=-60):
+            with lab.expect_event("raw_edit_add", weight=108):
+                with lab.expect_event("raw_edit_end", result=0):
+                    lab.key("OK", 8000)
+    lab.key("MENU", 1500)  # back to the strip
+    lab.ask("watch", at=STAGE, name="stage")
+    lab.ask("events")
+    lab.key("OK", 8000)
+    again = len(lab.ask("events"))
+    lab.key("MENU", 1500)
+    with lab.expect_event("raw_edit_set", place=15003, value=EDITS[0] + 1):
+        to(lab, HUE)
+        lab.key("RIGHT")
+    lab.ask("events")
+    lab.key("OK", 8000)
+    lab.saw("stages without and with a new value", (again, len(lab.ask("events"))))
+    assert not again
+
+
+def both(lab: Lab) -> list[list[int]]:
+    """The edits of Custom1 and Custom2."""
+    return [edits(lab, slot)[:26] for slot in (CUSTOM1, CUSTOM2)]
+
+
+def given_both(lab: Lab) -> list[list[int]]:
+    """Give both slots edits, each its own; what they are."""
+    lab.ask("put", values={CLEARED: 0})
+    store(lab, CUSTOM1, EDITS)
+    store(lab, CUSTOM2, EDITS[::-1])
+    return [EDITS, EDITS[::-1]]
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera="it needs the camera switched off and on",
+    covers=["raw_colors/off-on"],
+)
+def test_kept(lab: Lab, p: Profile) -> None:
+    """The edits of both slots are there after I switch the camera off and on."""
+    mine = given_both(lab)
+    with tempfile.TemporaryDirectory() as folder:
+        lab.restart(Path(folder) / "state.json")
+    assert both(lab) == mine
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera="it resets the camera",
+    card="raw",
+    starts=lambda p: in_pasm(p) and no_display(p),
+    covers=["raw_colors/reset"],
+)
+def test_reset(lab: Lab, p: Profile) -> None:
+    """Reset Basic leaves the edits of both slots. After Reset Full they are 0 when I open RAW Data Edit's strip."""
+    mine = given_both(lab)
+    reset(lab, basic=True)
+    assert both(lab) == mine and lab.ask("get", id=CLEARED) == 0
+    reset(lab, basic=False)
+    playback(lab, p)
+    for _ in range(ART_BKT - CUSTOM1):
+        lab.key("UP")
+    lab.key("RIGHT", 800)
+    lab.saw("after Reset Full", both(lab))
+    assert both(lab) == [[0] * 26] * 2
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera="it writes a saved Myset into the store",
+    given=ready,
+    covers=["raw_colors/myset"],
+)
+def test_myset(lab: Lab, p: Profile) -> None:
+    """Loading a Myset leaves the edits of both slots."""
+    lab.save_myset(1, SAVED[1])
+    mine = given_both(lab)
+    lab.ask("put", values={FN_FUNCTION: MYSET1})
+    lab.press(FN)
+    is_on(lab, 1)
+    assert both(lab) == mine and lab.ask("get", id=CLEARED) == 0
+
+
+# ---- on the camera: each case brings its own RAW, a synthetic picture (make_raw.py of raw-edit-hsl)
+
+RAW = Path(__file__).with_name("raw_colors.ORF.xz")
+#: The only name under which the camera takes a RAW over USB.
+CARD_RAW = "LUTC9999.ORF"
+#: Areas of the picture in JPEG pixels (left, top, right, bottom), without their borders.
+AREAS = {
+    "blue": (120, 400, 300, 500),
+    "sky": (184, 662, 734, 772),
+    "skin": (184, 932, 2214, 1042),
+    "leaves": (2424, 932, 4454, 1042),
+    "dark gray": (184, 1592, 884, 2192),
+    "gray": (1124, 1592, 1824, 2192),
+    "white": (1124, 2492, 1824, 3192),
+    # the bright square of 600 pixels in the dark: its middle, and beside it
+    "square": (3784, 2492, 4084, 2792),
+    "beside": (3544, 2442, 3584, 2842),
+}
+#: The pixels of the Natural development at 0 with the firmware before the edits (raw-edit-probe-1 and -2, 2026-12-30).
+NEUTRAL = "e7ea9c42fe8f919e6fd95dc80fe8320097a8095017f1f165d759977f521c009b"
+
+Look = dict[str, tuple[float, ...]]
+
+
+def bring_raw(c: CameraCase) -> None:
+    """Write the RAW to the card, where it is the last picture, and restart, because playback lists it only then."""
+    env = getattr(c.env, "env", None)
+    if env is None:  # the emulator's card has a RAW already
+        c.take(1, keep=True)
+        c.shutter += 1  # its stand-in for the RAW
+        return
+    camera = env.camera
+    folders = [
+        info.name
+        for h in camprim.object_handles(camera.link)
+        if (info := camprim.object_info(camera.link, h)).folder
+    ]
+    folder = max(f for f in folders if re.fullmatch(r"\d{3}[^/\\]{5}", f))
+    c.require("no RAW of the test on the card", CARD_RAW not in [f.name for f in c.lab.files()], folder)  # fmt: skip
+    env.expect(1, ("ORF",))
+    camera.write_card(
+        [(f"DCIM/{folder}/{CARD_RAW}", lzma.decompress(RAW.read_bytes()))]
+    )
+
+    def restart() -> Any:
+        """The restart; the new link."""
+        with c.released():
+            cam = camrecipes.Cam(env.opener("mtp"), say=lambda _: None)
+            again = camrecipes.restart_camera(cam, "mtp", env.opener)
+            assert again is not None
+            again.close()
+        return c.env.link
+
+    c.restarts(c.env.link, restart)
+    c.lab.live_view()
+    env.own({f.handle: (f.name, f.size) for f in c.lab.files() if f.name == CARD_RAW})
+
+
+def developed(c: CameraCase, jobs: list[tuple[list[int], bool]]) -> list[str]:
+    """Develop the RAW with Custom1 for each (edits, All Edits); the JPEGs. The slot has its own edits back at the end."""
+    c.wrote |= {CURSOR, 159, 681, ROW[CUSTOM1], SHARP[1], SATURATION[1]}
+    lab = c.lab
+    mine = edits(lab)
+    c.require("All Edits of Custom1 is On", not mine[OFF_AT], mine)
+
+    def give(values: list[int]) -> None:
+        """Store these 26 values in Custom1."""
+        now = edits(lab)
+        c.put({FIRST + n: v for n, v in enumerate(values) if v != now[n]})
+
+    def press() -> None:
+        """The menu's way to Custom1; for each job its edits, OK for the preview, Yes, and Reset. All Edits Off is a key."""
+        camrecipes.to_raw_data_edit(c.env.cam)
+        steps = CUSTOM1 - lab.ask("get", id=CURSOR)
+        for _ in range(abs(steps)):
+            lab.press("DOWN" if steps > 0 else "UP")
+        for n, (want, on) in enumerate(jobs):
+            give(want)
+            if n:
+                lab.press("OK")  # Reset
+            if not on:
+                lab.press("RIGHT")
+                to(lab, ALL_EDITS)
+                lab.key("LEFT")
+                assert lab.until(lambda: edits(lab) == [0] * OFF_AT + [1])
+            lab.press("OK")
+            lab.wait(DEVELOPS)
+            lab.press("OK")  # Yes
+            lab.wait(DEVELOPS)
+
+    c.put({CLEARED: 0})
+    c.ways_back.append(lambda: c.put(dict(enumerate([*mine[:26], 0], FIRST))))
+    photos = c.take(len(jobs), press, kinds=("JPG",))
+    starts = [r["args"]["weight"] for r in c.log("raw_edit_start")]
+    want = [
+        {"grain": 12 * v[GRAIN_AT], "halation": 36 * v[HALATION_AT]}
+        for v, on in jobs
+        if on and any(v)
+    ]
+    # an edit can have two records: one of the preview, one of the JPEG
+    once = [w for n, w in enumerate(starts) if not n or w != starts[n - 1]]
+    c.measure("the log", once, want)
+    c.measure("results in the log", {r["args"]["result"] for r in c.log("raw_edit_end")} <= {0}, True)  # fmt: skip
+    return [p["path"] for p in photos]
+
+
+def look(path: str) -> Look:
+    """The mean Y, Cb, Cr of each area, and the deviation of Y in the gray one."""
+    with Image.open(path) as photo:
+        photo.draft("YCbCr", photo.size)
+        found: Look = {}
+        for name, box in AREAS.items():
+            stat = ImageStat.Stat(photo.crop(box).convert("YCbCr"))
+            found[name] = tuple(stat.mean)
+            if name == "gray":
+                found["noise"] = (stat.stddev[0],)
+    return found
+
+
+def pixels(path: str) -> str:
+    """The sha256 of a JPEG's own pixels."""
+    with Image.open(path) as photo:
+        photo.draft("YCbCr", photo.size)
+        return hashlib.sha256(photo.tobytes()).hexdigest()
+
+
+def limits(c: CameraCase, what: str, value: float, low: float, high: float) -> None:
+    """Measure that a number is between two limits."""
+    c.notes[what] = round(value, 2)
+    c.measure(f"{what}: {low} to {high}", low <= value <= high, True)
+
+
+def only(**values: int) -> list[int]:
+    """Edits with these values alone: ``blue`` the luminance of blue, ``grain``, ``halation``."""
+    out = [0] * 26
+    out[3 * BLUE + 2] = values.get("blue", 0)
+    out[GRAIN_AT], out[HALATION_AT] = values.get("grain", 0), values.get("halation", 0)
+    return out
+
+
+#: The measures that the emulator cannot give, because it develops no picture.
+PICTURES = (
+    "the log",
+    "results",
+    *AREAS,
+    "noise",
+    "light",
+    "red",
+    "the pixels",
+    "the edits",
+    "color",
+)
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=230,
+    uses=("film simulations",),
+    card="raw",
+    covers=["raw_colors/develop"],
+    camera_only=PICTURES,
+)
+def test_edits(c: CameraCase) -> None:
+    """One RAW, developed with a film simulation: Blue Luminance -7 darkens blue, a sky less, and leaves skin, leaves and grays. Grain 5
+    adds noise and keeps the brightness. Halation 7 adds red light beside a bright area and leaves the area white.
+    """
+    c.start({**DEVELOP, 363: 0, CUSTOM1_MODE: PIN_HOLE, 511: 0})
+    bring_raw(c)
+    jobs = [only(), only(blue=-7), only(grain=5), only(halation=7)]
+    zero, blue, grain, glow = map(look, developed(c, [(j, True) for j in jobs]))
+    limits(c, "blue, light", blue["blue"][0] - zero["blue"][0], -30, -10)
+    limits(c, "sky, light", blue["sky"][0] - zero["sky"][0], -15, -5)
+    for name in ("skin", "leaves", "gray", "dark gray"):
+        most = max(abs(a - b) for a, b in zip(blue[name], zero[name]))
+        limits(c, f"{name}, change by the edit of blue", most, 0, 1.5)
+    noise = max(0, grain["noise"][0] ** 2 - zero["noise"][0] ** 2) ** 0.5
+    limits(c, "noise of the grain", noise, 5, 10)
+    limits(c, "light of the grain", grain["gray"][0] - zero["gray"][0], -1.5, 1.5)
+    limits(
+        c, "red beside the bright area", glow["beside"][2] - zero["beside"][2], 8, 90
+    )
+    for name in ("square", "dark gray"):
+        most = max(abs(a - b) for a, b in zip(glow[name], zero[name]))
+        limits(c, f"{name}, change by the halation", most, 0, 1)
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=210,
+    uses=("film simulations",),
+    card="raw",
+    covers=["raw_colors/neutral", "raw_colors/off", "raw_colors/on"],
+    camera_only=PICTURES,
+)
+def test_neutral_and_off(c: CameraCase) -> None:
+    """With every value at 0 in Natural, the JPEG has the pixels that the camera made before it had the edits. All Edits Off
+    gives the same pixels, and the edits themselves give others."""
+    c.start({**DEVELOP, 111: NATURAL, 363: 0, CUSTOM1_MODE: NATURAL, 511: 0})
+    bring_raw(c)
+    some = only(blue=-3, grain=2, halation=3)
+    zero, edited, off = map(pixels, developed(c, [(only(), True), (some, True), (some, False)]))  # fmt: skip
+    c.measure("the pixels at 0", zero, NEUTRAL)
+    c.measure("the pixels with All Edits Off", off, NEUTRAL)
+    c.measure("the edits change the picture", edited != zero, True)
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=150,
+    shutter=2,
+    uses=("film simulations",),
+    card="raw",
+    covers=["raw_colors/next"],
+    camera_only=PICTURES,
+)
+def test_the_next_photo(c: CameraCase) -> None:
+    """After I develop a RAW with edits and Saturation, the next photo with the same film simulation has the colors of the
+    photo before."""
+    c.start({**DEVELOP, 10: 1, 22: 0, 111: FILM, 363: 1, CUSTOM1_MODE: FILM, 511: 0})
+    (before,) = c.take(1)
+    c.lab.live_view()
+    bring_raw(c)
+    c.put({SATURATION[1]: 3})
+    some = [7 * (n % 3 == 1) for n in range(24)] + [0, 0]
+    developed(c, [(some, True)])
+    c.lab.live_view()
+    (after,) = c.take(1)
+    means = []
+    for photo in (before, after):
+        with Image.open(photo["path"]) as picture:
+            means.append(ImageStat.Stat(picture.convert("YCbCr")).mean)
+    most = max(abs(a - b) for a, b in zip(*means))
+    limits(c, "color of the next photo, change", most, 0, 3)

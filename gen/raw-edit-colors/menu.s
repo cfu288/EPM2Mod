@@ -27,6 +27,7 @@
 USE:
     mov d3,a0
     movhu (a0),d2                # 1 Custom1; every other value is Custom2, as in the loader
+    mov d2,d0
     mov a3,a0
     call LOADER,[d2,a2,a3],16
     mov 632,d3
@@ -183,7 +184,7 @@ ROW:
 # RAM when it started: put a record for each new row in front of them.
 LINK:
     mov ROWS,a2
-    mov NODES,a3
+    mov RECORDS,a3
 1:  clr d2
 2:  mov a2,a0
     add d2,a0
@@ -283,27 +284,30 @@ TABLES:
     mov a3,(4,a0)
     movbu (8,a2),d0
     mov d0,(12,a0)
-    mov a2,a1
-    add 12,a1
-    clr d0
+    mov (12,a2),a1
+    movbu (10,a2),d0
     call LIST,[d2,d3],20
     mov (8,sp),a0
     mov a3,(8,a0)
+    mov (16,a2),a1
+    movbu (10,a2),d0
+    call LIST,[d2,d3],20
+    mov (8,sp),a1
+    mov a1,a0
     add 16,a0
     mov a0,(8,sp)
-    mov a2,a1
-    add 16,a1
-    clr d0
-    call LIST,[d2,d3],20
-    mov (16,sp),a0               # bars: {setting, 1, kind, 0, 0, 0, 0, 0}
-    mov d3,d0
-    or 0x10000,d0
+    mov (16,sp),a0               # bars: {setting, 1 slider or 0 pictures, kind, 0, list, list when selected, values, 0}
+    movbu (11,a2),d0
+    asl 16,d0
+    or d3,d0
     mov d0,(a0)
     movbu (9,a2),d0
     mov d0,(4,a0)
-    clr d0
+    mov (4,a1),d0
     mov d0,(8,a0)
+    mov (8,a1),d0
     mov d0,(12,a0)
+    movbu (8,a2),d0
     mov d0,(16,a0)
     add 20,a0
     mov a0,(16,sp)
@@ -341,7 +345,7 @@ TABLES:
     mov d3,(a0)
     mov a3,(4,a0)
     mov (20,a2),a1
-    movbu (10,a2),d0
+    mov (24,a2),d0
     call LIST,[d2,d3],20
 8:  mov (12,sp),a0
     movbu (8,a2),d0
@@ -624,7 +628,7 @@ TEXT:
     mov 1,d0
 1:  add 509,d0
     call GETINFO,[],4
-    clr d1
+    mov 1,d1
     call CODE_OF,[d2,d3],12
     call NO_STAGE,[],0
     cmp 0,d0

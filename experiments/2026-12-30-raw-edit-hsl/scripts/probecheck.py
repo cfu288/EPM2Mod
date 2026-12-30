@@ -186,7 +186,7 @@ def develop(run: L.Run) -> list[dict]:
         block = run.peek(L.STAGE_BLOCK, 0x400)
         at = struct.unpack_from("<I", block, 884)[0] - 336
         out.append({
-            "used": run.peek(at, L.T.TABLE_BYTES), "curves": run.peek(L.HARDWARE + 0x6400, 0x1400),
+            "used": run.peek(at, L.T.TABLE_BYTES) if at > 0 else b"", "curves": run.peek(L.HARDWARE + 0x6400, 0x1400),
             "result": [e[1] for e in events if e[0] == "result"],
             "buffers": tuple(sum(e[0] == what for e in events) for what in ("new", "free")),
             "chain": [e for e in events if e[0] in PASSES.values() or e[0] == "ADD"],

@@ -1847,7 +1847,7 @@
    "values": []
   },
   "293": {
-   "name": "the variant of the builds raw-edit-probe-1 and -2 (0 none, 1 to 20 a built-in edit, 60 the ROM default, which is none; written and read back in the lab, 2026-12-30); no other build uses it",
+   "name": "in builds with raw-edit-colors 60 (the ROM default, also after Reset Full) makes the next use of RAW Data Edit's Custom1 or Custom2 clear their edits, and sets it to 0; in raw-edit-probe-1 and -2 the variant (0 none, 1 to 20 a built-in edit). Written and read back in the lab, 2026-12-30",
    "values": [
     0,
     1,
@@ -2366,6 +2366,114 @@
     54,
     55
    ]
+  },
+  "15003": {
+   "name": "RAW Data Edit, Custom1's Hue of red (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15004": {
+   "name": "RAW Data Edit, Custom1's Saturation of red (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15005": {
+   "name": "RAW Data Edit, Custom1's Luminance of red (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15006": {
+   "name": "RAW Data Edit, Custom1's Hue of orange (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15007": {
+   "name": "RAW Data Edit, Custom1's Saturation of orange (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15008": {
+   "name": "RAW Data Edit, Custom1's Luminance of orange (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15009": {
+   "name": "RAW Data Edit, Custom1's Hue of yellow (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15010": {
+   "name": "RAW Data Edit, Custom1's Saturation of yellow (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15011": {
+   "name": "RAW Data Edit, Custom1's Luminance of yellow (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15012": {
+   "name": "RAW Data Edit, Custom1's Hue of green (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15013": {
+   "name": "RAW Data Edit, Custom1's Saturation of green (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15014": {
+   "name": "RAW Data Edit, Custom1's Luminance of green (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15015": {
+   "name": "RAW Data Edit, Custom1's Hue of aqua (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15016": {
+   "name": "RAW Data Edit, Custom1's Saturation of aqua (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15017": {
+   "name": "RAW Data Edit, Custom1's Luminance of aqua (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15018": {
+   "name": "RAW Data Edit, Custom1's Hue of blue (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15019": {
+   "name": "RAW Data Edit, Custom1's Saturation of blue (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15020": {
+   "name": "RAW Data Edit, Custom1's Luminance of blue (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15021": {
+   "name": "RAW Data Edit, Custom1's Hue of purple (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15022": {
+   "name": "RAW Data Edit, Custom1's Saturation of purple (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15023": {
+   "name": "RAW Data Edit, Custom1's Luminance of purple (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15024": {
+   "name": "RAW Data Edit, Custom1's Hue of magenta (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15025": {
+   "name": "RAW Data Edit, Custom1's Saturation of magenta (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15026": {
+   "name": "RAW Data Edit, Custom1's Luminance of magenta (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15027": {
+   "name": "RAW Data Edit, Custom1's Grain (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15028": {
+   "name": "RAW Data Edit, Custom1's Halation (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "values": [0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  "15029": {
+   "name": "RAW Data Edit, Custom1's All Edits: 0 On, 1 Off. Written as 0 only: Off also needs the values that the key keeps (raw-edit-colors-1)",
+   "values": [0]
   },
   "672": {
    "name": "AF Mode S-AF+MF (1 with AF Mode S-AF = S-AF+MF; 1: the row of Custom Menu A wrote it in the lab, the myset-panel-6 script; written by iso-low-5a's script on the camera, 2026-12-09)",

@@ -56,7 +56,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 262 | Unknown; changed with 295 by keys in live view | 10 before, 45 after RAW Data Edit's keys landed in live view; columns 1 and 2 only | unknown | unknown | camera (e2e run 2, release-3); meaning unknown |
 | 273 | Level Gauge: MENU → SETUP → Custom Menu → D → ▶/Info Settings → LV-Info → Level Gauge | 0 = Off, 1 = On | u8, 0 | 3 | camera, lab |
 | 291 | AF Mode, Still Picture (Custom Menu A) | 0 = S-AF, 1 = MF | u8, 0 | 3 (4 when info 109 = 2) | camera, lab |
-| 293 | The built-in edit of RAW Data Edit (builds raw-edit-probe-1 and raw-edit-probe-2 only; unused in others) | 0 = none; 1 to 20 = an edit of the [first build](../../experiments/2026-12-30-raw-edit-hsl/PROBE.md), 1 to 13 of the [second](../../experiments/2026-12-30-raw-edit-hsl/PROBE-2.md); 60 acts as 0 | u8, 60 | none | lab |
+| 293 | Marks whether RAW Data Edit's edits are in use (builds with raw-edit-colors). In raw-edit-probe-1 and raw-edit-probe-2, the built-in edit | 60 = the next use of Custom1 or Custom2 clears their edits and writes 0; Reset Full writes 60. In the probes, 0 = none, 1 to 20 = an edit of the [first build](../../experiments/2026-12-30-raw-edit-hsl/PROBE.md), 1 to 13 of the [second](../../experiments/2026-12-30-raw-edit-hsl/PROBE-2.md) | u8, 60 | none | lab |
 | 295 | Live Control's cursor (inferred: a Live Control ISO change writes it) | 10 before, 45 after RAW Data Edit's keys landed in live view; columns 1 and 2 only | unknown | unknown | lab (sdk-api), camera (e2e run 2, release-3) |
 | 314 | Gradation's key, second store | Same as 105 | unknown | unknown | lab (menu diff and develop, webcam-5, 2026-12-14) |
 | 318 | Unknown | Firmware list: 0, 2, 1. A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |
@@ -106,6 +106,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 681 | Gradation Auto, second store (third element of tag 0x6BF1) | Same as 159; the menu writes it with 159 | u8, 0 | 3 (4 in the ART and scene lists) | camera (probe-159b) |
 | 694 | Movie quality, Fine or Normal (with 45 and 405) | 1 = Fine, 2 = Normal | unknown | unknown | code ([movie notes](../../experiments/2026-11-08-feature-map/sections/10c-movie.md)); camera values |
 | 1034 | Unknown; changed by playback's INFO key | 0 to 3 across the INFO presses in guide-shots run 1; only column 1 changes | u16, 0 | none | unknown |
+| 15003 to 15029 | RAW Data Edit, Custom1's edits (builds with raw-edit-colors; unused in others): Hue, Saturation and Luminance of red, orange, yellow, green, aqua, blue, purple and magenta, then Grain, Halation, and All Edits (0 = On, 1 = Off). Read them with `peek`: the shell takes no read of these ids | -7 to 7; Grain and Halation 0 to 7 | s8, 0 | none | lab |
 
 To identify an unknown id, change one menu row in the lab and compare `app tool getmodeinfo` before and after. Use `experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs` with `app key` lines, as the 2026-12-11 probe did for the mode change. Good first candidates are:
 
