@@ -115,6 +115,10 @@ No LUT changes by more than 1.25. Of all photographs and LUTs, 2.7 % get better 
 
 For Superia, no fit passes the 1.25 gray limit. This is not because the camera cannot reproduce those grays—a fit to the grays alone reaches 0.99 (`gray_reach.py`, V)—but because grays and other colors compete for the same tone curves. Superia is therefore a stated exception: its overall photo score still improves.
 
+### colour-pop-red
+
+This test LUT, which keeps only red, is not one of the 24. Its photo score improves from 3.34 to 3.00, but its light grays come out 4 L\* darker than in the LUT (V in the model). With today's fit they are right. The camera cannot take the color out of everything but red, and the fit trades the light grays for the other colors. The website shows its note that the highlights are darker than in the LUT. No rule covers the lightness of light grays. `test_lut_corpus.py` has higher limits for this LUT and for the highlights of a few others.
+
 ### Colors just below 0
 
 A LUT that lifts black produces tone curves that start far above 0. Because the camera applies these curves using the sign of the input value, a channel below 0 jumps abruptly from bright to dark. Two things follow:
@@ -123,6 +127,12 @@ A LUT that lifts black produces tone curves that start far above 0. Because the 
 - **Green stripes near black in PX-680.** Only the software model showed these stripes, not the camera. In the camera's pictures from the comparison run, a channel at −0.07 or −0.15 looks like its neighbors (V). Across 576 dark colors from 18 fits, placing the model's jump at 0 misses the camera output by 14.6 codes, whereas placing it at −1.25 cuts the error to 6.4 codes, the lowest of 11 tested places (V, `below_zero.py jump`). Below −2, the jump is real, occurring in 94 % or more of the colors. Since the predicted stripes were at −0.5, the model now places the jump at −1.25. The camera run includes PX-680 with the gray ramp, because the comparison run did not contain the ramp itself.
 
 Real shadows have noise, which can push single pixels below −1.25. This happens with today's fits as well, and how visible it is remains unknown (U).
+
+### Checks on the firmware (V, emulator)
+
+- `natural-regions-1`: the free-space check, `hookcheck.py`, `filmcheck.py`, `boot-test`, `update-path-test` and `flag_life.py` pass. The Disable IBIS variant passes `epm2mod build check`.
+- `develop_event.py`: ART BKT develops 3 JPEGs, and the log has code 79 with natural = 1 and code 75 with natural = 0. The firmware reads the setting Debug Log while a menu opens, so the camera script opens a menu after it writes the setting.
+- A trial build of `raw-edit-colors-1` (commit `9a4df170e`) with this spec on top passes the free-space check, `hookcheck.py`, `filmcheck.py` and `boot-test`. That branch does not call `HAS_TABLE` yet, and it was not on `next-release-3` at that commit. The merged release build needs the same checks again.
 
 ## 5. Time
 
