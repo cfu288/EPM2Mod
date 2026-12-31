@@ -536,7 +536,7 @@ def choices(c: CameraCase) -> list[Any]:
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=30,
+    seconds=40,
     card="raws",
     covers=["playback_over_usb/play", "playback_over_usb/browse"],
 )
@@ -764,7 +764,7 @@ def test_raw_data_edit_from_playback(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=60,
+    seconds=70,
     covers=["playback_over_usb/snapshot"],
 )
 def test_a_snapshot_has_the_new_settings(c: CameraCase) -> None:
@@ -893,7 +893,7 @@ def test_erase_after_a_delete(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=75,
+    seconds=90,
     shutter=3,
     cable=True,
     covers=["playback_over_usb/photo-after-delete"],

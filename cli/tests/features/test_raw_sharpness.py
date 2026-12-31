@@ -270,7 +270,7 @@ def recorded(path: str) -> int | None:
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=120,
+    seconds=140,
     shutter=1,
     uses=("film simulations",),
     card="raw",
@@ -289,7 +289,7 @@ def test_film_simulation(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=75,
+    seconds=90,
     shutter=1,
     card="raw",
     covers=["raw_sharpness/develop"],

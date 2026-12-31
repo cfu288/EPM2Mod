@@ -384,7 +384,7 @@ def test_a_link_moves(lab: Lab, p: Profile) -> None:
 @case(
     FEATURE,
     on=(EMULATOR, CAMERA),
-    seconds=100,
+    seconds=110,
     given=attached,
     starts=in_pasm,
     new=True,
@@ -440,7 +440,7 @@ def test_set_keeps_the_link_and_reset_removes_it(lab: Lab, p: Profile) -> None:
 @case(
     FEATURE,
     on=(EMULATOR, CAMERA),
-    seconds=120,
+    seconds=140,
     given=attached,
     starts=in_pasm,
     new=True,

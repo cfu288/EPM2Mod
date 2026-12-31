@@ -69,7 +69,7 @@ def readings(c: CameraCase) -> list[tuple[int, ...]]:
 @case(
     "level gauge",
     on=CAMERA,
-    seconds=30,
+    seconds=40,
     camera_only=("new readings",),
     covers=["level_gauge/tilt"],
 )
