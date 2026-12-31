@@ -555,6 +555,8 @@ class FakeLink:
             name = send.decode("ascii").removeprefix("C:\\").replace("\\", "/")
             if not camcard.PATHS.fullmatch(name):
                 return camcard.BAD_PARAMETER, [], b""
+            name = name.removeprefix("DCIM/")  # as the entries of the picture folders
+            self.camera.free += len(self.camera.card.get(name, b""))
             self.camera.card.pop(name, None)  # an open replaces the file; a remove of no file answers OK (lab)
             if mode == camcard.OPEN:
                 self.writing, self.written = name, b""
@@ -567,6 +569,7 @@ class FakeLink:
             self.written += send
             return camcard.OK, [len(self.written)], b""
         self.camera.card[self.writing], self.writing = self.written, None
+        self.camera.free -= len(self.written)
         return camcard.OK, [len(self.written)], b""
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:

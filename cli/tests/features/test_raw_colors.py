@@ -22,10 +22,10 @@ from PIL import Image, ImageStat
 from test_camera_api import api
 from test_mysets import SAVED, is_on
 from test_raw_art_bkt import ART_BKT, CURSOR, CUSTOM1, CUSTOM1_MODE, PIN_HOLE, playback
-from test_raw_saturation import SATURATION, reset
+from test_raw_saturation import SATURATION, reset, take_jpegs
 from test_raw_sharpness import CUSTOM2, DEVELOPS, ROW, SHARP, no_display
 
-from epm2mod import camprim, camrecipes
+from epm2mod import camrecipes
 from epm2mod.looks import lookfile, records
 from epm2mod.lutcheck import DEVELOP
 from epm2mod.paths import RepoPaths
@@ -688,17 +688,14 @@ def bring_raw(c: CameraCase) -> None:
         c.shutter += 1  # its stand-in for the RAW
         return
     camera = env.camera
-    folders = [
-        info.name
-        for h in camprim.object_handles(camera.link)
-        if (info := camprim.object_info(camera.link, h)).folder
-    ]
-    folder = max(f for f in folders if re.fullmatch(r"\d{3}[^/\\]{5}", f))
-    c.require("no RAW of the test on the card", CARD_RAW not in [f.name for f in c.lab.files()], folder)  # fmt: skip
+    # not the newest folder: after number 9999 the camera saves in the next one, which stays there, empty, for the next case
+    there = c.lab.files()
+    folders = [f.folder for f in there if re.fullmatch(r"\d{3}[^/\\]{5}", f.folder)]
+    c.require("a picture on the card", bool(folders), folders[-1:])
+    path = f"{max(folders)}/{CARD_RAW}"
+    c.require("no RAW of the test beside it", path not in [f.path for f in there], path)  # fmt: skip
     env.expect(1, ("ORF",))
-    camera.write_card(
-        [(f"DCIM/{folder}/{CARD_RAW}", lzma.decompress(RAW.read_bytes()))]
-    )
+    camera.write_card([(f"DCIM/{path}", lzma.decompress(RAW.read_bytes()))])
 
     def restart() -> Any:
         """The restart; the new link."""
@@ -711,7 +708,7 @@ def bring_raw(c: CameraCase) -> None:
 
     c.restarts(c.env.link, restart)
     c.lab.live_view()
-    env.own({f.handle: (f.name, f.size) for f in c.lab.files() if f.name == CARD_RAW})
+    env.own({f.handle: (f.path, f.size) for f in c.lab.files() if f.path == path})
 
 
 def developed(c: CameraCase, jobs: list[tuple[list[int], bool]]) -> list[str]:
@@ -748,7 +745,7 @@ def developed(c: CameraCase, jobs: list[tuple[list[int], bool]]) -> list[str]:
 
     c.put({CLEARED: 0})
     c.ways_back.append(lambda: c.put(dict(enumerate([*mine[:26], 0], FIRST))))
-    photos = c.take(len(jobs), press, kinds=("JPG",))
+    photos = take_jpegs(c, len(jobs), press)
     starts = [r["args"]["weight"] for r in c.log("raw_edit_start")]
     want = [
         {"grain": 12 * v[GRAIN_AT], "halation": 36 * v[HALATION_AT]}

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import struct
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +26,7 @@ from test_raw_art_bkt import (
 )
 from test_raw_sharpness import CURRENT, CUSTOM2, DEVELOPS, ROW, no_display
 
-from epm2mod import camrecipes
+from epm2mod import camrecipes, camrun
 from epm2mod.testcases import CAMERA, EMULATOR
 
 FEATURE = "Saturation in RAW Data Edit"
@@ -473,6 +474,20 @@ def recorded(path: str) -> int | None:
     return saturation(jpeg) if b"OLYMPUS\0II" in jpeg else None
 
 
+def take_jpegs(
+    c: CameraCase, count: int, press: Callable[[], object]
+) -> list[dict[str, Any]]:
+    """The JPEGs that ``press`` develops. The camera first goes back to live view: while a menu or a photo shows, it deletes
+    no file for the computer (gen/playback-cable/PLAN.md)."""
+
+    def act() -> None:
+        """The development, then live view."""
+        press()
+        camrun.to_live_view(c.env.link, c.lab.wait, camrun.PACE)
+
+    return c.take(count, act, kinds=("JPG",))
+
+
 def developed(c: CameraCase, slot: int, settings: list[int]) -> list[dict[str, Any]]:
     """Develop the card's last picture, a RAW, with a slot at each Saturation; the JPEGs. After a save the camera offers
     Reset, which goes back to the list with the same RAW and the same row."""
@@ -493,7 +508,7 @@ def developed(c: CameraCase, slot: int, settings: list[int]) -> list[dict[str, A
             c.lab.press("OK")  # Yes
             c.lab.wait(DEVELOPS)
 
-    photos = c.take(len(settings), press, kinds=("JPG",))
+    photos = take_jpegs(c, len(settings), press)
     used = [(r["args"]["setting"], r["args"]["value"]) for r in c.log("raw_sat_use")]
     # a value can have two records: one of the preview, one of the JPEG
     c.measure(

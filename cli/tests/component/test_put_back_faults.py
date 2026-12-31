@@ -24,6 +24,8 @@ from cameralab import CameraLab
 from fakecam import FakeCamera, FakeLink
 from featurecases import CameraCase, NotRun, case
 
+import test_raw_colors as raw_colors
+
 from epm2mod import camcard, camempty, camlink, cammovie, camprim, camrecipes, camrestore, macptp, testcases
 from epm2mod.camera import Camera
 from epm2mod.errors import UnavailableError
@@ -117,6 +119,42 @@ def test_the_file_numbers_start_again(world: World, keep: bool, new_folder: bool
     assert outcome == "passed", why
     assert world.env.moved == [new] and world.env.close() == []
     assert world.camera.card[old] == b"mine" and new not in world.camera.card
+
+
+@case("camera restore", "A test that brings its own RAW takes it and its JPEGs off my card, also when it fails.", covers=["put_back/same-name"])
+def test_a_raw_that_a_case_brings(world: World) -> None:
+    """Camera 2026-12-31: the camera refused to delete a JPEG while the menu showed, the RAW LUTC9999.ORF was no file of the
+    case, and the next six cases did not run because it stayed. After number 9999 the camera saves in a new folder."""
+    old, new = "109OLYMP/PC300001.JPG", "110OLYMP/PC300001.JPG"
+    world.camera.folders |= {"109OLYMP", "110OLYMP"}
+    world.camera.card |= {"109OLYMP": b"", old: b"mine", "110OLYMP": b""}
+    world.env.close()
+    world.env = envs.CameraEnv("webcam-17", link=world.camera.link())
+    world.env.words = SimpleNamespace(build_id=bytes(8))
+    before = mine(world.camera)
+
+    def develops(c: CameraCase) -> None:
+        raw_colors.bring_raw(c)
+        assert f"109OLYMP/{raw_colors.CARD_RAW}" in world.camera.card
+
+        def press() -> None:
+            """RAW Data Edit saved a JPEG, and its menu shows."""
+            world.camera.card[new] = b"a new photo"
+            world.camera.free -= len(b"a new photo")
+            world.camera.gui, world.camera.under_menu = 0x5701, 0x5100
+
+        c.measure("JPEGs", [p["name"] for p in raw_colors.take_jpegs(c, 1, press)], ["PC300001.JPG"])
+
+    def fails(c: CameraCase) -> None:
+        develops(c)
+        raise ValueError("after the development")
+
+    for check, expected in ((develops, "passed"), (fails, "failed"), (develops, "passed")):
+        outcome, why, c = world.case(case_of(check, shutter=0))
+        assert outcome == expected, why
+        assert featurecases.not_put_back(c.measures) == []
+        assert mine(world.camera)[2] == before[2]
+    assert world.env.close() == []
 
 
 def case_of(check: Callable[[CameraCase], None], shutter: int = 1) -> Any:
