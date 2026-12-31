@@ -33,6 +33,8 @@ If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP �
 
 Each load replaces the previous one. Any ART entry left out of the look pack reverts to its Olympus art filter.
 
+When you update EPM2Mod, the camera keeps its film simulations. To get their newest versions, write down the ones that you use, create a new look pack after the update, and load it.
+
 To keep an Olympus art filter, remove the film simulation from its row (**×**) in the installer. On the command line, pass `--film ART6=olympus`.
 
 To restore all 12 Olympus art filters in the installer, select **Film simulations** and set all 12 rows to **Olympus art filters**. On the command line, run `uv run epm2mod films set --card /path/to/card --olympus-filters`. Then load the file as in step 2.

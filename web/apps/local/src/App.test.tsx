@@ -422,6 +422,7 @@ describe('the version of the camera', () => {
     expect(screen.queryByText(/first install/)).toBeNull()
     await user.click(screen.getByRole('button', { name: "Keep the camera's film simulations" }))
     expect(made).toEqual([{ firmware: 'epm2mod', choices: [], card: CARD.path, no_stabilizer: false }])
+    expect(await screen.findByText(/film simulations stay as they are/)).toBeInTheDocument()
   })
 
   it.each([

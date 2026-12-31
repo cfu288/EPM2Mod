@@ -633,6 +633,8 @@ function InstallStep(props: {
   /** Home, beside the last button; none when the last button goes home itself. */
   onRestart?: () => void
   onFinish: () => void
+  /** After Home, what to select to change only the film simulations. */
+  filmsPath?: string
   /** Opened from the webcam's firmware screen: the last button leads back to it instead of closing the app. */
   onBackToWebcam?: () => void
   /** The last button's label; default Close the installer. */
@@ -713,6 +715,13 @@ function InstallStep(props: {
         </ol>
       </Suspense>
       {job.slots.length > 0 && <ArtMenu title="The ART menu after Load Looks" slots={job.slots} />}
+      {job.firmware === 'epm2mod' && job.slots.length === 0 && (
+        <p>
+          Your camera&apos;s film simulations stay as they are. If you want their newest versions, finish the update
+          first. Then select Home and {props.filmsPath}, and choose your film simulations again. Your new choice
+          replaces all 12 entries of the ART menu.
+        </p>
+      )}
       <p className="text-ink-soft text-sm">
         <a className="hover:text-ink underline" href={HELP}>
           Install guide
@@ -947,6 +956,7 @@ function Installer(props: {
             dispatch({ type: 'restart' })
             props.onHome?.()
           }}
+          filmsPath={props.onHome ? TOOL_TITLES.looks : 'Film simulations only in step 2'}
           onBackToWebcam={props.onBackToWebcam}
         />
       )}
