@@ -217,6 +217,8 @@ with camera.record(Path("menu.mp4")) as video:
     video.wait(2)
 ```
 
+![A recording of the mode screen while a script presses the down arrow twice](../images/ui/camera-record.gif)
+
 ## camera looks
 
 Run `uv run epm2mod camera looks` to print the 12 entries of the camera's ART menu, one per line, such as `ART1    Portra 400`: a film simulation or Olympus's own filter.
