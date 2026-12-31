@@ -1,5 +1,7 @@
 # A test rig for EPM2Mod, and the order to build it in
 
+**The rig that was built differs from this plan, and it has no relays.** See [RIG.md](RIG.md) and [BUILD.md](BUILD.md).
+
 Design of 2026-12-08. Nothing here is built or bought. Each claim has a label. **Manual** means read in the E-PM2
 manual (`.local/references/manual_epm2_ENU.pdf`, page given). **Project** means read in this repository's notes.
 **Maker**, **seller** and **project docs** name the kind of web page a part's claim comes from. **Inferred** is my

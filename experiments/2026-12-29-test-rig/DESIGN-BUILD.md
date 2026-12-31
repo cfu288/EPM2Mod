@@ -1,5 +1,7 @@
 # Building the first rig for EPM2Mod on a Raspberry Pi
 
+**The rig that was built differs from this plan, and it has no relays.** See [RIG.md](RIG.md) and [BUILD.md](BUILD.md).
+
 **Update 2026-12-30:** a relay in the USB cable's 5 V wire works as an unplug and a plug, measured on the camera
 ([`NOTES.md`](NOTES.md), addendum on the relay). The wiring that was built is in the same section: relay on pin 13 (GPIO27), lamp on pin 11 (GPIO17).
 

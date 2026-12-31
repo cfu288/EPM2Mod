@@ -207,7 +207,7 @@ uv run pytest --on camera --when release --due --build NAME --sha256 HEX
 the run stops before it opens the camera. The camera itself reports only the build's label, so check `HEX` against the camera
 log.
 
-A small computer, such as a Raspberry Pi, can drive the camera for a release. The release cases still check that the webcam starts, stops, and recovers from common problems. The `SOAK` cases check Full HD, delay, and lost frames. Run them on a desktop or laptop computer, because a small computer can lose frames that those computers do not.
+A small computer, such as the Raspberry Pi of the [test rig](../../experiments/2026-12-29-test-rig/RIG.md), can drive the camera for a release. The release cases still check that the webcam starts, stops, and recovers from common problems. The `SOAK` cases check Full HD, delay, and lost frames. Run them on a desktop or laptop computer, because a small computer can lose frames that those computers do not.
 
 You can stop the run at any time with Ctrl-C: the cases that already ran keep their result. Each case does this:
 
