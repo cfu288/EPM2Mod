@@ -424,6 +424,7 @@ function FilmsStep(props: {
         }
       >
         <p>
+          {props.base.fromCard && 'These are your film simulations with their latest colors. '}
           When you load these film simulations on the camera, they replace all 12 entries of the ART menu. Select
           Customize to choose others{props.base.fromCard && ', go back to the defaults,'} or keep stock Olympus art
           filters.
@@ -433,7 +434,7 @@ function FilmsStep(props: {
           slots={menuOf(props.base.choices)}
         />
         <p className="text-sm">
-          Already using EPM2Mod? To keep the film simulations in your camera, select{' '}
+          To install the firmware without film simulations, select{' '}
           <button
             type="button"
             disabled={!props.ready}
@@ -657,8 +658,8 @@ function InstallStep(props: {
       )}
       {job.firmware === 'epm2mod' && job.slots.length === 0 && (
         <p>
-          The film simulations in your camera do not change. To add film simulations later, open the installer again and
-          select Film simulations only.
+          Film simulations already in your camera keep working. To update them or add new ones, open the installer again
+          and select Film simulations only.
           {props.hadPack &&
             ' Your SD card has a look pack from before. If you use Load Looks, the camera loads that one.'}
         </p>

@@ -211,7 +211,9 @@ describe('the local app', () => {
     await toFilms(user)
     await user.click(screen.getByRole('button', { name: 'Firmware only' }))
     expect(made).toMatchObject([{ firmware: 'epm2mod', choices: [] }])
-    expect(await screen.findByText(/To add film simulations later/)).toHaveTextContent('the camera loads that one')
+    expect(await screen.findByText(/Film simulations already in your camera keep working/)).toHaveTextContent(
+      'the camera loads that one',
+    )
     page.unmount()
     const again = render(<App />)
     expect(await screen.findByRole('heading', { name: 'Install on the camera' })).toBeInTheDocument()
