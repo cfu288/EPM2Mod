@@ -1,4 +1,4 @@
-"""Write the spec raw-edit-colors, the log spec and dictionary, and the build raw-edit-colors-2: natural-regions-1 with Saturation,
+"""Write the spec raw-edit-colors, the log spec and dictionary, and the build raw-edit-colors-3: natural-regions-1 with Saturation,
 Color, Hue, Saturation of that color, Luminance, Grain, Halation and All Edits on the Custom1 and Custom2 strips of RAW Data Edit.
 
     uv run python gen/raw-edit-colors/mkspec.py WORKDIR
@@ -49,8 +49,8 @@ sharp, runner = sat.sharp, sat.runner
 NAME, BASE_BUILD, BUILD, LABEL = (
     "raw-edit-colors",
     "natural-regions-1",
-    "raw-edit-colors-2",
-    "2027.04.04",
+    "raw-edit-colors-3",
+    "2027.04.05",
 )
 AREAS = {
     ".p01": ("p01", "p01"),  # only tables
@@ -66,10 +66,11 @@ COLORS = ("Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta
 PARTS = (": H", " S", " L", " Hue", " Saturation", " Luminance", "Grain", "Halation", "All Edits Off", "All Edits On",
          "No effect in this mode")  # fmt: skip
 SIGNS, SLIDER, STEPS, PICTURES = sharp.HI_KIND + 4, 0x3C, 17, 2  # Olympus's 15 signs; the kinds of the bar
-#: Letters for the colors, as the monochrome filters and the mode dial have them, and a blue square. The second list is for the selected one.
+#: R, Or, Ye, G, A, B, P and M from Olympus's letters for the monochrome filters, the tones and the shooting modes. The second list has them in green, for the
+#: selected one. The same letters in a box have no green A.
 LETTERS = (
-    (0x4E7, 0x42B, 0x403, 0x517, 0x52B, 0x563, 0x529, 0x52D),
-    (0x502, 0x42C, 0x40F, 0x518, 0x47C, 0x448, 0x47B, 0x47E),
+    (0x219, 0x218, 0x217, 0x21A, 0x251, 0x21D, 0x21E, 0x253),
+    (0x20F, 0x20E, 0x20D, 0x210, 0x243, 0x213, 0x214, 0x245),
 )
 OFF_ON = ((0x33D, 0x554), (0x336, 0x447))
 #: settings of Custom1 and Custom2; where the values are; how many; bar; bytes between the pictures; 1 = a slider; the pictures and those of the

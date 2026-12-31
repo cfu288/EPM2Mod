@@ -8,7 +8,7 @@
   "warn",
   "error"
  ],
- "note": "The dictionary of data/builds/raw-edit-colors-2.json: the events of data/logdict/events-ad25431048902c5c.json (data/specs/natural-regions.json) and of data/specs/raw-edit-colors.json. Written by gen/raw-edit-colors/mkspec.py.",
+ "note": "The dictionary of data/builds/raw-edit-colors-3.json: the events of data/logdict/events-ad25431048902c5c.json (data/specs/natural-regions.json) and of data/specs/raw-edit-colors.json. Written by gen/raw-edit-colors/mkspec.py.",
  "tables": {
   "bank_status": "bank_status-0adbad04",
   "card_status": "card_status-e0d07863",

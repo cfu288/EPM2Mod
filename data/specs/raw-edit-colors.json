@@ -379,7 +379,7 @@
    "block": 0,
    "offset": "0x5992A4",
    "expect": "88dd992dfeffb01c88ddbe67feff8008",
-   "new": "e7042b04030417052b05630529052d05",
+   "new": "1902180217021a0251021d021e025302",
    "_addr": "0x7E9BA2C4",
    "_note": "P_COLOR, a table of 16 B, in a free place"
   },
@@ -388,7 +388,7 @@
    "block": 0,
    "offset": "0xA32D34",
    "expect": "580c2804420c5820a4c205ccbbfe5c3c",
-   "new": "02052c040f0418057c0448047b047e04",
+   "new": "0f020e020d0210024302130214024502",
    "_addr": "0x7EE53D54",
    "_note": "P_COLOR_ON, a table of 16 B, in a free place"
   },

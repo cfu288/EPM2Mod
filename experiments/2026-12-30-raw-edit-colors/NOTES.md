@@ -105,6 +105,9 @@ The camera cases of Sharpness (`test_raw_sharpness.py`) and Saturation (`test_ra
 
 ## 6. Results in the emulator (build raw-edit-colors-2, 2026-12-31)
 
+`raw-edit-colors-3` differs from it in the 16 picture numbers of the Color row, the build name and the label. On build 3 `test_raw_colors.py` (84
+runs), the rehearsal of the ten camera cases, the start-up check and the update-path check pass.
+
 - `test_raw_colors.py`, `test_raw_saturation.py`, `test_raw_sharpness.py` and `test_raw_art_bkt.py` pass from all starts: 1,151 runs.
 - 60 random edits in each of seven kinds of picture (Natural in sRGB and Adobe RGB, Vivid, Muted, Portrait in Adobe RGB, Soft Focus, a
   film simulation): the firmware's table equals that of `scripts/arcs.py` in all 420.
@@ -126,7 +129,9 @@ The camera cases of Sharpness (`test_raw_sharpness.py`) and Saturation (`test_ra
 - While Grain or Halation is on, a RAW with the Star Light or Soft Focus effect gets the edit in the place of that effect (V emulator
   for the passes, U for the look).
 - The row texts are in English in every menu language.
-- The Grain and Halation bars also draw the unused half below 0. The selected letters A, P and M are larger but not green.
+- The Grain and Halation bars also draw the unused half below 0. LEFT at 0 changes nothing (V emulator). Each scale of this screen has its 0 in the
+  middle. A row of the numbers 0 to 7 is possible with Olympus's pictures 0x68 and 0x7F, but the row's own picture comes from the same list, so
+  it needs two more lists: 128 B of RAM and about 60 B of code (I). 1 B and 37 B are free.
 - What the overall Saturation does in Grainy Film, Diorama, Dramatic Tone and Key Line is U.
 
 ## 8. Why Natural's own color regions stay on
@@ -152,6 +157,23 @@ need eight arcs, so they take it. The steps between neighbors in a gradient stay
 
 How often random edits take way 4 (model): with values up to 7, never for one color, 1 to 2 % for two, 7 to 9 % for three, 15 to 17 % for four
 and 53 to 64 % for eight. With values up to 3, never for two and about 22 % for eight.
+
+**One step of one value** (model, 1.25 is just visible; 57,600 random pairs of neighboring settings for the shares, the average and the leaves,
+11,200 for the photos):
+
+| The step | Share of steps | All photo colors: middle, largest | Leaves: middle, largest | Photo with the largest change: middle, largest |
+|---|---|---|---|---|
+| stays in its way | 96 to 97 % | 0.13, 1.96 | 0.00, 3.96 | 0.7, 8.0 |
+| goes from way 1 to 2, or back | 0.3 to 2.3 % | 0.26, 0.93 | 0.63, 1.84 | 1.7, 3.2 |
+| goes to or from way 4 | 0.9 % with 2 or 3 changed colors, 1.8 % with 4, 3.3 % with 5 to 8 | 1.02, 2.13 | 2.99, 4.77 | 3.5, 7.7 |
+
+So a step to or from way 4 is visible in a photo with leaves, also in colors that the step does not name. The numbers are for Natural in sRGB
+and values up to 7.
+
+**The largest cause is not way 4.** Between two colors with opposite signs the edit is 0 halfway, whatever their size. Orange Saturation from 0 to
++1 next to Yellow Saturation -7 takes away half of what Yellow does between the two: one photo moves by 7.6. If instead the smaller of the two
+points at the change of sign became 0, the largest change of a photo with 2 or 3 changed colors falls from 6.0 to 2.6, and with 4 to 8 colors
+from 8.0 to 5.8. This is not built: 2 B are free in that place, and it needs about 30 (I). The steps in a gradient are not checked for it.
 
 **Tried and left out** (model, average and leaves):
 

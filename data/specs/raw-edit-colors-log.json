@@ -1,6 +1,6 @@
 {
  "name": "raw-edit-colors-log",
- "description": "The log's block header names the dictionary data/logdict/events-34092c11906299a2.json, which has the events of data/specs/raw-edit-colors.json. Needs the specs of data/builds/raw-edit-colors-2.json before it.",
+ "description": "The log's block header names the dictionary data/logdict/events-34092c11906299a2.json, which has the events of data/specs/raw-edit-colors.json. Needs the specs of data/builds/raw-edit-colors-3.json before it.",
  "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
  "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
  "_build_id": "34092c11906299a2",
