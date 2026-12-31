@@ -25,7 +25,7 @@ EXCEPTION = "Fuji Superia 200 XPRO"  # the cast of its grays misses the limit in
 #: identity has the most foliage gain; the light grays of colour-pop-red and bright-desaturating were 4 and 8 L* too dark before the fitter had its limits
 BATCHES = {
     "1": ((*NEUTRAL, "Kodak Elite 100 XPRO", "Polaroid PX-70 Cold 5", EXCEPTION, "identity", "colour-pop-red"), ("Positive Film", NEUTRAL[0] + ", again", LIFTED, "bright-desaturating", "Polaroid 690 Warm 5", "Fuji FP-100c Negative 2", "teal-orange")),
-    # after the margin for the camera's grays: the fits that it changed, the LUTs over an old limit, and four that no run had
+    # run 2, made to check a margin for the camera's grays (since removed): the fits that it changed, the LUTs over an old limit, and four that no run had
     "2": ((*NEUTRAL, "Kodak Elite 100 XPRO", EXCEPTION, "teal-orange", "colour-pop-red", "bright-desaturating"), ("bleach-bypass", "dimmed-white_F-Log2C", "hue-rotate-20", "split-tone", "velvia-like", "vivid"),
           ("Polaroid Time Zero", "TensionGreen4", "cross-process", "CrispWarm", "BleachBypass1", "Polaroid PX-100UV+")),
 }

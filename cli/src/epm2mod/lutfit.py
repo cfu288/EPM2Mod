@@ -552,12 +552,11 @@ KL = 2.3
 GRAY_LIMIT = 1.25
 #: A miss of the LUT's near-white grays, in L*, from which highlights differ (the page's accuracy HIGHLIGHT_MISS).
 HIGHLIGHT_MISS = 2.0
-#: How much more the camera's grays miss than the model's: the 95th percentile of 20 fits, 10 LUTs (camera, 2026-12-31). The dark,
-#: middle and light third of the ramp and the near-grays, in ΔE, and the near-white grays, in L*.
-GRAY_MARGIN = (0.47, 0.33, 0.5, 0.37, 0.15)
+#: The part of its limit that a group of grays may reach in a fit. Photographs that no fit saw miss by up to a tenth more.
+GRAY_MOST = 0.9
 #: The wall that keeps the grays inside: a cost that is 0 up to this part of a limit and rises from there, in two runs of rising
-#: steepness. It starts below 1, because rounding to the stored values moves the grays.
-WALL_FROM, WALL_STEEP = 0.9, (300, 3000)
+#: steepness. It starts below GRAY_MOST, because rounding to the stored values moves the grays.
+WALL_FROM, WALL_STEEP = 0.8, (300, 3000)
 
 
 def regions_of(words: Any) -> list[dict[str, Any]]:
@@ -1107,13 +1106,13 @@ def fit_lut(
         ]
 
     def gray_misses(L: Any, miss: Any) -> list[float]:
-        """Return the misses of the grays, each with the camera's margin and as a part of its limit: the mean error of the ramp's thirds and of the near-gray
+        """Return the misses of the grays, each as a part of its limit: the mean error of the ramp's thirds and of the near-gray
         colors of photographs, and how far the near-white grays are too light or too dark.
         """
         shift = seqsum((L - ts[:, 0]) * bright_ramp) / max(seqsum(bright_ramp), 1e-12)
-        off = [seqsum(miss * w) / max(seqsum(w), 1e-12) for w in groups] + [abs(shift)]
-        limits = [GRAY_LIMIT] * 4 + [HIGHLIGHT_MISS]
-        return [(v + more) / limit for v, more, limit in zip(off, GRAY_MARGIN, limits)]
+        return [
+            seqsum(miss * w) / max(seqsum(w), 1e-12) / GRAY_LIMIT for w in groups
+        ] + [abs(shift) / HIGHLIGHT_MISS]
 
     def patch_miss(rgb: Any) -> Any:
         """Return the color error of the patches and the misses of the grays."""
@@ -1242,16 +1241,16 @@ def fit_lut(
         fits.append(run(name, p0))
         m["regions"] = regions
         fits.append(run(f"{name}, table", fits[-1][3]))
-    # when the grays of the lowest cost can be visibly off, that fit goes on with the wall
+    # when the grays of the lowest cost are visibly off, that fit goes on with the wall
     lowest = min(fits, key=lambda f: f[0])
-    if lowest[1] >= 1:
+    if lowest[1] >= GRAY_MOST:
         m["regions"] = lowest[4]
         x = lowest[3]
         for wall in WALL_STEEP:
             fits.append(run(f"grays, {wall}", x, wall))
             x = fits[-1][3]
     # of the fits whose grays pass, the one with the lowest cost, and if none passes, the one with the smallest miss of the grays
-    good = [f for f in fits if f[1] < 1]
+    good = [f for f in fits if f[1] < GRAY_MOST]
     chosen = min(good, key=lambda f: f[0]) if good else min(fits, key=lambda f: f[1])
     _, gray, stages, _, m["regions"] = chosen
     G, gain, S, H, A, Pq, cb, cr = stages

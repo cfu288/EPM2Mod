@@ -60,21 +60,24 @@ LIMITS: dict[str, tuple[float, ...]] = {
 
 #: The regions that are over LIMITS since the fitter follows the colors of photographs, with the same margins: these are
 #: strong colors that photographs hardly have, and grays that stay within GRAY_L.
+#: One known miss is a LUT that is not in this folder: Kodak Elite 100 XPRO of the RawTherapee collection. On the camera, the
+#: light third of its gray ramp is off by 1.57 (limit 1.40, today's fit 1.40), and its photo score goes from 2.00 to 1.78
+#: (experiments/2026-12-30-lut-natural-table/NOTES.md, section 6).
 OVER: dict[str, dict[str, float]] = {
     "bleach-bypass.cube": {"highlights": 0.43, "neutrals": 0.33, "saturated": 1.88, "gray L*": 0.82, "red clip %": 3.68},
     "bright-desaturating.cube": {"highlights": 0.76, "neutrals": 0.60, "saturated": 1.34, "gray L*": 1.35},
     "colour-pop-red.cube": {
         "natural": 2.62,
-        "skin": 2.83,
+        "skin": 2.52,
         "highlights": 1.95,
         "neutrals": 2.25,
-        "saturated": 10.30,
+        "saturated": 8.55,
         "gray L*": 1.96,
     },
     "dimmed-white_F-Log2C.cube": {"bright warm": 1.33},
     "hue-rotate-20.cube": {"neutrals": 0.33, "saturated": 2.01},
     "split-tone.cube": {"highlights": 0.31, "gray L*": 0.64, "bright warm": 1.37},
-    "teal-orange.cube": {"skin": 1.08, "highlights": 1.00, "saturated": 5.59},
+    "teal-orange.cube": {"highlights": 1.00, "saturated": 5.14},
     "velvia-like.cube": {"saturated": 0.76},
     "vivid.cube": {"bright warm": 3.97},
 }
