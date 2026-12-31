@@ -196,5 +196,6 @@ In each round, a new agent with the persona of a photographer got only the scree
 1. Round 1: nothing said that a new look pack replaces the user's own film simulations, the message about a film simulation that a version cannot use was far from the download button, and the way to newer film simulations was not clear. All three were changed.
 2. Round 2: the list looked as if it showed what is in the camera. Its title is now "The new ART menu", and the installer says that it does not show the camera's film simulations.
 3. Round 3: nothing important. Minor points stay open: the version list starts at the newest version, Add fills the first empty ART entry and not the highlighted one, and two Portra 800 names are cut off on a phone. The last two are older than this change.
+4. Round 4, after the installer asks about EPM2Mod: the question did not say what to look for on the camera's Firmware screen, one action had two names, and "They replace all 12 entries" was unclear. All three were changed.
 
 A check of the release builds also showed that a camera without a version is no proof of a first install. The installer therefore keeps the film simulations only when the camera gave its version, and asks in every other case.

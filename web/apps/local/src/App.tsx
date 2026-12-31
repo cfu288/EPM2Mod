@@ -431,7 +431,7 @@ function TooOld(props: { label: string; version: ReactNode; onBack?: () => void;
       }
     >
       <p role="alert">
-        EPM2Mod {props.label} is too old for these film simulations. Update your camera, then choose them.
+        EPM2Mod {props.label} is too old for these film simulations. Update EPM2Mod on your camera, then choose them.
       </p>
       {props.version}
     </Step>
@@ -503,7 +503,10 @@ function FilmsStep(props: {
           </>
         }
       >
-        <p>If you are not sure, go to {FIRMWARE_PATH} on the camera. With EPM2Mod, the Body line shows its name.</p>
+        <p>
+          If you are not sure, go to {FIRMWARE_PATH} on the camera. If the Body line has EPM2Mod and a date, select Yes.
+          If it has only a number such as 1.6, select No.
+        </p>
         <div className="grid gap-3 sm:grid-cols-2">
           {build('keep', 'Yes, keep its film simulations', secondary)}
           {build('default', 'No, this is the first install', secondary)}
