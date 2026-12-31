@@ -10,13 +10,16 @@ First start: the settings snapshot, the look pack in the camera and the card's f
 camera is warm, load the batch's look pack, put its RAW on the card, develop it with ART BKT (Natural and 12 film simulations),
 copy the 13 JPEGs to RUN/NAME and delete each from the card after its copy was read back, and compare the colours of Natural
 that an earlier batch had too (KIT/natural.json: of the pilot). Every end, an error and Ctrl-C too: the RAW leaves the card, and the look pack and settings go
-back. Only files that this run made are deleted: the RAW that it wrote, and new JPEGs that carry that RAW's time.
+back, each also when another fails. Only these files are deleted: every LUTC9999.ORF, a name that only test RAWs have, also one that was
+there before the run, and new JPEGs that carry the RAW's time. The camera refuses to delete while a menu or a photo shows, so live view
+opens first.
 RUN/log.jsonl has one line per batch: times, bytes, temperature, Natural's difference.
 
 Exit status: 0 all batches done and the camera put back; 1 stopped or not put back (the last line says what to do)."""
-import argparse, hashlib, json, shutil, signal, sys, time
+import argparse, hashlib, json, re, shutil, signal, sys, time
 from pathlib import Path
 
+LOOK_FILE = "EPM2LOOK.BIN"
 RAW_NAME, RAW_TIME = "LUTC9999.ORF", "2026:11:09 14:54:20"     # the time in the donor's header, which its JPEGs keep
 JPEGS, NATURAL_LIMIT = 13, 1.0
 COOL_EVERY, COOL_MOST = 120, 3600
@@ -61,28 +64,48 @@ class Run:
     def pictures(self):
         self.c.sync(); return self.c.files()
 
+    def ready(self):
+        """Live view, where the camera deletes files and takes the keys."""
+        self.c._shoot(); self.c.live_view()
+
+    def names(self):
+        """The paths of the pictures, and the names of the files in the card's root."""
+        return {f.path for f in self.pictures()} | {n.upper() for n in self.c.root_files(whole=True)}
+
+    def remove(self, f):
+        """Delete a picture, from live view: with a menu or a photo on the screen the camera answers 0x2019."""
+        for last in (False, False, True):
+            self.ready()
+            try: return self.c.remove_file(f)
+            except Exception:
+                if last: raise
+                self.wait(3)
+
     def begin(self):
-        """Save what the end puts back, once; after a cut, take this run's leftovers off the card."""
+        """Save what the end puts back, once; then take a test RAW and this run's leftovers off the card."""
         if not (self.run / "before.json").exists():
-            files = self.pictures()
-            if any(f.name.upper() == RAW_NAME for f in files): raise Stop(f"the card already has {RAW_NAME}, which this run did not write: remove it first")
-            save(self.run / "owner-look-pack.bin", self.c._look_pack()); save(self.run / "card-before.json", sorted(f.name for f in files))
+            names = self.names(); had = sorted(n for n in names if not n.upper().endswith(RAW_NAME))
+            # the last picture's folder, not the newest: after number 9999 the camera opens the next one, which stays, empty
+            folders = [n[:8] for n in had if re.fullmatch(r"\d{3}[^/]{5}/.*", n)]
+            if not folders: raise Stop("the card has no picture: take one photo first")
+            save(self.run / "folder.json", max(folders))
+            save(self.run / "owner-look-pack.bin", self.c._look_pack()); save(self.run / "card-before.json", had)
+            if LOOK_FILE in had: save(self.run / LOOK_FILE, self.c.read_file(LOOK_FILE))
             save(self.run / "before.json", self.c.snapshot())          # last: it marks the backup as whole
-            say(f"saved the settings, the look pack and the names of {len(files)} pictures in {self.run}")
-        else:
-            self.clear()
+            say(f"saved the settings, the look pack and the names of {len(had)} files in {self.run}")
+        self.clear()
 
     def ours(self):
         """The files on the card that this run made."""
         had = set(json.loads((self.run / "card-before.json").read_text())); out = []
         for f in self.pictures():
-            if f.name in had: continue
+            if f.path in had: continue
             if f.name.upper() == RAW_NAME or f.name.upper().endswith(".JPG") and self.c.photo_info(f).taken == RAW_TIME: out.append(f)
         return out
 
     def clear(self):
         for f in self.ours():
-            self.c.remove_file(f); say(f"removed {f.name}, left by a cut")
+            self.remove(f); say(f"removed {f.path}, left on the card")
 
     def cool(self):
         """Wait until the image sensor is not warm; return the last reading."""
@@ -95,16 +118,6 @@ class Run:
             if waited >= COOL_MOST: raise Stop("the camera did not cool down in an hour")
             self.wait(COOL_EVERY); waited += COOL_EVERY
 
-    def folder(self):
-        """The card's last picture folder, for the RAW: the one of the first batch, so that the RAW is always the same file."""
-        kept = self.run / "folder.json"
-        if not kept.exists():
-            from epm2mod import camprim
-            names = [i.name for h in camprim.object_handles(self.c.link) if (i := camprim.object_info(self.c.link, h)).folder and i.name[:3].isdigit()]
-            if not names: raise Stop("the card has no picture folder: take one photo first")
-            save(kept, max(names))
-        return json.loads(kept.read_text())
-
     def batch(self, b):
         """Develop one batch; its folder exists only when all 13 JPEGs are in it and on no card."""
         times, mark = {}, time.monotonic()
@@ -112,8 +125,8 @@ class Run:
             nonlocal mark
             now = time.monotonic(); times[name] = round(now - mark, 1); mark = now
         warm = self.cool(); pack, raw = (self.kit / b["pack"]).read_bytes(), (self.kit / b["raw"]).read_bytes()
-        lap("temperature"); self.c.load_looks(pack); lap("look pack")
-        self.c.write_card([(f"DCIM/{self.folder()}/{RAW_NAME}", raw)])
+        lap("temperature"); self.ready(); self.c.load_looks(pack); lap("look pack")
+        folder = json.loads((self.run / "folder.json").read_text()); self.c.write_card([(f"DCIM/{folder}/{RAW_NAME}", raw)])
         there = [f for f in self.pictures() if f.name.upper() == RAW_NAME]
         if [f.size for f in there] != [len(raw)]: raise Stop(f"the camera lists {[(f.name, f.size) for f in there]}, not one RAW of {len(raw)} bytes")
         # playback does not list a file written over USB, and RAW Data Edit opens playback's last picture: start again
@@ -125,9 +138,9 @@ class Run:
         if len(made) != JPEGS: raise Stop(f"{len(made)} JPEGs, not {JPEGS}")
         part = self.run / (b["name"] + ".part"); shutil.rmtree(part, ignore_errors=True)
         wrong = [f.name for f in made if self.c.photo_info(f).taken != RAW_TIME]
-        copies = self.c.take_off(sorted(made, key=lambda f: f.handle), part); lap("JPEGs off the card")
+        self.ready(); copies = self.c.take_off(sorted(made, key=lambda f: f.handle), part); lap("JPEGs off the card")
         if wrong: raise Stop(f"the camera developed another picture, not {RAW_NAME} ({len(wrong)} JPEGs): their copies are in {part}")
-        self.c.remove_file(there[0])
+        self.remove(next(f for f in self.pictures() if f.name.upper() == RAW_NAME))
         for n, p in enumerate(copies): p.rename(part / f"{n:02d}.jpg")       # 00 Natural, 01 to 12 the ART entries
         jpegs = [(part / f"{n:02d}.jpg").read_bytes() for n in range(JPEGS)]
         seen, kept = colours_of(jpegs[0], self.kit / b["layout"]), self.run / "natural.json"
@@ -143,11 +156,27 @@ class Run:
         part.rename(self.run / b["name"])
 
     def put_back(self):
-        """Take this run's files off the card, and put the look pack and the settings back; return what did not go back."""
-        self.clear(); self.c.load_looks((self.run / "owner-look-pack.bin").read_bytes())
-        left = list(self.c.restore(json.loads((self.run / "before.json").read_text()), self.states).left)
-        has, had = {f.name for f in self.pictures()}, set(json.loads((self.run / "card-before.json").read_text()))
-        return [*map(str, left), *(f"gone from the card: {n}" for n in sorted(had - has)), *(f"new on the card: {n}" for n in sorted(has - had))]
+        """Take this run's files off the card, and put the look pack and the settings back, each also when another fails; return what
+        did not go back."""
+        had, looks, left = set(json.loads((self.run / "card-before.json").read_text())), (self.run / "owner-look-pack.bin").read_bytes(), []
+        def attempt(what, step, tell=True):
+            try: step()
+            except Exception as error: say(f"{what}: {type(error).__name__}: {error}"); left.extend([f"{what}: {error}"] * tell)
+        def look_file():
+            # a cut while the camera loaded a look pack leaves the run's own file here
+            there = LOOK_FILE in self.names()
+            if LOOK_FILE not in had:
+                if there: self.c.remove_file(LOOK_FILE)
+            elif not there or self.c.read_file(LOOK_FILE) != (self.run / LOOK_FILE).read_bytes(): self.c.write_card([(LOOK_FILE, (self.run / LOOK_FILE).read_bytes())])
+        def same_looks():
+            if self.c._look_pack() != looks: raise Stop("the camera holds other film simulations than before")
+        attempt("files of this run", self.clear, tell=False)            # again below, after a possible restart
+        attempt("film simulations", lambda: (self.ready(), self.c.load_looks(looks))); attempt("the card's look pack", look_file)
+        attempt("settings", lambda: left.extend(map(str, self.c.restore(json.loads((self.run / "before.json").read_text()), self.states).left)))
+        attempt("files of this run", self.clear); attempt("film simulations", same_looks)
+        try: has = self.names()
+        except Exception as error: return [*left, f"the card's files cannot be listed: {error}"]
+        return [*left, *(f"gone from the card: {n}" for n in sorted(had - has)), *(f"new on the card: {n}" for n in sorted(has - had))]
 
 
 def check(kit, plan, run):
@@ -178,7 +207,7 @@ def go(connect, kit, run, plan, values, states, only_put_back=False, wait=time.s
             except (Exception, KeyboardInterrupt) as error:
                 why = f"{type(error).__name__}: {error}"; say(f"STOPPED: {why}")
             if (run / "before.json").exists():
-                left = r.put_back(); save(run / "put-back.json", left); say("the camera is put back" if not left else "NOT PUT BACK: " + "; ".join(left))
+                left = r.put_back(); save(run / "put-back.json", left); say("the camera is put back" if not left else "NOT PUT BACK: " + "; ".join(left) + "\nRun the put-back command when the camera is on USB again.")
                 if left: why = why or "not put back"
     except (Exception, KeyboardInterrupt) as error:
         why = f"{why or ''} {type(error).__name__}: {error}".strip()
