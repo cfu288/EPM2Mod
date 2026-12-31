@@ -10,7 +10,7 @@ Evidence labels: V (verified: read from the code or a file, or run in the emulat
 4. When only my SD card is in the computer, the installer reads the version from the update file that it left on the card. If there is none, it asks me, and the newest version is already selected.
 5. When I choose the wrong version, my colors can be slightly different. My camera still works, and it keeps the film simulations it has if it cannot read the new file.
 6. When a film simulation gets better, I get the better one if my firmware supports it, and the older one if it does not.
-7. When I update my firmware, the installer can leave my film simulations alone, and then tells me how to get their newest versions.
+7. When I update my firmware, the installer starts from the film simulations on my SD card, with my own LUTs. I can also install only the firmware. No screen speaks of versions of film simulations.
 8. When I made a film simulation from my own LUT, it works for every version that I can select. I do not have to make it again.
 9. When my camera has Olympus's firmware or a very old EPM2Mod, the tool tells me to install the firmware first.
 
@@ -88,7 +88,37 @@ A camera that gives no version gets the oldest one, 2026.11.30: every release re
 
 ### Installer
 
-This section replaces the earlier installer tables. The design has three steps (Connect, Your plan, On the camera) for every starting state. No part of it is built. Proof labels: **C** seen on a camera, **E** run in the emulator, **I** inferred from code, **U** unknown.
+#### What is built
+
+The installer keeps its five steps and its screens. The owner decided on 2026-12-31 that almost nobody connects the camera to install, and that the screens stay similar to the existing ones. The Film simulations step now starts from the look pack on the SD card:
+
+| On the card | The step starts from | When the user drops something of it |
+|---|---|---|
+| No look pack | The 12 default film simulations | – |
+| Our film simulations | The same ones, with the record that fits the firmware | – |
+| Own LUTs | The same entries. The LUTs go along unchanged | The old file stays on the card as `EPM2LOOK-1.BIN` |
+| A damaged pack, or one of a later format | The 12 defaults | The old file stays on the card as `EPM2LOOK-1.BIN` |
+
+The table shows the step after each event. `flow.table.test.ts` runs it for each of the four cards.
+
+| Event | Start | Firmware | Film simulations | Build | Build failed | Install |
+|---|---|---|---|---|---|---|
+| Card in | Same | Same | Same | Same | Same | Same |
+| Card pulled, or another card | Same | Same | Same, "Put the SD card back", build buttons off | Same | Same, Try again off | Same |
+| Next, Back | Firmware | Start or Film simulations | Firmware | – | Start, Firmware or Film simulations | – |
+| Use these, Write, or Firmware only | – | – | Build | – | Build (Try again) | – |
+| Job ends well | – | – | – | Install | – | – |
+| Job fails | – | – | – | Build failed | – | – |
+| Server refuses | – | – | – | Start, with the reason | – | – |
+| Reload while the server writes | Build | Build | Build | Build | – | – |
+| Reload after the job | – | – | – | – | – | Install, until Home |
+| Home | Start | Start | Start | Locked | Start | Start |
+
+Home clears Disable IBIS, the choice of firmware, and the list. It keeps the card. A connected camera changes no screen. When only film simulations are written, its version decides which records are used.
+
+#### Considered, not built: a plan read from the camera
+
+The rest of the installer part is the record of a larger design with three steps and a plan for each state of the camera. **None of it is built.** Table A stays useful, because it says what a camera holds. Proof labels: **C** seen on a camera, **E** run in the emulator, **I** inferred from code, **U** unknown.
 
 #### Charts
 
@@ -410,8 +440,8 @@ Another camera, any state ──────────────────
 | Film simulation not for the version | Refused with exit status 4. The message names it and the firmware it needs. Nothing is written |
 | Two cameras | Give `--firmware` for the one that is not connected |
 | `install --film` | The level of the build that is installed. No detection |
-| `install` without `--film` | No look pack. The output says how to get the newest versions of the film simulations |
-| `inspect` on any pack | Shows the revision of each record that has one. A pack with a newer format version is reported as one that this tool cannot read |
+| `install` without `--film` | No look pack. The output names the command that writes film simulations |
+| `inspect` on any pack | Names each film simulation. Only `--json` gives its revision. A pack with a newer format version is reported as one that this tool cannot read |
 
 ## 5. What the emulator showed
 

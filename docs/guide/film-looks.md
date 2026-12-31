@@ -6,8 +6,8 @@ The E-PM2 ships with 12 Olympus art filters. A **look pack** (`EPM2LOOK.BIN` on 
 
 You can build `EPM2LOOK.BIN` in three ways:
 
-- **Website tool.** Open the [Film Simulations page](https://cfu288.github.io/EPM2Mod/films) in your browser. Select the firmware version of your camera, then pick film simulations or fit a `.cube` LUT or a HaldCLUT `.png`. Download `EPM2LOOK.BIN` and copy it to the top folder of your SD card.
-- **Downloadable installer.** Download the [latest release](https://github.com/cfu288/EPM2Mod/releases/latest) and open the installer ([steps](../../README.md#using-the-installer)). Open **Film simulations**. If your camera isn't connected, select its firmware version. Choose the entries and select **Next**. Choose your SD card and select **Write to SD card**. This writes the look pack without flashing firmware.
+- **Website tool.** Open the [Film Simulations page](https://cfu288.github.io/EPM2Mod/films) in your browser. Pick film simulations or fit a `.cube` LUT or a HaldCLUT `.png`. If your camera has an older firmware version, select it at the top of the page. Download `EPM2LOOK.BIN` and copy it to the top folder of your SD card.
+- **Downloadable installer.** Download the [latest release](https://github.com/cfu288/EPM2Mod/releases/latest) and open the installer ([steps](../../README.md#using-the-installer)). Choose your SD card and select **Next**. Select **Film simulations only** and then **Next**. Choose the entries and select **Write to SD card**. This writes the look pack without flashing firmware.
 - **Command line.** Run `epm2mod films set` to write a look pack from your terminal ([install](../../README.md#using-the-command-line)):
 
   ```sh
@@ -33,11 +33,13 @@ If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP �
 
 Each load replaces the previous one. Any ART entry left out of the look pack reverts to its Olympus art filter.
 
-When you update EPM2Mod, the camera keeps its film simulations. To get their newest versions, write down the ones that you use, create a new look pack after the update, and load it.
+When you update EPM2Mod, the film simulations in your camera stay the same until you use **Load Looks**.
+
+If your SD card already has a look pack, **Install or update firmware** starts from its film simulations, including your own LUTs. To install only the firmware, select **Firmware only** at the Film simulations step. If you write a look pack without one of your LUTs, the installer keeps the old file on the card as `EPM2LOOK-1.BIN`.
 
 To keep an Olympus art filter, remove the film simulation from its row (**×**) in the installer. On the command line, pass `--film ART6=olympus`.
 
-To restore all 12 Olympus art filters in the installer, select **Film simulations** and set all 12 rows to **Olympus art filters**. On the command line, run `uv run epm2mod films set --card /path/to/card --olympus-filters`. Then load the file as in step 2.
+To restore all 12 Olympus art filters in the installer, select **Film simulations only** and set all 12 rows to **Olympus art filters**. On the command line, run `uv run epm2mod films set --card /path/to/card --olympus-filters`. Then load the file as in step 2.
 
 A photo taken with a film simulation records the film simulation name in its EXIF Image Description. The metadata lists Art Filter as Off.
 
