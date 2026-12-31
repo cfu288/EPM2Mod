@@ -655,9 +655,11 @@ SITE_IDS: dict[str, str | None] = {
     "raw-edit-colors": "raw-edit-colors",
     "snap-focus": "snap-focus",
     "mysets": "mysets",
+    "mysets-by-lens": "mysets-by-lens",
     "disable-ibis": "disable-ibis",
     "webcam": "webcam",
     "tethered-shooting": "tethered-shooting",
+    "playback-over-usb": "playback-over-usb",
     "command-line": None,
     "save-settings": None,
 }

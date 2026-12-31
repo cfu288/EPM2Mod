@@ -12,8 +12,8 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 
 ### Features from GitHub issues
 
-- [ ] **Myset Cycle on the Fn button** ([#99](https://github.com/cfu288/EPM2Mod/issues/99)) and **Mysets by Lens** ([#187](https://github.com/cfu288/EPM2Mod/issues/187), both on branch `lens-myset-2`): all 21 camera cases passed on 2026-12-30. Open: 4 lens changes by hand.
-- [ ] **Show photos in playback with the USB cable in** ([#190](https://github.com/cfu288/EPM2Mod/issues/190), in the build `next-release-3`). On `next-release-2`, 10 of the 12 camera cases passed. The camera kept a deleted photo in its list; `next-release-3` fixes that, and all 15 camera cases passed on 2026-12-31. Next: its guide.
+- [ ] **Myset Cycle on the Fn button** ([#99](https://github.com/cfu288/EPM2Mod/issues/99)) and **Mysets by Lens** ([#187](https://github.com/cfu288/EPM2Mod/issues/187), both on branch `lens-myset-2`): all 21 camera test cases passed on 2026-12-30. Open: the test case `Mysets by Lens.two_lenses`, which a person has to do and which runs with `--when person`. It covers all 4 lens changes by hand. In live view: the same lens off and on again, then the second lens. With the camera off: the first lens. During sleep: the second lens. The guide for Mysets by Lens and its README row are in the last commit of `next-release`, which waits for this case.
+- [ ] **Show photos in playback with the USB cable in** ([#190](https://github.com/cfu288/EPM2Mod/issues/190), in the build `next-release-3`). On `next-release-2`, 10 of the 12 camera cases passed. The camera kept a deleted photo in its list; `next-release-3` fixes that, and all 15 camera cases passed on 2026-12-31. Its [guide](docs/guide/playback-over-usb.md) is written.
 - [ ] **Sharpness in RAW Data Edit** ([#186](https://github.com/cfu288/EPM2Mod/issues/186), branch `raw-edit-sharpness`), -2 to +2, with a value each for Custom1 and Custom2: its camera cases passed on 2026-12-30.
 - [ ] **One build with Sharpness, both Myset features and playback over USB** (`next-release-3`, branch `next-release`): install it and run the camera tests that are due from the Pi. `next-release-1`, without playback over USB, is the fallback.
 - [ ] **More edits for Custom1 and Custom2** in RAW Data Edit (#186), with no code in segment 1: Saturation, hue, saturation and luminance for 8 colors, grain and halation are in the build `raw-edit-colors-4` (branch `raw-edit-colors`, [notes](experiments/2026-12-30-raw-edit-colors/NOTES.md)): emulator only, camera cases next. The strength of the film simulation is open.
@@ -52,6 +52,9 @@ The owner approved these on 2026-12-28.
 ## Experiments after the release
 
 - **More edits in RAW Data Edit after sharpness:** saturation, fade and split toning, individual colors, vignette, grain, and halation (`experiments/2026-12-28-raw-edit-options/NOTES.md`). They belong in RAW Data Edit and not in the film simulations, where a user can't tell whether a change is permanent or affects other film simulations (owner, 2026-12-28).
+- **Date Stamp in RAW Data Edit,** for Custom1 and Custom2 only: the date of the photo in orange digits in a corner, like a film
+  camera, with some halation. Start after the color edits and the release. Probe first: draw one orange bar in the corner before
+  the halation step. It needs a new place for code and RAM. Seven-bar digits need no font file; DSEG is under the OFL 1.1.
 - **Wake the camera on a timer with the cable unplugged.** Probe: send `per rtc setalrm_s 30` (probe B in `experiments/2026-12-11-usb-live-view/HANDS-FREE.md` on branch `feat/usb-live-view`).
 - **Fix the boot lab's card writes.** In the lab, stock firmware with no EPM2Mod code stops a growing file. It stops at 4,608 B in 512 B writes and near 145 KB in 16 KiB writes. The SD model answers every command with status 0 (`experiments/2026-12-19-usb-card-write/NOTES.md` section 4). Until this is fixed, no lab can prove a card write sequence. Next: trace the file layer above the SD driver (owner callback 0x7E5B42FC).
 - **Shorten the webcam's photo pause below 5 s.** The owner accepted 5.07-5.50 s as a known issue for the webcam release (2026-12-15). Queue 012c measured the camera ending the session's recording (0.57 s) and saving the photo (1.55 s) first. Next, run the same script on webcam-2 (queue task blocked/012b). On webcam-2 the pause was 4.26-4.46 s, so this run tells the firmware from the camera.
@@ -60,8 +63,11 @@ The owner approved these on 2026-12-28.
 - **Firmware: write `usb_lcd` once per change.** In a webcam session before the recording starts, and after it, the Debug Log gets about ten equal `usb_lcd` records a second (runs 069 and 070). They push older records out of the 512-record ring in under a minute. No test lost a record because of it.
 - **Highlight-weighted metering.** Probe: find where the metering modes compute the exposure (spot metering at the AF
   point shows the path), and whether a highlight-weighted calculation fits there.
-- **Crop modes with framelines.** Probe: find the crop and aspect path, and draw framelines with the live-view overlay
-  that peaking and the level gauge use.
+- **More aspect ratios, such as 65:24 and 21:9.** Start with the Aspect row of Custom1 and Custom2 in RAW Data Edit (settings
+  515 and 516), because the RAW keeps the whole picture. Probe first: develop one RAW with a changed crop size, and check the
+  JPEG, its thumbnail and its playback.
+- **Crop modes with framelines,** after that. Probe: find the crop and aspect path, and draw framelines with the live-view
+  overlay that peaking and the level gauge use.
 
 ## Myset
 
