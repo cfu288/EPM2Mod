@@ -7,6 +7,7 @@ and one of format version 2. It compares the memory of the 12 ART entries that L
 updated to each later one: the camera goes off with the pack stored and starts with the other image, without a card."""
 import dataclasses, hashlib, itertools, json, struct, sys, zlib
 from pathlib import Path
+import featurecases
 from fanout import Profile
 from featurecases import Bench
 from featurelab import Lab
@@ -15,8 +16,10 @@ from epm2mod.looks import lookfile, records
 from epm2mod.paths import RepoPaths
 
 ROOT = Path(__file__).resolve().parents[3]
-ENTRIES, SIZE, FLAG = 0x7E4D1000, 0x3200, 0x91  # the entries' blocks (ops of card-looks-*.json, _ram) and byte 161's place in one
+ENTRIES, SIZE, FLAG = 0x7E4D1000, 0x3200, 0x3091  # the entries' blocks (ops of card-looks-*.json, _ram) and byte 161's place in one
 CHOICES = ["ART1=velvia", "ART2=portra-400", "ART3=double-x", "ART12=c200"]
+
+featurecases.event_words = lambda build: None  # the first releases have no card runner, and this reads no log
 
 
 def packs():
@@ -36,6 +39,7 @@ def entries(lab, ignore_flag=False):
 
 def load(lab, folder):
     lab.restart(folder.parent / "s.json", card=str(folder)); show_custom_menu(lab); lab.menu("Custom Menu", UTILITY, "Load Looks", choose="Load"); lab.ask("run", ms=2500)
+    lab.restart(folder.parent / "s.json", card=None)  # an entry that the new pack leaves out keeps the old bytes, unused, until the next start
 
 
 def main(work, *builds):
