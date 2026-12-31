@@ -61,7 +61,8 @@ jobs:
       - name: Check the camera helper's memory
         run: '"$RUNNER_TEMP/out/helper-check" 3000'
       # The menu bar app against a fake server and launch script: its status words, the start of a server when the
-      # extension asks for the stream, Start, Stop, the size, and the hold after a Stop (experiments/2026-12-16-menubar).
+      # extension asks for the stream, Start, Stop, the size, and the hold after a Stop (experiments/2026-12-16-menubar),
+      # and tethering (experiments/2026-12-31-mac-tethering).
       - name: Check the menu bar app
         run: |
           out="$RUNNER_TEMP/out"
@@ -99,24 +100,12 @@ jobs:
         run: |
           app="$RUNNER_TEMP/out/EPM2Mod Webcam.app/Contents/MacOS/EPM2Mod Webcam"
           mkdir -p "$RUNNER_TEMP/shots"
-          ( /usr/bin/python3 release/mac/camera-extension/checks/fake-stream.py "$RUNNER_TEMP/frame.jpg" 200 ) &
+          ( /usr/bin/python3 release/mac/camera-extension/checks/fake-stream.py "$RUNNER_TEMP/frame.jpg" 400 ) &
           sleep 2
-          shot() {
-            "$app" --menu-shot "$RUNNER_TEMP/shots/$1.png" "$2" "$3" "$4" "${5:-}" &
-            p=$!
-            for _ in $(seq 15); do kill -0 "$p" 2>/dev/null || break; sleep 1; done
-            kill "$p" 2>/dev/null || true
-          }
-          shot live "Live" "" running "Camera about 31 °C"
-          shot stopped "Stopped" "Select EPM2Mod E-PM2 in a video app to start" stopped
-          shot no-camera "No camera connected" "Turn off, connect USB, turn on, and select MTP" stopped
-          shot connecting "Connecting to camera…" "Keep the camera on and USB connected" running
-          shot firmware "Webcam firmware required" "Choose Open EPM2Mod… to install the firmware" stopped
-          shot battery "Camera battery is low" "Take the battery out and charge it in the charger" stopped
-          shot warm "Live: camera is warm" "Choose Stop to let the camera cool down" running "Camera about 43 °C"
+          /usr/bin/python3 release/mac/camera-extension/checks/menubar/shots.py "$app" "$RUNNER_TEMP/shots"
           ls -l "$RUNNER_TEMP/shots"
           # the preview's cost: CPU time while the menu stays open on a live 30 fps stream, from 3 s to 13 s
-          EPM2MOD_SHOT_WAIT=15 "$app" --menu-shot "$RUNNER_TEMP/shots/preview-cost.png" "Live" "" running &
+          EPM2MOD_SHOT_WAIT=15 "$app" --menu-shot "$RUNNER_TEMP/shots/preview-cost.png" '{"server": {"status": "streaming"}}' &
           p=$!
           sleep 3
           a=$(ps -o time= -p "$p")

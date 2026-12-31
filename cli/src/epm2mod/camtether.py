@@ -601,7 +601,7 @@ class Tether:
                 failures += 1
                 if failures > RECONNECT_TRIES:
                     raise CameraGone(
-                        f"the link failed {failures} times in a row ({error}): switch the camera off and on"
+                        f"the link failed {failures} times in a row: switch the camera off and on, then start again ({error})"
                     ) from None
                 report.reconnects += 1
                 report.note(cam.clock(), "reconnect", why=str(error))

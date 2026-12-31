@@ -1,9 +1,10 @@
 // EPM2Mod Webcam: the menu bar app inside EPM2Mod.app (Contents/Library/LoginItems), a login item once the webcam is
-// set up. Its menu (menuItems in Webcam.swift): the status and what to do, Start or Stop, Picture Size, Mirror, Start
-// at Login, Copy Stream Address, Open EPM2Mod… and Quit. The webcam itself is Webcam.swift.
+// set up. Its menu (menuItems in Webcam.swift): the status and what to do, the webcam, tethering, Start at Login, Open
+// EPM2Mod… and Quit. The webcam and tethering themselves are in Webcam.swift; TetherWindow.swift is the small window.
 // While the picture goes out and the menu is open, a small live picture tops the menu (Preview).
-//   EPM2Mod Webcam --menu-shot FILE STATUS HINT RUNNING [TEMPERATURE]   (checks) open the menu with this state,
-//       capture the screen into FILE with screencapture (after EPM2MOD_SHOT_WAIT s, default 2), and quit
+//   EPM2Mod Webcam --menu-shot FILE STATE   (checks) open the menu, and the small window if there is one, for STATE,
+//       capture the screen into FILE with screencapture (after EPM2MOD_SHOT_WAIT s, default 2), and quit. STATE is
+//       JSON: the server's answer (GET /api/webcam) under "server", and "usb", "folder" (a name) and "folderThere"
 import AppKit
 import ImageIO
 
@@ -14,7 +15,13 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// EPM2Mod.app around this app; its program switches the login item (EPM2Mod menubar login on|off|status).
     let mainApp: URL
     /// A fixed state and the file for its screen capture (--menu-shot).
-    var shot: (state: MenuState, file: String)?
+    var shot: (state: MenuState, file: String, folder: String, folderThere: Bool)?
+    /// The small window of tethering.
+    lazy var window = TetherWindow { [weak self] id in self?.choose(id) }
+    /// The version of the app that an update may have put at this app's place, at the last look.
+    var versionSeen: String?
+    /// Quit was chosen during tethering: the app ends once tethering has stopped, or at this time.
+    var quitBy: Date?
     /// The login item is on (`EPM2Mod menubar status`).
     var login = false
     /// The menu is open.
@@ -64,7 +71,44 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.redraw()
             // the picture started or stopped going out while the menu is open
             self.preview.follow(live: self.shown.live, menuOpen: self.open)
+            if self.quitBy != nil, self.webcam.tether?.going != true { self.quitNow() }
         }
+        let look = Timer(timeInterval: 10, repeats: true) { [weak self] _ in self?.restartAfterUpdate() }
+        RunLoop.main.add(look, forMode: .common)
+    }
+
+    /// Quit during tethering: stop it first, after the files that are being copied, so the camera is free.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard webcam.tether?.going == true else { return .terminateNow }
+        quitBy = Date().addingTimeInterval(30)
+        webcam.stopTethering()
+        // the server ends the run by itself after a stop, so a copy that takes longer goes on without the menu
+        let limit = Timer(timeInterval: 30, repeats: false) { [weak self] _ in self?.quitNow() }
+        RunLoop.main.add(limit, forMode: .common)
+        return .terminateLater
+    }
+
+    private func quitNow() {
+        guard quitBy != nil else { return }
+        quitBy = nil
+        NSApp.reply(toApplicationShouldTerminate: true)
+    }
+
+    /// An update replaced EPM2Mod.app around this app: start the new one, once nothing uses the camera.
+    private func restartAfterUpdate() {
+        let info = NSDictionary(contentsOf: here.appendingPathComponent("Contents/Info.plist"))
+        let disk = info?["CFBundleVersion"] as? String
+        let own = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        defer { versionSeen = disk }
+        guard replaced(own: own, disk: disk, before: versionSeen), !open, !webcam.menu.running, webcam.tether == nil
+        else { return }
+        // the new app quits while this one holds the lock, so it opens after this one has ended
+        let me = ProcessInfo.processInfo.processIdentifier
+        let next = Process()
+        next.executableURL = URL(fileURLWithPath: "/bin/sh")
+        next.arguments = ["-c", "while kill -0 \(me) 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open \"$0\"", here.path]
+        guard (try? next.run()) != nil else { return }
+        NSApp.terminate(nil)
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) { build() }
@@ -84,19 +128,35 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func redraw() {
-        let symbol = shown.live ? "video.fill" : "video"
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "EPM2Mod webcam: \(shown.status)")
+        var symbol = shown.live ? "video.fill" : "video"
+        if !shown.running, let run = shown.tether, !run.stopping {
+            if run.status == "connected" { symbol = "camera.fill" }
+            if run.failed || run.status == "reconnecting" { symbol = "exclamationmark.triangle" }
+        }
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "EPM2Mod: \(shown.status)")
         image?.isTemplate = true
         item.button?.image = image
-        item.button?.toolTip = "EPM2Mod webcam: \(shown.status)"
+        item.button?.toolTip = "EPM2Mod: \(shown.status)"
+        window.show(notice(shown.tether))
         if menu.numberOfItems > 0 { build() }
     }
 
+    /// The ids of the rows in the menu.
+    var built: [String] = []
+
     func build() {
-        menu.removeAllItems()
-        for row in menuItems(shown, width: webcam.width, mirror: webcam.mirror, login: login) {
-            menu.addItem(entry(row))
+        let rows = menuItems(
+            shown, width: webcam.width, mirror: webcam.mirror, login: login, folder: shot?.folder ?? webcam.tetherFolder,
+            folderThere: shot?.folderThere ?? webcam.tetherFolderThere, only: shown.tether?.going == true
+                ? shown.tether?.only ?? webcam.tetherOnly : webcam.tetherOnly)
+        if open, rows.map(\.id) == built {
+            // new words in an open menu: the row under the pointer stays
+            for (row, entry) in zip(rows, menu.items) { fill(entry, row) }
+            return
         }
+        built = rows.map(\.id)
+        menu.removeAllItems()
+        for row in rows { menu.addItem(entry(row)) }
     }
 
     private func entry(_ row: Item) -> NSMenuItem {
@@ -111,30 +171,61 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return entry
         }
         let entry = NSMenuItem(title: row.title, action: nil, keyEquivalent: row.id == "quit" ? "q" : "")
-        entry.isEnabled = row.enabled
-        entry.state = row.checked ? .on : .off
         entry.representedObject = row.id
-        if row.id.isEmpty, row.title == shown.status {
-            entry.attributedTitle = NSAttributedString(
-                string: row.title, attributes: [.font: NSFont.menuFont(ofSize: 0).bold])
-        }
         if !row.children.isEmpty {
             let children = NSMenu()
             children.autoenablesItems = false
             row.children.forEach { children.addItem(self.entry($0)) }
             entry.submenu = children
-        } else if !row.id.isEmpty {
+        } else if !row.id.isEmpty, row.id != "header" {
             entry.target = self
             entry.action = #selector(act(_:))
         }
+        fill(entry, row)
         return entry
     }
 
+    /// Put a row's words and marks into its menu entry.
+    private func fill(_ entry: NSMenuItem, _ row: Item) {
+        if row.id == "-" || row.id == "preview" { return }
+        entry.title = row.title
+        entry.isEnabled = row.enabled
+        if row.id == "header" {
+            entry.attributedTitle = NSAttributedString(
+                string: row.title, attributes: [.font: NSFont.menuFont(ofSize: NSFont.smallSystemFontSize).bold])
+            return
+        }
+        entry.state = row.checked ? .on : .off
+        if row.id.isEmpty, row.title == shown.status {
+            entry.attributedTitle = NSAttributedString(
+                string: row.title, attributes: [.font: NSFont.menuFont(ofSize: 0).bold])
+        } else {
+            entry.attributedTitle = nil
+        }
+        for (child, item) in zip(row.children, entry.submenu?.items ?? []) { fill(item, child) }
+    }
+
     @objc func act(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String else { return }
+        if let id = sender.representedObject as? String { choose(id) }
+    }
+
+    /// Do what a row of the menu or a button of the small window says, by its id.
+    func choose(_ id: String) {
+        guard shot == nil else { return }
         switch id {
         case "start": webcam.start()
         case "stop": webcam.stop()
+        case "tether-start":
+            webcam.startTethering(choose: chooseFolder)
+            UserDefaults.standard.set(webcam.tetherFolder, forKey: "tetherFolder")
+        case "tether-stop": webcam.stopTethering()
+        case "ok": webcam.dismissTether()
+        case "shoot": webcam.shoot()
+        case "folder":
+            guard let picked = chooseFolder() else { return }
+            webcam.tetherFolder = picked
+            UserDefaults.standard.set(picked, forKey: "tetherFolder")
+        case "reveal": NSWorkspace.shared.open(URL(fileURLWithPath: webcam.tetherFolder, isDirectory: true))
         case "mirror":
             webcam.mirror.toggle()
             UserDefaults.standard.set(webcam.mirror, forKey: "mirror")
@@ -152,7 +243,24 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 webcam.width = width
                 UserDefaults.standard.set(width, forKey: "width")
             }
+            if id.hasPrefix("only:") {
+                webcam.tetherOnly = String(id.dropFirst(5))
+                UserDefaults.standard.set(webcam.tetherOnly, forKey: "tetherOnly")
+            }
         }
+    }
+
+    /// The folder picked in the macOS dialog, or nil.
+    func chooseFolder() -> String? {
+        let dialog = NSOpenPanel()
+        dialog.canChooseFiles = false
+        dialog.canChooseDirectories = true
+        dialog.canCreateDirectories = true
+        dialog.prompt = "Choose"
+        dialog.message = "Choose the folder for your photos."
+        if webcam.tetherFolderThere { dialog.directoryURL = URL(fileURLWithPath: webcam.tetherFolder) }
+        NSApp.activate(ignoringOtherApps: true)
+        return dialog.runModal() == .OK ? dialog.url?.path : nil
     }
 
     /// Run EPM2Mod.app's program; its output.
@@ -199,15 +307,27 @@ let saved = UserDefaults.standard.integer(forKey: "width")
 let webcam = Webcam(
     folder: folder, launchScript: script, width: sizes.contains { $0.width == saved } ? saved : 1920)
 webcam.mirror = UserDefaults.standard.bool(forKey: "mirror")
+webcam.tetherFolder = UserDefaults.standard.string(forKey: "tetherFolder") ?? ""
+if let only = UserDefaults.standard.string(forKey: "tetherOnly"), kinds.contains(where: { $0.only == only }) {
+    webcam.tetherOnly = only
+}
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let bar = MenuBar(webcam: webcam, mainApp: mainApp)
 let args = CommandLine.arguments
-if args.count >= 6, args[1] == "--menu-shot" {
-    var state = MenuState(status: args[3], hint: args[4], running: args[5] == "running", live: args[3].hasPrefix("Live"))
-    state.temperature = args.count > 6 ? args[6] : ""
-    bar.shot = (state, args[2])
+if args.count == 4, args[1] == "--menu-shot",
+    let json = try? JSONSerialization.jsonObject(with: Data(args[3].utf8)) as? [String: Any]
+{
+    let server = json["server"] as? [String: Any]
+    let run = (server?["tether"] as? [String: Any]).map { Run($0) }
+    var state = menuState(
+        server: server, tether: run, cameraOnUSB: json["usb"] as? Bool ?? true, launching: false)
+    if state.live, let celsius = server?["celsius"] as? Double {
+        var thermometer = Thermometer()
+        state.temperature = thermometer.update(celsius)
+    }
+    bar.shot = (state, args[2], json["folder"] as? String ?? "", json["folderThere"] as? Bool ?? true)
 }
 app.delegate = bar
 app.run()

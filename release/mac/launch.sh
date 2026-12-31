@@ -3,7 +3,7 @@
 # it (EPM2Mod/) to ~/Library/Application Support/EPM2Mod and starts it there with start.sh. The downloads (uv, Python,
 # Olympus's firmware) stay in that folder between starts: the same from the disk image and from Applications.
 #   launch.sh            open the installer page in the browser (what the app does)
-#   launch.sh --background [--width W]
+#   launch.sh --background [--width W] [--tether FOLDER --only KIND]
 #                        the menu bar app's start: the server with no browser (serve --background), unless one runs
 #   launch.sh ARGS       start.sh ARGS, for tests
 set -u
