@@ -13,7 +13,7 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 ### Features from GitHub issues
 
 - [ ] **Myset Cycle on the Fn button** ([#99](https://github.com/cfu288/EPM2Mod/issues/99)) and **Mysets by Lens** ([#187](https://github.com/cfu288/EPM2Mod/issues/187), both on branch `lens-myset-2`): all 21 camera cases passed on 2026-12-30. Open: 4 lens changes by hand.
-- [ ] **Show photos in playback with the USB cable in** ([#190](https://github.com/cfu288/EPM2Mod/issues/190), in the build `next-release-3`). On `next-release-2`, 10 of the 12 camera cases passed. The camera kept a deleted photo in its list; `next-release-3` fixes that, emulator only. Next: its camera cases.
+- [ ] **Show photos in playback with the USB cable in** ([#190](https://github.com/cfu288/EPM2Mod/issues/190), in the build `next-release-3`). On `next-release-2`, 10 of the 12 camera cases passed. The camera kept a deleted photo in its list; `next-release-3` fixes that, and 14 of its 15 camera cases passed. Next: run the last one, `erase_after_a_delete`, whose test was wrong.
 - [ ] **Sharpness in RAW Data Edit** ([#186](https://github.com/cfu288/EPM2Mod/issues/186), branch `raw-edit-sharpness`), -2 to +2, with a value each for Custom1 and Custom2: its camera cases passed on 2026-12-30.
 - [ ] **One build with Sharpness, both Myset features and playback over USB** (`next-release-3`, branch `next-release`): install it and run the camera tests that are due from the Pi. `next-release-1`, without playback over USB, is the fallback.
 - [ ] **More edits for Custom1 and Custom2** in RAW Data Edit (#186), with no code in segment 1: Saturation (branch `raw-edit-saturation`, built, emulator only), hue, saturation and luminance for 8 colors (`raw-edit-hsl`), grain and halation (`grain-halation-study`), and the strength of the film simulation. One probe build shows the last three on real photos first.
@@ -22,8 +22,8 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 
 ### Film simulations and LUTs
 
-- [ ] **Test Natural's 12-region table in film simulations made from LUTs** ([#191](https://github.com/cfu288/EPM2Mod/issues/191), branch `lut-score`): they are matched to Natural but switch this table off, which likely causes most of the error in foliage. On the camera, a neutral film simulation with the table equals Natural (2026-12-30). Next: fit real LUTs with the table and develop them.
-- [ ] **Positive Film** ([#192](https://github.com/cfu288/EPM2Mod/issues/192), branch `positive-film`), fitted to measurements of a Ricoh GR III: develop it on the camera, and render its menu name preview.
+- [ ] **Test Natural's 12-region table in film simulations made from LUTs** (branch `lut-score`): they are matched to Natural but switch this table off, which likely causes most of the error in foliage. On the camera, a neutral film simulation with the table equals Natural (2026-12-30). Next: fit real LUTs with the table and develop them.
+- [ ] **Positive Film** (branch `positive-film`), fitted to measurements of a Ricoh GR III: develop it on the camera, and render its menu name preview.
 - [ ] **Refine a LUT on the camera with one command** (branch `lut-refine`): fit it with the model, develop the synthetic RAW, measure, and fit again until it stops improving.
 
 ### Test rig
