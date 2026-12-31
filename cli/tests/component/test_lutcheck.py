@@ -26,6 +26,7 @@ from PIL import Image
 import fakecam
 
 from epm2mod import camdevelop, camlink, camprim, camrecipes, lutcheck, lutfit, testraw
+from epm2mod.looks import lookfile
 
 ROOT = support.ROOT
 LAYOUT = testraw.load_layout(ROOT / "data" / "films" / "pb130001-layout.json")
@@ -636,6 +637,12 @@ class CameraCheck(unittest.TestCase):
         data = lutcheck.pack(slots)
         self.assertLessEqual(len(data), 0x10000)  # a pack of 12 film simulations
         self.assertTrue(all(len(s.name.encode()) <= 16 for s in slots))
+
+    def test_the_pack_keeps_which_film_simulations_have_naturals_color_table(self) -> None:
+        cube = lutfit.read_lut("a", (LUTS / "velvia-like.cube").read_text())[0]
+        fit = {k: v for k, v in self.slots[0].fit.items() if k != "natural_regions"}
+        slots = [lutcheck.Slot(n + 1, "a", {**fit, **on}, cube) for n, on in enumerate(({"natural_regions": True}, {"natural_regions": False}, {}))]
+        self.assertEqual([look.natural_regions for look in lookfile.unpack(lutcheck.pack(slots))], [True, False, False])
 
     def test_the_evidence_lines_name_each_file_with_its_sha256(self) -> None:
         files = [(p.relative_to(ROOT).as_posix(), p) for p in lutcheck.checked_files()]
