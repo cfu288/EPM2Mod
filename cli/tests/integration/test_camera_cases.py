@@ -287,8 +287,8 @@ def run(
 ) -> tuple[CameraCase, str, str]:
     """Run a camera case in the emulator; the run, its outcome and the reason. ``quality``: the camera and its Mysets have
     these values of the image quality."""
-    if name.split(".")[0] in testcases.absent_features(ROOT, bench.build):
-        pytest.skip(f"{bench.build} does not have this feature")
+    if name in testcases.absent_cases(ROOT, bench.build):
+        pytest.skip(f"{bench.build} does not have the specs of this case")
     words, test = event_words(bench.build), CASES[name]
     folder = Path(tempfile.mkdtemp(dir=bench.folder))
     card = bench.card(test.card)

@@ -601,7 +601,7 @@ def test_a_full_record_has_every_case_of_the_build_as_it_is_now(monkeypatch: pyt
     some = [SimpleNamespace(id=n, on=(testcases.EMULATOR,), when="", feature="mysets") for n in ("a", "b")]
     monkeypatch.setattr(testcases, "cases", lambda _: some)
     monkeypatch.setattr(testcases, "specs", lambda *_: {"s": "1"})
-    monkeypatch.setattr(testcases, "absent_features", lambda *_: set())
+    monkeypatch.setattr(testcases, "absent_cases", lambda *_: set())
     file = tmp_path / "docs" / "release-tests" / "new-1.json"
     file.parent.mkdir(parents=True)
     assert not testcases.full_record(tmp_path, "new-1")

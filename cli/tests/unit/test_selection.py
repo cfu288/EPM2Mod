@@ -30,8 +30,8 @@ def taken(*options: str) -> frozenset[str]:
 
 
 def nodes(on: str, when: tuple[str, ...], without: Collection[str] = ()) -> set[str]:
-    """The cases that say they can run there, each as FILE::NAME; not those of the features ``without``."""
-    found = [c for c in CASES if on in c.on and c.when in when and c.feature not in without]
+    """The cases that say they can run there, each as FILE::NAME; not those with an id in ``without``."""
+    found = [c for c in CASES if on in c.on and c.when in when and c.id not in without]
     return {f"{c.file.relative_to(ROOT / 'cli').as_posix()}::test_{c.name}" for c in found}
 
 
@@ -49,7 +49,7 @@ def test_the_default_run_needs_only_this_computer() -> None:
 
 def test_an_emulator_run_takes_no_camera_test() -> None:
     found = taken("--on", EMULATOR, "--starts", "all")
-    absent = testcases.absent_features(ROOT, pinned())  # a feature that the build lacks runs from no start settings
+    absent = testcases.absent_cases(ROOT, pinned())  # a case that the build cannot run has no start settings
     assert len(functions(found)) > 50 and nodes(EMULATOR, ("",), absent) <= functions(found)
     only_camera = {n for n in nodes(CAMERA, ("", SOAK, PERSON))} - nodes(EMULATOR, ("",))
     assert only_camera and not functions(found) & only_camera

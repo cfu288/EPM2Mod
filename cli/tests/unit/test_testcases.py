@@ -354,6 +354,17 @@ def test_every_spec_of_the_newest_build_has_a_place() -> None:
     assert [x for x in testcases.uncovered(ROOT, "webcam-17", []) if "this spec" in x] == []
 
 
+def test_a_build_runs_only_the_cases_that_it_has_the_specs_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A case goes when its feature, one that it uses or a spec of its own is not in the build. The rest of the feature stays."""
+    specs = dict.fromkeys(("myset-button-2", "light-box-row-2", "light-box-switch", "light-box-dial"), "")
+    cycle, box = "mysets.fn_goes_through_my_saved_mysets", "Light Box.two_photos"
+    for more, gone in (((), {cycle, box}), (("myset-cycle-3",), {box}), (("playback-cable-2",), {cycle})):
+        monkeypatch.setattr(testcases, "specs", lambda *_, have=specs | dict.fromkeys(more, ""): have)
+        absent = testcases.absent_cases(ROOT, "x")
+        assert absent & {cycle, box} == gone
+        assert not absent & {"mysets.fn", "Light Box.info_skips_the_light_box_when_off"}
+
+
 def test_the_cases_have_names_and_sentences() -> None:
     found = testcases.cases(ROOT)
     features = json.loads((ROOT / testcases.FEATURES).read_text())["features"]

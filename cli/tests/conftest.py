@@ -19,6 +19,7 @@ scenario, the verdict and the seconds. ``-v`` adds what it measured, and ``--che
 from __future__ import annotations
 
 import argparse
+import collections
 import contextlib
 import json
 import os
@@ -316,16 +317,16 @@ def pytest_collection_modifyitems(
         if not build:
             raise pytest.UsageError("--when release needs --build NAME")
         whole = testcases.changed_features(ROOT, build, baseline()["build"])
-    absent = testcases.absent_features(ROOT, build or pinned())
+    absent = testcases.absent_cases(ROOT, build or pinned())
 
     def starts(item: pytest.Item) -> bool:
-        """Whether a test runs from its start settings. In the emulator, a feature that the build lacks runs from none."""
-        kind, feature = mark(item, "starts"), mark(item, "case")
+        """Whether a test runs from its start settings. In the emulator, a case that the build cannot run has none."""
+        kind = mark(item, "starts")
         if base and "profile" not in item.fixturenames:  # type: ignore[attr-defined]
             return False  # only what compares with the baseline
-        if where(item) == (EMULATOR,) and feature in absent:
+        if where(item) == (EMULATOR,) and case_id(item) in absent:
             return False
-        return not kind or kind in kinds or feature in whole
+        return not kind or kind in kinds or mark(item, "case") in whole
 
     keep = [i for i in keep if starts(i)]
     if when == RELEASE:
@@ -722,6 +723,14 @@ def pytest_terminal_summary(
             terminalreporter.line(line)
     for line in config.stash[TOLD]:
         terminalreporter.line(line)
+    if EMULATOR in config.getoption("on"):
+        build = config.getoption("build") or pinned()
+        if absent := testcases.absent_cases(ROOT, build):
+            of = collections.Counter(c.split(".")[0] for c in absent)
+            terminalreporter.line(
+                f"{build} lacks the specs of {len(absent)} cases, which do not run on it in the emulator: "
+                + ", ".join(f"{name} ({n})" for name, n in sorted(of.items()))
+            )
     if took := config.stash[TOOK]:
         terminalreporter.line(
             "the camera session's "

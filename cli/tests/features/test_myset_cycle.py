@@ -45,6 +45,8 @@ from epm2mod import cammovie, camprim, camrecipes
 from epm2mod.camera import HOLD, TEXT_TABLE, card_flags
 from epm2mod.testcases import CAMERA, EMULATOR
 
+#: Every case here needs this spec, and a build can have Mysets without it (testcases.absent_cases).
+SPECS = ("myset-cycle",)
 #: The function code of Myset Cycle in settings 47 and 48, and the texts of its name and its help.
 CYCLE = 2255
 TEXTS = {
