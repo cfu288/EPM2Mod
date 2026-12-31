@@ -291,9 +291,9 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
 | 0x7E9B9C88-0x7E9BA172 | 1258 | listed: experiments/2026-12-07-card-runner/NOTES.md section 3 (code, checked) | USABLE-DATA | data | 496 | 762 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E9BA29F-0x7E9BA2D8 | 57 | listed: experiments/2026-12-30-raw-edit-colors/NOTES.md (code, checked) | USABLE-DATA | data | 54 | 3 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E9BA2D8-0x7E9BA312 | 58 | listed: experiments/2026-12-30-lut-natural-table/NOTES.md section 3 (code, checked) | USED | data | 58 | 0 | ok | ok | ok | ok | ok | ok | - |
-| 0x7E9BA312-0x7E9BA4CA | 440 | listed: experiments/2026-12-30-raw-edit-sharpness/NOTES.md section 5 (code, checked) | USABLE-DATA | data | 411 | 29 | ok | ok | ok | ok | ok | ok | - |
+| 0x7E9BA312-0x7E9BA4CA | 440 | listed: experiments/2026-12-30-raw-edit-sharpness/NOTES.md section 5 (code, checked) | USABLE-DATA | data | 420 | 20 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E9BA4CA-0x7E9BA504 | 58 | listed: gen/playback-cable/PLAN.md, "Code space" (code, checked) | USABLE-DATA | data | 46 | 12 | ok | ok | ok | ok | ok | ok | - |
-| 0x7E9BA504-0x7E9BA868 | 868 | listed: experiments/2026-12-30-raw-edit-sharpness/NOTES.md section 5 (code, checked) | USABLE-DATA | data | 860 | 8 | ok | ok | ok | ok | ok | ok | - |
+| 0x7E9BA504-0x7E9BA868 | 868 | listed: experiments/2026-12-30-raw-edit-sharpness/NOTES.md section 5 (code, checked) | USABLE-DATA | data | 865 | 3 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E9BA868-0x7E9BA8A2 | 58 | listed: experiments/2026-12-30-lut-natural-table/NOTES.md section 3 (code, checked) | USABLE-DATA | data | 56 | 2 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E9BA8A2-0x7E9BB6BA | 3608 | listed: experiments/2026-12-07-card-runner/NOTES.md section 3 (code, checked) | USABLE-CODE | code | 3606 | 2 | ok | ok | ok | ok | ok | ok | code evidence: data/specs/card-runner-2.json (camera log 2026-12-08): jump at 0x7EBF2BE4 to 0x7E9BA9F3 |
 | 0x7E9BB6BA-0x7E9BB74A | 144 | listed: gen/playback-cable/PLAN.md, "Code space" (code, checked) | USABLE-DATA | data | 134 | 10 | ok | ok | ok | ok | ok | ok | - |
@@ -342,16 +342,16 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/raw-edit-saturation.json` (superseded): 56 B in 0x7E9BA2A0-0x7E9BA2D8
 - 0x7E9BA2D8-0x7E9BA312: free none
   - `data/specs/natural-regions.json` (current): 58 B in 0x7E9BA2D8-0x7E9BA312
-- 0x7E9BA312-0x7E9BA4CA: free 0x7E9BA312-0x7E9BA314 (2), 0x7E9BA4AF-0x7E9BA4CA (27)
+- 0x7E9BA312-0x7E9BA4CA: free 0x7E9BA312-0x7E9BA314 (2), 0x7E9BA4B8-0x7E9BA4CA (18)
   - `data/specs/card-runner.json` (superseded): 413 B in 0x7E9BA312-0x7E9BA4AF
-  - `data/specs/raw-edit-colors.json` (current): 411 B in 0x7E9BA314-0x7E9BA4AF
+  - `data/specs/raw-edit-colors.json` (current): 420 B in 0x7E9BA314-0x7E9BA4B8
   - `data/specs/raw-edit-saturation.json` (superseded): 406 B in 0x7E9BA314-0x7E9BA414, 0x7E9BA418-0x7E9BA4AE
   - `data/specs/raw-edit-sharpness.json` (superseded): 410 B in 0x7E9BA314-0x7E9BA4AE
 - 0x7E9BA4CA-0x7E9BA504: free 0x7E9BA4F8-0x7E9BA504 (12)
   - `data/specs/playback-cable-2.json` (current): 46 B in 0x7E9BA4CA-0x7E9BA4F8
-- 0x7E9BA504-0x7E9BA868: free 0x7E9BA860-0x7E9BA868 (8)
+- 0x7E9BA504-0x7E9BA868: free 0x7E9BA865-0x7E9BA868 (3)
   - `data/specs/card-runner.json` (superseded): 815 B in 0x7E9BA504-0x7E9BA833
-  - `data/specs/raw-edit-colors.json` (current): 860 B in 0x7E9BA504-0x7E9BA860
+  - `data/specs/raw-edit-colors.json` (current): 865 B in 0x7E9BA504-0x7E9BA865
   - `data/specs/raw-edit-saturation.json` (superseded): 832 B in 0x7E9BA504-0x7E9BA844
   - `data/specs/raw-edit-sharpness.json` (superseded): 800 B in 0x7E9BA504-0x7E9BA824
 - 0x7E9BA868-0x7E9BA8A2: free 0x7E9BA8A0-0x7E9BA8A2 (2)
@@ -753,14 +753,14 @@ USABLE columns count free bytes only. USED counts bytes of current specs in area
 | kernel | 0 | 10 | 1836 | 40190 | 0 |
 | segment-1 | 4779 | 38 | 12035 | 8665 | 0 |
 | data-image | 0 | 0 | 0 | 0 | 222 |
-| segment-2 | 3042 | 208 | 27774 | 66 | 0 |
+| segment-2 | 3028 | 208 | 27788 | 66 | 0 |
 | segment-3 | 79 | 0 | 8314 | 96 | 0 |
 | overlay-A | 0 | 0 | 0 | 574 | 0 |
 | overlay-B | 0 | 0 | 0 | 892 | 0 |
 | usr1-third | 0 | 0 | 0 | 156 | 0 |
 | sram-image | 0 | 0 | 0 | 32 | 663 |
 | not loaded | 0 | 0 | 0 | 0 | 1586842 |
-| **all** | 7900 | 256 | 49959 | 86153 | 1587847 |
+| **all** | 7886 | 256 | 49973 | 86153 | 1587847 |
 
 ## 5. Hand files
 

@@ -56,7 +56,7 @@ STAGE, IN_USE = 0x7E56B932, 0x6050E08C + 884
 #: Edits for the tests: the 24 color values, a grain and a halation.
 EDITS = [(7 * n) % 15 - 7 for n in range(24)] + [5, 3]
 #: The sha256 of the color table for EDITS, from the Python copy of the firmware's code (scripts/arcs.py of the experiment).
-TABLE = "3fa9256b1b4f8e2ccfd4f9e90c29ae63c9586d38139bea30b530bee9a0b51884"
+TABLE = "4d7005cb4784f202ade26e9fd11df34066273661ed6202be90d790278a53265c"
 
 
 def colors(**values: tuple[int, int, int]) -> list[int]:
@@ -73,9 +73,11 @@ WAYS = {
         colors(yellow=(0, 5, 0), green=(0, 5, 0)), "2a66a4ce33b5d00f0b20bec4a5217cf8e50b384d92d00deef304ebd1f4a08c92",
     ),
     "replaced": (
-        colors(blue=(0, 0, -7), aqua=(-7, 0, 5)), "10c0944e45778a78bb41b76ca61a3ad3de69a8703e1c603963807dd21be64a76",
+        colors(blue=(0, 0, -7), aqua=(-7, 0, 5)), "25d32a206166febc340a55353a7d9cf470abf6ad184cc5c58869c3b6554f6426",
     ),
 }  # fmt: skip
+#: Orange Saturation +1 and Yellow Saturation -7 in Natural.
+ONE_STEP = "09e2dc5be63b21077c74d9bdebad5b6cdb733ce9f798344193edb0503e74a3f9"
 #: The first of them in a film simulation, which has no regions of its own.
 NO_REGIONS = "b4e580da85b98ecd3d11c7a643d2cb7b934536869919d1bd70d65e8e01c27bd6"
 #: Not 0: the film simulation in ART 1 keeps the color regions of Natural (gen/natural-regions).
@@ -390,6 +392,23 @@ def test_regions_replaced(lab: Lab, p: Profile) -> None:
     on=EMULATOR,
     new=True,
     not_on_camera=STAGE_ONLY,
+    card="raw",
+    given=on_row(CUSTOM1, NATURAL, custom1=colors(orange=(0, 1, 0), yellow=(0, -7, 0))),
+    starts=no_display,
+    covers=["raw_colors/one-step"],
+)
+def test_neighbors_with_opposite_signs(lab: Lab, p: Profile) -> None:
+    """Orange Saturation +1 next to Yellow Saturation -7 leaves the effect of Yellow between the two."""
+    _, _, table = halfway(lab)
+    lab.saw("sha256 of the table", hashlib.sha256(table).hexdigest())
+    assert hashlib.sha256(table).hexdigest() == ONE_STEP
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
     card="raw looks",
     given=on_row(CUSTOM1, FILM, looks=True, custom1=WAYS["kept"][0]),
     starts=no_display,
@@ -644,6 +663,7 @@ CARD_RAW = "LUTC9999.ORF"
 AREAS = {
     "blue": (120, 400, 300, 500),
     "yellow": (2030, 400, 2130, 500),
+    "between orange and yellow": (1800, 400, 1900, 500),
     "sky": (184, 662, 734, 772),
     "skin": (184, 932, 2214, 1042),
     "leaves": (2424, 932, 4454, 1042),
@@ -874,6 +894,29 @@ def test_the_ways_in_natural(c: CameraCase) -> None:
 def test_the_ways_in_a_film_simulation(c: CameraCase) -> None:
     """In a film simulation, the same three edits leave the colors that they do not name."""
     ways(c, FILM, ["no regions", "replaced"])
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=150,
+    card="raw",
+    covers=["raw_colors/one-step"],
+    camera_only=PICTURES,
+)
+def test_one_step_of_a_neighbor(c: CameraCase) -> None:
+    """With Yellow Saturation at -7, one step of Orange Saturation from 0 to +1 changes the colors between the two by one step too,
+    and leaves the effect of Yellow there."""
+    c.start({**DEVELOP, 111: NATURAL, 363: 0, CUSTOM1_MODE: NATURAL, 511: 0})
+    bring_raw(c)
+    jobs = [colors(), *(colors(yellow=(0, -7, 0), orange=(0, n, 0)) for n in (0, 1))]
+    zero, yellow, both = map(look, developed(c, [(j, True) for j in jobs]))
+    name = "between orange and yellow"
+    # Cb and Cr. The model: +23 and -15 by the edit of yellow, then -3 and +2 by the step. It was -20 and +14 before raw-edit-colors-4.
+    limits(c, f"{name}, blue by the edit", yellow[name][1] - zero[name][1], 12, 34)
+    limits(c, f"{name}, blue by the step", both[name][1] - yellow[name][1], -6, 0)
+    limits(c, f"{name}, red by the step", both[name][2] - yellow[name][2], 0, 5)
+    limits(c, "yellow, blue by the step", both["yellow"][1] - yellow["yellow"][1], -1.5, 1.5)  # fmt: skip
 
 
 def with_regions() -> bytes:

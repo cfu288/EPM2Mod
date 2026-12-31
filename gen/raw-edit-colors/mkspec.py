@@ -1,4 +1,4 @@
-"""Write the spec raw-edit-colors, the log spec and dictionary, and the build raw-edit-colors-3: natural-regions-1 with Saturation,
+"""Write the spec raw-edit-colors, the log spec and dictionary, and the build raw-edit-colors-4: natural-regions-1 with Saturation,
 Color, Hue, Saturation of that color, Luminance, Grain, Halation and All Edits on the Custom1 and Custom2 strips of RAW Data Edit.
 
     uv run python gen/raw-edit-colors/mkspec.py WORKDIR
@@ -49,8 +49,8 @@ sharp, runner = sat.sharp, sat.runner
 NAME, BASE_BUILD, BUILD, LABEL = (
     "raw-edit-colors",
     "natural-regions-1",
-    "raw-edit-colors-3",
-    "2027.04.05",
+    "raw-edit-colors-4",
+    "2027.04.06",
 )
 AREAS = {
     ".p01": ("p01", "p01"),  # only tables
@@ -109,12 +109,14 @@ def layout():
     for name, size in (
         ("TABLE", 3028), ("VALUES", 28), ("WEIGHTS", 4), ("PAIR0", 4), ("SLOT", 4), ("SAVED", 4 * 33), ("CELLS", 64 * len(TEXTS)),
         ("RECORDS", 28 * nodes), ("ORDER", 4 * (9 + len(ROWS))), ("ICONS", 16 * (9 + len(ROWS))), ("LABELS", 12 * (6 + len(ROWS))),
-        ("BARS", 20 * (9 + len(ROWS))), ("LISTS", lists), ("POINT", 96), ("ARCLIST", 24), ("RING", 4), ("LEVELS", 119),
+        ("BARS", 20 * (9 + len(ROWS))), ("LISTS", lists),
+        # POINTS writes past both ends of POINT, and RUN uses the 124 bytes from POINT on for words
+        ("LEVELS", 120), ("POINT", 96), ("ARCLIST", 24), ("RING", 4),
     ):  # fmt: skip
         out[name] = at
         at += size
     print("RAM: %d B, %d B left" % (at - RAM, RAM_END - at))
-    assert at <= RAM_END
+    assert at <= RAM_END and not out["POINT"] % 4
     return out
 
 

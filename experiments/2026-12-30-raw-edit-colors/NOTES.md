@@ -46,7 +46,7 @@ After the aspect ratio and before Noise Filter:
 |---|---|---|
 | A1 | Both strips have the rows of section 2 in that order. Olympus's rows keep their order and values | emulator: screenshots, settings |
 | A2 | Each slot keeps its own 26 values, and they stay after power-off | emulator |
-| A3 | A development uses the color table that the Python encoder makes from the slot's values | emulator: 3,028 bytes equal, sha256 `3fa9256b1b4f8e2ccfd4f9e90c29ae63c9586d38139bea30b530bee9a0b51884` for the test's values |
+| A3 | A development uses the color table that the Python encoder makes from the slot's values | emulator: 3,028 bytes equal, sha256 `4d7005cb4784f202ade26e9fd11df34066273661ed6202be90d790278a53265c` for the test's values |
 | A4 | The table is used in each Picture Mode, film simulation and Olympus filter except Dramatic Tone and i-Enhance, in sRGB and Adobe RGB | emulator |
 | A5 | With all rows at 0 the camera's numbers for the image hardware and the JPEG are those of the build without the feature | emulator: memory equal; camera: every pixel equal |
 | A6 | After a development every changed word is Olympus's again, also after an error, a key press or power-off. [Current], the other slot and ART BKT have no edit | emulator |
@@ -59,10 +59,11 @@ After the aspect ratio and before Noise Filter:
 | A13 | Halation 7: beside the bright square 8 codes or more of red. The middle of the square moves by 1 code or less, and so do dark areas far from it | camera |
 | A14 | An edit of one color leaves Natural's own color regions on. The log says which of the four ways of section 8 was used, and why | emulator: table bytes, decoded log |
 | A15 | In each of the ways, colors that the edit does not name move by 1.5 codes or less, or by 4 when the edit replaces Natural's regions | camera |
+| A16 | With Yellow Saturation at -7, a step of Orange Saturation from 0 to +1 changes the colors between the two by 6 codes or less (model: 3, before 20) | camera |
 
 ## 4. Test plan
 
-**Integration, emulator** (`cli/tests/features/test_raw_colors.py`): at least one case for each of A1 to A10 and A14. Expected tables come from
+**Integration, emulator** (`cli/tests/features/test_raw_colors.py`): at least one case for each of A1 to A10 and A14, and the table of A16. Expected tables come from
 `arcs.py`, the halation picture from a Python copy of the step, the rest from fixed numbers.
 
 **End to end, camera** (same file). Each case puts the synthetic RAW of `make_raw.py` on the card, develops it with Custom1 and
@@ -75,6 +76,7 @@ all rows at 0, then with the edit, and compares the two JPEGs. No shutter press 
 | `test_the_ways_in_natural` | Natural: 0, Blue Luminance -7 (regions kept), Yellow and Green Saturation +5 (region 9 first), Blue Luminance -7 with Aqua Hue -7 and Luminance +5 (replaced) | A15 and the ways in the log |
 | `test_the_ways_in_a_film_simulation` | film simulation: the same | A15 and the ways in the log |
 | `test_the_ways_with_regions` | A film simulation that keeps the regions of Natural: 0, and the first two of these edits. The case loads its own look pack and puts yours back | A15 and the ways in the log |
+| `test_one_step_of_a_neighbor` | Natural: 0, Yellow Saturation -7, the same with Orange Saturation +1 | A16 |
 | `test_the_next_photo` | a photo, a development with Saturation +2 and all eight colors at Saturation +7, a photo | the means of the two photos differ by 3 codes or less (two shutter presses) |
 
 The camera cases of Sharpness (`test_raw_sharpness.py`) and Saturation (`test_raw_saturation.py`) run on the same build.
@@ -95,9 +97,9 @@ The camera cases of Sharpness (`test_raw_sharpness.py`) and Saturation (`test_ra
 - The values are 63 bytes for each slot, in the settings 15003 to 15065 and 15066 to 15128: 26 values, the state of All Edits, and a
   copy of the values for All Edits On. Setting 293 is 60 after Reset Full. The next use of a slot then clears both.
 - The code is in the place of the developer commands p01, p03, p05 to p11 and p13 to p33 of the PENPAL accessory, in segment 2. Nothing is
-  in segment 1 or the kernel. Fixed tables stand in eight unused holes and in p01. 37 B of code space
-  (27, 8 and 2 in three places) are left.
-- RAM: 7,151 B from 0x7E4F7410, 1 B is left. Below it stands the frame list, which ends at 0x7E4F7408 and has a fixed size. Above it, at
+  in segment 1 or the kernel. Fixed tables stand in eight unused holes and in p01. 23 B of code space
+  (18, 3 and 2 in three places) are left.
+- RAM: 7,152 B from 0x7E4F7410, nothing is left. Below it stands the frame list, which ends at 0x7E4F7408 and has a fixed size. Above it, at
   0x7E4F9000, stands the ring of the Debug Log, also of a fixed size. Olympus's image has only 0xFF there, and no stack (V code). A later
   feature needs another place. No spec of this build names 0x7E4CA000 to 0x7E4CFFFF (24 KB). If that cannot be used, the feature
   has to share the picture lists of the rows (1,988 B), or Grain, Halation and the colors lose rows.
@@ -105,8 +107,12 @@ The camera cases of Sharpness (`test_raw_sharpness.py`) and Saturation (`test_ra
 
 ## 6. Results in the emulator (build raw-edit-colors-2, 2026-12-31)
 
-`raw-edit-colors-3` differs from it in the 16 picture numbers of the Color row, the build name and the label. On build 3 `test_raw_colors.py` (84
-runs), the rehearsal of the ten camera cases, the start-up check and the update-path check pass.
+`raw-edit-colors-3` differs from it in the 16 picture numbers of the Color row, the build name and the label.
+
+`raw-edit-colors-4` has the rule of section 8 for two neighbors with opposite signs. On it all of this ran again: 1,178 runs from all starts, the
+console, `devcheck.py` (99 comparisons), 420 random edits and 22 of 22 rehearsal runs of the eleven camera cases. All pass.
+
+Results of build 2:
 
 - `test_raw_colors.py`, `test_raw_saturation.py`, `test_raw_sharpness.py` and `test_raw_art_bkt.py` pass from all starts: 1,151 runs.
 - 60 random edits in each of seven kinds of picture (Natural in sRGB and Adobe RGB, Vivid, Muted, Portrait in Adobe RGB, Soft Focus, a
@@ -131,7 +137,7 @@ runs), the rehearsal of the ten camera cases, the start-up check and the update-
 - The row texts are in English in every menu language.
 - The Grain and Halation bars also draw the unused half below 0. LEFT at 0 changes nothing (V emulator). Each scale of this screen has its 0 in the
   middle. A row of the numbers 0 to 7 is possible with Olympus's pictures 0x68 and 0x7F, but the row's own picture comes from the same list, so
-  it needs two more lists: 128 B of RAM and about 60 B of code (I). 1 B and 37 B are free.
+  it needs two more lists: 128 B of RAM and about 60 B of code (I). No RAM and 23 B of code space are free.
 - What the overall Saturation does in Grainy Film, Diorama, Dramatic Tone and Key Line is U.
 
 ## 8. Why Natural's own color regions stay on
@@ -153,27 +159,36 @@ hue, saturation and luminance, so the edit is cut into arcs of the hue circle in
 | 4, replaced | too many arcs (reason 1), a hard border (2), or no arc can be first (3) | 1.04, 3.35 |
 
 Way 4 is the probe's: region 0 has the pluses, region 6 the minuses, and Natural's regions are off. All eight colors with alternating signs
-need eight arcs, so they take it. The steps between neighbors in a gradient stay within 5.3 codes of the unedited picture in every way.
+need eight arcs, so they take it. The steps between neighbors in a gradient stay within 5.5 codes of the unedited picture in every way.
 
-How often random edits take way 4 (model): with values up to 7, never for one color, 1 to 2 % for two, 7 to 9 % for three, 15 to 17 % for four
-and 53 to 64 % for eight. With values up to 3, never for two and about 22 % for eight.
+How often random edits take way 4 (model, values up to 7): never for one color, about 3 % for two, 6 % for three, 15 % for four and 61 % for eight.
+With values up to 3 it is 1 % or less for up to four colors and 27 % for eight.
 
-**One step of one value** (model, 1.25 is just visible; 57,600 random pairs of neighboring settings for the shares, the average and the leaves,
-11,200 for the photos):
+**Two neighbors with opposite signs.** The sign has to change at a point that is 0. Up to build 3 that was always the point halfway between the two
+colors. Orange Saturation from 0 to +1 next to Yellow Saturation -7 then took away half of what Yellow does between the two, and one photo moved by
+7.6. Now the smaller one of the two points at the change becomes 0. The steps in a gradient are the same with both rules, 5.5 codes at most over
+the unedited picture (same random edits).
+
+**One step of one value** (model, 1.25 is just visible; build 4, values up to 7, Natural in sRGB; 25,200 random pairs of neighboring settings, and
+7,200 others for the photo with the largest change):
 
 | The step | Share of steps | All photo colors: middle, largest | Leaves: middle, largest | Photo with the largest change: middle, largest |
 |---|---|---|---|---|
-| stays in its way | 96 to 97 % | 0.13, 1.96 | 0.00, 3.96 | 0.7, 8.0 |
-| goes from way 1 to 2, or back | 0.3 to 2.3 % | 0.26, 0.93 | 0.63, 1.84 | 1.7, 3.2 |
-| goes to or from way 4 | 0.9 % with 2 or 3 changed colors, 1.8 % with 4, 3.3 % with 5 to 8 | 1.02, 2.13 | 2.99, 4.77 | 3.5, 7.7 |
+| stays in its way | 97 % | 0.12, 1.88 | 0.00, 3.80 | 0.7, 7.1 |
+| goes from way 1 to 2, or back | 1.1 % | 0.26, 0.70 | 0.63, 1.84 | 1.7, 3.2 |
+| goes to or from way 4 | 0.9 % with 2 or 3 changed colors, 1.7 % with 4, 2.9 % with 5 to 8 | 1.03, 2.10 | 2.99, 4.20 | 3.5, 7.7 |
 
-So a step to or from way 4 is visible in a photo with leaves, also in colors that the step does not name. The numbers are for Natural in sRGB
-and values up to 7.
+A step that also changes a sign between two neighbors, and stays in its way, moved one photo by up to 5.3 with 2 or 3 changed colors and by up to 8.0
+with 4 to 8. Now it is 2.6 and 5.8.
 
-**The largest cause is not way 4.** Between two colors with opposite signs the edit is 0 halfway, whatever their size. Orange Saturation from 0 to
-+1 next to Yellow Saturation -7 takes away half of what Yellow does between the two: one photo moves by 7.6. If instead the smaller of the two
-points at the change of sign became 0, the largest change of a photo with 2 or 3 changed colors falls from 6.0 to 2.6, and with 4 to 8 colors
-from 8.0 to 5.8. This is not built: 2 B are free in that place, and it needs about 30 (I). The steps in a gradient are not checked for it.
+**Known limit: a step to or from way 4 is visible** in a photo with leaves, also in colors that the step does not name. What it would take (not built):
+
+- With up to four changed colors the reason was always a border (reason 2) in 1,200 random edits, never too many arcs. So fewer arcs do not help
+  there. A smaller hue shift at that border could, or a test of what the border does in a photo in place of the fixed limit of 800.
+- With eight colors 101 of 183 replaced edits had too many arcs. Merging neighbors with equal signs brings nothing, because an arc already ends only
+  where a sign changes or after 12 points. An arc with one small value could go to 0, but dropping whole colors was worse (below).
+- Way 4 with the leaves' part of Natural's regions in the edit's two regions would make the change itself smaller (I): the edit then starts from
+  Natural's effect in place of 0.
 
 **Tried and left out** (model, average and leaves):
 

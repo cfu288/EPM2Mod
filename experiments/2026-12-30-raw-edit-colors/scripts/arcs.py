@@ -50,12 +50,20 @@ NATURAL_MASK = 0x38F  # Muted has all of them but region 3
 
 
 def points(values):
-    """32 points x (hue, saturation, lightness), -84 to 84. Between two points of opposite signs there is a 0."""
+    """32 points x (hue, saturation, lightness), -84 to 84. Where the sign changes, the smaller one of the two points there becomes 0."""
     node = SPLIT @ np.asarray(values, int)
-    after = np.roll(node, -1, 0)
-    out = np.empty((32, 3), int)
-    out[::2], out[1::2] = 2 * node, np.where(node * after < 0, 0, node + after)
-    return out
+    raw = np.empty((32, 3), int)
+    raw[::2], raw[1::2] = 2 * node, node + np.roll(node, -1, 0)
+    out = [raw[30].copy()]
+    for k in range(31, 31 + 36):  # once around, with two points before and four behind
+        out.append(raw[k % 32].copy())
+        for axis in range(3):
+            before, now = out[-2][axis], out[-1][axis]
+            if now * (before + now) <= 0:
+                out[-1][axis] = 0
+            elif before * (before + now) <= 0:
+                out[-2][axis] = 0
+    return np.array(out[2:34])
 
 
 def arcs(v):

@@ -119,32 +119,42 @@ EDITED:
     ret [d2,d3,a2,a3],44
 
 .text 1                          # the places of p05 to p11
-# POINT = 32 points of hue, saturation and lightness, -84 to 84. Between two points of opposite signs there is a 0.
+# POINT = 32 points of hue, saturation and lightness, -84 to 84. Where the sign changes, the smaller one of the two points there becomes
+# 0. The way goes once around and starts at 0 four points before POINT, in LEVELS: from the second one on the points are right. It ends
+# two points behind POINT, in ARCLIST.
 POINTS:
-    mov POINT,a2
+    mov POINT-12,a2
     mov VALUES,a3
-1:  clr d3
-    call NODE,[d2,d3],12
-    mov d0,d2
+1:  mov 14,d3
+    clr d2
 2:  inc d3
     call NODE,[d2,d3],12
-    mov d2,d1
-    add d1,d1
-    movbu d1,(a2)
-    mov d2,d1
-    mul d0,d1
-    cmp 0,d1
-    blt 3f
+    add d0,d0
+    sub d2,d0
+    asr 1,d0
+    mov d0,a1                    # half the way to the next node
+3:  add a1,d2                    # this point, twice for each node
+    movbu (a2),d0
+    extb d0                      # the one before it
+    add 3,a2
+    movbu d2,(a2)
     mov d2,d1
     add d0,d1
-    bra 4f
-3:  clr d1
-4:  movbu d1,(3,a2)
-    add 6,a2
-    mov d0,d2
-    cmp 16,d3
+    mul d1,d0
+    mul d2,d1
+    mov a2,a0
+    cmp 0,d1
+    ble 4f                       # the sum has the other sign: this one is the smaller one
+    add -3,a0
+    cmp 0,d0
+    bgt 5f
+4:  clr d1
+    movbu d1,(a0)
+5:  not d3
+    blt 3b
+    cmp 33,d3
     bne 2b
-    add -95,a2
+    add -113,a2
     inc a3
     cmp VALUES+3,a3
     bne 1b
@@ -261,11 +271,11 @@ ARCS:
     inc4 a2
     bra 1b
 8:  mov 7,d0
-    ret [d2,d3,a2,a3],36
+    bra 1f
 9:  mov a2,d0
     sub ARCLIST,d0
     lsr 2,d0
-    ret [d2,d3,a2,a3],36
+1:  ret [d2,d3,a2,a3],36
 
 # d0 = a cut. d0 = 1 when colors turn upward there to a point with lightness, -1 when they turn downward to one, else 0
 SIDE:

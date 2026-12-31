@@ -159,7 +159,7 @@ uv run python gen/raw-edit-probe/mkspec.py "$work/raw-edit-probe"
 # dictionary and the build natural-regions-1
 uv run python gen/natural-regions/mkspec.py "$work/natural-regions"
 # then raw-edit-colors on natural-regions-1: Sharpness, Saturation, eight colors, Grain, Halation and All Edits for the RAW Data
-# Edit slots; it writes its log dictionary and the build raw-edit-colors-3
+# Edit slots; it writes its log dictionary and the build raw-edit-colors-4
 uv run python gen/raw-edit-colors/mkspec.py "$work/raw-edit-colors"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }

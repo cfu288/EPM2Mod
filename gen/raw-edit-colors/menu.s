@@ -180,6 +180,13 @@ GET:
 STORE:
     jmp SETINFO
 
+# Copy d1 bytes from a0, or for Custom2 (d2 = 1) from a0 + d1, to a1; a1 = the end of the copy
+COPY:
+    cmp 0,d2
+    beq 1f
+    add d1,a0
+1:  bra WORDS
+
 .text 1                          # the places of p05 to p11
 # Olympus's table of the values that a setting can take has no record for these settings. The camera made lists of the records in
 # RAM when it started: put a record for each new row in front of them.
@@ -357,13 +364,6 @@ TABLES:
     cmp ROWS_END,a2
     bne 5b
     ret [d2,d3,a2,a3],56
-
-# Copy d1 bytes from a0, or for Custom2 (d2 = 1) from a0 + d1, to a1; a1 = the end of the copy
-COPY:
-    cmp 0,d2
-    beq 1f
-    add d1,a0
-1:  bra WORDS
 
 # a2 = a row: for each of its values, add {value, word} to a3; the words are 16-bit numbers at a1, d0 bytes apart
 LIST:
