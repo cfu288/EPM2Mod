@@ -36,8 +36,8 @@ from epm2mod.label import ADDRESS, label_of_file  # noqa: E402
 from epm2mod.looks import lookfile, records  # noqa: E402
 from epm2mod.looks.lookfile import ColourLook, MonoLook  # noqa: E402
 from epm2mod.looks.records import Firmware  # noqa: E402
+from epm2mod import testplan  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
-from epm2mod.releasing import firmware_list  # noqa: E402
 
 PATHS = RepoPaths(ROOT)
 HAVE_STOCK = stock.stock_path(PATHS, stock.EPM2_V16).is_file()
@@ -55,7 +55,7 @@ except ImportError:  # pragma: no cover
 #: films, all colour looks): the test vector of docs/reference/look-file-format.md.
 CARD_LOOKS_SHA256 = "d566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598"
 
-NEWEST = records.load(PATHS).firmware[-1]
+NEWEST = records.released(PATHS)[-1]
 
 CURVE = tuple(min(1023, k + k // 2) for k in range(1024))
 GREY = (77, 150, 29) * 3
@@ -244,19 +244,21 @@ class PackTests(unittest.TestCase):
 
     def test_the_film_records_are_current(self) -> None:
         data = json.loads(PATHS.film_records.read_text())
-        firmware = data.pop("firmware")
         self.assertEqual(
             data,
             lookpack.web_data(PATHS),
             "run: uv run python web/scripts/export_films.py",
         )
-        released = firmware_list(PATHS)
-        if released:  # a checkout without the release tags cannot say
-            self.assertEqual(
-                firmware,
-                released,
-                "run: git fetch --tags; uv run python web/scripts/export_films.py --firmware",
-            )
+
+    def test_the_released_firmware_comes_from_the_tags(self) -> None:
+        """In a checkout: the first three releases have look level 1. Without tags, the message says what to run."""
+        first = [Firmware(label, 1) for label in ("2026.11.30", "2026.12.11", "2026.12.29")]
+        self.assertEqual(list(records.released(PATHS)[:3]), first)
+        with (
+            mock.patch.object(testplan, "released_builds", lambda _: []),
+            self.assertRaisesRegex(BuildError, "git fetch --tags"),
+        ):
+            records.released(PATHS)
 
     def test_a_fit_with_a_matrix_and_two_tables_gives_a_black_and_white_look(
         self,
@@ -364,7 +366,7 @@ class ChoiceTests(unittest.TestCase):
             records.looks_of_choices(both, ["ART2=olympus"], Firmware("2026.11.18", 0))
 
     def test_the_level_of_a_label(self) -> None:
-        known = records.load(PATHS)
+        known = records.released(PATHS)
         own = Firmware("2027.02.01", 2)
         for label, level in (
             ("2026.11.29", 0),  # older than every final release
@@ -378,14 +380,14 @@ class ChoiceTests(unittest.TestCase):
                 self.assertEqual(found, Firmware(label, level))
         self.assertEqual(records.newest_firmware(known, own), own)
         older = Firmware("2026.11.18", 1)
-        self.assertEqual(records.newest_firmware(known, older), known.firmware[-1])
+        self.assertEqual(records.newest_firmware(known, older), known[-1])
         self.assertEqual(records.level_of_specs(["data/specs/natural-regions.json"]), 2)
         self.assertEqual(records.level_of_specs(["data/specs/card-looks-11.json"]), 1)
 
     def test_films_set_finds_the_firmware(self) -> None:
         """The option, else the camera (the oldest version if it gives none), else the card's update file, else the newest version."""
         newest = records.newest_firmware(
-            records.load(PATHS), records.firmware_of_build(PATHS.pinned_build())
+            records.released(PATHS), records.firmware_of_build(PATHS.pinned_build())
         ).label
         rows = (
             (["--firmware", "2026.11.30"], "2026.12.29", True, 0, "2026.11.30", "option"),
@@ -456,7 +458,6 @@ class ChoiceTests(unittest.TestCase):
         broken_record["films"][0]["records"] = ["AAAA"]
         wrong_revision = json.loads(json.dumps(raw))
         wrong_revision["films"][0]["records"] *= 2
-        no_firmware = {**raw, "firmware": []}
         wrong_name = json.loads(json.dumps(raw))
         wrong_name["films"][0]["name"] = "Other"
         wrong_entry = json.loads(json.dumps(raw))
@@ -468,7 +469,7 @@ class ChoiceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "data" / "films").mkdir(parents=True)
             paths = RepoPaths(write_manifest(Path(folder)))
-            for bad in (broken_record, wrong_name, wrong_revision, no_firmware, wrong_entry, a_preset, eleven, []):
+            for bad in (broken_record, wrong_name, wrong_revision, wrong_entry, a_preset, eleven, []):
                 paths.film_records.write_text(json.dumps(bad))
                 with self.assertRaises(BuildError, msg=str(bad)[:60]):
                     records.load(paths)

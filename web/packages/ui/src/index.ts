@@ -18,6 +18,7 @@ export {
   initialVersion,
   reduceVersion,
   released,
+  runsEpm2mod,
   versions,
   type Firmware,
   type Version,

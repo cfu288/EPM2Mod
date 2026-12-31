@@ -33,6 +33,8 @@ if TYPE_CHECKING:
 MANIFEST = "epm2mod.json"
 #: The manifest key that marks a release folder; its value is the release's version.
 RELEASE_KEY = "release"
+#: The key of the final releases in a release's manifest: each one's date and look level.
+RELEASED_KEY = "released_firmware"
 #: The key of a release's manifest that names the camera-tested build (its sha256 and label) when the release
 #: holds that build with another label.
 TESTED_KEY = "camera_tested_as"
@@ -310,6 +312,16 @@ class RepoPaths:
     def film_records_file(self) -> Path:
         """Return the file of the film records."""
         return self.film_records
+
+    def released_firmware(self) -> Any:
+        """Return the final releases, from their tags: each one's date and look level (``looks.records.released``)."""
+        from .looks.records import level_of_specs
+        from .testplan import released_builds
+
+        return [
+            {"label": label, "level": level_of_specs(specs)}
+            for label, specs in released_builds(self)
+        ]
 
     def pinned_build(self) -> BuildDescription:
         """Return the pinned build description."""

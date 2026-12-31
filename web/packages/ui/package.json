@@ -12,6 +12,7 @@
     "./flashSteps": "./src/lib/flashSteps.ts",
     "./FlashDrawing": "./src/components/FlashDrawing.tsx",
     "./FlashSteps": "./src/components/FlashSteps.tsx",
+    "./releasedFirmware": "./releasedFirmware.ts",
     "./theme.css": "./src/theme.css",
     "./test/setup": "./src/test/setup.ts"
   },

@@ -37,7 +37,6 @@ from . import readme, testcases, testplan
 from .builds import pinned_description
 from .errors import BuildError, Epm2ModError
 from .fileio import read_text, write_bytes
-from .looks import records
 from .paths import RepoPaths
 from .pipeline import check_free_space, check_in_emulator, no_stabilizer_image
 from .release import check_only_the_label_differs, check_version, stamp
@@ -123,15 +122,6 @@ def release_notes(
     if install:
         lines += [install.rstrip("\n"), ""]
     return "\n".join(lines)
-
-
-def firmware_list(paths: RepoPaths) -> list[dict[str, Any]]:
-    """Return the ``firmware`` list of the film records, from the tags of the final releases: each one's date and look
-    level (``looks.records.level_of_specs``), oldest first."""
-    return [
-        {"label": label, "level": records.level_of_specs(specs)}
-        for label, specs in testplan.released_builds(paths)
-    ]
 
 
 def _git(paths: RepoPaths, *args: str) -> str:

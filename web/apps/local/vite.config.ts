@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { releasedFirmware } from '@epm2mod/ui/releasedFirmware'
 
 // The local app. `epm2mod serve` serves the build from the Python package (cli/src/epm2mod/app, not in git).
 // Development against a running server: uv run epm2mod serve --no-browser --port 8765, then
@@ -9,7 +10,7 @@ const api = process.env.EPM2MOD_API ?? 'http://127.0.0.1:8765'
 
 export default defineConfig({
   base: '/',
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), releasedFirmware()],
   build: { outDir: '../../../cli/src/epm2mod/app', emptyOutDir: true, assetsInlineLimit: 0 },
   server: {
     proxy: {

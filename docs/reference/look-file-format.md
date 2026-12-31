@@ -65,7 +65,7 @@ Kind 2 is the legacy black-and-white format, used only on build `card-looks` slo
 
 A film simulation can get a better fit after its first release. The revision number says which fit a record holds. `epm2mod inspect` prints it, and the website and the installer do not show it. A film simulation from your own LUT has revision `0`, and so does every record of a tool that is older than this field.
 
-A **look level** says which bytes of a record a firmware uses. A record needs level 2 when byte 161 is `1`, and level 1 otherwise. The firmware list in `data/films/film-records.json` has the level of each final release:
+A **look level** says which bytes of a record a firmware uses. A record needs level 2 when byte 161 is `1`, and level 1 otherwise. The tools take the final releases from their Git tags, and the level of each one from the specs of its pinned build:
 
 | Look level | What the firmware uses | Firmware |
 |---|---|---|

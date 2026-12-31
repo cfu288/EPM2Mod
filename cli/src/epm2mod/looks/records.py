@@ -3,7 +3,7 @@
 The one list of films that look files are packed from: by ``epm2mod install`` and ``epm2mod films set``, the local app and the web site
 (which reads the same file). Each film has the look records (1,708 bytes, base64) of its revisions, oldest first, for
 slot 0 under the film's name; a look file sets the slot and packs, for each film, the newest record that the camera's
-firmware reads (``lookfile.pack``). ``firmware`` gives the final releases with their look level. ``slots`` gives the twelve ART entries in menu
+firmware reads (``lookfile.pack``). ``slots`` gives the twelve ART entries in menu
 order, with the Olympus art filter that each entry keeps when the file names no film for it.
 
 ``lookpack.web_data`` makes the file from the fit files (the web site's export script); a test fails when it is
@@ -101,12 +101,10 @@ class Records:
     Attributes:
         films: the films by id, in file order.
         slots: the twelve ART entries, in menu order.
-        firmware: the final releases, oldest first.
     """
 
     films: dict[str, Film]
     slots: tuple[Slot, ...]
-    firmware: tuple[Firmware, ...]
 
 
 _TEXTS = ("id", "name", "film", "kind", "medium", "note", "license")
@@ -140,14 +138,15 @@ def _film(item: Any, where: str) -> Film:
     return Film(**{key: item[key] for key in _TEXTS}, looks=tuple(looks))
 
 
-def _firmware(raw: Any, where: str) -> tuple[Firmware, ...]:
-    """Return the final releases of the file.
+def released(paths: Locator) -> tuple[Firmware, ...]:
+    """Return the final releases, oldest first: a checkout has them in its release tags, a release folder in a file.
 
     Raises:
         BuildError: if the list is malformed or empty, or its dates or levels do not rise.
     """
+    raw, where = paths.released_firmware(), "the list of released firmware"
     if not isinstance(raw, list) or not raw:
-        raise BuildError(f"{where}: 'firmware' is a list of releases")
+        raise BuildError(f"{where} is empty. In a checkout, run: git fetch --tags")
     found: list[Firmware] = []
     for item in raw:
         if not isinstance(item, dict) or set(item) != {"label", "level"}:
@@ -173,8 +172,8 @@ def load(paths: Locator) -> Records:
     """
     path = paths.film_records_file()
     raw: Any = read_json(path, BuildError)
-    if not isinstance(raw, dict) or set(raw) != {"firmware", "films", "slots"}:
-        raise BuildError(f"{path}: an object with 'firmware', 'films' and 'slots'")
+    if not isinstance(raw, dict) or set(raw) != {"films", "slots"}:
+        raise BuildError(f"{path}: an object with 'films' and 'slots'")
     if not isinstance(raw["films"], list) or not isinstance(raw["slots"], list):
         raise BuildError(f"{path}: 'films' and 'slots' are lists")
     films: dict[str, Film] = {}
@@ -196,7 +195,7 @@ def load(paths: Locator) -> Records:
         slots.append(Slot(number, item["entry"]))
     if len(slots) != len(MENU_ENTRIES):
         raise BuildError(f"{path}: {len(MENU_ENTRIES)} slots")
-    return Records(films, tuple(slots), _firmware(raw["firmware"], str(path)))
+    return Records(films, tuple(slots))
 
 
 def level_of_specs(specs: Sequence[str]) -> int:
@@ -210,22 +209,25 @@ def firmware_of_build(build: BuildDescription) -> Firmware:
     return Firmware(build.label or "", level_of_specs(build.specs))
 
 
-def firmware_of_label(records: Records, label: str, own: Firmware) -> Firmware:
-    """Return the firmware of a camera whose Firmware screen shows ``label``; ``own`` is the build of this tool.
+def firmware_of_label(
+    releases: Sequence[Firmware], label: str, own: Firmware
+) -> Firmware:
+    """Return the firmware of a camera whose Firmware screen shows ``label``; ``releases``: ``released``, ``own``: the
+    build of this tool.
 
     A label that is neither a final release nor ``own`` is a test build, or a release that this tool does not know
     yet. It gets the level of the newest firmware known here up to its date. A release after that one reads at least as
     much. A test build may read less: then the colors differ slightly, because the camera ignores the bytes it does not
     know, and it refuses a file of another format version.
     """
-    known = sorted((*records.firmware, own), key=lambda firmware: firmware.label)
+    known = sorted((*releases, own), key=lambda firmware: firmware.label)
     before = [firmware.level for firmware in known if firmware.label <= label]
-    return Firmware(label, before[-1] if label >= records.firmware[0].label else 0)
+    return Firmware(label, before[-1] if label >= releases[0].label else 0)
 
 
-def newest_firmware(records: Records, own: Firmware) -> Firmware:
+def newest_firmware(releases: Sequence[Firmware], own: Firmware) -> Firmware:
     """Return the newest firmware that this tool knows: its own build, or a later final release."""
-    return max(own, records.firmware[-1], key=lambda firmware: firmware.label)
+    return max(own, releases[-1], key=lambda firmware: firmware.label)
 
 
 def check_firmware(firmware: Firmware) -> None:

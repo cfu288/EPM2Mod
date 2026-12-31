@@ -294,8 +294,7 @@ def load_catalogue(paths: RepoPaths) -> dict[str, CatalogueFilm]:
 
 
 def web_data(paths: RepoPaths) -> dict[str, Any]:
-    """Return the films and slots of the film records (``RepoPaths.film_records``, read by ``records.load``); the
-    records' third part, ``firmware``, is ``releasing.firmware_list``.
+    """Return the film records (``RepoPaths.film_records``, read by ``records.load``).
 
     ``films``: the catalogue, each film with the look record (1,708 bytes, base64) of each revision, oldest first, for
     slot 0 under the film's name.

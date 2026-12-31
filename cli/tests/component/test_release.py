@@ -19,6 +19,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
@@ -32,7 +33,8 @@ from epm2mod.container import parse, serialize  # noqa: E402
 from epm2mod.hashing import sha256_bytes  # noqa: E402
 from epm2mod.builds import pinned_description  # noqa: E402
 from epm2mod.errors import BuildError, NotFoundError  # noqa: E402
-from epm2mod.paths import MANIFEST, RELEASE_KEY, RepoPaths  # noqa: E402
+from epm2mod.looks import records  # noqa: E402
+from epm2mod.paths import MANIFEST, RELEASE_KEY, RELEASED_KEY, RepoPaths  # noqa: E402
 
 #: The files of the release folder that are programs.
 LAUNCHERS = {"start.sh", "Start (Mac).command", "start.ps1"}
@@ -193,8 +195,10 @@ class ZipTests(unittest.TestCase):
             inside = {name[len(self.top) :] for name in archive.namelist()}
             manifest = json.loads(archive.read(self.top + MANIFEST))
         self.assertEqual(manifest[RELEASE_KEY], VERSION)
+        releases = [vars(item) for item in records.released(PATHS)]
+        self.assertEqual(manifest[RELEASED_KEY], releases)
         self.assertEqual(
-            set(manifest) - {RELEASE_KEY},
+            set(manifest) - {RELEASE_KEY, RELEASED_KEY},
             {"pinned", "builds", "specs", "label_spec", "film_records", "cam_allow", "cache", "app"},
         )
         for key in ("pinned", "film_records", "label_spec", "cam_allow"):
@@ -253,6 +257,11 @@ class NamedBuildTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.paths = RepoPaths(write_manifest(Path(folder.name)))
+        releases = mock.patch.object(  # this repository has no release tags
+            RepoPaths, "released_firmware", lambda _: [{"label": "2026.11.30", "level": 1}]
+        )
+        releases.start()
+        self.addCleanup(releases.stop)
         for path in (self.paths.film_records, self.paths.cam_allow, self.paths.specs / "a.json"):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("{}")
@@ -391,7 +400,6 @@ class WebcamFromTheZipTests(unittest.TestCase):
         self.assertIn('export EPM2MOD_UV="$PWD/$UV" EPM2MOD_PYAV="$PWD/.uv/pyav"', start)
         # without PyAV, the app installs exactly these wheels into the folder, then decodes; it installs again only
         # when the requirements file changed (an app update with another pin)
-        from unittest import mock
 
         from epm2mod import serve
 

@@ -583,7 +583,7 @@ class EndToEndTests(unittest.TestCase):
 
     def test_films_only_writes_what_films_set_writes(self) -> None:
         choices = ["ART2=velvia", "ART6=double-x"]
-        newest = records.load(self.paths).firmware[-1]
+        newest = records.released(self.paths)[-1]
         done = serve.run_films(self.paths, choices, self.app_card, newest)
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             films = [word for choice in choices for word in ("--film", choice)]

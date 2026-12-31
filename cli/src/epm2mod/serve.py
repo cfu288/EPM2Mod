@@ -528,7 +528,8 @@ class App:
             known = records.load(self.paths)
             if firmware == "films":
                 label = check_label(body["camera_firmware"], "'camera_firmware'")
-                reads = records.firmware_of_label(known, label, self.firmware)
+                releases = records.released(self.paths)
+                reads = records.firmware_of_label(releases, label, self.firmware)
             records.looks_of_choices(known, choices, reads)
         with self.lock:
             if self.job is not None and not self.job.done:

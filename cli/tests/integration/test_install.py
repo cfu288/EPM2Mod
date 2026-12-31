@@ -111,6 +111,11 @@ class CardCase(unittest.TestCase):
         env = mock.patch.dict(os.environ, {cards.TEST_CARDS_ENV: str(self.card)})
         env.start()
         self.addCleanup(env.stop)
+        releases = mock.patch.object(  # the tiny repository has no release tags
+            RepoPaths, "released_firmware", lambda _: [vars(NEWEST)]
+        )
+        releases.start()
+        self.addCleanup(releases.stop)
 
     def install(self, **kw: Any) -> pipeline.Outcome:
         """Run ``pipeline.install`` on the tiny repository and the card; no films unless ``choices`` names them."""
@@ -463,7 +468,7 @@ class InstallTests(CardCase):
         self.assertIn("warning: ", err)
 
 
-NEWEST = records.load(RepoPaths(ROOT)).firmware[-1]
+NEWEST = records.released(RepoPaths(ROOT))[-1]
 
 
 class FilmsAndRestoreTests(CardCase):

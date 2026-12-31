@@ -102,6 +102,7 @@ jobs:
         with:
           ref: ${{ inputs.kind == 'final' && inputs.from || '' }}
           persist-credentials: false
+          fetch-depth: 0 # The list of released firmware comes from the release tags.
       - name: Set up the tools
         uses: ./.github/actions/setup
       - name: Check the website

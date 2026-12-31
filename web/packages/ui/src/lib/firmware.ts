@@ -1,6 +1,6 @@
 // Which firmware a look pack is made for, as one reducer for the website and the installer, and what each firmware
 // reads (experiments/2026-12-31-look-versions/NOTES.md, section 4). cli/src/epm2mod/looks/records.py has the same rule.
-import data from '../../../../../data/films/film-records.json'
+import releases from 'virtual:released-firmware'
 
 export interface Firmware {
   /** The version that the camera's Firmware screen shows, for example 2026.12.29. */
@@ -10,7 +10,7 @@ export interface Firmware {
 }
 
 /** The final releases, oldest first. */
-export const released: readonly Firmware[] = data.firmware
+export const released: readonly Firmware[] = releases
 
 export interface Version {
   /** The version read from the camera or selected by the user, null for neither. */
@@ -44,6 +44,9 @@ export function reduceVersion(state: Version, action: VersionAction): Version {
       return { ...state, label: null, from: null }
   }
 }
+
+/** Whether the camera is known to run EPM2Mod: it gave its version, in this session and since the last install. */
+export const runsEpm2mod = (version: Version) => Boolean(version.camera) || version.from === 'camera'
 
 /** The releases with the installer's own build, `own`, oldest first. */
 const known = (own?: Firmware) =>

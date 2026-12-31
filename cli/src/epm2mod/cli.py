@@ -1547,7 +1547,7 @@ def _camera_firmware(args: argparse.Namespace, ctx: Context) -> tuple[Firmware, 
     """
     from . import camconnect
 
-    films = catalogue.films(ctx.locator)
+    releases = records.released(ctx.locator)
     own = records.firmware_of_build(ctx.locator.pinned_build())
     if args.firmware is not None:
         label, source = args.firmware, "option"
@@ -1555,11 +1555,11 @@ def _camera_firmware(args: argparse.Namespace, ctx: Context) -> tuple[Firmware, 
         label, source = found, "camera"
     elif found == "":
         # every release reads a look pack for the first one
-        label, source = films.firmware[0].label, "oldest"
+        label, source = releases[0].label, "oldest"
     elif args.card and (found := label_of_file(Path(args.card) / FIRMWARE)):
         label, source = found, "card"
     else:
-        label, source = records.newest_firmware(films, own).label, "newest"
+        label, source = records.newest_firmware(releases, own).label, "newest"
     if source != "option":
         why = {
             "camera": "read from the camera",
@@ -1570,7 +1570,7 @@ def _camera_firmware(args: argparse.Namespace, ctx: Context) -> tuple[Firmware, 
         _hint(
             f"look pack for EPM2Mod {label}: {why}. For another version, add --firmware VERSION"
         )
-    return records.firmware_of_label(films, label, own), source
+    return records.firmware_of_label(releases, label, own), source
 
 
 def _report_outcome(args: argparse.Namespace, outcome: Outcome, **more: Any) -> int:
@@ -1774,10 +1774,12 @@ def _lut_convert(args: argparse.Namespace, ctx: Context) -> int:
     settings = lutfit.load_settings(ctx.checkout().location("lut_settings"))
     lut = Path(args.lut)
     out = Path(args.out) if args.out else Path(lut.with_suffix(".npz").name)
-    films = catalogue.films(ctx.locator)
+    releases = records.released(ctx.locator)
     own = records.firmware_of_build(ctx.locator.pinned_build())
     firmware = records.firmware_of_label(
-        films, args.firmware or records.newest_firmware(films, own).label, own
+        releases,
+        args.firmware or records.newest_firmware(releases, own).label,
+        own,
     )
     records.check_firmware(firmware)
     result = lutcmd.convert(
