@@ -2,8 +2,9 @@
 
     uv run python experiments/2026-12-30-raw-edit-colors/scripts/devcheck.py IMAGE.BIN BASE.BIN WORK CASE...
 
-BASE.BIN: the build without the edits. WORK: a scratch folder outside the repository, one for each run at a time. CASE: a Picture
-Mode (2 Natural, 100 the film simulation in ART 1, 101 to 111 Olympus's filters), with :adobe for Adobe RGB, or `glow`. The image
+BASE.BIN: the build without the edits, natural-regions-1. WORK: a scratch folder outside the repository, one for each run at a time. CASE: a Picture
+Mode (2 Natural, 100 the film simulation in ART 1, 101 to 111 Olympus's filters), with :adobe for Adobe RGB, 100:regions for one that keeps
+the color regions of Natural, or `glow`. The image
 hardware does not run, so nothing here shows a picture.
 """
 
@@ -34,6 +35,7 @@ SYM = {
     ].items()
 }
 COLOR_SPACE = 519  # of Custom1
+REGIONS = 0x7E4D4091  # not 0: the film simulation in ART 1 keeps the color regions of Natural (gen/natural-regions)
 I_ENHANCE, SOFT_FOCUS, DRAMATIC = 7, 101, 109
 GRAIN, GLOW = Q.GRAIN, Q.GLOW
 
@@ -121,10 +123,12 @@ def weight(event: list) -> int:
     return (event[5] >> 16) - (event[5] >> 31 << 16)
 
 
-def opened(image: Path, work: Path, mode: int, adobe: bool) -> L.Run:
+def opened(image: Path, work: Path, mode: int, adobe: bool, regions: bool) -> L.Run:
     run = L.Run(image, work, {}, (mode, 1), mode == 100)
     if adobe:
         run.lab.ask("put", values={COLOR_SPACE: 1})
+    if regions:
+        run.lab.ask("poke", at=REGIONS, bytes=[1])
     for at, name in Q.PASSES.items():
         run.lab.ask("watch", at=at, name=name)
     for at, name in (
@@ -162,30 +166,36 @@ def main() -> None:
         copy if tool == "lab-serve.mjs" else tool, args
     )
     failed = 0
-    colors = np.random.default_rng(5).integers(-7, 8, (8, 3))
+    colors = [
+        np.zeros((8, 3), int),
+        np.random.default_rng(5).integers(-7, 8, (8, 3)),  # replaces the regions
+        np.array([[0, 0, -7 * (c == 5)] for c in range(8)]),  # blue alone keeps them
+    ]
     for item in sys.argv[4:]:
         if item == "glow":
             failed += check_glow(image, states["edit"])
             continue
         mode, adobe = int(item.split(":")[0]), item.endswith("adobe")
-        run = opened(base, states["base"], mode, adobe)
+        regions = item.endswith("regions")
+        run = opened(base, states["base"], mode, adobe, regions)
         stock = Q.develop(run)
         run.lab.process.kill()
         own = [e[0] for e in stock[0]["chain"]]
         for name, color, grain, halo in (
             ("zero", 0, 0, 0),
             ("color", 1, 0, 0),
+            ("blue", 2, 0, 0),
             ("grain", 0, 5, 0),
             ("halation", 0, 0, 7),
             ("all", 1, 7, 3),
         ):
-            run = opened(image, states["edit"], mode, adobe)
+            run = opened(image, states["edit"], mode, adobe, regions)
             before = words(run)
             natural = run.peek(run.word(Q.P.STANDARD), L.T.TABLE_BYTES)
             run.lab.ask(
                 "put", values={293: 0}
             )  # not the first use after a reset, which clears the values
-            run.values(1, [*(colors.ravel() * color), grain, halo])
+            run.values(1, [*colors[color].ravel(), grain, halo])
             got = Q.develop(run)
             bad = []
             edited = color and mode not in (I_ENHANCE, DRAMATIC)
@@ -194,12 +204,10 @@ def main() -> None:
                 if (
                     edited
                 ):  # a film simulation has no regions of its own, and two filters have others than Natural
-                    kept = (
-                        mode != 100
-                        and int.from_bytes(want[L.T.MASK_AT :][:2], "little") | 8
-                        == arcs.NATURAL_MASK
-                    )
-                    want = arcs.table(colors, want if kept else None)[0]
+                    kept = (mode != 100 or regions) and int.from_bytes(
+                        want[L.T.MASK_AT :][:2], "little"
+                    ) | 8 == arcs.NATURAL_MASK
+                    want = arcs.table(colors[color], want if kept else None)[0]
                 # the passes of a preview have a color stage of their own, which always takes the first table
                 # (with i-Enhance the lab does not reach the last stage of the JPEG, so its table is seen there too)
                 passes = (

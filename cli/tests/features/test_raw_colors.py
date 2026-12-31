@@ -9,21 +9,26 @@ import lzma
 import re
 import struct
 import tempfile
+import zlib
 from pathlib import Path
 from typing import Any
 
+from envs import REPORTS, ROOT
 from fanout import Profile
 from feature_checks import FN, FN_FUNCTION, MYSET1, in_pasm, log_on, ready, spec
 from featurecases import CameraCase, case
 from featurelab import Lab
 from PIL import Image, ImageStat
+from test_camera_api import api
 from test_mysets import SAVED, is_on
 from test_raw_art_bkt import ART_BKT, CURSOR, CUSTOM1, CUSTOM1_MODE, PIN_HOLE, playback
 from test_raw_saturation import SATURATION, reset
 from test_raw_sharpness import CUSTOM2, DEVELOPS, ROW, SHARP, no_display
 
 from epm2mod import camprim, camrecipes
+from epm2mod.looks import lookfile, records
 from epm2mod.lutcheck import DEVELOP
+from epm2mod.paths import RepoPaths
 from epm2mod.testcases import CAMERA, EMULATOR
 
 FEATURE = "Color, grain and halation in RAW Data Edit"
@@ -73,6 +78,8 @@ WAYS = {
 }  # fmt: skip
 #: The first of them in a film simulation, which has no regions of its own.
 NO_REGIONS = "b4e580da85b98ecd3d11c7a643d2cb7b934536869919d1bd70d65e8e01c27bd6"
+#: Not 0: the film simulation in ART 1 keeps the color regions of Natural (gen/natural-regions).
+KEEPS_REGIONS = 0x7E4D4091
 TWIN = "it needs a RAW and a stand-in for the image engine; Color, grain and halation in RAW Data Edit.edits does it on the camera"
 STAGE_ONLY = "it reads the numbers that the emulator's image stage gets"
 
@@ -393,6 +400,24 @@ def test_film_without_regions(lab: Lab, p: Profile) -> None:
     _, _, table = halfway(lab)
     lab.saw("sha256 of the table", hashlib.sha256(table).hexdigest())
     assert hashlib.sha256(table).hexdigest() == NO_REGIONS
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw looks",
+    given=on_row(CUSTOM1, FILM, looks=True, custom1=WAYS["kept"][0]),
+    starts=no_display,
+    covers=["raw_colors/ways"],
+)
+def test_film_with_regions(lab: Lab, p: Profile) -> None:
+    """In a film simulation that keeps the color regions of Natural, the edit leaves them on."""
+    lab.ask("poke", at=KEEPS_REGIONS, bytes=[1])
+    _, _, table = halfway(lab)
+    lab.saw("sha256 of the table", hashlib.sha256(table).hexdigest())
+    assert hashlib.sha256(table).hexdigest() == WAYS["kept"][1]
 
 
 @case(
@@ -805,18 +830,20 @@ def ways(c: CameraCase, mode: int, expected: list[str]) -> None:
     """
     c.start({**DEVELOP, 111: NATURAL, 363: 0, CUSTOM1_MODE: mode, 511: 0})
     bring_raw(c)
-    jobs = [only(), *(edit for edit, _ in WAYS.values())]
+    # a film simulation that keeps the regions has no edit that replaces them here: Natural has it
+    names = [n for n in WAYS if n != "replaced" or n in expected]
+    jobs = [only(), *(WAYS[n][0] for n in names)]
     zero, *others = map(look, developed(c, [(j, True) for j in jobs]))
     found = [r["args"]["build"]["way"] for r in c.log("raw_edit_table")]
     # an edit can have two records: one of the preview, one of the JPEG
     c.measure("the ways", sorted(set(found)), sorted(set(expected)))
     blue = ("skin", "leaves", "yellow", "gray", "dark gray")
     unnamed = (blue, ("blue", "sky", "skin", "gray", "dark gray"), blue)
-    for way, photo, names, most in zip(WAYS, others, unnamed, (1.5, 1.5, 4)):
-        for name in names:
-            change = max(abs(a - b) for a, b in zip(photo[name], zero[name]))
-            limits(c, f"{name}, change by the edit for {way}", change, 0, most)
-    kept, first, _ = others
+    for way, photo, areas, most in zip(names, others, unnamed, (1.5, 1.5, 4)):
+        for area in areas:
+            change = max(abs(a - b) for a, b in zip(photo[area], zero[area]))
+            limits(c, f"{area}, change by the edit for {way}", change, 0, most)
+    kept, first = others[:2]
     limits(c, "blue, light", kept["blue"][0] - zero["blue"][0], -30, -5)
     limits(c, "leaves, blue", first["leaves"][1] - zero["leaves"][1], -25, -5)
 
@@ -847,6 +874,42 @@ def test_the_ways_in_natural(c: CameraCase) -> None:
 def test_the_ways_in_a_film_simulation(c: CameraCase) -> None:
     """In a film simulation, the same three edits leave the colors that they do not name."""
     ways(c, FILM, ["no regions", "replaced"])
+
+
+def with_regions() -> bytes:
+    """A look pack with Portra 400 in ART 1 that keeps the color regions of Natural."""
+    data = bytearray(records.pack_choices(RepoPaths(ROOT), ["ART1=portra-400"])[0])
+    data[lookfile.HEADER_BYTES + 161] = 1
+    data[12:16] = struct.pack("<I", zlib.crc32(data[16:]))
+    return bytes(data)
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=180,
+    uses=("film simulations",),
+    card="raw",
+    covers=["raw_colors/ways"],
+    camera_only=PICTURES,
+)
+def test_the_ways_with_regions(c: CameraCase) -> None:
+    """In a film simulation that keeps the color regions of Natural, the first two edits work as in Natural. My film simulations are
+    back after it."""
+    if getattr(c.env, "env", None) is None:  # the emulator's card gets no file over USB
+        c.env.link.lab.ask("poke", at=KEEPS_REGIONS, bytes=[1])
+    else:
+        camera = api(c.lab)
+        old = camera.load_looks(with_regions())
+        REPORTS.mkdir(parents=True, exist_ok=True)
+        # for load_looks, when the camera does not come through this case
+        (REPORTS / "before-the-ways-EPM2LOOK.BIN").write_bytes(old)
+
+        def back() -> None:
+            camera.load_looks(old)
+
+        c.ways_back.append(back)
+    ways(c, FILM, ["kept", "region 9 first"])
 
 
 @case(

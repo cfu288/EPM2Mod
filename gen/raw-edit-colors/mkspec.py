@@ -1,4 +1,4 @@
-"""Write the spec raw-edit-colors, the log spec and dictionary, and the build raw-edit-colors-1: next-release-3 with Saturation,
+"""Write the spec raw-edit-colors, the log spec and dictionary, and the build raw-edit-colors-2: natural-regions-1 with Saturation,
 Color, Hue, Saturation of that color, Luminance, Grain, Halation and All Edits on the Custom1 and Custom2 strips of RAW Data Edit.
 
     uv run python gen/raw-edit-colors/mkspec.py WORKDIR
@@ -48,9 +48,9 @@ sharp, runner = sat.sharp, sat.runner
 
 NAME, BASE_BUILD, BUILD, LABEL = (
     "raw-edit-colors",
-    "next-release-3",
-    "raw-edit-colors-1",
-    "2027.04.03",
+    "natural-regions-1",
+    "raw-edit-colors-2",
+    "2027.04.04",
 )
 AREAS = {
     ".p01": ("p01", "p01"),  # only tables
@@ -162,7 +162,7 @@ EVENTS = [
          "works. build.why = why it is replaced. build.arcs = the parts of the hue circle that the edit needs, 7 = more than 6",
          [{"name": "regions", "format": "hex"},
           {"name": "build", "format": "hex", "fields": parts(("way", WAYS), "arcs", ("why", WHYS))}]),
-        ("off", "A RAW development does not take the color edits of its slot, because its filter, Dramatic Tone, switches the color stage off",
+        ("off", "A RAW development does not take the color edits of its slot, because its Picture Mode makes no use of them: Dramatic Tone or i-Enhance",
          [{"name": "mode", "format": "dec"}, {"name": "slot", "format": "dec"}]),
         ("glow", "The small picture is a glow now: light.start = the brightness where it starts, light.white = the brightest pixel, "
          "pixels = how many of the small picture are over the start",
@@ -257,8 +257,7 @@ def main():
     with open(os.path.join(ROOT, "data", "builds", BASE_BUILD + ".json")) as fh:
         desc = json.load(fh)
     old = "data/specs/%s.json" % sharp.NAME
-    log = "data/specs/%s-log.json" % BASE_BUILD
-    desc["specs"] = [s for s in desc["specs"] if s not in (old, log)]
+    desc["specs"] = [s for s in desc["specs"] if s != old]
     blk, b1 = C.image(desc["specs"])
     stock = C.image([])[0]
     o = C.Ops(blk, b1)
@@ -373,7 +372,7 @@ def main():
         "(gen/raw-edit-colors/). In place of data/specs/%s.json: needs the specs of data/builds/%s.json before it, and a log spec after it "
         "for its events." % (sharp.NAME, sharp.BASE_BUILD),
         o.ops,
-        _events=sharp.EVENTS + sat.EVENTS + EVENTS,
+        _events=sat.EVENTS + EVENTS,  # those of Sharpness are in the dictionary of the base
         _symbols={k: "0x%08X" % syms[k] for k in ("GRAIN", "GLOW", "GLOW_ADD", "NOISE_ADD", "NOISE_TAKE", "RUN", "EDITED")} | {k: "0x%08X" % v for k, v in ram.items()},
     )  # fmt: skip
     specs = desc["specs"] + ["data/specs/%s.json" % NAME]

@@ -1,7 +1,7 @@
 # Color, grain and halation edits in RAW Data Edit (2026-12-30)
 
 The two probes of `experiments/2026-12-30-raw-edit-hsl` showed that the camera can do these edits. This is the feature with its menu
-rows. It stands on `next-release-3` with the Sharpness and Saturation rows of the branch `raw-edit-saturation`.
+rows. It stands on `natural-regions-1` (`next-release-3`, and film simulations that can keep the color regions of Natural) with the Sharpness and Saturation rows of the branch `raw-edit-saturation`.
 
 Labels: **V** verified, **I** inferred, **U** unknown. "V code" is read in the v1.6 bytes, "V emulator" is seen in a run.
 
@@ -74,6 +74,7 @@ all rows at 0, then with the edit, and compares the two JPEGs. No shutter press 
 | `test_neutral_and_off` | Natural: 0, three edits, the same edits with All Edits Off | the pixels at 0 and with Off have the sha256 of the two probe runs |
 | `test_the_ways_in_natural` | Natural: 0, Blue Luminance -7 (regions kept), Yellow and Green Saturation +5 (region 9 first), Blue Luminance -7 with Aqua Hue -7 and Luminance +5 (replaced) | A15 and the ways in the log |
 | `test_the_ways_in_a_film_simulation` | film simulation: the same | A15 and the ways in the log |
+| `test_the_ways_with_regions` | A film simulation that keeps the regions of Natural: 0, and the first two of these edits. The case loads its own look pack and puts yours back | A15 and the ways in the log |
 | `test_the_next_photo` | a photo, a development with Saturation +2 and all eight colors at Saturation +7, a photo | the means of the two photos differ by 3 codes or less (two shutter presses) |
 
 The camera cases of Sharpness (`test_raw_sharpness.py`) and Saturation (`test_raw_saturation.py`) run on the same build.
@@ -84,28 +85,34 @@ The camera cases of Sharpness (`test_raw_sharpness.py`) and Saturation (`test_ra
   at 0xBE4F7410 (3,028 B), as section 8 says. During the development 33 words point to it: 32 at 0x7E78B884, 52 bytes apart (each
   Picture Mode in sRGB and Adobe RGB), and 0x7EE40728 (film simulations). The old words are kept in RAM and go back after the
   development (V emulator).
-- A film simulation has every region off in its table, so there the edit stands alone. When film simulations get regions of their own, the
-  question whether this one has them goes to the marked place in `EDITED`. The table of the film simulation is then the base.
+- Most film simulations have every region off, so there the edit stands alone. For one that keeps the regions of Natural (byte 161 of its
+  record, `gen/natural-regions/`), the selector returns the table of Natural, and the edit goes on top of it. The code needs no call of
+  `HAS_TABLE` for this (V emulator).
+- Filters and film simulations take the table for sRGB in Adobe RGB too, as without the edits (V emulator).
 - Grain runs the noise pass of the Grainy Film filter twice, with the weights +12 and -12 for each step, in the place of the Star
   Light effect. Halation adds a red blur of the bright areas, with the weight 36 for each step, in the place of Soft Focus. The
   bright area is taken out of the layer after the blur.
 - The values are 63 bytes for each slot, in the settings 15003 to 15065 and 15066 to 15128: 26 values, the state of All Edits, and a
   copy of the values for All Edits On. Setting 293 is 60 after Reset Full. The next use of a slot then clears both.
 - The code is in the place of the developer commands p01, p03, p05 to p11 and p13 to p33 of the PENPAL accessory, in segment 2. Nothing is
-  in segment 1 or the kernel. Fixed tables stand in eight unused holes and in p01. 40 B of code space
-  (27, 8 and 5 in three places) and 1 B of RAM are left.
+  in segment 1 or the kernel. Fixed tables stand in eight unused holes and in p01. 37 B of code space
+  (27, 8 and 2 in three places) are left.
+- RAM: 7,151 B from 0x7E4F7410, 1 B is left. Below it stands the frame list, which ends at 0x7E4F7408 and has a fixed size. Above it, at
+  0x7E4F9000, stands the ring of the Debug Log, also of a fixed size. Olympus's image has only 0xFF there, and no stack (V code). A later
+  feature needs another place. No spec of this build names 0x7E4CA000 to 0x7E4CFFFF (24 KB). If that cannot be used, the feature
+  has to share the picture lists of the rows (1,988 B), or Grain, Halation and the colors lose rows.
 - Saturation and the color edits use the same call at 0x7E948EE8. One routine there does both.
 
-## 6. Results in the emulator (build raw-edit-colors-1, 2026-12-31)
+## 6. Results in the emulator (build raw-edit-colors-2, 2026-12-31)
 
-- `test_raw_colors.py`, `test_raw_saturation.py`, `test_raw_sharpness.py` and `test_raw_art_bkt.py` pass from all starts: 1,124 runs.
+- `test_raw_colors.py`, `test_raw_saturation.py`, `test_raw_sharpness.py` and `test_raw_art_bkt.py` pass from all starts: 1,151 runs.
 - 60 random edits in each of seven kinds of picture (Natural in sRGB and Adobe RGB, Vivid, Muted, Portrait in Adobe RGB, Soft Focus, a
   film simulation): the firmware's table equals that of `scripts/arcs.py` in all 420.
 - `scripts/devcheck.py` compares the numbers for the image hardware with `arcs.py` and with the build without the feature: the Picture
   Modes 1 to 5 and 7, a film simulation, and Olympus's filters 101, 105, 109, 111 and 120, four of them in Adobe RGB too. Each has
-  no edit, color, grain, halation and all three. All pass. The halation picture equals its Python copy on three pictures (0 pixels
+  no edit, all colors, blue alone, grain, halation and all three. A film simulation that keeps the regions of Natural passes too. All pass. The halation picture equals its Python copy on three pictures (0 pixels
   differ).
-- The rehearsal of the nine camera cases passes, 18 of 18 runs. The camera's time in it is 51 to 136 s for each case.
+- The rehearsal of the ten camera cases passes, 20 of 20 runs. The camera's time in it is 51 to 136 s for each case.
 - The emulator develops no picture, so A11 to A13 and A15 are U until the camera run.
 
 ## 7. Limits
@@ -137,7 +144,7 @@ hue, saturation and luminance, so the edit is cut into arcs of the hue circle in
 |---|---|---|
 | 1, Natural's regions stay | up to 5 arcs, and the edit does not reach the hues of region 9 (yellow to green) | 0.02, 0.00 at most |
 | 2, region 9 goes first | up to 6 arcs that reach them. Region 7 is dropped, and region 9 stands before 0 to 3 | 0.24, 0.76 at most |
-| 3, no regions | a film simulation, or a filter with other regions than Natural | 0 |
+| 3, no regions | a film simulation that has none, or a filter with other regions than Natural | 0 |
 | 4, replaced | too many arcs (reason 1), a hard border (2), or no arc can be first (3) | 1.04, 3.35 |
 
 Way 4 is the probe's: region 0 has the pluses, region 6 the minuses, and Natural's regions are off. All eight colors with alternating signs
