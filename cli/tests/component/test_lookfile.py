@@ -255,7 +255,7 @@ class PackTests(unittest.TestCase):
             self.assertEqual(
                 firmware,
                 released,
-                "run: uv run python web/scripts/export_films.py --firmware",
+                "run: git fetch --tags; uv run python web/scripts/export_films.py --firmware",
             )
 
     def test_a_fit_with_a_matrix_and_two_tables_gives_a_black_and_white_look(

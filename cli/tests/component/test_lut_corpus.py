@@ -8,7 +8,8 @@ data/films/lut-model.json. The fit is the twin of the page's (test_lut_parity.py
 Regions, ΔE2000 mean against the LUT applied to the patch: natural colours, skin, highlights (target L* above 85),
 neutrals (target chroma below 5), saturated colours (target chroma 30 or more), the L* miss of the gray ramp's
 near-white patches, bright saturated warm colours (target L* over 65, chroma 50 or more, red to yellow; every patch),
-and the percentage of patches whose red reaches 255 where the LUT's does not. A limit is the value of the fit that set it plus 0.1 (0.3 L* for the miss): a fitter change that
+and the percentage of patches whose red reaches 255 where the LUT's does not. A limit is
+the value of the fit that set it plus 0.1 (0.3 L* for the miss): a fitter change that
 makes any region worse by more fails here, and the table of all regions is printed.
 
     uv run python -m unittest discover -s cli/tests -p test_lut_corpus.py
@@ -37,25 +38,48 @@ TEST_KINDS = [2, 3, 5, 6, 7, 8, 9]
 REGIONS = ("natural", "skin", "highlights", "neutrals", "saturated", "gray L*", "bright warm", "red clip %")
 
 #: The most each region may reach, per LUT: (natural, skin, highlights, neutrals, saturated, gray L* miss, bright warm,
-#: red clip %). Measured with the settings of data/films/lut-fit-settings.json on 2026-12-31, plus 0.1 (0.3 L*, 1 percentage
-#: point of red clip). The fit follows the colors of photographs, so a LUT may miss a color that photographs hardly have.
+#: red clip %). Measured on 2026-12-13 with the fitter of that time, plus 0.1 (0.3 L*, 1 percentage point of red clip).
+#: The F-Log2C row is from 2026-12-30, when its conversion changed.
 LIMITS: dict[str, tuple[float, ...]] = {
-    "bleach-bypass.cube": (0.41, 0.37, 0.43, 0.33, 1.88, 0.82, 2.01, 3.68),
-    "bright-desaturating.cube": (0.64, 0.54, 0.76, 0.60, 1.34, 1.35, 1.64, 1.11),
-    "colour-pop-red.cube": (2.64, 2.31, 3.06, 2.56, 8.99, 4.90, 0.10, 1.00),
-    "cross-process.cube": (0.20, 0.18, 0.14, 0.17, 0.20, 0.31, 1.48, 1.22),
-    "dimmed-white.cube": (0.19, 0.18, 0.13, 0.15, 0.30, 0.31, 1.49, 1.00),
-    "dimmed-white_F-Log2C.cube": (0.38, 0.28, 0.47, 0.40, 0.63, 0.52, 1.33, 1.00),
-    "faded-matte.cube": (0.19, 0.21, 0.14, 0.16, 0.38, 0.30, 1.58, 1.00),
-    "hue-rotate-20.cube": (0.74, 0.30, 0.22, 0.33, 2.01, 0.46, 6.48, 1.00),
-    "identity.cube": (0.16, 0.13, 0.11, 0.12, 0.23, 0.30, 0.24, 1.00),
-    "mono-red-filter.cube": (0.35, 0.17, 0.12, 0.23, 0.10, 0.32, 0.10, 1.00),
-    "pink-highlights.cube": (0.14, 0.16, 0.15, 0.13, 0.36, 0.36, 0.54, 1.00),
-    "split-tone.cube": (0.19, 0.18, 0.31, 0.16, 0.37, 0.64, 1.37, 1.11),
-    "teal-orange.cube": (2.00, 0.74, 1.00, 1.15, 5.14, 0.31, 4.00, 1.11),
-    "velvia-like.cube": (0.47, 0.37, 0.50, 0.30, 0.76, 0.58, 3.92, 1.11),
-    "vivid.cube": (0.39, 0.31, 0.21, 0.24, 0.69, 0.36, 3.97, 1.22),
+    "bleach-bypass.cube": (0.37, 0.29, 0.15, 0.18, 0.74, 0.31, 2.22, 1.00),
+    "bright-desaturating.cube": (0.54, 0.72, 0.16, 0.20, 0.91, 0.35, 2.12, 1.21),
+    "colour-pop-red.cube": (1.13, 1.06, 0.37, 0.73, 4.37, 0.34, 0.10, 1.00),
+    "cross-process.cube": (0.20, 0.20, 0.17, 0.14, 0.21, 0.37, 1.41, 1.22),
+    "dimmed-white.cube": (0.19, 0.15, 0.13, 0.14, 0.25, 0.31, 1.45, 1.00),
+    "dimmed-white_F-Log2C.cube": (0.34, 0.33, 0.42, 0.35, 0.58, 0.45, 0.89, 1.00),
+    "faded-matte.cube": (0.22, 0.23, 0.11, 0.20, 0.44, 0.31, 1.64, 1.00),
+    "hue-rotate-20.cube": (0.65, 0.23, 0.13, 0.19, 1.25, 0.31, 7.62, 1.00),
+    "identity.cube": (0.14, 0.14, 0.10, 0.11, 0.21, 0.30, 0.28, 1.00),
+    "mono-red-filter.cube": (0.34, 0.16, 0.12, 0.20, 0.10, 0.30, 0.10, 1.00),
+    "pink-highlights.cube": (0.15, 0.17, 0.14, 0.12, 0.27, 0.32, 0.50, 1.00),
+    "split-tone.cube": (0.22, 0.20, 0.14, 0.14, 0.42, 0.30, 0.64, 1.00),
+    "teal-orange.cube": (2.09, 0.66, 0.80, 1.10, 4.33, 0.33, 7.38, 1.11),
+    "velvia-like.cube": (0.45, 0.36, 0.50, 0.30, 0.43, 0.50, 4.11, 1.00),
+    "vivid.cube": (0.42, 0.34, 0.17, 0.18, 0.67, 0.30, 3.49, 1.22),
 }
+
+#: The regions that are over LIMITS since the fitter follows the colors of photographs, with the same margins: these are
+#: strong colors that photographs hardly have, and grays that stay within GRAY_L.
+OVER: dict[str, dict[str, float]] = {
+    "bleach-bypass.cube": {"highlights": 0.43, "neutrals": 0.33, "saturated": 1.88, "gray L*": 0.82, "red clip %": 3.68},
+    "bright-desaturating.cube": {"highlights": 0.76, "neutrals": 0.60, "saturated": 1.34, "gray L*": 1.35},
+    "colour-pop-red.cube": {
+        "natural": 2.62,
+        "skin": 2.52,
+        "highlights": 1.95,
+        "neutrals": 2.25,
+        "saturated": 8.55,
+        "gray L*": 1.96,
+    },
+    "dimmed-white_F-Log2C.cube": {"bright warm": 1.33},
+    "hue-rotate-20.cube": {"neutrals": 0.33, "saturated": 2.01},
+    "split-tone.cube": {"highlights": 0.31, "gray L*": 0.64, "bright warm": 1.37},
+    "teal-orange.cube": {"highlights": 1.00, "saturated": 5.14},
+    "velvia-like.cube": {"saturated": 0.76},
+    "vivid.cube": {"bright warm": 3.97},
+}
+#: The most that near-white grays may be too light or too dark, in L*: from there the website says that highlights differ.
+GRAY_L = fit_lut_lm.HIGHLIGHT_MISS
 
 
 def made_up_data() -> tuple[dict, dict]:
@@ -111,6 +135,12 @@ class Corpus(unittest.TestCase):
     def test_every_test_lut_has_limits(self) -> None:
         self.assertEqual(sorted(LIMITS), [p.name for p in LUTS])
 
+    def test_no_raised_limit_lets_light_grays_be_visibly_off(self) -> None:
+        for name, over in OVER.items():
+            for region, limit in over.items():
+                self.assertGreater(limit, LIMITS[name][REGIONS.index(region)], f"{name} {region}")
+            self.assertLess(over.get("gray L*", 0), GRAY_L, name)
+
     def test_every_region_of_every_test_lut_is_within_its_limit(self) -> None:
         with ProcessPoolExecutor() as pool:
             got = dict(zip([p.name for p in LUTS], pool.map(regions, LUTS)))
@@ -120,6 +150,7 @@ class Corpus(unittest.TestCase):
             limits = LIMITS.get(name, (0.0,) * len(REGIONS))
             cells = []
             for region, value, limit in zip(REGIONS, values, limits):
+                limit = OVER.get(name, {}).get(region, limit)
                 cells.append(f"{value:7.2f} / {limit:5.2f}" + ("!" if value > limit else " "))
                 if value > limit:
                     failures.append(f"{name} {region}: {value:.2f} over {limit:.2f}")

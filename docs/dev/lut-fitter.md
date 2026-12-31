@@ -332,7 +332,7 @@ The ΔE2000 of the fit uses `kL = 2.3`, so a lightness error counts less than ha
 
 The solver minimizes the plain sum of the squares. It also adds small penalties that keep the tone curves smooth, the chroma curve slopes gentle, and the six-axis values modest.
 
-#### Four fits, one result
+#### Four fits, two more for the grays, one result
 
 The fitter makes four fits of each LUT, and each has a limit of evaluations (`fitNfev` in `data/films/lut-fit-settings.json`):
 
@@ -343,7 +343,14 @@ The fitter makes four fits of each LUT, and each has a limit of evaluations (`fi
 
 The camera stores the matrix, six-axis values, and chroma curves as integers, so each fit rounds them (`quantise` and `renormalise`). It then runs up to 100 more evaluations on the tone curves and gain alone, to make up for the rounding.
 
-The fitter keeps the fit with the lowest sum whose grays are right. The grays are right when their mean miss in a* and b* is below 1.25, on the gray ramp and on the near-gray colors of photographs. If no fit reaches that, the fitter keeps the one with the smallest miss of the grays. The result says whether the camera keeps the table on. The look pack stores that in one byte ([look file format](../reference/look-file-format.md)).
+A sum over photographs can hide wrong grays, because light grays fill little of a photograph. So the grays have limits of their own:
+
+- The mean ΔE2000 stays below 1.25, the visible difference. This holds for the dark, the middle, and the light third of the gray ramp, and for the near-gray colors of photographs.
+- The near-white grays are at most 2 L* too light or too dark.
+
+A fit must stay below 0.9 of each limit, because photographs that no fit saw miss by up to a tenth more. When the fit with the lowest sum does not, the fitter goes on from it with a wall around the grays (`GRAY_WALL`). The wall costs nothing up to 0.8 of a limit and rises steeply from there. It makes two runs, the second ten times steeper, because the solver does not converge well when it starts with the steep wall.
+
+Of the fits whose grays pass, the fitter keeps the one with the lowest sum. If none passes, it keeps the one with the smallest miss of the grays. The result says whether the camera keeps the table on. The look pack stores that in one byte ([look file format](../reference/look-file-format.md)).
 
 ## Part 2: Closing the loop with the camera
 

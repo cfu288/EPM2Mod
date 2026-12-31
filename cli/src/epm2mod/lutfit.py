@@ -548,8 +548,15 @@ REGIONS_ON = 1512
 BELOW_ZERO = 1.25
 #: How much less lightness counts than color in the photo score: kL of CIEDE2000 for photographs (Liu et al. 2013).
 KL = 2.3
-#: The largest a*, b* miss of the grays that a fit may have when another fit stays below it.
+#: The largest mean miss of each group of grays, in the score's ΔE: what half of the people see in a photograph.
 GRAY_LIMIT = 1.25
+#: A miss of the LUT's near-white grays, in L*, from which highlights differ (the page's accuracy HIGHLIGHT_MISS).
+HIGHLIGHT_MISS = 2.0
+#: The part of its limit that a group of grays may reach in a fit. Photographs that no fit saw miss by up to a tenth more.
+GRAY_MOST = 0.9
+#: The wall that keeps the grays inside: a cost that is 0 up to this part of a limit and rises from there, in two runs of rising
+#: steepness. It starts below GRAY_MOST, because rounding to the stored values moves the grays.
+WALL_FROM, WALL_STEEP = 0.8, (300, 3000)
 
 
 def regions_of(words: Any) -> list[dict[str, Any]]:
@@ -1061,16 +1068,18 @@ def fit_lut(
     p = 0.99 * (n - 1)
     i = math.floor(p)
     mono = chroma[i] + (p - i) * (chroma[min(i + 1, n - 1)] - chroma[i]) < 3
-    # the photo score: each patch weighs as much as its color fills photographs
-    sel = np.flatnonzero(weight > 0)
-    sw, us, ts = np.sqrt(weight[sel]), u[sel], target[sel]
-    # the grays: the ramp of the test RAW, and the colors that Natural shows with a chroma below 5
-    _, ja, jb = srgb_to_lab(jpg[:, 0], jpg[:, 1], jpg[:, 2])
+    # the grays: the dark, middle and light third of the test RAW's ramp, and the colors that Natural shows with a chroma below 5
+    jl, ja, jb = srgb_to_lab(jpg[:, 0], jpg[:, 1], jpg[:, 2])
     is_ramp = np.array(kind) == KIND_GRAY_RAMP
-    is_near = ja * ja + jb * jb < 25
-    grays_at = np.flatnonzero(is_ramp | (is_near & (weight > 0)))
-    ug, on_ramp = u[grays_at], is_ramp[grays_at].astype(float)
-    near_gray = np.where(is_near[grays_at], weight[grays_at], 0.0)
+    third = np.where(is_ramp, np.minimum(np.floor(3 * jl / 100), 2), -1)
+    # the photo score: each patch weighs as much as its color fills photographs; the rest of the ramp has weight 0
+    sel = np.flatnonzero((weight > 0) | is_ramp)
+    sw, us, ts = np.sqrt(weight[sel]), u[sel], target[sel]
+    groups = [
+        *((third[sel] == k).astype(float) for k in range(3)),
+        np.where(ja * ja + jb * jb < 25, weight, 0.0)[sel],
+    ]
+    bright_ramp = (is_ramp & (target[:, 0] > HIGHLIGHT_L))[sel].astype(float)
 
     cache: dict[str, Any] = {}
 
@@ -1098,17 +1107,33 @@ def fit_lut(
             for j in range(30)
         ]
 
-    def patch_res(rgb: Any) -> Any:
-        """Return the weighted color error of the patches."""
+    def gray_misses(L: Any, miss: Any) -> list[float]:
+        """Return the misses of the grays, each as a part of its limit: the mean error of the ramp's thirds and of the near-gray
+        colors of photographs, and how far the near-white grays are too light or too dark.
+        """
+        shift = seqsum((L - ts[:, 0]) * bright_ramp) / max(seqsum(bright_ramp), 1e-12)
+        return [
+            seqsum(miss * w) / max(seqsum(w), 1e-12) / GRAY_LIMIT for w in groups
+        ] + [abs(shift) / HIGHLIGHT_MISS]
+
+    def patch_miss(rgb: Any) -> Any:
+        """Return the color error of the patches and the misses of the grays."""
         L, a, b = srgb_to_lab(*rgb)
-        return sw * de2000(L, a, b, ts[:, 0], ts[:, 1], ts[:, 2], KL)
+        miss = de2000(L, a, b, ts[:, 0], ts[:, 1], ts[:, 2], KL)
+        return miss, gray_misses(L, miss)
+
+    def patch_res(rgb: Any, wall: float) -> Any:
+        """Return the weighted color error of the patches and the wall of the grays."""
+        miss, grays_off = patch_miss(rgb)
+        over = [wall * max(v - WALL_FROM, 0) for v in grays_off]
+        return np.concatenate([sw * miss, over])
 
     def slope_diffs(ys: Any) -> Any:
         """Return the smoothness residuals of a chroma curve."""
         sl = [(ys[i + 1] - ys[i]) / (XK[i + 1] - XK[i]) for i in range(len(ys) - 1)]
         return [0.3 * (sl[i + 1] - sl[i]) for i in range(len(sl) - 1)]
 
-    def res1(p: Any, cheap: Any) -> Any:
+    def res1(p: Any, cheap: Any, wall: float) -> Any:
         """Return the residuals of the first fit."""
         G, sat, S, H, P = unpack(p)
         if not cheap:
@@ -1117,7 +1142,7 @@ def fit_lut(
         r0, g0, b0 = cache["pre"]
         return np.concatenate(
             [
-                patch_res(chroma_float(r0, g0, b0, cb, cr)),
+                patch_res(chroma_float(r0, g0, b0, cb, cr), wall),
                 curve_res(G),
                 [0.1 * p[I_S + k] for k in range(12)],
                 slope_diffs(cb),
@@ -1153,11 +1178,11 @@ def fit_lut(
     costs: dict[str, float] = {}
     grays_of: dict[str, float] = {}
 
-    def run(name: str, p0: Any) -> Any:
+    def run(name: str, p0: Any, wall: float = 0) -> Any:
         """Fit from a start with the present m: return the cost, the gray error, the stages as written and the parameters."""
         x0 = [min(max(v, LO[j] + 1e-6), HI[j] - 1e-6) for j, v in enumerate(p0)]
         x, _, _ = lm(
-            res1,
+            lambda p, cheap: res1(p, cheap, wall),
             x0,
             LO,
             HI,
@@ -1180,7 +1205,7 @@ def fit_lut(
             )
             rgb = chroma_stored(r0, g0, b0, cb, cr)
             return np.concatenate(
-                [patch_res(rgb), curve_res(G), [0.1 * v for v in S + H]]
+                [patch_res(rgb, wall), curve_res(G), [0.1 * v for v in S + H]]
             )
 
         n0 = I_SAT + 1
@@ -1196,26 +1221,21 @@ def fit_lut(
         costs[name] = cost
         gain = int(rint(x2[I_SAT] / m["satPerGain"]))
         done = curves_of(x2), gain, S, H, A, Pq, cb, cr
-        grays_of[name] = gray_error(*done)
+        r0, g0, b0 = render_pre(
+            m,
+            done[0],
+            gain * m["satPerGain"],
+            S,
+            H,
+            Pq,
+            us[:, 0],
+            us[:, 1],
+            us[:, 2],
+        )
+        grays_of[name] = max(patch_miss(chroma_stored(r0, g0, b0, cb, cr))[1])
         return cost, grays_of[name], done, x, m["regions"]
 
-    def gray_error(
-        G: Any, gain: Any, S: Any, H: Any, _A: Any, Pq: Any, cb: Any, cr: Any
-    ) -> float:
-        """Return the a*, b* miss of the gray ramp, or that of the near-gray colors of photographs if it is larger."""
-        r, g, b = render_pre(
-            m, G, gain * m["satPerGain"], S, H, Pq, ug[:, 0], ug[:, 1], ug[:, 2]
-        )
-        _, a, bb = srgb_to_lab(
-            *(np.clip(v, 0, 255) for v in chroma_stored(r, g, b, cb, cr))
-        )
-        miss = np.sqrt((a - target[grays_at, 1]) ** 2 + (bb - target[grays_at, 2]) ** 2)
-        return float(
-            max(seqsum(miss * w) / max(seqsum(w), 1e-12) for w in (on_ramp, near_gray))
-        )
-
-    # from every start without Natural's 12-region table, then with it from where that fit ended; of the fits whose grays pass,
-    # the one with the lowest cost, and if none passes, the one with the smallest gray error
+    # from every start without Natural's 12-region table, then with it from where that fit ended
     regions = m["regions"]
     fits = []
     for name, p0 in starts:
@@ -1226,7 +1246,16 @@ def fit_lut(
 
     def best(found: Any) -> Any:
         """Return the fit that the camera gets from ``found``, with the prediction of every patch and its score."""
-        good = [f for f in found if f[1] < GRAY_LIMIT]
+        # when the grays of the lowest cost are visibly off, that fit goes on with the wall
+        found, lowest = list(found), min(found, key=lambda f: f[0])
+        if lowest[1] >= GRAY_MOST:
+            m["regions"] = lowest[4]
+            x = lowest[3]
+            for wall in WALL_STEEP:
+                found.append(run(f"grays, {wall}", x, wall))
+                x = found[-1][3]
+        # of the fits whose grays pass, the one with the lowest cost, and if none passes, the one with the smallest miss of the grays
+        good = [f for f in found if f[1] < GRAY_MOST]
         chosen = (
             min(good, key=lambda f: f[0]) if good else min(found, key=lambda f: f[1])
         )
