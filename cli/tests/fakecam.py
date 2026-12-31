@@ -574,6 +574,8 @@ class FakeLink:
         self._alive()
         if code == camprim.DELETE_OBJECT and len(params) == 1:  # DeleteObject: the file goes from the card
             self.log.append(("delete", params[0]))
+            if self.camera.gui >> 12 == 3 or self.camera.gui >> 8 == 0x57:
+                return camlink.BUSY, b""
             name = self.handles.pop(params[0], "")
             gone = self.camera.card.pop(name, None)
             self.camera.free += len(gone or b"")

@@ -23,7 +23,7 @@ from test_raw_art_bkt import (
     playback,
 )
 
-from epm2mod import camrecipes
+from epm2mod import camrecipes, camrun
 from epm2mod.testcases import CAMERA, EMULATOR
 
 FEATURE = "Sharpness in RAW Data Edit"
@@ -248,6 +248,8 @@ def developed(
             c.lab.wait(DEVELOPS)
             c.lab.press("OK")  # Yes
             c.lab.wait(DEVELOPS)
+        # the computer can take the JPEGs off the card only when no menu shows (gen/playback-cable/PLAN.md)
+        camrun.to_live_view(c.env.link, c.lab.wait, camrun.PACE)
 
     photos = c.take(len(settings), press, kinds=("JPG",))
     used = [(r["args"]["setting"], r["args"]["value"]) for r in c.log("raw_sharp_use")]
