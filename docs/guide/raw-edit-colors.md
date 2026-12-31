@@ -31,7 +31,15 @@ To compare your edited image with the unedited version, press **DOWN** to move t
 
 <img src="../images/ui/raw-edit-all-edits.png" width="320" alt="The settings of Custom1 with All Edits On">
 
+## What to expect in your photos
+
+- **Colors:** Color adjustments have the strongest effect on saturated colors. A pale sky changes little, even at -7 or +7, and grays remain unchanged.
+- **Grain:** The grain shows up clearly in even areas such as skies and walls, while the brightness of the photo stays the same.
+- **Halation:** Large bright areas stay white in the middle and gain a red glow around their edges. A small lamp gets only a weak glow.
+- **Several colors at once:** When you adjust two or more colors together, changing one by a single step can slightly shift the others. This effect is most noticeable in green leaves.
+
 ## Limits
+
 - Although the **Grain** and **Halation** scales show a side below 0, both start at 0. Pressing **LEFT** at 0 does nothing.
 - Color edits have no effect in **i-Enhance** or **Dramatic Tone**, where the color row says **No effect in this mode**. Grain and Halation still work in both modes.
 - These edits apply only to **Custom1** and **Custom2**. **Current**, **ART BKT**, and new photos do not use them.
