@@ -1,0 +1,64 @@
+name: Bug report
+description: Report something in a released version of EPM2Mod that doesn't work.
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: Hide serial numbers before you post photos or files.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part has the problem?
+      options:
+        - Camera
+        - Film simulations
+        - Installer
+        - Webcam or tethering
+        - Website or guides
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: EPM2Mod version
+      description: On the camera, go to MENU → SETUP → wrench tab → Firmware.
+      placeholder: "2026.12.29"
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: Describe what you saw and what you expected. A photo of the screen helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      description: List the buttons and menus starting from switching the camera on. Say if it happens every time or only sometimes.
+      placeholder: |
+        1. Switch the camera on.
+        2. Press MENU and open the Shooting Menu.
+        3. Select the setting and press OK.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your setup
+      description: List your lens and SD card. For the installer, webcam, or tethering, also include your computer and its system version.
+    validations:
+      required: false
+  - type: dropdown
+    id: stock
+    attributes:
+      label: Does it also happen with the Olympus firmware?
+      options:
+        - "Yes"
+        - "No"
+        - I haven't tried
+    validations:
+      required: false
