@@ -304,6 +304,7 @@ _CARD_WRITE = {
 _EJECT = {
     "ejected": "true if the card was ejected",
     "eject_error": "why the card was not ejected after --eject (the files are written), else null",
+    "kept": "the new name of the look pack that was on the card, when it holds your own LUTs that the new one lacks, else null",
 }
 _REMOVED = {"removed": "the extra files removed from DCOLYMP"}
 _FIRMWARE = {
@@ -1588,6 +1589,7 @@ def _report_outcome(args: argparse.Namespace, outcome: Outcome, **more: Any) -> 
             "slots": outcome.slots(),
             "ejected": outcome.ejected,
             "eject_error": outcome.eject_error,
+            "kept": None if outcome.kept is None else str(outcome.kept),
             "camera_steps": [item.to_json() for item in outcome.steps],
             **more,
         }
@@ -1600,6 +1602,11 @@ def _report_outcome(args: argparse.Namespace, outcome: Outcome, **more: Any) -> 
     else:
         verb = "would remove" if outcome.dry_run else "removed"
         lines = [f"{verb} {path}" for path in outcome.removed]
+        if outcome.kept is not None:
+            keeps = "would be kept" if outcome.dry_run else "is kept"
+            lines.append(
+                f"the look pack that was on the card {keeps} as {outcome.kept}: it holds your own LUTs"
+            )
         lines += _file_lines(outcome.files, outcome.dry_run)
         lines += [
             f"  ART{slot['art']:<2} {slot['film'] or slot['entry'] + ' (Olympus art filter)'}"

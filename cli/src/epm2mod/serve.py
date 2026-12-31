@@ -47,8 +47,10 @@ Every other path is a file of the built app page (``RepoPaths.app``, ``npm run b
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import hmac
+import functools
 import io
 import json
 import mimetypes
@@ -61,11 +63,12 @@ import threading
 import time
 import webbrowser
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -80,12 +83,14 @@ from .errors import (
     CheckError,
     DownloadError,
     Epm2ModError,
+    LookFileError,
     UnavailableError,
 )
-from .cardio import FIRMWARE
+from .cardio import FILMS, FIRMWARE
 from .fileio import Log
 from .label import check_label, label_of_file
-from .looks import records
+from .hashing import sha256_bytes
+from .looks import lookfile, records
 from .pipeline import STEPS, Outcome, install, restore, set_films
 
 #: How long the server waits for the page before it stops. Browsers slow timers in background tabs to one a minute.
@@ -118,6 +123,9 @@ class Job:
         files: the files for the card, by their path on the card.
         camera_steps: the steps on the camera, when the job is done.
         slots: what each of the 12 ART slots holds after Load Looks (``Outcome.slots``), when the job is done.
+        no_stabilizer: True for the firmware with Disable IBIS.
+        pack: the SHA-256 of the look pack, when the job is done and wrote one.
+        kept: the new name of the look pack that was on the card, or None (``Outcome.kept``).
     """
 
     number: int
@@ -132,6 +140,9 @@ class Job:
     files: dict[str, bytes] = field(default_factory=dict)
     camera_steps: list[dict[str, Any]] = field(default_factory=list)
     slots: list[dict[str, Any]] = field(default_factory=list)
+    no_stabilizer: bool = False
+    pack: str | None = None
+    kept: str | None = None
 
     def state(self) -> dict[str, Any]:
         """Return what the page shows of the job."""
@@ -148,6 +159,9 @@ class Job:
             "files": sorted(self.files),
             "camera_steps": list(self.camera_steps),
             "slots": list(self.slots),
+            "no_stabilizer": self.no_stabilizer,
+            "pack": self.pack,
+            "kept": self.kept,
         }
 
 
@@ -158,6 +172,7 @@ def run_job(
     log: Log,
     step: Callable[[int], None],
     no_stabilizer: bool = False,
+    own: Mapping[str, lookfile.Look] = MappingProxyType({}),
 ) -> Outcome:
     """Make the pinned build's firmware and the film file, and write them to a card if one is given (``install``).
 
@@ -168,12 +183,13 @@ def run_job(
         log: where progress lines go.
         step: called with each step as it ends (``pipeline.STEPS``).
         no_stabilizer: True for the variant for a camera whose image stabilizer is broken.
+        own: the looks that are not in the records, by their name in a choice.
 
     Raises:
         Epm2ModError: if a step fails (the message is for the user).
     """
     return install(
-        paths, card, choices, log=log, step=step, no_stabilizer=no_stabilizer
+        paths, card, choices, log=log, step=step, no_stabilizer=no_stabilizer, own=own
     )
 
 
@@ -220,14 +236,18 @@ def run_restore(
 
 
 def run_films(
-    paths: Locator, choices: list[str], card: Path | None, firmware: records.Firmware
+    paths: Locator,
+    choices: list[str],
+    card: Path | None,
+    firmware: records.Firmware,
+    own: Mapping[str, lookfile.Look] = MappingProxyType({}),
 ) -> Outcome:
     """Make only the film file, and write it to a card if one is given (``epm2mod films set``).
 
     Raises:
         Epm2ModError: if a step fails (the message is for the user).
     """
-    return set_films(paths, choices, firmware, card=card)
+    return set_films(paths, choices, firmware, card=card, own=own)
 
 
 def zip_files(files: dict[str, bytes]) -> bytes:
@@ -274,6 +294,10 @@ class App:
         self.on_usb = on_usb or self._on_usb
         #: The build label read from the camera on the bus: None not read on this plug-in, '' none or unreadable.
         self.label: str | None = None
+        #: What that camera's look pack holds (``looks_in``): None not read, {} none loaded; read with the label.
+        self.looks: dict[str, Any] | None = None
+        #: The looks that are not in the records, read from a camera or a card since the start, by their name in a choice.
+        self.own: dict[str, lookfile.Look] = {}
         #: That camera's firmware has tethering; read with the label.
         self.tethers = False
         self.reading = False
@@ -338,7 +362,12 @@ class App:
             state = self.tether.state()
         supported = self.tether_supported()
         # the camera's build label for the Film simulations tool: None not read or no camera, '' none
-        return {**state, "supported": supported, "label": self.label}
+        return {
+            **state,
+            "supported": supported,
+            "label": self.label,
+            "looks": self.looks,
+        }
 
     def tether_supported(self) -> bool:
         """Return True when the connected camera runs a build with tethering (experiments/2026-12-17-app-menu).
@@ -357,7 +386,7 @@ class App:
             return False
         if not self.on_usb():
             # shortcut: a replug between two page polls (3 s) keeps the label; a firmware update takes longer
-            self.label = None
+            self.label = self.looks = None
             return False
         with self.camera_lock:
             start = self.label is None and not self.reading and not self.camera_user()
@@ -378,7 +407,12 @@ class App:
             self.reading = False
             return
         try:
-            label, self.tethers = Camera(camrecipes.Cam(link)).firmware()
+            camera = Camera(camrecipes.Cam(link))
+            label, self.tethers = camera.firmware()
+            if label:
+                # the page takes a label as the end of the reading, so the look pack comes first
+                with contextlib.suppress(UnavailableError, PermissionError):
+                    self.looks = self.looks_in(camera.look_pack())
             self.label = label
         except (UnavailableError, PermissionError):
             pass
@@ -470,6 +504,48 @@ class App:
             "level": self.firmware.level,
         }
 
+    @functools.cached_property
+    def catalog(self) -> records.Records:
+        """The film records."""
+        return records.load(self.paths)
+
+    def looks_in(self, pack: bytes | None) -> dict[str, Any]:
+        """Return what a look pack holds, and keep its looks that are not in the records, so a choice can name them.
+
+        ``pack`` is the SHA-256; ``slots`` has the 12 entries, or none when this app cannot read the pack. {} for no pack.
+        """
+        if pack is None:
+            return {}
+        try:
+            entries = records.held(self.catalog, pack, self.firmware)
+        except LookFileError:
+            entries = []
+        slots = []
+        for held, slot in zip(entries, self.catalog.slots):
+            record = None
+            if held.own and held.look is not None:
+                self.own[held.choice] = held.look
+                record = base64.b64encode(lookfile.encode_record(held.look)).decode()
+            slots.append(
+                {
+                    "art": held.art,
+                    "entry": slot.entry,
+                    "film": held.look.name if held.look else None,
+                    "choice": held.choice,
+                    "update": held.update,
+                    "record": record,
+                }
+            )
+        return {"pack": sha256_bytes(pack), "slots": slots}
+
+    def card_looks(self, card: Path) -> dict[str, Any]:
+        """``looks_in`` for the look pack on a card."""
+        try:
+            with open(card / FILMS, "rb") as file:
+                return self.looks_in(file.read(lookfile.MAX_FILE_BYTES + 1))
+        except OSError:
+            return {}
+
     def cards(self) -> list[dict[str, Any]]:
         """Return the cards plugged in."""
         return [
@@ -481,6 +557,7 @@ class App:
                 "label": card_list.describe(card),
                 "camera": card_list.is_camera_card(card.path),
                 "firmware": label_of_file(card.path / FIRMWARE),
+                "looks": self.card_looks(card.path),
             }
             for card in self.list_cards()
         ]
@@ -525,12 +602,11 @@ class App:
             target = listed[card]
         reads = self.firmware
         if choices:
-            known = records.load(self.paths)
             if firmware == "films":
                 label = check_label(body["camera_firmware"], "'camera_firmware'")
                 releases = records.released(self.paths)
                 reads = records.firmware_of_label(releases, label, self.firmware)
-            records.looks_of_choices(known, choices, reads)
+            records.looks_of_choices(self.catalog, choices, reads, self.own)
         with self.lock:
             if self.job is not None and not self.job.done:
                 raise BuildError("The firmware is being made. Wait for it to end.")
@@ -539,6 +615,7 @@ class App:
                 firmware=firmware,
                 steps={"epm2mod": STEPS, "original": 2, "films": 1}[firmware],
                 card=card,
+                no_stabilizer=no_stabilizer,
             )
             self.job = job
         threading.Thread(
@@ -571,14 +648,20 @@ class App:
             if job.firmware == "original":
                 outcome = self.run_restore(self.paths, card, log, step)
             elif job.firmware == "films":
-                outcome = self.run_films(self.paths, choices, card, reads)
+                outcome = self.run_films(
+                    self.paths, choices, card, reads, dict(self.own)
+                )
                 step(1)
             else:
-                outcome = self.run(self.paths, choices, card, log, step, no_stabilizer)
+                outcome = self.run(
+                    self.paths, choices, card, log, step, no_stabilizer, dict(self.own)
+                )
             job.sha256 = outcome.files[0].content.sha256
             job.files = outcome.file_data()
             job.camera_steps = [item.to_json() for item in outcome.steps]
             job.slots = outcome.slots()
+            job.kept = outcome.kept.name if outcome.kept else None
+            job.pack = sha256_bytes(job.files[FILMS]) if FILMS in job.files else None
         except Epm2ModError as error:
             job.error = plain_message(error)
             print(f"error: {error}", flush=True)

@@ -15,9 +15,11 @@ from __future__ import annotations
 import base64
 import binascii
 import dataclasses
+import hashlib
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from ..errors import BuildError, LookFileError, RefusedError, UsageError
@@ -30,7 +32,9 @@ from .lookfile import (
     ColourLook,
     Look,
     decode_record,
+    encode_record,
     pack,
+    unpack,
 )
 
 if TYPE_CHECKING:
@@ -146,7 +150,9 @@ def released(paths: Locator) -> tuple[Firmware, ...]:
     """
     raw, where = paths.released_firmware(), "the list of released firmware"
     if not isinstance(raw, list) or not raw:
-        raise BuildError(f"{where} is empty. In a checkout, run: git fetch --tags")
+        raise BuildError(
+            f"{where} is empty. In a checkout, run: git fetch --tags (in a shallow clone: git fetch --unshallow --tags)"
+        )
     found: list[Firmware] = []
     for item in raw:
         if not isinstance(item, dict) or set(item) != {"label", "level"}:
@@ -246,6 +252,9 @@ def check_firmware(firmware: Firmware) -> None:
 #: In a choice, in place of a film id: the slot keeps its Olympus art filter (``ART6=olympus``).
 OLYMPUS = "olympus"
 
+#: How a choice names a look that is not in the records (``Held.choice``).
+OWN = "own-"
+
 #: A choice on the command line: ART<n>=<film id>, or ART<n>=olympus.
 _CHOICE = re.compile(r"^ART(\d{1,2})=([a-z0-9-]+)$", re.IGNORECASE)
 
@@ -255,14 +264,75 @@ def is_choice(text: str) -> bool:
     return _CHOICE.match(text) is not None
 
 
+@dataclass(frozen=True)
+class Held:
+    """What a look pack holds for an ART entry.
+
+    Attributes:
+        art: the entry, 1 to 12.
+        look: its look, or None: the entry keeps its Olympus art filter.
+        choice: what names it in a choice: a film id, ``olympus``, or ``own-`` and a hash for a look that is not in the
+            records, also when it has the name of one that is.
+        update: True when the firmware reads a newer revision of the film.
+    """
+
+    art: int
+    look: Look | None
+    choice: str
+    update: bool = False
+
+    @property
+    def own(self) -> bool:
+        """The look is the user's own, or newer than the records."""
+        return self.choice.startswith(OWN)
+
+
+def _content(look: Look) -> bytes:
+    """Return the record of a look without its place and its revision: equal for the same film simulation."""
+    if isinstance(look, ColourLook):
+        look = dataclasses.replace(look, revision=0)
+    return encode_record(dataclasses.replace(look, slot=0))
+
+
+def held(records: Records, data: bytes, firmware: Firmware) -> list[Held]:
+    """Return what the look pack ``data`` holds for each of the 12 ART entries. ``firmware``: the one to update it for.
+
+    Raises:
+        LookFileError: if ``data`` is not a look pack that this tool reads.
+    """
+    known = {
+        _content(look): film for film in records.films.values() for look in film.looks
+    }
+    looks = {look.slot: look for look in unpack(data)}
+    entries = []
+    for slot in range(len(MENU_ENTRIES)):
+        look = looks.get(slot)
+        if look is None:
+            entries.append(Held(slot + 1, None, OLYMPUS))
+            continue
+        content = _content(look)
+        film = known.get(content)
+        if film is None:
+            name = OWN + hashlib.sha256(content).hexdigest()[:12]
+            entries.append(Held(slot + 1, look, name))
+            continue
+        best = film.look_for(firmware.level)
+        newer = best is not None and _content(best) != content
+        entries.append(Held(slot + 1, look, film.id, newer))
+    return entries
+
+
 def looks_of_choices(
-    records: Records, choices: Sequence[str], firmware: Firmware
+    records: Records,
+    choices: Sequence[str],
+    firmware: Firmware,
+    own: Mapping[str, Look] = MappingProxyType({}),
 ) -> list[Look]:
     """Return the looks of choices like ``ART2=velvia`` for a camera with ``firmware``, in the order given.
 
     ART<n> is the art filter's number in the camera's menus (1 to 12); the film is an id of the records. The camera
     shows the film's own name. A choice like ``ART6=olympus`` gives no look: the slot keeps its Olympus art filter,
-    as a slot that no choice names does.
+    as a slot that no choice names does. ``own``: the looks that are not in the records, by their ``Held.choice``.
 
     Raises:
         UsageError: if a choice is malformed, names an unknown film or an ART number twice. The message of an
@@ -286,6 +356,9 @@ def looks_of_choices(
         seen.add(number)
         if film_id == OLYMPUS:
             continue
+        if film_id in own:
+            looks.append(dataclasses.replace(own[film_id], slot=number - 1))
+            continue
         if film_id not in records.films:
             raise UsageError(
                 f"'{text}': no film '{film_id}'. The films: "
@@ -296,8 +369,7 @@ def looks_of_choices(
         look = film.look_for(firmware.level)
         if look is None:
             raise RefusedError(
-                f"{film.film} does not work with EPM2Mod {firmware.label}. Update the camera's firmware first, or "
-                "choose another film simulation.",
+                f"Update EPM2Mod on the camera to use {film.film}, or choose another film simulation.",
                 override="--firmware",
             )
         looks.append(dataclasses.replace(look, slot=number - 1))
@@ -305,7 +377,10 @@ def looks_of_choices(
 
 
 def pack_choices(
-    paths: Locator, choices: Sequence[str], firmware: Firmware
+    paths: Locator,
+    choices: Sequence[str],
+    firmware: Firmware,
+    own: Mapping[str, Look] = MappingProxyType({}),
 ) -> tuple[bytes, list[Look]]:
     """Return the look file of choices like ``ART2=velvia`` for a camera with ``firmware``, and its looks.
 
@@ -316,5 +391,5 @@ def pack_choices(
         BuildError: if the records are wrong.
         UsageError, RefusedError: as ``looks_of_choices``.
     """
-    looks = looks_of_choices(load(paths), choices, firmware)
+    looks = looks_of_choices(load(paths), choices, firmware, own)
     return pack(looks), looks

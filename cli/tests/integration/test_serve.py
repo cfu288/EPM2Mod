@@ -114,7 +114,7 @@ class FakeRunner:
         self.release = threading.Event()
         self.release.set()
 
-    def __call__(self, paths, choices, card, log, step, no_stabilizer):  # type: ignore[no-untyped-def]
+    def __call__(self, paths, choices, card, log, step, no_stabilizer, own):  # type: ignore[no-untyped-def]
         self.calls.append((choices, card))
         self.no_stabilizer = no_stabilizer
         log("1/5 stock firmware: ok")
@@ -285,7 +285,7 @@ class ServerTests(unittest.TestCase):
     def test_films_only_runs_the_film_file_job(self) -> None:
         calls: list[tuple[list[str], Path | None, records.Firmware]] = []
 
-        def films(paths, choices, card, firmware):  # type: ignore[no-untyped-def]
+        def films(paths, choices, card, firmware, own):  # type: ignore[no-untyped-def]
             calls.append((choices, card, firmware))
             return outcome({"EPM2LOOK.BIN": b"looks"}, True)
 
