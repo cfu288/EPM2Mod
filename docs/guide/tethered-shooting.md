@@ -15,7 +15,8 @@ Tethered shooting requires the webcam firmware on the camera. To install it, ope
 3. Select **Choose…** and pick a destination folder for the photos. To see each photo in your editor as it arrives, pick the folder your editor watches.
 4. Under **Files to copy**, choose **JPEG and RAW**, **JPEG only**, or **RAW only**, then select **Start**.
 5. Shoot with the camera's shutter button, or select **Take a photo**. Each photo appears in the folder about 4 seconds after you take it. You can compose on the camera's screen. If the screen is dark, press the shutter button halfway to light it.
-6. When you are done, select **Stop tethering**. To look at your photos on the camera, unplug the cable first.
+6. To look at your photos on the camera, press the playback button. Press the shutter button halfway to continue shooting. See [Playback over USB](playback-over-usb.md).
+7. When you are done, select **Stop tethering**.
 
 EPM2Mod copies only photos you take after selecting **Start**. Photos already on the card stay there.
 
