@@ -136,7 +136,7 @@
    }
   },
   "film simulations": {
-   "specs": ["looks-menu-4", "stock-films-structure-4", "card-looks-11", "artbkt-names"],
+   "specs": ["looks-menu-4", "stock-films-structure-4", "card-looks-11", "natural-regions", "artbkt-names"],
    "code": "gen/stock-films/loader.s, specs card-looks-11, looks-menu-4",
    "depends": {
     "shooting mode": {}, "Picture Mode": {}, "card": {"none": "off"}, "ART BKT": {}, "Debug Log": {}, "Mysets for iAUTO": {},

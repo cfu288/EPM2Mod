@@ -711,6 +711,17 @@ def bring_raw(c: CameraCase) -> None:
     env.own({f.handle: (f.path, f.size) for f in c.lab.files() if f.path == path})
 
 
+def weights(starts: list[dict[str, Any]]) -> list[dict[str, int]]:
+    """The weights of the grain and the halation in ``raw_edit_start`` records, each once: a preview and its JPEG have a
+    record each."""
+    found: list[dict[str, int]] = []
+    for args in (r["args"] for r in starts):
+        weight = {k: args["weight"][k] for k in ("grain", "halation")}
+        if weight not in found:
+            found.append(weight)
+    return found
+
+
 def developed(c: CameraCase, jobs: list[tuple[list[int], bool]]) -> list[str]:
     """Develop the RAW with Custom1 for each (edits, All Edits); the JPEGs. The slot has its own edits back at the end."""
     c.wrote |= {CURSOR, 159, 681, ROW[CUSTOM1], SHARP[1], SATURATION[1]}
@@ -722,6 +733,8 @@ def developed(c: CameraCase, jobs: list[tuple[list[int], bool]]) -> list[str]:
         """Store these 26 values in Custom1."""
         now = edits(lab)
         c.put({FIRST + n: v for n, v in enumerate(values) if v != now[n]})
+
+    logged: list[list[dict[str, int]]] = []
 
     def press() -> None:
         """The menu's way to Custom1; for each job its edits, OK for the preview, Yes, and Reset. All Edits Off is a key."""
@@ -738,23 +751,21 @@ def developed(c: CameraCase, jobs: list[tuple[list[int], bool]]) -> list[str]:
                 to(lab, ALL_EDITS)
                 lab.key("LEFT")
                 assert lab.until(lambda: edits(lab) == [0] * OFF_AT + [1])
+            before = len(c.log("raw_edit_start"))
             lab.press("OK")
             lab.wait(DEVELOPS)
             lab.press("OK")  # Yes
             lab.wait(DEVELOPS)
+            logged.append(weights(c.log("raw_edit_start")[before:]))
 
     c.put({CLEARED: 0})
     c.ways_back.append(lambda: c.put(dict(enumerate([*mine[:26], 0], FIRST))))
     photos = take_jpegs(c, len(jobs), press)
-    starts = [r["args"]["weight"] for r in c.log("raw_edit_start")]
     want = [
-        {"grain": 12 * v[GRAIN_AT], "halation": 36 * v[HALATION_AT]}
+        [{"grain": 12 * v[GRAIN_AT], "halation": 36 * v[HALATION_AT]}] * (on and any(v))
         for v, on in jobs
-        if on and any(v)
     ]
-    # an edit can have two records: one of the preview, one of the JPEG
-    once = [w for n, w in enumerate(starts) if not n or w != starts[n - 1]]
-    c.measure("the log", once, want)
+    c.measure("the log", logged, want)
     c.measure("results in the log", {r["args"]["result"] for r in c.log("raw_edit_end")} <= {0}, True)  # fmt: skip
     return [p["path"] for p in photos]
 
@@ -806,14 +817,11 @@ def only(**values: int) -> list[int]:
 
 #: The measures that the emulator cannot give, because it develops no picture.
 PICTURES = (
-    "the log",
-    "results",
     *AREAS,
     "noise",
     "light",
     "red",
     "the pixels",
-    "the ways",
     "the edits",
     "color",
 )
@@ -863,7 +871,8 @@ def ways(c: CameraCase, mode: int, expected: list[str]) -> None:
     # a film simulation that keeps the regions has no edit that replaces them here: Natural has it
     names = [n for n in WAYS if n != "replaced" or n in expected]
     jobs = [only(), *(WAYS[n][0] for n in names)]
-    zero, *others = map(look, developed(c, [(j, True) for j in jobs]))
+    paths = developed(c, [(j, True) for j in jobs])
+    zero, *others = map(look, paths)
     found = [r["args"]["build"]["way"] for r in c.log("raw_edit_table")]
     # an edit can have two records: one of the preview, one of the JPEG
     c.measure("the ways", sorted(set(found)), sorted(set(expected)))
@@ -873,8 +882,8 @@ def ways(c: CameraCase, mode: int, expected: list[str]) -> None:
         for area in areas:
             change = max(abs(a - b) for a, b in zip(photo[area], zero[area]))
             limits(c, f"{area}, change by the edit for {way}", change, 0, most)
-    kept, first = others[:2]
-    limits(c, "blue, light", kept["blue"][0] - zero["blue"][0], -30, -5)
+    first = others[1]
+    limits(c, "blue, light", light(paths[1]) - light(paths[0]), -30, -10)
     limits(c, "leaves, blue", first["leaves"][1] - zero["leaves"][1], -25, -5)
 
 
@@ -897,7 +906,7 @@ def test_the_ways_in_natural(c: CameraCase) -> None:
     on=CAMERA,
     seconds=180,
     uses=("film simulations",),
-    card="raw",
+    card="raw looks",
     covers=["raw_colors/ways"],
     camera_only=PICTURES,
 )

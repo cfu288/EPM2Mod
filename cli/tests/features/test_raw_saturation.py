@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import struct
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -190,6 +190,30 @@ def staged(gain: tuple[int, ...]) -> tuple[int, int]:
 STAGE_ONLY = "it reads the gains that the emulator's image stage gets"
 
 
+def strength(lab: Lab, modes: Iterable[int]) -> None:
+    """Each step of Saturation changes the color gains of these Picture Modes by 10 percent, 0 leaves them, and each preview
+    leaves the ART entry as it was."""
+    for mode in modes:
+        at = PAIRS[mode]
+        lab.ask("put", values={CUSTOM1_MODE: mode})
+        zero = pair(lab, at)
+        seen = {}
+        for value in (0, -2, -1, 1, 2, 0):
+            lab.ask("put", values={SATURATION[CUSTOM1]: byte(value)})
+            lab.key(
+                "OK", 3000
+            )  # a preview that is not ready has the gains of the last value
+            seen[value] = gains(lab)
+            assert pair(lab, at) == zero
+            # not 2000: there the screen task of the lab stops, on webcam-19 at 2001 too
+            lab.key("MENU", 2050)
+        lab.saw(f"gains of the Picture Mode {mode}", seen)
+        assert min(zero) > 100 and seen[0] == staged(zero)
+        for value, found in seen.items():
+            for gain, plain in zip(found, staged(zero), strict=True):
+                assert abs(gain - plain * (10 + value) / 10) <= 1.5
+
+
 @case(
     FEATURE,
     on=EMULATOR,
@@ -201,24 +225,25 @@ STAGE_ONLY = "it reads the gains that the emulator's image stage gets"
     covers=["raw_saturation/develop"],
 )
 def test_color_strength(lab: Lab, p: Profile) -> None:
-    """With a film simulation or an Olympus filter, each step of Saturation changes the color gains by 10 percent, 0
-    leaves them, and each preview leaves the film simulation as it was."""
-    for mode, at in PAIRS.items():
-        lab.ask("put", values={CUSTOM1_MODE: mode})
-        zero = pair(lab, at)
-        seen = {}
-        for value in (0, -2, -1, 1, 2, 0):
-            lab.ask("put", values={SATURATION[CUSTOM1]: byte(value)})
-            lab.key("OK", 8000)
-            seen[value] = gains(lab)
-            assert pair(lab, at) == zero
-            # not 2000: there the screen task of the lab stops, on webcam-19 at 2001 too
-            lab.key("MENU", 2050)
-        lab.saw(f"gains of the Picture Mode {mode}", seen)
-        assert min(zero) > 100 and seen[0] == staged(zero)
-        for value, found in seen.items():
-            for gain, plain in zip(found, staged(zero), strict=True):
-                assert abs(gain - plain * (10 + value) / 10) <= 1.5
+    """With a film simulation, each step of Saturation changes the color gains by 10 percent, 0 leaves them, and each
+    preview leaves the film simulation as it was."""
+    strength(lab, [FILM])
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw looks",
+    given=on_row(CUSTOM1, FILM, looks=True),
+    # where the gains are depends on the filter alone, and test_color_strength runs the same code from every start
+    starts=lambda p: no_display(p) and p.levels.get("shooting mode", "P") == "P",
+    covers=["raw_saturation/develop"],
+)
+def test_color_strength_in_other_entries(lab: Lab, p: Profile) -> None:
+    """The same with a film simulation in ART 1 and with an Olympus filter."""
+    strength(lab, [mode for mode in PAIRS if mode != FILM])
 
 
 @case(

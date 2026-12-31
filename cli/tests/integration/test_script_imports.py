@@ -26,6 +26,8 @@ PATH = [
     ROOT / "gen" / "log-menu",
     ROOT / "gen" / "lss-menu",
     ROOT / ".githooks",
+    ROOT / "experiments" / "2026-12-30-raw-edit-hsl" / "scripts",
+    ROOT / "experiments" / "2026-12-30-raw-edit-colors" / "scripts",
 ]
 #: The import names of the workspace's dependencies (pyproject.toml).
 DEPENDENCIES = {"numpy", "scipy", "numba", "PIL", "rawpy", "matplotlib", "pyflakes", "cv2", "spektrafilm"}
