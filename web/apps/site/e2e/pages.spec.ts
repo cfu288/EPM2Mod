@@ -305,9 +305,9 @@ const FIXTURE = {
   name: 'Plain',
   record: (
     JSON.parse(readFileSync(new URL('../../../../data/films/film-records.json', import.meta.url), 'utf8')) as {
-      films: { record: string }[]
+      films: { records: string[] }[]
     }
-  ).films[0]?.record,
+  ).films[0]?.records[0],
   source: 'Plain.cube',
   date: '2026-12-01T00:00:00.000Z',
 }
