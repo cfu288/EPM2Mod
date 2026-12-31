@@ -182,6 +182,12 @@ Needs: USB mode MTP, Disable IBIS variants of `next-release-3` and `natural-regi
 | `4-table` does not differ on `natural-regions-1` | The color table does not come on in photos |
 | Step 7 fails | An update changes the stored pack. The text in the installer and the main button Keep are wrong |
 
-## 7. What a novice reviewer found
+## 7. What novice reviewers found
 
-A new agent with the persona of a photographer and only the screenshots did the tasks. The first round led to these changes: the installer says that a new look pack replaces all 12 entries, the page names the film simulations that a version cannot use above the download button, and the installer says where to go for newer film simulations. A check of the first release builds then showed that a camera without a version is no proof of a first install, so Keep is the main button for every EPM2Mod install.
+In each round, a new agent with the persona of a photographer got only the screenshots and the tasks.
+
+1. Round 1: nothing said that a new look pack replaces the user's own film simulations, the message about a film simulation that a version cannot use was far from the download button, and the way to newer film simulations was not clear. All three were changed.
+2. Round 2: the list looked as if it showed what is in the camera. Its title is now "The new ART menu", and the installer says that it does not show the camera's film simulations.
+3. Round 3: nothing important. Minor points stay open: the version list starts at the newest version, Add fills the first empty ART entry and not the highlighted one, and two Portra 800 names are cut off on a phone. The last two are older than this change.
+
+A check of the release builds also showed that a camera without a version is no proof of a first install. Keep is therefore the main button for every EPM2Mod install.
