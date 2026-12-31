@@ -17,6 +17,7 @@ import pytest
 import support
 
 from epm2mod import codedeps, stock, testcases
+from epm2mod.errors import UnavailableError
 from epm2mod.paths import RepoPaths
 from epm2mod.testcases import Case
 
@@ -112,7 +113,10 @@ def test_the_definitions_of_the_events(tmp_path: Path) -> None:
     assert judge(old | {"play-1": {"id": 1, "doc": "Other"}}) == "due"
     assert judge({"play-1": old["play-1"]}) == "due"
     shutil.rmtree(tmp_path / ".git")
-    assert judge(old | {"list-1": {"id": 3}}) == "due"
+    file.write_text(json.dumps(old))
+    assert judge(old) == "passed"  # nothing changed: it needs no history
+    with pytest.raises(UnavailableError, match="history"):
+        judge(old | {"list-1": {"id": 3}})
 
 
 def test_a_failure_stays_and_a_lucky_pass_is_flaky(tmp_path: Path) -> None:

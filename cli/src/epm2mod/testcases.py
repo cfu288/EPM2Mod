@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Any, TypeGuard
 
 from . import codedeps
-from .errors import Epm2ModError
+from .errors import Epm2ModError, UnavailableError
 from .runchecks import digest, seal
 
 Record = dict[str, Any]
@@ -237,8 +237,10 @@ def _one_hash(used: list[str]) -> str:
 def events_kept(root: Path, file: str, recorded: str) -> bool:
     """Whether ``file`` is the list of the log's event definitions, and has every definition of the version whose hash
     a record has, unchanged. A definition that came later cannot change a run from before it. An event that changes gets
-    a new key and a changed spec, which ``changed_for`` finds. The old version comes from the history in git; without
-    it the answer is False.
+    a new key and a changed spec, which ``changed_for`` finds. The old version comes from the history in git.
+
+    Raises:
+        UnavailableError: the checkout does not have the whole history, so nobody can say which results count.
     """
     if file != EVENTS:
         return False
@@ -246,12 +248,22 @@ def events_kept(root: Path, file: str, recorded: str) -> bool:
 
     def git(*args: str) -> bytes:
         """What git says, or nothing."""
-        return subprocess.run(["git", *args], cwd=root, capture_output=True).stdout
+        try:
+            return subprocess.run(["git", *args], cwd=root, capture_output=True).stdout
+        except OSError:  # no git on this computer
+            return b""
 
-    for commit in git("log", "--format=%H", "--", file).decode().split():
+    commits = git("log", "--format=%H", "--", file).decode().split()
+    for commit in commits:
         old = git("show", f"{commit}:{file}")
         if _one_hash([f"{file} {codedeps.digest_of(old)}"]) == recorded:
             return all(now.get(k) == v for k, v in json.loads(old).items())
+    if git("rev-parse", "--is-shallow-repository").strip() != b"false" or not commits:
+        raise UnavailableError(
+            f"no result of an earlier build can be judged, because the git history of {EVENTS} is not here. In a checkout "
+            "with the whole history, list the cases that are due (pytest --on camera --when release --due --build NAME "
+            "--collect-only -q), then name them here in place of --due"
+        )
     return False
 
 
