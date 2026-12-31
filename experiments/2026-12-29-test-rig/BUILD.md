@@ -36,7 +36,21 @@ Before you wire anything, unplug the Pi. Build the circuit on a mini breadboard 
 
 The Pi camera is an OV5647 module on a 39 x 39 mm board with a hand-focused M12 lens. Mount it in a printed holder aimed so the entire screen of the Olympus fits in the picture. Because the board lies on its side, captured images are rotated by a quarter turn.
 
-The holder model is not in this repository yet. Do not use `cam_mast`, `cam_arm`, `cam_head`, or `cam_bar` from `harness.scad`, because those parts are for the Camera Module 3.
+Export the holder from [pi-camera/cam_stand_ov5647.scad](pi-camera/cam_stand_ov5647.scad). Run these commands from the `pi-camera` directory. The first one makes a small ring that shows whether your board fits, so print it before the other two:
+
+```bash
+openscad -D 'n="fit"' -o fit_board.stl cam_stand_ov5647.scad
+openscad -D 'n="stand"' -o cam_stand.stl cam_stand_ov5647.scad
+openscad -D 'n="clamp"' -o clamps.stl cam_stand_ov5647.scad
+```
+
+Print the parts in PETG with 0.2 mm layers and 100 % infill. Only the stand needs supports, under its base and its two small fingers.
+
+1. Lay the board in the stand from behind, with the lens through the window and the film cable toward the Pi.
+2. Put one clamp above the board and one below it, and drive one M3 x 8 screw through each.
+3. Set the foot of the stand behind the Pi, and drive two M3 x 10 screws through it into the holes of the Pi bin.
+
+Do not use `cam_mast`, `cam_arm`, `cam_head`, or `cam_bar` from `harness.scad`, because those parts are for the Camera Module 3.
 
 Before you connect the film cable, unplug the Pi. Insert the cable with the contacts facing the board at both ends, then remove the lens cap. To focus the lens, follow [RIG.md](RIG.md#focus-the-pi-camera).
 
