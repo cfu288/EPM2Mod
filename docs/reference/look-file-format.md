@@ -44,7 +44,8 @@ Kind 1 is the color record format used for all current color and black-and-white
 | 22 | 12 | Six-axis saturation (`6 × s16`) |
 | 34 | 12 | Six-axis hue (`6 × s16`) |
 | 64 | 97 | Chroma curves (`u8`: Cb `x[16]`, `y[16]`, `slope[17]`, then Cr `x[16]`, `y[16]`, `slope[16]`) |
-| 161 | 3 | Reserved |
+| 161 | 1 | Natural's color table: `1` keeps the 12-region color table of Natural on in photos, `0` turns it off. Firmware without `natural-regions` ignores this byte: off |
+| 162 | 2 | Reserved |
 | 164 | 3 × 514 | Red, green, and blue tone curves |
 | 1706 | 2 | Reserved |
 

@@ -42,7 +42,7 @@ The camera first corrects the raw colors for the light (stage 1). It then mixes 
 | 4. Tone curves | Sets brightness and contrast for each channel. Different curves for R, G, and B give a color cast that depends on brightness. | Yes. It sets three curves. |
 | 5. Look curve | Applies one more curve to luma (Y), the brightness of a pixel | Yes. It selects the identity table, which leaves luma almost unchanged. |
 | 6. Saturation gain and chroma curves | Sets how colorful the picture is. The gain multiplies all colors by the same amount. The curves can treat pale and strong colors differently. | Yes. It sets the gain and two curves. |
-| 7. 12-region hue, saturation, and lightness | Changes only the colors that fall in up to 12 regions ([section 3](#3-the-12-region-stage)) | It turns the stage off. Olympus's art filters keep theirs. |
+| 7. 12-region hue, saturation, and lightness | Changes only the colors that fall in up to 12 regions ([section 3](#3-the-12-region-stage)) | It turns the stage off. With `natural-regions`, a film simulation can keep Natural's table instead. Olympus's art filters keep theirs. |
 | 8. JPEG | Applies sharpening and noise reduction, and saves 8-bit Y/Cb/Cr | No. The camera's settings apply. |
 
 Cb and Cr are the two color channels (chroma): the blue difference and the red difference. Together with Y, they describe a color as brightness plus color.
@@ -204,7 +204,7 @@ The CPU only uploads the table; the image processor does the work **[R]**. Table
 - Natural, i-Enhance, Custom, Monotone, Vivid, and Portrait use table A.
 - Gentle Sepia, Key Line, Cross Process II, and Watercolor have their own tables.
 - Dramatic Tone uses a separate path.
-- Every film code uses `OFFDESC`, a descriptor whose table has the enable mask 0, so no region acts. This has been true since the `films-twelve-off` build. Stock art filters keep their original tables.
+- Every film code uses `OFFDESC`, a descriptor whose table has the enable mask 0, so no region acts. This has been true since the `films-twelve-off` build. Stock art filters keep their original tables. The spec `natural-regions` chooses table A instead when byte 161 of the film simulation's record is not 0.
 - Film simulations never use table B, because ART mode locks the color space to sRGB (manual p. 66).
 - A second builder (0x7E55E2CE) prepares a fixed list of tables at startup. What uses them is not traced.
 

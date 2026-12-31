@@ -148,6 +148,9 @@ uv run python gen/myset/mkspec_both.py
 uv run python gen/playback-cable/mkspec.py "$work/playback-cable"
 # then every feature for the next release on webcam-19; it writes the log spec, the log dictionary and the build next-release-3
 uv run python gen/next-release/mkspec.py
+# then natural-regions on next-release-3: a film simulation of a look pack can keep Natural's 12-region table; it writes its log
+# dictionary and the build natural-regions-1
+uv run python gen/natural-regions/mkspec.py "$work/natural-regions"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may
