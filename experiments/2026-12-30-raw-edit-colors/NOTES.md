@@ -197,3 +197,27 @@ with 4 to 8. Now it is 2.6 and 5.8.
 - Dropping the smallest colors until the arcs fit: 1.26, with 1.44 in skin.
 
 **Not checked:** the model with Vivid, Muted, Portrait and Adobe RGB. Their tables are built by the same rule, and the bytes are checked.
+
+## 9. Results on the camera (build raw-edit-colors-4, 2026-12-31)
+
+The JPEGs of `test_edits` in the film simulation of ART 6, all V camera. A code is one step of 0 to 255.
+
+| What | Measured | Limit |
+|---|---|---|
+| Blue Luminance -7, dark blue (Y 71 without the edit) | -25.6 | -30 to -10 |
+| Blue Luminance -7, sky | -11.7 | -15 to -5 |
+| Blue Luminance -7: skin, leaves, grays | 0.0 | 1.5 at most |
+| Grain 5: noise in a flat gray, and its brightness | 6.6 and 0.0 | 5 to 10, and 1.5 at most |
+| Halation 7: red beside the bright square, and its middle | +18.1 and 0.0 | 8 or more, and 1 at most |
+
+**The first blue sample was in the wrong place.** It was a pale blue at the edge between Blue and Purple, which this film simulation turns to violet.
+The camera made it 5.5 codes darker, and the model says 4.6 there. A11 asks for a saturated blue, so the case now measures the dark blue at the left
+end of the sunset. There the model says 26.4 and the camera did 25.6.
+
+**Known limit: Grain makes pure white slightly gray.** At Grain 5 white goes from 254 to 248.6, and black from 0 to 2.8. Areas from 10 to 241 keep their
+brightness within 0.3. The first noise pass adds noise with a mean of 6.4 and stops at 255, so white does not get brighter. The second
+pass then takes 6.4 off. A calculation with the measured noise gives 248.6 for white and 2.6 for black. What could change it (not built):
+
+- The passes in the other order: white 251.9, but black 6.4 (calculated). Black would then turn gray, which shows more.
+- Grain that fades out in white needs a weight that follows the brightness. The pass has one weight for the whole picture (V code), and no
+  way to do this is known. Its cost is U, and only 23 B of code space are free.

@@ -167,6 +167,22 @@ export const features: Feature[] = [
     ],
   },
   {
+    id: 'raw-edit-colors',
+    guide: 'guide/raw-edit-colors',
+    name: 'Color, grain, and halation in RAW Data Edit',
+    summary: 'Change one color at a time, and add grain or a red glow, in a RAW you develop in the camera.',
+    steps: [
+      'In playback, open a RAW photo, press OK, select RAW Data Edit, and press OK.',
+      'Select Custom1 or Custom2 and press RIGHT. Press DOWN until a color such as Blue: H0 S0 L0 appears, then press RIGHT or LEFT to choose the color.',
+      'Press DOWN for its Hue, Saturation, or Luminance, or further down for Grain or Halation. Press RIGHT or LEFT to set the value.',
+      'Press OK, select Yes, and press OK.',
+    ],
+    screens: [
+      { src: ui('raw-edit-color.png'), alt: 'The settings of Custom1 with blue selected: H+3 S0 L-4' },
+      { src: ui('raw-edit-grain.png'), alt: 'The settings of Custom1 with Grain at +2' },
+    ],
+  },
+  {
     id: 'snap-focus',
     guide: 'guide/snap-focus',
     name: 'Snap focus',

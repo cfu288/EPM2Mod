@@ -779,6 +779,17 @@ def pixels(path: str) -> str:
         return hashlib.sha256(photo.tobytes()).hexdigest()
 
 
+#: The dark blue at the left end of the picture's sunset. "blue" in AREAS is pale, and a film simulation turns it to violet.
+DARK_BLUE = (2380, 662, 2520, 772)
+
+
+def light(path: str) -> float:
+    """The mean Y of the dark blue area."""
+    with Image.open(path) as photo:
+        photo.draft("YCbCr", photo.size)
+        return ImageStat.Stat(photo.crop(DARK_BLUE).convert("YCbCr")).mean[0]
+
+
 def limits(c: CameraCase, what: str, value: float, low: float, high: float) -> None:
     """Measure that a number is between two limits."""
     c.notes[what] = round(value, 2)
@@ -824,8 +835,10 @@ def test_edits(c: CameraCase) -> None:
     c.start({**DEVELOP, 363: 0, CUSTOM1_MODE: PIN_HOLE, 511: 0})
     bring_raw(c)
     jobs = [only(), only(blue=-7), only(grain=5), only(halation=7)]
-    zero, blue, grain, glow = map(look, developed(c, [(j, True) for j in jobs]))
-    limits(c, "blue, light", blue["blue"][0] - zero["blue"][0], -30, -10)
+    paths = developed(c, [(j, True) for j in jobs])
+    zero, blue, grain, glow = map(look, paths)
+    # the model: -26 at this place (NOTES.md, section 9)
+    limits(c, "blue, light", light(paths[1]) - light(paths[0]), -30, -10)
     limits(c, "sky, light", blue["sky"][0] - zero["sky"][0], -15, -5)
     for name in ("skin", "leaves", "gray", "dark gray"):
         most = max(abs(a - b) for a, b in zip(blue[name], zero[name]))
