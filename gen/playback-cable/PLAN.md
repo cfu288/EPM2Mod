@@ -192,4 +192,4 @@ What the lab makes up:
 
 Each playback case makes the photos that it needs when the card has none, and takes them off again.
 
-With a person: pull the cable in playback (the camera switches off), and print once from a printer.
+With a person: pull the cable in playback (the camera switches off).
