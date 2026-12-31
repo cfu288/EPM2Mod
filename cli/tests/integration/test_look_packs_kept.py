@@ -1,4 +1,4 @@
-"""What a look pack of a camera or a card holds, and that no LUT of the user is lost (``records.held``, ``pipeline._keep_own``)."""
+"""What a look pack on a card holds, and that no LUT of the user is lost (``records.held``, ``pipeline._keep_own``)."""
 
 from __future__ import annotations
 
@@ -58,27 +58,27 @@ class HeldTests(unittest.TestCase):
             with self.subTest(film=film["id"]):
                 record = base64.b64decode(film.get("record") or film["records"][-1])
                 pack = lookfile.pack([lookfile.decode_record(record)])
-                first = records.held(KNOWN, pack, LEVEL_1)[0]
+                first = records.held(KNOWN, pack)[0]
                 self.assertEqual((first.choice, first.own), (film["id"], False))
 
-    def test_an_older_look_has_an_update_only_for_a_firmware_that_reads_it(
-        self,
-    ) -> None:
-        known, pack = refitted("velvia"), lookfile.pack([look("velvia", 1)])
-        for firmware, update in ((LEVEL_1, False), (LEVEL_2, True)):
-            first = records.held(known, pack, firmware)[0]
-            self.assertEqual((first.choice, first.update), ("velvia", update))
+    def test_an_older_look_is_the_same_film_and_gets_the_best_record(self) -> None:
+        known = refitted("velvia")
+        held = records.held(known, lookfile.pack([look("velvia", 1)]))[0]
+        self.assertEqual(held.choice, "velvia")
+        for firmware, revision in ((LEVEL_1, 1), (LEVEL_2, 2)):
+            got = records.looks_of_choices(known, ["ART1=velvia"], firmware)[0]
+            assert isinstance(got, lookfile.ColourLook)
+            self.assertEqual(got.revision, revision)
 
     def test_what_is_not_in_the_records_is_the_users_own(self) -> None:
         later = look("velvia", 5, gain=99, revision=9)
-        found = records.held(KNOWN, lookfile.pack([OWN_LUT, NAMESAKE, later]), LEVEL_1)
+        found = records.held(KNOWN, lookfile.pack([OWN_LUT, NAMESAKE, later]))
         self.assertEqual([x.art for x in found if x.own], [3, 4, 5])
         self.assertEqual([x.choice for x in found if x.look is None], ["olympus"] * 9)
-        self.assertFalse(any(x.update for x in found))
 
     def test_a_choice_carries_an_own_look_over_as_it_is(self) -> None:
         for own in (OWN_LUT, look("velvia", 5, gain=99, revision=9)):
-            held = records.held(KNOWN, lookfile.pack([own]), LEVEL_1)[own.slot]
+            held = records.held(KNOWN, lookfile.pack([own]))[own.slot]
             choices = [f"ART9={held.choice}", "ART1=velvia"]
             got = records.looks_of_choices(KNOWN, choices, LEVEL_2, {held.choice: own})
             self.assertEqual(got[0], dataclasses.replace(own, slot=8))
@@ -123,7 +123,7 @@ class CardTests(unittest.TestCase):
         self.assertEqual(
             len(self.write(lookfile.pack([look("velvia", 1)]), ["ART1=tri-x"])), 1
         )
-        held = records.held(KNOWN, lookfile.pack([OWN_LUT]), LEVEL_1)[2]
+        held = records.held(KNOWN, lookfile.pack([OWN_LUT]))[2]
         own = {held.choice.replace("-", "_"): OWN_LUT}
         packs = self.write(lookfile.pack([OWN_LUT]), [f"ART8={held.choice}"], **own)
         self.assertEqual(packs, ["EPM2LOOK.BIN"])
@@ -134,16 +134,14 @@ class AppTests(unittest.TestCase):
 
     def test_the_entries_and_the_users_own_records(self) -> None:
         app = serve.App(PATHS, static=Path(tempfile.gettempdir()))
-        found = app.looks_in(lookfile.pack([look("velvia", 1), OWN_LUT]))
-        slots = found["slots"]
+        slots = app.looks_in(lookfile.pack([look("velvia", 1), OWN_LUT]))
         self.assertEqual(
             [(x["art"], x["film"], x["record"] is None) for x in slots[:3]],
             [(1, "Velvia", True), (2, None, True), (3, "My LUT", False)],
         )
         self.assertEqual(app.own, {slots[2]["choice"]: OWN_LUT})
-        self.assertEqual(app.looks_in(None), {})
-        self.assertEqual(app.looks_in(b"no look pack")["slots"], [])
-        self.assertEqual(len(app.looks_in(lookfile.pack([]))["slots"]), 12)
+        self.assertEqual(app.looks_in(b"no look pack"), [])
+        self.assertEqual(len(app.looks_in(lookfile.pack([]))), 12)
 
 
 if __name__ == "__main__":

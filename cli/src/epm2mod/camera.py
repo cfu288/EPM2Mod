@@ -1415,20 +1415,6 @@ class Camera(Menu):
             names.append(b"".join(name).decode("utf-16-le").strip())
         return names
 
-    def look_pack(self) -> bytes | None:
-        """Return the look pack that Load Looks last stored in the camera, or None when none was loaded.
-
-        A camera whose user loaded a look pack of 12 Olympus art filters returns that pack.
-
-        Raises:
-            UnavailableError: the link failed.
-        """
-        head = self.peek(LOOK_STORE, 12)
-        size = int.from_bytes(head[8:12], "little")
-        if head[:4] != lookfile.MAGIC or size > lookfile.MAX_FILE_BYTES:
-            return None
-        return self.peek(LOOK_STORE, size)
-
     def load_looks(self, pack: bytes) -> bytes:
         """Replace the film simulations in the camera with those of a look pack, and return the pack that they came from.
 
@@ -1835,7 +1821,10 @@ class Camera(Menu):
 
     def _look_pack(self) -> bytes:
         """Return the look pack that the camera holds: one without film simulations when it holds none."""
-        return self.look_pack() or lookfile.pack([])
+        head = self.peek(LOOK_STORE, 12)
+        if head[:4] != lookfile.MAGIC:
+            return lookfile.pack([])
+        return self.peek(LOOK_STORE, int.from_bytes(head[8:12], "little"))
 
     def _open_session(self) -> None:
         """Open our session without shooting: over MTP the shell answers only then."""

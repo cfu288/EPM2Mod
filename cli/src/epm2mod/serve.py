@@ -89,7 +89,6 @@ from .errors import (
 from .cardio import FILMS, FIRMWARE
 from .fileio import Log
 from .label import check_label, label_of_file
-from .hashing import sha256_bytes
 from .looks import lookfile, records
 from .pipeline import STEPS, Outcome, install, restore, set_films
 
@@ -124,7 +123,6 @@ class Job:
         camera_steps: the steps on the camera, when the job is done.
         slots: what each of the 12 ART slots holds after Load Looks (``Outcome.slots``), when the job is done.
         no_stabilizer: True for the firmware with Disable IBIS.
-        pack: the SHA-256 of the look pack, when the job is done and wrote one.
         kept: the new name of the look pack that was on the card, or None (``Outcome.kept``).
     """
 
@@ -141,7 +139,6 @@ class Job:
     camera_steps: list[dict[str, Any]] = field(default_factory=list)
     slots: list[dict[str, Any]] = field(default_factory=list)
     no_stabilizer: bool = False
-    pack: str | None = None
     kept: str | None = None
 
     def state(self) -> dict[str, Any]:
@@ -160,7 +157,6 @@ class Job:
             "camera_steps": list(self.camera_steps),
             "slots": list(self.slots),
             "no_stabilizer": self.no_stabilizer,
-            "pack": self.pack,
             "kept": self.kept,
         }
 
@@ -294,9 +290,7 @@ class App:
         self.on_usb = on_usb or self._on_usb
         #: The build label read from the camera on the bus: None not read on this plug-in, '' none or unreadable.
         self.label: str | None = None
-        #: What that camera's look pack holds (``looks_in``): None not read, {} none loaded; read with the label.
-        self.looks: dict[str, Any] | None = None
-        #: The looks that are not in the records, read from a camera or a card since the start, by their name in a choice.
+        #: The looks that are not in the records, read from a card since the start, by their name in a choice.
         self.own: dict[str, lookfile.Look] = {}
         #: That camera's firmware has tethering; read with the label.
         self.tethers = False
@@ -362,12 +356,7 @@ class App:
             state = self.tether.state()
         supported = self.tether_supported()
         # the camera's build label for the Film simulations tool: None not read or no camera, '' none
-        return {
-            **state,
-            "supported": supported,
-            "label": self.label,
-            "looks": self.looks,
-        }
+        return {**state, "supported": supported, "label": self.label}
 
     def tether_supported(self) -> bool:
         """Return True when the connected camera runs a build with tethering (experiments/2026-12-17-app-menu).
@@ -386,7 +375,7 @@ class App:
             return False
         if not self.on_usb():
             # shortcut: a replug between two page polls (3 s) keeps the label; a firmware update takes longer
-            self.label = self.looks = None
+            self.label = None
             return False
         with self.camera_lock:
             start = self.label is None and not self.reading and not self.camera_user()
@@ -407,12 +396,7 @@ class App:
             self.reading = False
             return
         try:
-            camera = Camera(camrecipes.Cam(link))
-            label, self.tethers = camera.firmware()
-            if label:
-                # the page takes a label as the end of the reading, so the look pack comes first
-                with contextlib.suppress(UnavailableError, PermissionError):
-                    self.looks = self.looks_in(camera.look_pack())
+            label, self.tethers = Camera(camrecipes.Cam(link)).firmware()
             self.label = label
         except (UnavailableError, PermissionError):
             pass
@@ -509,15 +493,13 @@ class App:
         """The film records."""
         return records.load(self.paths)
 
-    def looks_in(self, pack: bytes | None) -> dict[str, Any]:
-        """Return what a look pack holds, and keep its looks that are not in the records, so a choice can name them.
+    def looks_in(self, pack: bytes) -> list[dict[str, Any]]:
+        """Return the 12 entries of a look pack, or none when this app cannot read it.
 
-        ``pack`` is the SHA-256; ``slots`` has the 12 entries, or none when this app cannot read the pack. {} for no pack.
+        Keep its looks that are not in the records, so a choice can name them.
         """
-        if pack is None:
-            return {}
         try:
-            entries = records.held(self.catalog, pack, self.firmware)
+            entries = records.held(self.catalog, pack)
         except LookFileError:
             entries = []
         slots = []
@@ -532,19 +514,18 @@ class App:
                     "entry": slot.entry,
                     "film": held.look.name if held.look else None,
                     "choice": held.choice,
-                    "update": held.update,
                     "record": record,
                 }
             )
-        return {"pack": sha256_bytes(pack), "slots": slots}
+        return slots
 
-    def card_looks(self, card: Path) -> dict[str, Any]:
-        """``looks_in`` for the look pack on a card."""
+    def card_looks(self, card: Path) -> list[dict[str, Any]] | None:
+        """``looks_in`` for the look pack on a card, None when it has none."""
         try:
             with open(card / FILMS, "rb") as file:
                 return self.looks_in(file.read(lookfile.MAX_FILE_BYTES + 1))
         except OSError:
-            return {}
+            return None
 
     def cards(self) -> list[dict[str, Any]]:
         """Return the cards plugged in."""
@@ -661,7 +642,6 @@ class App:
             job.camera_steps = [item.to_json() for item in outcome.steps]
             job.slots = outcome.slots()
             job.kept = outcome.kept.name if outcome.kept else None
-            job.pack = sha256_bytes(job.files[FILMS]) if FILMS in job.files else None
         except Epm2ModError as error:
             job.error = plain_message(error)
             print(f"error: {error}", flush=True)

@@ -273,13 +273,11 @@ class Held:
         look: its look, or None: the entry keeps its Olympus art filter.
         choice: what names it in a choice: a film id, ``olympus``, or ``own-`` and a hash for a look that is not in the
             records, also when it has the name of one that is.
-        update: True when the firmware reads a newer revision of the film.
     """
 
     art: int
     look: Look | None
     choice: str
-    update: bool = False
 
     @property
     def own(self) -> bool:
@@ -294,8 +292,8 @@ def _content(look: Look) -> bytes:
     return encode_record(dataclasses.replace(look, slot=0))
 
 
-def held(records: Records, data: bytes, firmware: Firmware) -> list[Held]:
-    """Return what the look pack ``data`` holds for each of the 12 ART entries. ``firmware``: the one to update it for.
+def held(records: Records, data: bytes) -> list[Held]:
+    """Return what the look pack ``data`` holds for each of the 12 ART entries.
 
     Raises:
         LookFileError: if ``data`` is not a look pack that this tool reads.
@@ -316,9 +314,7 @@ def held(records: Records, data: bytes, firmware: Firmware) -> list[Held]:
             name = OWN + hashlib.sha256(content).hexdigest()[:12]
             entries.append(Held(slot + 1, look, name))
             continue
-        best = film.look_for(firmware.level)
-        newer = best is not None and _content(best) != content
-        entries.append(Held(slot + 1, look, film.id, newer))
+        entries.append(Held(slot + 1, look, film.id))
     return entries
 
 

@@ -480,12 +480,12 @@ def _keep_own(
     if card is None or not (card / FILMS).is_file():
         return None
     old = read_bytes(card / FILMS, CardError)
-    known, any_firmware = records.load(paths), records.Firmware("", 1)
+    known = records.load(paths)
     try:
-        had = {x.choice for x in records.held(known, old, any_firmware) if x.own}
+        had = {x.choice for x in records.held(known, old) if x.own}
     except LookFileError:
         had = {"unreadable"}
-    stays = {x.choice for x in records.held(known, new, any_firmware)}
+    stays = {x.choice for x in records.held(known, new)}
     if had <= stays:
         return None
     stem, suffix = Path(FILMS).stem, Path(FILMS).suffix

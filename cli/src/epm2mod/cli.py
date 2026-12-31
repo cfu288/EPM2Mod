@@ -428,7 +428,7 @@ COMMANDS: dict[str, Command] = {
             "inspect",
             OWNERS,
             "Inspect a firmware file, look pack, or SD card.",
-            "a report per file (model, build, version, sha256, film simulations) and what will not work",
+            "a report per file (what it is, what it holds, and its sha256) and what will not work",
             False,
             "",
             ("epm2mod inspect --card /path/to/card", "epm2mod inspect E1019999.BIN"),
@@ -1682,8 +1682,7 @@ def _install(args: argparse.Namespace, ctx: Context) -> int:
     status = _report_outcome(args, outcome)
     if not outcome.looks and not args.olympus_filters and not args.dry_run:
         _hint(
-            "The camera keeps its film simulations. For their newest versions, write a new look pack after the "
-            "update: epm2mod films set"
+            "This install wrote no film simulations. To put some on the card, run: epm2mod films set"
         )
     return status
 
@@ -2092,8 +2091,7 @@ def _report_lines(report: FileReport) -> list[str]:
             f"  model {report.model}, build {build}, version {report.version or 'not known'}"
         )
     for film in report.films:
-        revision = f", revision {film['revision']}" if film["revision"] else ""
-        lines.append(f"  ART{film['art']:<2} {film['name']} ({film['kind']}{revision})")
+        lines.append(f"  ART{film['art']:<2} {film['name']} ({film['kind']})")
     return lines
 
 
