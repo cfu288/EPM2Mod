@@ -64,7 +64,10 @@ number is reserved, which is why the states above are checked first.
 Known limits:
 
 - When `MOUNT` itself fails, the list is closed (state 1). PLAY then opens the print screen until the next start or card change.
-- A photo that is erased in the camera stays in the computer's list until the next MTP session, as on the stock camera.
+- A photo that is erased in the camera stays in the computer's list until the camera starts again (measured on next-release-3).
+  The program `epm2mod` leaves the MTP session open, so a new connection does not read the card again. In the code `OpenSession` reads it, but
+  a session that was closed and opened again was not tested. Whether webcam-19 and the stock camera do the same was not measured.
+  It is likely, because this build does not change how the camera erases a photo or fills the computer's list.
 - After the newest photo is deleted, the camera can give its number to the next photo, as after a start.
 
 ### Code space

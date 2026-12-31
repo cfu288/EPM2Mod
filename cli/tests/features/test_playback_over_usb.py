@@ -814,11 +814,29 @@ def on_card(c: CameraCase, shots: list[dict[str, Any]]) -> list[str]:
 
 
 def card(c: CameraCase) -> dict[str, int]:
-    """The files on the card, path -> size, from a new session: the camera's list for the computer keeps a photo that was
-    erased in the camera until then."""
+    """The files on the card, path -> size, over a new link. The link leaves the camera's MTP session open, so a photo that
+    was erased in the camera stays in this list until the camera starts again (``start_again``).
+    """
     with c.released():
         pass
     return {f.path: f.size for f in c.lab.files()}
+
+
+def start_again(c: CameraCase) -> None:
+    """Restart the camera over USB, and open live view: its list for the computer is then right."""
+
+    def restart() -> Any:
+        """Another program restarts the camera; the suite's new link."""
+        opener = c.env.env.opener
+        with c.released():
+            cam = camrecipes.Cam(opener("mtp"), say=lambda _: None)
+            again = camrecipes.restart_camera(cam, "mtp", opener)
+            assert again is not None
+            again.close()
+        return c.env.link
+
+    c.restarts(c.env.link, restart)
+    camrun.to_live_view(c.env.link, c.lab.wait, camrun.PACE)
 
 
 def lists(c: CameraCase) -> list[tuple[int, int]]:
@@ -838,7 +856,7 @@ def shows_a_photo(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=90,
+    seconds=120,
     shutter=3,
     cable=True,
     covers=["playback_over_usb/deleted", "playback_over_usb/erase"],
@@ -861,6 +879,7 @@ def test_erase_after_a_delete(c: CameraCase) -> None:
     c.lab.key("OK", 1500)
     camrecipes.wait_card_idle(c.env.cam, 30.0)
     leave_playback(c, "PLAY")
+    start_again(c)
     now = card(c)
     gone = sorted(before.keys() - now.keys())
     c.measure("files that went", gone, sorted([second.path, third.path]))
