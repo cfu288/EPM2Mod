@@ -374,6 +374,7 @@ def _saved(fit: Fit) -> dict[str, Any]:
         "Cb_slope17": np.array(cb["s"]),
         "Cr": np.array([cr["x"], cr["y"], cr["s"][:16]]),
         "Cr_slope17": np.array(cr["s"]),
+        "natural_regions": bool(fit.get("natural_regions", False)),
     }
 
 

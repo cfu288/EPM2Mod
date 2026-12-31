@@ -240,6 +240,12 @@ The first picture of each batch is Natural. `PB130001.ORF` contains the gray ram
 
 To verify the test script itself, `camera_check.py self-check` runs the evaluation logic against made-up cameras. A correctly behaving camera passes, while all of the following fail: firmware without the flag, the table always on, today's and new fits swapped, green stripes near black, a cast of 4 codes, light grays 4 L\* too dark, and a log without records.
 
+Before the run, on 2026-12-31, three faults were found and fixed. No picture existed, and no limit changed.
+
+- The look packs of the first kit had the table off in every entry, because `lutcheck.pack` left out `natural_regions`. `epm2mod lut camera-check` had the same fault. The script now compares each pack with its list of names (V).
+- `run_camera.py` stopped when the card had a `LUTC9999.ORF` from another run. It now removes that file. It opens live view before it deletes, and it puts the settings and the look pack back also when another step fails (V, on a made-up camera).
+- Through an 8-bit JPEG, the model's own pictures of Elite miss two gray limits: the gray ramp reads 1.27 (limit 1.25), and the light grays read 1.34 (limit 1.28). The exact values are 1.06 and 1.09. A miss of this size on the camera is rounding.
+
 ## 7. For later
 
 `epm2mod lut tune` still ranks settings by the older group scores (mean ΔE2000 with kL = 1 on all patches), not by the photo score and the gray limits that the fitter uses.
