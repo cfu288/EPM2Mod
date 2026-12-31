@@ -2,9 +2,9 @@
 
 Files in this folder store film simulation metadata and fitted parameters:
 
-- `catalogue.json`: Lists every fitted film simulation available for look packs with its CLI ID (such as `velvia-50`) and camera menu name (`epm2mod films`).
+- `catalogue.json`: Lists every fitted film simulation available for look packs with its CLI ID (such as `velvia-50`) and camera menu name (`epm2mod films`). `fits` lists the fit files of an entry, one for each revision, oldest first.
 - `card-looks.json`: Developer look list mapping each ART slot to a fit file for `epm2mod look pack`.
-- `film-records.json`: Generated look records for every catalog entry plus stock Olympus art filter metadata. `epm2mod install` and `epm2mod films set` and the web apps read this file without `numpy`. Regenerate it with `uv run python web/scripts/export_films.py` (CI fails if stale).
+- `film-records.json`: Generated look records for every revision of every catalog entry, and stock Olympus art filter metadata. `epm2mod install` and `epm2mod films set` and the web apps read this file without `numpy`. Regenerate it with `uv run python web/scripts/export_films.py` (CI fails if stale).
 - `fits/*.npz`: Fitted camera parameters per film simulation. Each file stores three 1,024-point tone curves plus a saturation gain and six-axis saturation/hue values and a 3 × 3 matrix and two chroma curves.
   - `fits/doublex3.npz` encodes Double-X as a color look with saturation gain `0` and an art matrix gray mix (`experiments/2026-11-17-card-looks/design.md`).
   - `fits/*-n2.npz` are the active catalog fits calibrated without the 12-region stage (`films-twelve-off`, measured 2026-11-21 in `experiments/2026-11-20-model-calibration/NOTES.md` §9–11).

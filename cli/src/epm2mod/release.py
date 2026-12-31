@@ -5,7 +5,7 @@ The zip holds one folder, ``EPM2Mod-<version>/``, with what the commands for cam
 
 - the package (``RepoPaths.package``, with the built app page ``RepoPaths.app``);
 - the data (``data_files``): the build description and its patch specs, the pointer that pins it, the film records,
-  the camera commands' allow-list, and the release's manifest (``paths.MANIFEST``), which names these locations and holds the version under ``paths.RELEASE_KEY``, by
+  the camera commands' allow-list, and the release's manifest (``paths.MANIFEST``), which names these locations, lists the final releases (``paths.RELEASED_KEY``) and holds the version under ``paths.RELEASE_KEY``, by
   which ``catalogue.locate`` knows a release folder;
 - the files of ``RepoPaths.release_files`` at the top: the launchers, their README and the licence files. A file that
   is a program in the checkout is a program in the zip.
@@ -34,7 +34,8 @@ from .container import parse
 from .errors import BuildError
 from .fileio import read_bytes
 from .label import PLACEHOLDER
-from .paths import MANIFEST, RELEASE_KEY, TESTED_KEY, RepoPaths
+from .looks import records
+from .paths import MANIFEST, RELEASE_KEY, RELEASED_KEY, TESTED_KEY, RepoPaths
 from .spec import BytesOp, load_spec
 
 #: The time stamp of every file in the zip, so that the same files give the same zip.
@@ -69,6 +70,8 @@ def data_files(paths: RepoPaths, version: str) -> list[tuple[str, bytes]]:
         record = {TESTED_KEY: {"sha256": tested.sha256, "label": tested.label}}
     manifest = (
         {RELEASE_KEY: version}
+        # the folder has no tags, so the list of releases goes along
+        | {RELEASED_KEY: [vars(item) for item in records.released(paths)]}
         | record
         | {
             key: paths.relative(path)

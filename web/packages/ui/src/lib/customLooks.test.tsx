@@ -55,7 +55,7 @@ describe('custom looks in the look pack builder', () => {
   const custom = filmOfLook(look('x', '2026-12-01T00:00:00Z', 'My LUT'))
 
   it('become films with the record in base64, the source file and the custom flag', () => {
-    expect(custom).toMatchObject({ id: 'custom-x', name: 'My LUT', kind: 'x.cube', record: 'AQID', custom: true })
+    expect(custom).toMatchObject({ id: 'custom-x', name: 'My LUT', kind: 'x.cube', records: ['AQID'], custom: true })
   })
 
   it('come after every built-in film simulation', () => {
@@ -73,7 +73,7 @@ describe('custom looks in the look pack builder', () => {
     const repo = memoryRepository()
     const { result } = renderHook(() => {
       const custom = useCustomLooks(repo)
-      return { custom, looks: useLooks(() => [{ key: 'custom-a', filmId: 'custom-a' }], custom) }
+      return { custom, looks: useLooks(() => [{ key: 'custom-a', filmId: 'custom-a' }], custom, 1) }
     })
     expect(result.current.looks.items[0]?.filmId).toBeNull()
     await act(() => repo.save(look('a', '2026-12-01T00:00:00Z', 'Mine')))

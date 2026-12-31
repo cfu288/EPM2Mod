@@ -29,11 +29,10 @@ import numpy as np
 
 from . import lutfit
 from .errors import FileError
+from .looks.lookfile import LEVEL_NATURAL_REGIONS
 
 #: A colour group whose mean ΔE2000 reaches this differs noticeably from the LUT (the page's groups BAND_EDGES: 3).
 REGION_LIMIT = 3.0
-#: A miss of the LUT's near-white grays, in L*, from which highlights differ (the page's accuracy HIGHLIGHT_MISS).
-HIGHLIGHT_MISS = 2.0
 #: The page's notes (the page's LutCreator), word for word.
 CANNOT_REACH = (
     "The camera cannot change colors as strongly as your LUT does. Strong colors come out closer to the "
@@ -190,7 +189,7 @@ def result_of(
     )
     warnings = [MAYBE_LOG.format(name=name)] if maybe_log else []
     shift = float(fit["highlight_shift"])
-    if abs(shift) >= HIGHLIGHT_MISS:
+    if abs(shift) >= lutfit.HIGHLIGHT_MISS:
         warnings.append(
             f"Highlights come out {'lighter' if shift > 0 else 'darker'} than in your LUT."
         )
@@ -222,8 +221,10 @@ def convert(
     out: Path | None = None,
     progress: Callable[[str, int, float], None] | None = None,
     finished: bool = False,
+    level: int = LEVEL_NATURAL_REGIONS,
 ) -> LutResult:
-    """Fit a LUT file as the page does and write its fit file to ``out`` if given; ``finished`` as ``read``.
+    """Fit a LUT file as the page does and write its fit file to ``out`` if given; ``finished`` as ``read``. ``level``:
+    the look level of the camera's firmware (``looks.records.Firmware``).
 
     Raises:
         LutError: as ``read``.
@@ -235,6 +236,8 @@ def convert(
     )
     started = time.monotonic()
     fit = lutfit.fit_lut(model, tables, cube, settings, progress=progress)
+    if level < LEVEL_NATURAL_REGIONS:
+        fit = fit.get("base", fit)
     seconds = time.monotonic() - started
     if out is not None:
         lutfit.save_fit(out, fit, lut.name)
@@ -246,31 +249,15 @@ def convert(
 
 # ---- tune ----
 
-#: The configurations that ``tune`` compares: a name and the settings that differ from all off.
+#: The configurations that ``tune`` compares: a name and the settings that differ from ``OFF``.
 GRID: tuple[tuple[str, dict[str, Any]], ...] = (
     ("base", {}),
-    ("neutral 5", {"neutralWeight": 5}),
-    ("neutral 10", {"neutralWeight": 10}),
-    ("neutral 20", {"neutralWeight": 20}),
-    ("plain gray highlights", {"plainHighlightL": 85}),
-    ("hard 1", {"hardWeight": 1}),
-    ("hard 2", {"hardWeight": 2}),
-    ("multi-start", {"saturationStart": True, "probe": 60}),
-    (
-        "neutral 20, multi-start",
-        {"neutralWeight": 20, "saturationStart": True, "probe": 60},
-    ),
-    ("neutral 20, plain gray highlights", {"neutralWeight": 20, "plainHighlightL": 85}),
+    ("40 evaluations", {"fitNfev": 40}),
+    ("20 evaluations", {"fitNfev": 20}),
 )
-#: The settings with every option off: the base configuration.
-OFF: dict[str, Any] = {
-    "plainHighlightL": None,
-    "hardWeight": 0,
-    "neutralWeight": 0,
-    "saturationStart": False,
-    "probe": 300,
-    "fitNfev": 300,
-}
+#: The settings of the base configuration. Twice the evaluations take twice the time, for a change nobody sees
+#: (experiments/2026-12-30-lut-natural-table).
+OFF: dict[str, Any] = {"fitNfev": 80}
 #: The scores that ``tune`` keeps per LUT; ``choose`` sums them, each times its ``WEIGHTS`` entry (1 if none).
 METRICS = ("natural", "skin", "highlights", "gray tint", "bright warm", "red clip")
 #: A percentage point of red clipping counts as a tenth of a ΔE2000 in the sum.

@@ -2,11 +2,11 @@
 // Node cannot load the package's TypeScript directly, so bundle this file first:
 //
 //   cd web && npx rolldown scripts/lut_fit.mjs --format esm --platform node -o OUT.mjs
-//   node OUT.mjs fit FILE.cube [--fast] [--settings JSON] > fit.json         fit a LUT (readLut: an F-Log2C LUT is converted); prints the fit, its record and score as JSON
+//   node OUT.mjs fit FILE.cube [--settings JSON] > fit.json         fit a LUT (readLut: an F-Log2C LUT is converted); prints the fit, its record and score as JSON
 //   node OUT.mjs convert FILE.cube > sRGB.cube             the LUT as the fit reads it (readLut)
 //   node OUT.mjs score PATCHES.json > score.json           score per-patch ΔE ({"lab": [...], "kind": [...], "de": [...]})
 //   node OUT.mjs render STAGES.json > rgb.json             the model's JPEG colour of raw values
-//                                                         ({"u": [...], "G": [3 curves], "gain", "S", "H", "P": 9, "cb"/"cr": {x, y, s}})
+//                                                         ({"u": [...], "G": [3 curves], "gain", "S", "H", "P": 9, "cb"/"cr": {x, y, s}, "naturalRegions"})
 //   node OUT.mjs target FILE.cube > lab.json               the LUT's target (Lab) of each patch of lut-model.json
 //
 // Run from the repository root (or set EPM2_ROOT). Both need data/films/lut-model.json and web/apps/site/public/lut/firmware-tables.json (export_lut_model.py);
@@ -36,7 +36,14 @@ if (command === 'score') {
   const st = JSON.parse(readFileSync(file, 'utf8'))
   const m = makeModel(data(), firmware())
   const out = new Float64Array(st.u.length)
-  const stages = { G: st.G.map((c) => Float64Array.from(c)), sat: st.gain * m.satPerGain, S: st.S, H: st.H, P: st.P }
+  const stages = {
+    G: st.G.map((c) => Float64Array.from(c)),
+    sat: st.gain * m.satPerGain,
+    S: st.S,
+    H: st.H,
+    P: st.P,
+    naturalRegions: st.naturalRegions,
+  }
   for (let i = 0; i < st.u.length; i += 3) {
     renderPre(m, stages, st.u[i], st.u[i + 1], st.u[i + 2], out, i)
     chromaStored(out, i, st.cb, st.cr)
@@ -60,32 +67,31 @@ if (command === 'score') {
   const { cube } = readLut(basename(file), readFileSync(file, 'utf8'))
   const t0 = performance.now()
   const fit = fitLut(makeModel(data(), firmware()), data(), (r, g, b) => applyCube(cube, r, g, b), {
-    fast: flags.includes('--fast'),
     settings: flags.includes('--settings') ? JSON.parse(flags[flags.indexOf('--settings') + 1]) : undefined,
     onProgress: (stage, nfev, cost) =>
       process.stderr.write(`  ${stage}: ${nfev} evaluations, cost ${cost.toFixed(1)}\n`),
   })
   const seconds = (performance.now() - t0) / 1000
-  const record = encodeColourLook({ name: 'LUT', ...fit })
-  process.stdout.write(
-    JSON.stringify({
-      seconds,
-      gain: fit.gain,
-      S: fit.S,
-      H: fit.H,
-      A: fit.A,
-      cb: fit.cb,
-      cr: fit.cr,
-      G: fit.G.map((c) => Array.from(c)),
-      mono: fit.mono,
-      costs: fit.costs,
-      score: fit.score,
-      highlightShift: fit.highlightShift,
-      atLimit: fit.atLimit,
-      record: Buffer.from(record).toString('base64'),
-    }) + '\n',
-  )
+  const json = (f) => ({
+    gain: f.gain,
+    S: f.S,
+    H: f.H,
+    A: f.A,
+    cb: f.cb,
+    cr: f.cr,
+    G: f.G.map((c) => Array.from(c)),
+    naturalRegions: f.naturalRegions,
+    gray: f.gray,
+    mono: f.mono,
+    costs: f.costs,
+    score: f.score,
+    highlightShift: f.highlightShift,
+    atLimit: f.atLimit,
+    record: Buffer.from(encodeColourLook({ name: 'LUT', ...f })).toString('base64'),
+    ...(f.base && { base: json(f.base) }),
+  })
+  process.stdout.write(JSON.stringify({ seconds, ...json(fit) }) + '\n')
 } else {
-  process.stderr.write('usage: fit FILE.cube [--fast] [--settings JSON] | convert FILE.cube | score PATCHES.json\n')
+  process.stderr.write('usage: fit FILE.cube [--settings JSON] | convert FILE.cube | score PATCHES.json\n')
   process.exit(2)
 }

@@ -2,7 +2,7 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon } from '@heroicons/react/20/solid'
 import { HeartIcon } from '@heroicons/react/24/solid'
 import { HeartIcon as HeartOutlineIcon } from '@heroicons/react/24/outline'
-import { FilmLicense, filmById } from '@epm2mod/ui'
+import { FilmLicense, filmById, recordFor } from '@epm2mod/ui'
 import photos from './filmPhotos.json'
 import { asset } from './router'
 import './like.css'
@@ -21,7 +21,9 @@ const NATURAL = 'natural'
 
 const lookName = (id: string) => (id === NATURAL ? 'Natural' : filmById(id).name)
 const lookFilm = (id: string) => (id === NATURAL ? 'Natural' : filmById(id).film)
-const looksOf = (scene: number) => Object.keys(scenes[scene]?.looks ?? {})
+/** The photos of a scene that a firmware of `level` can make: Natural, and the film simulations that work with it. */
+const looksOf = (scene: number, level: number) =>
+  Object.keys(scenes[scene]?.looks ?? {}).filter((id) => id === NATURAL || recordFor(filmById(id), level))
 const wrap = (i: number, n: number) => (i + n) % n
 
 /** A key as a keycap: a thicker bottom edge. */
@@ -34,17 +36,20 @@ const Key = ({ children }: { children: string }) => (
 interface Props {
   liked: readonly string[]
   onLike: (id: string) => void
+  /** What the camera's firmware reads (packages/ui lib/firmware.ts). */
+  level: number
 }
 
 /** Photos on two axes: left and right change the look, up and down change the scene. */
-export function FilmCarousel({ liked, onLike }: Props) {
+export function FilmCarousel({ liked, onLike, level }: Props) {
   const [scene, setScene] = useState(0)
-  const [look, setLook] = useState('portra-400')
+  const [chosen, setLook] = useState('portra-400')
   const [popped, setPopped] = useState<string | null>(null) // the film simulation just liked, while it animates
   const swipe = useRef<{ x: number; y: number } | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const keys = useRef<Record<string, () => void>>({})
-  const looks = looksOf(scene)
+  const looks = looksOf(scene, level)
+  const look = looks.includes(chosen) ? chosen : NATURAL
   const current = scenes[scene]
 
   const toggleLike = (id: string) => {
@@ -58,7 +63,7 @@ export function FilmCarousel({ liked, onLike }: Props) {
   const goScene = (next: number) => {
     const n = wrap(next, scenes.length)
     setScene(n)
-    if (!looksOf(n).includes(look)) setLook(NATURAL)
+    if (!looksOf(n, level).includes(look)) setLook(NATURAL)
   }
 
   // the neighbours on both axes load ahead, so a step shows at once

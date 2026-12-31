@@ -195,6 +195,22 @@ def _pinned_at(paths: RepoPaths, tag: str) -> tuple[str, dict[str, Any]]:
     return Path(path).stem, dict(json.loads(build.stdout))
 
 
+def released_builds(paths: RepoPaths) -> list[tuple[str, list[str]]]:
+    """Return each final release before HEAD that has a tag here, oldest first: its date, and the specs of the build it pinned.
+
+    Example:
+        >>> released_builds(paths)[-1][0]
+        '2026.12.29'
+
+    Raises:
+        BuildError: if a tag's pinned build cannot be read.
+    """
+    done = _git(
+        paths, "tag", "--merged", "HEAD", "--sort=refname", "--list", FINAL_TAGS[0]
+    )
+    return [(tag[1:], _specs_at(paths, tag)) for tag in done.stdout.split()]
+
+
 def released_in(paths: RepoPaths, name: str) -> str | None:
     """Return the tag of the last final release when it pinned the build ``name``, else None.
 

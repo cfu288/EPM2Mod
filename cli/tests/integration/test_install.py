@@ -111,6 +111,11 @@ class CardCase(unittest.TestCase):
         env = mock.patch.dict(os.environ, {cards.TEST_CARDS_ENV: str(self.card)})
         env.start()
         self.addCleanup(env.stop)
+        releases = mock.patch.object(  # the tiny repository has no release tags
+            RepoPaths, "released_firmware", lambda _: [vars(NEWEST)]
+        )
+        releases.start()
+        self.addCleanup(releases.stop)
 
     def install(self, **kw: Any) -> pipeline.Outcome:
         """Run ``pipeline.install`` on the tiny repository and the card; no films unless ``choices`` names them."""
@@ -463,9 +468,12 @@ class InstallTests(CardCase):
         self.assertIn("warning: ", err)
 
 
+NEWEST = records.released(RepoPaths(ROOT))[-1]
+
+
 class FilmsAndRestoreTests(CardCase):
     def test_films_set_writes_only_the_film_file(self) -> None:
-        outcome = pipeline.set_films(self.repo.paths, ["ART6=double-x"], card=self.card)
+        outcome = pipeline.set_films(self.repo.paths, ["ART6=double-x"], NEWEST, card=self.card)
         self.assertEqual(self.card_files(), ["EPM2LOOK.BIN"])
         self.assertEqual(
             [step.id for step in outcome.steps][-2:], ["load-films", "check-art"]
@@ -474,7 +482,7 @@ class FilmsAndRestoreTests(CardCase):
             outcome.steps[-1].text, "Check that MENU → ART shows Double-X in ART 6."
         )
         out = self.folder / "films.bin"
-        pipeline.set_films(self.repo.paths, ["ART1=velvia"], out=out)
+        pipeline.set_films(self.repo.paths, ["ART1=velvia"], NEWEST, out=out)
         self.assertEqual(len(lookfile.unpack(out.read_bytes())), 1)
 
     def test_restore_writes_the_stock_firmware_of_the_pinned_build(self) -> None:
@@ -505,7 +513,7 @@ class InspectTests(CardCase):
         films = self.repo.write(
             "f.BIN",
             records.pack_choices(
-                self.repo.paths, ["ART2=velvia", "ART3=tri-x", "ART5=double-x"]
+                self.repo.paths, ["ART2=velvia", "ART3=tri-x", "ART5=double-x"], NEWEST
             )[0],
         )
         report = pipeline.inspect_file(self.repo.paths, films).files[0]
@@ -899,7 +907,7 @@ class CameraStepsTests(unittest.TestCase):
 
     def test_the_art_check_names_the_first_film_by_slot(self) -> None:
         films = records.load(RepoPaths(ROOT))
-        looks = records.looks_of_choices(films, ["ART9=velvia", "ART3=c200"])
+        looks = records.looks_of_choices(films, ["ART9=velvia", "ART3=c200"], NEWEST)
         self.assertEqual(catalogue.art_check(looks), "C200 in ART 3.")
         self.assertEqual(catalogue.art_check([]), "the Olympus art filters, such as Pop Art.")
 

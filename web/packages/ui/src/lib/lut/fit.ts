@@ -1,12 +1,11 @@
-// The source of truth of the LUT fit, with lm.ts. web/scripts/fit_lut_lm.py repeats both; cli/tests/component/test_lut_parity.py compares them.
-// Fit a LUT as a film simulation: a port of experiments/2026-11-22-lut-import/scripts/fit_lut.py (input sRGB; model
-// only, no camera reading). The target of each patch of the test RAW is the LUT applied to stock Natural's JPEG of it;
-// the fit finds the colour stages whose predicted JPEG is nearest in ΔE2000. Same parameters, bounds, weights,
-// starts and rounding as the Python; the optimiser is lm.ts instead of scipy.
+// Fit a LUT as a film simulation. cli/src/epm2mod/lutfit.py (fit_lut) is the same fit in Python: cli/tests/component/test_lut_parity.py compares them.
+// The target of each patch of the test RAW is the LUT applied to stock Natural's JPEG of it. The fit finds the color stages whose predicted JPEG is
+// nearest over photographs: each patch weighs as much as its color fills in them, with lightness errors counted less (KL).
 
+import { HIGHLIGHT_MISS } from './accuracy'
 import { de2000, srgbToLab } from './color'
 import { SETTINGS, type FitSettings } from './settings'
-import { atan2, hypot, PI } from './dmath'
+import { hypot } from './dmath'
 import { HIGHLIGHT_L, KIND, score, type Score } from './groups'
 import { lm } from './lm'
 import {
@@ -39,25 +38,17 @@ const I_P = I_H + 6
 const I_Q = I_P + 6
 const N_PARAMS = I_Q + 16
 
-/** Bright saturated warm, tinted near-white and dark saturated colours of Natural's JPEG (not the hold-out). */
-export function hardPatches(jpg: ArrayLike<number>, kind: ArrayLike<number>): boolean[] {
-  const lab = new Float64Array(3)
-  return Array.from({ length: kind.length }, (_, i) => {
-    srgbToLab(jpg[3 * i] ?? 0, jpg[3 * i + 1] ?? 0, jpg[3 * i + 2] ?? 0, lab, 0)
-    const [L = 0, a = 0, b = 0] = lab
-    const C = hypot(a, b)
-    const h = (atan2(b, a) * (180 / PI) + 360) % 360
-    const warm = h >= 345 || h < 105
-    const hard = (L > 65 && C >= 50 && warm) || (L > 90 && C >= 3 && C < 15) || (L < 35 && C >= 30)
-    return hard && kind[i] !== KIND.holdOut
-  })
-}
+/** How much less lightness counts than color: kL of CIEDE2000 for photographs (Liu et al. 2013). */
+const KL = 2.3
+/** The largest mean miss of each group of grays, in the score's ΔE: what half of the people see in a photograph. */
+const GRAY_LIMIT = 1.25
+/** The part of its limit that a group of grays may reach in a fit. Photographs that no fit saw miss by up to a tenth more. */
+const GRAY_MOST = 0.9
+/** The wall that keeps the grays inside: a cost that is 0 up to this part of a limit and rises from there, in two runs of rising steepness. It starts
+ * below GRAY_MOST, because rounding to the stored values moves the grays. */
+const GRAY_WALL = { from: 0.8, steep: [300, 3000] }
 
 export interface FitOptions {
-  edgeWeight?: number
-  robust?: number
-  /** Two starts (neutral and the LUT's grays) instead of three. */
-  fast?: boolean
   onProgress?: (stage: string, nfev: number, cost: number) => void
   /** Settings in place of data/films/lut-fit-settings.json's. */
   settings?: Partial<FitSettings>
@@ -72,6 +63,10 @@ export interface Fit {
   A: number[]
   cb: StoredCurve
   cr: StoredCurve
+  /** Whether the film simulation keeps Natural's 12-region table on. */
+  naturalRegions: boolean
+  /** The largest miss of the grays, as a part of its limit: from 1, a group of grays is visibly off. */
+  gray: number
   mono: boolean
   score: Score
   /** The model's prediction of each patch, 8-bit RGB (n × 3), and the patches' Natural JPEG: for the preview. */
@@ -83,6 +78,8 @@ export interface Fit {
   highlightShift: number
   /** Whether the saturation gain or a six-axis value is at the end of its range: the LUT asks for more than the camera gives. */
   atLimit: boolean
+  /** The best fit without Natural's 12-region table, when this one keeps the table on. */
+  base?: Fit
 }
 
 /** fit_xp9.curves: 16 knots per channel (square roots of the rises) to 1,024-point curves. */
@@ -125,8 +122,6 @@ export function fitLut(
   lut: (r: number, g: number, b: number) => [number, number, number],
   options: FitOptions = {},
 ): Fit {
-  const edgeWeight = options.edgeWeight ?? 0.25
-  const fScale = options.robust ?? 3
   const set = { ...SETTINGS, ...options.settings }
   const { u, jpg, kind, weight } = data.patches
   const n = kind.length
@@ -147,41 +142,37 @@ export function fitLut(
     return (chroma[i] ?? 0) + (p - i) * ((chroma[Math.min(i + 1, n - 1)] ?? 0) - (chroma[i] ?? 0))
   })()
   const mono = c99 < 3
-  // the patches the fit uses, with fit_lut.py's weights
-  const hard = hardPatches(jpg, kind)
+  // the photo score: each patch weighs as much as its color fills photographs
   const sel: number[] = []
   const sw: number[] = []
+  // the grays: the dark, middle and light third of the test RAW's ramp, and the colors that Natural shows with a chroma below 5; `ramp` is
+  // the third or -1, and `near` the weight in photographs
+  const grays: { s: number; ramp: number; near: number; bright: boolean }[] = []
+  const sums = [0, 0, 0, 0, 0]
+  const jl = new Float64Array(3)
   for (let i = 0; i < n; i++) {
-    const k = kind[i] ?? -1
     const w = weight[i] ?? 0
-    let wa = w > 0 ? w : k === 8 ? 20 : k === 3 ? 4 : k === 2 ? 20 : k === 10 ? edgeWeight : 0
-    if (hard[i] && set.hardWeight > 0) wa = Math.max(wa, set.hardWeight)
-    if (wa > 0) {
+    srgbToLab(jpg[3 * i] ?? 0, jpg[3 * i + 1] ?? 0, jpg[3 * i + 2] ?? 0, jl, 0)
+    const near = (jl[1] ?? 0) * (jl[1] ?? 0) + (jl[2] ?? 0) * (jl[2] ?? 0) < 25 ? w : 0
+    const ramp = kind[i] === KIND.grayRamp ? Math.min(Math.floor((3 * (jl[0] ?? 0)) / 100), 2) : -1
+    const bright = ramp >= 0 && (target[3 * i] ?? 0) > HIGHLIGHT_L
+    if (ramp >= 0 || near > 0) grays.push({ s: sel.length, ramp, near, bright })
+    if (ramp >= 0) sums[ramp] = (sums[ramp] ?? 0) + 1
+    sums[3] = (sums[3] ?? 0) + near
+    if (bright) sums[4] = (sums[4] ?? 0) + 1
+    if (w > 0 || ramp >= 0) {
       sel.push(i)
-      sw.push(Math.sqrt(wa))
+      sw.push(Math.sqrt(w))
     }
   }
   const ns = sel.length
   const pre = new Float64Array(3 * ns)
   const work = new Float64Array(3)
-  const gray = sel.map((i) => kind[i] === KIND.grayRamp)
-  const toned = gray.map((g) => g && set.neutralWeight > 0)
-  const ng = toned.filter(Boolean).length
-  const wn = Math.sqrt(set.neutralWeight)
-  const plainL = set.plainHighlightL ?? Infinity
-  // the robust loss's scale of each residual: patches, then the neutral term, then the rest; Infinity = plain
-  const scales = (rest: number) =>
-    Float64Array.from({ length: ns + 2 * ng + rest }, (_, j) =>
-      j < ns
-        ? (target[3 * (sel[j] ?? 0)] ?? 0) > plainL && gray[j]
-          ? Infinity
-          : fScale
-        : j < ns + 2 * ng
-          ? Infinity
-          : fScale,
-    )
+  const miss = new Float64Array(ns)
+  const light = new Float64Array(ns)
+  let wall = 0
 
-  const unpack = (p: ArrayLike<number>): Stages => {
+  const unpack = (p: ArrayLike<number>, naturalRegions: boolean): Stages => {
     const H = Array.from({ length: 6 }, (_, k) => (k === 0 ? 0 : (p[I_H + k] ?? 0)))
     return {
       G: curvesOf(p),
@@ -189,6 +180,7 @@ export function fitLut(
       S: Array.from({ length: 6 }, (_, k) => p[I_S + k] ?? 0),
       H,
       P: pOf(Array.from({ length: 6 }, (_, k) => p[I_P + k] ?? 0)),
+      naturalRegions,
     }
   }
   const lo = [
@@ -217,29 +209,38 @@ export function fitLut(
     return at
   }
   const patchRes = (out: Float64Array, curve: (at: number) => void) => {
-    let g = 0
     for (let s = 0; s < ns; s++) {
       work.set(pre.subarray(3 * s, 3 * s + 3))
       curve(0)
       const i = sel[s] ?? 0
       srgbToLab(work[0] ?? 0, work[1] ?? 0, work[2] ?? 0, lab, 0)
-      out[s] =
-        (sw[s] ?? 0) *
-        de2000(
-          lab[0] ?? 0,
-          lab[1] ?? 0,
-          lab[2] ?? 0,
-          target[3 * i] ?? 0,
-          target[3 * i + 1] ?? 0,
-          target[3 * i + 2] ?? 0,
-        )
-      if (toned[s]) {
-        out[ns + g] = wn * ((lab[1] ?? 0) - (target[3 * i + 1] ?? 0))
-        out[ns + ng + g] = wn * ((lab[2] ?? 0) - (target[3 * i + 2] ?? 0))
-        g++
-      }
+      light[s] = (lab[0] ?? 0) - (target[3 * i] ?? 0)
+      miss[s] = de2000(
+        lab[0] ?? 0,
+        lab[1] ?? 0,
+        lab[2] ?? 0,
+        target[3 * i] ?? 0,
+        target[3 * i + 1] ?? 0,
+        target[3 * i + 2] ?? 0,
+        KL,
+      )
+      out[s] = (sw[s] ?? 0) * (miss[s] ?? 0)
     }
-    return ns + 2 * ng
+    const g = grayMisses()
+    for (let k = 0; k < g.length; k++) out[ns + k] = wall * Math.max((g[k] ?? 0) - GRAY_WALL.from, 0)
+    return ns + g.length
+  }
+  /** The misses of the last colors that patchRes read, each as a part of its limit: the mean ΔE of the ramp's thirds and of the near-gray colors
+   * of photographs, and how far the near-white grays are too light or too dark. */
+  const grayMisses = () => {
+    const total = [0, 0, 0, 0, 0]
+    for (const g of grays) {
+      const e = miss[g.s] ?? 0
+      if (g.ramp >= 0) total[g.ramp] = (total[g.ramp] ?? 0) + e
+      total[3] = (total[3] ?? 0) + e * g.near
+      if (g.bright) total[4] = (total[4] ?? 0) + (light[g.s] ?? 0)
+    }
+    return total.map((v, k) => Math.abs(v) / Math.max(sums[k] ?? 0, 1e-12) / (k === 4 ? HIGHLIGHT_MISS : GRAY_LIMIT))
   }
   const renderAll = (st: Stages) => {
     for (let s = 0; s < ns; s++) {
@@ -252,9 +253,9 @@ export function fitLut(
     for (let i = 0; i < sl.length - 1; i++) out[at++] = 0.3 * ((sl[i + 1] ?? 0) - (sl[i] ?? 0))
     return at
   }
-  const m1 = ns + 2 * ng + 90 + 12 + 18
-  const res1 = (p: Float64Array, out: Float64Array, cheap: boolean) => {
-    const st = unpack(p)
+  const m1 = ns + 5 + 90 + 12 + 18
+  const res1 = (naturalRegions: boolean) => (p: Float64Array, out: Float64Array, cheap: boolean) => {
+    const st = unpack(p, naturalRegions)
     if (!cheap) renderAll(st) // a chroma column of the Jacobian: the stages before the chroma curves are unchanged
     const cb = ysOf(p.subarray(I_Q, I_Q + 8))
     const cr = ysOf(p.subarray(I_Q + 8, I_Q + 16))
@@ -269,157 +270,155 @@ export function fitLut(
 
   const costs: Record<string, number> = {}
   const progress = (stage: string) => (nfev: number, cost: number) => options.onProgress?.(stage, nfev, cost)
-  const neutral = [
-    ...knotsOf([0, 1, 2].map(() => Float64Array.from({ length: CURVE_POINTS }, (_, i) => i))),
-    mono ? 0.05 : 1,
-    ...Array<number>(12).fill(0),
-    ...off(M5300.map((v) => rint(v * 128))),
-    ...qOf(XK),
-    ...qOf(XK),
-  ]
-  // the LUT's grays as tone curves: a start near a strong tone change (a dimmed white), which neutral and Portra miss
-  const grays = [0, 1, 2].map((c) => {
+  // two starts, both with the LUT's grays as tone curves: Natural's saturation, and the LUT's
+  const curves = [0, 1, 2].map((c) => {
     let top = -Infinity
     return Float64Array.from({ length: CURVE_POINTS }, (_, x) => {
       const v = Math.min(Math.max(1023 * (lut(x / 1023, x / 1023, x / 1023)[c] ?? 0), 0), 1023)
       return (top = Math.max(top, v))
     })
   })
-  // the LUT's grays and its saturation: the mean chroma of the natural colours in the target against Natural's
+  // the LUT's saturation: the mean chroma of the natural colors in the target against Natural's
   let tc = 0
   let jc = 0
-  const jl = new Float64Array(3)
   for (let i = 0; i < n; i++) {
     if (kind[i] !== KIND.natural) continue
     srgbToLab(jpg[3 * i] ?? 0, jpg[3 * i + 1] ?? 0, jpg[3 * i + 2] ?? 0, jl, 0)
     tc += hypot(target[3 * i + 1] ?? 0, target[3 * i + 2] ?? 0)
     jc += hypot(jl[1] ?? 0, jl[2] ?? 0)
   }
-  const fromLut = [...knotsOf(grays), ...neutral.slice(3 * KN)]
+  const fromLut = [
+    ...knotsOf(curves),
+    mono ? 0.05 : 1,
+    ...Array<number>(12).fill(0),
+    ...off(M5300.map((v) => rint(v * 128))),
+    ...qOf(XK),
+    ...qOf(XK),
+  ]
   const saturated = [...fromLut]
   saturated[I_SAT] = mono ? 0.05 : Math.min(Math.max(tc / Math.max(jc, 1e-9), 0.6), 1.5)
-  const starts: [string, number[]][] = [
-    ['neutral', neutral],
-    ['LUT', fromLut],
-    ...(set.saturationStart ? [['LUT saturation', saturated] as [string, number[]]] : []),
-  ]
-  if (!options.fast) {
-    const z = data.portraStart
-    const G = [0, 1, 2].map((c) => z.G.slice(c * CURVE_POINTS, (c + 1) * CURVE_POINTS))
-    starts.push([
-      'Portra',
-      [
-        ...knotsOf(G),
-        z.gain * model.satPerGain,
-        ...z.S,
-        ...z.H,
-        ...off(z.P.map((v) => v * 128)),
-        ...qOf(z.cb),
-        ...qOf(z.cr),
-      ],
-    ])
-  }
-  // every start for `probe` evaluations, then the one with the lowest cost on to `fitNfev`
-  let probed: { x: Float64Array; cost: number } | null = null
-  for (const [name, p0] of starts) {
-    const x0 = p0.map((v, j) => Math.min(Math.max(v, (LO[j] ?? 0) + 1e-6), (HI[j] ?? 0) - 1e-6))
-    const r = lm(res1, m1, x0, {
+
+  /** Fit from a start: the least squares, then the curves and the saturation again with the other values rounded as the camera stores them. */
+  const run = (name: string, p0: ArrayLike<number>, naturalRegions: boolean) => {
+    const x0 = Array.from(p0, (v, j) => Math.min(Math.max(v, (LO[j] ?? 0) + 1e-6), (HI[j] ?? 0) - 1e-6))
+    const { x } = lm(res1(naturalRegions), m1, x0, {
       lo: LO,
       hi: HI,
-      maxNfev: set.probe,
-      fScale: scales(90 + 12 + 18),
+      maxNfev: set.fitNfev,
       cheapFrom: I_Q,
-      onIteration: progress(`start ${name}`),
+      onIteration: progress(name),
     })
-    costs[name] = r.cost
-    if (!probed || r.cost < probed.cost) probed = r
-  }
-  if (!probed) throw new Error('no fit')
-  const best = lm(res1, m1, Array.from(probed.x), {
-    lo: LO,
-    hi: HI,
-    maxNfev: set.fitNfev - set.probe,
-    fScale: scales(90 + 12 + 18),
-    cheapFrom: I_Q,
-    onIteration: progress('best'),
-  })
-  costs.best = best.cost
-  if (best.x.length !== N_PARAMS) throw new Error('no fit')
-  const x = best.x
-  const st = unpack(x)
-  const S = Array.from(st.S, rint)
-  const H = Array.from(st.H, rint)
-  const A = findA(st.P)
-  const Pq = renormalise(A).map((v) => v / 128)
-  const cb = quantise(ysOf(x.subarray(I_Q, I_Q + 8)))
-  const cr = quantise(ysOf(x.subarray(I_Q + 8, I_Q + 16)))
-
-  // polish the curves and the saturation with the rounded values fixed (fit_lut.py's second least_squares)
-  const n0 = I_SAT + 1
-  const m2 = ns + 2 * ng + 90 + 12
-  const res2 = (p: Float64Array, out: Float64Array) => {
-    renderAll({ G: curvesOf(p), sat: p[I_SAT] ?? 0, S, H, P: Pq })
-    let at = patchRes(out, () => {
+    if (x.length !== N_PARAMS) throw new Error('no fit')
+    const st = unpack(x, naturalRegions)
+    const S = Array.from(st.S, rint)
+    const H = Array.from(st.H, rint)
+    const A = findA(st.P)
+    const P = renormalise(A).map((v) => v / 128)
+    const cb = quantise(ysOf(x.subarray(I_Q, I_Q + 8)))
+    const cr = quantise(ysOf(x.subarray(I_Q + 8, I_Q + 16)))
+    const n0 = I_SAT + 1
+    const m2 = ns + 5 + 90 + 12
+    const res2 = (p: Float64Array, out: Float64Array) => {
+      const G = curvesOf(p)
+      renderAll({ G, sat: p[I_SAT] ?? 0, S, H, P, naturalRegions })
+      let at = patchRes(out, () => {
+        chromaStored(work, 0, cb, cr)
+      })
+      at = curveRes(G, out, at)
+      for (const v of [...S, ...H]) out[at++] = 0.1 * v
+    }
+    const r2 = lm(res2, m2, x.subarray(0, n0), {
+      lo: LO.slice(0, n0),
+      hi: HI.slice(0, n0),
+      maxNfev: 100,
+      onIteration: progress(`polish ${name}`),
+    })
+    costs[name] = r2.cost
+    const gain = rint((r2.x[I_SAT] ?? 0) / model.satPerGain)
+    const final: Stages = { G: curvesOf(r2.x), sat: gain * model.satPerGain, S, H, P, naturalRegions }
+    renderAll(final)
+    patchRes(new Float64Array(m2), () => {
       chromaStored(work, 0, cb, cr)
     })
-    at = curveRes(curvesOf(p), out, at)
-    for (const v of [...S, ...H]) out[at++] = 0.1 * v
+    return { x, cost: r2.cost, gray: Math.max(...grayMisses()), final, gain, S, H, A, cb, cr }
   }
-  const r2 = lm(res2, m2, x.subarray(0, n0), {
-    lo: LO.slice(0, n0),
-    hi: HI.slice(0, n0),
-    maxNfev: 100,
-    fScale: scales(90 + 12),
-    onIteration: progress('polish'),
-  })
-  costs.polish = r2.cost
-  const G = curvesOf(r2.x)
-  const gain = rint((r2.x[I_SAT] ?? 0) / model.satPerGain)
 
-  // the prediction of every patch with the values as written
-  const final: Stages = { G, sat: gain * model.satPerGain, S, H, P: Pq }
-  const predicted = new Float64Array(3 * n)
-  const de = new Float64Array(n)
-  for (let i = 0; i < n; i++) {
-    renderPre(model, final, u[3 * i] ?? 0, u[3 * i + 1] ?? 0, u[3 * i + 2] ?? 0, predicted, 3 * i)
-    chromaStored(predicted, 3 * i, cb, cr)
-    for (let c = 0; c < 3; c++) predicted[3 * i + c] = Math.min(Math.max(predicted[3 * i + c] ?? 0, 0), 255)
-    srgbToLab(predicted[3 * i] ?? 0, predicted[3 * i + 1] ?? 0, predicted[3 * i + 2] ?? 0, lab, 0)
-    de[i] = de2000(
-      lab[0] ?? 0,
-      lab[1] ?? 0,
-      lab[2] ?? 0,
-      target[3 * i] ?? 0,
-      target[3 * i + 1] ?? 0,
-      target[3 * i + 2] ?? 0,
+  // from every start without Natural's 12-region table, then with it from where that fit ended
+  const fits = (
+    [
+      ['LUT', fromLut],
+      ['LUT saturation', saturated],
+    ] as const
+  ).flatMap(([name, p0]) => {
+    const without = run(name, p0, false)
+    return [without, run(`${name}, table`, without.x, true)]
+  })
+  const best = (from: typeof fits): Fit => {
+    const found = [...from]
+    // when the grays of the lowest cost are visibly off, that fit goes on with the wall
+    const lowest = found.reduce((a, b) => (b.cost < a.cost ? b : a))
+    if (lowest.gray >= GRAY_MOST) {
+      let { x } = lowest
+      for (wall of GRAY_WALL.steep) {
+        const fit = run(`grays, ${String(wall)}`, x, lowest.final.naturalRegions)
+        found.push(fit)
+        x = fit.x
+      }
+    }
+    // of the fits whose grays pass, the one with the lowest cost, and if none passes, the one with the smallest miss of the grays
+    const good = found.filter((f) => f.gray < GRAY_MOST)
+    const { gray, final, gain, S, H, A, cb, cr } = (good.length ? good : found).reduce((a, b) =>
+      (good.length ? b.cost < a.cost : b.gray < a.gray) ? b : a,
     )
+
+    // the prediction of every patch with the values as written
+    const predicted = new Float64Array(3 * n)
+    const de = new Float64Array(n)
+    for (let i = 0; i < n; i++) {
+      renderPre(model, final, u[3 * i] ?? 0, u[3 * i + 1] ?? 0, u[3 * i + 2] ?? 0, predicted, 3 * i)
+      chromaStored(predicted, 3 * i, cb, cr)
+      for (let c = 0; c < 3; c++) predicted[3 * i + c] = Math.min(Math.max(predicted[3 * i + c] ?? 0, 0), 255)
+      srgbToLab(predicted[3 * i] ?? 0, predicted[3 * i + 1] ?? 0, predicted[3 * i + 2] ?? 0, lab, 0)
+      de[i] = de2000(
+        lab[0] ?? 0,
+        lab[1] ?? 0,
+        lab[2] ?? 0,
+        target[3 * i] ?? 0,
+        target[3 * i + 1] ?? 0,
+        target[3 * i + 2] ?? 0,
+      )
+    }
+    let shift = 0
+    let bright = 0
+    for (let i = 0; i < n; i++) {
+      if (kind[i] !== KIND.grayRamp || (target[3 * i] ?? 0) <= HIGHLIGHT_L) continue
+      srgbToLab(predicted[3 * i] ?? 0, predicted[3 * i + 1] ?? 0, predicted[3 * i + 2] ?? 0, lab, 0)
+      shift += (lab[0] ?? 0) - (target[3 * i] ?? 0)
+      bright++
+    }
+    const atLimit =
+      gain >= rint((hi[I_SAT] ?? 0) / model.satPerGain) ||
+      S.some((v) => Math.abs(v) >= (hi[I_S] ?? 0)) ||
+      H.some((v) => Math.abs(v) >= (hi[I_H] ?? 0))
+    return {
+      G: final.G,
+      gain,
+      S,
+      H,
+      A,
+      cb,
+      cr,
+      naturalRegions: final.naturalRegions,
+      gray,
+      mono,
+      score: score(target, kind, de),
+      predicted,
+      de,
+      costs,
+      highlightShift: bright ? shift / bright : 0,
+      atLimit,
+    }
   }
-  let shift = 0
-  let bright = 0
-  for (let i = 0; i < n; i++) {
-    if (kind[i] !== KIND.grayRamp || (target[3 * i] ?? 0) <= HIGHLIGHT_L) continue
-    srgbToLab(predicted[3 * i] ?? 0, predicted[3 * i + 1] ?? 0, predicted[3 * i + 2] ?? 0, lab, 0)
-    shift += (lab[0] ?? 0) - (target[3 * i] ?? 0)
-    bright++
-  }
-  const atLimit =
-    gain >= rint((hi[I_SAT] ?? 0) / model.satPerGain) ||
-    S.some((v) => Math.abs(v) >= (hi[I_S] ?? 0)) ||
-    H.some((v) => Math.abs(v) >= (hi[I_H] ?? 0))
-  return {
-    G,
-    gain,
-    S,
-    H,
-    A,
-    cb,
-    cr,
-    mono,
-    score: score(target, kind, de),
-    predicted,
-    de,
-    costs,
-    highlightShift: bright ? shift / bright : 0,
-    atLimit,
-  }
+  const all = best(fits)
+  return all.naturalRegions ? { ...all, base: best(fits.filter((f) => !f.final.naturalRegions)) } : all
 }

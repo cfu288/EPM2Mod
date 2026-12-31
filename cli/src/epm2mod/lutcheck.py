@@ -188,7 +188,9 @@ class CheckResult:
 def stages(fit: Fit) -> dict[str, Any]:
     """Return the colour stages of a fit, from ``lutfit.fit_lut`` or a fit file."""
     if "cb" in fit:
-        return {k: fit[k] for k in ("G", "gain", "S", "H", "P", "cb", "cr")}
+        names = ("G", "gain", "S", "H", "P", "cb", "cr")
+        on = bool(fit.get("natural_regions", False))
+        return {**{k: fit[k] for k in names}, "natural_regions": on}
     cb, cr = np.asarray(fit["Cb"]), np.asarray(fit["Cr"])
     return {
         "G": np.asarray(fit["G"], float),
@@ -206,6 +208,7 @@ def stages(fit: Fit) -> dict[str, Any]:
             "y": cr[1].tolist(),
             "s": np.asarray(fit["Cr_slope17"]).tolist(),
         },
+        "natural_regions": bool(fit.get("natural_regions", False)),
     }
 
 
@@ -213,6 +216,8 @@ def predict(fit: Fit, model: dict[str, Any], tables: dict[str, list[int]]) -> An
     """Return the model's 8-bit RGB of each patch of the model data for a fit."""
     m = lutfit.load_model(model, tables)
     st = stages(fit)
+    if not st["natural_regions"]:
+        m["regions"] = []
     u = np.array(model["patches"]["u"], float).reshape(-1, 3)
     pre = lutfit.render_pre(
         m,
@@ -369,6 +374,7 @@ def _saved(fit: Fit) -> dict[str, Any]:
         "Cb_slope17": np.array(cb["s"]),
         "Cr": np.array([cr["x"], cr["y"], cr["s"][:16]]),
         "Cr_slope17": np.array(cr["s"]),
+        "natural_regions": bool(fit.get("natural_regions", False)),
     }
 
 

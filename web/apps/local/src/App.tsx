@@ -3,18 +3,22 @@ import { ArrowDownTrayIcon, ArrowPathIcon, ChevronRightIcon } from '@heroicons/r
 import {
   choicesOf,
   filmById,
+  firmwareOf,
   FilmCredit,
   FIND_MENU,
   FLASH_CREDIT,
+  HiddenFilms,
   MenuEditor,
   PageFrame,
-  PRESET,
   presetSlots,
+  registerFilm,
   REPO,
   save,
   slots,
+  slotsOf,
   StripPreview,
   useLooks,
+  type Film,
   type Looks,
 } from '@epm2mod/ui'
 import {
@@ -39,6 +43,7 @@ import {
 import type { LooksAction, LooksState } from './looksFlow'
 import {
   canMake,
+  canWrite as cardIn,
   FLOWS,
   initial,
   labels,
@@ -46,7 +51,10 @@ import {
   onTimeline,
   reduce,
   startReady,
+  versionFor,
   type Action,
+  type Base,
+  type List,
   type State,
 } from './flow'
 import { AppMenu } from './AppMenu'
@@ -110,7 +118,18 @@ const cardLabel = (c: Card, cards: Card[]) => {
   const twin = cards.some((d) => d.path !== c.path && short(d) === short(c))
   return `${c.camera ? 'Camera card: ' : ''}${short(c)}${twin ? ` · ${c.path}` : ''}`
 }
-const DEFAULT_CHOICES = choicesOf(presetSlots())
+
+/** The sessionStorage key of the job on the Install step: a reload of this tab comes back to it, until Home. */
+const JOB = 'epm2mod-job'
+const showed = (job: Job) => !job.done || sessionStorage.getItem(JOB) === String(job.job)
+
+/** The user's own LUTs on the card, for the ART-menu editor. */
+const ownFilms = (base: Base): Film[] =>
+  base.own.map(({ choice: id, film, record }) => {
+    const name = film ?? ''
+    const about = { kind: 'Your own LUT', medium: '', note: '', license: '', custom: true }
+    return { id, name, film: name, ...about, records: record === null ? [] : [record] }
+  })
 
 /** What the user sees while the job runs, and the step of the job (`steps` of `epm2mod serve`) that ends each one. */
 function stages(job: Job | null, firmware: Firmware) {
@@ -173,12 +192,13 @@ function ArtMenu({ title, slots }: { title: string; slots: ArtSlot[] }) {
   )
 }
 
-/** The default film simulations as the ART menu will show them. */
-const DEFAULT_MENU: ArtSlot[] = PRESET.map((id, index) => ({
-  art: index + 1,
-  entry: slots[index]?.entry ?? '',
-  film: filmById(id).name,
-}))
+/** A list of film simulations as the ART menu will show it. */
+const menuOf = (choices: readonly string[]): ArtSlot[] =>
+  choices.map((id, index) => ({
+    art: index + 1,
+    entry: slots[index]?.entry ?? '',
+    film: id === 'olympus' ? null : filmById(id).name,
+  }))
 
 function StartStep(props: {
   zip: boolean
@@ -330,7 +350,7 @@ function FirmwareStep(props: {
         <Choice
           group="firmware"
           title="EPM2Mod"
-          line="Install the EPM2Mod firmware and film simulations."
+          line="Install the EPM2Mod firmware, and then load its film simulations."
           checked={props.firmware === 'epm2mod'}
           onChoose={() => {
             props.onFirmware('epm2mod')
@@ -365,16 +385,19 @@ function FilmsStep(props: {
   zip: boolean
   /** Only the film file is written: the editor opens at once, for a camera that has film simulations already. */
   only: boolean
+  base: Base
   looks: Looks
   customizing: boolean
   onCustomize: (on: boolean) => void
-  onBuild: (custom: boolean) => void
+  /** The files can be made now: the card is in. */
+  ready: boolean
+  onBuild: (list: List) => void
   onBack: () => void
 }) {
   if (!props.customizing && !props.only)
     return (
       <Step
-        title="Film simulations"
+        title={props.base.fromCard ? 'Film simulations from your SD card' : 'Film simulations'}
         actions={
           <>
             <BackButton onClick={props.onBack} />
@@ -389,21 +412,41 @@ function FilmsStep(props: {
             </button>
             <button
               type="button"
+              disabled={!props.ready}
               onClick={() => {
-                props.onBuild(false)
+                props.onBuild('base')
               }}
               className={primary}
             >
-              Use the default film simulations
+              {props.base.fromCard ? 'Use these film simulations' : 'Use the default film simulations'}
             </button>
           </>
         }
       >
         <p>
-          The default film simulations replace all 12 Olympus art filters. Select Customize to choose others or keep
-          stock Olympus art filters.
+          {props.base.fromCard && 'These are your film simulations with their latest colors. '}
+          When you load these film simulations on the camera, they replace all 12 entries of the ART menu. Select
+          Customize to choose others{props.base.fromCard && ', go back to the defaults,'} or keep stock Olympus art
+          filters.
         </p>
-        <ArtMenu title="The default film simulations" slots={DEFAULT_MENU} />
+        <ArtMenu
+          title={props.base.fromCard ? 'On your SD card' : 'The default film simulations'}
+          slots={menuOf(props.base.choices)}
+        />
+        <p className="text-sm">
+          To install the firmware without film simulations, select{' '}
+          <button
+            type="button"
+            disabled={!props.ready}
+            onClick={() => {
+              props.onBuild('none')
+            }}
+            className="underline"
+          >
+            Firmware only
+          </button>
+          .
+        </p>
         <FilmCredit />
       </Step>
     )
@@ -421,8 +464,9 @@ function FilmsStep(props: {
           />
           <button
             type="button"
+            disabled={!props.ready}
             onClick={() => {
-              props.onBuild(true)
+              props.onBuild('custom')
             }}
             className={primary}
           >
@@ -431,12 +475,18 @@ function FilmsStep(props: {
         </>
       }
     >
-      {props.only && <p>This list replaces the camera&apos;s ART menu.</p>}
+      {props.only && (
+        <p>
+          {props.base.fromCard && 'This list starts with the film simulations from your SD card. '}
+          When you load this list on the camera, it replaces the ART menu.
+        </p>
+      )}
       <div className="sticky top-0 z-10 -mx-4 bg-white px-4 py-2">
         <div className="max-w-md">
           <StripPreview art={looks.selected + 1} filmId={looks.items[looks.selected]?.filmId ?? null} />
         </div>
       </div>
+      <HiddenFilms looks={looks} />
       <MenuEditor looks={looks} />
       <FilmCredit />
     </Step>
@@ -447,6 +497,8 @@ function BuildStep(props: {
   job: Job | null
   firmware: Firmware
   noStabilizer: boolean
+  /** Try again can start: the card is in. */
+  ready: boolean
   onRetry: () => void
   onBack: () => void
 }) {
@@ -472,7 +524,7 @@ function BuildStep(props: {
         failed && (
           <>
             <BackButton onClick={props.onBack} />
-            <button type="button" onClick={props.onRetry} className={primary}>
+            <button type="button" disabled={!props.ready} onClick={props.onRetry} className={primary}>
               Try again
             </button>
           </>
@@ -516,6 +568,8 @@ function BuildStep(props: {
 function InstallStep(props: {
   job: Job
   noStabilizer: boolean
+  /** The card had a look pack before this job. */
+  hadPack?: boolean
   onZip: () => void
   /** Home, beside the last button; none when the last button goes home itself. */
   onRestart?: () => void
@@ -599,6 +653,17 @@ function InstallStep(props: {
           )}
         </ol>
       </Suspense>
+      {job.kept !== null && (
+        <p className="border-ink border-l-4 pl-3">Your previous look pack is still on the card as {job.kept}.</p>
+      )}
+      {job.firmware === 'epm2mod' && job.slots.length === 0 && (
+        <p>
+          Film simulations already in your camera keep working. To update them or add new ones, open the installer again
+          and select Film simulations only.
+          {props.hadPack &&
+            ' Your SD card has a look pack from before. If you use Load Looks, the camera loads that one.'}
+        </p>
+      )}
       {job.slots.length > 0 && <ArtMenu title="The ART menu after Load Looks" slots={job.slots} />}
       <p className="text-ink-soft text-sm">
         <a className="hover:text-ink underline" href={HELP}>
@@ -617,10 +682,13 @@ function Installer(props: {
   /** Home also goes back to the first screen, where there is one. */
   onHome?: () => void
   onBackToWebcam?: () => void
+  looks: Looks
+  /** The installer's build, null until the server has said it. */
+  build: Build | null
+  /** The version of the camera that a look pack alone is for. */
+  version: string | undefined
 }) {
-  const looks = useLooks(presetSlots)
-  const { state, dispatch } = props
-  const [build, setBuild] = useState<Build | null>(null)
+  const { state, dispatch, looks, build } = props
   const { step, firmware, zip, card, job, problem } = state
   const running = job !== null && !job.done
   const { onLock } = props
@@ -631,11 +699,14 @@ function Installer(props: {
   useEffect(() => {
     api.job().then(
       (current) => {
-        if (current) dispatch({ type: 'resume', job: current })
+        if (current && showed(current)) dispatch({ type: 'resume', job: current })
       },
       () => undefined,
     )
   }, [dispatch])
+  useEffect(() => {
+    if (step === 'install' && job) sessionStorage.setItem(JOB, String(job.job))
+  }, [step, job])
   const flow = FLOWS[firmware]
   const fail = (error: unknown) => {
     dispatch({ type: 'problem', problem: message(error) })
@@ -656,14 +727,11 @@ function Installer(props: {
   }, [dispatch])
 
   useEffect(() => {
-    api.build().then(setBuild, (error: unknown) => {
-      dispatch({ type: 'problem', problem: message(error) })
-    })
     void refreshCards()
-  }, [dispatch, refreshCards])
+  }, [refreshCards])
 
-  // on the first screen, look for cards every 2 seconds
-  useInterval(refreshCards, step === 'start' && !zip ? 2000 : null)
+  // until the files are made, look for cards every 2 seconds
+  useInterval(refreshCards, step === 'install' || running || zip ? null : 2000)
 
   useInterval(
     useCallback(() => {
@@ -679,13 +747,14 @@ function Installer(props: {
     running ? 500 : null,
   )
 
-  const startBuild = (custom: boolean) => {
+  const startBuild = (list: List) => {
     if (!canMake(state)) return
-    // the firmware has Olympus's art filters: every EPM2Mod install gets a look file, loaded with Load Looks; it
-    // names all 12 slots, so 12 Olympus art filters are a look file too
-    const wanted = firmware === 'original' ? [] : custom ? choicesOf(looks.items) : DEFAULT_CHOICES
-    dispatch({ type: 'make', custom })
-    api.make(firmware, wanted, zip ? null : card, noStabilizer(state)).then(
+    // the look file names all 12 slots, so 12 Olympus art filters are a look file too
+    const items = list === 'base' ? slotsOf(state.base.choices) : looks.items
+    const wanted = firmware === 'original' || list === 'none' ? [] : choicesOf(items)
+    dispatch({ type: 'make', list })
+    const options = firmware === 'films' ? { cameraFirmware: props.version } : { noStabilizer: noStabilizer(state) }
+    api.make(firmware, wanted, zip ? null : card, options).then(
       (started) => {
         dispatch({ type: 'job', job: started })
       },
@@ -731,6 +800,12 @@ function Installer(props: {
         </p>
       )}
 
+      {step !== 'start' && step !== 'install' && !running && startReady(state) && !cardIn(state) && (
+        <p role="alert" className="border-ink border-l-4 pl-3 text-sm">
+          Put the SD card back to continue.
+        </p>
+      )}
+
       {step === 'start' && (
         <StartStep
           zip={zip}
@@ -762,7 +837,7 @@ function Installer(props: {
             go('start')
           }}
           onNext={() => {
-            if (firmware === 'original') startBuild(false)
+            if (firmware === 'original') startBuild('none')
             else go('films')
           }}
         />
@@ -771,11 +846,13 @@ function Installer(props: {
         <FilmsStep
           zip={zip}
           only={firmware === 'films'}
+          base={state.base}
           looks={looks}
           customizing={state.customizing}
           onCustomize={(on) => {
             dispatch({ type: 'customize', on })
           }}
+          ready={canMake(state)}
           onBuild={startBuild}
           onBack={() => {
             go('firmware')
@@ -787,8 +864,9 @@ function Installer(props: {
           job={job}
           firmware={firmware}
           noStabilizer={noStabilizer(state)}
+          ready={canMake(state)}
           onRetry={() => {
-            startBuild(state.lastCustom)
+            startBuild(state.last)
           }}
           onBack={() => {
             go(firmware === 'original' ? 'firmware' : 'films')
@@ -799,6 +877,7 @@ function Installer(props: {
         <InstallStep
           job={job}
           noStabilizer={noStabilizer(state)}
+          hadPack={state.base.fromCard}
           onZip={downloadZip}
           onFinish={() => {
             api.quit().then(() => {
@@ -808,6 +887,7 @@ function Installer(props: {
             }, fail)
           }}
           onRestart={() => {
+            sessionStorage.removeItem(JOB)
             dispatch({ type: 'restart' })
             props.onHome?.()
           }}
@@ -826,6 +906,8 @@ function LooksTool(props: {
   looks: Looks
   /** The connected camera's build label (`GET /api/tether`). */
   label: string | null | undefined
+  /** The version of the camera that the look pack is for. */
+  version: string | undefined
   onLock: (why: '' | 'busy') => void
   onFirmware: () => void
   onHome: () => void
@@ -869,7 +951,7 @@ function LooksTool(props: {
   const write = () => {
     if (!canStartWrite(state)) return
     dispatch({ type: 'write' })
-    api.make('films', choicesOf(looks.items), state.zip ? null : state.card).then(
+    api.make('films', choicesOf(looks.items), state.zip ? null : state.card, { cameraFirmware: props.version }).then(
       (job) => {
         dispatch({ type: 'job', job })
       },
@@ -918,12 +1000,13 @@ function LooksTool(props: {
               {TOOL_TITLES.firmware}
             </button>
           )}
-          <p>This list replaces the camera&apos;s ART menu.</p>
+          <p>When you load this list on the camera, it replaces the ART menu.</p>
           <div className="sticky top-0 z-10 -mx-4 bg-white px-4 py-2">
             <div className="max-w-md">
               <StripPreview art={looks.selected + 1} filmId={looks.items[looks.selected]?.filmId ?? null} />
             </div>
           </div>
+          <HiddenFilms looks={looks} />
           <MenuEditor looks={looks} />
           <FilmCredit />
         </Step>
@@ -954,6 +1037,7 @@ function LooksTool(props: {
           job={state.job}
           firmware="films"
           noStabilizer={false}
+          ready={canWrite(state)}
           onRetry={write}
           onBack={() => {
             dispatch({ type: 'back' })
@@ -992,7 +1076,9 @@ async function probe(): Promise<{
 }> {
   const job = await api.job().catch(() => null)
   // a look pack alone is the Film simulations tool's job; any other is the installer's
-  const writing = job === null || job.done ? undefined : job.firmware === 'films' ? 'looks' : 'firmware'
+  // a finished job that this tab showed on the Install step is the installer's too
+  const running = job?.firmware === 'films' ? 'looks' : 'firmware'
+  const writing = job === null || !showed(job) ? undefined : job.done ? 'firmware' : running
   // the server is on this computer: a call that does not get through is tried again, so one slow start does not hide
   // the webcam; an answer, also an error, counts
   let webcam: WebcamServer | null | undefined
@@ -1188,8 +1274,30 @@ export default function App() {
   const [device, setDevice] = useState<DeviceServer | null>(null)
   const [installer, dispatchInstaller] = useReducer(reduce, initial)
   const [looksState, dispatchLooks] = useReducer(reduceLooks, initialLooks)
-  const looks = useLooks(presetSlots)
   const [label, setLabel] = useState<string | null | undefined>(null)
+  const [build, setBuild] = useState<Build | null>(null)
+  useEffect(() => {
+    api.build().then(setBuild, (error: unknown) => {
+      dispatchInstaller({ type: 'problem', problem: message(error) })
+    })
+  }, [])
+  // the version that a look pack alone is for in each tool, and what it can use
+  const version = (state: { cards: Card[]; card: string; zip: boolean }) =>
+    build ? versionFor(label, state.zip ? undefined : state.cards.find((c) => c.path === state.card), build) : undefined
+  const level = (of?: string) => Math.max(build && of ? firmwareOf(of, build).level : 1, 1)
+  const { base } = installer
+  const own = ownFilms(base)
+  own.forEach(registerFilm)
+  const looks = useLooks(presetSlots, [], level(version(looksState)))
+  const installerLooks = useLooks(
+    presetSlots,
+    own,
+    level(installer.firmware === 'films' ? version(installer) : build?.label),
+  )
+  const start = useRef(installerLooks.start)
+  useEffect(() => {
+    start.current(slotsOf(base.choices))
+  }, [base])
 
   useEffect(() => {
     void probe().then(({ device: first, ...found }) => {
@@ -1289,6 +1397,7 @@ export default function App() {
             }}
             onHome={() => {
               dispatchMode({ type: 'home' })
+              sessionStorage.removeItem(JOB)
               dispatchInstaller({ type: 'restart' })
             }}
           />
@@ -1320,6 +1429,9 @@ export default function App() {
           state={installer}
           dispatch={dispatchInstaller}
           onLock={onLock}
+          looks={installerLooks}
+          build={build}
+          version={version(installer)}
           onHome={() => {
             dispatchMode({ type: 'home' })
           }}
@@ -1361,6 +1473,7 @@ export default function App() {
           dispatch={dispatchLooks}
           looks={looks}
           label={label}
+          version={version(looksState)}
           onLock={onLock}
           onFirmware={() => {
             dispatchMode({ type: 'open', mode: 'firmware' })

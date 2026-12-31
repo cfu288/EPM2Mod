@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { CustomLook } from '../lib/customLooks'
-import { fitInWorker, type FitDone } from '../lib/lut'
+import { FIT_STEPS, fitInWorker, type FitDone } from '../lib/lut'
 import { SYNTHETIC_TABLES } from '../test/lutTables'
 import { fitTime, SETTINGS } from '../lib/lut/settings'
 import { LutCreator } from './LutCreator'
@@ -44,7 +44,7 @@ const fitOf = (mark: number): FitDone => ({
 })
 const cube = (name: string) => new File(['LUT_1D_SIZE 2\n0 0 0\n1 1 1\n'], name, { type: 'text/plain' })
 
-function setup() {
+function setup(level = 2) {
   const saved: CustomLook[] = []
   const user = userEvent.setup()
   const view = render(
@@ -57,6 +57,7 @@ function setup() {
         saved.push(look)
         return Promise.resolve()
       }}
+      level={level}
     />,
   )
   const choose = async (name: string) => {
@@ -79,6 +80,9 @@ describe('LutCreator', () => {
     expect(screen.getByRole('progressbar')).toHaveValue(0)
     act(() => started[0]?.onProgress(350))
     expect(screen.getByRole('progressbar')).toHaveValue(350)
+    // the four fits are done, and the runs for the grays go on
+    act(() => started[0]?.onProgress(FIT_STEPS))
+    expect(screen.getByRole('progressbar')).not.toHaveAttribute('value')
     act(() => started[0]?.resolve(fitOf(1)))
     expect(await screen.findByText('Show the numbers')).toBeInTheDocument()
     expect(screen.queryByRole('progressbar')).toBeNull()
@@ -90,6 +94,17 @@ describe('LutCreator', () => {
       expect(screen.queryByText('Show the numbers')).toBeNull()
     })
     expect(screen.getByText('Drop a .cube or HaldCLUT .png file here or choose one.')).toBeInTheDocument()
+  })
+
+  it('shows the fit that the firmware version gets, and saves both', async () => {
+    const { saved, user, choose, generate } = setup(1)
+    await choose('Two.cube')
+    await user.click(generate())
+    const base = { ...fitOf(1), atLimit: true }
+    act(() => started.at(-1)?.resolve({ ...fitOf(2), base }))
+    expect(await screen.findByText(/The camera cannot change colors as strongly/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save the film simulation' }))
+    expect(saved).toMatchObject([{ record: Uint8Array.from([2]), base: Uint8Array.from([1]) }])
   })
 
   it('says when highlights differ from the LUT and when the LUT asks for more than the camera gives', async () => {

@@ -940,7 +940,9 @@ def test_one_step_of_a_neighbor(c: CameraCase) -> None:
 
 def with_regions() -> bytes:
     """A look pack with Portra 400 in ART 1 that keeps the color regions of Natural."""
-    data = bytearray(records.pack_choices(RepoPaths(ROOT), ["ART1=portra-400"])[0])
+    release = records.Firmware("2026.12.29", lookfile.LEVEL_BASE)
+    pack, _ = records.pack_choices(RepoPaths(ROOT), ["ART1=portra-400"], release)
+    data = bytearray(pack)
     data[lookfile.HEADER_BYTES + 161] = 1
     data[12:16] = struct.pack("<I", zlib.crc32(data[16:]))
     return bytes(data)

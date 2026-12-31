@@ -26,11 +26,16 @@ from PIL import Image
 import fakecam
 
 from epm2mod import camdevelop, camlink, camprim, camrecipes, lutcheck, lutfit, testraw
+from epm2mod.looks import lookfile
 
 ROOT = support.ROOT
 LAYOUT = testraw.load_layout(ROOT / "data" / "films" / "pb130001-layout.json")
 MODEL = json.loads((ROOT / "data" / "films" / "lut-model.json").read_text())
-TABLES = {"base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)], "identity": [4 * i for i in range(256)]}
+TABLES = {
+    "base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)],
+    "identity": [4 * i for i in range(256)],
+    "regions": [0] * lutfit.REGION_WORDS,  # no region is on
+}
 ACCURACY = lutcheck.load_accuracy(ROOT / "data" / "films" / "lut-model-accuracy.json")
 LUTS = ROOT / "web" / "packages" / "ui" / "src" / "test" / "luts"
 RAW = b"ORF" * 1000  # the test RAW's bytes do not matter to the fake camera
@@ -72,10 +77,10 @@ def restamp(data: bytes, wb: int) -> bytes:
 
 
 def slot(art: int, name: str) -> lutcheck.Slot:
-    """Fit a test LUT on the model data with the made-up tables (fast) and return it as a slot."""
+    """Fit a test LUT on the model data with the made-up tables and return it as a slot."""
     cube = lutfit.read_lut(name, (LUTS / name).read_text())[0]
     settings = lutfit.load_settings(ROOT / "data" / "films" / "lut-fit-settings.json")
-    fit = lutfit.fit_lut(small_model(), TABLES, cube, settings, fast=True)
+    fit = lutfit.fit_lut(small_model(), TABLES, cube, settings)
     return lutcheck.Slot(art, name.removesuffix(".cube"), fit, cube)
 
 
@@ -632,6 +637,12 @@ class CameraCheck(unittest.TestCase):
         data = lutcheck.pack(slots)
         self.assertLessEqual(len(data), 0x10000)  # a pack of 12 film simulations
         self.assertTrue(all(len(s.name.encode()) <= 16 for s in slots))
+
+    def test_the_pack_keeps_which_film_simulations_have_naturals_color_table(self) -> None:
+        cube = lutfit.read_lut("a", (LUTS / "velvia-like.cube").read_text())[0]
+        fit = {k: v for k, v in self.slots[0].fit.items() if k != "natural_regions"}
+        slots = [lutcheck.Slot(n + 1, "a", {**fit, **on}, cube) for n, on in enumerate(({"natural_regions": True}, {"natural_regions": False}, {}))]
+        self.assertEqual([look.natural_regions for look in lookfile.unpack(lutcheck.pack(slots))], [True, False, False])
 
     def test_the_evidence_lines_name_each_file_with_its_sha256(self) -> None:
         files = [(p.relative_to(ROOT).as_posix(), p) for p in lutcheck.checked_files()]

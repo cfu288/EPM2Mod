@@ -27,8 +27,8 @@ export function srgbToLab(r: number, g: number, b: number, out: Float64Array, at
   out[at + 2] = 200 * (fy - fz)
 }
 
-/** CIEDE2000 between two Lab colours. */
-export function de2000(L1: number, a1: number, b1: number, L2: number, a2: number, b2: number): number {
+/** CIEDE2000 between two Lab colors; kl: how much less lightness counts. */
+export function de2000(L1: number, a1: number, b1: number, L2: number, a2: number, b2: number, kl = 1): number {
   const Cm = (hypot(a1, b1) + hypot(a2, b2)) / 2
   const Cm7 = pow7(Cm)
   const G = 0.5 * (1 - Math.sqrt(Cm7 / (Cm7 + P25_7)))
@@ -64,7 +64,7 @@ export function de2000(L1: number, a1: number, b1: number, L2: number, a2: numbe
   const Cpm7 = pow7(Cpm)
   const e = (hm - 275) / 25
   const Rt = -2 * Math.sqrt(Cpm7 / (Cpm7 + P25_7)) * sin(60 * exp(-(e * e)) * D2R)
-  const l = dL / Sl
+  const l = dL / (kl * Sl)
   const c = dC / Sc
   const h = dH / Sh
   return Math.sqrt(l * l + c * c + h * h + Rt * c * h)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { films, type Film } from './films'
+import { films, recordFor, type Film } from './films'
 import { addFilm, firstEmpty, moveSlot, olympusSlots, removeFilm, unusedFilms, type SlotItem } from './selection'
 
 /** The films chosen for ART 1 to 12 and the selected row: the state of the ART-menu editor. */
@@ -16,6 +16,8 @@ export interface Looks {
   add: (film: Film) => void
   /** Go back to the rows the editor started with. */
   reset: () => void
+  /** Put other rows in; `reset` still gives the first ones. */
+  start: (rows: SlotItem[]) => void
   /** Take the film out of every row: all twelve keep their Olympus art filter. */
   clear: () => void
   /** The selected row if it is empty, else the first empty row, or -1 when every row has a film. */
@@ -24,18 +26,23 @@ export interface Looks {
   target: number
   /** The films that are in no row: the catalogue's, then the custom looks. */
   unused: readonly Film[]
+  /** The rows whose film does not work with the firmware: they keep it, and show their Olympus art filter. */
+  hidden: { art: number; film: Film }[]
 }
 
 /**
  * The state of the ART-menu editor; it starts with the rows that `initial` returns (the app's own choice). `custom`:
- * the reader's custom looks, offered after the catalogue.
+ * the reader's custom looks, offered after the catalogue. `level`: what the camera's firmware reads (lib/firmware.ts).
  */
-export function useLooks(initial: () => SlotItem[], custom: readonly Film[] = []): Looks {
+export function useLooks(initial: () => SlotItem[], custom: readonly Film[], level: number): Looks {
   const [rows, setItems] = useState<SlotItem[]>(initial)
-  // a row whose custom look was deleted (in this tab or another) is empty
-  const known = new Set([...films, ...custom].map((film) => film.id))
+  const all = [...films, ...custom]
+  const works = all.filter((film) => recordFor(film, level))
+  const usable = new Set(works.map((film) => film.id))
+  // a row is empty when its custom look was deleted (in this tab or another) or its film does not work with the firmware;
+  // the row still knows the film, so another firmware brings it back
   const items = rows.map((item) =>
-    item.filmId === null || known.has(item.filmId) ? item : { key: item.key, filmId: null },
+    item.filmId === null || usable.has(item.filmId) ? item : { key: item.key, filmId: null },
   )
   const [selected, setSelected] = useState(0)
   const empty = items[selected]?.filmId === null ? selected : firstEmpty(items)
@@ -45,23 +52,27 @@ export function useLooks(initial: () => SlotItem[], custom: readonly Film[] = []
     selected,
     select: setSelected,
     move: (from, to) => {
-      setItems(() => moveSlot(items, from, to))
+      setItems(() => moveSlot(rows, from, to))
       setSelected(to)
     },
     remove: (index) => {
-      setItems(() => removeFilm(items, index))
+      setItems(() => removeFilm(rows, index))
       setSelected(index)
     },
     put: (index, film) => {
-      setItems(() => addFilm(items, index, film.id))
+      setItems(() => addFilm(rows, index, film.id))
       setSelected(index)
     },
     add: (film) => {
-      setItems(() => addFilm(items, target, film.id))
+      setItems(() => addFilm(rows, target, film.id))
       setSelected(target)
     },
     reset: () => {
       setItems(initial())
+      setSelected(0)
+    },
+    start: (next) => {
+      setItems(next)
       setSelected(0)
     },
     clear: () => {
@@ -70,6 +81,10 @@ export function useLooks(initial: () => SlotItem[], custom: readonly Film[] = []
     },
     empty,
     target,
-    unused: unusedFilms(items, [...films, ...custom]),
+    unused: unusedFilms(items, works),
+    hidden: rows.flatMap((item, index) => {
+      const film = usable.has(item.filmId ?? '') ? undefined : all.find((f) => f.id === item.filmId)
+      return film ? [{ art: index + 1, film }] : []
+    }),
   }
 }

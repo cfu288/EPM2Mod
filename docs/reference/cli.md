@@ -136,6 +136,7 @@ epm2mod install [-h] (--card DIR | --camera) [--film ARTn=FILM | --olympus-filte
 - `slots[].film`: the name of its film simulation, or null if it keeps its Olympus art filter
 - `ejected`: true if the card was ejected
 - `eject_error`: why the card was not ejected after --eject (the files are written), else null
+- `kept`: the new name of the look pack that was on the card, when it holds your own LUTs that the new one lacks, else null
 - `camera_steps`: the steps on the camera
 - `camera_steps[].id`: what the step does, for a program (eject, flash, load-films, ...)
 - `camera_steps[].text`: what the user reads
@@ -179,6 +180,7 @@ epm2mod films [-h] [--json] [ACTION] ...
 - `films[].medium`: the film and print stock it simulates, such as slide or negative on a named paper
 - `films[].note`: a remark, or empty text
 - `films[].license`: the license of a film simulation with its own terms, or empty text
+- `films[].revision`: its newest revision
 - `slots`: the 12 ART slots
 - `slots[].art`: the slot, 1 to 12
 - `slots[].entry`: its Olympus art filter
@@ -194,7 +196,7 @@ epm2mod films
 Write only the look pack.
 
 ```
-epm2mod films set [-h] (--card DIR | -o FILE) (--film ARTn=FILM | --olympus-filters) [--dry-run] [--eject] [--json]
+epm2mod films set [-h] (--card DIR | -o FILE) (--film ARTn=FILM | --olympus-filters) [--firmware VERSION] [--dry-run] [--eject] [--json]
 ```
 
 - Output: the look pack on the card or at FILE, and what each of the 12 ART slots will hold; then the camera steps.
@@ -206,6 +208,7 @@ epm2mod films set [-h] (--card DIR | -o FILE) (--film ARTn=FILM | --olympus-filt
 | `-o, --out FILE` | the file to write; not on an SD card (use --card) |  |
 | `--film ARTn=FILM` | a film simulation for an ART slot: ART1 (Pop Art) to ART12 (Watercolor), names from 'epm2mod films'. Give it once per slot. ARTn=olympus keeps the slot's Olympus art filter, and so does a slot that is not named |  |
 | `--olympus-filters` | put the Olympus art filter back in each of the 12 ART slots |  |
+| `--firmware VERSION` | the version of the camera's firmware, from MENU → SETUP → wrench tab → Firmware, such as 2026.12.29; default: read from the connected camera or the update file on the card, else the newest version |  |
 | `--dry-run` | print what would be written and replaced; write nothing |  |
 | `--eject` | eject the card after the write |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
@@ -214,6 +217,8 @@ epm2mod films set [-h] (--card DIR | -o FILE) (--film ARTn=FILM | --olympus-filt
 
 - `dry_run`: true if nothing was written
 - `card`: the card, or null
+- `firmware`: the version of the camera's firmware that the look pack is for
+- `firmware_from`: where that version comes from: option (--firmware), camera, oldest (the camera does not give its version), card (its update file) or newest
 - `files`: each file written, or with --dry-run to be written
 - `files[].path`: where it goes
 - `files[].role`: firmware or films
@@ -230,10 +235,12 @@ epm2mod films set [-h] (--card DIR | -o FILE) (--film ARTn=FILM | --olympus-filt
 - `slots[].film`: the name of its film simulation, or null if it keeps its Olympus art filter
 - `ejected`: true if the card was ejected
 - `eject_error`: why the card was not ejected after --eject (the files are written), else null
+- `kept`: the new name of the look pack that was on the card, when it holds your own LUTs that the new one lacks, else null
 - `camera_steps`: the steps on the camera
 - `camera_steps[].id`: what the step does, for a program (eject, flash, load-films, ...)
 - `camera_steps[].text`: what the user reads
 
+- Exit 4: the camera's firmware is too old for the look pack or for a film simulation.
 - Exit 6: the card is not a camera card, not writable or full.
 
 Examples:
@@ -279,6 +286,7 @@ epm2mod restore [-h] (--card DIR | -o FILE) [--cache DIR] [--stock FILE] [--dry-
 - `removed`: the extra files removed from DCOLYMP
 - `ejected`: true if the card was ejected
 - `eject_error`: why the card was not ejected after --eject (the files are written), else null
+- `kept`: the new name of the look pack that was on the card, when it holds your own LUTs that the new one lacks, else null
 - `camera_steps`: the steps on the camera
 - `camera_steps[].id`: what the step does, for a program (eject, flash, load-films, ...)
 - `camera_steps[].text`: what the user reads
@@ -301,7 +309,7 @@ Inspect a firmware file, look pack, or SD card.
 epm2mod inspect [-h] [--card DIR] [--json] [FILE]
 ```
 
-- Output: a report per file (model, build, version, sha256, film simulations) and what will not work.
+- Output: a report per file (what it is, what it holds, and its sha256) and what will not work.
 - Needs: no checkout. Network: never.
 
 | Argument | What | Default |
@@ -326,6 +334,7 @@ epm2mod inspect [-h] [--card DIR] [--json] [FILE]
 - `files[].films[].art`: the ART slot
 - `files[].films[].name`: the name the camera shows
 - `files[].films[].kind`: color or black-and-white
+- `files[].films[].revision`: its revision, or null: your own LUT, or an older look pack
 - `files[].problem`: what is wrong with the file, or null
 - `problems`: what will not work, in words
 
@@ -734,7 +743,7 @@ epm2mod look --help
 Write a look pack from a look list of fit files for film simulations not in the catalog yet.
 
 ```
-epm2mod look pack [-h] (--card DIR | -o FILE) [--dry-run] [--eject] [--json] LIST
+epm2mod look pack [-h] (--card DIR | -o FILE) [--firmware VERSION] [--dry-run] [--eject] [--json] LIST
 ```
 
 - Output: the look pack on the card or at FILE; then the camera steps.
@@ -745,6 +754,7 @@ epm2mod look pack [-h] (--card DIR | -o FILE) [--dry-run] [--eject] [--json] LIS
 | `LIST` | a look list (JSON) of fit files |  |
 | `--card DIR` | the top folder of the SD card |  |
 | `-o, --out FILE` | the file to write; not on an SD card (use --card) |  |
+| `--firmware VERSION` | the version of the camera's firmware, from MENU → SETUP → wrench tab → Firmware, such as 2026.12.29; default: read from the connected camera or the update file on the card, else the newest version |  |
 | `--dry-run` | print what would be written and replaced; write nothing |  |
 | `--eject` | eject the card after the write |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
@@ -753,6 +763,8 @@ epm2mod look pack [-h] (--card DIR | -o FILE) [--dry-run] [--eject] [--json] LIS
 
 - `dry_run`: true if nothing was written
 - `card`: the card, or null
+- `firmware`: the version of the camera's firmware that the look pack is for
+- `firmware_from`: where that version comes from: option (--firmware), camera, oldest (the camera does not give its version), card (its update file) or newest
 - `files`: each file written, or with --dry-run to be written
 - `files[].path`: where it goes
 - `files[].role`: firmware or films
@@ -769,10 +781,12 @@ epm2mod look pack [-h] (--card DIR | -o FILE) [--dry-run] [--eject] [--json] LIS
 - `slots[].film`: the name of its film simulation, or null if it keeps its Olympus art filter
 - `ejected`: true if the card was ejected
 - `eject_error`: why the card was not ejected after --eject (the files are written), else null
+- `kept`: the new name of the look pack that was on the card, when it holds your own LUTs that the new one lacks, else null
 - `camera_steps`: the steps on the camera
 - `camera_steps[].id`: what the step does, for a program (eject, flash, load-films, ...)
 - `camera_steps[].text`: what the user reads
 
+- Exit 4: the camera's firmware is too old for the look pack or for a film simulation.
 - Exit 6: the card is not a camera card, not writable or full.
 
 Examples:
@@ -804,7 +818,7 @@ epm2mod lut --help
 Fit a .cube LUT or a HaldCLUT .png as a film simulation, as the website does, and score it.
 
 ```
-epm2mod lut convert [-h] [-o FILE] [--finished-pictures] [--json] LUT
+epm2mod lut convert [-h] [-o FILE] [--finished-pictures] [--firmware VERSION] [--json] LUT
 ```
 
 - Output: the fit file, the score of each color group against its limit, and the warnings the website shows.
@@ -815,6 +829,7 @@ epm2mod lut convert [-h] [-o FILE] [--finished-pictures] [--json] LUT
 | `LUT` | a .cube LUT file or a HaldCLUT .png file |  |
 | `-o, --out FILE` | the fit file to write; default: the LUT's name with .npz |  |
 | `--finished-pictures` | fit a LUT that was refused for its input: you know it is made for finished pictures |  |
+| `--firmware VERSION` | the version of the camera's firmware that the fit is for, such as 2026.12.29; default: the newest |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
 
 `--json` keys beside the keys of every document:

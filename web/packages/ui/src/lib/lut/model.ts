@@ -1,6 +1,7 @@
 // The camera model: a port of experiments/2026-11-09-film-portra/model2.py (render), chroma.py and the matrix helpers
 // of fit_xp9.py (renormalise, find_A). Given the colour stages of a look it predicts the camera's JPEG colour of a
 // white-balanced raw value. Keep it in step with the Python: experiments/2026-12-01-lut-camera-test/scripts/compare_lut_fit.py compares the two.
+import { regionsOf, regionStage, REGION_WORDS, type Region } from './regions'
 
 /** The committed model data (data/films/lut-model.json, web/scripts/export_lut_model.py). */
 export interface ModelData {
@@ -8,14 +9,16 @@ export interface ModelData {
   K: number
   satPerGain: number
   clamp: number
+  /** The patches of the test RAW. weight: how much its color fills in photographs (web/scripts/export_lut_model.py). */
   patches: { u: number[]; jpg: number[]; kind: number[]; weight: number[] }
-  portraStart: { G: number[]; gain: number; S: number[]; H: number[]; P: number[]; cb: number[]; cr: number[] }
 }
 
-/** The two stock tone tables of the firmware (never committed: firmwareFile.ts reads them from the reader's file). */
+/** The stock tables of the firmware that the model needs (never committed: firmwareFile.ts reads them from the reader's file). */
 export interface FirmwareTables {
   base: number[]
   identity: number[]
+  /** Natural's 12-region table (regions.ts), 1,514 words. */
+  regions: number[]
 }
 
 export interface Model {
@@ -25,6 +28,7 @@ export interface Model {
   clamp: number
   base: Float64Array
   ident: Float64Array
+  regions: Region[]
 }
 
 /** The colour stages of a look, as the model takes them. */
@@ -37,6 +41,8 @@ export interface Stages {
   H: ArrayLike<number>
   /** The matrix the camera applies, 3 × 3 by rows (the art table renormalised, / 128). */
   P: ArrayLike<number>
+  /** Whether Natural's 12-region table is on. */
+  naturalRegions: boolean
 }
 
 /** A chroma curve as stored: x[16], y[16], slope[17]. */
@@ -53,7 +59,8 @@ export const M5300 = [418, -140, -22, -56, 360, -48, 14, -132, 374].map((v) => v
 const SEC = [-1, 3, 5, 3, -1, 4, 5, 4, -1]
 
 export function makeModel(data: ModelData, fw: FirmwareTables): Model {
-  if (fw.base.length !== 256 || fw.identity.length !== 256) throw new Error('the firmware tables have 256 entries each')
+  if (fw.base.length !== 256 || fw.identity.length !== 256 || fw.regions.length !== REGION_WORDS)
+    throw new Error('the firmware tables have 256, 256 and 1,514 entries')
   return {
     xv: Float64Array.from(data.Xv),
     K: data.K,
@@ -61,6 +68,7 @@ export function makeModel(data: ModelData, fw: FirmwareTables): Model {
     clamp: data.clamp,
     base: Float64Array.from(fw.base),
     ident: Float64Array.from(fw.identity),
+    regions: regionsOf(fw.regions),
   }
 }
 
@@ -92,11 +100,16 @@ export function interp(x: number, xp: ArrayLike<number>, fp: ArrayLike<number>):
   return f0 + ((x - x0) * ((fp[i + 1] ?? 0) - f0)) / ((xp[i + 1] ?? 0) - x0)
 }
 
-const odd = (t: ArrayLike<number>, x: number) => (x < 0 ? -tab(t, -x) : x > 0 ? tab(t, x) : 0)
+/** A channel less than this below 0 (raw codes) is 0 to the camera's tone curves (measured: experiments/2026-12-30-lut-natural-table). */
+const BELOW_ZERO = 1.25
+const zeroed = (v: number) => (v < 0 && v > -BELOW_ZERO ? 0 : v)
+
+/** The table as an odd function: at 0 its first value, just below 0 minus that value. */
+const odd = (t: ArrayLike<number>, x: number) => (x < 0 ? -tab(t, -x) : tab(t, x))
 
 /**
  * model2.render(u, ..., chroma=None, clip=False) for one raw value: matrix, six-axis, tone curves, look table and
- * saturation; the RGB before the chroma curves, not clipped. Writes to out[at..at+2].
+ * saturation, 12 regions; the RGB before the chroma curves, not clipped. Writes to out[at..at+2].
  */
 export function renderPre(m: Model, st: Stages, u0: number, u1: number, u2: number, out: Float64Array, at: number) {
   const P = st.P
@@ -126,16 +139,19 @@ export function renderPre(m: Model, st: Stages, u0: number, u1: number, u2: numb
   add(o0, w1)
   add(k2, w2)
   // tone: base gamma, then the look's curves (both odd), then the look table on luma
-  const b0 = odd(st.G[0] ?? [], odd(m.base, m.K * v[0])) / 4
-  const b1 = odd(st.G[1] ?? [], odd(m.base, m.K * v[1])) / 4
-  const b2 = odd(st.G[2] ?? [], odd(m.base, m.K * v[2])) / 4
+  const b0 = odd(st.G[0] ?? [], odd(m.base, m.K * zeroed(v[0]))) / 4
+  const b1 = odd(st.G[1] ?? [], odd(m.base, m.K * zeroed(v[1]))) / 4
+  const b2 = odd(st.G[2] ?? [], odd(m.base, m.K * zeroed(v[2]))) / 4
   const y = 0.299 * b0 + 0.587 * b1 + 0.114 * b2
   const yl = tab(m.ident, Math.max(y, 0)) / 4
   const cl = m.clamp
-  const cb = Math.min(Math.max(0.564 * st.sat * (b2 - y), -cl), cl) + 128
-  const cr = Math.min(Math.max(0.713 * st.sat * (b0 - y), -cl), cl) + 128
-  ycc2rgb(yl, cb, cr, out, at)
+  YCC[0] = yl
+  YCC[1] = Math.min(Math.max(0.564 * st.sat * (b2 - y), -cl), cl)
+  YCC[2] = Math.min(Math.max(0.713 * st.sat * (b0 - y), -cl), cl)
+  if (st.naturalRegions) regionStage(m.regions, YCC)
+  ycc2rgb(YCC[0], YCC[1] + 128, YCC[2] + 128, out, at)
 }
+const YCC = new Float64Array(3)
 
 function ycc2rgb(y: number, cb: number, cr: number, out: Float64Array, at: number) {
   const r = y + (cr - 128) * 1.402

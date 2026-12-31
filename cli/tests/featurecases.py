@@ -204,6 +204,7 @@ class Bench:
         if kind.endswith("looks"):
             pack = card / "EPM2LOOK.BIN"
             films = [sys.executable, "-m", "epm2mod", "films", "set", "-o", str(pack)]
+            films += ["--firmware", "2026.12.29"]  # do not look for a camera
             names = ("portra-400", "gold-200", "superia-400", "kodachrome")
             films += [f"--film=ART{n}={x}" for n, x in zip((1, 2, 3, 6), names)]
             subprocess.run(films, check=True, capture_output=True)
