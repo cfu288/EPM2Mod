@@ -22,13 +22,12 @@ for _p in (
     "gen/log-menu",
     "gen/lss-menu",
     "gen",
-    "experiments/2026-12-30-raw-edit-hsl/scripts",
 ):
     sys.path.insert(0, os.path.join(ROOT, _p))
 import common as C  # noqa: E402
-import labcheck  # noqa: E402  (the constants of the two color records)
 from variants import (  # noqa: E402
-    BASE_BUILD, BUILD, ENLARGE, FILM, LABEL, RAM, SOFT, SOFT_ADD, STANDARD, STAR, VARIANTS,
+    BASE_BUILD, BUILD, ENLARGE, FILM, HUE_CHROMA, LABEL, LUM_CHROMA, MINUS, NODES, PLUS, RAM, SAT_CHROMA, SCALES, SOFT, SOFT_ADD,
+    STANDARD, STAR, VARIANTS, WINDOWS,
 )  # fmt: skip
 
 _spec = importlib.util.spec_from_file_location(
@@ -102,9 +101,24 @@ EVENTS = [
 ]  # fmt: skip
 
 
+def region():
+    """The 28 bytes of the color record of the pluses."""
+    return struct.pack("<6H3h2x6B2x", *WINDOWS, *PLUS, *SCALES)
+
+
 def data():
     """The constants of probe.s."""
-    out = [labcheck.data(), ".balign 4", "GRAIN_PASSES:"]
+    point = lambda curve, k: curve[k] << 8 | curve[k + 1] - curve[k]  # noqa: E731  (level, slope)
+    ints = lambda x: ",".join(map(str, x))  # noqa: E731
+    out = [
+        "HEAD: .byte " + ints(region()),
+        "MINUS: .short " + ints(MINUS) + ",0",
+        "WIDE: .long " + ints(point(LUM_CHROMA, k) | point(SAT_CHROMA, k) << 16 for k in range(9)),
+        "NARROW: .short " + ints(point(HUE_CHROMA, k) for k in range(3)),
+        "NODES: .byte " + ints(NODES),
+        ".balign 4",
+        "GRAIN_PASSES:",
+    ]
     out += [".long %#x, %#x, %s" % x for x in GRAIN_PASSES] + [".long 0xFFFFFFFF"]
     out += ["SWAPS:"] + [
         ".long %#x, %s, %#x" % x

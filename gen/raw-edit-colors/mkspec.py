@@ -15,20 +15,11 @@ import os
 import struct
 import sys
 
-import numpy as np
-
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-for _p in (
-    "gen/log-menu",
-    "gen/lss-menu",
-    "gen",
-    "experiments/2026-12-30-raw-edit-hsl/scripts",
-    "experiments/2026-12-30-raw-edit-colors/scripts",
-):
+for _p in ("gen/log-menu", "gen/lss-menu", "gen"):
     sys.path.insert(0, os.path.join(ROOT, _p))
 import common as C  # noqa: E402
-import arcs  # noqa: E402  (the color table in Python)
 from blob import Blob  # noqa: E402
 
 
@@ -180,28 +171,16 @@ EVENTS = [
 ]  # fmt: skip
 
 
-def nodes():
-    """For each of the 16 nodes of the hue circle a byte: its color, the next color and the share of that one in sixths, less 1."""
-    out = []
-    for row in arcs.SPLIT:
-        a, *b = np.flatnonzero(row)
-        if b and (a, b[0]) == (0, 7):
-            a, b = 7, [0]  # from magenta to red
-        out.append(int(a) | (int(b[0]) << 3 | int(row[b[0]] - 1) << 6 if b else 0))
-    return out
-
-
 def pieces():
     """The tables of the code by name, the largest first. Those that fit go into HOLES."""
-    whole = arcs.hsl.records(np.zeros((8, 3)))[0]  # a region with the pluses of the whole circle
     blocks = ((0, 28, 168), (336, 64, 1344), (720, 64, 1344), (1104, 32, 1344), (1296, 32, 1344), (1488, 32, 1344))
     shorts = lambda *n: struct.pack("<%dH" % len(n), *n)  # noqa: E731
     out = {
-        "HEAD": arcs.T.encode([whole], 1)[:28] + struct.pack("<3h", *arcs.AMP[1]),  # a region, and the effects of the minuses
+        "HEAD": probe.region() + struct.pack("<3h", *probe.MINUS),  # a region, and the effects of the minuses
         "BLOCKS": struct.pack("<18H", *sum(blocks, ())),  # of region 0 in a table: where, how long, and how far on group 2 is
         "OFFSETS": struct.pack("<7H", 338, 336, 1489, 720, 722, 1105, 1297),  # its curves in LEVELS; odd: 2 bytes from point to point
         "RISES": bytes((0, 21, 0, 8, 0, 32, 63, 0)),  # at 0 and for each point: lightness, saturation and hue over chroma, all over luma
-        "NODES": bytes(nodes()),
+        "NODES": bytes(probe.NODES),
         "COPIES": bytes((9, 0, 0, 1, 1, 2, 2, 3, 3, 4, 8, 5, 0, 0, 1, 1, 2, 2, 3, 3, 8, 4, 7, 5)),
         "SEQ": bytes(range(15)),
         "NAMES": b"".join(c.encode() + b"\0" for c in COLORS),
