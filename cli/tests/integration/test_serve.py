@@ -437,9 +437,6 @@ class TetherTests(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in target.iterdir()), ["P1010101.JPG"])
         self.assertEqual(self.server.request("POST", "/api/tether/stop")[0], 200)
         self.until("status", "stopped")
-        with mock.patch.object(serve.subprocess, "Popen") as popen:
-            self.assertEqual(self.server.request("POST", "/api/tether/open")[0], 200)
-        self.assertEqual(popen.call_args.args[0], ["open", str(target)])
         self.assertEqual(self.server.request("POST", "/api/tether/stop")[0], 200)
         self.assertEqual(self.server.request("POST", "/api/tether/shoot")[0], 409)
 
@@ -471,17 +468,8 @@ class TetherTests(unittest.TestCase):
         self.assertEqual([self.camera.settings[i] for i in (10, 22, 447)], [[5, 5], [0, 0], [0, 0]])
         self.assertFalse(self.journal.exists())
 
-    def test_supported_while_a_run_goes(self) -> None:
-        """K12: a run proves the build, with no camera on the bus."""
-        self.assertFalse(self.state()["supported"])
-        target = Path(self.folder.name) / "Capture"
-        self.server.request("POST", "/api/tether/start", {"folder": str(target)})
-        self.until("status", "connected")
-        self.assertTrue(self.state()["supported"])
-
     def test_only_on_macos(self) -> None:
         with mock.patch.object(serve, "TETHER_AVAILABLE", False):
-            self.assertFalse(self.state()["supported"])
             status, data = self.server.request("POST", "/api/tether/start", {"folder": "/tmp/x"})
         self.assertEqual((status, json.loads(data)["error"]), (400, "tethering works on macOS only"))
 
@@ -489,13 +477,6 @@ class TetherTests(unittest.TestCase):
         for body in ({}, {"folder": "relative/path"}, {"folder": "/tmp/x", "only": "tiff"}):
             with self.subTest(body=body):
                 self.assertEqual(self.server.request("POST", "/api/tether/start", body)[0], 400)
-
-    def test_choose_folder_is_only_on_macos(self) -> None:
-        with mock.patch.object(serve.sys, "platform", "linux"):
-            self.assertEqual(self.server.request("POST", "/api/tether/choose")[0], 501)
-        done = mock.Mock(returncode=0, stdout="/path/to/Session/Capture/\n")
-        with mock.patch.object(serve.sys, "platform", "darwin"):
-            self.assertEqual(serve.choose_folder(lambda *a, **k: done), "/path/to/Session/Capture")
 
 
 class MessageTests(unittest.TestCase):
@@ -688,15 +669,15 @@ class LabelLink:
         self.closed = True
 
 
-class TetherSupportedTests(unittest.TestCase):
-    """K12: ``supported`` of ``GET /api/tether``: the connected camera's build has tethering."""
+class CameraLabelTests(unittest.TestCase):
+    """``label`` of ``GET /api/tether``: the connected camera's build label, for the Film simulations tool."""
 
-    def app(self, label: str | None, on_usb: list[bool], nolimit: int = 0x2019) -> tuple[serve.App, list[str]]:
+    def app(self, label: str | None, on_usb: list[bool]) -> tuple[serve.App, list[str]]:
         opened: list[str] = []
         app = serve.App(
             PATHS,
             static=Path(tempfile.gettempdir()),
-            open_camera=lambda: LabelLink(label, nolimit, opened),
+            open_camera=lambda: LabelLink(label, 0x2019, opened),
             on_usb=lambda: on_usb[0],
         )
         available = mock.patch.object(serve, "TETHER_AVAILABLE", True)
@@ -704,54 +685,55 @@ class TetherSupportedTests(unittest.TestCase):
         self.addCleanup(available.stop)
         return app, opened
 
-    def settled(self, app: serve.App) -> bool:
-        first = app.tether_supported()
+    def settled(self, app: serve.App) -> str | None:
+        app.camera_label()
         for _ in range(500):
             if not app.reading:
                 break
             time.sleep(0.01)
-        return app.tether_supported() or first
+        return app.camera_label()
 
-    def test_a_webcam_build_tethers_and_is_read_once_per_plug_in(self) -> None:
-        from epm2mod import cammovie
-
+    def test_the_label_is_read_once_per_plug_in(self) -> None:
         usb = [True]
-        app, opened = self.app(cammovie.WEBCAM_LABEL, usb)
-        self.assertTrue(self.settled(app))
-        self.assertTrue(app.tether_supported())
+        app, opened = self.app("2026.11.20", usb)
+        self.assertEqual(self.settled(app), "2026.11.20")
         self.assertEqual(opened, ["open"])
         usb[0] = False
-        self.assertFalse(app.tether_supported())
+        self.assertIsNone(app.camera_label())
         usb[0] = True
-        self.assertTrue(self.settled(app))
+        self.assertEqual(self.settled(app), "2026.11.20")
         self.assertEqual(opened, ["open", "open"])
 
-    def test_other_builds_and_no_camera_do_not(self) -> None:
-        for label in ("2026.11.20", "", None):
-            with self.subTest(label=label):
-                app, _ = self.app(label, [True], nolimit=0x2005)
-                self.assertFalse(self.settled(app))
+    def test_no_label_and_no_camera(self) -> None:
+        app, _ = self.app(None, [True])
+        self.assertEqual(self.settled(app), "")
         app, opened = self.app("2027.02.15", [False])
-        self.assertFalse(app.tether_supported())
+        self.assertIsNone(app.camera_label())
         self.assertEqual(opened, [])
 
-    def test_no_read_while_the_webcam_checks(self) -> None:
-        from epm2mod import cammovie
-
-        app, opened = self.app(cammovie.WEBCAM_LABEL, [True])
+    def test_no_read_while_the_webcam_has_the_camera_or_off_macos(self) -> None:
+        app, opened = self.app("2026.11.20", [True])
         app.webcam = mock.Mock(thread=None, checked={"status": "checking"})
-        self.assertFalse(app.tether_supported())
-        self.assertEqual(opened, [])
-        # F8: a webcam session holds the camera: tethering is not offered, and the label is not read
+        self.assertIsNone(app.camera_label())
         app.webcam = mock.Mock(thread=mock.Mock(is_alive=lambda: True))
-        self.assertFalse(app.tether_supported())
+        self.assertIsNone(app.camera_label())
+        app.webcam = None
+        with mock.patch.object(serve, "TETHER_AVAILABLE", False):
+            self.assertIsNone(app.camera_label())
         self.assertEqual(opened, [])
 
-    def test_not_offered_off_macos(self) -> None:
-        app, opened = self.app("2027.02.15", [True])
-        with mock.patch.object(serve, "TETHER_AVAILABLE", False):
-            self.assertFalse(app.tether_supported())
-        self.assertEqual(opened, [])
+    def test_a_start_waits_for_the_read_and_a_stop_starts_none(self) -> None:
+        """Start Tethering in the menu while the page reads the label, and OK on an error, then Start again."""
+        app, _ = self.app("2026.11.20", [True])
+        app.reading = True
+        threading.Timer(0.3, lambda: setattr(app, "reading", False)).start()
+        with mock.patch.object(app, "_tether_run"):
+            self.assertEqual(app.tether_start({"folder": tempfile.gettempdir()})["status"], "waiting")
+        app.tether = None
+        running = Running(app)
+        self.addCleanup(running.close)
+        self.assertEqual(json.loads(running.request("POST", "/api/tether/stop")[1]), {"ok": True})
+        self.assertFalse(app.reading)
 
 
 class WebcamStateTests(unittest.TestCase):

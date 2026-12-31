@@ -1,20 +1,18 @@
 // The app's mode, as one reducer: the chooser at launch, then one tool at a time: the firmware installer, the film
-// simulations, the webcam setup or tethered shooting (docs/dev/local-app.md). Each tool keeps its own reducer:
-// flow.ts, looksFlow.ts, setupFlow.ts, tetherFlow.ts.
+// simulations, or the setup of the webcam and tethering (docs/dev/local-app.md). Each tool keeps its own reducer:
+// flow.ts, looksFlow.ts, setupFlow.ts.
 
-export type Tool = 'firmware' | 'looks' | 'webcam' | 'tether'
+export type Tool = 'firmware' | 'looks' | 'webcam'
 /** `gone`: the server stopped answering; every screen gives way to the one that says so. */
 export type Mode = 'loading' | 'chooser' | 'gone' | Tool
 
-/** The webcam is set up on this Mac: the chooser's card says so and offers to remove it. */
+/** The webcam and tethering are set up on this Mac: the chooser's card says so and offers to remove it. */
 export type Suggest = '' | 'set-up'
 
 export interface ModeState {
   mode: Mode
-  /** This copy of the app can set the camera up as a webcam (the Mac app). */
+  /** This copy of the app can set up the webcam and tethering (the Mac app). */
   webcamHere: boolean
-  /** The connected camera runs a build with tethered shooting, or a tether run is going (`GET /api/tether`). */
-  tetherHere: boolean
   suggest: Suggest
   /** Why the tool cannot change now: a firmware job writes (`busy`), or the user closed the app to move it
    * (`closed`: the menu is gone); '' when it can. */
@@ -31,7 +29,6 @@ export type ModeAction =
   | { type: 'choose'; mode: Tool }
   | { type: 'open'; mode: Tool }
   | { type: 'home' }
-  | { type: 'tether'; here: boolean }
   | { type: 'firmwareForWebcam' }
   | { type: 'lock'; why: ModeState['locked'] }
   | { type: 'suggest'; suggest: Suggest }
@@ -41,7 +38,6 @@ export type ModeAction =
 export const initialMode: ModeState = {
   mode: 'loading',
   webcamHere: false,
-  tetherHere: false,
   suggest: '',
   locked: '',
   fromWebcam: false,
@@ -52,20 +48,13 @@ export const initialMode: ModeState = {
 export const TOOL_TITLES: Record<Tool, string> = {
   firmware: 'Install or update firmware',
   looks: 'Film simulations',
-  webcam: 'Set up the webcam',
-  tether: 'Tethered shooting',
+  webcam: 'Set up webcam and tethering',
 }
 
 const isTool = (mode: Mode): mode is Tool => mode !== 'loading' && mode !== 'chooser' && mode !== 'gone'
 
-/** The tools offered here, in the chooser's and the menu's order. Tethered shooting stays while it is open, so a
- * pulled cable does not close it. */
-export const tools = (s: ModeState): Tool[] => [
-  'firmware',
-  'looks',
-  ...(s.webcamHere ? (['webcam'] as const) : []),
-  ...(s.tetherHere || s.mode === 'tether' ? (['tether'] as const) : []),
-]
+/** The tools offered here, in the chooser's and the menu's order. */
+export const tools = (s: ModeState): Tool[] => ['firmware', 'looks', ...(s.webcamHere ? (['webcam'] as const) : [])]
 
 /** The header's menu shows: a tool is open and the user has not closed the app to move it. */
 export const hasMenu = (s: ModeState) => isTool(s.mode) && s.locked !== 'closed'
@@ -98,8 +87,6 @@ export function reduceMode(state: ModeState, action: ModeAction): ModeState {
       return { ...state, mode: action.mode, fromWebcam: false }
     case 'home':
       return canGoHome(state) ? { ...state, mode: 'chooser', fromWebcam: false } : state
-    case 'tether':
-      return state.tetherHere === action.here ? state : { ...state, tetherHere: action.here }
     case 'firmwareForWebcam':
       if (state.mode !== 'webcam' || state.locked !== '') return state
       return { ...state, mode: 'firmware', fromWebcam: true }

@@ -16,7 +16,7 @@ const message = (error: unknown) =>
       ? error.message
       : String(error)
 
-/** The webcam setup: check the camera, allow it in macOS, turn on the menu bar app. */
+/** The setup of the webcam and tethering: check the camera, allow it in macOS, turn on the menu bar app. */
 export function WebcamSetup({
   onLock,
   onFirmware,
@@ -139,7 +139,7 @@ export function WebcamSetup({
   return (
     <section aria-labelledby="webcam-title" className="space-y-5">
       <div className="flex items-baseline justify-between gap-3">
-        <Title text={view === 'done' ? 'The webcam is set up' : 'Set up the webcam'} />
+        <Title text={view === 'done' ? 'Webcam and tethering are set up' : 'Set up webcam and tethering'} />
         <a className="underline" href={HELP} target="_blank" rel="noreferrer">
           Help
         </a>
@@ -170,12 +170,14 @@ export function WebcamSetup({
           <ol aria-label="Before each use" className="list-decimal space-y-1 pl-5">
             <li>Turn the camera off and connect its USB cable to this Mac.</li>
             <li>Turn the camera on, select MTP on its USB screen, and press OK.</li>
-            <li>In your video app, select EPM2Mod E-PM2. The webcam starts automatically.</li>
+            <li>
+              For the webcam, select EPM2Mod E-PM2 in your video app. For tethering, select the camera icon in the menu
+              bar, then Start Tethering.
+            </li>
           </ol>
           <p className="text-ink-soft text-sm">
-            The webcam&apos;s status appears under the video camera icon in the menu bar. If a video app is already
-            open, quit and reopen it so EPM2Mod E-PM2 appears in its camera list. If an app lists EPM2Mod E-PM2 but
-            shows no picture after 30 seconds, restart the Mac.
+            If a video app is already open, quit and reopen it so EPM2Mod E-PM2 appears in its camera list. If an app
+            lists EPM2Mod E-PM2 but shows no picture after 30 seconds, restart the Mac.
           </p>
         </>
       )}
@@ -335,7 +337,7 @@ function OpenStep() {
       <li>If the Finder sidebar shows EPM2Mod with ⏏ next to it, select ⏏.</li>
       <li>
         Open Finder, select Applications, and open EPM2Mod. It opens in a new tab: use that one, and close this old tab.
-        In the new tab, select Set up the webcam.
+        In the new tab, select Set up webcam and tethering.
       </li>
     </>
   )

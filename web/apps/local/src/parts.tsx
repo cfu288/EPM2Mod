@@ -1,4 +1,4 @@
-// The parts of a page that the installer and the tether page share.
+// The parts of a page that the installer and the setup share.
 import { useId, type ReactNode } from 'react'
 
 export const primary =

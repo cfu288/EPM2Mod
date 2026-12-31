@@ -90,16 +90,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('A1, A6: the chooser offers Set up the webcam, with its firmware need, and no screen names an app', async () => {
+it('A1, A6: the chooser offers Set up webcam and tethering, with its firmware need, and no screen names an app', async () => {
   server()
   render(<App />)
-  const card = await screen.findByRole('button', { name: /^Set up the webcam/ })
+  const card = await screen.findByRole('button', { name: /^Set up webcam and tethering/ })
   expect(card).toHaveTextContent('Requires EPM2Mod firmware on the camera.')
-  expect(screen.queryByRole('button', { name: 'Remove the webcam' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Remove webcam and tethering' })).toBeNull()
   await userEvent.setup().click(card)
-  expect(await screen.findByRole('heading', { name: 'Set up the webcam' })).toHaveFocus()
+  expect(await screen.findByRole('heading', { name: 'Set up webcam and tethering' })).toHaveFocus()
   await waitFor(() => {
-    expect(document.title).toBe('EPM2Mod Set up the webcam')
+    expect(document.title).toBe('EPM2Mod Set up webcam and tethering')
   })
   expect(document.body.textContent).not.toMatch(APPS)
   // A1: the webcam's controls are gone from the page
@@ -112,7 +112,7 @@ it('A2 to A4: check the camera, allow it, turn on the menu bar app, then the don
   const fake = server()
   const user = userEvent.setup()
   render(<App />)
-  await user.click(await screen.findByRole('button', { name: /^Set up the webcam/ }))
+  await user.click(await screen.findByRole('button', { name: /^Set up webcam and tethering/ }))
   expect(await screen.findByRole('status')).toHaveTextContent('Connect your camera to this Mac.')
   expect(screen.getByText(/select MTP and press OK/)).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Check the camera' }))
@@ -128,12 +128,12 @@ it('A2 to A4: check the camera, allow it, turn on the menu bar app, then the don
   fake.device = 'on'
   await user.click(await screen.findByRole('button', { name: 'Turn on the menu bar app' }, { timeout: 3000 }))
   expect(await screen.findByRole('status')).toHaveTextContent(
-    'The webcam is in your menu bar. Choose EPM2Mod E-PM2 in any video app.',
+    'Use the webcam and tethering from the camera icon in the menu bar.',
   )
-  expect(screen.getByRole('heading', { name: 'The webcam is set up' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Webcam and tethering are set up' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Home' }))
   expect(await screen.findByRole('heading', { name: 'What do you want to do?' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Remove the webcam' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Remove webcam and tethering' })).toBeVisible()
   expect(fake.sent).toEqual([
     { path: '/api/webcam', action: 'check' },
     { path: '/api/camera-device', action: 'on' },
@@ -146,7 +146,7 @@ it('A3: an allowed camera goes from the check straight to the menu bar app', asy
   server({ device: 'on' })
   const user = userEvent.setup()
   render(<App />)
-  await user.click(await screen.findByRole('button', { name: /^Set up the webcam/ }))
+  await user.click(await screen.findByRole('button', { name: /^Set up webcam and tethering/ }))
   await user.click(await screen.findByRole('button', { name: 'Check the camera' }))
   expect(await screen.findByRole('button', { name: 'Turn on the menu bar app' }, { timeout: 3000 })).toBeVisible()
   expect(screen.getByRole('list', { name: 'Setup steps' })).toHaveTextContent('✓ Connect the camera✓ Allow the camera')
@@ -162,7 +162,7 @@ it("A2: a camera without the webcam firmware goes to the installer's firmware st
   })
   const user = userEvent.setup()
   render(<App />)
-  await user.click(await screen.findByRole('button', { name: /^Set up the webcam/ }))
+  await user.click(await screen.findByRole('button', { name: /^Set up webcam and tethering/ }))
   await user.click(await screen.findByRole('button', { name: 'Check the camera' }))
   await waitFor(
     () => {
@@ -178,8 +178,8 @@ it("A2: a camera without the webcam firmware goes to the installer's firmware st
   await user.click(screen.getByRole('button', { name: 'Next' }))
   await user.click(screen.getByRole('radio', { name: /Olympus original/ }))
   await user.click(screen.getByRole('button', { name: 'Next' }))
-  await user.click(await screen.findByRole('button', { name: 'Back to the webcam setup' }))
-  expect(await screen.findByRole('heading', { name: 'Set up the webcam' })).toBeInTheDocument()
+  await user.click(await screen.findByRole('button', { name: 'Back to the setup' }))
+  expect(await screen.findByRole('heading', { name: 'Set up webcam and tethering' })).toBeInTheDocument()
   expect(fake.quits).toBe(0)
 })
 
@@ -193,7 +193,7 @@ it('A2: no camera shows the cause, the connect steps and Check again', async () 
   })
   const user = userEvent.setup()
   render(<App />)
-  await user.click(await screen.findByRole('button', { name: /^Set up the webcam/ }))
+  await user.click(await screen.findByRole('button', { name: /^Set up webcam and tethering/ }))
   await user.click(await screen.findByRole('button', { name: 'Check the camera' }))
   await waitFor(
     () => {
@@ -205,16 +205,16 @@ it('A2: no camera shows the cause, the connect steps and Check again', async () 
   expect(screen.getByText(/select MTP and press OK/)).toBeVisible()
 })
 
-it('A5: once set up, the card says so and Remove the webcam takes it back to Set up the webcam', async () => {
+it('A5: once set up, the card says so and Remove webcam and tethering takes it back to Set up webcam and tethering', async () => {
   const fake = server({ device: 'on', menubar: 'on' })
   const user = userEvent.setup()
   render(<App />)
-  expect(await screen.findByRole('heading', { name: 'The webcam is set up' })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'Webcam and tethering are set up' })).toBeVisible()
   expect(screen.getByText(/icon in the menu bar/)).toBeVisible()
-  expect(screen.queryByRole('button', { name: /^Set up the webcam/ })).toBeNull()
-  await user.click(screen.getByRole('button', { name: 'Remove the webcam' }))
-  expect(await screen.findByRole('button', { name: /^Set up the webcam/ }, { timeout: 3000 })).toBeVisible()
-  expect(screen.getByText(/The webcam has been removed/)).toBeVisible()
+  expect(screen.queryByRole('button', { name: /^Set up webcam and tethering/ })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Remove webcam and tethering' }))
+  expect(await screen.findByRole('button', { name: /^Set up webcam and tethering/ }, { timeout: 3000 })).toBeVisible()
+  expect(screen.getByText(/Webcam and tethering have been removed/)).toBeVisible()
   expect(fake.sent).toEqual([{ path: '/api/camera-device', action: 'remove' }])
 })
 
@@ -223,12 +223,12 @@ it('a refused removal says so under the webcam card, with Try again, and never a
   fake.refusal = 'failed: x (OSSystemExtensionError 4)'
   const user = userEvent.setup()
   render(<App />)
-  await user.click(await screen.findByRole('button', { name: 'Remove the webcam' }))
+  await user.click(await screen.findByRole('button', { name: 'Remove webcam and tethering' }))
   const said = await screen.findByText(/^Your Mac did not remove the webcam \(macOS error 4\)/, {}, { timeout: 3000 })
   expect(said.compareDocumentPosition(screen.getByText(/^Help:/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(document.body.textContent).not.toMatch(/did not find/)
   await user.click(screen.getByRole('button', { name: 'Try again' }))
-  expect(await screen.findByText(/The webcam has been removed/, {}, { timeout: 3000 })).toBeVisible()
+  expect(await screen.findByText(/Webcam and tethering have been removed/, {}, { timeout: 3000 })).toBeVisible()
 })
 
 it('offers no webcam where the camera cannot be used', async () => {
@@ -253,7 +253,7 @@ it('the camera leaves mid-setup: step 1 comes back; it comes back: checked by it
   fake.camera = true
   const user = userEvent.setup()
   render(<App />)
-  await user.click(await screen.findByRole('button', { name: /^Set up the webcam/ }))
+  await user.click(await screen.findByRole('button', { name: /^Set up webcam and tethering/ }))
   // connected: the page checks the camera without a press
   expect(await screen.findByRole('button', { name: 'Allow the camera' }, { timeout: 3000 })).toBeVisible()
   expect(screen.getByText('Step 1 is complete: the camera is connected and has the webcam firmware.')).toBeVisible()

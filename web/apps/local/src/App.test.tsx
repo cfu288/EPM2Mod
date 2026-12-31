@@ -472,11 +472,10 @@ describe('the local app', () => {
   })
 })
 
-/** The Mac app: the webcam can be set up here; `/api/tether` answers `supported` and a firmware job can hang. */
+/** The Mac app: the webcam can be set up here; a firmware job can hang. */
 function macServer(options: { writing?: boolean; writingAtLoad?: boolean } = {}) {
   server()
   const inner = fetch as unknown as (path: string, init?: RequestInit) => Promise<Response>
-  const now = { supported: false }
   const reply = (value: unknown) => Promise.resolve(new Response(JSON.stringify(value), { status: 200 }))
   const writing = {
     ...({} as Job),
@@ -493,7 +492,7 @@ function macServer(options: { writing?: boolean; writingAtLoad?: boolean } = {})
     vi.fn((path: string, init?: RequestInit) => {
       if (path === '/api/webcam') return reply({ status: 'idle', error: '' })
       if (path === '/api/camera-device') return reply({ status: 'off', error: '', macos: 15, menubar: 'off' })
-      if (path === '/api/tether') return reply({ status: 'idle', folder: '', only: 'both', supported: now.supported })
+      if (path === '/api/tether') return reply({ status: 'idle', folder: '', only: 'both', label: null })
       if (path === '/api/ping') return reply({ ok: true })
       // writing: the job made here writes on; writingAtLoad: a job already writes when the page opens (another tab)
       if (options.writing && path === '/api/make') {
@@ -504,7 +503,6 @@ function macServer(options: { writing?: boolean; writingAtLoad?: boolean } = {})
       return inner(path, init)
     }),
   )
-  return now
 }
 
 const menuItems = () => screen.getAllByRole('menuitemradio')
@@ -528,19 +526,19 @@ describe('the menu (docs/dev/local-app.md)', () => {
     expect(menuItems().map((item) => [item.textContent, item.getAttribute('aria-checked')])).toEqual([
       ['Install or update firmware', 'true'],
       ['Film simulations', 'false'],
-      ['Set up the webcam', 'false'],
+      ['Set up webcam and tethering', 'false'],
     ])
     expect(screen.getByRole('menuitem', { name: 'Help' })).toHaveAttribute(
       'href',
       expect.stringContaining('docs/user/install.md') as string,
     )
-    await user.click(screen.getByRole('menuitemradio', { name: 'Set up the webcam' }))
+    await user.click(screen.getByRole('menuitemradio', { name: 'Set up webcam and tethering' }))
     expect(screen.queryByRole('menu')).toBeNull()
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Set up the webcam' })).toHaveFocus()
+      expect(screen.getByRole('heading', { name: 'Set up webcam and tethering' })).toHaveFocus()
     })
-    expect(document.title).toBe('EPM2Mod Set up the webcam')
-    expect(screen.getByRole('banner')).toHaveTextContent('Set up the webcam')
+    expect(document.title).toBe('EPM2Mod Set up webcam and tethering')
+    expect(screen.getByRole('banner')).toHaveTextContent('Set up webcam and tethering')
 
     await user.click(screen.getByRole('button', { name: 'Menu' }))
     expect(screen.getByRole('menuitem', { name: 'Help' })).toHaveAttribute(
@@ -561,9 +559,9 @@ describe('the menu (docs/dev/local-app.md)', () => {
     macServer()
     const user = userEvent.setup()
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: /^Set up the webcam/ }))
+    await user.click(await screen.findByRole('button', { name: /^Set up webcam and tethering/ }))
     await user.click(screen.getByRole('button', { name: 'Menu' }))
-    expect(screen.getByRole('menuitemradio', { name: 'Set up the webcam' })).toHaveFocus()
+    expect(screen.getByRole('menuitemradio', { name: 'Set up webcam and tethering' })).toHaveFocus()
     await user.keyboard('{ArrowDown}')
     expect(screen.getByRole('menuitem', { name: 'Help' })).toHaveFocus()
     await user.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}')
@@ -571,29 +569,6 @@ describe('the menu (docs/dev/local-app.md)', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('menu')).toBeNull()
     expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus()
-  })
-
-  it('lists tethered shooting once the camera has it (K8)', async () => {
-    const now = macServer()
-    const user = userEvent.setup()
-    render(<App />)
-    await screen.findByRole('heading', { name: 'What do you want to do?' })
-    expect(screen.queryByRole('button', { name: /^Tethered shooting/ })).toBeNull()
-    now.supported = true
-    await user.click(await screen.findByRole('button', { name: /^Tethered shooting/ }, { timeout: 4000 }))
-    expect(await screen.findByRole('heading', { name: 'Where should the photos go?' })).toBeInTheDocument()
-    expect(document.title).toBe('EPM2Mod Tethered shooting')
-    await user.click(screen.getByRole('button', { name: 'Menu' }))
-    expect(screen.getByRole('menuitem', { name: 'Help' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('docs/guide/tethered-shooting.md') as string,
-    )
-    expect(menuItems().map((item) => item.textContent)).toEqual([
-      'Install or update firmware',
-      'Film simulations',
-      'Set up the webcam',
-      'Tethered shooting',
-    ])
   })
 
   it('keeps the user in the firmware tool while it writes (K5)', async () => {
@@ -607,11 +582,14 @@ describe('the menu (docs/dev/local-app.md)', () => {
     await user.click(screen.getByRole('button', { name: 'Menu' }))
     const menu = screen.getByRole('menu')
     expect(menu).toHaveTextContent('Writing, please wait')
-    expect(screen.getByRole('menuitemradio', { name: 'Set up the webcam' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('menuitemradio', { name: 'Set up webcam and tethering' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     expect(screen.getByRole('menuitem', { name: 'Home' })).toHaveAttribute('aria-disabled', 'true')
-    await user.click(screen.getByRole('menuitemradio', { name: 'Set up the webcam' }))
+    await user.click(screen.getByRole('menuitemradio', { name: 'Set up webcam and tethering' }))
     await user.click(screen.getByRole('menuitem', { name: 'Home' }))
-    expect(screen.queryByRole('heading', { name: 'Set up the webcam' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Set up webcam and tethering' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'What do you want to do?' })).toBeNull()
   })
 
@@ -621,7 +599,10 @@ describe('the menu (docs/dev/local-app.md)', () => {
     render(<App />)
     expect(await screen.findByText('Writing, please wait')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Menu' }))
-    expect(screen.getByRole('menuitemradio', { name: 'Set up the webcam' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('menuitemradio', { name: 'Set up webcam and tethering' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
   })
 
   it('Film simulations: choose, write to the card, then the Load Looks steps (review section 8, L1, L2, L4)', async () => {

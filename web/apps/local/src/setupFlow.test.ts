@@ -74,7 +74,7 @@ describe('the webcam setup (A2 to A4)', () => {
     expect(reduceSetup(s, device('on', 'off')).menubar).toBe('turning-on')
     s = reduceSetup(s, device('on', 'on'))
     expect(screen(s)).toBe('done')
-    expect(line(s)).toBe('The webcam is in your menu bar. Choose EPM2Mod E-PM2 in any video app.')
+    expect(line(s)).toBe('Use the webcam and tethering from the camera icon in the menu bar.')
     expect(setUp(s)).toBe(true)
     expect(screen(reduceSetup(s, { type: 'menubarFailed', error: 'x' }))).toBe('menubar-problem')
     expect(screen(run(device('on', 'approval'), checked('ok')))).toBe('menubar-approval')

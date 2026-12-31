@@ -104,7 +104,7 @@ export function webcamCardState(device: {
     return { line: 'Allow the EPM2Mod E-PM2 camera on your Mac to continue.', action: 'setup' }
   if (device.menubar === 'stopped') return { line: 'The menu bar app is not running.', action: 'menubar-on' }
   return {
-    line: 'Control the webcam from the video camera icon in the menu bar, and select EPM2Mod E-PM2 in any video app.',
+    line: 'Use them from the camera icon in the menu bar. In video apps, select EPM2Mod E-PM2.',
   }
 }
 
@@ -216,7 +216,7 @@ export function resumed(s: SetupState): string {
 export function line(s: SetupState): string {
   switch (screen(s)) {
     case 'unavailable':
-      return 'The webcam works in EPM2Mod on a Mac with macOS 13 or later.'
+      return 'The webcam and tethering work in EPM2Mod on a Mac with macOS 13 or later.'
     case 'closed':
       return s.closed === 'move'
         ? 'EPM2Mod is closed. Next: finish moving it.'
@@ -256,7 +256,7 @@ export function line(s: SetupState): string {
     case 'menubar-problem':
       return `${plain(s.menubarError.replace(/^failed:\s*/i, ''))} Select Try again.`
     case 'done':
-      return 'The webcam is in your menu bar. Choose EPM2Mod E-PM2 in any video app.'
+      return 'Use the webcam and tethering from the camera icon in the menu bar.'
   }
 }
 

@@ -97,37 +97,6 @@ export interface MakeOptions {
   cameraFirmware?: string
 }
 
-/** Which files of each photo the tether keeps. */
-export type Keep = 'both' | 'jpeg' | 'raw'
-
-/** A tether run (`camtether.Tether.state`), or idle with the suggested folder. */
-export interface TetherState {
-  /** The connected camera runs a build with tethered shooting, or a run goes (`App.tether_supported`). */
-  supported?: boolean
-  /** The connected camera's build label: null no camera or not read yet, '' none (Olympus's firmware). */
-  label?: string | null
-  status: 'idle' | 'waiting' | 'connected' | 'reconnecting' | 'stopped' | 'failed'
-  folder: string
-  only: Keep
-  /** While waiting: why the camera is not there yet; after a failure: what went wrong. */
-  error?: string | null
-  /** Photos and files received in this run. */
-  photos?: number
-  files?: number
-  /** Which files the camera saves for a photo, once connected. */
-  camera_saves?: Keep | null
-  /** New photo files of a type that Files to keep leaves out. */
-  skipped?: number
-  /** The last of them. */
-  last_skipped?: string | null
-  /** The path of the last file written. */
-  last?: string | null
-  /** Photos asked for from the computer and not taken yet. */
-  shots_waiting?: number
-  /** While reconnecting: the seconds left before the run gives up. */
-  wait_left?: number | null
-}
-
 /** The camera for video apps and the menu bar app (`camdevice.Device.state`, `GET /api/camera-device`). */
 export interface DeviceServer {
   status: import('./setupFlow').DeviceStatus
@@ -191,15 +160,8 @@ export const api = {
     }),
   job: () => json<Job | null>('/api/job'),
   zip: async () => (await call('/api/zip')).blob(),
-  tether: () => json<TetherState>('/api/tether'),
-  tetherStart: (folder: string, only: Keep) =>
-    json<TetherState>('/api/tether/start', { method: 'POST', body: JSON.stringify({ folder, only }) }),
-  tetherShoot: () => json<TetherState>('/api/tether/shoot', { method: 'POST' }),
-  tetherStop: () => json<TetherState>('/api/tether/stop', { method: 'POST' }),
-  /** Show the run's folder in the system's file manager. */
-  openFolder: () => json<{ ok: boolean }>('/api/tether/open', { method: 'POST' }),
-  /** When the system has a folder dialog (macOS), open it and return the folder picked ('' when cancelled). */
-  chooseFolder: () => json<{ folder: string }>('/api/tether/choose', { method: 'POST' }),
+  /** The connected camera's build label: null no camera or not read yet, '' none (Olympus's firmware). */
+  cameraLabel: () => json<{ label?: string | null }>('/api/tether'),
   ping: () => call('/api/ping'),
   quit: () => call('/api/quit', { method: 'POST' }),
   webcam: () => json<WebcamServer>('/api/webcam'),

@@ -72,10 +72,8 @@ import {
   type Tool,
 } from './mode'
 import { Choice, primary, secondary, Step } from './parts'
-import { TetherPage } from './Tether'
 import { Timeline } from './Timeline'
 import { installed, removalProblem, webcamCardState } from './setupFlow'
-import { running as tetherRunning } from './tetherFlow'
 import { HELP as WEBCAM_HELP, WebcamSetup } from './WebcamSetup'
 
 const ZIP_NAME = 'EPM2Mod-card.zip'
@@ -92,7 +90,6 @@ const TOOL_HELP: Record<Tool, string> = {
   firmware: HELP,
   webcam: WEBCAM_HELP,
   looks: `${REPO}/blob/main/docs/guide/film-looks.md`,
-  tether: `${REPO}/blob/main/docs/guide/tethered-shooting.md`,
 }
 
 function useInterval(fn: () => Promise<void>, ms: number | null) {
@@ -606,7 +603,7 @@ function InstallStep(props: {
           )}
           {props.onBackToWebcam ? (
             <button type="button" onClick={props.onBackToWebcam} className={primary}>
-              Back to the webcam setup
+              Back to the setup
             </button>
           ) : (
             <button type="button" onClick={props.onFinish} className={primary}>
@@ -1145,17 +1142,17 @@ function Chooser({
           ) : (
             card(
               'webcam',
-              'Use your camera as a webcam over its USB cable in video apps. Requires EPM2Mod firmware on the camera.',
+              'Use your camera in video apps, or copy each photo to your Mac as you shoot. Requires EPM2Mod firmware on the camera.',
             )
           )}
           {removing && suggest === '' && device && (
             <div className="border-rule border-l-4 pl-4">
               <p role="status">
                 {device.status === 'off'
-                  ? 'The webcam has been removed. Quit and reopen your video apps to refresh their camera lists.'
+                  ? 'Webcam and tethering have been removed. Quit and reopen your video apps to refresh their camera lists.'
                   : device.status === 'error'
                     ? removalProblem(device.error)
-                    : 'Removing the webcam…'}
+                    : 'Removing webcam and tethering…'}
               </p>
               {device.status === 'error' && (
                 <button
@@ -1170,7 +1167,6 @@ function Chooser({
               )}
             </div>
           )}
-          {offered.includes('tether') && card('tether', 'Copy each photo to a folder on your Mac as you shoot.')}
           <p className="text-ink-soft text-sm">
             Help:{' '}
             {offered.map((tool, i) => (
@@ -1227,7 +1223,7 @@ function WebcamCard({
   return (
     <section aria-labelledby="webcam-card" className="border-ink border-2 p-5">
       <h2 id="webcam-card" className="font-display text-xl font-extrabold">
-        {action ? 'The webcam is not ready' : 'The webcam is set up'}
+        {action ? 'Webcam and tethering are not ready' : 'Webcam and tethering are set up'}
       </h2>
       <p role="status" className={action ? 'mt-1 font-bold' : 'text-ink-soft mt-1'}>
         {line}
@@ -1259,7 +1255,7 @@ function WebcamCard({
             send('remove')
           }}
         >
-          Remove the webcam
+          Remove webcam and tethering
         </button>
       </div>
     </section>
@@ -1330,21 +1326,22 @@ export default function App() {
       })
   }
 
-  // tethered shooting is offered while the connected camera has it, or while a run goes
-  const tetherHere = useCallback(() => {
-    return api.tether().then(
-      (run) => {
-        dispatchMode({ type: 'tether', here: run.supported === true || tetherRunning(run) })
-        setLabel(run.label)
-      },
-      () => undefined,
-    )
-  }, [])
+  // the camera's build label, for Film simulations
+  const readLabel = useCallback(
+    () =>
+      api.cameraLabel().then(
+        (answer) => {
+          setLabel(answer.label)
+        },
+        () => undefined,
+      ),
+    [],
+  )
   useEffect(() => {
-    void tetherHere()
-  }, [tetherHere])
+    void readLabel()
+  }, [readLabel])
   // not in the webcam setup: the label read would race the setup's camera check
-  useInterval(tetherHere, mode.mode === 'loading' || mode.mode === 'webcam' || mode.locked === 'closed' ? null : 3000)
+  useInterval(readLabel, mode.mode === 'loading' || mode.mode === 'webcam' || mode.locked === 'closed' ? null : 3000)
 
   // tell the server the page is open; it stops a few minutes after the page is closed. Two failed calls in a row:
   // the server has ended, and every screen says so
@@ -1484,7 +1481,6 @@ export default function App() {
           }}
         />
       )}
-      {mode.mode === 'tether' && <TetherPage />}
     </PageFrame>
   )
 }
