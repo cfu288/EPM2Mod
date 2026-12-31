@@ -169,6 +169,7 @@ def colour_look(fit: Fit, slot: int, name: str, where: str) -> ColourLook:
         matrix=tuple(whole_numbers(_array(fit, "A", where), 9, *_I16, "'A'", where)),
         chroma=chroma_record(fit, where),
         curves=tuple(tuple(int(v) for v in curve) for curve in rising),
+        natural_regions=bool(fit.get("natural_regions", False)),
     )
 
 

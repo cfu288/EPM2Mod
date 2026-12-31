@@ -75,6 +75,7 @@ function decode(record: Uint8Array) {
     A: s16(46, 9),
     cb: { x: [...chroma.subarray(0, 16)], y: [...chroma.subarray(16, 32)], s: [...chroma.subarray(32, 49)] },
     cr: { x: [...chroma.subarray(49, 65)], y: [...chroma.subarray(65, 81)], s: [...chroma.subarray(81, 97), 0] },
+    naturalRegions: record[161] === 1,
     G: [0, 1, 2].map((c) => curve(164 + 514 * c)),
   }
 }
@@ -87,6 +88,12 @@ describe('encodeColourLook', () => {
       expect(encodeColourLook({ name: film.name, ...decode(record) })).toEqual(record)
     },
   )
+
+  it('keeps in byte 161 whether the 12-region table of Natural stays on, and changes nothing else', () => {
+    const film = { name: 'X', ...decode(decodeBase64(films[0]?.record ?? '')) }
+    const [off, on] = [false, true].map((naturalRegions) => encodeColourLook({ ...film, naturalRegions }))
+    expect([...(on ?? [])].flatMap((v, i) => (v === off?.[i] ? [] : [i, off?.[i], v]))).toEqual([161, 0, 1])
+  })
 
   it('refuses values the look file cannot hold', () => {
     const look = { name: 'X', ...decode(decodeBase64(films[0]?.record ?? '')) }

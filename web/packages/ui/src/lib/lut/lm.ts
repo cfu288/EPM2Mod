@@ -1,14 +1,11 @@
-// Bounded Levenberg–Marquardt with a forward-difference Jacobian and scipy's soft_l1 loss. It stands in for
-// scipy.optimize.least_squares(..., bounds, loss="soft_l1", f_scale) that fit_lut.py uses (a different algorithm:
-// the results agree to within what experiments/2026-12-01-lut-camera-test/scripts/compare_lut_fit.py reports, not bit for bit).
+// Bounded Levenberg–Marquardt with a forward-difference Jacobian: plain least squares.
+// cli/src/epm2mod/lutfit.py (lm) is this algorithm in Python, with the same arithmetic in the same order: keep them in step.
 
 export interface LmOptions {
   lo: ArrayLike<number>
   hi: ArrayLike<number>
   /** The most residual evaluations, as least_squares' max_nfev (the Jacobian's are not counted). */
   maxNfev: number
-  /** The robust loss's scale: one for every residual, or one per residual (Infinity: plain least squares). */
-  fScale: number | Float64Array
   /**
    * Columns of the Jacobian that only need the last part of the residual function: when given, the Jacobian calls
    * `fun(x, out, cheap)` with `cheap` true for these columns, and the function may reuse work from its last full call.
@@ -24,25 +21,11 @@ export interface LmResult {
 }
 
 const EPS = Math.sqrt(2.220446049250313e-16)
-// web/scripts/fit_lut_lm.py is this algorithm in Python, with the same arithmetic in the same order: keep them in step
 
-function robust(raw: Float64Array, out: Float64Array, scale: number | Float64Array): number {
-  // soft_l1: rho(z) = 2 (sqrt(1 + z) - 1), z = (r / fs)^2; out = sign(r) fs sqrt(rho), so 0.5 |out|^2 is scipy's cost
+/** Half the sum of the squares. */
+function costOf(r: Float64Array): number {
   let cost = 0
-  for (let i = 0; i < raw.length; i++) {
-    const r = raw[i] ?? 0
-    const fs = typeof scale === 'number' ? scale : (scale[i] ?? 0)
-    if (fs === Infinity) {
-      out[i] = r
-      cost += r * r
-      continue
-    }
-    const q = r / fs
-    const z = q * q
-    const v = Math.sign(r) * fs * Math.sqrt(2 * (Math.sqrt(1 + z) - 1))
-    out[i] = v
-    cost += v * v
-  }
+  for (const v of r) cost += v * v
   return cost / 2
 }
 
@@ -73,7 +56,7 @@ function solve(A: Float64Array, b: Float64Array, n: number): boolean {
   return true
 }
 
-/** Minimise 0.5 Σ rho(fun(x)²) within the bounds. `fun` writes `m` raw residuals to `out`. */
+/** Minimise 0.5 Σ fun(x)² within the bounds. `fun` writes `m` residuals to `out`. */
 export function lm(
   fun: (x: Float64Array, out: Float64Array, cheap: boolean) => void,
   m: number,
@@ -88,12 +71,11 @@ export function lm(
   }
   const x = Float64Array.from(x0)
   clip(x)
-  const raw = new Float64Array(m)
   const r = new Float64Array(m)
   const rt = new Float64Array(m)
   const J = new Float64Array(m * n) // column-major: column j at j * m
-  fun(x, raw, false)
-  let cost = robust(raw, r, o.fScale)
+  fun(x, r, false)
+  let cost = costOf(r)
   let nfev = 1
   let lambda = 1e-3
   const g = new Float64Array(n)
@@ -101,15 +83,13 @@ export function lm(
   const xn = new Float64Array(n)
   const rn = new Float64Array(m)
   while (nfev < o.maxNfev) {
-    // the Jacobian of the robust residuals
     for (let j = 0; j < n; j++) {
-      if (j === o.cheapFrom) fun(x, raw, false) // the cheap columns reuse the work of a full call at x
+      if (j === o.cheapFrom) fun(x, rt, false) // the cheap columns reuse the work of a full call at x
       const xj = x[j] ?? 0
       let h = EPS * Math.max(1, Math.abs(xj))
       if (xj + h > (hi[j] ?? 0)) h = -h
       x[j] = xj + h
-      fun(x, raw, o.cheapFrom !== undefined && j >= o.cheapFrom)
-      robust(raw, rt, o.fScale)
+      fun(x, rt, o.cheapFrom !== undefined && j >= o.cheapFrom)
       x[j] = xj
       const col = j * m
       for (let i = 0; i < m; i++) J[col + i] = ((rt[i] ?? 0) - (r[i] ?? 0)) / h
@@ -160,8 +140,8 @@ export function lm(
         xn[a] = (x[a] ?? 0) + (d[ia] ?? 0)
       })
       clip(xn)
-      fun(xn, raw, false)
-      const cn = robust(raw, rn, o.fScale)
+      fun(xn, rn, false)
+      const cn = costOf(rn)
       nfev++
       if (cn < cost) {
         let step = 0

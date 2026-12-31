@@ -27,30 +27,34 @@ WEB = support.ROOT / "web"
 sys.path.insert(0, str(WEB / "scripts"))
 import fit_lut_lm  # noqa: E402
 
-TABLES = {"base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)], "identity": [4 * i for i in range(256)]}
+TABLES = {
+    "base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)],
+    "identity": [4 * i for i in range(256)],
+    "regions": [0] * 1514,  # no region is on
+}
 LUTS = sorted((WEB / "packages" / "ui" / "src" / "test" / "luts").glob("*.cube"))
 TEST_KINDS = [2, 3, 5, 6, 7, 8, 9]
 REGIONS = ("natural", "skin", "highlights", "neutrals", "saturated", "gray L*", "bright warm", "red clip %")
 
 #: The most each region may reach, per LUT: (natural, skin, highlights, neutrals, saturated, gray L* miss, bright warm,
-#: red clip %). Measured with the settings of data/films/lut-fit-settings.json (lut tune's winner) on 2026-12-13, plus
-#: 0.1 (0.3 L*, 1 percentage point of red clip). The F-Log2C row is from 2026-12-30, when its conversion changed.
+#: red clip %). Measured with the settings of data/films/lut-fit-settings.json on 2026-12-31, plus 0.1 (0.3 L*, 1 percentage
+#: point of red clip). The fit follows the colors of photographs, so a LUT may miss a color that photographs hardly have.
 LIMITS: dict[str, tuple[float, ...]] = {
-    "bleach-bypass.cube": (0.37, 0.29, 0.15, 0.18, 0.74, 0.31, 2.22, 1.00),
-    "bright-desaturating.cube": (0.54, 0.72, 0.16, 0.20, 0.91, 0.35, 2.12, 1.21),
-    "colour-pop-red.cube": (1.13, 1.06, 0.37, 0.73, 4.37, 0.34, 0.10, 1.00),
-    "cross-process.cube": (0.20, 0.20, 0.17, 0.14, 0.21, 0.37, 1.41, 1.22),
-    "dimmed-white.cube": (0.19, 0.15, 0.13, 0.14, 0.25, 0.31, 1.45, 1.00),
-    "dimmed-white_F-Log2C.cube": (0.34, 0.33, 0.42, 0.35, 0.58, 0.45, 0.89, 1.00),
-    "faded-matte.cube": (0.22, 0.23, 0.11, 0.20, 0.44, 0.31, 1.64, 1.00),
-    "hue-rotate-20.cube": (0.65, 0.23, 0.13, 0.19, 1.25, 0.31, 7.62, 1.00),
-    "identity.cube": (0.14, 0.14, 0.10, 0.11, 0.21, 0.30, 0.28, 1.00),
-    "mono-red-filter.cube": (0.34, 0.16, 0.12, 0.20, 0.10, 0.30, 0.10, 1.00),
-    "pink-highlights.cube": (0.15, 0.17, 0.14, 0.12, 0.27, 0.32, 0.50, 1.00),
-    "split-tone.cube": (0.22, 0.20, 0.14, 0.14, 0.42, 0.30, 0.64, 1.00),
-    "teal-orange.cube": (2.09, 0.66, 0.80, 1.10, 4.33, 0.33, 7.38, 1.11),
-    "velvia-like.cube": (0.45, 0.36, 0.50, 0.30, 0.43, 0.50, 4.11, 1.00),
-    "vivid.cube": (0.42, 0.34, 0.17, 0.18, 0.67, 0.30, 3.49, 1.22),
+    "bleach-bypass.cube": (0.41, 0.37, 0.43, 0.33, 1.88, 0.82, 2.01, 3.68),
+    "bright-desaturating.cube": (0.64, 0.54, 0.76, 0.60, 1.34, 1.35, 1.64, 1.11),
+    "colour-pop-red.cube": (2.64, 2.31, 3.06, 2.56, 8.99, 4.90, 0.10, 1.00),
+    "cross-process.cube": (0.20, 0.18, 0.14, 0.17, 0.20, 0.31, 1.48, 1.22),
+    "dimmed-white.cube": (0.19, 0.18, 0.13, 0.15, 0.30, 0.31, 1.49, 1.00),
+    "dimmed-white_F-Log2C.cube": (0.38, 0.28, 0.47, 0.40, 0.63, 0.52, 1.33, 1.00),
+    "faded-matte.cube": (0.19, 0.21, 0.14, 0.16, 0.38, 0.30, 1.58, 1.00),
+    "hue-rotate-20.cube": (0.74, 0.30, 0.22, 0.33, 2.01, 0.46, 6.48, 1.00),
+    "identity.cube": (0.16, 0.13, 0.11, 0.12, 0.23, 0.30, 0.24, 1.00),
+    "mono-red-filter.cube": (0.35, 0.17, 0.12, 0.23, 0.10, 0.32, 0.10, 1.00),
+    "pink-highlights.cube": (0.14, 0.16, 0.15, 0.13, 0.36, 0.36, 0.54, 1.00),
+    "split-tone.cube": (0.19, 0.18, 0.31, 0.16, 0.37, 0.64, 1.37, 1.11),
+    "teal-orange.cube": (2.00, 0.74, 1.00, 1.15, 5.14, 0.31, 4.00, 1.11),
+    "velvia-like.cube": (0.47, 0.37, 0.50, 0.30, 0.76, 0.58, 3.92, 1.11),
+    "vivid.cube": (0.39, 0.31, 0.21, 0.24, 0.69, 0.36, 3.97, 1.22),
 }
 
 
@@ -77,7 +81,7 @@ def regions(path: Path) -> tuple[float, ...]:
     """Fit the LUT file and return its regions (REGIONS order)."""
     model, data = made_up_data()
     cube = fit_lut_lm.read_lut(path.name, path.read_text())[0]
-    fit = fit_lut_lm.fit_lut(data, TABLES, cube, fast=True)
+    fit = fit_lut_lm.fit_lut(data, TABLES, cube)
     u = np.array(data["patches"]["u"], float).reshape(-1, 3)
     sat = fit["gain"] * model["satPerGain"]
     pre = fit_lut_lm.render_pre(model, fit["G"], sat, fit["S"], fit["H"], fit["P"], u[:, 0], u[:, 1], u[:, 2])

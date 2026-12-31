@@ -246,31 +246,15 @@ def convert(
 
 # ---- tune ----
 
-#: The configurations that ``tune`` compares: a name and the settings that differ from all off.
+#: The configurations that ``tune`` compares: a name and the settings that differ from ``OFF``.
 GRID: tuple[tuple[str, dict[str, Any]], ...] = (
     ("base", {}),
-    ("neutral 5", {"neutralWeight": 5}),
-    ("neutral 10", {"neutralWeight": 10}),
-    ("neutral 20", {"neutralWeight": 20}),
-    ("plain gray highlights", {"plainHighlightL": 85}),
-    ("hard 1", {"hardWeight": 1}),
-    ("hard 2", {"hardWeight": 2}),
-    ("multi-start", {"saturationStart": True, "probe": 60}),
-    (
-        "neutral 20, multi-start",
-        {"neutralWeight": 20, "saturationStart": True, "probe": 60},
-    ),
-    ("neutral 20, plain gray highlights", {"neutralWeight": 20, "plainHighlightL": 85}),
+    ("40 evaluations", {"fitNfev": 40}),
+    ("20 evaluations", {"fitNfev": 20}),
 )
-#: The settings with every option off: the base configuration.
-OFF: dict[str, Any] = {
-    "plainHighlightL": None,
-    "hardWeight": 0,
-    "neutralWeight": 0,
-    "saturationStart": False,
-    "probe": 300,
-    "fitNfev": 300,
-}
+#: The settings of the base configuration. Twice the evaluations take twice the time, for a change nobody sees
+#: (experiments/2026-12-30-lut-natural-table).
+OFF: dict[str, Any] = {"fitNfev": 80}
 #: The scores that ``tune`` keeps per LUT; ``choose`` sums them, each times its ``WEIGHTS`` entry (1 if none).
 METRICS = ("natural", "skin", "highlights", "gray tint", "bright warm", "red clip")
 #: A percentage point of red clipping counts as a tenth of a ΔE2000 in the sum.

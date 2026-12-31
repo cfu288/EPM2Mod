@@ -70,6 +70,7 @@ ROW_SUM_SLACK = 8
 #: Record layout (offsets in a record).
 _SLOT, _KIND, _NAME = 0, 1, 4
 _GAIN, _SATURATION, _HUE, _MATRIX, _CHROMA = 20, 22, 34, 46, 64
+_NATURAL_REGIONS = 161
 _CURVES = 164
 _MONO_TABLES = 164
 _CRC_START = 16
@@ -90,6 +91,8 @@ class ColourLook:
         chroma: the 97-byte chroma-curve record.
         curves: the tone curves of red, green and blue: 1,024 rising values
             in 0..1023 each.
+        natural_regions: whether the camera keeps Natural's 12-region color
+            table on. Firmware before natural-regions ignores it: table off.
     """
 
     slot: int
@@ -100,6 +103,7 @@ class ColourLook:
     matrix: tuple[int, ...]
     chroma: bytes
     curves: tuple[tuple[int, ...], ...]
+    natural_regions: bool = False
 
     def __post_init__(self) -> None:
         """Check the look. Every instance can be written.
@@ -260,6 +264,7 @@ def encode_record(look: Look) -> bytes:
         struct.pack_into("<6h", record, _SATURATION, *look.saturation)
         struct.pack_into("<6h", record, _HUE, *look.hue)
         record[_CHROMA : _CHROMA + CHROMA_BYTES] = look.chroma
+        record[_NATURAL_REGIONS] = look.natural_regions
         for channel, curve in enumerate(look.curves):
             at = _CURVES + channel * CURVE_BYTES
             record[at : at + CURVE_BYTES] = encode_curve(curve)
@@ -299,6 +304,7 @@ def decode_record(record: bytes) -> Look:
                 decode_curve(record[at : at + CURVE_BYTES])
                 for at in range(_CURVES, _CURVES + 3 * CURVE_BYTES, CURVE_BYTES)
             ),
+            natural_regions=record[_NATURAL_REGIONS] != 0,
         )
     if kind == KIND_MONO:
         return MonoLook(

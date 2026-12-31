@@ -21,7 +21,11 @@ WEB = support.ROOT / "web"
 sys.path.insert(0, str(WEB / "scripts"))
 import fit_lut_lm  # noqa: E402
 
-TABLES = {"base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)], "identity": [4 * i for i in range(256)]}
+TABLES = {
+    "base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)],
+    "identity": [4 * i for i in range(256)],
+    "regions": [0] * 1514,  # no region is on
+}
 GRAY_RAMP = 2
 #: The lightness (L*) above which a target is a near-white gray (groups.ts HIGHLIGHT_L).
 HIGHLIGHT_L = 85
@@ -51,7 +55,7 @@ class DimmedWhite(unittest.TestCase):
     def test_the_fit_keeps_the_near_white_grays_of_the_lut(self) -> None:
         model, data = made_up_data()
         cube = fit_lut_lm.parse_cube((WEB / "packages" / "ui" / "src" / "test" / "luts" / "dimmed-white.cube").read_text())
-        fit = fit_lut_lm.fit_lut(data, TABLES, cube, fast=True)
+        fit = fit_lut_lm.fit_lut(data, TABLES, cube)
         u = np.array(data["patches"]["u"], float).reshape(-1, 3)
         sat = fit["gain"] * model["satPerGain"]
         pre = fit_lut_lm.render_pre(model, fit["G"], sat, fit["S"], fit["H"], fit["P"], u[:, 0], u[:, 1], u[:, 2])

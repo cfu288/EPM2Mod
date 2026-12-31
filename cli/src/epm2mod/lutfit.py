@@ -461,7 +461,9 @@ def srgb_to_lab(r: Any, g: Any, b: Any) -> Any:
     return 116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)
 
 
-def de2000(L1: Any, a1: Any, b1: Any, L2: Any, a2: Any, b2: Any) -> Any:
+def de2000(
+    L1: Any, a1: Any, b1: Any, L2: Any, a2: Any, b2: Any, kl: float = 1.0
+) -> Any:
     """Return CIEDE2000 between two Lab colours (the page's color de2000)."""
     Cm = (hypot(a1, b1) + hypot(a2, b2)) / 2
     Cm7 = pow7(Cm)
@@ -497,7 +499,7 @@ def de2000(L1: Any, a1: Any, b1: Any, L2: Any, a2: Any, b2: Any) -> Any:
     Cpm7 = pow7(Cpm)
     e = (hm - 275) / 25
     Rt = -2 * np.sqrt(Cpm7 / (Cpm7 + P25_7)) * dsin(60 * dexp(-(e * e)) * D2R)
-    lt, ct, ht = dL / Sl, dC / Sc, dH / Sh
+    lt, ct, ht = dL / (kl * Sl), dC / Sc, dH / Sh
     return np.sqrt(lt * lt + ct * ct + ht * ht + Rt * ct * ht)
 
 
@@ -526,8 +528,8 @@ def interp(x: Any, xp: Any, fp: Any) -> Any:
 
 
 def odd(t: Any, x: Any) -> Any:
-    """Return the table applied as an odd function."""
-    return np.where(x < 0, -tab(t, -x), np.where(x > 0, tab(t, x), 0.0))
+    """Return the table applied as an odd function: at 0 its first value, just below 0 minus that value."""
+    return np.where(x < 0, -tab(t, -x), tab(t, x))
 
 
 def ycc2rgb(y: Any, cb: Any, cr: Any) -> Any:
@@ -535,6 +537,110 @@ def ycc2rgb(y: Any, cb: Any, cr: Any) -> Any:
     r = y + (cr - 128) * 1.402
     b = y + (cb - 128) * 1.772
     return r, (y - 0.299 * r - 0.114 * b) / 0.587, b
+
+
+#: The angle units of the 12-region table in one radian, and the hue zero of the camera's stage (measured: 0.13 degrees).
+HUE_UNITS, HUE_ZERO = 32768 / (2 * PI), 0.13 * 32768 / 360
+#: Where the two groups of six regions keep their curves, in 16-bit words of the table, and the word of the on bits.
+REGION_CURVES = ((168, 360, 552, 648, 744), (840, 1032, 1224, 1320, 1416))
+REGIONS_ON = 1512
+#: A channel less than this below 0 (raw codes) is 0 to the camera's tone curves (measured: experiments/2026-12-30-lut-natural-table).
+BELOW_ZERO = 1.25
+#: How much less lightness counts than color in the photo score: kL of CIEDE2000 for photographs (Liu et al. 2013).
+KL = 2.3
+#: The largest a*, b* miss of the grays that a fit may have when another fit stays below it.
+GRAY_LIMIT = 1.25
+
+
+def regions_of(words: Any) -> list[dict[str, Any]]:
+    """Return the regions that are on in a 12-region table, given as its 1,514 16-bit words (the page's regions regionsOf).
+
+    Each has its group (0 or 1), its windows of hue, chroma and luma (start, width, scale), its effects (hue shift, saturation,
+    lightness) and seven curves of 16 levels and 16 slopes: saturation and hue shift over hue, lightness and saturation over
+    chroma, hue shift over chroma, the weight over luma, and lightness over hue.
+    """
+    w = [int(v) for v in words]
+    out = []
+    for i in range(12):
+        if not w[REGIONS_ON] >> i & 1:
+            continue
+        r = w[14 * i : 14 * i + 14]
+        windows = [
+            (r[2 * k], r[2 * k + 1], (r[10 + k] & 255) / 2 ** (r[10 + k] >> 8))
+            for k in range(3)
+        ]
+        a = REGION_CURVES[i // 6]
+        j = 16 * (i % 6)
+        at = [a[0] + 2 * j, a[0] + 2 * j + 1, a[1] + 2 * j, a[1] + 2 * j + 1]
+        at += [a[k] + j for k in (2, 3, 4)]
+        points = [
+            [w[s + (2 * k if n < 4 else k)] for k in range(16)]
+            for n, s in enumerate(at)
+        ]
+        out.append(
+            {
+                "group": i // 6,
+                "windows": windows,
+                "effects": [v - 65536 if v > 32767 else v for v in r[6:9]],
+                "levels": np.array([[v >> 8 for v in c] for c in points], float),
+                "slopes": np.array(
+                    [[((v & 255) ^ 128) - 128 for v in c] for c in points], float
+                ),
+            }
+        )
+    return out
+
+
+def region_stage(regions: Any, y: Any, cb: Any, cr: Any) -> Any:
+    """Return luma and chroma (cb and cr without their 128) after the camera's 12-region stage (the page's regions regionStage).
+
+    Of each group a color takes only the first region that it is in, and the two groups add up. The lightness of a region reads
+    the hue that the region has shifted (measured on the camera: experiments/2026-12-30-raw-edit-hsl).
+    """
+    chroma = np.sqrt(cb * cb + cr * cr)
+    angle = atan2(cr, cb)
+    hue = angle * HUE_UNITS + HUE_ZERO
+    zero = np.zeros_like(chroma)
+    turn, more, light = zero, zero, zero
+    taken = [np.zeros(chroma.shape, bool), np.zeros(chroma.shape, bool)]
+    for r in regions:
+
+        def at(k: int, v: Any) -> Any:
+            """Return the place of the values in window k (0 to 256), and which are inside."""
+            start, width, scale = r["windows"][k]
+            d = v - start
+            if k == 0:
+                d = d - 32768 * np.floor(d / 32768)
+            p = d * scale
+            return p, (d >= 0) & ((d <= width) | (width == 0)) & (p < 256)
+
+        def curve(n: int, p: Any) -> Any:
+            """Return curve n at places p."""
+            i = np.clip(np.floor(p / 16), 0, 15).astype(int)
+            return (r["levels"][n][i] + r["slopes"][n][i] * (p - 16 * i) / 16) / 64
+
+        ph, in_h = at(0, hue)
+        pc, in_c = at(1, chroma * 4)
+        py, in_y = at(2, y * 4)
+        use = in_h & in_c & in_y & ~taken[r["group"]]
+        taken[r["group"]] = taken[r["group"]] | use
+        eh, es, el = r["effects"]
+        by_luma = np.where(use, curve(5, py), 0.0)
+        shift = curve(1, ph) * curve(4, pc) * by_luma * eh
+        ps, in_s = at(0, hue + shift)
+        turn = turn + shift
+        more = more + curve(0, ph) * curve(3, pc) * by_luma * es / 4
+        light = (
+            light + np.where(in_s, curve(6, ps), 0.0) * curve(2, pc) * by_luma * el / 4
+        )
+    c = np.maximum(chroma + more, 0)
+    a = angle + turn / HUE_UNITS
+    used = taken[0] | taken[1]
+    return (
+        y + light,
+        np.where(used, c * dcos(a), cb),
+        np.where(used, c * dsin(a), cr),
+    )
 
 
 def render_pre(
@@ -570,15 +676,18 @@ def render_pre(
             v[:, c] = np.where(
                 w != 0, v[:, c] + w * (s * xv[k, c] + h * xv[k, 3 + c]), v[:, c]
             )
+    v = np.where((v < 0) & (v > -BELOW_ZERO), 0, v)
     b0 = odd(G[0], odd(m["base"], m["K"] * v[:, 0])) / 4
     b1 = odd(G[1], odd(m["base"], m["K"] * v[:, 1])) / 4
     b2 = odd(G[2], odd(m["base"], m["K"] * v[:, 2])) / 4
     y = 0.299 * b0 + 0.587 * b1 + 0.114 * b2
     yl = tab(m["ident"], np.maximum(y, 0)) / 4
     cl = m["clamp"]
-    cb = np.minimum(np.maximum(0.564 * sat * (b2 - y), -cl), cl) + 128
-    cr = np.minimum(np.maximum(0.713 * sat * (b0 - y), -cl), cl) + 128
-    return ycc2rgb(yl, cb, cr)
+    cb = np.minimum(np.maximum(0.564 * sat * (b2 - y), -cl), cl)
+    cr = np.minimum(np.maximum(0.713 * sat * (b0 - y), -cl), cl)
+    if m["regions"]:
+        yl, cb, cr = region_stage(m["regions"], yl, cb, cr)
+    return ycc2rgb(yl, cb + 128, cr + 128)
 
 
 def chroma_float(r: Any, g: Any, b: Any, cb_ys: Any, cr_ys: Any) -> Any:
@@ -735,16 +844,6 @@ def seqsum(a: Any) -> Any:
     return float(np.cumsum(a)[-1]) if len(a) else 0.0
 
 
-def robust(raw: Any, fs: Any) -> Any:
-    """Return the soft_l1 residuals and the cost; a residual with scale inf is plain least squares (the page's lm robust)."""
-    q = raw / fs
-    z = q * q
-    v = np.where(
-        np.isinf(fs), raw, np.sign(raw) * fs * np.sqrt(2 * (np.sqrt(1 + z) - 1))
-    )
-    return v, seqsum(v * v) / 2
-
-
 def solve(A: Any, b: Any, n: Any) -> Any:
     """Solve A d = b in place by Cholesky; return False when A is not positive definite."""
     for j in range(n):
@@ -779,15 +878,15 @@ def lm(
     lo: Any,
     hi: Any,
     max_nfev: Any,
-    fs: Any,
     cheap_from: Any = None,
     on_iteration: Any = None,
 ) -> Any:
-    """Minimise the robust cost of `fun` within the bounds (the page's lm lm); return x, the cost and the evaluations."""
+    """Minimise half the sum of the squares of `fun` within the bounds (the page's lm lm); return x, the cost and the evaluations."""
     n = len(x0)
     lo, hi = list(map(float, lo)), list(map(float, hi))
     x = [min(max(float(v), lo[j]), hi[j]) for j, v in enumerate(x0)]
-    r, cost = robust(fun(np.array(x), False), fs)
+    r = fun(np.array(x), False)
+    cost = seqsum(r * r) / 2
     nfev, lam = 1, 1e-3
     while nfev < max_nfev:
         J = []
@@ -799,9 +898,7 @@ def lm(
             if xj + h > hi[j]:
                 h = -h
             x[j] = xj + h
-            rt, _ = robust(
-                fun(np.array(x), cheap_from is not None and j >= cheap_from), fs
-            )
+            rt = fun(np.array(x), cheap_from is not None and j >= cheap_from)
             x[j] = xj
             J.append((rt - r) / h)
         g = [seqsum(J[a] * r) for a in range(n)]
@@ -834,7 +931,8 @@ def lm(
             for ia, a in enumerate(free):
                 xn[a] = x[a] + d[ia]
             xn = [min(max(v, lo[j]), hi[j]) for j, v in enumerate(xn)]
-            rn, cn = robust(fun(np.array(xn), False), fs)
+            rn = fun(np.array(xn), False)
+            cn = seqsum(rn * rn) / 2
             nfev += 1
             if cn < cost:
                 step = size = 0.0
@@ -897,7 +995,7 @@ def off(P: Any) -> Any:
 
 
 def load_model(data: Any, fw: Any) -> Any:
-    """Return the model of the model data and the firmware's two tone tables."""
+    """Return the model of the model data and the firmware's tables."""
     return {
         "xv": np.array(data["Xv"], float),
         "K": data["K"],
@@ -905,6 +1003,7 @@ def load_model(data: Any, fw: Any) -> Any:
         "clamp": data["clamp"],
         "base": np.array(fw["base"], float),
         "ident": np.array(fw["identity"], float),
+        "regions": regions_of(fw["regions"]),
     }
 
 
@@ -940,78 +1039,36 @@ def red_clip(predicted: Any, target: Any) -> float:
     )
 
 
-def hard_patches(jpg: Any, kind: Any) -> Any:
-    """Bright saturated warm, tinted near-white and dark saturated colours of Natural's JPEG (not the hold-out)."""
-    L, a, b = srgb_to_lab(jpg[:, 0], jpg[:, 1], jpg[:, 2])
-    C = hypot(a, b)
-    h = (atan2(b, a) * (180 / PI) + 360) % 360
-    warm = (h >= 345) | (h < 105)
-    hard = (
-        ((L > 65) & (C >= 50) & warm)
-        | ((L > 90) & (C >= 3) & (C < 15))
-        | ((L < 35) & (C >= 30))
-    )
-    return hard & (np.array(kind) != 9)
-
-
 def fit_lut(
     data: Any,
     fw: Any,
     cube: Any,
     settings: Any,
-    fast: Any = False,
-    edge_weight: Any = 0.25,
-    f_scale: Any = 3.0,
     progress: Any = None,
 ) -> Any:
     """Fit a LUT as a film simulation (the page's fit fitLut); return the stages as the look file stores them, and the costs."""
-    st = dict(settings)
     m = load_model(data, fw)
     pt = data["patches"]
     u, jpg = np.array(pt["u"], float).reshape(-1, 3), np.array(
         pt["jpg"], float
     ).reshape(-1, 3)
-    kind, weight = pt["kind"], pt["weight"]
+    kind, weight = pt["kind"], np.array(pt["weight"], float)
     n = len(kind)
     target = target_lab(cube, jpg)
     chroma = sorted(float(v) for v in hypot(target[:, 1], target[:, 2]))
     p = 0.99 * (n - 1)
     i = math.floor(p)
     mono = chroma[i] + (p - i) * (chroma[min(i + 1, n - 1)] - chroma[i]) < 3
-    hard = hard_patches(jpg, kind)
-    sel_list: list[int] = []
-    sw_list: list[float] = []
-    for i in range(n):
-        k, w = kind[i], weight[i]
-        wa = (
-            w
-            if w > 0
-            else (
-                20
-                if k == 8
-                else 4 if k == 3 else 20 if k == 2 else edge_weight if k == 10 else 0
-            )
-        )
-        if hard[i] and st["hardWeight"] > 0:
-            wa = max(wa, st["hardWeight"])
-        if wa > 0:
-            sel_list.append(i)
-            sw_list.append(math.sqrt(wa))
-    sel, sw = np.array(sel_list), np.array(sw_list)
-    us, ts = u[sel], target[sel]
-    gray = np.array([kind[i] == 2 for i in sel])
-    wn = math.sqrt(st["neutralWeight"])
-    toned = gray & (st["neutralWeight"] > 0)
-    ng = int(toned.sum())
-    # the robust loss's scale of each residual: patches, then the neutral term, then the rest; inf = plain least squares
-    plain_l = math.inf if st["plainHighlightL"] is None else st["plainHighlightL"]
-    fs_patch = np.where((ts[:, 0] > plain_l) & gray, np.inf, f_scale)
-
-    def scales(rest: Any) -> Any:
-        """Return the robust loss's scale of every residual."""
-        return np.concatenate(
-            [fs_patch, np.full(2 * ng, np.inf), np.full(rest, f_scale)]
-        )
+    # the photo score: each patch weighs as much as its color fills photographs
+    sel = np.flatnonzero(weight > 0)
+    sw, us, ts = np.sqrt(weight[sel]), u[sel], target[sel]
+    # the grays: the ramp of the test RAW, and the colors that Natural shows with a chroma below 5
+    _, ja, jb = srgb_to_lab(jpg[:, 0], jpg[:, 1], jpg[:, 2])
+    is_ramp = np.array(kind) == KIND_GRAY_RAMP
+    is_near = ja * ja + jb * jb < 25
+    grays_at = np.flatnonzero(is_ramp | (is_near & (weight > 0)))
+    ug, on_ramp = u[grays_at], is_ramp[grays_at].astype(float)
+    near_gray = np.where(is_near[grays_at], weight[grays_at], 0.0)
 
     cache: dict[str, Any] = {}
 
@@ -1040,12 +1097,9 @@ def fit_lut(
         ]
 
     def patch_res(rgb: Any) -> Any:
-        """Return the weighted ΔE of the patches and the neutral term."""
+        """Return the weighted color error of the patches."""
         L, a, b = srgb_to_lab(*rgb)
-        de = sw * de2000(L, a, b, ts[:, 0], ts[:, 1], ts[:, 2])
-        return np.concatenate(
-            [de, wn * (a[toned] - ts[toned, 1]), wn * (b[toned] - ts[toned, 2])]
-        )
+        return sw * de2000(L, a, b, ts[:, 0], ts[:, 1], ts[:, 2], KL)
 
     def slope_diffs(ys: Any) -> Any:
         """Return the smoothness residuals of a chroma curve."""
@@ -1069,15 +1123,7 @@ def fit_lut(
             ]
         )
 
-    neutral = (
-        knots_of([np.arange(CURVE_POINTS, dtype=float)] * 3)
-        + [0.05 if mono else 1.0]
-        + [0.0] * 12
-        + off([rint(v * 128) for v in M5300])
-        + q_of(XK)
-        + q_of(XK)
-    )
-    # the LUT's grays as tone curves: a start near a strong tone change (a dimmed white), which neutral and Portra miss
+    # two starts, both with the LUT's grays as tone curves: Natural's saturation, and the LUT's
     grays = [
         [
             min(max(1023 * apply_cube(cube, x / 1023, x / 1023, x / 1023)[c], 0), 1023)
@@ -1087,9 +1133,13 @@ def fit_lut(
     ]
     from_lut = (
         knots_of([np.maximum.accumulate(np.array(g)) for g in grays])
-        + neutral[3 * KN :]
+        + [0.05 if mono else 1.0]
+        + [0.0] * 12
+        + off([rint(v * 128) for v in M5300])
+        + q_of(XK)
+        + q_of(XK)
     )
-    # the LUT's grays and its saturation: the mean chroma of the natural colours in the target against Natural's
+    # the LUT's saturation: the mean chroma of the natural colors in the target against Natural's
     nat = np.array([k == 5 for k in kind])
     jl = np.stack(srgb_to_lab(jpg[:, 0], jpg[:, 1], jpg[:, 2]), 1)
     ratio = seqsum(hypot(target[nat, 1], target[nat, 2])) / max(
@@ -1097,87 +1147,84 @@ def fit_lut(
     )
     saturated = list(from_lut)
     saturated[I_SAT] = 0.05 if mono else min(max(ratio, 0.6), 1.5)
-    starts = [("neutral", neutral), ("LUT", from_lut)] + (
-        [("LUT saturation", saturated)] if st["saturationStart"] else []
-    )
-    if not fast:
-        z = data["portraStart"]
-        G = [
-            np.array(z["G"][c * CURVE_POINTS : (c + 1) * CURVE_POINTS], float)
-            for c in range(3)
-        ]
-        starts.append(
-            (
-                "Portra",
-                knots_of(G)
-                + [z["gain"] * m["satPerGain"]]
-                + z["S"]
-                + z["H"]
-                + off([v * 128 for v in z["P"]])
-                + q_of(z["cb"])
-                + q_of(z["cr"]),
-            )
-        )
-    # every start for `probe` evaluations, then the one with the lowest cost on to `fitNfev`
-    best: tuple[Any, float] | None = None
+    starts = [("LUT", from_lut), ("LUT saturation", saturated)]
     costs: dict[str, float] = {}
-    for name, p0 in starts:
+    grays_of: dict[str, float] = {}
+
+    def run(name: str, p0: Any) -> Any:
+        """Fit from a start with the present m: return the cost, the gray error, the stages as written and the parameters."""
         x0 = [min(max(v, LO[j] + 1e-6), HI[j] - 1e-6) for j, v in enumerate(p0)]
-        x, cost, _ = lm(
+        x, _, _ = lm(
             res1,
             x0,
             LO,
             HI,
-            st["probe"],
-            scales(90 + 12 + 18),
+            settings["fitNfev"],
             I_Q,
-            progress and (lambda nf, c, s=name: progress(f"start {s}", nf, c)),
+            progress and (lambda nf, c: progress(name, nf, c)),
+        )
+        _, _, S, H, P = unpack(x)
+        S, H = [rint(v) for v in S], [rint(v) for v in H]
+        A = find_a(P)
+        Pq = [v / 128 for v in renormalise(A)]
+        cb = quantise(ys_of(x[I_Q : I_Q + 8]))
+        cr = quantise(ys_of(x[I_Q + 8 : I_Q + 16]))
+
+        def res2(p: Any, _cheap: Any) -> Any:
+            """Return the residuals of the polish."""
+            G = curves_of(p)
+            r0, g0, b0 = render_pre(
+                m, G, p[I_SAT], S, H, Pq, us[:, 0], us[:, 1], us[:, 2]
+            )
+            rgb = chroma_stored(r0, g0, b0, cb, cr)
+            return np.concatenate(
+                [patch_res(rgb), curve_res(G), [0.1 * v for v in S + H]]
+            )
+
+        n0 = I_SAT + 1
+        x2, cost, _ = lm(
+            res2,
+            x[:n0],
+            LO[:n0],
+            HI[:n0],
+            100,
+            None,
+            progress and (lambda nf, c: progress(f"polish {name}", nf, c)),
         )
         costs[name] = cost
-        if best is None or cost < best[1]:
-            best = (x, cost)
-    if best is None:
-        raise ValueError("no start")
-    x, costs["best"], _ = lm(
-        res1,
-        best[0],
-        LO,
-        HI,
-        st["fitNfev"] - st["probe"],
-        scales(90 + 12 + 18),
-        I_Q,
-        progress and (lambda nf, c: progress("best", nf, c)),
-    )
-    best = (x, costs["best"])
-    x = best[0]
-    _, _, S, H, P = unpack(x)
-    S, H = [rint(v) for v in S], [rint(v) for v in H]
-    A = find_a(P)
-    Pq = [v / 128 for v in renormalise(A)]
-    cb, cr = quantise(ys_of(x[I_Q : I_Q + 8])), quantise(ys_of(x[I_Q + 8 : I_Q + 16]))
+        gain = int(rint(x2[I_SAT] / m["satPerGain"]))
+        done = curves_of(x2), gain, S, H, A, Pq, cb, cr
+        grays_of[name] = gray_error(*done)
+        return cost, grays_of[name], done, x, m["regions"]
 
-    def res2(p: Any, _cheap: Any) -> Any:
-        """Return the residuals of the polish."""
-        G = curves_of(p)
-        r0, g0, b0 = render_pre(m, G, p[I_SAT], S, H, Pq, us[:, 0], us[:, 1], us[:, 2])
-        rgb = chroma_stored(r0, g0, b0, cb, cr)
-        return np.concatenate(
-            [patch_res(rgb), curve_res(curves_of(p)), [0.1 * v for v in S + H]]
+    def gray_error(
+        G: Any, gain: Any, S: Any, H: Any, _A: Any, Pq: Any, cb: Any, cr: Any
+    ) -> float:
+        """Return the a*, b* miss of the gray ramp, or that of the near-gray colors of photographs if it is larger."""
+        r, g, b = render_pre(
+            m, G, gain * m["satPerGain"], S, H, Pq, ug[:, 0], ug[:, 1], ug[:, 2]
+        )
+        _, a, bb = srgb_to_lab(
+            *(np.clip(v, 0, 255) for v in chroma_stored(r, g, b, cb, cr))
+        )
+        miss = np.sqrt((a - target[grays_at, 1]) ** 2 + (bb - target[grays_at, 2]) ** 2)
+        return float(
+            max(seqsum(miss * w) / max(seqsum(w), 1e-12) for w in (on_ramp, near_gray))
         )
 
-    n0 = I_SAT + 1
-    x2, costs["polish"], _ = lm(
-        res2,
-        x[:n0],
-        LO[:n0],
-        HI[:n0],
-        100,
-        scales(90 + 12),
-        None,
-        progress and (lambda nf, c: progress("polish", nf, c)),
-    )
-    G = curves_of(x2)
-    gain = int(rint(x2[I_SAT] / m["satPerGain"]))
+    # from every start without Natural's 12-region table, then with it from where that fit ended; of the fits whose grays pass,
+    # the one with the lowest cost, and if none passes, the one with the smallest gray error
+    regions = m["regions"]
+    fits = []
+    for name, p0 in starts:
+        m["regions"] = []
+        fits.append(run(name, p0))
+        m["regions"] = regions
+        fits.append(run(f"{name}, table", fits[-1][3]))
+    good = [f for f in fits if f[1] < GRAY_LIMIT]
+    chosen = min(good, key=lambda f: f[0]) if good else min(fits, key=lambda f: f[1])
+    _, gray, stages, _, m["regions"] = chosen
+    G, gain, S, H, A, Pq, cb, cr = stages
     # the prediction of every patch with the values as written (the page's fit)
     r0, g0, b0 = render_pre(
         m, G, gain * m["satPerGain"], S, H, Pq, u[:, 0], u[:, 1], u[:, 2]
@@ -1210,6 +1257,9 @@ def fit_lut(
         "P": Pq,
         "cb": cb,
         "cr": cr,
+        "natural_regions": bool(m["regions"]),
+        "gray": gray,
+        "grays": grays_of,
         "mono": mono,
         "costs": costs,
     }
@@ -1312,14 +1362,7 @@ def score(target: Any, kind: Any, de: Any) -> dict[str, Any]:
 
 # ---- inputs and outputs ----
 #: The settings that the settings file holds (the page's settings FitSettings).
-SETTING_KEYS = (
-    "plainHighlightL",
-    "hardWeight",
-    "neutralWeight",
-    "saturationStart",
-    "probe",
-    "fitNfev",
-)
+SETTING_KEYS = ("fitNfev",)
 
 
 def load_settings(path: Path) -> dict[str, Any]:
@@ -1335,23 +1378,28 @@ def load_settings(path: Path) -> dict[str, Any]:
     return settings
 
 
-#: Stock firmware 1.6: where block 0 is loaded, and the two tone tables that the model needs.
+#: Stock firmware 1.6: where block 0 is loaded, and the tables that the model needs.
 BLOCK0_BASE = 0x7E421020
+NATURAL_REGIONS, REGION_WORDS = 0x7E76C3C8, 1514
 BASE_GAMMA, IDENTITY = 0x7E74E9BC, 0x7E75B8F0
 
 
 def firmware_tables(block0: bytes) -> dict[str, list[int]]:
-    """Return the base gamma and the identity table (256 16-bit words each) of stock block 0's payload."""
+    """Return the base gamma and the identity table (256 16-bit words each) and Natural's 12-region table of stock block 0's payload."""
 
-    def table(address: int) -> list[int]:
-        """Return the 256 words at an address of block 0."""
+    def table(address: int, words: int = 256) -> list[int]:
+        """Return the words at an address of block 0."""
         at = address - BLOCK0_BASE
         return [
             int.from_bytes(block0[at + 2 * i : at + 2 * i + 2], "little")
-            for i in range(256)
+            for i in range(words)
         ]
 
-    return {"base": table(BASE_GAMMA), "identity": table(IDENTITY)}
+    return {
+        "base": table(BASE_GAMMA),
+        "identity": table(IDENTITY),
+        "regions": table(NATURAL_REGIONS, REGION_WORDS),
+    }
 
 
 def save_fit(path: Path, fit: dict[str, Any], source: str) -> None:
@@ -1369,6 +1417,7 @@ def save_fit(path: Path, fit: dict[str, Any], source: str) -> None:
         Cb_slope17=np.array(cb["s"]),
         Cr=np.array([cr["x"], cr["y"], cr["s"][:16]]),
         Cr_slope17=np.array(cr["s"]),
+        natural_regions=fit["natural_regions"],
         lut=source,
         model="the page's lm",
     )

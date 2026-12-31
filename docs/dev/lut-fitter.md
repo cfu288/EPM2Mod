@@ -142,7 +142,7 @@ The output is a table pairing every patch's white-balanced RAW input `u` with it
 
 ### 4. Model the camera's color pipeline
 
-To test thousands of candidate settings in a fraction of a second, you need a formula that reproduces the camera's color stages in exact order. While the camera's base tone table (`base`) and look table (`ident`) come directly from the Olympus firmware, several scaling and clamping constants are not stored in those tables and must be fitted to real camera measurements.
+To test thousands of candidate settings in a fraction of a second, you need a formula that reproduces the camera's color stages in exact order. While the camera's base tone table (`base`), look table (`ident`), and Natural's 12-region table come directly from the Olympus firmware, several scaling and clamping constants are not stored in those tables and must be fitted to real camera measurements.
 
 #### How we built the first model
 
@@ -182,12 +182,14 @@ y = 0.299 * b[0] + 0.587 * b[1] + 0.114 * b[2]
 yl = tab(ident, max(y, 0.0)) / 4.0
 cb = clip(0.564 * sat * (b[2] - y), -clamp, clamp) + 128.0
 cr = clip(0.713 * sat * (b[0] - y), -clamp, clamp) + 128.0
+if natural_regions:  # Natural's 12-region table, from the firmware
+    yl, cb, cr = region_stage(regions, yl, cb - 128, cr - 128) + (0, 128, 128)
 r0, g0, b0 = ycc2rgb(yl, cb, cr)
 ```
 
 Single patches of `PB130001.ORF` showed three behaviors that our first model missed:
 
-- A negative value after the color matrix goes through the tone curves with its sign (`odd`).
+- A negative value after the color matrix goes through the tone curves with its sign (`odd`). A value between `-1.25` and `0` counts as `0`: a later check of 576 dark colors showed that the camera's tone curves do not change sign so close to `0`.
 - Luma below `0` is held at `0` before the look table.
 - `cb` and `cr` are limited to about `±124` codes.
 
@@ -202,7 +204,7 @@ cr_out = ev_bytes(128.0 + (r0 - y) * 0.713, cr_curve)
 rgb_out = ycc2rgb(y, cb_out, cr_out)
 ```
 
-We fitted the unknown constants—the exposure constant `K`, saturation per gain step (`satPerGain`), `clamp`, and the 12 six-axis direction vectors (`xv`, 36 numbers)—using least squares against measured JPEGs. [calib_model.py](../../experiments/2026-11-09-film-portra/calib_model.py) ran the initial fits, and [calib_off.py](../../experiments/2026-11-20-model-calibration/scripts/calib_off.py) ran the final calibration across 31 film simulations. On film simulations held out from fitting, our model is off by 0.6 ΔE2000 on average, with 95% of patches within 1.3. [export_lut_model.py](../../web/scripts/export_lut_model.py) saves these constants and the measured Natural patches to `data/films/lut-model.json`; the website loads that JSON alongside the two Olympus tables read from your firmware file.
+We fitted the unknown constants—the exposure constant `K`, saturation per gain step (`satPerGain`), `clamp`, and the 12 six-axis direction vectors (`xv`, 36 numbers)—using least squares against measured JPEGs. [calib_model.py](../../experiments/2026-11-09-film-portra/calib_model.py) ran the initial fits, and [calib_off.py](../../experiments/2026-11-20-model-calibration/scripts/calib_off.py) ran the final calibration across 31 film simulations. On film simulations held out from fitting, our model is off by 0.6 ΔE2000 on average, with 95% of patches within 1.3. [export_lut_model.py](../../web/scripts/export_lut_model.py) saves these constants and the measured Natural patches to `data/films/lut-model.json`; the website loads that JSON alongside the three Olympus tables read from your firmware file.
 
 For our example patch `u = [286.4, 178.0, 126.7]`, passing the fitted `cross-process.cube` settings (`gain = 279`, `S = [7, 5, -5, -2, -6, 5]`, `H = [0, 3, -1, -4, 4, -4]`, and matrix × 128 `[204, -64, -12, -28, 180, -24, 8, -64, 184]`) through this model outputs RGB `[158.9, 76.6, 80.3]`.
 
@@ -324,21 +326,24 @@ Both use Levenberg-Marquardt (a standard nonlinear least-squares solver) to brin
 residual = sqrt(weight) × ΔE2000(model(u, candidate values), target)
 ```
 
-The weights make grays and skin tones count most:
+The weight of a patch is the share of the pixels of photographs that have its color, counted in 2,415 photographs of COCO val2017. A color that fills much of a photograph counts much, and a color that photographs hardly have counts little. The 1,804 patches with the rarest colors hold 0.5 % of the pixels together, and the fit leaves them out. The remaining 3,619 patches are fitted.
 
-| Patches | Weight |
-|---|---|
-| Gray, kind 6 | 150 |
-| ColorChecker, kind 7 | 60 for the two skin patches, 20 for the others |
-| Skin series, kind 8, and fine grays, kind 2 | 20 |
-| Near-grays, kind 3 | 4 |
-| Natural colors, kind 5 | 1 |
-| Saturated colors, kind 10 | 0.25 |
-| Kinds 1, 4, and 9 | Not fitted |
+The ΔE2000 of the fit uses `kL = 2.3`, so a lightness error counts less than half as much as the same error in color. This is the value that fits how people judge differences between photographs. The groups that the website and `lut convert` show still use `kL = 1`. [The study of the score](../../experiments/2026-12-30-lut-score/NOTES.md) compares the choices.
 
-The camera cannot reach a few of the colors. To keep them from distorting the rest, the solver uses a soft-L1 loss with scale `3.0`, which counts large errors less than plain squares do. It also adds small penalties that keep the tone curves smooth, the chroma curve slopes gentle, and the six-axis values modest.
+The solver minimizes the plain sum of the squares. It also adds small penalties that keep the tone curves smooth, the chroma curve slopes gentle, and the six-axis values modest.
 
-The result can depend on where the search starts. So the solver runs up to 300 evaluations from each of three starting points and keeps the best result. The starting points are neutral values, the grays of the LUT as tone curves, and the Portra 400 simulation. The camera stores the matrix, six-axis values, and chroma curves as integers, so the fitter rounds them (`quantise` and `renormalise`). It then runs up to 100 more evaluations on the tone curves and gain alone, to make up for the rounding.
+#### Four fits, one result
+
+The fitter makes four fits of each LUT, and each has a limit of evaluations (`fitNfev` in `data/films/lut-fit-settings.json`):
+
+1. It starts from the grays of the LUT as tone curves, with the saturation of Natural.
+2. It goes on from there with Natural's 12-region table on ([12-region stage](colour-pipeline.md#3-the-12-region-stage)).
+3. It starts from the grays of the LUT again, with the mean saturation of the LUT.
+4. It goes on from there with the table on.
+
+The camera stores the matrix, six-axis values, and chroma curves as integers, so each fit rounds them (`quantise` and `renormalise`). It then runs up to 100 more evaluations on the tone curves and gain alone, to make up for the rounding.
+
+The fitter keeps the fit with the lowest sum whose grays are right. The grays are right when their mean miss in a* and b* is below 1.25, on the gray ramp and on the near-gray colors of photographs. If no fit reaches that, the fitter keeps the one with the smallest miss of the grays. The result says whether the camera keeps the table on. The look pack stores that in one byte ([look file format](../reference/look-file-format.md)).
 
 ## Part 2: Closing the loop with the camera
 

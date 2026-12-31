@@ -418,6 +418,7 @@ test('a LUT is fitted, scored and saved, and the builder lists it', async ({ pag
 const SYNTHETIC_TABLES = {
   base: Array.from({ length: 256 }, (_, i) => Math.round(1023 * (i / 255) ** (1 / 2.2))),
   identity: Array.from({ length: 256 }, (_, i) => 4 * i),
+  regions: Array<number>(1514).fill(0),
 }
 
 test('with made-up tone tables a wrong LUT is refused, and a LUT is fitted, saved and put in an ART entry', async ({

@@ -30,7 +30,11 @@ from epm2mod import camdevelop, camlink, camprim, camrecipes, lutcheck, lutfit, 
 ROOT = support.ROOT
 LAYOUT = testraw.load_layout(ROOT / "data" / "films" / "pb130001-layout.json")
 MODEL = json.loads((ROOT / "data" / "films" / "lut-model.json").read_text())
-TABLES = {"base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)], "identity": [4 * i for i in range(256)]}
+TABLES = {
+    "base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)],
+    "identity": [4 * i for i in range(256)],
+    "regions": [0] * lutfit.REGION_WORDS,  # no region is on
+}
 ACCURACY = lutcheck.load_accuracy(ROOT / "data" / "films" / "lut-model-accuracy.json")
 LUTS = ROOT / "web" / "packages" / "ui" / "src" / "test" / "luts"
 RAW = b"ORF" * 1000  # the test RAW's bytes do not matter to the fake camera
@@ -72,10 +76,10 @@ def restamp(data: bytes, wb: int) -> bytes:
 
 
 def slot(art: int, name: str) -> lutcheck.Slot:
-    """Fit a test LUT on the model data with the made-up tables (fast) and return it as a slot."""
+    """Fit a test LUT on the model data with the made-up tables and return it as a slot."""
     cube = lutfit.read_lut(name, (LUTS / name).read_text())[0]
     settings = lutfit.load_settings(ROOT / "data" / "films" / "lut-fit-settings.json")
-    fit = lutfit.fit_lut(small_model(), TABLES, cube, settings, fast=True)
+    fit = lutfit.fit_lut(small_model(), TABLES, cube, settings)
     return lutcheck.Slot(art, name.removesuffix(".cube"), fit, cube)
 
 

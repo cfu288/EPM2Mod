@@ -23,6 +23,7 @@ function madeUp(keep: (i: number, kind: number) => boolean): ModelData {
     S: Array<number>(6).fill(0),
     H: Array<number>(6).fill(0),
     P: renormalise([256, 0, 0, 0, 256, 0, 0, 0, 256]).map((v) => v / 128),
+    naturalRegions: false,
   }
   const us = three(u)
   const jpg = new Float64Array(us.length)
@@ -53,7 +54,6 @@ function fit(curve: (v: number) => number) {
   const cube = toneLut(curve)
   const costs: number[] = []
   const result = fitLut(model, data, (r, g, b) => applyCube(cube, r, g, b), {
-    fast: true,
     onProgress: (_stage, _nfev, cost) => costs.push(cost),
   })
   return { ...result, steps: costs }
@@ -74,8 +74,8 @@ describe.runIf(SLOW)('fitLut on a made-up camera', { timeout: 120_000 }, () => {
   it('converges on the tone curve of a LUT that only darkens the middle grays', () => {
     const darker = (v: number) => v ** 1.15
     const dark = fit(darker)
-    // the cost falls to a small part of what the first step left, and the colours end within ΔE 0.5 of the LUT's
-    expect(dark.steps.at(-1)).toBeLessThan((dark.steps[0] ?? 0) / 20)
+    // the cost falls from what the first step left (the start has the LUT's grays already), and the colors end within ΔE 0.5 of the LUT's
+    expect(dark.steps.at(-1)).toBeLessThan((dark.steps[0] ?? 0) / 4)
     expect(dark.score.natural.mean).toBeLessThan(0.5)
     expect(dark.score.natural.p95).toBeLessThan(1.5)
     // the curves are the LUT's to within 1% of their range
@@ -91,7 +91,7 @@ const testLut = (name: string) => parseCube(LUTS[`../../test/luts/${name}.cube`]
 // Every patch of the dense gray ramp, whose brightest ones Natural clips to white, and every 64th other patch
 const grayRich = madeUp((i, kind) => kind === KIND.grayRamp || i % 64 === 0)
 const fitOn = (patches: ModelData, cube: ReturnType<typeof parseCube>) =>
-  fitLut(model, patches, (r, g, b) => applyCube(cube, r, g, b), { fast: true })
+  fitLut(model, patches, (r, g, b) => applyCube(cube, r, g, b))
 const group = (fit: ReturnType<typeof fitOn>, id: string) => fit.score.groups.find((g) => g.id === id)
 
 // The kinds of LUT that photographers reported as hard to fit. About 30 seconds each on a fast computer.

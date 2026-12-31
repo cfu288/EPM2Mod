@@ -36,15 +36,20 @@ export type FitReply =
 
 export type FitDone = Extract<FitReply, { type: 'done' }>
 
-/** The most evaluations each stage of a fit makes (settings.ts): the starts, the best one on, the polish. */
-const START_NAMES = ['neutral', 'LUT', ...(SETTINGS.saturationStart ? ['LUT saturation'] : []), 'Portra']
-const STAGES: Record<string, [before: number, most: number]> = {
-  ...Object.fromEntries(START_NAMES.map((name, i) => [`start ${name}`, [i * SETTINGS.probe, SETTINGS.probe]])),
-  best: [START_NAMES.length * SETTINGS.probe, SETTINGS.fitNfev - SETTINGS.probe],
-  polish: [(START_NAMES.length - 1) * SETTINGS.probe + SETTINGS.fitNfev, 100],
-}
+/** The most evaluations each stage of a fit makes (fit.ts): each start without and with Natural's 12-region table, each fit with its polish. */
+const POLISH = 100
+const RUNS = ['LUT', 'LUT, table', 'LUT saturation', 'LUT saturation, table']
+const STAGES = Object.fromEntries(
+  RUNS.flatMap((name, i) => {
+    const before = i * (SETTINGS.fitNfev + POLISH)
+    return [
+      [name, [before, SETTINGS.fitNfev]],
+      [`polish ${name}`, [before + SETTINGS.fitNfev, POLISH]],
+    ]
+  }),
+) as Record<string, [before: number, most: number]>
 /** The most evaluations a fit makes. A stage that ends early moves the count on to the next stage's start. */
-export const FIT_STEPS = (START_NAMES.length - 1) * SETTINGS.probe + SETTINGS.fitNfev + 100
+export const FIT_STEPS = RUNS.length * (SETTINGS.fitNfev + POLISH)
 
 /**
  * Fit a LUT; `onProgress` gets the evaluations done, 0 to FIT_STEPS. Rejects with the reason the LUT cannot be
