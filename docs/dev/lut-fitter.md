@@ -354,7 +354,7 @@ The camera's grays miss by more than the model predicts. So the fitter adds a ma
 |---|---|---|---|---|
 | 0.47 | 0.33 | 0.50 | 0.37 | 0.15 L* |
 
-When the fit with the lowest sum does not, the fitter goes on from it with a wall around the grays (`GRAY_WALL`). The wall costs nothing up to 0.9 of a limit, margin included, and rises steeply from there. It makes two runs, the second ten times steeper, because the solver does not converge well when it starts with the steep wall.
+When the fit with the lowest sum is over a limit with its margin, the fitter goes on from it with a wall around the grays (`GRAY_WALL`). The wall costs nothing up to 0.9 of a limit, margin included, and rises steeply from there. It makes two runs, the second ten times steeper, because the solver does not converge well when it starts with the steep wall.
 
 Of the fits whose grays pass, the fitter keeps the one with the lowest sum. If none passes, it keeps the one with the smallest miss of the grays. The result says whether the camera keeps the table on. The look pack stores that in one byte ([look file format](../reference/look-file-format.md)).
 
