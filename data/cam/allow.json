@@ -1768,10 +1768,36 @@
    "name": "setting 488: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
+  "512": {
+   "name": "RAW Data Edit, Custom2's Picture Mode companion (as 511 for Custom1)",
+   "values": [
+    0
+   ]
+  },
   "607": {
    "name": "The kind of spot metering, 0 Spot (written and read back in both stores, the GUI answering: lab 2026-12-25)",
    "values": [
     0
+   ]
+  },
+  "632": {
+   "name": "RAW Data Edit, Custom1's Sharpness (the row's keys wrote -2 to 2 in the lab, raw-edit-sharpness-1)",
+   "values": [
+    -2,
+    -1,
+    0,
+    1,
+    2
+   ]
+  },
+  "633": {
+   "name": "RAW Data Edit, Custom2's Sharpness (the row's keys wrote -2 to 2 in the lab, raw-edit-sharpness-1)",
+   "values": [
+    -2,
+    -1,
+    0,
+    1,
+    2
    ]
   },
   "1034": {
@@ -1931,10 +1957,11 @@
    ]
   },
   "47": {
-   "name": "Fn Function (2263 Myset1, 621 Preset MF: its picker wrote 621 in the lab and on the camera, the release-2 script); 2000 Off; 2264 to 2266 Myset2 to Myset4: the picker offers each saved Myset, and the Myset cases write them in the lab",
+   "name": "Fn Function (2263 Myset1, 621 Preset MF: its picker wrote 621 in the lab and on the camera, the release-2 script); 2000 Off; 2264 to 2266 Myset2 to Myset4: the picker offers each saved Myset, and the Myset cases write them in the lab; 2255 Myset Cycle: its picker wrote 2255 in the lab (myset-cycle-2)",
    "values": [
     621,
     2000,
+    2255,
     2263,
     2264,
     2265,
@@ -2170,6 +2197,12 @@
   },
   "509": {
    "name": "RAW Data Edit, Custom1's Picture Mode (105 ART6: its picker wrote tag 0xDF31 = 105 in the playback harness, release-test NOTES)",
+   "values": [
+    105
+   ]
+  },
+  "510": {
+   "name": "RAW Data Edit, Custom2's Picture Mode (as 509 for Custom1)",
    "values": [
     105
    ]

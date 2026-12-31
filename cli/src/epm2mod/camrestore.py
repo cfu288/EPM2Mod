@@ -8,7 +8,8 @@ What the camera keeps (V code and V lab 2026-12-25, the notes of the camera-rest
 - The Mysets (tag 0x85D4): 9 blocks of 1,402 values. Settings 1000 to 1007 only say whether a Myset was saved.
 
 Each write here is a plain store in RAM: it changes no other value and does no action. ``prm psave 8`` then saves the
-store that holds all three to flash, as the camera does at power-off.
+store that holds all three to flash, as the camera does at power-off. The links of Mysets by Lens are in the other store,
+which ``prm psave 4`` saves.
 """
 
 from __future__ import annotations
@@ -35,6 +36,18 @@ TAGS = 0xA03A0E38
 MYSETS, MYSET_VALUES = 0x85D4, 12618
 #: The settings that say whether bank 1 to 8 holds a saved Myset (Myset n: banks n and n + 4).
 FLAGS = range(1000, 1008)
+#: Mysets by Lens (1 = On), and what to say when a snapshot has no links.
+MYSETS_BY_LENS = 37
+LINKS_LEFT_OUT = (
+    "this snapshot does not hold which lens is linked to which Myset (only USB mode MTP reads that), and a restore of it "
+    "does not change the links: check them in Shooting Menu 1, Reset/Myset"
+)
+#: Where the links are (gen/myset/lens.s: 11 words, the signature last). No tag covers them, so a restore writes them
+#: through the last tag of the same store, {tag, count, address}, with an index past its two values: ``prm setval`` has
+#: no bounds check (V code and V lab 2026-12-30).
+LINKS, LINKS_AT, LINKS_SIZE = "the lenses linked to the Mysets", 0x60404400, 44
+LINKS_TAG = (0xE014, 2, 0x603F74B0)
+SAVE_LINKS = "prm psave 4"
 #: The last setting with a stored value and bank copies.
 LAST_STORED = 700
 #: The mode dial's states of P, A, S and M, one column of the mode screen from top to bottom, and how many presses of
@@ -122,6 +135,16 @@ def read_mysets(link: Transport) -> str:
     return base64.b64encode(zlib.compress(raw)).decode()
 
 
+def read_links(link: Transport) -> str | None:
+    """Return the memory of the links of Mysets by Lens in hex; None when ``LINKS_TAG`` is not where this firmware has it,
+    so that no restore writes there.
+    """
+    entry = camprim.peek(link, TAGS + 8 * (LINKS_TAG[0] >> 4), 8)
+    if struct.unpack("<HHI", entry) != LINKS_TAG:
+        return None
+    return camprim.peek(link, LINKS_AT + 0x40000000, LINKS_SIZE).hex()
+
+
 def unpack(mysets: str) -> tuple[int, ...]:
     """Return the values that ``read_mysets`` packed."""
     raw = zlib.decompress(base64.b64decode(mysets))
@@ -130,7 +153,8 @@ def unpack(mysets: str) -> tuple[int, ...]:
 
 def take(link: Transport, mode: str) -> dict[str, Any]:
     """Return the camera's snapshot, with all that ``restore`` needs. ``mode`` is the link's USB mode: only MTP reads
-    the Mysets' values and the build label (``mysets`` and ``label`` are None in USB mode Storage).
+    the Mysets' values, the links to lenses and the build label (``mysets``, ``links`` and ``label`` are None in USB mode
+    Storage).
     """
     return _complete(link, mode, camshell.take_snapshot(link.shell, link.guard.allow))
 
@@ -146,12 +170,13 @@ def read(link: Transport, mode: str) -> dict[str, Any]:
 
 
 def _complete(link: Transport, mode: str, document: dict[str, Any]) -> dict[str, Any]:
-    """Add to a snapshot what no shell line answers: the serial, the build label and the Mysets."""
+    """Add to a snapshot what no shell line answers: the serial, the build label, the Mysets and their links."""
     document["serial"] = camprim.camera_serial(link)
-    document["label"] = document["mysets"] = None
+    document["label"] = document["mysets"] = document["links"] = None
     if mode == "mtp":
         document["label"] = firmware_label(link.peek)
         document["mysets"] = read_mysets(link)
+        document["links"] = read_links(link)
     return document
 
 
@@ -163,6 +188,12 @@ def saved_mysets(snapshot: Mapping[str, Any]) -> list[int]:
         for n in range(1, 5)
         if any(table.get(str(i), [0])[0] for i in (999 + n, 1003 + n))
     ]
+
+
+def lacks_links(snapshot: Mapping[str, Any]) -> bool:
+    """Return whether Mysets by Lens is On in the snapshot, and its links are not in it."""
+    on = snapshot["settings"].get(str(MYSETS_BY_LENS), [0])[0] == 1
+    return bool(on and not snapshot.get("links"))
 
 
 def kept_blocks(snapshot: Mapping[str, Any]) -> set[int]:
@@ -221,6 +252,23 @@ def changes(
                         f"prm setval {i:04x}{MYSETS:04x} {want:x}",
                     )
                 )
+    if saved.get("links") and now.get("links"):
+        if camshell.linked(saved) != camshell.linked(now):
+            words = [
+                struct.unpack("<11I", bytes.fromhex(x["links"])) for x in (saved, now)
+            ]
+            first = (LINKS_AT - LINKS_TAG[2]) // 4
+            out += [
+                Change(
+                    LINKS,
+                    None,
+                    value,
+                    want,
+                    f"prm setval {first + i:04x}{LINKS_TAG[0]:04x} {want:x}",
+                )
+                for i, (want, value) in enumerate(zip(*words))
+                if want != value
+            ]
     for key in sorted(saved["settings"], key=int):
         info, wants, values = int(key), saved["settings"][key], now["settings"][key]
         what = setting_name(info, names)
@@ -405,6 +453,19 @@ def save(link: Transport) -> None:
         )
 
 
+def _save_links(link: Transport) -> None:
+    """Save the store with the links to flash: a restart over USB does not (``save`` saves the other store)."""
+    link.guard.granted = frozenset({SAVE_LINKS})
+    try:
+        answer = camprim.shell(link, SAVE_LINKS)
+    finally:
+        link.guard.granted = frozenset()
+    if "status=0000" not in answer:
+        raise UnavailableError(
+            f"the camera did not save the links to lenses ({SAVE_LINKS} answered {answer.strip()!r})"
+        )
+
+
 def restore(
     cam: Cam,
     saved: Mapping[str, Any],
@@ -460,6 +521,8 @@ def restore(
             assert link is not None
             cam.link = link
         write_back(cam.link, saved, mode, skip, ordinary)
+        if not ordinary and any(c.what == LINKS for c in first):
+            _save_links(cam.link)
         save(cam.link)
         after = read(cam.link, mode)
     result = report(saved, first, after, names, states)
@@ -506,6 +569,10 @@ def report(
         numbers = ", ".join(f"Myset{n}" for n in saved_mysets(saved))
         result.left.append(
             f"{numbers}: the settings inside were not compared, because only a snapshot and a restore in USB mode MTP read them"
+        )
+    if camshell.linked(saved) and not after.get("links"):
+        result.left.append(
+            f"{LINKS}: not compared, because only a restore in USB mode MTP reads them"
         )
     if saved.get("clock") and not after.get("clock"):
         result.left.append("the clock is not set: set the date and time on the camera")

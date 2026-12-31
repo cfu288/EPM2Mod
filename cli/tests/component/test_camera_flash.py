@@ -6,6 +6,7 @@ from __future__ import annotations
 import datetime
 import fcntl
 import hashlib
+import subprocess
 import sys
 from pathlib import Path
 
@@ -286,6 +287,36 @@ def test_a_passed_image_is_not_checked_again(tmp_path: Path, monkeypatch: pytest
 
     monkeypatch.setattr(pipeline, "build_image", never)
     camflash.startup_checks(data, img, lambda text: None)
+
+
+@pytest.mark.parametrize("no_stabilizer", [False, True])
+def test_the_menus_of_both_images_of_a_build_are_compared(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_stabilizer: bool
+) -> None:
+    from epm2mod import pipeline
+
+    monkeypatch.setattr(camflash, "PASSED", tmp_path / "passed")
+    description = RepoPaths(ROOT).build("webcam-19")
+    assert description.menu_differs is not None
+    if no_stabilizer:
+        description = description.with_no_stabilizer()
+    img = camflash.Image(description.name, IMAGE, "2027.03.12", description)
+    monkeypatch.setattr(camflash, "read_stock", lambda *_: b"")
+    monkeypatch.setattr(pipeline, "load_specs", lambda *_: [])
+    monkeypatch.setattr(pipeline, "build_image", lambda *_: (IMAGE, img.sha))
+    monkeypatch.setattr(pipeline, "check_free_space", lambda *_: "free space: pass")
+    monkeypatch.setattr(pipeline, "check_in_emulator", lambda *_: [])
+    ran: list[list[str]] = []
+
+    def run(argv: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        ran.append(argv)
+        return subprocess.CompletedProcess(argv, 0, "pass", "")
+
+    monkeypatch.setattr(camflash.subprocess, "run", run)
+    said: list[str] = []
+    camflash.startup_checks(RepoPaths(ROOT), img, said.append)
+    assert ran[-1][1:] == ["flash", "webcam-19"]
+    assert "flash: menu comparison: pass" in said
 
 
 def test_the_card_route_without_the_mtp_operations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

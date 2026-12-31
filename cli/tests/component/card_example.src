@@ -1,9 +1,9 @@
-# Both pictures of the Light Box on webcam-18, with the cable out. It takes no photo and needs three photos on the card.
+# Both pictures of the Light Box with the cable out. It takes no photo and needs three photos on the card.
 # Part E holds the whole split screen: page 0xBD8BE000 or 0xBD73E000 (part F, word 0x59), 2,048 bytes a row, 720 x 480,
 # the left picture at x 0 to 359 and the right one at 360 to 719.
 # LEFT goes one picture back first: a movie has no Light Box, and the newest file can be PC230273.MOV.
 test     lightbox-17-v2
-build    webcam-18
+build    next-release-1
 criteria PRE GRB
 changes  settings
 pace     0.6

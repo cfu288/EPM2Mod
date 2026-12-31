@@ -13,14 +13,22 @@
  "usb only": ["usb-tools-12", "card-looks-10"],
  "features": {
   "mysets": {
-   "specs": ["myset-button-2", "myset-coverage", "myset-log-2", "myset-modescreen-3", "myset-panel-4", "myset-touch", "myset-label", "myset-list", "myset-reset-basic"],
-   "code": "gen/myset (button2.s, list.s, touch.s, label.s, reset.s), specs myset-button-2, myset-coverage, myset-modescreen-3, myset-list, myset-touch, myset-reset-basic",
+   "specs": ["myset-button-2", "myset-coverage", "myset-log-2", "myset-modescreen-3", "myset-panel-4", "myset-touch", "myset-label", "myset-list", "myset-reset-basic", "myset-cycle", "myset-cycle-log"],
+   "code": "gen/myset (button2.s, list.s, touch.s, label.s, reset.s, cycle.s), specs myset-button-2, myset-coverage, myset-modescreen-3, myset-list, myset-touch, myset-reset-basic, myset-cycle",
    "depends": {
     "shooting mode": {"iAUTO": "off", "ART": "off", "SCN": "off", "movie": "off: the button's dispatcher is not reached (experiments/2026-12-04-myset-latch/NOTES.md section 4)"},
     "focus mode": {}, "Picture Mode": {}, "drive": {}, "ART BKT": {},
     "Mysets for iAUTO": {"Off": "the mode screen is Olympus's; Fn alone holds the Myset (button2.s FIXA reads settings 47-56)"},
     "movie button": {}, "Time Lapse Settings": {}, "Preset MF distance": {}, "Peaking": {},
     "menu language": {}, "menu help box": {}, "touch screen": {}, "Backlit LCD": {}, "clock": {}, "card": {}
+   }
+  },
+  "Mysets by Lens": {
+   "specs": ["myset-lens", "myset-lens-log", "myset-21-log", "next-release-1-log", "next-release-2-log", "next-release-3-log"],
+   "code": "gen/myset/lens.s, spec myset-lens",
+   "depends": {
+    "shooting mode": {"iAUTO": "waits for P, A, S or M", "ART": "waits", "SCN": "waits", "movie": "waits"},
+    "Mysets for iAUTO": {}, "menu language": {}, "Backlit LCD": {}, "clock": {}, "card": {}
    }
   },
   "snap focus": {
@@ -106,6 +114,13 @@
     "RAW Data Edit cursor": {}, "image quality": {}, "drive": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}, "clock": {}
    }
   },
+  "Sharpness in RAW Data Edit": {
+   "specs": ["raw-edit-sharpness", "raw-edit-sharpness-log"],
+   "code": "gen/raw-edit-sharpness/sharp.s, spec raw-edit-sharpness",
+   "depends": {
+    "shooting mode": {}, "Picture Mode": {}, "RAW Data Edit cursor": {}, "image quality": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}, "clock": {}
+   }
+  },
   "film simulations": {
    "specs": ["looks-menu-4", "stock-films-structure-4", "card-looks-11", "artbkt-names"],
    "code": "gen/stock-films/loader.s, specs card-looks-11, looks-menu-4",
@@ -148,6 +163,10 @@
   "screen over USB": {
    "specs": ["usb-lcd", "usb-flash-screen", "usb-screen-7"],
    "depends": {}
+  },
+  "playback over USB": {
+    "specs": ["playback-cable", "playback-cable-log", "playback-cable-2", "playback-cable-2-log"],
+    "depends": {}
   },
   "card over USB": {
    "specs": ["usb-card-write-2"],

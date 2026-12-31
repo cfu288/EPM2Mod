@@ -1,0 +1,217 @@
+{
+ "name": "myset-cycle",
+ "description": "Myset Cycle, a new Fn Function entry (GitHub issue 99, experiments/2026-12-14-myset-cycle/NOTES.md): each press of Fn set to it goes to the next saved Myset (Myset1-4 whose settings 1004-1007 are 1; unsaved ones are skipped), and the press after the last saved Myset goes back to the shooting mode from before (myset-button-2's PREV), from P, A, S or M; LATCH's SET switches, as for Myset1-4. Nothing happens while a movie starts, records or ends (MOV_TASK's state 0x605B03D0 is 5 or more), and neither from a button set to Myset1-4 then; Myset1's start checks run first. The entry is the Fn Function list's record after Myset4 (code 2255; the list moves to a string pool of segment 1), in the mode controller's list of setting 47 and in the rule map of the ART entries, shown by a value record on Button Function and run by slot 26 of the Fn dispatcher; myset-button-2's FIX counts a button set to it as holding every Myset. Label 'Myset Cycle' (text 1487) and help (text 1489) in the film loader's text table, which this spec moves with two rows more. 230 B of code in a string pool of segment 1 (from 0x7E799888); the Debug Log writes myset_cycle (2838). Needs the specs of data/builds/webcam-19.json before it, and after it a log spec, whose dictionary has the _events.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_symbols": {
+  "CYC": "0x7E799888",
+  "FIXG": "0x7E79995D",
+  "GATE": "0x7E799926",
+  "LOGC": "0x7E799942"
+ },
+ "_events": [
+  {
+   "id": 2838,
+   "name": "myset_cycle",
+   "level": "info",
+   "doc": "A press of a button whose function is Myset Cycle reached its handler, written before the mode changes (myset_mode and its myset_rows records follow a change). cycle.outcome: into (a Myset from P, A, S, M), next (the next saved Myset), back (the mode from before), or why nothing changed; cycle.target = the state set (API: 9-12 = P, A, S, M, 16-19 = Myset1-4; 0 when refused); cycle.key = the low byte of the key event. refused_movie with a target is a press of a button whose function is that Myset, not Myset Cycle. mode.dial = the mode dial state now; mode.last = the state at the Myset record before this one",
+   "names": {
+    "mode.dial": "mode_dial",
+    "mode.last": "mode_dial",
+    "cycle.target": "api_mode",
+    "cycle.key": "myset_key"
+   },
+   "args": [
+    {
+     "name": "mode",
+     "format": "hex",
+     "fields": [
+      {
+       "name": "dial",
+       "shift": 0,
+       "bits": 8,
+       "format": "dec"
+      },
+      {
+       "name": "last",
+       "shift": 8,
+       "bits": 8,
+       "format": "dec"
+      }
+     ]
+    },
+    {
+     "name": "cycle",
+     "format": "hex",
+     "fields": [
+      {
+       "name": "outcome",
+       "shift": 0,
+       "bits": 8,
+       "enum": {
+        "1": "into",
+        "2": "next",
+        "3": "back",
+        "4": "refused_none_saved",
+        "5": "refused_wrong_mode",
+        "6": "refused_checks",
+        "7": "refused_movie"
+       }
+      },
+      {
+       "name": "target",
+       "shift": 8,
+       "bits": 8,
+       "format": "dec"
+      },
+      {
+       "name": "key",
+       "shift": 24,
+       "bits": 8,
+       "format": "hex"
+      }
+     ]
+    }
+   ],
+   "spec": "myset-cycle",
+   "feature": "myset"
+  }
+ ],
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x378868",
+   "expect": "25642900646f736661742d3e6c6173745f636c7320256420646f736661742d3e7478645f6c656e2025642063757272656e745f636c735f7363745f6f666673657420256400636c75737465725f617070656e645f68656c70657220617070656e645f636c73282564292073697a6528256429200066696c655f696e666f5f6974656d2d3e66696c655f696e666f2e666c672030782530387800636c75737465725f617070656e645f68656c706572203078253038780073746172745f636c732825642920656e645f636c7328256429002825642920617070656e645f636c73282564290040402073746172745f636c732825642920656e645f636c73282564290066696c65777261705f66777269746520307825303878000a206677726974655f6f726967696e2025640073746172745f736563282564292073746172745f6279746528256429206e6565645f73656328256429006e6565645f616c6c6f635f73697a6520256420",
+   "new": "a001c805cc97008cdddfe65300c00ca001c905cc88004e04088507fca4d0035b60a004c5732cd708ddcf7d5300c0148506a000c863dd203a20000004f004f82544f0f18328f7a003c7118e2af18828ffa003c707088505ca3faa04c6202cec03e8dd395feeff0004a001c80548caec2a108501af10c4178502ca13088504af10c416dd058645000004828503cd2e000004dc3b904500cd24000004dff018a001c915fca5d0035b60a504c70b8efac239f78507cae3dcb3f2030088f8c008f21173f8c018f2112c160b9001ddbbf30300f014df0004dd18a05300a018fac8cf08c9038cdf00040000da050000c411e47ed8050000dc11e47ed9050000683e037fe1050000003f037fe2050000103f037fdc0500009c3f037fdf050000a83f037fe0050000c446e57ed6050000d03f037fe50500005047e57ee8050000e847e57ecf050000d899797ed10500007c9b7d7e4d00790073006500740020004300790063006c0065000000",
+   "_addr": "0x7E799888",
+   "_note": "CYC, GATE, LOGC, FIXG (230 B of code), then the film loader's text table (13 rows: card-looks-11's 11 and 1487 'Myset Cycle', 1489 its help) and the label; in a string pool of segment 1 that nothing reads, after usb-onoff's code (free 0x7E799888-0x7E799A10, 32 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1F2D",
+   "expect": "dd280a0e00a018",
+   "new": "dd106abaff0004",
+   "_addr": "0x7EBF2F4D",
+   "_note": "FIXA (myset-button-2): `call 0x7ECD3975,[d2,a2],24` (the GUI's setting getter) -> `call FIXG,[],4`: a button set to Myset Cycle holds every Myset"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA3296D",
+   "expect": "d03c817e",
+   "new": "7099797e",
+   "_addr": "0x7EE5398D",
+   "_note": "the film loader's NAMES: `mov 0x7E813CD0,a0` (its text table) -> 0x7E799970"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA32972",
+   "expect": "0b",
+   "new": "0d",
+   "_addr": "0x7EE53992",
+   "_note": "the film loader's NAMES: `mov 11,d3` (the table's rows) -> 13"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x3B89EC",
+   "expect": "5f7466745f64756d6d795f446973706c61795f416e696d6174696f6e5f4765745f496e6465785f506f736974696f6e006170695f7466745f64756d6d795f5365745f446973706c61795f4272696768746e6573735f4b656c76696e006170695f7466745f64756d6d795f5365745f446973706c61795f5466745f4272696768746e6573735f4b656c76696e006170695f7466745f64756d6d795f5365745f446973706c61795f4576665f4272696768746e6573735f4b656c76696e006170695f7466745f64756d6d795f5365745f486967686c696768745f536861646f775f44617461006170695f7466745f64756d6d795f446973706c61795f416e696d6174696f6e5f4765745f496e6465785f506f736974696f6e32006170695f7466745f64756d6d795f4765745f566964656f5f547970655f446973706c6179006170695f7466745f64756d6d795f447261775f4368617261637465725f4f53445f457874656e64006170695f7466745f64756d6d795f447261775f506963747572655f4f53445f457874656e64006170695f7466745f64756d6d795f4765745f43686172616374657253697a655f4f53445f457874656e64006170695f7466745f64756d6d795f4765745f5069637475726553697a655f4f53445f457874656e64006170695f7466745f64756d6d795f4368616e67655f4f53445f4672616d65006170695f7466745f64756d6d795f4765745f4f53445f4672616d655f537461747573006170695f746674",
+   "new": "4f040102880600000000d006c60800007604010289060000000000002c0000007d0401020500000000002e006a0000004205010256050000000080075500000073040102070000000000300055080000750401020300000000000000580000007e040102040000000000000016000000500401026501000000003200d7080000510401026601000000003300d8080000590401026701000000003400d90800005a0401026801000000003500da080000d1050102cf05000000000000cf0800003405010269010000000036001e0100008104010287060000000000001a3b0000af0701026c01000000004a03ce080000230501026a010000000038001c3b0000e90601024a050000000000006d020000220501026b0100000000390022000000470501024e04000000004000db080000d3060102d206000000000000dd01000078010102990000000000000006000000790101021901000000004903090000006d0501025b05000000000000d007000050007200650073007300200066006f007200200074006800650020006e0065007800740020007300610076006500640020004d0079007300650074002e000d000a0041006600740065007200200074006800650020006c0061007300740020006f006e0065002c00200061002000700072006500730073000d000a00720065007400750072006e007300200074006f00200079006f007500720020006500610072006c0069006500720020006d006f00640065002e000000",
+   "_addr": "0x7E7D9A0C",
+   "_note": "menu list 3 (setting 47, Fn Function), moved from 0x7F00538C with 23 records: {help 1489, 513, label 1487 'Myset Cycle', 0, 0, icon 0, code 2255, 0} at index 11, right after Myset4; then its help text; in a string pool of segment 1 that nothing reads (free 0x7E7D9A0C-0x7E7D9C55, 33 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE4E04",
+   "expect": "160000008c53007f",
+   "new": "170000000c9a7d7e",
+   "_addr": "0x7F005E24",
+   "_note": "menu list 3 (Fn Function): 22 records at 0x7F00538C -> 23 at 0x7E7D9A0C"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x45FFBC",
+   "expect": "ffff",
+   "new": "cf08",
+   "_addr": "0x7E880FDC",
+   "_note": "the mode controller's code list of setting 47 (0x7E880FB0): 2255 after its 22 codes"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x429A54",
+   "expect": "2c000200",
+   "new": "2e000200",
+   "_addr": "0x7E84AA74",
+   "_note": "mode controller record of setting 47: 44 bytes -> 46"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x3FAF8C",
+   "expect": "2109d007",
+   "new": "cf08cf08",
+   "_addr": "0x7E81BFAC",
+   "_note": "setting 47's rule map 0x7E81BF54 (rules 13-24, Picture Mode = an ART entry), pair 22: {2337 -> 2000} -> {2255 -> 2255}: Myset Cycle is selectable in an ART entry as Myset1-4 are; 2337, in no Fn list, is hidden there as before (a value missing from a map is hidden)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBCF580",
+   "expect": "2f000000f1000000010000002d000000",
+   "new": "2f000000cf08000002000000cf050000",
+   "_addr": "0x7EFF05A0",
+   "_note": "value display table 0x7EFF0460: the record {47, 241, icon 45}, which no Fn Function value reaches, -> {47, 2255, text, 1487 'Myset Cycle'}"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4304",
+   "expect": "00000000e87bcd7e",
+   "new": "ba0800008898797e",
+   "_addr": "0x7EED5324",
+   "_note": "Fn dispatcher table 0x7EED5254, slot 26: empty -> {2234, CYC 0x7E799888}"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4248",
+   "expect": "f08b7d7e",
+   "new": "2699797e",
+   "_addr": "0x7EED5268",
+   "_note": "Fn dispatcher table 0x7EED5254, code 2263 (Myset1): M_PRESS 0x7E7D8BF0 -> GATE, which goes on to M_PRESS when no movie starts, records or ends"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4250",
+   "expect": "f08b7d7e",
+   "new": "2699797e",
+   "_addr": "0x7EED5270",
+   "_note": "Fn dispatcher table 0x7EED5254, code 2264 (Myset2): M_PRESS 0x7E7D8BF0 -> GATE, which goes on to M_PRESS when no movie starts, records or ends"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4258",
+   "expect": "f08b7d7e",
+   "new": "2699797e",
+   "_addr": "0x7EED5278",
+   "_note": "Fn dispatcher table 0x7EED5254, code 2265 (Myset3): M_PRESS 0x7E7D8BF0 -> GATE, which goes on to M_PRESS when no movie starts, records or ends"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4260",
+   "expect": "f08b7d7e",
+   "new": "2699797e",
+   "_addr": "0x7EED5280",
+   "_note": "Fn dispatcher table 0x7EED5254, code 2266 (Myset4): M_PRESS 0x7E7D8BF0 -> GATE, which goes on to M_PRESS when no movie starts, records or ends"
+  }
+ ]
+}

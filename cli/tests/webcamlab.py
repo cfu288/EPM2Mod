@@ -170,11 +170,11 @@ def list_ram_check(before: bytes, after: bytes) -> tuple[str, bool, str]:
 
 
 def movies(link: Any) -> dict[str, tuple[int, int]]:
-    """The card's MOV files over MTP: name -> (handle, size)."""
+    """The card's MOV files over MTP: path -> (handle, size)."""
     camera = Camera(camrecipes.Cam(link))
     camera.sync()
     files = [f for f in camera.files() if f.name.upper().endswith(".MOV")]
-    return {f.name: (f.handle, f.size) for f in files}
+    return {f.path: (f.handle, f.size) for f in files}
 
 
 #: The Backlit LCD time the screen check sets (s; setting 161), and how long it reads the timer after each event.

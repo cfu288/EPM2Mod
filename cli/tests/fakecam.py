@@ -83,11 +83,13 @@ def device_info(serial: str) -> bytes:
     return head + bytes(2) + arrays + b"".join(ptp_string(t) for t in texts)
 
 
-def object_info(name: str, size: int, folder: bool = False) -> bytes:
+def object_info(
+    name: str, size: int, folder: bool = False, parent: int = 0
+) -> bytes:
     """An ObjectInfo dataset with the fields the layers read."""
     fmt = 0x3001 if folder else 0x3801
     head = struct.pack("<IHHI", STORAGE, fmt, 0, size) + bytes(26)
-    return head + struct.pack("<IHII", 0, 0, 0, 0) + ptp_string(name)
+    return head + struct.pack("<IHII", parent, 0, 0, 0) + ptp_string(name)
 
 
 class Frozen(UnavailableError):
@@ -140,6 +142,8 @@ class FakeCamera:
         self.dial = 1  # the mode dial's stored state (1 P), and the clock
         self.clock = "2026/12/25 12:00:00"
         self.mysets = [0] * camrestore.MYSET_VALUES
+        self.links = [0] * 11  # Mysets by Lens: 4 links of 2 words, 2 words of its state, the signature
+        self.links_in_flash = [0] * 11
         #: the menu (0x5701): 0 the top menu (its entry: 0 the shooting modes, 1 SETUP), 1 the full menu, 2 to 5 Edit,
         #: Sel. Image, the RAW menu and RAW Data Edit's list (V lab, webcam-5, 2026-12-14); the full menu's
         #: remembered tab and row (camrecipes.MENU_TAB and MENU_ROW; row 255 the tab column)
@@ -397,6 +401,10 @@ class FakeLink:
             return struct.pack("<HHI", camrestore.MYSETS, camrestore.MYSET_VALUES, MYSETS_AT)
         if address == MYSETS_AT + 0x40000000:
             return struct.pack(f"<{camrestore.MYSET_VALUES}I", *self.camera.mysets)
+        if address == camrestore.TAGS + 8 * (camrestore.LINKS_TAG[0] >> 4):
+            return struct.pack("<HHI", *camrestore.LINKS_TAG)
+        if address == camrestore.LINKS_AT + 0x40000000:
+            return struct.pack("<11I", *self.camera.links)
         for start, data in self.camera.memory.items():
             if start <= address and address + length <= start + len(data):
                 return data[address - start : address - start + length]
@@ -503,9 +511,14 @@ class FakeLink:
             return f"Cnt:1(dec), Addr:604131B0(hex)\n-- [0] = {self.camera.dial:08X}(hex)\n"
         if line == "sdk api E01":
             return f"DateCtrl::getCurrentDateTime, 0\n{self.camera.clock}\nAPI_SUCCESS"
-        put = re.fullmatch(r"prm setval ([0-9a-f]{4})?(85d4|9954) ([0-9a-f]+)", line)
+        if line == camrestore.SAVE_LINKS:
+            self.camera.links_in_flash = list(self.camera.links)
+            return self.camera.psave_answer
+        put = re.fullmatch(r"prm setval ([0-9a-f]{4})?(85d4|9954|e014) ([0-9a-f]+)", line)
         if put and put[2] == "9954":
             self.camera.dial = int(put[3], 16)
+        elif put and put[2] == "e014":
+            self.camera.links[int(put[1], 16) - 0x33D4] = int(put[3], 16)
         elif put:
             self.camera.mysets[int(put[1], 16)] = int(put[3], 16)
         words = line.split()
@@ -604,7 +617,13 @@ class FakeLink:
             return 0x2009, b""
         data = self.camera.card[name]
         if code == 0x1008:
-            return camlink.OK, object_info(name, len(data), name in self.camera.folders)
+            # a card entry "109OLYMP/P1.JPG" is in the folder "109OLYMP", an entry of its own
+            folder, _, last = name.rpartition("/")
+            last = last if folder in self.camera.folders else name
+            parent = {n: h for h, n in self.handles.items()}.get(folder, 0)
+            return camlink.OK, object_info(
+                last, len(data), name in self.camera.folders, parent
+            )
         offset, most = params[1], params[2]
         if name in self.camera.short_reads and offset:
             return camlink.OK, b""

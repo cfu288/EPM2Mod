@@ -419,10 +419,10 @@ def test_normal_movie(c: CameraCase) -> None:
     c.env.expect(1, ("MOV",))
     new = c.lab.movie(10)
     c.measure("new movies", len(new), 1)
-    moved = c.env.move({f.handle: (f.name, f.size) for f in new})
-    c.measure("the movie read back whole and deleted", [*moved], [f.name for f in new])
+    moved = c.env.move({f.handle: (f.path, f.size) for f in new})
+    c.measure("the movie read back whole and deleted", [*moved], [f.path for f in new])
     for file in new:
-        data = moved[file.name].read_bytes()
+        data = moved[file.path].read_bytes()
         c.check("the movie", cammovie.movie_verdicts(file.size, 10, data))
 
 

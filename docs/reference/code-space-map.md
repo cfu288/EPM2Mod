@@ -185,7 +185,7 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
 | 0x7E74C90C-0x7E74C938 | 44 | 0xFF run | NEEDS-DECISION | data | 0 | 44 | ok | ok | FAIL | ok | ok | ? | **pointers**: 1 hit(s): 0x7E74C920 at 0x7E78973C via runtime [4-aligned data word: 08c9747e20c9747e38c9747e]; explained noise: none; windows in the other blocks (reported, not counted: resource blocks, not classified): block 1 0, block 2 0, block 3 0, tail 0; **predecessor**: data before (ffffffff00060010); bound not proven: nothing shows where the reader of the object before stops; nearest referenced address before: 0x7E74C908 (from 0x7E789738); after: 0x7E74C938 (from 0x7E789740) |
 | 0x7E74C96C-0x7E74C998 | 44 | 0xFF run | NEEDS-DECISION | data | 0 | 44 | ok | ok | FAIL | ok | ok | ? | **pointers**: 1 hit(s): 0x7E74C980 at 0x7E78974C via runtime [4-aligned data word: 68c9747e80c9747e9bc9747e]; explained noise: none; windows in the other blocks (reported, not counted: resource blocks, not classified): block 1 0, block 2 0, block 3 0, tail 0; **predecessor**: data before (ffffffff00060010); bound not proven: nothing shows where the reader of the object before stops; nearest referenced address before: 0x7E74C968 (from 0x7E789748); after: 0x7E74C998 (from 0x7E564B90) |
 | 0x7E793D4B-0x7E7940AC | 865 | listed: exp-restore 2026-12-09 (text, checked) | USABLE-DATA | data | 658 | 207 | ok | ok | ok | ok | ok | ok | - |
-| 0x7E79944E-0x7E79A16B | 3357 | listed: exp-restore 2026-12-09 (text, checked) | USABLE-DATA | data | 2508 | 849 | ok | ok | ok | ok | ok | ok | - |
+| 0x7E79944E-0x7E79A16B | 3357 | listed: exp-restore 2026-12-09 (text, checked) | USABLE-DATA | data | 2977 | 380 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E79A179-0x7E79A30D | 404 | listed: exp-restore 2026-12-09 (text, checked) | USABLE-DATA | data | 0 | 404 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E79A314-0x7E79A41C | 264 | listed: exp-restore 2026-12-09 (text, checked) | USABLE-DATA | data | 0 | 264 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E7BFE50-0x7E7BFFEF | 415 | listed: exp-restore 2026-12-09 (text, checked) | USABLE-DATA | data | 0 | 415 | ok | ok | ok | ok | ok | ok | - |
@@ -201,13 +201,13 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
 | 0x7E7D777B-0x7E7D7B51 | 982 | listed: exp-restore 2026-12-09 (text, checked) | NEEDS-DECISION | data | 0 | 982 | ok | ok | FAIL | ok | ok | ? | **pointers**: 1 hit(s): 0x7E7D7800 at 0x7F0E4CE7 via flash [unaligned data word: 0000000000686740d96e64c9]; explained noise: none; windows in the other blocks (reported, not counted: resource blocks, not classified): block 1 0, block 2 0, block 3 1, tail 0; **predecessor**: data before (706172656e742000); bound not proven: nothing shows where the reader of the object before stops; nearest referenced address before: 0x7E7D7770 (from 0x7E85ECD8); after: 0x7E7D7B7A (from 0x7E85D9A8, 0x7E85DBEC, 0x7ECAFD82) |
 | 0x7E7D7EAA-0x7E7D80D4 | 554 | listed: exp-restore 2026-12-09 (text, checked) | NEEDS-DECISION | data | 0 | 554 | ok | ok | ok | ok | ok | ? | **predecessor**: data before (7566665f69642000); bound not proven: nothing shows where the reader of the object before stops; nearest referenced address before: 0x7E7D7E20 (from 0x7E68D525); after: 0x7E7D80D4 (from 0x7E68D549) |
 | 0x7E7D8BED-0x7E7D8E54 | 615 | listed: exp-restore 2026-12-09 (text, checked) | USABLE-DATA | data | 463 | 152 | ok | ok | ok | ok | ok | ok | - |
-| 0x7E7D9A09-0x7E7D9C55 | 588 | listed: exp-restore 2026-12-09 (text, checked) | USABLE-DATA | data | 0 | 588 | ok | ok | ok | ok | ok | ok | - |
+| 0x7E7D9A09-0x7E7D9C55 | 588 | listed: exp-restore 2026-12-09 (text, checked) | USABLE-DATA | data | 552 | 36 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E7DF7EA-0x7E7DFD18 | 1326 | listed: iso-low NOTES section 4 (text, checked) | USABLE-DATA | data | 712 | 614 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E7E1ECB-0x7E7E1F27 | 92 | 0xFF run | NEEDS-DECISION | data | 0 | 92 | ok | ok | ok | ok | ok | ? | **predecessor**: data before (ffff040302f00d0d); bound not proven: nothing shows where the reader of the object before stops; nearest referenced address before: 0x7E7E1E28 (from 0x7E6AE7D0); after: 0x7E7E1F28 (from 0x7E6AE7EE) |
 | 0x7E805088-0x7E805CE8 | 3168 | listed: reclaim-space row 9 (text, auto) | NEEDS-DECISION | data | 0 | 3168 | ok | ? | ok | ok | ok | ? | **content**: listed as reclaimed text by the automatic rule only, not checked by hand (reclaim-space row 9); **predecessor**: data before (494e4954204f4b00); bound not proven: nothing shows where the reader of the object before stops; nearest referenced address before: 0x7E805028 (from 0x7E6D7F36); after: 0x7E805CE8 (from 0x7E6D85EE) |
-| 0x7E813170-0x7E813ED0 | 3424 | listed: exp-restore 2026-12-09 (text, checked) | USABLE-DATA | data | 3222 | 202 | ok | ok | ok | ok | ok | ok | - |
+| 0x7E813170-0x7E813ED0 | 3424 | listed: exp-restore 2026-12-09 (text, checked) | USABLE-DATA | data | 3220 | 204 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E86DD60-0x7E86DD80 | 32 | 0xFF run | NEEDS-DECISION | data | 0 | 32 | ok | ok | ok | ok | ok | ? | **predecessor**: data before (c6c6c7c7c8c8c9c9); bound not proven: nothing shows where the reader of the object before stops; nearest referenced address before: 0x7E86DC5F (from 0x7E73116C, 0x7E7311AF); after: 0x7E86DD80 (from 0x7E5586BB) |
-| 0x7E880F5C-0x7E881000 | 164 | 0xFF run | USABLE-CODE | code | 126 | 38 | ok | ok | ok | ok | ok | ok | code evidence: data/specs/slot3-code.json (camera log 2026-11-12 (time not recorded)): jump at 0x7E56C6A5 to 0x7E880F8D |
+| 0x7E880F5C-0x7E881000 | 164 | 0xFF run | USABLE-CODE | code | 128 | 36 | ok | ok | ok | ok | ok | ok | code evidence: data/specs/slot3-code.json (camera log 2026-11-12 (time not recorded)): jump at 0x7E56C6A5 to 0x7E880F8D |
 
 Ledger (bytes that specs change inside an area; `history` and `superseded` do not reduce the free count):
 
@@ -230,12 +230,15 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/stock-films-structure-4.json` (current): 16 B in 0x7E69ECA8-0x7E69ECB8
 - 0x7E793D4B-0x7E7940AC: free 0x7E793D4B-0x7E793D4E (3), 0x7E793FE0-0x7E7940AC (204)
   - `data/specs/console-restore.json` (current): 658 B in 0x7E793D4E-0x7E793FE0
-- 0x7E79944E-0x7E79A16B: free 0x7E79944E-0x7E799451 (3), 0x7E79952C-0x7E799530 (4), 0x7E79978F-0x7E799790 (1), 0x7E799818-0x7E799A10 (504), 0x7E799A15-0x7E799A27 (18), 0x7E799AE1-0x7E799B27 (70), 0x7E799B98-0x7E799BA2 (10), 0x7E79A066-0x7E79A070 (10), 0x7E79A086-0x7E79A16B (229)
+- 0x7E79944E-0x7E79A16B: free 0x7E79944E-0x7E799451 (3), 0x7E79952C-0x7E799530 (4), 0x7E79978F-0x7E799790 (1), 0x7E799855-0x7E799858 (3), 0x7E7999F0-0x7E799A10 (32), 0x7E799A15-0x7E799A27 (18), 0x7E799AE1-0x7E799B27 (70), 0x7E799B98-0x7E799BA2 (10), 0x7E79A066-0x7E79A070 (10), 0x7E79A086-0x7E79A16B (229)
   - `data/specs/console-restore.json` (current): 1765 B in 0x7E799451-0x7E79952C, 0x7E799A10-0x7E799A15, 0x7E799A27-0x7E799AE1, 0x7E799B27-0x7E799B98, 0x7E799BA2-0x7E79A066, 0x7E79A070-0x7E79A086
+  - `data/specs/interval-clock.json` (current): 61 B in 0x7E799818-0x7E799855
   - `data/specs/log-pc-off.json` (current): 58 B in 0x7E799530-0x7E79956A
+  - `data/specs/myset-cycle.json` (current): 360 B in 0x7E799888-0x7E7999F0
   - `data/specs/myset-label.json` (current): 79 B in 0x7E799687-0x7E7996D6
   - `data/specs/myset-list.json` (current): 186 B in 0x7E799586-0x7E799587, 0x7E7996D6-0x7E79978F
   - `data/specs/myset-touch.json` (current): 285 B in 0x7E79956A-0x7E799687
+  - `data/specs/usb-onoff.json` (current): 48 B in 0x7E799858-0x7E799888
   - `data/specs/usb-tools-11.json` (superseded): 132 B in 0x7E799790-0x7E799814
   - `data/specs/usb-tools-12.json` (current): 136 B in 0x7E799790-0x7E799818
 - 0x7E7CCD44-0x7E7CD2B8: free 0x7E7CD2B6-0x7E7CD2B8 (2)
@@ -244,20 +247,24 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/console-restore.json` (current): 712 B in 0x7E7D7350-0x7E7D7618
 - 0x7E7D8BED-0x7E7D8E54: free 0x7E7D8BED-0x7E7D8BF0 (3), 0x7E7D8DBF-0x7E7D8E54 (149)
   - `data/specs/console-restore.json` (current): 463 B in 0x7E7D8BF0-0x7E7D8DBF
+- 0x7E7D9A09-0x7E7D9C55: free 0x7E7D9A09-0x7E7D9A0C (3), 0x7E7D9C34-0x7E7D9C55 (33)
+  - `data/specs/myset-cycle.json` (current): 552 B in 0x7E7D9A0C-0x7E7D9C34
 - 0x7E7DF7EA-0x7E7DFD18: free 0x7E7DF7EA-0x7E7DF7EC (2), 0x7E7DFAB4-0x7E7DFD18 (612)
   - `data/specs/iso-low.json` (current): 712 B in 0x7E7DF7EC-0x7E7DFAB4
-- 0x7E813170-0x7E813ED0: free 0x7E813170-0x7E813172 (2), 0x7E8139E8-0x7E813A26 (62), 0x7E813CB2-0x7E813CCF (29), 0x7E813D90-0x7E813DB0 (32), 0x7E813DBE-0x7E813DC0 (2), 0x7E813E85-0x7E813ED0 (75)
+- 0x7E813170-0x7E813ED0: free 0x7E813170-0x7E813172 (2), 0x7E8139E8-0x7E813A26 (62), 0x7E813CB2-0x7E813CCF (29), 0x7E813D90-0x7E813DB0 (32), 0x7E813DBE-0x7E813DC0 (2), 0x7E813E83-0x7E813ED0 (77)
   - `data/specs/card-runner-end-2.json` (superseded): 279 B in 0x7E81371C-0x7E81376E, 0x7E813DC0-0x7E813E85
   - `data/specs/card-runner-end-3.json` (superseded): 279 B in 0x7E81371C-0x7E81376E, 0x7E813DC0-0x7E813E85
   - `data/specs/card-runner-end-4.json` (superseded): 279 B in 0x7E81371C-0x7E81376E, 0x7E813DC0-0x7E813E85
   - `data/specs/card-runner-end-5.json` (superseded): 279 B in 0x7E81371C-0x7E81376E, 0x7E813DC0-0x7E813E85
-  - `data/specs/card-runner-end-6.json` (current): 279 B in 0x7E81371C-0x7E81376E, 0x7E813DC0-0x7E813E85
+  - `data/specs/card-runner-end-6.json` (superseded): 279 B in 0x7E81371C-0x7E81376E, 0x7E813DC0-0x7E813E85
+  - `data/specs/card-runner-end-7.json` (current): 277 B in 0x7E81371C-0x7E81376E, 0x7E813DC0-0x7E813E83
   - `data/specs/card-runner-end.json` (superseded): 279 B in 0x7E81371C-0x7E81376E, 0x7E813DC0-0x7E813E85
   - `data/specs/console-restore.json` (current): 3025 B in 0x7E813172-0x7E8139E8, 0x7E813A26-0x7E813CB2, 0x7E813CCF-0x7E813D90, 0x7E813DB0-0x7E813DBE
   - `data/specs/myset-label.json` (current): 7 B in 0x7E813AAA-0x7E813AB1
   - `data/specs/myset-list.json` (current): 20 B in 0x7E813A53-0x7E813A55, 0x7E813B57-0x7E813B62, 0x7E813BF9-0x7E813C00
-- 0x7E880F5C-0x7E881000: free 0x7E880FAE-0x7E880FB0 (2), 0x7E880FDC-0x7E881000 (36)
+- 0x7E880F5C-0x7E881000: free 0x7E880FAE-0x7E880FB0 (2), 0x7E880FDE-0x7E881000 (34)
   - `data/specs/movie-ab.json` (history): 135 B in 0x7E880F5C-0x7E880FE3
+  - `data/specs/myset-cycle.json` (current): 2 B in 0x7E880FDC-0x7E880FDE
   - `data/specs/peaking-direct-3.json` (superseded): 26 B in 0x7E880FE4-0x7E880FFE
   - `data/specs/remap7b-code.json` (superseded): 120 B in 0x7E880F5C-0x7E880FD4
   - `data/specs/seven-films-5.json` (superseded): 18 B in 0x7E880FC2-0x7E880FD4
@@ -278,34 +285,46 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
 
 | Range | Size | Source | Verdict | Use | Used | Free | L | C | P | O | W | B | Failing check: evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0x7E9B8F2F-0x7E9B939A | 1131 | listed: experiments/2026-12-19-usb-card-write/NOTES.md section 2 (code, checked) | USABLE-DATA | data | 912 | 219 | ok | ok | ok | ok | ok | ok | - |
-| 0x7E9B9564-0x7E9B9BF4 | 1680 | listed: experiments/2026-12-07-card-runner/NOTES.md section 3 (code, checked) | USABLE-DATA | data | 1394 | 286 | ok | ok | ok | ok | ok | ok | - |
+| 0x7E9B8F2F-0x7E9B939A | 1131 | listed: experiments/2026-12-19-usb-card-write/NOTES.md section 2 (code, checked) | USABLE-DATA | data | 1106 | 25 | ok | ok | ok | ok | ok | ok | - |
+| 0x7E9B9564-0x7E9B9BF4 | 1680 | listed: experiments/2026-12-07-card-runner/NOTES.md section 3 (code, checked) | USABLE-DATA | data | 1673 | 7 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E9B9BF4-0x7E9B9C88 | 148 | listed: experiments/2026-12-04-iso-low/NOTES.md section 12.1 (code, checked) | USABLE-DATA | data | 64 | 84 | ok | ok | ok | ok | ok | ok | - |
-| 0x7E9B9C88-0x7E9BA172 | 1258 | listed: experiments/2026-12-07-card-runner/NOTES.md section 3 (code, checked) | USABLE-DATA | data | 456 | 802 | ok | ok | ok | ok | ok | ok | - |
+| 0x7E9B9C88-0x7E9BA172 | 1258 | listed: experiments/2026-12-07-card-runner/NOTES.md section 3 (code, checked) | USABLE-DATA | data | 496 | 762 | ok | ok | ok | ok | ok | ok | - |
+| 0x7E9BA312-0x7E9BA4CA | 440 | listed: experiments/2026-12-30-raw-edit-sharpness/NOTES.md section 5 (code, checked) | USABLE-DATA | data | 410 | 30 | ok | ok | ok | ok | ok | ok | - |
+| 0x7E9BA4CA-0x7E9BA504 | 58 | listed: gen/playback-cable/PLAN.md, "Code space" (code, checked) | USABLE-DATA | data | 46 | 12 | ok | ok | ok | ok | ok | ok | - |
+| 0x7E9BA504-0x7E9BA868 | 868 | listed: experiments/2026-12-30-raw-edit-sharpness/NOTES.md section 5 (code, checked) | USABLE-DATA | data | 800 | 68 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E9BA8A2-0x7E9BB6BA | 3608 | listed: experiments/2026-12-07-card-runner/NOTES.md section 3 (code, checked) | USABLE-CODE | code | 2947 | 661 | ok | ok | ok | ok | ok | ok | code evidence: data/specs/card-runner-2.json (camera log 2026-12-08): jump at 0x7EBF2BE4 to 0x7E9BA9F3 |
+| 0x7E9BB6BA-0x7E9BB74A | 144 | listed: gen/playback-cable/PLAN.md, "Code space" (code, checked) | USABLE-DATA | data | 134 | 10 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E9BE46D-0x7E9BEC8B | 2078 | listed: experiments/2026-12-07-card-runner/NOTES.md section 3 (code, checked) | USABLE-DATA | data | 0 | 2078 | ok | ok | ok | ok | ok | ok | - |
 | 0x7EBB1F4C-0x7EBB304C | 4352 | listed: reclaim-space row 2 (text, checked) | USABLE-CODE | code | 4317 | 35 | ok | ok | ok | ok | ok | ok | code evidence: data/specs/raw-edit-art-bkt-3.json (camera log 2026-11-27): jump at 0x7EDF7DF3 to 0x7EBB2AC4 |
 | 0x7EBF1090-0x7EBF3BAD | 11037 | listed: reclaim-space row 1 (text, checked) | USABLE-CODE | code | 10853 | 184 | ok | ok | ok | ok | ok | ok | code evidence: data/specs/log-core.json (camera log 2026-11-15): jump at 0x7ECDF6E4 to 0x7EBF2E0F |
+| 0x7EC1067A-0x7EC108F0 | 630 | listed: lens-myset 2026-12-26 (text, checked) | USABLE-DATA | data | 576 | 54 | ok | ok | ok | ok | ok | ok | - |
+| 0x7EC11FFB-0x7EC121A3 | 424 | listed: lens-myset 2026-12-26 (text, checked) | USABLE-DATA | data | 366 | 58 | ok | ok | ok | ok | ok | ok | - |
+| 0x7EC1280E-0x7EC129B6 | 424 | listed: lens-myset 2026-12-26 (text, checked) | USABLE-DATA | data | 408 | 16 | ok | ok | ok | ok | ok | ok | - |
+| 0x7EC3943F-0x7EC396D2 | 659 | listed: lens-myset 2026-12-26 (text, checked) | USABLE-DATA | data | 648 | 11 | ok | ok | ok | ok | ok | ok | - |
 | 0x7ECAFE3A-0x7ECAFE7C | 66 | 0xFF run | NEEDS-DECISION | data | 0 | 66 | ok | ok | FAIL | ok | ok | ? | **pointers**: 1 hit(s): 0x7ECAFE3B at 0x7EBA8F45 via runtime [mov 2127232571,a3 at 0x7EBA8F43]; explained noise: none; windows in the other blocks (reported, not counted: resource blocks, not classified): block 1 0, block 2 0, block 3 0, tail 0; **predecessor**: data before (fefefefefefefefe); bound not proven: nothing shows where the reader of the object before stops; nearest referenced address before: 0x7ECAFD3B (from 0x7EBA9CDE); after: 0x7ECAFF3C (from 0x7EBA9FDA) |
 | 0x7ECB0888-0x7ECB1000 | 1912 | 0xFF run | USABLE-CODE | code | 1901 | 11 | ok | ok | ok | ok | ok | ok | code evidence: data/specs/card-looks-3.json (camera log 2026-11-17): jump at 0x7ECDF6E4 to 0x7ECB0EE8 |
 
 Ledger (bytes that specs change inside an area; `history` and `superseded` do not reduce the free count):
 
-- 0x7E9B8F2F-0x7E9B939A: free 0x7E9B9288-0x7E9B92A0 (24), 0x7E9B92D7-0x7E9B939A (195)
+- 0x7E9B8F2F-0x7E9B939A: free 0x7E9B9288-0x7E9B92A0 (24), 0x7E9B9399-0x7E9B939A (1)
   - `data/specs/card-runner.json` (superseded): 1038 B in 0x7E9B8F2F-0x7E9B933D
+  - `data/specs/myset-reset-basic.json` (current): 102 B in 0x7E9B92D7-0x7E9B933D
+  - `data/specs/playback-cable-2.json` (current): 96 B in 0x7E9B8F3C-0x7E9B8F40, 0x7E9B933D-0x7E9B9399
   - `data/specs/usb-card-write-2.json` (current): 857 B in 0x7E9B8F2F-0x7E9B9288
   - `data/specs/usb-card-write.json` (superseded): 881 B in 0x7E9B8F2F-0x7E9B92A0
   - `data/specs/usb-flash-screen.json` (current): 55 B in 0x7E9B92A0-0x7E9B92D7
-- 0x7E9B9564-0x7E9B9BF4: free 0x7E9B9AD6-0x7E9B9BF4 (286)
+- 0x7E9B9564-0x7E9B9BF4: free 0x7E9B9BED-0x7E9B9BF4 (7)
   - `data/specs/custom-menu-rows-7.json` (superseded): 1378 B in 0x7E9B9564-0x7E9B9AC6
   - `data/specs/custom-menu-rows-8.json` (superseded): 1394 B in 0x7E9B9564-0x7E9B9AD6
   - `data/specs/custom-menu-rows-9.json` (current): 1394 B in 0x7E9B9564-0x7E9B9AD6
   - `data/specs/lv-closeup-texts.json` (current): 2 B in 0x7E9B9ACE-0x7E9B9AD0
   - `data/specs/myset-modescreen.json` (superseded): 659 B in 0x7E9B98E5-0x7E9B9B78
+  - `data/specs/snap-focus-2.json` (current): 279 B in 0x7E9B9AD6-0x7E9B9BED
 - 0x7E9B9BF4-0x7E9B9C88: free 0x7E9B9C34-0x7E9B9C88 (84)
   - `data/specs/iso-low-play.json` (current): 64 B in 0x7E9B9BF4-0x7E9B9C34
-- 0x7E9B9C88-0x7E9BA172: free 0x7E9B9E50-0x7E9BA172 (802)
+- 0x7E9B9C88-0x7E9BA172: free 0x7E9B9E78-0x7E9BA172 (762)
   - `data/specs/card-runner.json` (superseded): 520 B in 0x7E9B9C88-0x7E9B9E90
+  - `data/specs/playback-cable-2.json` (current): 40 B in 0x7E9B9E50-0x7E9B9E78
   - `data/specs/usb-flash-mtp.json` (current): 456 B in 0x7E9B9C88-0x7E9B9E50
   - `data/specs/usb-flash-screen.json` (current): 8 B in 0x7E9B9E1C-0x7E9B9E20, 0x7E9B9E24-0x7E9B9E28
   - `data/specs/usb-screen-2.json` (current): 4 B in 0x7E9B9E04-0x7E9B9E08
@@ -313,7 +332,16 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/usb-screen-4.json` (current): 4 B in 0x7E9B9E04-0x7E9B9E08
   - `data/specs/usb-screen-5.json` (current): 4 B in 0x7E9B9E04-0x7E9B9E08
   - `data/specs/usb-screen-6.json` (current): 4 B in 0x7E9B9E04-0x7E9B9E08
+  - `data/specs/usb-screen-7.json` (current): 4 B in 0x7E9B9E04-0x7E9B9E08
   - `data/specs/usb-screen.json` (current): 4 B in 0x7E9B9E04-0x7E9B9E08
+- 0x7E9BA312-0x7E9BA4CA: free 0x7E9BA312-0x7E9BA314 (2), 0x7E9BA4AE-0x7E9BA4CA (28)
+  - `data/specs/card-runner.json` (superseded): 413 B in 0x7E9BA312-0x7E9BA4AF
+  - `data/specs/raw-edit-sharpness.json` (current): 410 B in 0x7E9BA314-0x7E9BA4AE
+- 0x7E9BA4CA-0x7E9BA504: free 0x7E9BA4F8-0x7E9BA504 (12)
+  - `data/specs/playback-cable-2.json` (current): 46 B in 0x7E9BA4CA-0x7E9BA4F8
+- 0x7E9BA504-0x7E9BA868: free 0x7E9BA824-0x7E9BA868 (68)
+  - `data/specs/card-runner.json` (superseded): 815 B in 0x7E9BA504-0x7E9BA833
+  - `data/specs/raw-edit-sharpness.json` (current): 800 B in 0x7E9BA504-0x7E9BA824
 - 0x7E9BA8A2-0x7E9BB6BA: free 0x7E9BB118-0x7E9BB156 (62), 0x7E9BB3E2-0x7E9BB3FF (29), 0x7E9BB480-0x7E9BB6BA (570)
   - `data/specs/card-looks-10.json` (superseded): 129 B in 0x7E9BB3FF-0x7E9BB480
   - `data/specs/card-looks-11.json` (current): 129 B in 0x7E9BB3FF-0x7E9BB480
@@ -332,6 +360,8 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/myset-panel-4.json` (current): 652 B in 0x7E9BB156-0x7E9BB3E2
   - `data/specs/myset-panel.json` (superseded): 530 B in 0x7E9BB156-0x7E9BB368
   - `data/specs/usb-tools-10.json` (superseded): 132 B in 0x7E9BB480-0x7E9BB504
+- 0x7E9BB6BA-0x7E9BB74A: free 0x7E9BB740-0x7E9BB74A (10)
+  - `data/specs/playback-cable-2.json` (current): 134 B in 0x7E9BB6BA-0x7E9BB740
 - 0x7EBB1F4C-0x7EBB304C: free 0x7EBB2EE8-0x7EBB2F00 (24), 0x7EBB2FE1-0x7EBB2FEC (11)
   - `data/specs/build-label-proto.json` (superseded): 96 B in 0x7EBB2FEC-0x7EBB304C
   - `data/specs/build-label.json` (current): 96 B in 0x7EBB2FEC-0x7EBB304C
@@ -341,6 +371,7 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/raw-edit-art-bkt-3.json` (current): 596 B in 0x7EBB2AC4-0x7EBB2D18
   - `data/specs/raw-edit-art-bkt.json` (superseded): 552 B in 0x7EBB2AC4-0x7EBB2CEC
   - `data/specs/raw-edit-film-name.json` (current): 69 B in 0x7EBB2F00-0x7EBB2F45
+  - `data/specs/snap-focus-2.json` (current): 6 B in 0x7EBB2D86-0x7EBB2D8C
   - `data/specs/snap-focus.json` (current): 620 B in 0x7EBB2D18-0x7EBB2EE8, 0x7EBB2F45-0x7EBB2FE1
   - `data/specs/snap-probe-2.json` (superseded): 552 B in 0x7EBB2D18-0x7EBB2F40
   - `data/specs/snap-probe-3.json` (superseded): 612 B in 0x7EBB2D18-0x7EBB2F7C
@@ -371,7 +402,8 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/card-runner-end-3.json` (superseded): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/card-runner-end-4.json` (superseded): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/card-runner-end-5.json` (superseded): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
-  - `data/specs/card-runner-end-6.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/card-runner-end-6.json` (superseded): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/card-runner-end-7.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/card-runner-end.json` (superseded): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/card-runner.json` (superseded): 18 B in 0x7EBF2753-0x7EBF2758, 0x7EBF2BE4-0x7EBF2BE9, 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/console-restore.json` (current): 13 B in 0x7EBF2754-0x7EBF2757, 0x7EBF280B-0x7EBF280F, 0x7EBF2BE5-0x7EBF2BE8, 0x7EBF2F5D-0x7EBF2F60
@@ -388,6 +420,7 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/films12-structure.json` (superseded): 788 B in 0x7EBF2E80-0x7EBF2F40, 0x7EBF38BC-0x7EBF3B10
   - `data/specs/films12bw-doublex.json` (superseded): 49 B in 0x7EBF2E9A-0x7EBF2E9F, 0x7EBF2F40-0x7EBF2F6C
   - `data/specs/films12cl-looks.json` (superseded): 90 B in 0x7EBF3B52-0x7EBF3BAC
+  - `data/specs/interval-clock.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/interval-frames-240.json` (current): 3592 B in 0x7EBF10FC-0x7EBF1F04
   - `data/specs/iso-low-gain.json` (superseded): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/iso-low-log.json` (superseded): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
@@ -411,9 +444,14 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/looks-menu-2.json` (superseded): 24 B in 0x7EBF24E0-0x7EBF24F0, 0x7EBF2870-0x7EBF2878
   - `data/specs/looks-menu.json` (superseded): 24 B in 0x7EBF24E0-0x7EBF24F0, 0x7EBF2870-0x7EBF2878
   - `data/specs/movie-ab.json` (history): 137 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17, 0x7EBF2E9F-0x7EBF2F20
+  - `data/specs/myset-21-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/myset-button-2.json` (current): 279 B in 0x7EBF10EC-0x7EBF10F9, 0x7EBF1F04-0x7EBF1F27, 0x7EBF25D8-0x7EBF2600, 0x7EBF280A-0x7EBF2814, 0x7EBF28D6-0x7EBF28E0, 0x7EBF2954-0x7EBF295E, 0x7EBF29EF-0x7EBF2A00, 0x7EBF2F12-0x7EBF2F20, 0x7EBF2F2C-0x7EBF2F68, 0x7EBF2FED-0x7EBF2FFF, 0x7EBF34F2-0x7EBF34FE, 0x7EBF3B00-0x7EBF3B10, 0x7EBF3B94-0x7EBF3BAC
+  - `data/specs/myset-cycle-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/myset-cycle.json` (current): 7 B in 0x7EBF2F4D-0x7EBF2F54
   - `data/specs/myset-label.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/myset-latch.json` (superseded): 157 B in 0x7EBF10EC-0x7EBF10F9, 0x7EBF25D8-0x7EBF25F5, 0x7EBF2954-0x7EBF295E, 0x7EBF29EF-0x7EBF2A00, 0x7EBF2F12-0x7EBF2F20, 0x7EBF2F2C-0x7EBF2F3C, 0x7EBF2FED-0x7EBF2FFF, 0x7EBF3B00-0x7EBF3B10, 0x7EBF3B94-0x7EBF3BAC
+  - `data/specs/myset-lens-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/myset-lens.json` (current): 3 B in 0x7EBF2F5D-0x7EBF2F60
   - `data/specs/myset-list.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/myset-log-2.json` (current): 14 B in 0x7EBF280A-0x7EBF2811, 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D16
   - `data/specs/myset-log.json` (superseded): 15 B in 0x7EBF280A-0x7EBF2811, 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
@@ -423,7 +461,11 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/myset-panel-2.json` (superseded): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/myset-panel-4.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/myset-panel.json` (superseded): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/myset-reset-basic.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/myset-touch.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/next-release-1-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/next-release-2-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/next-release-3-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/osd-battery.json` (history): 382 B in 0x7EBF1F4F-0x7EBF1FCA, 0x7EBF256C-0x7EBF25EA, 0x7EBF2F6C-0x7EBF2FF1
   - `data/specs/pana-ring-probe.json` (history): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/peaking-colours.json` (current): 284 B in 0x7EBF2A00-0x7EBF2A8C, 0x7EBF2B00-0x7EBF2B90
@@ -432,6 +474,10 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/peaking-menu.json` (superseded): 2110 B in 0x7EBF2000-0x7EBF2502, 0x7EBF2600-0x7EBF2888, 0x7EBF2900-0x7EBF2954, 0x7EBF2960-0x7EBF29C0
   - `data/specs/peaking-mf-2.json` (current): 12 B in 0x7EBF2F20-0x7EBF2F2C
   - `data/specs/peaking-mf.json` (superseded): 35 B in 0x7EBF2F20-0x7EBF2F2C, 0x7EBF3B94-0x7EBF3BAB
+  - `data/specs/playback-cable-2-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/playback-cable-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/raw-edit-sharpness-log.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/snap-focus-2.json` (current): 14 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17, 0x7EBF2E98-0x7EBF2E9E
   - `data/specs/snap-focus.json` (current): 400 B in 0x7EBF1F50-0x7EBF1FBB, 0x7EBF2556-0x7EBF25D8, 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17, 0x7EBF2E98-0x7EBF2F12, 0x7EBF2FCC-0x7EBF2FED
   - `data/specs/snap-menu.json` (current): 96 B in 0x7EBF2F6C-0x7EBF2FCC
   - `data/specs/snap-probe-2.json` (superseded): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
@@ -446,11 +492,13 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/usb-flash-mtp.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/usb-flash-screen.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/usb-lcd.json` (current): 12 B in 0x7EBF2754-0x7EBF2758, 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/usb-onoff.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/usb-screen-2.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/usb-screen-3.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/usb-screen-4.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/usb-screen-5.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/usb-screen-6.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/usb-screen-7.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/usb-screen.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/usb-tools-10.json` (superseded): 665 B in 0x7EBF2280-0x7EBF2512, 0x7EBF2D0A-0x7EBF2D0C, 0x7EBF2D0D-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/usb-tools-11.json` (superseded): 665 B in 0x7EBF2280-0x7EBF2512, 0x7EBF2D0A-0x7EBF2D0C, 0x7EBF2D0D-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
@@ -459,6 +507,14 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/usb-tools-7.json` (superseded): 666 B in 0x7EBF2280-0x7EBF2512, 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/usb-tools-8.json` (superseded): 666 B in 0x7EBF2280-0x7EBF2512, 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/usb-tools-9.json` (superseded): 666 B in 0x7EBF2280-0x7EBF2512, 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+- 0x7EC1067A-0x7EC108F0: free 0x7EC1067A-0x7EC1067C (2), 0x7EC108BC-0x7EC108F0 (52)
+  - `data/specs/myset-lens.json` (current): 576 B in 0x7EC1067C-0x7EC108BC
+- 0x7EC11FFB-0x7EC121A3: free 0x7EC11FFB-0x7EC11FFC (1), 0x7EC1216A-0x7EC121A3 (57)
+  - `data/specs/myset-lens.json` (current): 366 B in 0x7EC11FFC-0x7EC1216A
+- 0x7EC1280E-0x7EC129B6: free 0x7EC1280E-0x7EC12810 (2), 0x7EC129A8-0x7EC129B6 (14)
+  - `data/specs/myset-lens.json` (current): 408 B in 0x7EC12810-0x7EC129A8
+- 0x7EC3943F-0x7EC396D2: free 0x7EC3943F-0x7EC39440 (1), 0x7EC396C8-0x7EC396D2 (10)
+  - `data/specs/myset-lens.json` (current): 648 B in 0x7EC39440-0x7EC396C8
 - 0x7ECB0888-0x7ECB1000: free 0x7ECB0B9C-0x7ECB0BA0 (4), 0x7ECB0EE7-0x7ECB0EE8 (1), 0x7ECB0FFA-0x7ECB1000 (6)
   - `data/specs/card-looks-10.json` (superseded): 240 B in 0x7ECB0EE8-0x7ECB0FD8
   - `data/specs/card-looks-11.json` (current): 240 B in 0x7ECB0EE8-0x7ECB0FD8
@@ -494,7 +550,7 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
 
 | Range | Size | Source | Verdict | Use | Used | Free | L | C | P | O | W | B | Failing check: evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0x7EE3CBF2-0x7EE3CFE2 | 1008 | listed: reclaim-space row 6 (code, checked) | USABLE-DATA | data | 870 | 138 | ok | ok | ok | ok | ok | ok | - |
+| 0x7EE3CBF2-0x7EE3CFE2 | 1008 | listed: reclaim-space row 6 (code, checked) | USABLE-DATA | data | 968 | 40 | ok | ok | ok | ok | ok | ok | - |
 | 0x7EE40728-0x7EE40877 | 335 | listed: reclaim-space row 8 (code, checked) | USABLE-DATA | data | 302 | 33 | ok | ok | ok | ok | ok | ok | - |
 | 0x7EE40B17-0x7EE411F6 | 1759 | listed: reclaim-space row 4 (code, checked) | USABLE-DATA | data | 1758 | 1 | ok | ok | ok | ok | ok | ok | - |
 | 0x7EE46C39-0x7EE46CB0 | 119 | listed: reclaim-space row 8 (code, checked) | USABLE-DATA | data | 116 | 3 | ok | ok | ok | ok | ok | ok | - |
@@ -506,7 +562,7 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
 
 Ledger (bytes that specs change inside an area; `history` and `superseded` do not reduce the free count):
 
-- 0x7EE3CBF2-0x7EE3CFE2: free 0x7EE3CBF2-0x7EE3CBF4 (2), 0x7EE3CD97-0x7EE3CE00 (105), 0x7EE3CE8A-0x7EE3CEA4 (26), 0x7EE3CEDF-0x7EE3CEE4 (5)
+- 0x7EE3CBF2-0x7EE3CFE2: free 0x7EE3CBF2-0x7EE3CBF4 (2), 0x7EE3CD97-0x7EE3CD98 (1), 0x7EE3CDFA-0x7EE3CE00 (6), 0x7EE3CE8A-0x7EE3CEA4 (26), 0x7EE3CEDF-0x7EE3CEE4 (5)
   - `data/specs/card-looks-11.json` (current): 164 B in 0x7EE3CBF4-0x7EE3CC98
   - `data/specs/custom-menu-rows-2.json` (superseded): 736 B in 0x7EE3CBF4-0x7EE3CED4
   - `data/specs/custom-menu-rows-3.json` (superseded): 744 B in 0x7EE3CBF4-0x7EE3CEDC
@@ -518,6 +574,9 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/custom-menu-rows-9.json` (current): 72 B in 0x7EE3CF04-0x7EE3CF4C
   - `data/specs/frame-list.json` (current): 92 B in 0x7EE3CE00-0x7EE3CE5C
   - `data/specs/myset-coverage.json` (current): 2 B in 0x7EE3CEF0-0x7EE3CEF2
+  - `data/specs/playback-cable-2.json` (current): 98 B in 0x7EE3CD98-0x7EE3CDFA
+  - `data/specs/playback-cable.json` (superseded): 51 B in 0x7EE3CD98-0x7EE3CDCB
+  - `data/specs/snap-focus-2.json` (current): 5 B in 0x7EE3CFDD-0x7EE3CFE2
   - `data/specs/snap-focus.json` (current): 209 B in 0x7EE3CEA4-0x7EE3CEDF, 0x7EE3CF4C-0x7EE3CFE2
   - `data/specs/spot-menu.json` (current): 32 B in 0x7EE3CEE4-0x7EE3CF04
   - `data/specs/usb-lcd.json` (current): 255 B in 0x7EE3CC98-0x7EE3CD97
@@ -526,6 +585,7 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/usb-screen-4.json` (current): 3 B in 0x7EE3CD93-0x7EE3CD96
   - `data/specs/usb-screen-5.json` (current): 3 B in 0x7EE3CD93-0x7EE3CD96
   - `data/specs/usb-screen-6.json` (current): 54 B in 0x7EE3CCF3-0x7EE3CCF8, 0x7EE3CD93-0x7EE3CD96, 0x7EE3CE5C-0x7EE3CE8A
+  - `data/specs/usb-screen-7.json` (current): 8 B in 0x7EE3CCF3-0x7EE3CCF8, 0x7EE3CD93-0x7EE3CD96
   - `data/specs/usb-screen.json` (current): 3 B in 0x7EE3CD93-0x7EE3CD96
 - 0x7EE40728-0x7EE40877: free 0x7EE40838-0x7EE40850 (24), 0x7EE4086E-0x7EE40877 (9)
   - `data/specs/lv-closeup-texts.json` (current): 2 B in 0x7EE407E0-0x7EE407E2
@@ -553,6 +613,7 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/looks-menu-3.json` (superseded): 180 B in 0x7EE46D28-0x7EE46DDC
   - `data/specs/looks-menu-4.json` (current): 128 B in 0x7EE46D28-0x7EE46D70, 0x7EE46D88-0x7EE46DC0
   - `data/specs/looks-menu.json` (superseded): 72 B in 0x7EE46D28-0x7EE46D70
+  - `data/specs/snap-focus-2.json` (current): 5 B in 0x7EE4703D-0x7EE47042
   - `data/specs/snap-focus.json` (current): 394 B in 0x7EE46F10-0x7EE4709A
 - 0x7EE5382E-0x7EE53D6A: free 0x7EE5382E-0x7EE53830 (2), 0x7EE53D54-0x7EE53D6A (22)
   - `data/specs/card-looks-10.json` (superseded): 1236 B in 0x7EE53830-0x7EE53D04
@@ -569,6 +630,7 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/log-menu-3.json` (superseded): 7 B in 0x7EE538D1-0x7EE538D8
   - `data/specs/log-menu-4.json` (current): 7 B in 0x7EE538D1-0x7EE538D8
   - `data/specs/log-menu.json` (superseded): 7 B in 0x7EE53949-0x7EE53950
+  - `data/specs/myset-cycle.json` (current): 5 B in 0x7EE5398D-0x7EE53991, 0x7EE53992-0x7EE53993
   - `data/specs/snap-focus.json` (current): 80 B in 0x7EE53D04-0x7EE53D54
 - 0x7EE541B3-0x7EE548B1: free 0x7EE541B3-0x7EE541B4 (1), 0x7EE5485A-0x7EE54860 (6), 0x7EE548AF-0x7EE548B1 (2)
   - `data/specs/card-looks-10.json` (superseded): 406 B in 0x7EE546C4-0x7EE5485A
@@ -656,16 +718,16 @@ USABLE columns count free bytes only. USED counts bytes of current specs in area
 |---|---|---|---|---|---|
 | pre-reset | 0 | 0 | 0 | 35482 | 120 |
 | kernel | 0 | 10 | 1836 | 40190 | 0 |
-| segment-1 | 5798 | 40 | 11014 | 8665 | 0 |
+| segment-1 | 4779 | 38 | 12035 | 8665 | 0 |
 | data-image | 0 | 0 | 0 | 0 | 222 |
-| segment-2 | 3469 | 891 | 22844 | 66 | 0 |
-| segment-3 | 248 | 0 | 8145 | 96 | 0 |
+| segment-2 | 3215 | 891 | 26745 | 66 | 0 |
+| segment-3 | 150 | 0 | 8243 | 96 | 0 |
 | overlay-A | 0 | 0 | 0 | 574 | 0 |
 | overlay-B | 0 | 0 | 0 | 892 | 0 |
 | usr1-third | 0 | 0 | 0 | 156 | 0 |
 | sram-image | 0 | 0 | 0 | 32 | 663 |
 | not loaded | 0 | 0 | 0 | 0 | 1586842 |
-| **all** | 9515 | 941 | 43839 | 86153 | 1587847 |
+| **all** | 8144 | 939 | 48859 | 86153 | 1587847 |
 
 ## 5. Hand files
 
@@ -673,9 +735,9 @@ These files record manual decisions along with their evidence, so edit them inst
 
 | File | Rows | Columns |
 |---|---|---|
-| `tools/space-ledger/candidates.tsv` | 39 | start, end (exclusive), kind, status (`checked` or `auto`), source, note |
+| `tools/space-ledger/candidates.tsv` | 47 | start, end (exclusive), kind, status (`checked` or `auto`), source, note |
 | `tools/space-ledger/bounds.tsv` | 7 | object, bound (exclusive), reader site, expected bytes at the site, evidence |
-| `tools/space-ledger/pointer-waivers.tsv` | 68 | first site, end (exclusive), expected bytes at the first site, evidence |
-| `tools/space-ledger/superseded.tsv` | 92 | spec, superseded by, evidence |
+| `tools/space-ledger/pointer-waivers.tsv` | 79 | first site, end (exclusive), expected bytes at the first site, evidence |
+| `tools/space-ledger/superseded.tsv` | 94 | spec, superseded by, evidence |
 
 The full evidence text of every check is in `docs/reference/code-space-map.tsv`.

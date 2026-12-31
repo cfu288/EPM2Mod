@@ -17,7 +17,7 @@ from epm2mod import testcases
 SRC = HERE.parent / "src" / "epm2mod"
 #: The test helpers. A name in one of them may be any definition of that name in all of them (``env.taps``).
 CASES = sorted((HERE / "features").glob("*.py"))
-HELPERS = [HERE / f"{n}.py" for n in ("conftest", "envs", "support", "webcamlab", "featurecases", "cameralab")] + CASES
+HELPERS = [HERE / f"{n}.py" for n in ("conftest", "envs", "support", "webcamlab", "featurecases", "cameralab", "lensswaps")] + CASES
 #: Names that ask a person or wait for one: the terminal's question and its texts, input, the wait for the cable.
 ASKS = {"input", "getpass", "wait_usb", "tell", "PRESSES"}
 #: The same in a string: the terminal, a line for the owner, and the command that needs a person's presses (``epm2mod camera flash``).

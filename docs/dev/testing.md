@@ -255,7 +255,7 @@ new failure makes the case flaky again. The test report lists the failure.
 
 ### A case that a card script runs
 
-A few cases need the cable out, such as the Light Box: with the cable in, the camera's print screen covers playback. The
+Use a card script for a case that needs the cable out. No case does today. The
 source of the [card script](camera-scripts.md) is beside the test, as `cli/tests/features/FEATURE_CASE.src`. It names one
 build, so it needs a new `build` line before it can run on another one. `release status` names the cases that are due.
 
@@ -266,14 +266,14 @@ build, so it needs a new `build` line before it can run on another one. `release
    script, it adds nothing.
 
    ```sh
-   uv run python tests/cardcase.py judge "Light Box.two_photos" FOLDER BEFORE.json --build NAME --sha256 HEX
+   uv run python tests/cardcase.py judge "FEATURE.CASE" FOLDER BEFORE.json --build NAME --sha256 HEX
    ```
 
 4. Put the settings back with `uv run epm2mod camera restore BEFORE.json`, and save them again as `AFTER.json`. The attempt
    counts only after this command finds no difference:
 
    ```sh
-   uv run python tests/cardcase.py confirm "Light Box.two_photos" BEFORE.json AFTER.json
+   uv run python tests/cardcase.py confirm "FEATURE.CASE" BEFORE.json AFTER.json
    ```
 
 ### Before a case runs on a camera
@@ -492,8 +492,7 @@ The suite has these limits:
 
 The cable runner (`camrun`) runs a [camera script](camera-scripts.md) over USB and keeps the card runner's conditions. It
 starts and ends in still live view and presses MENU from any other screen. The playback key opens playback over the cable.
-There, the camera's print screen covers playback, and INFO does nothing, so a cable test can't reach the Light Box or another
-playback display. [A card script](#a-case-that-a-card-script-runs) can. When the script presses the playback key in playback, the cable runner sends `live 1` instead, which leaves
+On a build without `playback-cable`, the camera's print screen covers playback there, and INFO does nothing. When the script presses the playback key in playback, the cable runner sends `live 1` instead, which leaves
 playback. When the session drops to the USB screen (0x6005), it sends `live 1` too. After each shutter release, it waits
 until the shot is recorded, for at most 150 s, enough for a 60" exposure and its noise reduction.
 

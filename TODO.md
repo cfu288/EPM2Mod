@@ -13,9 +13,9 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 ### Features from GitHub issues
 
 - [ ] **Myset Cycle on the Fn button** ([#99](https://github.com/cfu288/EPM2Mod/issues/99)) and **Mysets by Lens** ([#187](https://github.com/cfu288/EPM2Mod/issues/187), both on branch `lens-myset-2`): all 21 camera cases passed on 2026-12-30. Open: 4 lens changes by hand.
-- [ ] **Show photos in playback with the USB cable in** ([#190](https://github.com/cfu288/EPM2Mod/issues/190), branch `feat/playback-cable`): built, emulator only. Install it after the Mysets.
+- [ ] **Show photos in playback with the USB cable in** ([#190](https://github.com/cfu288/EPM2Mod/issues/190), in the build `next-release-3`). On `next-release-2`, 10 of the 12 camera cases passed. The camera kept a deleted photo in its list; `next-release-3` fixes that, emulator only. Next: its camera cases.
 - [ ] **Sharpness in RAW Data Edit** ([#186](https://github.com/cfu288/EPM2Mod/issues/186), branch `raw-edit-sharpness`), -2 to +2, with a value each for Custom1 and Custom2: its camera cases passed on 2026-12-30.
-- [ ] **One build with Sharpness and both Myset features** (branch `next-release`): build it, install it, and run every camera test once from the Pi.
+- [ ] **One build with Sharpness, both Myset features and playback over USB** (`next-release-3`, branch `next-release`): install it and run the camera tests that are due from the Pi. `next-release-1`, without playback over USB, is the fallback.
 - [ ] **More edits for Custom1 and Custom2** in RAW Data Edit (#186), with no code in segment 1: Saturation (branch `raw-edit-saturation`, built, emulator only), hue, saturation and luminance for 8 colors (`raw-edit-hsl`), grain and halation (`grain-halation-study`), and the strength of the film simulation. One probe build shows the last three on real photos first.
 - [ ] **Check whether the present contrast is strong enough** for #186. This needs no new firmware: develop one RAW with a film simulation, once with highlights and shadows at 0 and once at +4 and -4.
 - [ ] **Panasonic aperture ring** ([#3](https://github.com/cfu288/EPM2Mod/issues/3), branch `pana-ring`): on hold (owner, 2026-12-30), because no Panasonic lens with a ring is here to test it. The test build is made and passes all emulator tests.
@@ -29,7 +29,7 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 ### Test rig
 
 - [ ] **Press ON/OFF at the end of `camera flash`.** The first hands-free install worked on 2026-12-30, with the presses sent by hand 10 minutes after the write or when the screen says OK.
-- [ ] **Test an unplug by hand** when a change touches it: Light Box (`two_photos`), and an unplug in live view, while tethering and in a webcam session. The rig gets no USB relay and no battery relay (owner, 2026-12-30): both were rarely needed. What was measured is in `experiments/2026-12-29-test-rig/NOTES.md`.
+- [ ] **Test an unplug by hand** when a change touches it: an unplug in playback, in live view, while tethering and in a webcam session. The rig gets no USB relay and no battery relay (owner, 2026-12-30): both were rarely needed. What was measured is in `experiments/2026-12-29-test-rig/NOTES.md`.
 
 ## Release
 
@@ -38,8 +38,11 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 
 ## Bugs to look into
 
-- **The start-up checks skip the menu comparison for a Disable IBIS image.** `BuildDescription.with_no_stabilizer` drops `menu_differs`, and `camflash.startup_checks` then runs no menu comparison and prints no line about it (found 2026-12-30 with raw-edit-sharpness-1). Until it is fixed, run the checks on the standard image of the same build too.
-- **Explain 32 console lines that differ in webcam-19** (`sdk api n01` to `n34`, `flash running`, `speed` and `trace`). `test_console.py` fails on them because they are not declared. The USB update uses the place of `n28` to `n34` on purpose; the reason for the others is not written down.
+- **Decide whether 20 printing commands come back.** In webcam-19 and the builds after it, `sdk api` n01 to n12, n26 and
+  n28 to n34 (CustomPrint) do nothing. `usb-screen-7`, `snap-focus-2`, `usb-card-write-2`, `usb-flash-mtp`,
+  `usb-flash-screen` and `myset-reset-basic` have their code there. The owner's decision of 2026-12-09 keeps every stock
+  command working, and the one of 2026-12-28 allows only p01 to p34. Until this is settled, `test_console.py` fails on 29
+  lines: 28 of these commands, and `n13 1 1 1 1`, which works alone but prints values that n12 leaves.
 - **Time Lapse Settings is Off after a restart on the camera, and On in the emulator.** Camera run 091 on 2026-12-28 (webcam-18): the row was switched On with the clock set, then the camera restarted over USB. It went to the shooting screen, not to the USB screen, and the setting was Off in the first read. Not known: when it went Off, and whether Olympus's firmware does the same. An event that logs setting 482 at start-up would show it.
 - **The start with a lost clock (`interval-clock`) has run in the emulator only.** On the camera it needs a pull of the battery or the DC coupler.
 

@@ -1,0 +1,191 @@
+{
+ "name": "playback-cable-2",
+ "description": "With the USB cable in and the camera in MTP, the playback button shows the photos, not Olympus's print screen or the USB screen. Storage, the print modes and a webcam session stay as before, and a cable that is plugged in during playback still opens the print screen. After the computer deletes a file or writes one, the camera reads its list of photos again, with Olympus's own scan, before playback or a menu opens; while playback or a menu shows, DeleteObject answers 0x2019 and deletes nothing. The Debug Log writes playback_usb (3862), photo_list (3863) and delete_refused (3864) (gen/playback-cable/PLAN.md). Needs the specs of data/builds/webcam-19.json before it, and after it a log spec, whose dictionary has the _events.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_events": [
+  {
+   "id": 3862,
+   "name": "playback_usb",
+   "level": "info",
+   "doc": "The playback button was pressed with the USB cable in. what.mode: the USB mode (1 Storage, 2 MTP, 3 and 4 print, 0 none). what.photos: 1 = the photos, 0 = Olympus's print or USB screen. webcam: usb-tools' writes_off, not 0 while a webcam session holds the camera (read only in mode 2)",
+   "args": [
+    {
+     "name": "what",
+     "format": "hex",
+     "fields": [
+      {
+       "name": "mode",
+       "shift": 0,
+       "bits": 8,
+       "format": "dec"
+      },
+      {
+       "name": "photos",
+       "shift": 8,
+       "bits": 8,
+       "format": "dec"
+      }
+     ]
+    },
+    {
+     "name": "webcam",
+     "format": "dec"
+    }
+   ],
+   "spec": "playback-cable-2",
+   "feature": "playback over USB"
+  },
+  {
+   "id": 3863,
+   "name": "photo_list",
+   "level": "info",
+   "doc": "The computer had changed the card over USB, and playback or a menu opened: the camera read its list of photos again. result: 0 = read again, 65535 = not now (a file was being written for 2 s, and playback stays closed), another number = the error of Olympus's scan. what.before and what.after: the number of photos in the list",
+   "args": [
+    {
+     "name": "result",
+     "format": "dec"
+    },
+    {
+     "name": "what",
+     "format": "hex",
+     "fields": [
+      {
+       "name": "before",
+       "shift": 0,
+       "bits": 16,
+       "format": "dec"
+      },
+      {
+       "name": "after",
+       "shift": 16,
+       "bits": 16,
+       "format": "dec"
+      }
+     ]
+    }
+   ],
+   "spec": "playback-cable-2",
+   "feature": "playback over USB"
+  },
+  {
+   "id": 3864,
+   "name": "delete_refused",
+   "level": "info",
+   "doc": "The computer asked to delete a file while the camera showed photos or a menu. The camera answered 0x2019 (busy) and deleted nothing. handle: the file's MTP handle; gui: the GUI state",
+   "args": [
+    {
+     "name": "handle",
+     "format": "dec"
+    },
+    {
+     "name": "gui",
+     "format": "hex"
+    }
+   ],
+   "spec": "playback-cable-2",
+   "feature": "playback over USB"
+  }
+ ],
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x59A69A",
+   "expect": "cfa0fafed8fecde3460004f0083dfa2a84002120f0f282fccc22040500dd192ffbff800488dd7f19feffb01cfccc5eb4c07e4204f8b9203e4608f8b9212228460cf8b922984610f8b9234614f8b9244618f8b925461cddd346b4ff000c98dd0e19feff3014aa00c80cfcca010000f0c80cca17fcdce4a1bf7eca08fcdcf0a1bf7eddeb18feff",
+   "new": "83f1e3fca6e4c45360fca4749e9bbea000c872fcac88c653a0a002c94bfca480929bbefca5ac026ea0f214c93b80ffdd4d606d00e01400fc81749e9bbedd07aa6d00e0101c4208a000c90bdd53aa6d000004ca08fc81749e9bbeddb1606d000008dc35e7ffffaf00c80f2bff8064dddddea8ff8008ca9efcccffff00004208bf00c9e0dff01c",
+   "_addr": "0x7E9BB6BA",
+   "_note": "playback.s .rebuild: 134 B"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x5994AA",
+   "expect": "cfa0f8fefccdd4580004f008fcddc30f9a7ef82a0c00f0f282fccc04040500dd0741fbff800488dd6d2bfeffb01c",
+   "new": "81f8c508a557c809f8c504a503c91cf8fef042044308470c00ddd7110000f01c58045c085d0cf8fe10dc2d8a2300",
+   "_addr": "0x7E9BA4CA",
+   "_note": "playback.s .open: 46 B"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598E30",
+   "expect": "08f8fefccd4e6d0004f004f82574f0f1fccc1a030500dd8a47fbff8004ddb931feff301400df0004",
+   "new": "fca4e4c45360f8c0101ef218f1e05908fccc170f0000ddcbf6b0ff00005808dff01c000000000000",
+   "_addr": "0x7E9B9E50",
+   "_note": "playback.s .listlog: 40 B"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x59831D",
+   "expect": "3cfad0a40185f8dbf0612102f070200244d9ca11fcdc5d0fc07eddcf3cfeff3014ca34cd427800044b04f00888f82a241c1ef1ed89f0f282fccc09030500dd7552fbff800488dddb3cfeffb01c88dd0077feff800800fafe3402dfe0",
+   "new": "fcac96d04fbef8c408a057c815f8c404a003c80ef8fefcdd66ad6d000000ca332c1920f07100f8110cf80410fcac96d04fbef1e0fccc180f0000f8fefcddb701b1ff0000df0004f8fefcddcffbffff00008001fc81749e9bbedf0004",
+   "_addr": "0x7E9B933D",
+   "_note": "playback.s .ops: 92 B"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1BD78",
+   "expect": "00008259288cdd4a4b6cffc0088188dd1c4b6cff000082f1dc5930dd354b6cffc0088188dd074b6cff00004210f80a38f80208f80e18f82a285920dd154b6cffc0088188dde74a6cff00008259288cdd014b6cffc0088188ddd34a6cff000082f1d8",
+   "new": "fca580fe5e609000a502c922fca0fcb70ebfb000c9188014dd0ae9b7fff01c90008502a000c9072d0201ca08158063f81234fccc160f0000dd61c768ff0000dce847eafffca580fe5e60a502c911fca5749e9bbea500c807dcdad6b7ffdc2b61dbff",
+   "_addr": "0x7EE3CD98",
+   "_note": "playback.s .play: 98 B"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8998",
+   "expect": "caa49b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF99B8",
+   "_note": "`sdk api` table, p04's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8B00",
+   "expect": "bab69b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9B20",
+   "_note": "`sdk api` table, p34's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8C059A",
+   "expect": "8063f81234",
+   "new": "dcdeb71500",
+   "_addr": "0x7ECE15BA",
+   "_note": "startPlay, cable in: `mov 99,d0; mov d0,(52,a2)` -> `jmp P_PLAY` 0x7EE3CD98"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8BE6C4",
+   "expect": "dc3c38f1ff",
+   "new": "dcf8d61500",
+   "_addr": "0x7ECDF6E4",
+   "_note": "GUI state: `jmp 0x7EBF2F20` -> `jmp P_GUI` 0x7EE3CDDC, which ends with the old jump"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xC689DA",
+   "expect": "ba40097f",
+   "new": "3d939b7e",
+   "_addr": "0x7F0899FA",
+   "_note": "builder B (MTP): DeleteObject's handler 0x7F0940BA -> P_DEL"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x597F1C",
+   "expect": "568f9b7e",
+   "new": "84939b7e",
+   "_addr": "0x7E9B8F3C",
+   "_note": "REG_C: 0x948B cardwrite's handler 0x7E9B8F56 -> P_CW"
+  }
+ ]
+}

@@ -3001,6 +3001,8 @@ def _cam_restore(args: argparse.Namespace, ctx: Context) -> int:
     saved = read_json(Path(args.snapshot))
     if not isinstance(saved, dict) or not isinstance(saved.get("settings"), dict):
         raise UsageError(f"{args.snapshot}: not a snapshot")
+    if camrestore.lacks_links(saved):
+        _hint(camrestore.LINKS_LEFT_OUT)
     with Camera.connect(checkout, "auto", say=_hint) as camera:
         if args.dry_run:
             for change, why in camera.restore_plan(saved):
@@ -3052,6 +3054,8 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
             _hint(
                 "the settings inside your Mysets are not in this file: take it in USB mode MTP to keep them too"
             )
+        if camrestore.lacks_links(document):
+            _hint(camrestore.LINKS_LEFT_OUT)
         return 0
     script = Path(args.script)
     steps = camshell.parse_script(read_text(script))

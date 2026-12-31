@@ -23,7 +23,7 @@ from typing import Any, Concatenate, ParamSpec
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "emulator"))
 import emuenv  # type: ignore[import-not-found]  # noqa: E402
 
-from epm2mod import camlink, camrun, camshell, scriptlab  # noqa: E402
+from epm2mod import camlink, camprim, camrun, camshell, scriptlab  # noqa: E402
 from epm2mod.cammenu import Menu  # noqa: E402
 from epm2mod.errors import UnavailableError  # noqa: E402
 from epm2mod.eventlog import Dictionary, load_dictionary  # noqa: E402
@@ -163,6 +163,10 @@ class Lab(Menu):
             ready()
         self.started(settled)
 
+    def flash_state(self, state: Path) -> None:
+        """Write to ``state`` what a start finds after a restart with no power-off."""
+        self.ask("flash", file=str(state))
+
     def until(self, done: Callable[[], bool], timeout: float = 3.0) -> bool:
         """Let the camera run until ``done`` holds; False after ``timeout`` s of its time."""
         for _ in range(round(timeout / 0.2)):
@@ -278,7 +282,7 @@ class LabLink:
                 raise UnavailableError("the cable is out")
         self.sent.append(line)
         if line == "file reboot":
-            self.lab.ask("flash", file=str(self.scratch / "reboot.json"))
+            self.lab.flash_state(self.scratch / "reboot.json")
             self.lab.start["state"] = str(self.scratch / "reboot.json")
             self.lab.ask("boot", **self.lab.start)
             self.lab.ask("run", ms=self.lab.start_ms)
@@ -291,21 +295,31 @@ class LabLink:
         return bytes(self.lab.ask("peek", at=at, n=length))
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
-        """The camera's DeviceInfo, and its list of files, which is always fresh."""
+        """The camera's DeviceInfo, its list of files, which is always fresh, and the delete of a file."""
         if code == 0x1001:
             return camlink.OK, device_info(self.serial)
         if code == 0x1008:
             return camlink.OK, object_info(self.names[params[0] - 1], 0)
+        files = {
+            f.rpartition("/")[2]: f for f in self.lab.ask("files") if "/DCIM/" in f
+        }
+        if code == camprim.DELETE_OBJECT:  # the firmware's own file functions remove it
+            folder, _, name = files[self.names[params[0] - 1]].rpartition("/")
+            for line in (f"file cd {folder}", f"file rm {name}"):
+                assert "status = 0x0000" in self.lab.ask("shell", line=line), line
+            self.wait(0.5)
+            self.names[params[0] - 1] = ""
+            return camlink.OK, b""
         assert code in (camlink.OBJSYNC, 0x1004, 0x1007), hex(code)
         if code == 0x1004:
             return camlink.OK, struct.pack("<II", 1, STORAGE)
-        self.names += sorted(  # a file of the root is in no camera's list
-            {f.rsplit("/", 1)[-1] for f in self.lab.ask("files") if "/DCIM/" in f}
-            - {*self.names}
-        )
-        n = len(self.names)
+        # a file of the root is in no camera's list
+        self.names += sorted(files.keys() - {*self.names})
+        there = [n for n, name in enumerate(self.names, 1) if name]
         return camlink.OK, (
-            struct.pack(f"<{n + 1}I", n, *range(1, n + 1)) if code == 0x1007 else b""
+            struct.pack(f"<{len(there) + 1}I", len(there), *there)
+            if code == 0x1007
+            else b""
         )
 
     def live(self, parameter: int) -> int:

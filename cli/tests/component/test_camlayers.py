@@ -115,7 +115,7 @@ class Helper(unittest.TestCase):
         self.assertIn("Level : 00000064", camprim.shell(link, "pwr level"))
         camprim.ui_key(link, camprim.Key.SHUTTER_FULL, 1)  # the stand-in adds P3.JPG and an ObjectAdded
         self.assertEqual(camprim.added_handles(link), [5])
-        self.assertEqual(camprim.object_info(link, 5), camprim.ObjectInfo("P3.JPG", 3000, False))
+        self.assertEqual(camprim.object_info(link, 5), camprim.ObjectInfo("P3.JPG", 3000, False, 2))
         link.close()
         sent = proc.stderr.read().decode() if proc.stderr else ""
         self.assertNotIn("pwr off", sent)

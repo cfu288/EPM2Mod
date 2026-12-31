@@ -152,6 +152,21 @@ export const features: Feature[] = [
     ],
   },
   {
+    id: 'raw-edit-sharpness',
+    guide: 'guide/raw-edit-sharpness',
+    name: 'Sharpness in RAW Data Edit',
+    summary: 'Make a RAW you develop in the camera crisper or softer, also with a film simulation.',
+    steps: [
+      'In playback, open a RAW photo, press OK, select RAW Data Edit, and press OK.',
+      'Select Custom1 or Custom2 and press RIGHT. Press DOWN until Sharpness appears, then press LEFT for softer or RIGHT for crisper.',
+      'Press OK, select Yes, and press OK.',
+    ],
+    screens: [
+      { src: ui('raw-edit-custom1.png'), alt: 'RAW Data Edit with the cursor on Custom1' },
+      { src: ui('raw-edit-sharpness.png'), alt: 'The settings of Custom1 with Sharpness at +1' },
+    ],
+  },
+  {
     id: 'snap-focus',
     guide: 'guide/snap-focus',
     name: 'Snap focus',

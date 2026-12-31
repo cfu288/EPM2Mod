@@ -6,13 +6,14 @@ The emulator takes no photo: ``Rehearsal.shoot`` gives the values that the case 
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import importlib
 import itertools
 import random
 import sys
 import tempfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -26,7 +27,7 @@ from feature_checks import UTILITY, spec
 from featurecases import MF, Bench, Body, CameraCase, run_camera
 from featurelab import Lab, LabLink, event_words
 
-from epm2mod import camprim, camrecipes, camrestore, camrun
+from epm2mod import camprim, camrecipes, camrestore, camrun, testcases
 from epm2mod.camera import FILES_OF, Camera
 from epm2mod.cammenu import TEXT_IDS
 from epm2mod.testcases import CARD
@@ -34,6 +35,7 @@ from epm2mod.testcases import CARD
 pytestmark = pytest.mark.on("emulator")
 FOLDER = ROOT / "cli" / "tests" / "features"
 sys.path.insert(0, str(FOLDER))
+import test_lens_mysets  # noqa: E402
 from test_raw_art_bkt import ART_ENTRIES, CURSOR, CUSTOM1, CUSTOM1_MODE  # noqa: E402
 from test_spot_metering import METERING, MIDDLE  # noqa: E402
 
@@ -149,6 +151,14 @@ class Rehearsal(Body):
 
     def shutter_count(self, link: Any) -> int:
         return self.shots
+
+    def opener(self, mode: str) -> Any:
+        return self.link
+
+    @contextlib.contextmanager
+    def released(self) -> Iterator[None]:
+        yield
+        camrun.to_live_view(self.link, self.link.wait, camrun.PACE)
 
     def collect(
         self,
@@ -278,6 +288,8 @@ def run(
 ) -> tuple[CameraCase, str, str]:
     """Run a camera case in the emulator; the run, its outcome and the reason. ``quality``: the camera and its Mysets have
     these values of the image quality."""
+    if name.split(".")[0] in testcases.absent_features(ROOT, bench.build):
+        pytest.skip(f"{bench.build} does not have this feature")
     words, test = event_words(bench.build), CASES[name]
     folder = Path(tempfile.mkdtemp(dir=bench.folder))
     card = bench.card(test.card)
@@ -285,7 +297,11 @@ def run(
         profile.settings[info][:] = [value] * 4  # type: ignore[index]
     if test.card.startswith("raw"):
         # displays that wait for a picture, which the lab does not decode
-        off = {i: [0] * 4 for i in (27, 254, 255, 256)}
+        zero = [27, 254, 255, 256]
+        if test.card == "raw":
+            # with all eight Mysets saved, the lab does not open the picture of Sel. Image; the camera does
+            zero += range(1000, 1008)
+        off = {i: [0] * 4 for i in zero}
         profile = dataclasses.replace(profile, settings={**profile.settings, **off})
     start: dict[str, Any] = {
         "state": bench.state(profile),
@@ -303,6 +319,13 @@ def run(
         if test.card.startswith("raw"):
             lab.ask("engine")
         lab.live_view()
+        if name.startswith(f"{test_lens_mysets.FEATURE}."):
+            # only here: with a lens, mysets.movie_button stops at 0x7E69053A, where the movie exposure divides by
+            # statistics of the picture that the emulator does not have
+            test_lens_mysets.put_on(lab, test_lens_mysets.L17)
+        if name.split(".")[0] in ("playback over USB", "Light Box"):
+            lab.ask("put", values={82: 4})  # USB Mode MTP
+            lab.ask("cable")
         link: Any = Recorded(SlowLink(lab, folder, *TIMING[timing], seed))
         for info, value in (quality or {}).items():
             for n in range(1, 9):
@@ -353,10 +376,9 @@ def rehearse(
 
 
 def test_the_text_ids(bench: Bench) -> None:
-    """The ids by which the camera cases find menu rows are the firmware's."""
-    assert TEXT_IDS == {
-        t: [i for i, x in enumerate(bench.texts) if x == t] for t in TEXT_IDS
-    }
+    """The ids by which the camera cases find menu rows are the firmware's. An older build may not have all of them."""
+    found = {t: [i for i, x in enumerate(bench.texts) if x == t] for t in TEXT_IDS}
+    assert not {t: i for t, i in found.items() if not set(i) <= set(TEXT_IDS[t])}
 
 
 def in_ci(name: str, start: str, timing: str, seed: int) -> bool:

@@ -651,6 +651,7 @@ SITE_IDS: dict[str, str | None] = {
     "spot-metering": "spot-metering",
     "light-box": "light-box",
     "art-bkt": "art-bkt",
+    "raw-edit-sharpness": "raw-edit-sharpness",
     "snap-focus": "snap-focus",
     "mysets": "mysets",
     "disable-ibis": "disable-ibis",

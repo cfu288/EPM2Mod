@@ -10,7 +10,7 @@ const host = await imp('host/boot.mjs');
 const { createE101 } = await imp('src/boot/e101.mjs');
 const { compose } = await imp('src/boot/e101screen.mjs');
 const { press, release } = await imp('src/boot/e101keys.mjs');
-const { R, PC, SP, PSW, MDR, D0, D1, A0, A1 } = await imp('src/boot/bootlab.mjs');
+const { R, PC, SP, PSW, MDR, D0, D1, A0, A1, A3 } = await imp('src/boot/bootlab.mjs');
 const { buildFat16, listFat } = await imp('src/boot/e101card.mjs');
 
 // Stock addresses (experiments/2026-11-08-feature-map/sections/07-gui-menus-settings.md and 14e-gui-methods.md).
@@ -19,6 +19,10 @@ const IDS = 0x7E7C95B4, IDS2 = 0x7E7CA0A8;   // {u16 tag, u16 index} of the info
 const STORED = 0x8B54, WORK = 0x8B64, MYSETS = 0x85D4, DIAL = 0x9954, PLANE = 701;   // tags; ids in one plane
 const GUI_STATE = 0x7ECDF6E4, MODEL = 0x602B5EB8, MODEL_SET = 0x7ECEF667, TEXTS = 0xBFF3D000;
 const SLEEP = 0x7E449605;     // OlyTaDl(d0 = ms), which a task calls to sleep
+// the USB cable: the link's connect, the app queue's next event, the event "connected", the PC sub-app and its callback, and
+// the words by which gen/usb-tools/usb.s knows a session (gen/playback-cable/lab.mjs has the same)
+const USB_LINK = 0x7E9C1F9F, APP_EVENT = 0x7ECD0E96, CONNECTED = 0x3000049, PC_APP = 0x605EFEB0, LINK_CB = 0x7ECE0A5F;
+const LIVE_ON = 0xBF0EB7F4, WRITES_OFF = 0xBF0EB7FC, PAD = 0x00012100;
 const TOUCH_PANEL = 0x602B5EB4, UP_SLOT = 0x7EDB2AC0, TOUCH_SLOT = 0x7EDB3239;
 // the data-model blocks that hold what a menu page shows: 15 a tab's or Custom Menu page's rows, 36 a list of rows,
 // 57 the values that open beside a row, 38 the picker with one value at a time
@@ -98,6 +102,9 @@ const ops = {
       apiFake: noPictures ? Array.from({ length: 64 }, (_, i) => `80:${i.toString(16)}`) : ['80:5', '80:1'],
       rtc: rtc ? host.rtcSeconds(rtc) : null, fast: false, cam: false, img: false, flashWrites: true, tilt,
     });
+    // an old error word in a card command's record would show the card warning 0x3002, which a card that answers has not
+    const command = e.sdCmd;
+    if (command) e.sdCmd = (c) => { if (e.r16(c + 14) === 3) e.w32(c + 48, 0); return command(c); };
     // start check 15 of a button's function wants a switch the lab does not have (experiments/2026-12-04-myset-latch)
     e.hook(0x7ECD1D9F, 'check15', () => { R[D0] = 1; });
     // the debug console's input comes from `typed` (experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs)
@@ -163,6 +170,19 @@ const ops = {
       if (end >= 0) return text.slice(at + line.length, end).replace(/\r/g, '').replace(/^\n/, '');
     }
     throw new Error(`no prompt after ${line}`);
+  },
+  // plug the USB cable in, with a computer that opens live view in MTP (USB Mode, setting 82, is 4)
+  cable() {
+    let inject = null;
+    e.hook(USB_LINK, 'link', () => { R[D0] = 0; R[PC] = R[MDR]; });
+    e.hook(APP_EVENT, 'connected', () => { if (inject !== null) { e.w32(R[A3] >>> 0, inject); inject = null; } });
+    ops.shell({ line: 'ui key skey 1024 0' }); run(2500);
+    inject = CONNECTED;
+    ops.key({ name: 'UP', after: 1500 });
+    e.w32(LIVE_ON, 1); e.w32(WRITES_OFF, 0);
+    const at = PAD, w = (v) => le(v, 4);
+    e.wr(at, [0xF8, 0xFE, 0xFC, 0x80, 2, 0x85, 50, 0x95, 1, 0xFC, 0xDC, ...w(e.r32(PC_APP)), 0xDD, ...w(LINK_CB - (at + 15)), 0xA0, 32, 0xF8, 0xFE, 4, 0xF0, 0xFC]);
+    e.post(at, 0, 0); run(3000);
   },
   // the start state of a battery pull now: what the flash holds, without the power-off save (`off`) of the RAM's settings
   flash({ file }) { host.writeState(file, { ...e.flashStateDoc(), ram: null }); },
@@ -231,8 +251,9 @@ const ops = {
     return out;
   },
   // report each time the firmware reaches an address: [name, d0, d1, a0, a1]; set {register index: value} there
-  watch({ at, name, set = null }) {
-    e.hook(at, name, () => { events.push([name, R[D0] >>> 0, R[D1] >>> 0, R[A0] >>> 0, R[A1] >>> 0]); for (const [r, v] of Object.entries(set ?? {})) R[Number(r)] = v; });
+  // each time, and write {address: bytes} the first time. A second watch at the address replaces the first
+  watch({ at, name, set = null, write = null }) {
+    e.hook(at, name, () => { events.push([name, R[D0] >>> 0, R[D1] >>> 0, R[A0] >>> 0, R[A1] >>> 0]); for (const [r, v] of Object.entries(set ?? {})) R[Number(r)] = v; for (const [to, bytes] of Object.entries(write ?? {})) e.wr(Number(to), bytes); write = null; });
   },
   events() { const x = events; events = []; return x; },
   shot({ file }) { host.writePng(file, compose(e)); },

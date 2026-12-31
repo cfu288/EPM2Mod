@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import cardcase
+import cardexample
 import cardrun
 import pytest
 from envs import ROOT
@@ -17,16 +18,24 @@ from epm2mod.errors import Epm2ModError
 from epm2mod.fileio import read_json
 from epm2mod.paths import RepoPaths
 
-ID = "Light Box.two_photos"
+#: No case of the suite has ``CARD`` now, so an example stands for one: Light Box.two_photos as a card script ran it until
+#: 2026-12-30 (cardexample.py).
+ID = cardexample.CASE.id
 STANDARD, NO_STABILIZER = "a" * 64, "b" * 64
-CASE = cardcase.card_case(ID)
-SOURCE = testcases.card_script(CASE).read_text()
+CASE = cardexample.CASE
+SOURCE = cardexample.SCRIPT.read_text()
 PATHS = RepoPaths(ROOT)
 FORM = camscript.Format.load(read_json(PATHS.location("script_tables")))
 TEST = camscript.parse(SOURCE, FORM)
 BUILD = PATHS.build(TEST.build)
 DUMPS = ["EPM2S1A.BIN", "EPM2S1B.BIN", "EPM2S1E.BIN", "EPM2S1F.BIN"]
 SETTINGS = {"26": [3] * 4, "257": [0] * 4, "27": [5] * 4}
+
+
+@pytest.fixture(autouse=True)
+def example(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The suite has the example."""
+    cardexample.add(monkeypatch)
 
 
 def records(source: str = SOURCE, box: int = 11, error: str = "0x19000C02") -> list[dict[str, Any]]:
@@ -62,7 +71,7 @@ def card(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Path]
         for name in DUMPS:
             (tmp_path / name).write_bytes(b"")
         monkeypatch.setattr(cardrun, "decode", lambda data, words: json.loads(data))
-        monkeypatch.setattr("features.test_light_box.halves", lambda job, pages: pictures or [True, True])
+        monkeypatch.setattr(cardexample, "PICTURES", pictures or [True, True])
         snapshot("old", **changes)
         snapshot("after")
         snapshot("changed", settings={**SETTINGS, "257": [1] * 4})
@@ -82,7 +91,7 @@ def test_a_pass_counts_after_the_restore_is_confirmed(card: Callable[..., Path])
     doc = judge(folder)
     (one,) = doc["attempts"]
     assert testcases.passed(one) and one["outcome"] == "passed" and testcases.record_problems(doc) == []
-    assert one["ran by"].startswith("card script light_box_two_photos.src, sha256 ") and one["camera"] == "243"
+    assert one["ran by"].startswith("card script card_example.src, sha256 ") and one["camera"] == "243"
     held = {one["sha256"]: cardcase.UNCONFIRMED}
     assert doc["open"] == held
     with pytest.raises(Epm2ModError, match="not the snapshot of the last attempt"):
