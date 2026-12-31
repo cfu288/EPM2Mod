@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -79,6 +81,38 @@ def test_another_image(tmp_path: Path, specs: dict[str, str], state: str) -> Non
 def test_changed_code_makes_it_due_and_is_named(tmp_path: Path) -> None:
     state, why = judged(tmp_path, attempt(), code={"a.py:f": "2"})
     assert state == "due" and "a.py:f" in why
+
+
+def test_the_definitions_of_the_events(tmp_path: Path) -> None:
+    """A new event leaves a result valid; a changed or a removed one does not, nor does a version that git does not have, nor
+    a change of another file."""
+    file = tmp_path / testcases.EVENTS
+    file.parent.mkdir(parents=True)
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    def used() -> dict[str, str]:
+        return {testcases.EVENTS: testcases._one_hash([f"{testcases.EVENTS} {codedeps.digest_of(file.read_bytes())}"])}
+
+    def judge(now: dict[str, Any], **more: str) -> str:
+        file.write_text(json.dumps(now))
+        testcases.events_kept.cache_clear()
+        same = functools.partial(testcases.events_kept, tmp_path)
+        return testcases.state(CASE, doc, SPECS, used() | more, OWNERS, lambda a: True, same)[0]
+
+    old = {"play-1": {"id": 1, "doc": "Play"}, "stop-1": {"id": 2}}
+    file.write_text(json.dumps(old))
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "the events of the run")
+    doc = json.loads(testcases.add(tmp_path, attempt(code=used())).read_text())
+    assert judge(old | {"list-1": {"id": 3}}) == "passed"
+    assert judge(old | {"list-1": {"id": 3}}, **{"a.py": "2"}) == "due"
+    assert judge(old | {"play-1": {"id": 1, "doc": "Other"}}) == "due"
+    assert judge({"play-1": old["play-1"]}) == "due"
+    shutil.rmtree(tmp_path / ".git")
+    assert judge(old | {"list-1": {"id": 3}}) == "due"
 
 
 def test_a_failure_stays_and_a_lucky_pass_is_flaky(tmp_path: Path) -> None:
