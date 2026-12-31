@@ -150,3 +150,18 @@ jobs:
           PACKAGED: ${{ needs.package.outputs.sha256 }}
           RC: ${{ needs.plan.outputs.rc_sha256 }}
         run: release/publish.sh "$TAG" "$TITLE" "$PRERELEASE" "$COMMIT" "$CHECKED" "$PACKAGED" "$RC"
+
+  website:
+    name: Publish the website with the new release
+    needs: publish
+    if: inputs.kind == 'final'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # The job starts the Website workflow. A tag that a workflow makes starts none.
+    steps:
+      - name: Start the Website workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run site.yml --ref main
