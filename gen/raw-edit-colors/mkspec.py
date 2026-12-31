@@ -15,6 +15,8 @@ import os
 import struct
 import sys
 
+import numpy as np
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 for _p in (
@@ -22,10 +24,11 @@ for _p in (
     "gen/lss-menu",
     "gen",
     "experiments/2026-12-30-raw-edit-hsl/scripts",
+    "experiments/2026-12-30-raw-edit-colors/scripts",
 ):
     sys.path.insert(0, os.path.join(ROOT, _p))
 import common as C  # noqa: E402
-import labcheck  # noqa: E402  (the constants of the two color records)
+import arcs  # noqa: E402  (the color table in Python)
 from blob import Blob  # noqa: E402
 
 
@@ -50,6 +53,7 @@ NAME, BASE_BUILD, BUILD, LABEL = (
     "2027.03.30",
 )
 AREAS = {
+    ".p01": ("p01", "p01"),  # only tables
     ".two": ("p03", "p03"),
     ".one": ("p05", "p11"),
     ".text": ("p13", "p33"),
@@ -71,19 +75,19 @@ OFF_ON = ((0x33D, 0x554), (0x336, 0x447))
 #: settings of Custom1 and Custom2; where the values are; how many; bar; bytes between the pictures; 1 = a slider; the pictures and those of the
 #: selected row; text (a slider's text id, or the texts of the values); the first of a slider's signs, or the bytes between the texts
 ROWS = (
-    (sharp.IDS, "OLYMPUS+5", 5, STEPS, 0, 1, ("P_SHARP", "P_SHARP+4"), "256", SIGNS + 40),
-    (sat.IDS, "OLYMPUS+6", 5, STEPS, 0, 1, ("P_SAT", "P_SAT+4"), "227", SIGNS + 40),
-    ((SHOWN, SHOWN), "SEQ", 8, PICTURES, 4, 0, ("P_COLOR", "P_COLOR+32"), "TEXT_IDS", 0),
+    (sharp.IDS, "OLYMPUS+5", 5, STEPS, 0, 1, ("P_SHARP", "P_SHARP+2"), "256", SIGNS + 40),
+    (sat.IDS, "OLYMPUS+6", 5, STEPS, 0, 1, ("P_SAT", "P_SAT+2"), "227", SIGNS + 40),
+    ((SHOWN, SHOWN), "SEQ", 8, PICTURES, 2, 0, ("P_COLOR", "P_COLOR_ON"), "TEXT_IDS", 0),
     ((SHOWN + 1,) * 2, "SEQ", 15, SLIDER, 0, 1, ("P_HUE", "P_HUE"), "%d" % TEXTS[1], SIGNS),
     ((SHOWN + 2,) * 2, "SEQ", 15, SLIDER, 0, 1, ("P_PALE", "P_PALE"), "%d" % TEXTS[2], SIGNS),
-    ((SHOWN + 3,) * 2, "SEQ", 15, SLIDER, 0, 1, ("P_LUM", "P_LUM+4"), "%d" % TEXTS[3], SIGNS),
-    ((SHOWN + 4,) * 2, "SEQ+7", 8, SLIDER, 0, 1, ("P_GRAIN", "P_GRAIN+4"), "%d" % TEXTS[4], SIGNS + 56),
-    ((SHOWN + 5,) * 2, "SEQ+7", 8, SLIDER, 0, 1, ("P_HALO", "P_HALO+4"), "%d" % TEXTS[5], SIGNS + 56),
-    ((SHOWN + 6,) * 2, "SEQ", 2, PICTURES, 4, 0, ("P_OFF_ON", "P_OFF_ON+8"), "TEXT_IDS+4", 4),
+    ((SHOWN + 3,) * 2, "SEQ", 15, SLIDER, 0, 1, ("P_LUM", "P_LUM+2"), "%d" % TEXTS[3], SIGNS),
+    ((SHOWN + 4,) * 2, "SEQ+7", 8, SLIDER, 0, 1, ("P_GRAIN", "P_GRAIN+2"), "%d" % TEXTS[4], SIGNS + 56),
+    ((SHOWN + 5,) * 2, "SEQ+7", 8, SLIDER, 0, 1, ("P_HALO", "P_HALO+2"), "%d" % TEXTS[5], SIGNS + 56),
+    ((SHOWN + 6,) * 2, "SEQ", 2, PICTURES, 2, 0, ("P_OFF", "P_ON"), "TEXT_IDS+2", 2),
 )  # fmt: skip
 PICTURE_LISTS = {
-    "P_SHARP": (sharp.ICON, sharp.ICON_ON), "P_SAT": (0x560, 0x447), "P_COLOR": sum(LETTERS, ()), "P_HUE": (0x555,), "P_PALE": (0x561,),
-    "P_LUM": (0x564, 0x449), "P_GRAIN": (0x568, 0x446), "P_HALO": (0x567, 0x44A), "P_OFF_ON": sum(OFF_ON, ()),
+    "P_SHARP": (sharp.ICON, sharp.ICON_ON), "P_SAT": (0x560, 0x447), "P_COLOR": LETTERS[0], "P_COLOR_ON": LETTERS[1], "P_HUE": (0x555,), "P_PALE": (0x561,),
+    "P_LUM": (0x564, 0x449), "P_GRAIN": (0x568, 0x446), "P_HALO": (0x567, 0x44A), "P_OFF": OFF_ON[0], "P_ON": OFF_ON[1],
 }  # fmt: skip
 ROW_BYTES = 28
 RAM, RAM_END = 0xBE4F7410, 0xBE4F9000  # free behind the frame list and before the log, through the uncached view
@@ -104,7 +108,7 @@ def layout():
     for name, size in (
         ("TABLE", 3028), ("VALUES", 28), ("WEIGHTS", 4), ("PAIR0", 4), ("SLOT", 4), ("SAVED", 4 * 33), ("CELLS", 64 * len(TEXTS)),
         ("RECORDS", 28 * nodes), ("ORDER", 4 * (9 + len(ROWS))), ("ICONS", 16 * (9 + len(ROWS))), ("LABELS", 12 * (6 + len(ROWS))),
-        ("BARS", 20 * (9 + len(ROWS))), ("LISTS", lists),
+        ("BARS", 20 * (9 + len(ROWS))), ("LISTS", lists), ("POINT", 96), ("ARCLIST", 24), ("RING", 4), ("LEVELS", 119),
     ):  # fmt: skip
         out[name] = at
         at += size
@@ -122,6 +126,8 @@ WHAT = sat.WHAT | {
     ".run": "a RAW development of RAW Data Edit: SEND -> RUN, which puts the slot's edits in place until SEND returns",
 }
 SLOT = {"1": "Custom1", "2": "Custom2"}
+WAYS = {"1": "kept", "2": "region 9 first", "3": "no regions", "4": "replaced"}
+WHYS = {"0": "fits", "1": "too many arcs", "2": "a border", "3": "no first arc"}
 
 
 def parts(*names):
@@ -150,8 +156,11 @@ EVENTS = [
          "Mode; weight = how strong the noise and the glow are, of 256",
          [{"name": "use", "format": "hex", "fields": parts("edits", ("slot", SLOT), "mode")},
           {"name": "weight", "format": "hex", "fields": halves(("grain", "dec"), ("halation", "dec"))}]),
-        ("table", "The color table of the development is ready: sum = the sum of its 757 words; before = the table of the other developments",
-         [{"name": "sum", "format": "hex"}, {"name": "before", "format": "hex"}]),
+        ("table", "The color table of the development is ready: regions = a bit for each of its regions that is on. build.way says what became of Natural's own color "
+         "regions: they stay, they stay, but the one for pale yellow and green goes first and another goes, because the edit touches yellow or green, the picture has none, or the "
+         "edit replaces them. build.why = why it replaces them; build.arcs = the parts of the hue circle that the edit needs, 7 = more than 6",
+         [{"name": "regions", "format": "hex"},
+          {"name": "build", "format": "hex", "fields": parts(("way", WAYS), "arcs", ("why", WHYS))}]),
         ("off", "A RAW development does not take the color edits of its slot, because its filter, Dramatic Tone, switches the color stage off",
          [{"name": "mode", "format": "dec"}, {"name": "slot", "format": "dec"}]),
         ("glow", "The small picture is a glow now: light.start = the brightness where it starts, light.white = the brightest pixel, "
@@ -167,14 +176,62 @@ EVENTS = [
 ]  # fmt: skip
 
 
-def data():
-    """The constants of develop.s and menu.s."""
-    out = [labcheck.data(), ".balign 4", "GRAIN_PASSES:"]
-    out += [".long %#x, %#x, %s" % x for x in probe.GRAIN_PASSES] + [
-        ".long 0xFFFFFFFF"
-    ]
+def nodes():
+    """For each of the 16 nodes of the hue circle a byte: its color, the next color and the share of that one in sixths, less 1."""
+    out = []
+    for row in arcs.SPLIT:
+        a, *b = np.flatnonzero(row)
+        if b and (a, b[0]) == (0, 7):
+            a, b = 7, [0]  # from magenta to red
+        out.append(int(a) | (int(b[0]) << 3 | int(row[b[0]] - 1) << 6 if b else 0))
+    return out
+
+
+def pieces():
+    """The tables of the code by name, the largest first. Those that fit go into HOLES."""
+    whole = arcs.hsl.records(np.zeros((8, 3)))[0]  # a region with the pluses of the whole circle
+    blocks = ((0, 28, 168), (336, 64, 1344), (720, 64, 1344), (1104, 32, 1344), (1296, 32, 1344), (1488, 32, 1344))
+    shorts = lambda *n: struct.pack("<%dH" % len(n), *n)  # noqa: E731
+    out = {
+        "HEAD": arcs.T.encode([whole], 1)[:28] + struct.pack("<3h", *arcs.AMP[1]),  # a region, and the effects of the minuses
+        "BLOCKS": struct.pack("<18H", *sum(blocks, ())),  # of region 0 in a table: where, how long, and how far on group 2 is
+        "OFFSETS": struct.pack("<7H", 338, 336, 1489, 720, 722, 1105, 1297),  # its curves in LEVELS; odd: 2 bytes from point to point
+        "RISES": bytes((0, 21, 0, 8, 0, 32, 63, 0)),  # at 0 and for each point: lightness, saturation and hue over chroma, all over luma
+        "NODES": bytes(nodes()),
+        "COPIES": bytes((9, 0, 0, 1, 1, 2, 2, 3, 3, 4, 8, 5, 0, 0, 1, 1, 2, 2, 3, 3, 8, 4, 7, 5)),
+        "SEQ": bytes(range(15)),
+        "NAMES": b"".join(c.encode() + b"\0" for c in COLORS),
+        "TEXT_IDS": shorts(TEXTS[0], TEXTS[6], TEXTS[7]),
+    } | {k: shorts(*v) for k, v in PICTURE_LISTS.items()}
+    return dict(sorted(out.items(), key=lambda x: -len(x[1])))
+
+
+#: Free places in the texts of debug lines that nothing names, and behind other changes in segment 3: (address, bytes)
+HOLES = (
+    (0x7EC129A8, 14), (0x7EE53D54, 22), (0x7EBB2EE8, 24), (0x7EE40838, 24), (0x7EE46D70, 24), (0x7EE3CE8C, 24), (0x7EC108BC, 52),
+    (0x7EC1216C, 55),
+)  # fmt: skip
+
+
+def fit(new, more):
+    """The place of each table that fits into a hole: {name: address}. Each one starts at a multiple of 4."""
+    free, out = dict((*HOLES, more)), {}
+    for name, raw in new.items():
+        for at in sorted(free, key=free.get):
+            if len(raw) <= free[at]:
+                size = free.pop(at)
+                out[name] = at
+                used = len(raw) + -len(raw) % 4
+                if size > used:
+                    free[at + used] = size - used
+                break
+    return out
+
+
+def data(rest):
+    """The constants of develop.s, table.s and menu.s; rest = the tables without a hole."""
     star, soft = probe.STAR, probe.SOFT
-    out += ["SWAPS:"] + [
+    out = ["SWAPS:"] + [
         ".long %#x, %s, %#x" % x
         for x in (  # address, the word for the development, Olympus's word
             (star, "0", 0x0000FFFF), (star + 4, "0", 0x00010000), (star + 8, "GRAIN", 0x7E71E76D), (star + 12, "0xFFFFFFFF", 0x0001FFFF),
@@ -185,15 +242,10 @@ def data():
         ".long %s\n.short %d, %d\n.byte %d, %d, %d, %d\n.long %s, %s, %s, %#x"
         % (raw, *ids, n, bar, step, slider, *icons, text, signs)
         for ids, raw, n, bar, step, slider, icons, text, signs in ROWS
-    ]
-    out += [
-        "ROWS_END:",
-        "TEXT_IDS: .long %d, %d, %d" % (TEXTS[0], TEXTS[6], TEXTS[7]),
-        *("%s: .long %s" % (k, ", ".join(map(hex, v))) for k, v in PICTURE_LISTS.items()),
-        "SEQ: .byte " + ",".join(map(str, range(15))),
-        "NAMES: " + "\n".join('.asciz "%s"' % c for c in COLORS),
-        "PARTS: " + "\n".join('.asciz "%s"' % p for p in PARTS),
-    ]
+    ] + ["ROWS_END:"]
+    for name, raw in rest.items():
+        out += [".balign 4", "%s: .byte %s" % (name, ",".join(map(str, raw)))]
+    out += ["PARTS: " + "\n".join('.asciz "%s"' % p for p in PARTS)]
     return "\n".join(out)
 
 
@@ -224,8 +276,15 @@ def main():
         names += run
         spans[section] = (lo + -lo % 4, hi)
     ram = layout()
+    tables = pieces()
+    lo, hi = spans.pop(".p01")
+    places = fit(tables, (lo, hi - lo))
     asm = ".equ SLOT1, %d\n.equ SHOWN, %d\n.equ ROW_BYTES, %d\n" % (SLOT1, SHOWN, ROW_BYTES)
-    for name in ("menu.s", "develop.s"):
+    # one section with gaps, so that the assembler takes the short form of a call from place to place
+    start = spans[".two"][0]
+    for n, (lo, _) in enumerate(spans.values()):
+        asm += ".text %d\n.org %d\n" % (n, lo - start)
+    for name in ("menu.s", "develop.s", "table.s"):
         with open(os.path.join(HERE, name)) as fh:
             asm += fh.read()
     events = {e["name"][len("raw_edit_") :]: e["id"] for e in EVENTS}
@@ -234,33 +293,36 @@ def main():
     raw = sharp.HI_RAW
     assert o.get(raw, 15) == struct.pack("15b", *range(-7, 8))
     syms, section = C.link_asm(
-        work, "colors", asm % (events | {"data": data()}),
-        [(k, lo) for k, (lo, _) in spans.items()] + [(k, a) for k, (a, _) in SITES.items()], spans[".text"][0],
+        work, "colors", (asm + "".join("\n.text %d\nEND%d:" % (n, n) for n in range(3)) + "\n") % (events | {"data": data({k: v for k, v in tables.items() if k not in places})}),
+        [(".text", start)] + [(k, a) for k, (a, _) in SITES.items()], start,
         (ram | sharp.TARGETS | {k: probe.SYMS[k] for k in ("SEND", "TAKEOF", "MODE", "EFFECTS", "STANDARD", "FILM", "PASSES", "ENLARGE", "FREE",
             "FREE_PICTURE", "ADDER_FREE", "ADDER", "SIZE", "ADDER_SET", "ADDER_RUN", "FILE_NAME")} | {
             "log_put": C.find_log_put(o), "SETINFO": 0x7E67F882, "RECORD_OF": 0x7E70782A, "LISTS_OF": sat.LISTS,
             "ART_CODE": 0x7E70DC05, "CODE_OF": 0x7E71BD94, "STAGE_JUMP": 0x7E78C514, "DEFAULT_PAIR": 0x7E76967E,
-            "STAGE_KEY": probe.SYMS["KEY"] + 0xAA, "NATURAL_TABLE": 0x7E76C3C8, "OLYMPUS": raw,
+            "STAGE_KEY": probe.SYMS["KEY"] + 0xAA, "OLYMPUS": raw, "SELECT": 0x7E56E495, "SPACE": 0x4040, "STAR_PASSES": 0x7E8586B0, **places,
             "HI_KIND": sharp.HI_KIND, "HI_VALUE": sharp.HI_VALUE,
             "STOCK_ORDER": sharp.ORDER[0][0], "STOCK_ICONS": sharp.ICONS[0][0], "STOCK_LABELS": sharp.LABELS[0][0],
             "STOCK_BARS": sharp.BARS[0][0],
         }).items(),
     )  # fmt: skip
     text = section(".text")
+    for name, a in places.items():
+        same(a, len(tables[name]))
+        o.add(a, tables[name], "%s, a table of %d B, in a free place" % (name, len(tables[name])))
     assert all(syms[k] == v for k, v in ram.items()), "a label of the code has the name of a place in RAM"
     assert syms["ROWS_END"] - syms["ROWS"] == ROW_BYTES * len(ROWS)
-    swaps = struct.unpack("<18I", text[syms["SWAPS"] - spans[".text"][0] :][:72])
+    swaps = struct.unpack("<18I", text[syms["SWAPS"] - start :][:72])
     assert all(
         struct.unpack("<I", same(a, 4))[0] == was
         for a, was in zip(swaps[::3], swaps[2::3])
     )
-    for name, what in (
+    for n, (name, what) in enumerate((
         (".two", "USE, READ, CHECK, LOAD, FRESH and ROW of menu.s"),
         (".one", "LINK, TABLES, COPY and LIST of menu.s"),
-        (".text", "the other routines of menu.s, develop.s and the constants"),
-    ):
+        (".text", "the other routines of menu.s, develop.s, table.s and the constants"),
+    )):
         lo, hi = spans[name]
-        new = section(name)
+        new = text[lo - start : syms["END%d" % n] - start]
         print("%s: %d B at %#x, %d B left" % (name, len(new), lo, hi - lo - len(new)))
         assert lo + len(new) <= hi, "%s: %d B too much" % (name, lo + len(new) - hi)
         o.add(
@@ -311,7 +373,7 @@ def main():
         "for its events." % (sharp.NAME, sharp.BASE_BUILD),
         o.ops,
         _events=sharp.EVENTS + sat.EVENTS + EVENTS,
-        _symbols={k: "0x%08X" % syms[k] for k in ("GRAIN", "GLOW", "GLOW_ADD", "NOISE_ADD", "NOISE_TAKE", "RUN")} | {k: "0x%08X" % v for k, v in ram.items()},
+        _symbols={k: "0x%08X" % syms[k] for k in ("GRAIN", "GLOW", "GLOW_ADD", "NOISE_ADD", "NOISE_TAKE", "RUN", "EDITED")} | {k: "0x%08X" % v for k, v in ram.items()},
     )  # fmt: skip
     specs = desc["specs"] + ["data/specs/%s.json" % NAME]
     C.log_spec(NAME + "-log", specs, BUILD, "gen/raw-edit-colors/mkspec.py")

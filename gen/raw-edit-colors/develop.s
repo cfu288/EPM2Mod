@@ -5,7 +5,7 @@
 .section .run,"ax"
     call RUN,[d2,d3,a2,a3],64    # was `call SEND,[d2,d3],12` in play_rec_raw_edit, which waits until the development ends
 
-.section .text,"ax"
+.text 2                          # the places of p13 to p33
 # d0, d1, a0 = the arguments of SEND; a0+4 = the number of the RAW. SEND waits without a time limit, also after an error.
 RUN:
     mov d0,(8,sp)
@@ -15,7 +15,7 @@ RUN:
     mov d0,(20,sp)               # the pair of gains that GAIN changed
     mov d0,(36,sp)               # what is changed: 1 the color table, 2 grain, 4 halation
     mov 527,d0                   # the row that develops: 0 [Current], 1 Custom1, 2 Custom2
-    call GETINFO,[],4
+    call GET,[],4
     extbu d0
     mov d0,d2
     add -1,d0
@@ -50,7 +50,7 @@ RUN:
     movbu (MODE,a3),d1
     mov d2,a0
     mov %(off)d,d0
-    call log_put,[],0
+    call LOG,[],0
 3:  movbu (VALUES+24),d0
     mov 12,d1
     mul d0,d1
@@ -76,28 +76,28 @@ RUN:
     mov (WEIGHTS),d0
     mov d0,a0
     mov %(start)d,d0
-    call log_put,[],0
+    call LOG,[],0
     mov d3,d0
     and 1,d0
     beq 6f
-    call EDITED,[d2,d3,a2],16
-    mov SAVED,a2                 # each word that names a color table, for every Picture Mode in sRGB and Adobe RGB
-    mov STANDARD,a1
-1:  mov (a1),d0
-    mov d0,(a2)
-    inc4 a2
+    call EDITED,[d2,d3,a2,a3],44
+    mov SAVED,a0
     mov TABLE,d0
-    mov a1,a0
-    call PUT,[],4
-    add 52,a1
-    cmp STANDARD+52*32,a1
+    mov 33,d1
+1:  mov d0,(a0)
+    inc4 a0
+    add -1,d1
     bne 1b
-    mov FILM,a0
-    mov (a0),d0
-    mov d0,(a2)
-    mov TABLE,d0
-    call PUT,[],4
-6:  mov EFFECTS,a0               # the six bytes of the photo's art effects
+    call EXCHANGE,[d2,a2],12
+6:  mov STAR_PASSES,a0           # Star Light's passes with NOISE_ADD and NOISE_TAKE in place of Olympus's two
+    mov POINT,a1
+    mov 124,d1
+    call WORDS,[],0
+    mov NOISE_ADD,d0
+    mov d0,(POINT+68)
+    mov NOISE_TAKE,d0
+    mov d0,(POINT+80)
+    mov EFFECTS,a0               # the six bytes of the photo's art effects
     add a3,a0
     mov sp,a1
     add 24,a1
@@ -138,25 +138,14 @@ RUN:
     mov d0,a0
     mov d3,d1
     mov %(sat_gain)d,d0
-    call log_put,[],0
+    call LOG,[],0
 1:  mov (36,sp),d3
     cmp 0,d3
     beq 9f
     mov d3,d0
     and 1,d0
     beq 3f
-    mov SAVED,a2
-    mov STANDARD,a1
-2:  mov (a2),d0
-    inc4 a2
-    mov a1,a0
-    call PUT,[],4
-    add 52,a1
-    cmp STANDARD+52*32,a1
-    bne 2b
-    mov (a2),d0
-    mov FILM,a0
-    call PUT,[],4
+    call EXCHANGE,[d2,a2],12
 3:  mov 8,d2                     # Olympus's words
     call PASS,[d2,d3,a2],16
     mov (16,sp),a0
@@ -171,9 +160,28 @@ RUN:
     mov (STANDARD),a0
     mov (8,sp),d1
     mov %(end)d,d0
-    call log_put,[],0
+    call LOG,[],0
 9:  mov (8,sp),d0
     ret [d2,d3,a2,a3],64
+
+# Exchange SAVED with the words that name a color table: one for every Picture Mode in sRGB and in Adobe RGB, and one for film simulations
+EXCHANGE:
+    mov SAVED,a2
+    mov STANDARD,a1
+1:  mov (a1),d2
+    mov (a2),d0
+    mov d2,(a2)
+    inc4 a2
+    mov a1,a0
+    call PUT,[],4
+    cmp FILM,a1
+    beq 3f
+    add 52,a1
+    cmp STANDARD+52*32,a1
+    bne 1b
+    mov FILM,a1
+    bra 1b
+3:  ret [d2,a2],12
 
 # Copy six bytes from a0 to a1
 SIX:
@@ -271,192 +279,10 @@ PAIR:
     movhu d1,(2,a0)
     bra STALE
 
-# TABLE = Natural's table with the edit in VALUES. Regions 0 to 5 are one group and 6 to 11 the other. Of each group the hardware
-# takes only the first region that a color is in, and it adds the two (camera, 2026-12-30). So region 0 has the pluses, region 6
-# the minuses, and Olympus's own regions are off.
-EDITED:
-    mov NATURAL_TABLE,a0
-    mov TABLE,a2
-    mov 757,d1
-1:  mov (a0),d0
-    mov d0,(a2)
-    inc4 a0
-    inc4 a2
-    add -1,d1
-    bne 1b
-    mov 0x41,d0
-    mov d0,(TABLE+3024)
-    clr d2
-    clr d3
-    call RECORD,[d2,d3],36
-    mov 6,d2
-    mov 1,d3
-    call RECORD,[d2,d3],36
-    mov TABLE,a0
-    clr d0
-    mov 757,d1
-1:  mov (a0),d2
-    add d2,d0
-    inc4 a0
-    add -1,d1
-    bne 1b
-    mov d0,d1                    # the sum of the table's words, to compare with the emulator's
-    mov (STANDARD),a0
-    mov %(table)d,d0
-    call log_put,[],0
-    ret [d2,d3,a2],16
-
-# d2 = the record, d3 = 0 the pluses, 1 the minuses
-RECORD:
-    mov d3,(8,sp)
-    mov 28,d0
-    mul d2,d0
-    mov d0,a2
-    add TABLE,a2
-    mov HEAD,a1
-    mov 7,d1
-1:  mov (a1),d0
-    mov d0,(a2)
-    inc4 a1
-    inc4 a2
-    add -1,d1
-    bne 1b
-    cmp 0,d3
-    beq 2f
-    mov (MINUS),d0               # the hue shift and the saturation, then the lightness
-    mov d0,(-16,a2)
-    movhu (MINUS+4),d0
-    movhu d0,(-12,a2)
-2:  clr d1                       # the record's curves: group (of 1344 B) and place (of 16 points)
-    cmp 6,d2
-    blt 3f
-    add -6,d2
-    mov 1344,d1
-3:  asl 5,d2
-    mov d1,a1
-    add TABLE+336,a1
-    add d2,a1
-    mov a1,(12,sp)               # the arrays of 2-byte points are at +768, +960 and +1152 of this
-    add d2,a1
-    mov a1,(16,sp)               # those of 4 bytes at 0 and +384
-    clr d2
-4:  mov WIDE,a0                  # the curves over chroma and luma are the same for every edit
-    mov d2,d0
-    cmp 8,d0
-    ble 5f
-    mov 8,d0
-5:  asl2 d0
-    mov (d0,a0),d1
-    mov d2,d0
-    asl2 d0
-    mov (16,sp),a1
-    add d0,a1
-    mov d1,(384,a1)
-    mov NARROW,a0
-    mov d2,d0
-    cmp 2,d0
-    ble 6f
-    mov 2,d0
-6:  add d0,d0
-    movhu (d0,a0),d1
-    mov d2,d0
-    add d0,d0
-    mov (12,sp),a1
-    add d0,a1
-    movhu d1,(768,a1)
-    mov 0x3F00,d1
-    movhu d1,(960,a1)
-    inc d2
-    cmp 16,d2
-    bne 4b
-    mov (8,sp),d2
-    mov (16,sp),a0
-    mov VALUES+1,a1
-    mov 4,d0
-    call CURVE,[d2,d3,a2,a3],40  # saturation over hue
-    mov (16,sp),a0
-    add 2,a0
-    mov VALUES,a1
-    mov 4,d0
-    call CURVE,[d2,d3,a2,a3],40  # hue shift over hue
-    mov (12,sp),a0
-    add 1152,a0
-    mov VALUES+2,a1
-    mov 2,d0
-    call CURVE,[d2,d3,a2,a3],40  # lightness over hue
-    ret [d2,d3],36
-
-# a0 = the first point, d0 = bytes between points, a1 = the first color's value, d2 = as d3 of RECORD
-CURVE:
-    mov d0,(8,sp)
-    mov a0,a2
-    mov a1,a3
-    mov d2,(12,sp)
-    clr d3
-    call LEVEL,[d2,d3],20
-    mov d0,d2
-1:  inc d3
-    call LEVEL,[d2,d3],20
-    mov d0,d1                    # the next level
-    sub d2,d0
-    and 255,d0
-    asl 8,d2
-    or d2,d0
-    movhu d0,(a2)
-    mov (8,sp),d0
-    add d0,a2
-    mov d1,d2
-    cmp 16,d3
-    bne 1b
-    ret [d2,d3,a2,a3],40
-
-# d3 = a node, a3 = the first color's value; (12) of CURVE's frame = the sign. d0 = the level, 0 to 63; keeps a2, a3
-LEVEL:
-    mov (32,sp),d0
-    mov d0,(8,sp)
-    and 15,d3
-    mov NODES,a0
-    movbu (d3,a0),d3             # two colors and the share of the second in sixths
-    mov d3,d0
-    and 7,d0
-    mov 3,d1
-    mul d0,d1
-    movbu (d1,a3),d0
-    extb d0
-    mov d3,d1
-    lsr 6,d1
-    beq 1f
-    inc d1
-1:  mov d1,d2
-    mov 6,d1
-    sub d2,d1
-    mul d1,d0
-    lsr 3,d3
-    and 7,d3
-    mov 3,d1
-    mul d3,d1
-    movbu (d1,a3),d1
-    extb d1
-    mul d2,d1
-    add d1,d0
-    mov (8,sp),d1
-    cmp 0,d1
-    beq 2f
-    not d0
-    inc d0
-2:  cmp 0,d0
-    bge 3f
-    clr d0
-3:  mov 384,d1                   # 6 sixths of 7 are 63
-    mul d1,d0
-    add 128,d0
-    asr 8,d0
-    ret [d2,d3],20
-
 # Star Light's place: all passes of the grain. a0 = the request, a1 = the module's state, as in every pass
 GRAIN:
     add -4,sp
-    mov GRAIN_PASSES,d0
+    mov POINT,d0
     call PASSES,[d2,d3,a2,a3],28
     ret [],4
 
@@ -523,7 +349,7 @@ GLOW:
     mov (4,sp),d1
     mov d2,a0
     mov %(glow)d,d0
-    call log_put,[],0
+    call LOG,[],0
     mov (16,sp),d0
     asl2 d0
     mov d0,a3                    # bytes of a line
@@ -669,7 +495,7 @@ ADD:
 1:  mov (24,sp),d1
     mov d2,a0
     mov %(add)d,d0
-    call log_put,[],0
+    call LOG,[],0
     mov 0x10000000,d0
     call ADDER,[d2,a2],12
     mov a0,(20,sp)

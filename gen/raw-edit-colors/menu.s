@@ -21,7 +21,7 @@
 .section .set,"ax"
     call SET,[d2,d3,a2],16       # was `call CONTROLLER,[],4`: a3 = the row whose value a key just changed
 
-.section .two,"ax"
+.text 0                          # the place of p03
 # After Olympus's loader of the slot's values: add the slot's Sharpness and Saturation. The loader leaves 0 there for a film
 # simulation, and the Picture Mode's own value for a normal Picture Mode. At 0 nothing changes.
 USE:
@@ -58,7 +58,7 @@ USE:
 READ:
     mov d0,d2
     mov d3,d0
-    call GETINFO,[],4
+    call GET,[],4
     extb d0
     cmp 632,d3
     bge 1f
@@ -67,37 +67,33 @@ READ:
     mov d3,d1
     mov a2,a0
     mov d2,d0
-    call log_put,[],0
+    call LOG,[],0
     mov a2,d0
     ret [d2,a2],12
 
 # The change check compares one number of 16 bits. With all values of the slot in it, a change of one value always gives another number.
 CHECK:
     mov d0,d3
-    call GETINFO,[],4
+    call GET,[],4
     mov d0,d2
-    mov 632,d0
-    cmp 524,d3
-    beq 1f
-    inc d0
-1:  call GETINFO,[],4
+    mov d3,d0
+    add 632-524,d0
+    call GET,[],4
     extb d0
     add d0,d2
     mov 446,d0
     cmp 524,d3
     beq 1f
     mov 550,d0
-1:  call GETINFO,[],4
+1:  call GET,[],4
     extb d0
     mov d0,d1
     asl2 d0
     add d1,d0
     add d0,d2
-    mov 1,d0
-    cmp 524,d3
-    beq 1f
-    inc d0
-1:  call LOAD,[d2,d3,a2],16
+    mov d3,d0
+    add -523,d0
+    call LOAD,[d2,d3,a2],16
     mov VALUES,a0
     mov 26,d3
 1:  mov d2,d0
@@ -121,7 +117,7 @@ LOAD:
     mov VALUES,a2
     mov 26,d3
 1:  mov d2,d0
-    call GETINFO,[],4
+    call GET,[],4
     movbu d0,(a2)
     inc a2
     inc d2
@@ -132,20 +128,20 @@ LOAD:
 # Reset Full sets setting 293 to 60 and leaves the two arrays: clear them then.
 FRESH:
     mov 293,d0
-    call GETINFO,[],4
+    call GET,[],4
     extbu d0
     cmp 60,d0
     bne 2f
     mov SLOT1,d2
 1:  mov d2,d0
     clr d1
-    call SETINFO,[d2,d3],12
+    call STORE,[d2,d3],12
     inc d2
     cmp SLOT1+126,d2
     bne 1b
     mov 293,d0
     clr d1
-    call SETINFO,[d2,d3],12
+    call STORE,[d2,d3],12
 2:  ret [d2],8
 
 # The strip opens: a2 = its page, d0 = the size to reserve.
@@ -179,7 +175,12 @@ ROW:
     call ALLOC,[],4
     ret [d2,d3,a2,a3],56
 
-.section .one,"ax"
+GET:
+    jmp GETINFO
+STORE:
+    jmp SETINFO
+
+.text 1                          # the places of p05 to p11
 # Olympus's table of the values that a setting can take has no record for these settings. The camera made lists of the records in
 # RAM when it started: put a record for each new row in front of them.
 LINK:
@@ -362,15 +363,9 @@ COPY:
     cmp 0,d2
     beq 1f
     add d1,a0
-1:  mov (a0),d0
-    mov d0,(a1)
-    inc4 a0
-    inc4 a1
-    add -4,d1
-    bne 1b
-    retf [],0
+1:  bra WORDS
 
-# a2 = a row: for each of its values, add {value, word} to a3; the words are at a1, d0 bytes apart
+# a2 = a row: for each of its values, add {value, word} to a3; the words are 16-bit numbers at a1, d0 bytes apart
 LIST:
     mov d0,(8,sp)
     mov (a2),a0
@@ -381,7 +376,7 @@ LIST:
     bne 2f                       # only Sharpness has a signed setting
     extb d3
 2:  mov d3,(a3)
-    mov (a1),d0
+    movhu (a1),d0
     mov d0,(4,a3)
     add 8,a3
     inc a0
@@ -391,14 +386,28 @@ LIST:
     bne 1b
     ret [d2,d3],20
 
-.section .text,"ax"
+.text 2                          # the places of p13 to p33
+# Copy d1 bytes from a0 to a1
+WORDS:
+    mov (a0),d0
+    mov d0,(a1)
+    inc4 a0
+    inc4 a1
+    add -4,d1
+    bne WORDS
+    retf [],0
+
+# A call to these three is 2 bytes shorter than one to the far routine.
+LOG:
+    jmp log_put
+
 # d0 = 0 to 4, hue to halation: the info id of the value that its row shows, for the open slot and the chosen color
 PLACE:
     mov d0,d2
     cmp 3,d2
     bge 1f
     mov SHOWN,d0
-    call GETINFO,[],4
+    call GET,[],4
     and 7,d0
     mov 3,d1
     mul d1,d0
@@ -414,23 +423,23 @@ SHOW:
     clr d3
 1:  mov d3,d0
     call PLACE,[d2],8
-    call GETINFO,[],4
+    call GET,[],4
     extb d0
     add 7,d0
     mov d0,d1
     mov SHOWN+1,d0
     add d3,d0
-    call SETINFO,[d2,d3],12
+    call STORE,[d2,d3],12
     inc d3
     cmp 5,d3
     bne 1b
     mov (SLOT),d0
     add 26,d0
-    call GETINFO,[],4
+    call GET,[],4
     mov 1,d1
     sub d0,d1
     mov SHOWN+6,d0
-    call SETINFO,[d2,d3],12
+    call STORE,[d2,d3],12
     ret [d2,d3],12
 
 # A key changed the value of a row.
@@ -461,22 +470,22 @@ SET:
     mov d0,a2
     mov SHOWN+1,d0
     add d3,d0
-    call GETINFO,[],4
+    call GET,[],4
     add -7,d0
     mov d0,d3
     and 255,d0
     mov d0,d1
     mov a2,d0
-    call SETINFO,[d2,d3],12
+    call STORE,[d2,d3],12
     mov a2,d1
     mov d3,a0
     mov %(set)d,d0
-    call log_put,[],0
+    call LOG,[],0
 4:  mov (SLOT),d2                # a new value while All Edits is Off switches it On
     add 26,d2
     mov d2,d0
     clr d1
-    call SETINFO,[d2,d3],12
+    call STORE,[d2,d3],12
 5:  call SHOW,[d2,d3],12
     call TEXT,[d2,d3,a2,a3],28
     bra 9f
@@ -488,11 +497,11 @@ SET:
 # The row All Edits. Off keeps the slot's values in the second part of the array and sets them to 0. On brings them back.
 ALL:
     mov SHOWN+6,d0
-    call GETINFO,[],4
+    call GET,[],4
     mov d0,a2                    # 1 On, 0 Off
     mov (SLOT),d0
     add 26,d0
-    call GETINFO,[],4
+    call GET,[],4
     add a2,d0
     cmp 1,d0
     beq 9f                       # no change: the end of the row
@@ -522,24 +531,24 @@ ALL:
     add 27,d0
     cmp 0,a2
     beq 5f
-    call GETINFO,[],4            # On
+    call GET,[],4            # On
     add d3,d0
     and 255,d0
     mov d0,d1
     mov a3,d0
-    call SETINFO,[d2,d3],12
+    call STORE,[d2,d3],12
     bra 6f
 5:  mov d0,(8,sp)                # Off
     mov a3,d0
-    call GETINFO,[],4
+    call GET,[],4
     sub d3,d0
     and 255,d0
     mov d0,d1
     mov (8,sp),d0
-    call SETINFO,[d2,d3],12
+    call STORE,[d2,d3],12
     mov a3,d0
     mov d3,d1
-    call SETINFO,[d2,d3],12
+    call STORE,[d2,d3],12
 6:  inc d2
     cmp 28,d2
     bne 1b
@@ -547,17 +556,17 @@ ALL:
     add 26,d0
     mov 1,d1
     sub a2,d1
-    call SETINFO,[d2,d3],12
+    call STORE,[d2,d3],12
     mov (SLOT),d1
     mov a2,a0
     mov %(all)d,d0
-    call log_put,[],0
+    call LOG,[],0
 9:  ret [d2,d3,a2,a3],28
 
 # Write the texts of the rows to their eight places of 64 bytes.
 TEXT:
     mov SHOWN,d0
-    call GETINFO,[],4
+    call GET,[],4
     and 7,d0
     mov d0,d3
     mov NAMES,a2                 # the name of the chosen color
@@ -582,14 +591,13 @@ TEXT:
     mov a0,a3
     mov a1,(8,sp)
     mov d3,d0
-    call GETINFO,[],4
+    call GET,[],4
     extb d0
     mov a3,a0
     mov (8,sp),a1
     cmp 0,d0
     beq 6f
     mov 43,d1                    # +
-    cmp 0,d0
     bge 5f
     mov 45,d1                    # -
     not d0
@@ -627,7 +635,7 @@ TEXT:
     beq 1f
     mov 1,d0
 1:  add 509,d0
-    call GETINFO,[],4
+    call GET,[],4
     mov 1,d1
     call CODE_OF,[d2,d3],12
     call NO_STAGE,[],0
@@ -652,14 +660,12 @@ PUTS:
 # d0 = an art code: 1 when the selector of the color tables 0x7E56E661 switches the stage off for it (Dramatic Tone), else 0
 NO_STAGE:
     extbu d0
-    cmp 96,d0
-    beq 1f
-    cmp 97,d0
-    beq 1f
-    cmp 165,d0
-    beq 1f
-    cmp 166,d0
-    beq 1f
+    add -96,d0
+    cmp 1,d0
+    bls 1f                       # 96, 97
+    add -69,d0
+    cmp 1,d0
+    bls 1f                       # 165, 166
     clr d0
     retf [],0
 1:  mov 1,d0

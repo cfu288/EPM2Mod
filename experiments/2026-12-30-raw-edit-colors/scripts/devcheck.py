@@ -20,14 +20,13 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(HERE.parents[1] / "2026-12-30-raw-edit-hsl" / "scripts"))
+sys.path[:0] = [str(HERE), str(HERE.parents[1] / "2026-12-30-raw-edit-hsl" / "scripts")]
+import arcs  # noqa: E402  isort:skip
 import labcheck as L  # noqa: E402  (it adds the emulator's folder to the path)
 import camera_run  # noqa: E402  isort:skip
 import emuenv  # noqa: E402  isort:skip
 import probecheck as Q  # noqa: E402  isort:skip
 
-hsl = L.hsl
-hsl.LEVEL = 384  # the rows have 7 steps
 SYM = {k: int(v, 16) for k, v in json.loads((ROOT / "data/specs/raw-edit-colors.json").read_text())["_symbols"].items()}
 COLOR_SPACE = 513  # of Custom1
 SOFT_FOCUS, DRAMATIC = 101, 109
@@ -116,7 +115,6 @@ def main() -> None:
         mode, adobe = int(item.split(":")[0]), item.endswith("adobe")
         run = opened(base, states["base"], mode, adobe)
         stock = Q.develop(run)
-        natural = run.peek(0x7E76C3C8, L.T.TABLE_BYTES)
         run.lab.process.kill()
         own = [e[0] for e in stock[0]["chain"]]
         for name, color, grain, halo in (("zero", 0, 0, 0), ("color", 1, 0, 0), ("grain", 0, 5, 0), ("halation", 0, 0, 7), ("all", 1, 7, 3)):
@@ -128,7 +126,10 @@ def main() -> None:
             bad = []
             edited = color and mode != DRAMATIC
             for x, y, preview in zip(got, stock, (True, False)):
-                want = hsl.edited_table(natural, colors) if edited else y["used"]
+                want = y["used"]
+                if edited:  # a film simulation has no regions of its own, and two filters have others than Natural
+                    kept = mode != 100 and int.from_bytes(want[L.T.MASK_AT :][:2], "little") == arcs.NATURAL_MASK
+                    want = arcs.table(colors, want if kept else None)[0]
                 if x["used"] != want:
                     bad.append("table")
                 if edited and not L.in_hardware(x["curves"], want):
