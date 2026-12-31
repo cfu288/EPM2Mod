@@ -152,32 +152,19 @@ export const features: Feature[] = [
     ],
   },
   {
-    id: 'raw-edit-sharpness',
-    guide: 'guide/raw-edit-sharpness',
-    name: 'Sharpness in RAW Data Edit',
-    summary: 'Make a RAW you develop in the camera crisper or softer, also with a film simulation.',
+    id: 'raw-edits',
+    guide: 'guide/raw-edits',
+    name: 'Edits in RAW Data Edit',
+    summary:
+      'Finish a RAW photo in the camera, also with a film simulation: adjust sharpness and saturation, change one color at a time, and add film grain or a red glow around bright lights.',
     steps: [
       'In playback, open a RAW photo, press OK, select RAW Data Edit, and press OK.',
-      'Select Custom1 or Custom2 and press RIGHT. Press DOWN until Sharpness appears, then press LEFT for softer or RIGHT for crisper.',
+      'Select Custom1 or Custom2 and press RIGHT. Press DOWN to move to an edit, then press RIGHT or LEFT to set its value.',
+      'To change one color, press DOWN until a color such as Blue: H0 S0 L0 appears and press RIGHT or LEFT to choose the color. Then press DOWN for its Hue, Saturation, or Luminance.',
       'Press OK, select Yes, and press OK.',
     ],
     screens: [
       { src: ui('raw-edit-custom1.png'), alt: 'RAW Data Edit with the cursor on Custom1' },
-      { src: ui('raw-edit-sharpness.png'), alt: 'The settings of Custom1 with Sharpness at +1' },
-    ],
-  },
-  {
-    id: 'raw-edit-colors',
-    guide: 'guide/raw-edit-colors',
-    name: 'Color, grain, and halation in RAW Data Edit',
-    summary: 'Change one color at a time, and add grain or a red glow, in a RAW you develop in the camera.',
-    steps: [
-      'In playback, open a RAW photo, press OK, select RAW Data Edit, and press OK.',
-      'Select Custom1 or Custom2 and press RIGHT. Press DOWN until a color such as Blue: H0 S0 L0 appears, then press RIGHT or LEFT to choose the color.',
-      'Press DOWN for its Hue, Saturation, or Luminance, or further down for Grain or Halation. Press RIGHT or LEFT to set the value.',
-      'Press OK, select Yes, and press OK.',
-    ],
-    screens: [
       { src: ui('raw-edit-color.png'), alt: 'The settings of Custom1 with blue selected: H+3 S0 L-4' },
       { src: ui('raw-edit-grain.png'), alt: 'The settings of Custom1 with Grain at +2' },
     ],

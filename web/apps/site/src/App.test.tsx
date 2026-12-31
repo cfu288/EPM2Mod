@@ -130,12 +130,12 @@ describe('Films', () => {
     expect(window.location.hash).toBe('#command-line')
   })
 
-  it('lists all 47 film simulations in the look pack: 12 in the ART menu, the rest to add', async () => {
+  it('lists all 48 film simulations in the look pack: 12 in the ART menu, the rest to add', async () => {
     render(<App />)
     const pack = screen.getByRole('region', { name: 'Create a look pack' })
     await userEvent.click(within(pack).getByRole('button', { name: 'Choose film simulations' }))
     expect(await within(pack).findAllByRole('button', { name: /^Move ART/ })).toHaveLength(12)
-    expect(within(pack).getAllByRole('button', { name: /^Add / })).toHaveLength(35)
+    expect(within(pack).getAllByRole('button', { name: /^Add / })).toHaveLength(36)
   })
 
   it('shows the license of each film simulation with its own terms', async () => {

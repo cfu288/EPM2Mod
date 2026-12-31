@@ -221,3 +221,9 @@ pass then takes 6.4 off. A calculation with the measured noise gives 248.6 for w
 - The passes in the other order: white 251.9, but black 6.4 (calculated). Black would then turn gray, which shows more.
 - Grain that fades out in white needs a weight that follows the brightness. The pass has one weight for the whole picture (V code), and no
   way to do this is known. Its cost is U, and only 23 B of code space are free.
+
+**The log failed in the first run of all seven cases, by a fault of the test.** The firmware logs every development: in the emulator, the three
+developments of `test_the_ways_in_natural` write six `raw_edit_start` records, a preview and a JPEG each, and none is lost. The test merged equal
+records in a row, and color edits all have the weights 0 and 0. It also compared the field `raw`, which the decoder adds. The rehearsal
+did not judge the log, because the emulator develops only with Debug Log Off at the start. Now the rehearsal switches it On after the
+start, and the case judges the records of each development by itself. `test_the_ways_in_natural` also measured the pale blue; it now measures the dark blue.
