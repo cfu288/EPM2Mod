@@ -47,16 +47,44 @@ SHOWN = 0xA05060A4
 GRAY = (176, 176, 176)
 
 
-def read(peek: Callable[[int, int], bytes]) -> tuple[bytes, bytes, bytes]:
+def newest_page(peek: Callable[[int, int], bytes]) -> Callable[[int], int]:
+    """Return a ``live`` for ``read``, for a program that reads the screen again and again.
+
+    Live view draws the two pages in turn, and no known word names the last one (camera 2026-12-31). So ``live`` compares
+    a strip of both with its last call and takes the page that changed. The camera draws the other one next. Until a
+    page changes, it keeps the page that ``SHOWN`` named last: a menu that closes still shows.
+    """
+    strips: list[bytes] = []
+    newest = PAGES[0]
+
+    def live(shown: int) -> int:
+        """Return the page that was drawn last."""
+        nonlocal strips, newest
+        if shown in PAGES:
+            strips, newest = [], shown
+            return shown
+        now = [peek(page + MIDDLE[0], 2048) for page in PAGES]
+        for page, old, new in zip(PAGES, strips, now):
+            if old != new:
+                newest = page
+        strips = now
+        return newest
+
+    return live
+
+
+def read(
+    peek: Callable[[int, int], bytes],
+    live: Callable[[int], int] = lambda shown: shown if shown in PAGES else PAGES[0],
+) -> tuple[bytes, bytes, bytes]:
     """Read what ``compose`` needs with ``peek(address, size)``: the planes, the palettes and the video page.
 
     1.8 MB in six reads. In live view and in playback the resizer can name a buffer of its own, and then both pages hold
-    the picture.
+    the picture. ``live`` gets the word at ``SHOWN`` and returns the page to read.
     """
     planes = b"".join(peek(PLANES + at, size) for at, size in VISIBLE)
     palettes = peek(PALETTES, PALETTES_SIZE)
-    shown = int.from_bytes(peek(SHOWN, 4), "little")
-    page = shown if shown in PAGES else PAGES[0]
+    page = live(int.from_bytes(peek(SHOWN, 4), "little"))
     return planes, palettes, peek(page, PAGE_VISIBLE)
 
 
@@ -96,12 +124,12 @@ def compose(planes: bytes, palettes: bytes, video: Any) -> Any:
         screen = np.empty((H, W, 3), np.uint8)
         screen[:] = GRAY if isinstance(video, bytes) else video
 
-    drawn: Any = np.frombuffer(planes, np.uint8)
-    menus = drawn[: 896 * H].reshape(H, 896)[:, :W] & 127
+    data: Any = np.frombuffer(planes, np.uint8)
+    menus = data[: 896 * H].reshape(H, 896)[:, :W] & 127
     shade, frames = (
         # the low half of a byte is its left pixel
         np.stack((half & 15, half >> 4), axis=-1).reshape(H, 896)[:, :W]
-        for half in drawn[896 * H :].reshape(2, H, 448)
+        for half in data[896 * H :].reshape(2, H, 448)
     )
     words: Any = np.array(struct.unpack_from("<144I", palettes))
     for plane, palette in (
@@ -112,9 +140,11 @@ def compose(planes: bytes, palettes: bytes, video: Any) -> Any:
         # a palette word: opacity 0 to 15, Cr, Cb, Y
         color: Any = np.array(palette)
         a, cr, cb, y = (color >> shift & 255 for shift in (24, 16, 8, 0))
-        opacity = ((a & 15) / 15)[plane][..., None]
-        over = rgb(y, cb, cr)[plane] * opacity
-        screen = (screen * (1 - opacity) + over).astype(np.uint8)
+        opacity = (a & 15) / 15
+        drawn = opacity[plane] > 0  # most of a plane is clear
+        used = plane[drawn]
+        over = opacity[used][:, None]
+        screen[drawn] = screen[drawn] * (1 - over) + rgb(y, cb, cr)[used] * over
     return screen
 
 

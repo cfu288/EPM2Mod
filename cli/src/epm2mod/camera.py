@@ -24,6 +24,7 @@ import math
 import re
 import struct
 import threading
+import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -69,7 +70,7 @@ from .paths import RepoPaths
 if TYPE_CHECKING:
     from PIL.Image import Image
 
-    from . import camtether, camwebcam
+    from . import camrecord, camtether, camwebcam
 
 #: The names of ``Camera.press``: ``camprim.Key``'s, and the emulator's for three of them.
 KEYS = {
@@ -92,6 +93,8 @@ FILES_OF = {"both": ("JPG", "ORF"), "raw": ("ORF",), "jpeg": ("JPG",)}
 #: MOV_TASK's states (cammovie.MOV_STATE) in which a movie is not whole on the card yet: 5 starts, 6 records, 10 and 11
 #: close the file. In 10 the card is idle and the refresh answers "done", without the movie (camera 2026-12-26, 5 of 8).
 MOVIE_OPEN = (5, 6, 10, 11)
+#: How long ``record`` leaves the link free after each read (s).
+FREE_LINK = 0.001
 #: The function of the movie button (setting 48), and its first value that is a Myset.
 MOVIE_FUNCTION, MYSET1 = 48, 2263
 #: The menu's data model (lab-serve.mjs MODEL) and the uncached view that peek reads.
@@ -1265,11 +1268,53 @@ class Camera(Menu):
         Raises:
             UnavailableError: a movie or a webcam session is running, numpy or Pillow is missing, or the link failed.
         """
+        return camshot.image(
+            camshot.compose(
+                *self._shows("no screenshot", lambda: camshot.read(self.peek))
+            )
+        )
+
+    @contextlib.contextmanager
+    def record(self, path: Path) -> Iterator[camrecord.Recording]:
+        """Record what the camera's screen shows into the MP4 file ``path`` while a ``with`` block runs.
+
+        Press keys in the block. Reads camera memory only, as ``screenshot`` does, and writes nothing to the card. The
+        block's end waits until the video is encoded. A ``restart``, a ``movie`` or a pulled cable ends the recording.
+
+        Example:
+            >>> camera.live_view()
+            >>> with camera.record(Path("menu.mp4")) as video:
+            ...     camera.press("MENU DOWN")
+            ...     video.wait(2)
+
+        Raises:
+            UnavailableError: a movie or a webcam session is running, PyAV or numpy is missing, or the link failed. The
+                file has what came before a failure.
+            FileError: the file cannot be written.
+        """
+        from . import camrecord
+
+        def peek(at: int, n: int) -> bytes:
+            """Read, then leave the link free for a moment: without it, a key press waits for its turn with no limit."""
+            data = self.peek(at, n)
+            time.sleep(FREE_LINK)
+            return data
+
+        live = camshot.newest_page(peek)
+        with camrecord.recording(
+            lambda: self._shows("no recording", lambda: camshot.read(peek, live)), path
+        ) as video:
+            yield video
+
+    def _shows(
+        self, refusal: str, read: Callable[[], tuple[bytes, bytes, bytes]]
+    ) -> tuple[bytes, bytes, bytes]:
+        """Return what ``read`` (``camshot.read``) gives, unless a movie or a webcam session is running."""
         if self.word(cammovie.MOV_STATE) in MOVIE_OPEN:
             raise UnavailableError(
-                "no screenshot: the camera records a movie or streams as a webcam"
+                f"{refusal}: the camera records a movie or streams as a webcam"
             )
-        return camshot.image(camshot.compose(*camshot.read(self.peek)))
+        return read()
 
     def shutter_count(self) -> int:
         """Return the total number of shots the camera has taken.
