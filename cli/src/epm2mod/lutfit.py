@@ -1046,7 +1046,9 @@ def fit_lut(
     settings: Any,
     progress: Any = None,
 ) -> Any:
-    """Fit a LUT as a film simulation (the page's fit fitLut); return the stages as the look file stores them, and the costs."""
+    """Fit a LUT as a film simulation (the page's fit fitLut); return the stages as the look file stores them, and the costs.
+    ``base``: the best fit without Natural's 12-region table, when the best one of all keeps the table on.
+    """
     m = load_model(data, fw)
     pt = data["patches"]
     u, jpg = np.array(pt["u"], float).reshape(-1, 3), np.array(
@@ -1221,48 +1223,59 @@ def fit_lut(
         fits.append(run(name, p0))
         m["regions"] = regions
         fits.append(run(f"{name}, table", fits[-1][3]))
-    good = [f for f in fits if f[1] < GRAY_LIMIT]
-    chosen = min(good, key=lambda f: f[0]) if good else min(fits, key=lambda f: f[1])
-    _, gray, stages, _, m["regions"] = chosen
-    G, gain, S, H, A, Pq, cb, cr = stages
-    # the prediction of every patch with the values as written (the page's fit)
-    r0, g0, b0 = render_pre(
-        m, G, gain * m["satPerGain"], S, H, Pq, u[:, 0], u[:, 1], u[:, 2]
-    )
-    predicted = np.clip(np.stack(chroma_stored(r0, g0, b0, cb, cr), 1), 0, 255)
-    pl, pa, pb = srgb_to_lab(predicted[:, 0], predicted[:, 1], predicted[:, 2])
-    de = de2000(pl, pa, pb, target[:, 0], target[:, 1], target[:, 2])
-    bright = (np.array(kind) == KIND_GRAY_RAMP) & (target[:, 0] > HIGHLIGHT_L)
-    shift = (
-        seqsum(pl[bright] - target[bright, 0]) / int(bright.sum())
-        if bright.any()
-        else 0.0
-    )
-    at_limit = (
-        gain >= rint(hi[I_SAT] / m["satPerGain"])
-        or any(abs(v) >= hi[I_S] for v in S)
-        or any(abs(v) >= hi[I_H] for v in H)
-    )
-    return {
-        "score": score(target, kind, de),
-        "predicted": predicted,
-        "de": de,
-        "highlight_shift": shift,
-        "at_limit": at_limit,
-        "G": np.array(G),
-        "gain": gain,
-        "S": S,
-        "H": H,
-        "A": A,
-        "P": Pq,
-        "cb": cb,
-        "cr": cr,
-        "natural_regions": bool(m["regions"]),
-        "gray": gray,
-        "grays": grays_of,
-        "mono": mono,
-        "costs": costs,
-    }
+
+    def best(found: Any) -> Any:
+        """Return the fit that the camera gets from ``found``, with the prediction of every patch and its score."""
+        good = [f for f in found if f[1] < GRAY_LIMIT]
+        chosen = (
+            min(good, key=lambda f: f[0]) if good else min(found, key=lambda f: f[1])
+        )
+        _, gray, stages, _, m["regions"] = chosen
+        G, gain, S, H, A, Pq, cb, cr = stages
+        # the prediction of every patch with the values as written (the page's fit)
+        r0, g0, b0 = render_pre(
+            m, G, gain * m["satPerGain"], S, H, Pq, u[:, 0], u[:, 1], u[:, 2]
+        )
+        predicted = np.clip(np.stack(chroma_stored(r0, g0, b0, cb, cr), 1), 0, 255)
+        pl, pa, pb = srgb_to_lab(predicted[:, 0], predicted[:, 1], predicted[:, 2])
+        de = de2000(pl, pa, pb, target[:, 0], target[:, 1], target[:, 2])
+        bright = (np.array(kind) == KIND_GRAY_RAMP) & (target[:, 0] > HIGHLIGHT_L)
+        shift = (
+            seqsum(pl[bright] - target[bright, 0]) / int(bright.sum())
+            if bright.any()
+            else 0.0
+        )
+        at_limit = (
+            gain >= rint(hi[I_SAT] / m["satPerGain"])
+            or any(abs(v) >= hi[I_S] for v in S)
+            or any(abs(v) >= hi[I_H] for v in H)
+        )
+        return {
+            "score": score(target, kind, de),
+            "predicted": predicted,
+            "de": de,
+            "highlight_shift": shift,
+            "at_limit": at_limit,
+            "G": np.array(G),
+            "gain": gain,
+            "S": S,
+            "H": H,
+            "A": A,
+            "P": Pq,
+            "cb": cb,
+            "cr": cr,
+            "natural_regions": bool(m["regions"]),
+            "gray": gray,
+            "grays": grays_of,
+            "mono": mono,
+            "costs": costs,
+        }
+
+    # the best fit without the table goes along for a firmware that cannot read the table (look level 1)
+    chosen = best(fits)
+    if chosen["natural_regions"]:
+        chosen["base"] = best([f for f in fits if not f[4]])
+    return chosen
 
 
 # ---- the page's groups ----

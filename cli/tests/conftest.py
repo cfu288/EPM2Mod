@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import json
 import os
 import re
@@ -46,7 +47,7 @@ from envs import (  # noqa: E402
     webcam_movies,
 )
 
-from epm2mod import camshell, macptp, testcases  # noqa: E402
+from epm2mod import camconnect, camshell, macptp, testcases  # noqa: E402
 from epm2mod.testcases import (  # noqa: E402
     ASKED,
     CAMERA,
@@ -206,6 +207,9 @@ def pytest_configure(config: pytest.Config) -> None:
             import usb.core
 
             usb.core.find = no_usb
+        # films set and look pack look for a camera by themselves: here there is none
+        real = camconnect.camera_label
+        camconnect.camera_label = functools.wraps(real)(lambda data: None)
         opened, start, helper = (
             macptp._open_mtp,
             macptp.start_helper,

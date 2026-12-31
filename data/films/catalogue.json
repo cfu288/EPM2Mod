@@ -6,7 +6,9 @@
    "film": "Kodak Portra 400",
    "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/portra-n2.npz",
+   "fits": [
+    "data/films/fits/portra-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -16,7 +18,9 @@
    "film": "Kodak Gold 200",
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
-   "fit": "data/films/fits/gold200-n2.npz",
+   "fits": [
+    "data/films/fits/gold200-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -26,7 +30,9 @@
    "film": "Fujifilm Superia X-tra 400",
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
-   "fit": "data/films/fits/superia400-n2.npz",
+   "fits": [
+    "data/films/fits/superia400-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -36,7 +42,9 @@
    "film": "Fuji Superia Reala",
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
-   "fit": "data/films/fits/superia-reala-n2.npz",
+   "fits": [
+    "data/films/fits/superia-reala-n2.npz"
+   ],
    "note": "simulated with Spectral Film LUT; camera-corrected",
    "license": ""
   },
@@ -46,7 +54,9 @@
    "film": "Fuji Natura 1600",
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
-   "fit": "data/films/fits/natura-1600-n2.npz",
+   "fits": [
+    "data/films/fits/natura-1600-n2.npz"
+   ],
    "note": "simulated with Spectral Film LUT; camera-corrected",
    "license": ""
   },
@@ -56,7 +66,9 @@
    "film": "Kodak Kodachrome 64",
    "kind": "Slide",
    "medium": "slide",
-   "fit": "data/films/fits/kodachrome64-n2.npz",
+   "fits": [
+    "data/films/fits/kodachrome64-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -66,7 +78,9 @@
    "film": "Kodak Ektachrome 100",
    "kind": "Slide",
    "medium": "slide",
-   "fit": "data/films/fits/ektachrome-n2.npz",
+   "fits": [
+    "data/films/fits/ektachrome-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -76,7 +90,9 @@
    "film": "Fuji Velvia 50",
    "kind": "Slide",
    "medium": "slide",
-   "fit": "data/films/fits/velvia-50-n2.npz",
+   "fits": [
+    "data/films/fits/velvia-50-n2.npz"
+   ],
    "note": "simulated with Spectral Film LUT; camera-corrected",
    "license": ""
   },
@@ -86,7 +102,9 @@
    "film": "Kodak Vision3 500T",
    "kind": "Cinema, tungsten light",
    "medium": "cinema negative, on Kodak 2383 print film",
-   "fit": "data/films/fits/vision3500t-n2.npz",
+   "fits": [
+    "data/films/fits/vision3500t-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -96,7 +114,9 @@
    "film": "Fuji FP-100C",
    "kind": "Instant",
    "medium": "instant peel-apart film",
-   "fit": "data/films/fits/fp-100c-n2.npz",
+   "fits": [
+    "data/films/fits/fp-100c-n2.npz"
+   ],
    "note": "simulated with Spectral Film LUT; camera-corrected",
    "license": ""
   },
@@ -106,7 +126,9 @@
    "film": "Kodak Tri-X Reversal 7266",
    "kind": "Black and white",
    "medium": "black-and-white reversal film",
-   "fit": "data/films/fits/trix-n3.npz",
+   "fits": [
+    "data/films/fits/trix-n3.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -116,7 +138,9 @@
    "film": "Kodak Double-X 5222",
    "kind": "Black and white",
    "medium": "black-and-white negative, on Kodak 2302 print film",
-   "fit": "data/films/fits/doublex3.npz",
+   "fits": [
+    "data/films/fits/doublex3.npz"
+   ],
    "note": "no grain",
    "license": ""
   },
@@ -126,7 +150,9 @@
    "film": "Kodak Portra 800",
    "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/portra800-n2.npz",
+   "fits": [
+    "data/films/fits/portra800-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -136,7 +162,9 @@
    "film": "Kodak Ektar 100",
    "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/ektar100-n2.npz",
+   "fits": [
+    "data/films/fits/ektar100-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -146,7 +174,9 @@
    "film": "Kodak UltraMax 400",
    "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/ultramax400-n2.npz",
+   "fits": [
+    "data/films/fits/ultramax400-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -156,7 +186,9 @@
    "film": "Fujifilm Pro 400H",
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
-   "fit": "data/films/fits/pro400h-n2.npz",
+   "fits": [
+    "data/films/fits/pro400h-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -166,7 +198,9 @@
    "film": "Kodak Portra 160",
    "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/portra160-n2.npz",
+   "fits": [
+    "data/films/fits/portra160-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -176,7 +210,9 @@
    "film": "Fuji Pro 160S",
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
-   "fit": "data/films/fits/pro-160s-n2.npz",
+   "fits": [
+    "data/films/fits/pro-160s-n2.npz"
+   ],
    "note": "simulated with Spectral Film LUT; camera-corrected",
    "license": ""
   },
@@ -186,7 +222,9 @@
    "film": "Fujifilm C200",
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
-   "fit": "data/films/fits/c200-n2.npz",
+   "fits": [
+    "data/films/fits/c200-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -196,7 +234,9 @@
    "film": "Agfa Vista 100",
    "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/agfa-vista-100-n2.npz",
+   "fits": [
+    "data/films/fits/agfa-vista-100-n2.npz"
+   ],
    "note": "simulated with Spectral Film LUT; camera-corrected",
    "license": ""
   },
@@ -206,7 +246,9 @@
    "film": "Kodak Vericolor III",
    "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/vericolor-iii-n2.npz",
+   "fits": [
+    "data/films/fits/vericolor-iii-n2.npz"
+   ],
    "note": "simulated with Spectral Film LUT; camera-corrected",
    "license": ""
   },
@@ -216,7 +258,9 @@
    "film": "Kodak Aerocolor IV 2460",
    "kind": "Color negative",
    "medium": "aerial negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/aerocolor-iv-n2.npz",
+   "fits": [
+    "data/films/fits/aerocolor-iv-n2.npz"
+   ],
    "note": "simulated with Spectral Film LUT; camera-corrected",
    "license": ""
   },
@@ -226,7 +270,9 @@
    "film": "Kodak Portra 800, pushed 1 stop",
    "kind": "Color negative, approximate colors",
    "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/portra800push1-n2.npz",
+   "fits": [
+    "data/films/fits/portra800push1-n2.npz"
+   ],
    "note": "less accurate than the others",
    "license": ""
   },
@@ -236,7 +282,9 @@
    "film": "Kodak Portra 800, pushed 2 stops",
    "kind": "Color negative, approximate colors",
    "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/portra800push2-n2.npz",
+   "fits": [
+    "data/films/fits/portra800push2-n2.npz"
+   ],
    "note": "less accurate than the others",
    "license": ""
   },
@@ -246,7 +294,9 @@
    "film": "Fujifilm Velvia 100",
    "kind": "Slide",
    "medium": "slide",
-   "fit": "data/films/fits/velvia100-n2.npz",
+   "fits": [
+    "data/films/fits/velvia100-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -256,7 +306,9 @@
    "film": "Fujifilm Provia 100F",
    "kind": "Slide",
    "medium": "slide",
-   "fit": "data/films/fits/provia100f-n2.npz",
+   "fits": [
+    "data/films/fits/provia100f-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -266,7 +318,9 @@
    "film": "Kodak Vision3 250D",
    "kind": "Cinema, daylight",
    "medium": "cinema negative, on Kodak 2383 print film",
-   "fit": "data/films/fits/vision3250d-n2.npz",
+   "fits": [
+    "data/films/fits/vision3250d-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -276,7 +330,9 @@
    "film": "Kodak Vision3 200T",
    "kind": "Cinema, tungsten light",
    "medium": "cinema negative, on Kodak 2383 print film",
-   "fit": "data/films/fits/vision3200t-n2.npz",
+   "fits": [
+    "data/films/fits/vision3200t-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -286,7 +342,9 @@
    "film": "Kodak Vision3 50D",
    "kind": "Cinema, daylight",
    "medium": "cinema negative, on Kodak 2383 print film",
-   "fit": "data/films/fits/vision350d-n2.npz",
+   "fits": [
+    "data/films/fits/vision350d-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -296,7 +354,9 @@
    "film": "Kodak Verita 200D",
    "kind": "Cinema, daylight",
    "medium": "cinema negative, on Kodak 2383 print film",
-   "fit": "data/films/fits/verita200d-n2.npz",
+   "fits": [
+    "data/films/fits/verita200d-n2.npz"
+   ],
    "note": "camera-corrected",
    "license": ""
   },
@@ -306,7 +366,9 @@
    "film": "Kodak EXR 200T 5293",
    "kind": "Cinema, tungsten light",
    "medium": "cinema negative, on Kodak 2383 print film",
-   "fit": "data/films/fits/exr-200t-n2.npz",
+   "fits": [
+    "data/films/fits/exr-200t-n2.npz"
+   ],
    "note": "simulated with Spectral Film LUT; camera-corrected",
    "license": ""
   },
@@ -316,7 +378,9 @@
    "film": "Fuji Eterna 500",
    "kind": "Cinema, tungsten light",
    "medium": "cinema negative, on Fuji Eterna-CP 3513DI print film",
-   "fit": "data/films/fits/eterna-500-n2.npz",
+   "fits": [
+    "data/films/fits/eterna-500-n2.npz"
+   ],
    "note": "simulated with Spectral Film LUT; camera-corrected",
    "license": ""
   },
@@ -326,7 +390,9 @@
    "film": "Fujifilm Nostalgic Neg.",
    "kind": "Color negative",
    "medium": "Fujifilm Camera Profiles by abpy",
-   "fit": "data/films/fits/nostalgic-neg.npz",
+   "fits": [
+    "data/films/fits/nostalgic-neg.npz"
+   ],
    "note": "camera-checked",
    "license": "CC BY-NC-SA 4.0"
   },
@@ -336,7 +402,9 @@
    "film": "Fujifilm Classic Neg.",
    "kind": "Color negative",
    "medium": "Fujifilm Camera Profiles by abpy",
-   "fit": "data/films/fits/classic-neg.npz",
+   "fits": [
+    "data/films/fits/classic-neg.npz"
+   ],
    "note": "camera-checked",
    "license": "CC BY-NC-SA 4.0"
   },
@@ -346,7 +414,9 @@
    "film": "Fujifilm Eterna Bleach Bypass",
    "kind": "Cinema, bleach bypass",
    "medium": "Fujifilm Camera Profiles by abpy",
-   "fit": "data/films/fits/bleach-bypass.npz",
+   "fits": [
+    "data/films/fits/bleach-bypass.npz"
+   ],
    "note": "camera-checked",
    "license": "CC BY-NC-SA 4.0"
   },
@@ -356,7 +426,9 @@
    "film": "Polaroid Time Zero, expired",
    "kind": "Instant",
    "medium": "RawTherapee Film Simulation Collection",
-   "fit": "data/films/fits/time-zero.npz",
+   "fits": [
+    "data/films/fits/time-zero.npz"
+   ],
    "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
@@ -366,7 +438,9 @@
    "film": "Polaroid PX-100UV+, cold",
    "kind": "Instant",
    "medium": "RawTherapee Film Simulation Collection",
-   "fit": "data/films/fits/px-100-cold.npz",
+   "fits": [
+    "data/films/fits/px-100-cold.npz"
+   ],
    "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
@@ -376,7 +450,9 @@
    "film": "Polaroid PX-70",
    "kind": "Instant",
    "medium": "RawTherapee Film Simulation Collection",
-   "fit": "data/films/fits/px-70.npz",
+   "fits": [
+    "data/films/fits/px-70.npz"
+   ],
    "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
@@ -386,7 +462,9 @@
    "film": "Soft Warming",
    "kind": "Creative",
    "medium": "RawTherapee Film Simulation Collection",
-   "fit": "data/films/fits/soft-warming.npz",
+   "fits": [
+    "data/films/fits/soft-warming.npz"
+   ],
    "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
@@ -396,7 +474,9 @@
    "film": "Edgy Ember",
    "kind": "Creative",
    "medium": "RawTherapee Film Simulation Collection",
-   "fit": "data/films/fits/edgy-ember.npz",
+   "fits": [
+    "data/films/fits/edgy-ember.npz"
+   ],
    "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
@@ -406,7 +486,9 @@
    "film": "Polaroid Polachrome",
    "kind": "Instant",
    "medium": "RawTherapee Film Simulation Collection",
-   "fit": "data/films/fits/polachrome.npz",
+   "fits": [
+    "data/films/fits/polachrome.npz"
+   ],
    "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
@@ -416,7 +498,9 @@
    "film": "Fuji 160C",
    "kind": "Color negative",
    "medium": "RawTherapee Film Simulation Collection",
-   "fit": "data/films/fits/fuji-160c.npz",
+   "fits": [
+    "data/films/fits/fuji-160c.npz"
+   ],
    "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
@@ -426,7 +510,9 @@
    "film": "Kodak Elite Color 400",
    "kind": "Color negative",
    "medium": "RawTherapee Film Simulation Collection",
-   "fit": "data/films/fits/elite-color-400.npz",
+   "fits": [
+    "data/films/fits/elite-color-400.npz"
+   ],
    "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
@@ -436,7 +522,9 @@
    "film": "Crisp Winter",
    "kind": "Creative",
    "medium": "RawTherapee Film Simulation Collection",
-   "fit": "data/films/fits/crisp-winter.npz",
+   "fits": [
+    "data/films/fits/crisp-winter.npz"
+   ],
    "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
@@ -446,7 +534,9 @@
    "film": "Futuristic Bleak",
    "kind": "Creative",
    "medium": "RawTherapee Film Simulation Collection",
-   "fit": "data/films/fits/futuristic-bleak.npz",
+   "fits": [
+    "data/films/fits/futuristic-bleak.npz"
+   ],
    "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   },
@@ -456,7 +546,9 @@
    "film": "Moonlight",
    "kind": "Creative",
    "medium": "RawTherapee Film Simulation Collection",
-   "fit": "data/films/fits/moonlight.npz",
+   "fits": [
+    "data/films/fits/moonlight.npz"
+   ],
    "note": "camera-checked; oranges and yellows slightly off",
    "license": "CC BY-SA 4.0"
   },
@@ -466,7 +558,9 @@
    "film": "Smokey",
    "kind": "Creative",
    "medium": "RawTherapee Film Simulation Collection",
-   "fit": "data/films/fits/smokey.npz",
+   "fits": [
+    "data/films/fits/smokey.npz"
+   ],
    "note": "camera-checked",
    "license": "CC BY-SA 4.0"
   }

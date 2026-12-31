@@ -4,7 +4,7 @@ import { choicesOf, lookFile, PRESET, presetSlots, slots } from '@epm2mod/ui'
 import App from './App'
 import type { Job } from './api'
 
-const BUILD = { name: 'card-looks-4', what: 'Film simulations', sha256: 'ab'.repeat(32) }
+const BUILD = { name: 'card-looks-4', what: 'Film simulations', sha256: 'ab'.repeat(32), label: '2027.02.01', level: 1 }
 const DEFAULT = choicesOf(presetSlots())
 const CARD = {
   path: '/media/u/CARD',
@@ -13,6 +13,7 @@ const CARD = {
   free: 31e9,
   label: 'CARD, 32.0 GB (31.0 GB free), /media/u/CARD',
   camera: false,
+  firmware: null as string | null,
 }
 const OTHER = { ...CARD, path: '/media/u/OTHER', name: 'OTHER', label: 'OTHER' }
 
@@ -72,7 +73,7 @@ function cameraSteps(body: MakeBody) {
 }
 
 /** A fake `epm2mod serve`: it records the calls to /api/make and ends each job at once. */
-function server(cards = [CARD]) {
+function server(cards = [CARD], label: string | null = null) {
   const made: unknown[] = []
   let job: Job | null = null
   const reply = (value: unknown) => Promise.resolve(new Response(JSON.stringify(value), { status: 200 }))
@@ -83,6 +84,7 @@ function server(cards = [CARD]) {
       if (path === '/api/build') return reply(BUILD)
       if (path === '/api/cards') return reply(cards)
       if (path === '/api/job') return reply(job)
+      if (path === '/api/tether') return reply({ status: 'idle', folder: '', only: 'both', supported: false, label })
       if (path === '/api/quit') return reply({ ok: true })
       if (path === '/api/make') {
         const body = JSON.parse(init?.body as string) as MakeBody
@@ -256,8 +258,8 @@ describe('the local app', () => {
 
   it('keeps its default film simulations: the look file of the repository tool', async () => {
     expect(PRESET).toHaveLength(12)
-    expect(await sha256(lookFile(presetSlots()))).toBe(
-      'd566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598',
+    expect(await sha256(lookFile(presetSlots(), 1))).toBe(
+      '6a8e3b8b4e58685f7b73f0a21b840aafffcb3b848264aa8eeae5098251579db8',
     )
   })
 
@@ -399,6 +401,79 @@ describe('the local app', () => {
     const steps = await screen.findByRole('list', { name: 'Install steps' })
     expect(steps).toHaveTextContent('Copy DCOLYMP and EPM2LOOK.BIN to the top of the SD card.')
     expect(steps).toHaveTextContent('MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK.')
+  })
+})
+
+describe('the version of the camera', () => {
+  const films = async (user: ReturnType<typeof userEvent.setup>) => {
+    await next(user)
+    await user.click(screen.getByRole('radio', { name: 'Film simulations only' }))
+    await next(user)
+  }
+  const version = () => screen.getByRole('combobox', { name: "Your camera's firmware" })
+
+  it('an update keeps the film simulations unless the user chooses others, and says how to get new versions', async () => {
+    const made = server([CARD], '2026.12.11')
+    const user = userEvent.setup()
+    render(<App />)
+    await next(user)
+    await next(user)
+    const buttons = screen.getAllByRole('button', { name: /film simulations$/ }).map((b) => b.textContent)
+    expect(buttons.at(-1)).toBe("Keep the camera's film simulations") // the main choice is last
+    await user.click(screen.getByRole('button', { name: "Keep the camera's film simulations" }))
+    expect(made).toEqual([{ firmware: 'epm2mod', choices: [], card: CARD.path, no_stabilizer: false }])
+    expect(await screen.findByText(/film simulations stay as they are/)).toBeInTheDocument()
+  })
+
+  it('a first install, from a camera with Olympus firmware, has the default ones as the main choice', async () => {
+    server([CARD], '')
+    const user = userEvent.setup()
+    render(<App />)
+    await next(user)
+    await next(user)
+    const buttons = screen.getAllByRole('button', { name: /film simulations$/ }).map((b) => b.textContent)
+    expect(buttons.at(-1)).toBe('Use the default film simulations')
+  })
+
+  it('is read from the camera, and the look pack is for it', async () => {
+    const made = server([{ ...CARD, firmware: '2026.11.30' }], '2026.12.11')
+    const user = userEvent.setup()
+    render(<App />)
+    await films(user)
+    expect(version()).toHaveValue('2026.12.11')
+    expect(version()).toHaveAccessibleDescription('Read from the connected camera.')
+    await user.click(screen.getByRole('button', { name: 'Write to SD card' }))
+    expect(made).toMatchObject([{ firmware: 'films', camera_firmware: '2026.12.11' }])
+  })
+
+  it("without a camera, the card's update file selects it, and the user can change it", async () => {
+    const made = server([{ ...CARD, firmware: '2026.11.30' }])
+    const user = userEvent.setup()
+    render(<App />)
+    await films(user)
+    expect(version()).toHaveValue('2026.11.30')
+    expect(version()).toHaveAccessibleDescription(/^The update file on the SD card has this version/)
+    await user.selectOptions(version(), '2026.12.29')
+    await user.click(screen.getByRole('button', { name: 'Write to SD card' }))
+    expect(made).toMatchObject([{ camera_firmware: '2026.12.29' }])
+  })
+
+  it('without either, the newest is selected', async () => {
+    server()
+    const user = userEvent.setup()
+    render(<App />)
+    await films(user)
+    expect(version()).toHaveValue(BUILD.label)
+  })
+
+  it('a camera that is too old gets no look pack', async () => {
+    server([CARD], '2026.11.18')
+    const user = userEvent.setup()
+    render(<App />)
+    await films(user)
+    expect(version()).toHaveValue('2026.11.18')
+    expect(screen.getByRole('button', { name: 'Write to SD card' })).toBeDisabled()
+    expect(screen.getByRole('alert')).toHaveTextContent('EPM2Mod 2026.11.18 is too old for these film simulations.')
   })
 })
 

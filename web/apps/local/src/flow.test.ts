@@ -2,7 +2,15 @@ import type { Job } from './api'
 import { canGo, initial, noStabilizer, onTimeline, reduce, type Action, type State } from './flow'
 
 const run = (...actions: Action[]) => actions.reduce(reduce, initial)
-const CARD = { path: '/media/u/CARD', name: 'CARD', size: 32e9, free: 31e9, label: 'CARD', camera: false }
+const CARD = {
+  path: '/media/u/CARD',
+  name: 'CARD',
+  size: 32e9,
+  free: 31e9,
+  label: 'CARD',
+  camera: false,
+  firmware: null,
+}
 const job = (over: Partial<Job>): Job => ({
   job: 1,
   firmware: 'epm2mod',
@@ -29,10 +37,10 @@ describe('the installer flow', () => {
     expect(run({ type: 'go', step: 'firmware' }).step).toBe('start')
     expect(run({ type: 'zip', zip: true }, { type: 'go', step: 'firmware' }).step).toBe('firmware')
     expect(run({ type: 'cards', cards: [CARD, { ...CARD, path: '/b' }] }).card).toBe('')
-    expect(run({ type: 'cards', cards: [CARD, { ...CARD, path: '/b', camera: true }] }).card).toBe('/b')
+    expect(run({ type: 'cards', cards: [CARD, { ...CARD, path: '/b', camera: true, firmware: null }] }).card).toBe('/b')
     const both = [
-      { ...CARD, camera: true },
-      { ...CARD, path: '/b', camera: true },
+      { ...CARD, camera: true, firmware: null },
+      { ...CARD, path: '/b', camera: true, firmware: null },
     ]
     expect(run({ type: 'cards', cards: both }).card).toBe('')
   })
@@ -65,7 +73,7 @@ describe('the installer flow', () => {
   })
 
   it('stays on the progress page while a job runs, and goes back after it fails', () => {
-    const building = reduce(atFilms, { type: 'make', custom: true })
+    const building = reduce(atFilms, { type: 'make', films: 'custom' })
     const running = reduce(building, { type: 'job', job: job({}) })
     expect(reduce(running, { type: 'go', step: 'films' }).step).toBe('build')
     const failed = reduce(running, { type: 'job', job: job({ done: true, error: 'The card is full.' }) })
@@ -74,7 +82,7 @@ describe('the installer flow', () => {
   })
 
   it('shows the camera steps when the job ends, and Home keeps the choices', () => {
-    const building = reduce({ ...atFilms, customizing: true }, { type: 'make', custom: true })
+    const building = reduce({ ...atFilms, customizing: true }, { type: 'make', films: 'custom' })
     const done = reduce(building, { type: 'job', job: job({ done: true }) })
     expect(done.step).toBe('install')
     expect(canGo(done, 'films')).toBe(false)
@@ -84,7 +92,7 @@ describe('the installer flow', () => {
   })
 
   it('goes back to the first step when the server refuses the job', () => {
-    const refused = reduce(reduce(atFilms, { type: 'make', custom: false }), {
+    const refused = reduce(reduce(atFilms, { type: 'make', films: 'default' }), {
       type: 'refused',
       problem: 'Put the SD card back in this computer, then select Refresh.',
     })

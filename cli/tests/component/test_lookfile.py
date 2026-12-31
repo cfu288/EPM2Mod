@@ -18,6 +18,7 @@ import sys
 import tempfile
 import unittest
 import zlib
+from collections.abc import Callable
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -27,12 +28,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import support  # noqa: E402
 from support import ROOT, write_manifest  # noqa: E402
 
-from epm2mod import cards, cli, stock  # noqa: E402
-from epm2mod.errors import BuildError, LookFileError, UsageError  # noqa: E402
+from epm2mod import camconnect, cards, cli, stock  # noqa: E402
+from epm2mod.container import scramble  # noqa: E402
+from epm2mod.errors import BuildError, LookFileError, RefusedError, UnavailableError, UsageError  # noqa: E402
 from epm2mod.hashing import sha256_bytes  # noqa: E402
+from epm2mod.label import ADDRESS, label_of_file  # noqa: E402
 from epm2mod.looks import lookfile, records  # noqa: E402
 from epm2mod.looks.lookfile import ColourLook, MonoLook  # noqa: E402
+from epm2mod.looks.records import Firmware  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
+from epm2mod.releasing import firmware_list  # noqa: E402
 
 PATHS = RepoPaths(ROOT)
 HAVE_STOCK = stock.stock_path(PATHS, stock.EPM2_V16).is_file()
@@ -50,8 +55,28 @@ except ImportError:  # pragma: no cover
 #: films, all colour looks): the test vector of docs/reference/look-file-format.md.
 CARD_LOOKS_SHA256 = "d566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598"
 
+NEWEST = records.load(PATHS).firmware[-1]
+
 CURVE = tuple(min(1023, k + k // 2) for k in range(1024))
 GREY = (77, 150, 29) * 3
+
+
+def update_with(label: str) -> bytes:
+    """Return the start of a firmware file whose first block holds ``label`` as an EPM2Mod build does."""
+    load = ADDRESS - 0x30A
+    payload = bytearray(0x400)
+    payload[0x30A : 0x30A + 2 * len(label)] = label.encode("utf-16-le")
+    return struct.pack("<8xII16x", load, len(payload)) + scramble(bytes(payload))
+
+
+def camera_label_with(usb_mode: Callable[[], str]) -> str | None:
+    """Return the label of a camera in ``usb_mode`` whose link does not open."""
+    busy = mock.Mock(side_effect=UnavailableError("busy"))
+    with (
+        mock.patch.object(camconnect, "usb_mode", usb_mode),
+        mock.patch.object(camconnect, "connected", busy),
+    ):
+        return camconnect.camera_label.__wrapped__(PATHS)  # type: ignore[attr-defined]
 
 
 def colour(slot: int = 2, **changes: object) -> ColourLook:
@@ -218,11 +243,20 @@ class PackTests(unittest.TestCase):
             self.assertEqual(sha256_bytes(out.read_bytes()), CARD_LOOKS_SHA256)
 
     def test_the_film_records_are_current(self) -> None:
+        data = json.loads(PATHS.film_records.read_text())
+        firmware = data.pop("firmware")
         self.assertEqual(
-            json.loads(PATHS.film_records.read_text()),
+            data,
             lookpack.web_data(PATHS),
             "run: uv run python web/scripts/export_films.py",
         )
+        released = firmware_list(PATHS)
+        if released:  # a checkout without the release tags cannot say
+            self.assertEqual(
+                firmware,
+                released,
+                "run: uv run python web/scripts/export_films.py --firmware",
+            )
 
     def test_a_fit_with_a_matrix_and_two_tables_gives_a_black_and_white_look(
         self,
@@ -269,6 +303,7 @@ class PackTests(unittest.TestCase):
                 self.assertEqual(cli.main(["inspect", "--json", str(path)]), 0)
             films = json.loads(out.getvalue())["files"][0]["films"]
             self.assertEqual(films[0]["name"], "Portra 400")
+            self.assertIsNone(films[0]["revision"])  # a look list is not the catalogue
             path.write_bytes(path.read_bytes()[:-1])
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(cli.main(["inspect", str(path)]), 1)
@@ -282,19 +317,19 @@ class ChoiceTests(unittest.TestCase):
         self.assertEqual(len(films.films), 47)
         choices = [f"ART{n % 12 + 1}={film}" for n, film in enumerate(films.films)]
         for start in (0, 12):
-            looks = records.looks_of_choices(films, choices[start : start + 12])
+            looks = records.looks_of_choices(films, choices[start : start + 12], NEWEST)
             self.assertTrue(all(isinstance(look, ColourLook) for look in looks))
             lookfile.unpack(lookfile.pack(looks))
 
     def test_a_choice_names_an_art_number_and_a_film(self) -> None:
         films = records.load(PATHS)
-        looks = records.looks_of_choices(films, ["ART2=velvia", "art12=vision3-500t"])
+        looks = records.looks_of_choices(films, ["ART2=velvia", "art12=vision3-500t"], NEWEST)
         self.assertEqual(
             [(look.slot, look.name) for look in looks],
             [(1, "Velvia"), (11, "Vis 500T")],
         )
         self.assertEqual(films.slots[6].entry, "Diorama")
-        same = records.looks_of_choices(films, ["ART7=velvia"])[0]
+        same = records.looks_of_choices(films, ["ART7=velvia"], NEWEST)[0]
         self.assertEqual(dataclasses.replace(looks[0], slot=6), same)
         for bad in (
             ["ART0=velvia"],
@@ -305,14 +340,100 @@ class ChoiceTests(unittest.TestCase):
             ["Velvia"],
         ):
             with self.assertRaises(UsageError, msg=str(bad)):
-                records.looks_of_choices(films, bad)
+                records.looks_of_choices(films, bad, NEWEST)
+
+    def test_a_firmware_gets_the_newest_revision_it_reads(self) -> None:
+        old = records.load(PATHS)
+        first = old.films["velvia"].looks[0]
+        second = dataclasses.replace(first, natural_regions=True, revision=2)
+        only_new = dataclasses.replace(first, natural_regions=True)
+        films = {
+            **old.films,
+            "velvia": dataclasses.replace(old.films["velvia"], looks=(first, second)),
+            "c200": dataclasses.replace(old.films["c200"], looks=(only_new,)),
+        }
+        both = dataclasses.replace(old, films=films)
+        for level, revision in ((1, 1), (2, 2), (3, 2)):
+            look = records.looks_of_choices(both, ["ART2=velvia"], Firmware("2027.01.01", level))[0]
+            assert isinstance(look, ColourLook)
+            self.assertEqual((look.revision, look.level), (revision, revision))
+            self.assertEqual(lookfile.encode_record(look)[162], revision)
+        with self.assertRaisesRegex(RefusedError, "2026.12.29"):
+            records.looks_of_choices(both, ["ART2=c200"], Firmware("2026.12.29", 1))
+        with self.assertRaisesRegex(RefusedError, "too old"):
+            records.looks_of_choices(both, ["ART2=olympus"], Firmware("2026.11.18", 0))
+
+    def test_the_level_of_a_label(self) -> None:
+        known = records.load(PATHS)
+        own = Firmware("2027.02.01", 2)
+        for label, level in (
+            ("2026.11.29", 0),  # older than every final release
+            ("2026.11.30", 1),
+            ("2026.12.05", 1),  # a test build between two releases
+            ("2027.02.01", 2),  # the build of this tool
+            ("2027.05.01", 2),  # newer than this tool
+        ):
+            with self.subTest(label):
+                found = records.firmware_of_label(known, label, own)
+                self.assertEqual(found, Firmware(label, level))
+        self.assertEqual(records.newest_firmware(known, own), own)
+        older = Firmware("2026.11.18", 1)
+        self.assertEqual(records.newest_firmware(known, older), known.firmware[-1])
+        self.assertEqual(records.level_of_specs(["data/specs/natural-regions.json"]), 2)
+        self.assertEqual(records.level_of_specs(["data/specs/card-looks-11.json"]), 1)
+
+    def test_films_set_finds_the_firmware(self) -> None:
+        """The option, else the camera, else the card's update file, else the newest version."""
+        newest = records.newest_firmware(
+            records.load(PATHS), records.firmware_of_build(PATHS.pinned_build())
+        ).label
+        rows = (
+            (["--firmware", "2026.11.30"], "2026.12.29", True, 0, "2026.11.30", "option"),
+            ([], "2026.12.29", True, 0, "2026.12.29", "camera"),
+            ([], None, True, 0, "2026.12.11", "card"),
+            ([], None, False, 0, newest, "newest"),
+            ([], "2026.11.18", True, 4, None, None),  # too old: nothing is written
+            (["--firmware", "yesterday"], None, True, 2, None, None),
+        )
+        for option, camera, update_file, status, label, source in rows:
+            with self.subTest(option=option, camera=camera), tempfile.TemporaryDirectory() as folder:
+                card = Path(folder)
+                (card / "DCIM").mkdir()
+                if update_file:
+                    (card / "DCOLYMP").mkdir()
+                    (card / "DCOLYMP" / "E1019999.BIN").write_bytes(update_with("2026.12.11"))
+                out = io.StringIO()
+                argv = ["films", "set", "--card", folder, "--film", "ART2=velvia", "--json", *option]
+                with (
+                    redirect_stdout(out),
+                    redirect_stderr(io.StringIO()),
+                    mock.patch.dict(os.environ, {cards.TEST_CARDS_ENV: folder}),
+                    mock.patch.object(camconnect, "camera_label", lambda _: camera),
+                ):
+                    self.assertEqual(cli.main(argv), status)
+                document = json.loads(out.getvalue())
+                self.assertEqual((card / lookfile.CARD_NAME).is_file(), status == 0)
+                self.assertEqual(document.get("firmware"), label)
+                self.assertEqual(document.get("firmware_from"), source)
+
+    def test_a_camera_that_cannot_be_read_gives_no_label(self) -> None:
+        self.assertIsNone(camera_label_with(lambda: "storage"))
+        self.assertIsNone(camera_label_with(lambda: "mtp"))  # its link is busy
+
+    def test_a_firmware_file_without_a_label_gives_none(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "E1019999.BIN"
+            self.assertIsNone(label_of_file(path))
+            for data in (b"", b"OE", bytes(200), update_with("1.6 plain ")):
+                path.write_bytes(data)
+                self.assertIsNone(label_of_file(path))
 
     def test_pack_and_list_work_without_numpy(self) -> None:
         program = (
             "import sys; sys.modules['numpy'] = None\n"
             "from epm2mod import cli\n"
             "assert cli.main(['films']) == 0\n"
-            "assert cli.main(['films', 'set', '--film', 'ART2=velvia', '-o', sys.argv[1]]) == 0\n"
+            "assert cli.main(['films', 'set', '--film', 'ART2=velvia', '--firmware', '2026.12.29', '-o', sys.argv[1]]) == 0\n"
             "assert 'numpy' not in [name for name in sys.modules if sys.modules[name]]\n"
         )
         with tempfile.TemporaryDirectory() as folder:
@@ -331,7 +452,10 @@ class ChoiceTests(unittest.TestCase):
     def test_a_bad_records_file_is_refused(self) -> None:
         raw = json.loads(PATHS.film_records.read_text())
         broken_record = json.loads(json.dumps(raw))
-        broken_record["films"][0]["record"] = "AAAA"
+        broken_record["films"][0]["records"] = ["AAAA"]
+        wrong_revision = json.loads(json.dumps(raw))
+        wrong_revision["films"][0]["records"] *= 2
+        no_firmware = {**raw, "firmware": []}
         wrong_name = json.loads(json.dumps(raw))
         wrong_name["films"][0]["name"] = "Other"
         wrong_entry = json.loads(json.dumps(raw))
@@ -343,7 +467,7 @@ class ChoiceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "data" / "films").mkdir(parents=True)
             paths = RepoPaths(write_manifest(Path(folder)))
-            for bad in (broken_record, wrong_name, wrong_entry, a_preset, eleven, []):
+            for bad in (broken_record, wrong_name, wrong_revision, no_firmware, wrong_entry, a_preset, eleven, []):
                 paths.film_records.write_text(json.dumps(bad))
                 with self.assertRaises(BuildError, msg=str(bad)[:60]):
                     records.load(paths)

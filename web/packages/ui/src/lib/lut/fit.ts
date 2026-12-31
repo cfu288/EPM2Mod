@@ -72,6 +72,8 @@ export interface Fit {
   highlightShift: number
   /** Whether the saturation gain or a six-axis value is at the end of its range: the LUT asks for more than the camera gives. */
   atLimit: boolean
+  /** The best fit without Natural's 12-region table, when this one keeps the table on. */
+  base?: Fit
 }
 
 /** fit_xp9.curves: 16 knots per channel (square roots of the rises) to 1,024-point curves. */
@@ -337,56 +339,60 @@ export function fitLut(
     const without = run(name, p0, false)
     return [without, run(`${name}, table`, without.x, true)]
   })
-  const good = fits.filter((f) => f.gray < GRAY_LIMIT)
-  const { gray, final, gain, S, H, A, cb, cr } = (good.length ? good : fits).reduce((a, b) =>
-    (good.length ? b.cost < a.cost : b.gray < a.gray) ? b : a,
-  )
-
-  // the prediction of every patch with the values as written
-  const predicted = new Float64Array(3 * n)
-  const de = new Float64Array(n)
-  for (let i = 0; i < n; i++) {
-    renderPre(model, final, u[3 * i] ?? 0, u[3 * i + 1] ?? 0, u[3 * i + 2] ?? 0, predicted, 3 * i)
-    chromaStored(predicted, 3 * i, cb, cr)
-    for (let c = 0; c < 3; c++) predicted[3 * i + c] = Math.min(Math.max(predicted[3 * i + c] ?? 0, 0), 255)
-    srgbToLab(predicted[3 * i] ?? 0, predicted[3 * i + 1] ?? 0, predicted[3 * i + 2] ?? 0, lab, 0)
-    de[i] = de2000(
-      lab[0] ?? 0,
-      lab[1] ?? 0,
-      lab[2] ?? 0,
-      target[3 * i] ?? 0,
-      target[3 * i + 1] ?? 0,
-      target[3 * i + 2] ?? 0,
+  const best = (from: typeof fits): Fit => {
+    const good = from.filter((f) => f.gray < GRAY_LIMIT)
+    const { gray, final, gain, S, H, A, cb, cr } = (good.length ? good : from).reduce((a, b) =>
+      (good.length ? b.cost < a.cost : b.gray < a.gray) ? b : a,
     )
+
+    // the prediction of every patch with the values as written
+    const predicted = new Float64Array(3 * n)
+    const de = new Float64Array(n)
+    for (let i = 0; i < n; i++) {
+      renderPre(model, final, u[3 * i] ?? 0, u[3 * i + 1] ?? 0, u[3 * i + 2] ?? 0, predicted, 3 * i)
+      chromaStored(predicted, 3 * i, cb, cr)
+      for (let c = 0; c < 3; c++) predicted[3 * i + c] = Math.min(Math.max(predicted[3 * i + c] ?? 0, 0), 255)
+      srgbToLab(predicted[3 * i] ?? 0, predicted[3 * i + 1] ?? 0, predicted[3 * i + 2] ?? 0, lab, 0)
+      de[i] = de2000(
+        lab[0] ?? 0,
+        lab[1] ?? 0,
+        lab[2] ?? 0,
+        target[3 * i] ?? 0,
+        target[3 * i + 1] ?? 0,
+        target[3 * i + 2] ?? 0,
+      )
+    }
+    let shift = 0
+    let bright = 0
+    for (let i = 0; i < n; i++) {
+      if (kind[i] !== KIND.grayRamp || (target[3 * i] ?? 0) <= HIGHLIGHT_L) continue
+      srgbToLab(predicted[3 * i] ?? 0, predicted[3 * i + 1] ?? 0, predicted[3 * i + 2] ?? 0, lab, 0)
+      shift += (lab[0] ?? 0) - (target[3 * i] ?? 0)
+      bright++
+    }
+    const atLimit =
+      gain >= rint((hi[I_SAT] ?? 0) / model.satPerGain) ||
+      S.some((v) => Math.abs(v) >= (hi[I_S] ?? 0)) ||
+      H.some((v) => Math.abs(v) >= (hi[I_H] ?? 0))
+    return {
+      G: final.G,
+      gain,
+      S,
+      H,
+      A,
+      cb,
+      cr,
+      naturalRegions: final.naturalRegions,
+      gray,
+      mono,
+      score: score(target, kind, de),
+      predicted,
+      de,
+      costs,
+      highlightShift: bright ? shift / bright : 0,
+      atLimit,
+    }
   }
-  let shift = 0
-  let bright = 0
-  for (let i = 0; i < n; i++) {
-    if (kind[i] !== KIND.grayRamp || (target[3 * i] ?? 0) <= HIGHLIGHT_L) continue
-    srgbToLab(predicted[3 * i] ?? 0, predicted[3 * i + 1] ?? 0, predicted[3 * i + 2] ?? 0, lab, 0)
-    shift += (lab[0] ?? 0) - (target[3 * i] ?? 0)
-    bright++
-  }
-  const atLimit =
-    gain >= rint((hi[I_SAT] ?? 0) / model.satPerGain) ||
-    S.some((v) => Math.abs(v) >= (hi[I_S] ?? 0)) ||
-    H.some((v) => Math.abs(v) >= (hi[I_H] ?? 0))
-  return {
-    G: final.G,
-    gain,
-    S,
-    H,
-    A,
-    cb,
-    cr,
-    naturalRegions: final.naturalRegions,
-    gray,
-    mono,
-    score: score(target, kind, de),
-    predicted,
-    de,
-    costs,
-    highlightShift: bright ? shift / bright : 0,
-    atLimit,
-  }
+  const all = best(fits)
+  return all.naturalRegions ? { ...all, base: best(fits.filter((f) => !f.final.naturalRegions)) } : all
 }

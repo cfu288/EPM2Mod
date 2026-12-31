@@ -4,6 +4,9 @@ export interface Build {
   name: string
   what: string
   sha256: string | null
+  /** The version that the camera shows with this build, and what it reads (packages/ui lib/firmware.ts). */
+  label: string
+  level: number
 }
 
 export interface Card {
@@ -15,6 +18,8 @@ export interface Card {
   label: string
   /** The card looks like an Olympus camera's card: Olympus folders or EPM2Mod files on it. */
   camera: boolean
+  /** The version in the card's update file: what was last put on the card, not what the camera runs. Null for none. */
+  firmware: string | null
 }
 
 /** EPM2Mod, Olympus's original firmware (the way back), or only the film file for a camera that runs EPM2Mod. */
@@ -151,10 +156,22 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   build: () => json<Build>('/api/build'),
   cards: () => json<Card[]>('/api/cards'),
-  make: (firmware: Firmware, choices: string[], card: string | null, noStabilizer = false) =>
+  /** `cameraFirmware`: with `films`, the version of the camera's firmware. */
+  make: (
+    firmware: Firmware,
+    choices: string[],
+    card: string | null,
+    { noStabilizer = false, cameraFirmware }: { noStabilizer?: boolean; cameraFirmware?: string } = {},
+  ) =>
     json<Job>('/api/make', {
       method: 'POST',
-      body: JSON.stringify({ firmware, choices, card, no_stabilizer: noStabilizer }),
+      body: JSON.stringify({
+        firmware,
+        choices,
+        card,
+        no_stabilizer: noStabilizer,
+        camera_firmware: cameraFirmware,
+      }),
     }),
   job: () => json<Job | null>('/api/job'),
   zip: async () => (await call('/api/zip')).blob(),

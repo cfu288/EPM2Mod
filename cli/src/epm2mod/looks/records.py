@@ -1,8 +1,9 @@
 """The film records (``RepoPaths.film_records``).
 
 The one list of films that look files are packed from: by ``epm2mod install`` and ``epm2mod films set``, the local app and the web site
-(which reads the same file). Each film has its look record (1,708 bytes, base64) for slot 0 under the film's name;
-a look file sets the slot and packs the records (``lookfile.pack``). ``slots`` gives the twelve ART entries in menu
+(which reads the same file). Each film has the look records (1,708 bytes, base64) of its revisions, oldest first, for
+slot 0 under the film's name; a look file sets the slot and packs, for each film, the newest record that the camera's
+firmware reads (``lookfile.pack``). ``firmware`` gives the final releases with their look level. ``slots`` gives the twelve ART entries in menu
 order, with the Olympus art filter that each entry keeps when the file names no film for it.
 
 ``lookpack.web_data`` makes the file from the fit files (the web site's export script); a test fails when it is
@@ -19,11 +20,21 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from ..errors import BuildError, LookFileError, UsageError
+from ..errors import BuildError, LookFileError, RefusedError, UsageError
 from ..fileio import read_json
-from .lookfile import MENU_ENTRIES, Look, decode_record, pack
+from ..label import check_label
+from .lookfile import (
+    LEVEL_BASE,
+    LEVEL_NATURAL_REGIONS,
+    MENU_ENTRIES,
+    ColourLook,
+    Look,
+    decode_record,
+    pack,
+)
 
 if TYPE_CHECKING:
+    from ..builds import BuildDescription
     from ..catalogue import Locator
 
 
@@ -40,7 +51,7 @@ class Film:
         note: a remark for the list (its accuracy, or how it was fitted), or "".
         license: the license of a film whose source has its own terms, for example "CC BY-NC-SA 4.0"; "" when the
             general credit covers it.
-        look: the film's look, in slot 0 under ``name``.
+        looks: the film's revisions, oldest first, in slot 0 under ``name``.
     """
 
     id: str
@@ -50,7 +61,24 @@ class Film:
     medium: str
     note: str
     license: str
-    look: Look
+    looks: tuple[ColourLook, ...]
+
+    def look_for(self, level: int) -> ColourLook | None:
+        """Return the newest revision that a firmware of look level ``level`` reads, or None."""
+        return next((x for x in reversed(self.looks) if x.level <= level), None)
+
+
+@dataclass(frozen=True)
+class Firmware:
+    """A firmware that look packs are made for.
+
+    Attributes:
+        label: the date the camera's Firmware screen shows, for example ``2026.12.29``.
+        level: its look level (``lookfile.LEVEL_BASE``), or 0 when it is older than every final release.
+    """
+
+    label: str
+    level: int
 
 
 @dataclass(frozen=True)
@@ -73,10 +101,12 @@ class Records:
     Attributes:
         films: the films by id, in file order.
         slots: the twelve ART entries, in menu order.
+        firmware: the final releases, oldest first.
     """
 
     films: dict[str, Film]
     slots: tuple[Slot, ...]
+    firmware: tuple[Firmware, ...]
 
 
 _TEXTS = ("id", "name", "film", "kind", "medium", "note", "license")
@@ -88,19 +118,51 @@ def _film(item: Any, where: str) -> Film:
     Raises:
         BuildError: if the item is malformed or its record is not a valid look.
     """
-    if not isinstance(item, dict) or set(item) != {*_TEXTS, "record"}:
-        raise BuildError(f"{where}: needs exactly {sorted({*_TEXTS, 'record'})}")
-    if not all(isinstance(item[key], str) for key in item):
-        raise BuildError(f"{where}: every field is a text")
-    try:
-        look = decode_record(base64.b64decode(item["record"], validate=True))
-    except (binascii.Error, LookFileError) as error:
-        raise BuildError(f"{where}: a bad record ({error})") from None
-    if look.slot != 0 or look.name != item["name"]:
-        raise BuildError(
-            f"{where}: the record is not for slot 0 under '{item['name']}'"
-        )
-    return Film(**{key: item[key] for key in _TEXTS}, look=look)
+    if not isinstance(item, dict) or set(item) != {*_TEXTS, "records"}:
+        raise BuildError(f"{where}: needs exactly {sorted({*_TEXTS, 'records'})}")
+    if not all(isinstance(item[key], str) for key in _TEXTS):
+        raise BuildError(f"{where}: every field but 'records' is a text")
+    if not isinstance(item["records"], list) or not item["records"]:
+        raise BuildError(f"{where}: 'records' is a list of records")
+    looks = []
+    for revision, record in enumerate(item["records"], start=1):
+        try:
+            look = decode_record(base64.b64decode(record, validate=True))
+        except (TypeError, binascii.Error, LookFileError) as error:
+            raise BuildError(f"{where}: a bad record ({error})") from None
+        if not isinstance(look, ColourLook) or (
+            (look.slot, look.name, look.revision) != (0, item["name"], revision)
+        ):
+            raise BuildError(
+                f"{where}: record {revision} is not that revision for slot 0 under '{item['name']}'"
+            )
+        looks.append(look)
+    return Film(**{key: item[key] for key in _TEXTS}, looks=tuple(looks))
+
+
+def _firmware(raw: Any, where: str) -> tuple[Firmware, ...]:
+    """Return the final releases of the file.
+
+    Raises:
+        BuildError: if the list is malformed or empty, or its dates or levels do not rise.
+    """
+    if not isinstance(raw, list) or not raw:
+        raise BuildError(f"{where}: 'firmware' is a list of releases")
+    found: list[Firmware] = []
+    for item in raw:
+        if not isinstance(item, dict) or set(item) != {"label", "level"}:
+            raise BuildError(f"{where}: a release needs 'label' and 'level'")
+        release = Firmware(check_label(item["label"], where), item["level"])
+        if type(release.level) is not int or release.level < LEVEL_BASE:
+            raise BuildError(f"{where}: {release.label}: 'level' is a number from 1")
+        if found and not (
+            found[-1].label < release.label and found[-1].level <= release.level
+        ):
+            raise BuildError(
+                f"{where}: {release.label} does not follow {found[-1].label}"
+            )
+        found.append(release)
+    return tuple(found)
 
 
 def load(paths: Locator) -> Records:
@@ -111,8 +173,8 @@ def load(paths: Locator) -> Records:
     """
     path = paths.film_records_file()
     raw: Any = read_json(path, BuildError)
-    if not isinstance(raw, dict) or set(raw) != {"films", "slots"}:
-        raise BuildError(f"{path}: an object with 'films' and 'slots'")
+    if not isinstance(raw, dict) or set(raw) != {"firmware", "films", "slots"}:
+        raise BuildError(f"{path}: an object with 'firmware', 'films' and 'slots'")
     if not isinstance(raw["films"], list) or not isinstance(raw["slots"], list):
         raise BuildError(f"{path}: 'films' and 'slots' are lists")
     films: dict[str, Film] = {}
@@ -134,7 +196,49 @@ def load(paths: Locator) -> Records:
         slots.append(Slot(number, item["entry"]))
     if len(slots) != len(MENU_ENTRIES):
         raise BuildError(f"{path}: {len(MENU_ENTRIES)} slots")
-    return Records(films, tuple(slots))
+    return Records(films, tuple(slots), _firmware(raw["firmware"], str(path)))
+
+
+def level_of_specs(specs: Sequence[str]) -> int:
+    """Return the look level of a build with these specs."""
+    natural = any(re.search(r"/natural-regions(-\d+)?\.json$", spec) for spec in specs)
+    return LEVEL_NATURAL_REGIONS if natural else LEVEL_BASE
+
+
+def firmware_of_build(build: BuildDescription) -> Firmware:
+    """Return the firmware of a build: its label, and the look level that its specs give."""
+    return Firmware(build.label or "", level_of_specs(build.specs))
+
+
+def firmware_of_label(records: Records, label: str, own: Firmware) -> Firmware:
+    """Return the firmware of a camera whose Firmware screen shows ``label``; ``own`` is the build of this tool.
+
+    A label that is neither a final release nor ``own`` is a test build, or a release that this tool does not know
+    yet. It gets the level of the newest firmware known here up to its date. A release after that one reads at least as
+    much. A test build may read less: then the colors differ slightly, because the camera ignores the bytes it does not
+    know, and it refuses a file of another format version.
+    """
+    known = sorted((*records.firmware, own), key=lambda firmware: firmware.label)
+    before = [firmware.level for firmware in known if firmware.label <= label]
+    return Firmware(label, before[-1] if label >= records.firmware[0].label else 0)
+
+
+def newest_firmware(records: Records, own: Firmware) -> Firmware:
+    """Return the newest firmware that this tool knows: its own build, or a later final release."""
+    return max(own, records.firmware[-1], key=lambda firmware: firmware.label)
+
+
+def check_firmware(firmware: Firmware) -> None:
+    """Refuse a firmware that is older than every final release.
+
+    Raises:
+        RefusedError: if it is.
+    """
+    if firmware.level < LEVEL_BASE:
+        raise RefusedError(
+            f"EPM2Mod {firmware.label} is too old for these film simulations. Update the camera's firmware first.",
+            override="--firmware",
+        )
 
 
 #: In a choice, in place of a film id: the slot keeps its Olympus art filter (``ART6=olympus``).
@@ -149,8 +253,10 @@ def is_choice(text: str) -> bool:
     return _CHOICE.match(text) is not None
 
 
-def looks_of_choices(records: Records, choices: Sequence[str]) -> list[Look]:
-    """Return the looks of choices like ``ART2=velvia``, in the order given.
+def looks_of_choices(
+    records: Records, choices: Sequence[str], firmware: Firmware
+) -> list[Look]:
+    """Return the looks of choices like ``ART2=velvia`` for a camera with ``firmware``, in the order given.
 
     ART<n> is the art filter's number in the camera's menus (1 to 12); the film is an id of the records. The camera
     shows the film's own name. A choice like ``ART6=olympus`` gives no look: the slot keeps its Olympus art filter,
@@ -159,7 +265,9 @@ def looks_of_choices(records: Records, choices: Sequence[str]) -> list[Look]:
     Raises:
         UsageError: if a choice is malformed, names an unknown film or an ART number twice. The message of an
             unknown film lists the valid names and ``olympus``.
+        RefusedError: if the firmware is too old for the look packs, or for a film.
     """
+    check_firmware(firmware)
     looks: list[Look] = []
     seen: set[int] = set()
     for text in choices:
@@ -182,18 +290,29 @@ def looks_of_choices(records: Records, choices: Sequence[str]) -> list[Look]:
                 + ", ".join(records.films)
                 + f". Write {OLYMPUS} to keep the slot's Olympus art filter"
             )
-        looks.append(dataclasses.replace(records.films[film_id].look, slot=number - 1))
+        film = records.films[film_id]
+        look = film.look_for(firmware.level)
+        if look is None:
+            raise RefusedError(
+                f"{film.film} does not work with EPM2Mod {firmware.label}. Update the camera's firmware first, or "
+                "choose another film simulation.",
+                override="--firmware",
+            )
+        looks.append(dataclasses.replace(look, slot=number - 1))
     return looks
 
 
-def pack_choices(paths: Locator, choices: Sequence[str]) -> tuple[bytes, list[Look]]:
-    """Return the look file of choices like ``ART2=velvia``, and its looks.
+def pack_choices(
+    paths: Locator, choices: Sequence[str], firmware: Firmware
+) -> tuple[bytes, list[Look]]:
+    """Return the look file of choices like ``ART2=velvia`` for a camera with ``firmware``, and its looks.
 
     The one way the command line (``epm2mod install``, ``epm2mod films set``) and the local app (``epm2mod serve``)
     pack a look file from choices.
 
     Raises:
-        BuildError: if the records or a choice are wrong.
+        BuildError: if the records are wrong.
+        UsageError, RefusedError: as ``looks_of_choices``.
     """
-    looks = looks_of_choices(load(paths), choices)
+    looks = looks_of_choices(load(paths), choices, firmware)
     return pack(looks), looks

@@ -54,8 +54,8 @@ export const canStartWrite = (s: LooksState) => (s.step === 'where' || failed(s)
 export const writing = (s: LooksState) => s.step === 'writing' && s.job?.done !== true
 
 /** What the camera's firmware means for Load Looks (`GET /api/tether`'s `label`): `null` no camera on USB or not
- * read yet, '' no EPM2Mod build label, else the build. */
-export function firmwareLine(label: string | null | undefined): { line: string; install: boolean } {
+ * read yet, '' no EPM2Mod build label, else the build, with what it reads (`level`, packages/ui lib/firmware.ts). */
+export function firmwareLine(label: string | null | undefined, level: number): { line: string; install: boolean } {
   if (label === null || label === undefined)
     return {
       line: 'Load Looks is part of EPM2Mod. Install EPM2Mod firmware on your camera to load these.',
@@ -64,6 +64,11 @@ export function firmwareLine(label: string | null | undefined): { line: string; 
   if (label === '')
     return {
       line: 'The connected camera does not report EPM2Mod firmware. If Load Looks does not appear in its menu, install EPM2Mod first.',
+      install: true,
+    }
+  if (level === 0)
+    return {
+      line: `The connected camera runs EPM2Mod ${label}, which is too old for these film simulations. Update EPM2Mod first.`,
       install: true,
     }
   return { line: `The connected camera runs EPM2Mod ${label} and can load these.`, install: false }

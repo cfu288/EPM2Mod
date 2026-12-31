@@ -46,7 +46,7 @@ from .builds import (
     description_path,
     pinned_description,
 )
-from .cardio import Planned, output_path
+from .cardio import FIRMWARE, Planned, output_path
 from .catalogue import Locator
 from .errors import (
     DIFFERS,
@@ -72,7 +72,9 @@ from .fileio import (
 )
 from .hashing import sha256_bytes
 from .logsummary import summarize
+from .label import check_label, label_of_file
 from .looks import records
+from .looks.records import Firmware
 from .paths import MANIFEST, RepoPaths
 from .pipeline import (
     FileReport,
@@ -304,8 +306,15 @@ _EJECT = {
     "eject_error": "why the card was not ejected after --eject (the files are written), else null",
 }
 _REMOVED = {"removed": "the extra files removed from DCOLYMP"}
-_FILMS_SET_JSON = {**_CARD_WRITE, **_FILES, **_FILMS, **_EJECT, **_STEPS}
-_SET_EXITS = {6: "the card is not a camera card, not writable or full"}
+_FIRMWARE = {
+    "firmware": "the version of the camera's firmware that the look pack is for",
+    "firmware_from": "where that version comes from: option (--firmware), camera, card (its update file) or newest",
+}
+_FILMS_SET_JSON = {**_CARD_WRITE, **_FIRMWARE, **_FILES, **_FILMS, **_EJECT, **_STEPS}
+_SET_EXITS = {
+    4: "the camera's firmware is too old for the look pack or for a film simulation",
+    6: "the card is not a camera card, not writable or full",
+}
 
 COMMANDS: dict[str, Command] = {
     command.name: command
@@ -375,6 +384,7 @@ COMMANDS: dict[str, Command] = {
                 "films[].medium": "the film and print stock it simulates, such as slide or negative on a named paper",
                 "films[].note": "a remark, or empty text",
                 "films[].license": "the license of a film simulation with its own terms, or empty text",
+                "films[].revision": "its newest revision",
                 "slots": "the 12 ART slots",
                 "slots[].art": "the slot, 1 to 12",
                 "slots[].entry": "its Olympus art filter",
@@ -436,6 +446,7 @@ COMMANDS: dict[str, Command] = {
                 "files[].films[].art": "the ART slot",
                 "files[].films[].name": "the name the camera shows",
                 "files[].films[].kind": "color or black-and-white",
+                "files[].films[].revision": "its revision, or null: your own LUT, or an older look pack",
                 "files[].problem": "what is wrong with the file, or null",
                 "problems": "what will not work, in words",
             },
@@ -1530,8 +1541,36 @@ def _out(text: str | None) -> Path | None:
     return None if text is None else output_path(text)
 
 
-def _report_outcome(args: argparse.Namespace, outcome: Outcome) -> int:
-    """Print what a command for camera owners did, and the camera steps."""
+def _camera_firmware(args: argparse.Namespace, ctx: Context) -> tuple[Firmware, str]:
+    """Return the firmware that a look pack is made for, and where its version comes from (``_FIRMWARE``): the
+    ``--firmware`` option, else the connected camera, else the update file on the card, else the newest version.
+    """
+    from . import camconnect
+
+    films = catalogue.films(ctx.locator)
+    own = records.firmware_of_build(ctx.locator.pinned_build())
+    if args.firmware is not None:
+        label, source = args.firmware, "option"
+    elif found := camconnect.camera_label(ctx.locator):
+        label, source = found, "camera"
+    elif args.card and (found := label_of_file(Path(args.card) / FIRMWARE)):
+        label, source = found, "card"
+    else:
+        label, source = records.newest_firmware(films, own).label, "newest"
+    if source != "option":
+        why = {
+            "camera": "read from the camera",
+            "card": "the update file on the card has it",
+            "newest": "the newest version, because no camera was found",
+        }[source]
+        _hint(
+            f"look pack for EPM2Mod {label}: {why}. For another version, add --firmware VERSION"
+        )
+    return records.firmware_of_label(films, label, own), source
+
+
+def _report_outcome(args: argparse.Namespace, outcome: Outcome, **more: Any) -> int:
+    """Print what a command for camera owners did, and the camera steps; ``more`` goes into ``--json``."""
     if args.json:
         values: dict[str, Any] = {
             "dry_run": outcome.dry_run,
@@ -1546,6 +1585,7 @@ def _report_outcome(args: argparse.Namespace, outcome: Outcome) -> int:
             "ejected": outcome.ejected,
             "eject_error": outcome.eject_error,
             "camera_steps": [item.to_json() for item in outcome.steps],
+            **more,
         }
         keys = COMMANDS[args.command_name].json
         _document(
@@ -1628,7 +1668,13 @@ def _install(args: argparse.Namespace, ctx: Context) -> int:
             assert planned.content.data is not None  # install made the files in memory
             files.append((planned.path.as_posix(), planned.content.data))
         _write_over_usb(ctx, files)
-    return _report_outcome(args, outcome)
+    status = _report_outcome(args, outcome)
+    if not outcome.looks and not args.olympus_filters and not args.dry_run:
+        _hint(
+            "The camera keeps its film simulations. For their newest versions, write a new look pack after the "
+            "update: epm2mod films set"
+        )
+    return status
 
 
 def _write_over_usb(ctx: Context, files: Sequence[tuple[str, bytes]]) -> None:
@@ -1661,6 +1707,7 @@ def _films(args: argparse.Namespace, ctx: Context) -> int:
                     "medium": film.medium,
                     "note": film.note,
                     "license": film.license,
+                    "revision": len(film.looks),
                 }
                 for film in films.films.values()
             ],
@@ -1686,16 +1733,18 @@ def _films_pack(args: argparse.Namespace, ctx: Context) -> int:
     except ModuleNotFoundError as error:
         raise _numpy_needed(error) from None
     looks = lookpack.load_list(checkout, Path(args.list))
+    firmware, source = _camera_firmware(args, ctx)
     outcome = set_films(
         ctx.locator,
         [],
+        firmware,
         card=_card(args.card),
         out=_out(args.out),
         dry_run=args.dry_run,
         eject=args.eject,
         looks=looks,
     )
-    return _report_outcome(args, outcome)
+    return _report_outcome(args, outcome, firmware=firmware.label, firmware_from=source)
 
 
 def _lut_inputs(
@@ -1721,8 +1770,20 @@ def _lut_convert(args: argparse.Namespace, ctx: Context) -> int:
     settings = lutfit.load_settings(ctx.checkout().location("lut_settings"))
     lut = Path(args.lut)
     out = Path(args.out) if args.out else Path(lut.with_suffix(".npz").name)
+    films = catalogue.films(ctx.locator)
+    own = records.firmware_of_build(ctx.locator.pinned_build())
+    firmware = records.firmware_of_label(
+        films, args.firmware or records.newest_firmware(films, own).label, own
+    )
+    records.check_firmware(firmware)
     result = lutcmd.convert(
-        lut, model, tables, settings, out, finished=args.finished_pictures
+        lut,
+        model,
+        tables,
+        settings,
+        out,
+        finished=args.finished_pictures,
+        level=firmware.level,
     )
     if args.json:
         _document(args.command_name, True, **result.to_json())
@@ -1981,15 +2042,17 @@ def _lut_tune(args: argparse.Namespace, ctx: Context) -> int:
 def _films_set(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod films set``: write only the film file."""
     args.command_name = "films set"
+    firmware, source = _camera_firmware(args, ctx)
     outcome = set_films(
         ctx.locator,
         _choices(args),
+        firmware,
         card=_card(args.card),
         out=_out(args.out),
         dry_run=args.dry_run,
         eject=args.eject,
     )
-    return _report_outcome(args, outcome)
+    return _report_outcome(args, outcome, firmware=firmware.label, firmware_from=source)
 
 
 def _restore(args: argparse.Namespace, ctx: Context) -> int:
@@ -2016,7 +2079,8 @@ def _report_lines(report: FileReport) -> list[str]:
             f"  model {report.model}, build {build}, version {report.version or 'not known'}"
         )
     for film in report.films:
-        lines.append(f"  ART{film['art']:<2} {film['name']} ({film['kind']})")
+        revision = f", revision {film['revision']}" if film["revision"] else ""
+        lines.append(f"  ART{film['art']:<2} {film['name']} ({film['kind']}{revision})")
     return lines
 
 
@@ -3573,6 +3637,27 @@ def _choices(args: argparse.Namespace) -> list[str]:
     return args.films or []
 
 
+def _version(text: str) -> str:
+    """Return the version of ``--firmware``."""
+    try:
+        return check_label(text, "--firmware")
+    except BuildError:
+        raise argparse.ArgumentTypeError(
+            f"'{text}' is not a version that the camera shows, such as 2026.12.29"
+        ) from None
+
+
+def _add_firmware(parser: argparse.ArgumentParser) -> None:
+    """Add ``--firmware VERSION``."""
+    parser.add_argument(
+        "--firmware",
+        metavar="VERSION",
+        type=_version,
+        help="the version of the camera's firmware, from MENU → SETUP → wrench tab → Firmware, such as 2026.12.29; "
+        "default: read from the connected camera or the update file on the card, else the newest version",
+    )
+
+
 def _add_no_stabilizer(parser: argparse.ArgumentParser) -> None:
     """Add ``--disable-ibis``: the build's variant for a camera whose image stabilizer is broken."""
     parser.add_argument(
@@ -3671,6 +3756,7 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         sub = _add_action(actions, "films set", name)
         _add_destination(sub)
         _add_films(sub, name, required=True)
+        _add_firmware(sub)
         _add_dry_run(sub)
         _add_eject(sub)
         _add_json(sub)
@@ -3721,6 +3807,7 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "list", metavar="LIST", help="a look list (JSON) of fit files"
         )
         _add_destination(parser)
+        _add_firmware(parser)
         _add_dry_run(parser)
         _add_eject(parser)
         _add_json(parser)
@@ -3738,6 +3825,12 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--finished-pictures",
             action="store_true",
             help="fit a LUT that was refused for its input: you know it is made for finished pictures",
+        )
+        parser.add_argument(
+            "--firmware",
+            metavar="VERSION",
+            type=_version,
+            help="the version of the camera's firmware that the fit is for, such as 2026.12.29; default: the newest",
         )
         _add_json(parser)
     elif command == "lut camera-check":

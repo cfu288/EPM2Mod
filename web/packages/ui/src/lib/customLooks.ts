@@ -7,8 +7,10 @@ export interface CustomLook {
   id: string
   /** The name on the camera, 1 to 16 printable ASCII characters. */
   name: string
-  /** The 1,708-byte look record. */
+  /** The 1,708-byte look record of the best fit. */
   record: Uint8Array
+  /** The record of the best fit for a firmware that cannot read `record` (level 1); absent when every firmware reads it. */
+  base?: Uint8Array
   summary: { grade: Grade; groups: GroupScore[] }
   /** The .cube file it was made from, and when (ISO 8601). */
   source: string
@@ -180,7 +182,7 @@ export function filmOfLook(look: CustomLook): Film {
     medium: '',
     note: '',
     license: '',
-    record: btoa(String.fromCharCode(...look.record)),
+    records: [...(look.base ? [look.base] : []), look.record].map((record) => btoa(String.fromCharCode(...record))),
     custom: true,
   }
 }

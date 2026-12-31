@@ -72,27 +72,25 @@ if (command === 'score') {
       process.stderr.write(`  ${stage}: ${nfev} evaluations, cost ${cost.toFixed(1)}\n`),
   })
   const seconds = (performance.now() - t0) / 1000
-  const record = encodeColourLook({ name: 'LUT', ...fit })
-  process.stdout.write(
-    JSON.stringify({
-      seconds,
-      gain: fit.gain,
-      S: fit.S,
-      H: fit.H,
-      A: fit.A,
-      cb: fit.cb,
-      cr: fit.cr,
-      G: fit.G.map((c) => Array.from(c)),
-      naturalRegions: fit.naturalRegions,
-      gray: fit.gray,
-      mono: fit.mono,
-      costs: fit.costs,
-      score: fit.score,
-      highlightShift: fit.highlightShift,
-      atLimit: fit.atLimit,
-      record: Buffer.from(record).toString('base64'),
-    }) + '\n',
-  )
+  const json = (f) => ({
+    gain: f.gain,
+    S: f.S,
+    H: f.H,
+    A: f.A,
+    cb: f.cb,
+    cr: f.cr,
+    G: f.G.map((c) => Array.from(c)),
+    naturalRegions: f.naturalRegions,
+    gray: f.gray,
+    mono: f.mono,
+    costs: f.costs,
+    score: f.score,
+    highlightShift: f.highlightShift,
+    atLimit: f.atLimit,
+    record: Buffer.from(encodeColourLook({ name: 'LUT', ...f })).toString('base64'),
+    ...(f.base && { base: json(f.base) }),
+  })
+  process.stdout.write(JSON.stringify({ seconds, ...json(fit) }) + '\n')
 } else {
   process.stderr.write('usage: fit FILE.cube [--settings JSON] | convert FILE.cube | score PATCHES.json\n')
   process.exit(2)

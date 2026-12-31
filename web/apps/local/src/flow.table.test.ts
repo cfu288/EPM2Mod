@@ -4,7 +4,15 @@ import { describe, expect, it } from 'vitest'
 import type { Card, Job } from './api'
 import { canMake, initial, reduce, type Action, type State, type StepId } from './flow'
 
-const CARD: Card = { path: '/Volumes/CARD', name: 'CARD', size: 32e9, free: 31e9, label: 'CARD', camera: true }
+const CARD: Card = {
+  path: '/Volumes/CARD',
+  name: 'CARD',
+  size: 32e9,
+  free: 31e9,
+  label: 'CARD',
+  camera: true,
+  firmware: null,
+}
 const job = (done: boolean, error: string | null = null) =>
   ({ job: 1, firmware: 'epm2mod', done, error, card: CARD.path, lines: [], step: 1, steps: 1 }) as unknown as Job
 
@@ -15,7 +23,7 @@ const EVENTS = {
   goStart: { type: 'go', step: 'start' },
   goFirmware: { type: 'go', step: 'firmware' },
   goFilms: { type: 'go', step: 'films' },
-  make: { type: 'make', custom: false },
+  make: { type: 'make', films: 'default' },
   jobRuns: { type: 'job', job: job(false) },
   jobOk: { type: 'job', job: job(true) },
   jobError: { type: 'job', job: job(true, 'The card is full.') },

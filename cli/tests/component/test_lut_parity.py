@@ -128,6 +128,11 @@ class LutFitParity(unittest.TestCase):
             self.assertLessEqual(abs(a["mean"] - b["mean"]), 1e-6, f"{name}: {a['id']}")
         self.assertLessEqual(abs(ts["highlightShift"] - py["highlight_shift"]), 1e-6, name)
         self.assertEqual(ts["atLimit"], py["at_limit"], name)
+        # a fit with Natural's table has one without it beside it
+        self.assertEqual("base" in py, py["natural_regions"], name)
+        self.assertEqual("base" in ts, "base" in py, name)
+        if "base" in py:
+            self.check(ts["base"], py["base"], f"{name}, without the table")
 
     def test_the_two_fitters_give_the_same_fit(self) -> None:
         data = model_data()

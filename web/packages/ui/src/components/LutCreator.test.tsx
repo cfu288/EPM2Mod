@@ -44,7 +44,7 @@ const fitOf = (mark: number): FitDone => ({
 })
 const cube = (name: string) => new File(['LUT_1D_SIZE 2\n0 0 0\n1 1 1\n'], name, { type: 'text/plain' })
 
-function setup() {
+function setup(level = 2) {
   const saved: CustomLook[] = []
   const user = userEvent.setup()
   const view = render(
@@ -57,6 +57,7 @@ function setup() {
         saved.push(look)
         return Promise.resolve()
       }}
+      level={level}
     />,
   )
   const choose = async (name: string) => {
@@ -90,6 +91,17 @@ describe('LutCreator', () => {
       expect(screen.queryByText('Show the numbers')).toBeNull()
     })
     expect(screen.getByText('Drop a .cube or HaldCLUT .png file here or choose one.')).toBeInTheDocument()
+  })
+
+  it('shows the fit that the firmware version gets, and saves both', async () => {
+    const { saved, user, choose, generate } = setup(1)
+    await choose('Two.cube')
+    await user.click(generate())
+    const base = { ...fitOf(1), atLimit: true }
+    act(() => started.at(-1)?.resolve({ ...fitOf(2), base }))
+    expect(await screen.findByText(/The camera cannot change colors as strongly/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save the film simulation' }))
+    expect(saved).toMatchObject([{ record: Uint8Array.from([2]), base: Uint8Array.from([1]) }])
   })
 
   it('says when highlights differ from the LUT and when the LUT asks for more than the camera gives', async () => {

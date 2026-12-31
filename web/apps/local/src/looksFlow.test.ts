@@ -13,7 +13,15 @@ import {
   type LooksStep,
 } from './looksFlow'
 
-const CARD: Card = { path: '/Volumes/CARD', name: 'CARD', size: 32e9, free: 31e9, label: 'CARD', camera: false }
+const CARD: Card = {
+  path: '/Volumes/CARD',
+  name: 'CARD',
+  size: 32e9,
+  free: 31e9,
+  label: 'CARD',
+  camera: false,
+  firmware: null,
+}
 const job = (done: boolean, error: string | null = null) =>
   ({ job: 1, firmware: 'films', done, error, card: CARD.path, lines: [], step: 1, steps: 1 }) as unknown as Job
 
@@ -170,12 +178,13 @@ describe('the Film simulations tool', () => {
   })
 
   it('says what the camera can load (L3)', () => {
-    expect(firmwareLine(null)).toEqual({
+    expect(firmwareLine(null, 0)).toEqual({
       line: expect.stringMatching(/Install EPM2Mod firmware/) as string,
       install: false,
     })
-    expect(firmwareLine('')).toMatchObject({ install: true })
-    expect(firmwareLine('2027.02.15').line).toBe('The connected camera runs EPM2Mod 2027.02.15 and can load these.')
+    expect(firmwareLine('', 0)).toMatchObject({ install: true })
+    expect(firmwareLine('2027.02.15', 1).line).toBe('The connected camera runs EPM2Mod 2027.02.15 and can load these.')
+    expect(firmwareLine('2026.11.18', 0)).toMatchObject({ install: true })
   })
 
   it('Back after a failed write returns to the card step, and Try again writes again (A1)', () => {

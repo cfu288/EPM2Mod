@@ -27,6 +27,9 @@ export const labels = (firmware: Firmware) =>
 /** The steps the user chooses on, in order; the build and install steps come only from a job. */
 const CHOICE_STEPS: StepId[] = ['start', 'firmware', 'films']
 
+/** What an EPM2Mod install does about the film simulations: no look pack, the default ones, or the edited list. */
+export type FilmChoice = 'keep' | 'default' | 'custom'
+
 export interface State {
   step: StepId
   /** The furthest of CHOICE_STEPS reached: the timeline goes back and forward to any step up to it. */
@@ -41,8 +44,8 @@ export interface State {
   cards: Card[]
   /** The film editor is open instead of the film step's first page. */
   customizing: boolean
-  /** The last job used the edited film simulations, for Try again. */
-  lastCustom: boolean
+  /** The film simulations of the last job, for Try again. */
+  films: FilmChoice
   job: Job | null
   problem: string | null
   finished: boolean
@@ -56,7 +59,7 @@ export type Action =
   | { type: 'noStabilizer'; on: boolean }
   | { type: 'go'; step: StepId }
   | { type: 'customize'; on: boolean }
-  | { type: 'make'; custom: boolean }
+  | { type: 'make'; films: FilmChoice }
   | { type: 'job'; job: Job | null }
   | { type: 'resume'; job: Job }
   | { type: 'refused'; problem: string }
@@ -73,11 +76,15 @@ export const initial: State = {
   card: '',
   cards: [],
   customizing: false,
-  lastCustom: false,
+  films: 'keep',
   job: null,
   problem: null,
   finished: false,
 }
+
+/** Whether an EPM2Mod install is the camera's first: a camera that is connected and gives no version has Olympus's
+ * firmware, or an EPM2Mod too early to hold film simulations. With no camera connected, the installer cannot know. */
+export const firstInstall = (cameraLabel: string | null) => cameraLabel === ''
 
 /** The first step is done: there is a card, or the user wants a zip. */
 export const startReady = (state: State) => state.zip || state.card !== ''
@@ -141,7 +148,7 @@ export function reduce(state: State, action: Action): State {
       return { ...state, customizing: action.on }
     case 'make':
       if (!canMake(state)) return state
-      return { ...state, step: 'build', job: null, lastCustom: action.custom, problem: null }
+      return { ...state, step: 'build', job: null, films: action.films, problem: null }
     case 'job': {
       const { job } = action
       const made = job?.done === true && job.error === null

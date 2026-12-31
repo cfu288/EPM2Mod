@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef } from 'react'
 import { ArrowUpTrayIcon } from '@heroicons/react/20/solid'
 import type { CustomLook } from '../lib/customLooks'
 import { nameProblem, NAME_BYTES } from '../lib/lookfile'
-import { FIT_STEPS, fitInWorker, type FitDone } from '../lib/lut'
+import { FIT_STEPS, fitInWorker, type FitResult } from '../lib/lut'
 import { accuracy, HIGHLIGHT_MISS, lessMeasured } from '../lib/lut/accuracy'
 import { fitTime } from '../lib/lut/settings'
 import {
@@ -24,7 +24,7 @@ import { applyGrid } from '../lib/lut/preview'
 import { canStart, initial, reduce } from './lutFlow'
 
 /** One photo developed with Natural, painted with the LUT and with the camera's estimate. */
-function Preview({ cube, fit, photo }: { cube: Cube; fit: FitDone; photo: string }) {
+function Preview({ cube, fit, photo }: { cube: Cube; fit: FitResult; photo: string }) {
   const lutRef = useRef<HTMLCanvasElement>(null)
   const camRef = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -142,7 +142,7 @@ function Legend() {
 }
 
 /** One row per colour group, the worst first: example colors (your LUT above, the camera below) and a bar. */
-function Rows({ fit }: { fit: FitDone }) {
+function Rows({ fit }: { fit: FitResult }) {
   const rows = ROW_GROUPS.flatMap((id) => fit.score.groups.filter((g) => g.id === id)).sort((a, b) => b.mean - a.mean)
   const max = scaleMax(rows)
   return (
@@ -212,7 +212,7 @@ function Rows({ fit }: { fit: FitDone }) {
   )
 }
 
-function Result({ fit }: { fit: FitDone }) {
+function Result({ fit }: { fit: FitResult }) {
   const warn = lessMeasured(fit.spread, fit.shadowShift)
   return (
     <div className="space-y-4">
@@ -305,6 +305,8 @@ interface Props {
   photos: readonly string[]
   /** Store the new look (the custom-look repository). */
   onSave: (look: CustomLook) => Promise<void>
+  /** What the camera's firmware reads (lib/firmware.ts): the result shows the fit that it gets. */
+  level: number
 }
 
 /** The LUT of a .cube file with its comment lines, or what to tell the reader when it is not one. */
@@ -335,9 +337,10 @@ async function haldOf(file: File): Promise<{ cube: Cube; header: string } | stri
 }
 
 /** Make a film simulation from a .cube LUT or a HaldCLUT picture: fit it to the camera, show how close it gets, name it and save it. */
-export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSave }: Props) {
+export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSave, level }: Props) {
   const [state, dispatch] = useReducer(reduce, photos[0] ?? '', initial)
   const { file, refused, error, note, step, fit, photo, name, firmwareError, firmwareRead } = state
+  const shown = level < 2 && fit?.base ? fit.base : fit
   const problem = nameProblem(name)
   const missing = firmware === 'missing'
 
@@ -407,6 +410,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
       id: `${String(Date.now())}-${Math.random().toString(36).slice(2, 8)}`,
       name,
       record: fit.record,
+      ...(fit.base && { base: fit.base.record }),
       summary: { grade: fit.score.grade, groups: fit.score.groups },
       source: file.name,
       date: new Date().toISOString(),
@@ -488,9 +492,9 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
           <progress className="accent-ink mt-2 w-full" max={FIT_STEPS} value={step} aria-label="Fit progress" />
         </div>
       )}
-      {fit && file && (
+      {shown && file && (
         <>
-          <Result fit={fit} />
+          <Result fit={shown} />
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Photo">
               {photos.map((url, i) => (
@@ -507,7 +511,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
                 </button>
               ))}
             </div>
-            <Preview cube={file.cube} fit={fit} photo={photo} />
+            <Preview cube={file.cube} fit={shown} photo={photo} />
           </div>
           <label className="block max-w-md">
             <span className="font-bold">Name on the camera</span>

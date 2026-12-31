@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterator
 from . import camlink, camshell
 from .camlink import PtpTransport
 from .catalogue import Locator
-from .errors import UnavailableError
+from .errors import Epm2ModError, UnavailableError
 from .fileio import read_json
 
 
@@ -61,6 +61,21 @@ def connected(
         # a link that is already gone (a restart, a pulled cable) raises on close: the camera ended the session
         with contextlib.suppress(UnavailableError, OSError):
             link.close()
+
+
+def camera_label(data: Locator) -> str | None:
+    """Return the firmware label of the camera that is connected in USB mode MTP. None: no such camera, its link is
+    busy or fails, or its firmware has no label (Olympus's, or an early EPM2Mod)."""
+    from .camera import Camera
+    from .camrecipes import Cam
+
+    try:
+        if usb_mode() != "mtp":
+            return None
+        with connected(data, restart=False) as link:
+            return Camera(Cam(link)).firmware()[0] or None
+    except (Epm2ModError, OSError, PermissionError):
+        return None
 
 
 #: The camera's USB modes by product id.

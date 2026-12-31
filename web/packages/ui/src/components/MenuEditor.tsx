@@ -75,6 +75,13 @@ export function MenuEditor({ looks, liked, place = null, onPlaced }: Props) {
             Olympus art filters
           </button>
         </div>
+        {looks.hidden.length > 0 && (
+          <p role="status" className="border-ink mt-4 border-l-4 pl-4">
+            {looks.hidden.map(({ film }) => film.film).join(', ')} {looks.hidden.length === 1 ? 'does' : 'do'} not work
+            with this firmware version. {looks.hidden.map(({ art }) => `ART ${String(art)}`).join(', ')}{' '}
+            {looks.hidden.length === 1 ? 'keeps its Olympus art filter.' : 'keep their Olympus art filters.'}
+          </p>
+        )}
         {placing && (
           <div className="border-ink mt-4 space-y-3 border-l-4 pl-4">
             <label htmlFor="place-entry" className="block font-bold">

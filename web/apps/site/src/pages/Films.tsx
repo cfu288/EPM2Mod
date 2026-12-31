@@ -1,6 +1,8 @@
 import { lazy, Suspense, useState } from 'react'
+import { FIRMWARE_PATH, FirmwareSelect } from '@epm2mod/ui'
 import { FilmCarousel } from '../FilmCarousel'
 import { useLikes } from '../likes'
+import { useVersion } from '../version'
 import { Loading } from '../Loading'
 
 // each tool loads on its first click: the editor with its drag and drop, the LUT fit with its model and worker
@@ -9,6 +11,7 @@ const LutSection = lazy(() => import('../LutSection').then((module) => ({ defaul
 
 export function Films() {
   const [liked, like] = useLikes()
+  const [firmware, chooseFirmware] = useVersion()
   const [packOpen, setPackOpen] = useState(false)
   const [lutOpen, setLutOpen] = useState(false)
   // When the reader wants a saved film simulation in the look pack, open the builder, which asks for the ART entry.
@@ -22,8 +25,15 @@ export function Films() {
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
       <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Film Simulations</h1>
 
+      <div className="mt-8">
+        <FirmwareSelect label={firmware.label} onChoose={chooseFirmware}>
+          This page shows the film simulations that work with this version. To find your version, go to {FIRMWARE_PATH}{' '}
+          on the camera. If the list does not have it, select the closest older one.
+        </FirmwareSelect>
+      </div>
+
       <div className="mt-10">
-        <FilmCarousel liked={liked} onLike={like} />
+        <FilmCarousel liked={liked} onLike={like} level={firmware.level} />
       </div>
 
       <section aria-labelledby="look-pack" className="mt-20">
@@ -36,6 +46,7 @@ export function Films() {
             <LookPack
               key={liked.join()}
               liked={liked}
+              firmware={firmware}
               place={wanted}
               onPlaced={() => {
                 setWanted(null)
@@ -67,7 +78,7 @@ export function Films() {
         </h2>
         {lutOpen ? (
           <Suspense fallback={<Loading />}>
-            <LutSection onUse={usePack} />
+            <LutSection onUse={usePack} level={firmware.level} />
           </Suspense>
         ) : (
           <div className="mt-6 space-y-5">

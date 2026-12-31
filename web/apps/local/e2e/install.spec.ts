@@ -7,6 +7,7 @@ const CARD = {
   free: 31e9,
   label: 'CARD, 32.0 GB (31.0 GB free), /media/u/CARD',
   camera: false,
+  firmware: null,
 }
 
 /** Answer the calls of `epm2mod serve`; a job ends at its second poll. Returns the bodies of /api/make. */
@@ -78,7 +79,9 @@ async function fakeServer(page: Page) {
     expect(request.headers()['x-epm2-token']).toBe('t0k3n')
     const path = new URL(request.url()).pathname
     if (path === '/api/build')
-      return route.fulfill({ json: { name: 'card-looks-4', what: 'Film simulations', sha256: null } })
+      return route.fulfill({
+        json: { name: 'card-looks-4', what: 'Film simulations', sha256: null, label: '2027.02.01', level: 1 },
+      })
     if (path === '/api/cards') return route.fulfill({ json: [CARD] })
     if (path === '/api/make') {
       made.push(request.postDataJSON() as (typeof made)[number])

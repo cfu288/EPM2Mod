@@ -50,6 +50,9 @@ MENU_ENTRIES = (
     "Watercolor",
 )
 MAX_LOOKS = len(MENU_ENTRIES)
+#: The look level of a firmware counts what it reads from a record. Level 1 reads version 1 up to byte 160 and the curves,
+#: level 2 also Natural's color table (byte 161, the spec natural-regions).
+LEVEL_BASE, LEVEL_NATURAL_REGIONS = 1, 2
 MAX_FILE_BYTES = HEADER_BYTES + MAX_LOOKS * RECORD_BYTES
 KIND_COLOUR = 1
 KIND_MONO = 2
@@ -71,6 +74,7 @@ ROW_SUM_SLACK = 8
 _SLOT, _KIND, _NAME = 0, 1, 4
 _GAIN, _SATURATION, _HUE, _MATRIX, _CHROMA = 20, 22, 34, 46, 64
 _NATURAL_REGIONS = 161
+_REVISION = 162
 _CURVES = 164
 _MONO_TABLES = 164
 _CRC_START = 16
@@ -93,6 +97,8 @@ class ColourLook:
             in 0..1023 each.
         natural_regions: whether the camera keeps Natural's 12-region color
             table on. Firmware before natural-regions ignores it: table off.
+        revision: the film simulation's revision in the catalogue, 1 to 255, or
+            0 for a look that is not from it. No firmware reads it.
     """
 
     slot: int
@@ -104,6 +110,12 @@ class ColourLook:
     chroma: bytes
     curves: tuple[tuple[int, ...], ...]
     natural_regions: bool = False
+    revision: int = 0
+
+    @property
+    def level(self) -> int:
+        """The look level a firmware needs to show the look as it was fitted."""
+        return LEVEL_NATURAL_REGIONS if self.natural_regions else LEVEL_BASE
 
     def __post_init__(self) -> None:
         """Check the look. Every instance can be written.
@@ -113,6 +125,7 @@ class ColourLook:
         """
         _check_common(self.slot, self.name, self.matrix)
         _check_range(self.gain, 0, 0xFFFF, "the gain")
+        _check_range(self.revision, 0, 0xFF, "the revision")
         _check_values(self.saturation, 6, -0x8000, 0x7FFF, "six-axis saturation")
         _check_values(self.hue, 6, -0x8000, 0x7FFF, "six-axis hue")
         _check_chroma(self.chroma)
@@ -140,6 +153,11 @@ class MonoLook:
     matrix: tuple[int, ...]
     grain: tuple[int, ...]
     live: tuple[int, ...]
+
+    @property
+    def level(self) -> int:
+        """The look level a firmware needs to show the look as it was fitted."""
+        return LEVEL_BASE
 
     def __post_init__(self) -> None:
         """Check the look. Every instance can be written.
@@ -265,6 +283,7 @@ def encode_record(look: Look) -> bytes:
         struct.pack_into("<6h", record, _HUE, *look.hue)
         record[_CHROMA : _CHROMA + CHROMA_BYTES] = look.chroma
         record[_NATURAL_REGIONS] = look.natural_regions
+        record[_REVISION] = look.revision
         for channel, curve in enumerate(look.curves):
             at = _CURVES + channel * CURVE_BYTES
             record[at : at + CURVE_BYTES] = encode_curve(curve)
@@ -305,6 +324,7 @@ def decode_record(record: bytes) -> Look:
                 for at in range(_CURVES, _CURVES + 3 * CURVE_BYTES, CURVE_BYTES)
             ),
             natural_regions=record[_NATURAL_REGIONS] != 0,
+            revision=record[_REVISION],
         )
     if kind == KIND_MONO:
         return MonoLook(

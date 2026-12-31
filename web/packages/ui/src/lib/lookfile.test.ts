@@ -26,18 +26,18 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 
 describe('the look file', () => {
   it('packs twelve films to the bytes of `epm2mod look pack data/films/card-looks.json` (docs/reference/look-file-format.md)', async () => {
-    expect(await sha256(lookFile(twelve()))).toBe('d566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598')
+    expect(await sha256(lookFile(twelve(), 1))).toBe('6a8e3b8b4e58685f7b73f0a21b840aafffcb3b848264aa8eeae5098251579db8')
   })
 
   it('packs a mix of films as `epm2mod films set` does with the same choices', async () => {
     const mix: Record<number, string> = { 1: 'velvia', 5: 'double-x', 11: 'vision3-250d' }
     const items = twelve().map((item, i) => ({ ...item, filmId: mix[i] ?? item.filmId }))
-    expect(await sha256(lookFile(items))).toBe('dd61569e89fedb75659793ee2dee0f469cc15693a0ce5bd8d2ba1578f6097734')
+    expect(await sha256(lookFile(items, 1))).toBe('da5b44f9279e91de8418a31471c2af877bc4662c0f429a79263c2e08927cbd46')
   })
 
   it('writes the header fields and a CRC-32 of bytes 16 to the end', () => {
     const film = filmById('c200')
-    const file = packLooks([{ record: decodeBase64(film.record), art: 3, name: film.name }])
+    const file = packLooks([{ record: decodeBase64(film.records[0] ?? ''), art: 3, name: film.name }])
     const view = new DataView(file.buffer)
     expect(file.length).toBe(32 + RECORD_BYTES)
     expect(String.fromCharCode(...file.subarray(0, 4))).toBe('EPLK')
@@ -50,7 +50,7 @@ describe('the look file', () => {
   it('refuses names the camera cannot show and two looks for one slot', () => {
     expect(nameProblem('')).not.toBeNull()
     expect(nameProblem('Portra é')).not.toBeNull()
-    const record = decodeBase64(filmById('c200').record)
+    const record = decodeBase64(filmById('c200').records[0] ?? '')
     expect(() =>
       packLooks([
         { record, art: 1, name: 'a' },
@@ -61,7 +61,7 @@ describe('the look file', () => {
 
   it('packs only the filled slots', () => {
     const items = twelve().map((item, i) => (i === 0 ? { ...item, filmId: null } : item))
-    const file = lookFile(items)
+    const file = lookFile(items, 1)
     expect(file[5]).toBe(11)
     expect(file[32]).toBe(1)
   })

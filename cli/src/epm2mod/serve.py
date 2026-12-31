@@ -11,11 +11,12 @@ A card path that ``cards.cards`` does not list is refused, so the page can't wri
 
 API (JSON):
 
-- ``GET /api/build``: the pinned build (name, what, sha256).
-- ``GET /api/cards``: the cards plugged in.
+- ``GET /api/build``: the pinned build (name, what, sha256, label, and level: ``records.firmware_of_build``).
+- ``GET /api/cards``: the cards plugged in, each with ``firmware``: the label in its update file, or null.
 - ``POST /api/make`` with ``{"firmware": "epm2mod", "original" or "films", "choices": ["ART2=velvia", ...], "card": PATH or
   null}``, and optionally ``"no_stabilizer": true`` with ``epm2mod`` (the variant for a camera whose image stabilizer
-  is broken, ``pipeline.install``): start a job. No choices: no film file. ``original`` is Olympus's own firmware (``pipeline.restore``), with
+  is broken, ``pipeline.install``). With ``films``, ``"camera_firmware": "2026.12.29"`` is the label of the camera's
+  firmware (``records.firmware_of_label``), and a film simulation that it cannot read is refused. This starts a job. No choices: no film file. ``original`` is Olympus's own firmware (``pipeline.restore``), with
   no choices. ``films`` is the film file only (``pipeline.set_films``). One job at a time; a wrong request, or one while a job runs, gets 400 and the reason.
 - ``GET /api/job``: the last job: its progress lines, and when it is done, the error or the result with the camera
   steps (``camera_steps``).
@@ -81,7 +82,9 @@ from .errors import (
     Epm2ModError,
     UnavailableError,
 )
+from .cardio import FIRMWARE
 from .fileio import Log
+from .label import check_label, label_of_file
 from .looks import records
 from .pipeline import STEPS, Outcome, install, restore, set_films
 
@@ -216,13 +219,15 @@ def run_restore(
     return restore(paths, card, log=log, step=step)
 
 
-def run_films(paths: Locator, choices: list[str], card: Path | None) -> Outcome:
+def run_films(
+    paths: Locator, choices: list[str], card: Path | None, firmware: records.Firmware
+) -> Outcome:
     """Make only the film file, and write it to a card if one is given (``epm2mod films set``).
 
     Raises:
         Epm2ModError: if a step fails (the message is for the user).
     """
-    return set_films(paths, choices, card=card)
+    return set_films(paths, choices, firmware, card=card)
 
 
 def zip_files(files: dict[str, bytes]) -> bytes:
@@ -259,6 +264,7 @@ class App:
         self.run_films = films_runner
         self.token = secrets.token_urlsafe(24)
         self.description = paths.pinned_build()
+        self.firmware = records.firmware_of_build(self.description)
         self.job: Job | None = None
         self.lock = threading.Lock()
         #: Opens the camera's link for a tether run; default: the macOS MTP link with the checkout's allow-list.
@@ -460,6 +466,8 @@ class App:
             "name": self.description.name,
             "what": self.description.what,
             "sha256": self.description.sha256,
+            "label": self.firmware.label,
+            "level": self.firmware.level,
         }
 
     def cards(self) -> list[dict[str, Any]]:
@@ -472,6 +480,7 @@ class App:
                 "free": card.free,
                 "label": card_list.describe(card),
                 "camera": card_list.is_camera_card(card.path),
+                "firmware": label_of_file(card.path / FIRMWARE),
             }
             for card in self.list_cards()
         ]
@@ -483,11 +492,10 @@ class App:
             BuildError: if the body is wrong, the card is not listed, or a job runs.
         """
         keys = {"firmware", "choices", "card"}
-        if not isinstance(body, dict) or not keys <= set(body) <= keys | {
-            "no_stabilizer"
-        }:
+        optional = {"no_stabilizer", "camera_firmware"}
+        if not isinstance(body, dict) or not keys <= set(body) <= keys | optional:
             raise BuildError(
-                "the request needs 'firmware', 'choices' and 'card', and may have 'no_stabilizer'"
+                "the request needs 'firmware', 'choices' and 'card', and may have 'no_stabilizer' or 'camera_firmware'"
             )
         firmware, choices, card = body["firmware"], body["choices"], body["card"]
         no_stabilizer = body.get("no_stabilizer", False)
@@ -499,6 +507,8 @@ class App:
             raise BuildError(
                 "'no_stabilizer' is true or false, and true only for 'epm2mod'"
             )
+        if (firmware == "films") != ("camera_firmware" in body):
+            raise BuildError("'camera_firmware' goes with 'films', and only with it")
         if firmware == "original" and choices:
             raise BuildError("Olympus's original firmware takes no film simulations")
         if not isinstance(choices, list) or not all(
@@ -513,8 +523,13 @@ class App:
                     "Put the SD card back in this computer, then select Refresh."
                 )
             target = listed[card]
+        reads = self.firmware
         if choices:
-            records.looks_of_choices(records.load(self.paths), choices)
+            known = records.load(self.paths)
+            if firmware == "films":
+                label = check_label(body["camera_firmware"], "'camera_firmware'")
+                reads = records.firmware_of_label(known, label, self.firmware)
+            records.looks_of_choices(known, choices, reads)
         with self.lock:
             if self.job is not None and not self.job.done:
                 raise BuildError("The firmware is being made. Wait for it to end.")
@@ -526,14 +541,21 @@ class App:
             )
             self.job = job
         threading.Thread(
-            target=self._work, args=(job, choices, target, no_stabilizer), daemon=True
+            target=self._work,
+            args=(job, choices, target, no_stabilizer, reads),
+            daemon=True,
         ).start()
         return job
 
     def _work(
-        self, job: Job, choices: list[str], card: Path | None, no_stabilizer: bool
+        self,
+        job: Job,
+        choices: list[str],
+        card: Path | None,
+        no_stabilizer: bool,
+        reads: records.Firmware,
     ) -> None:
-        """Run a job and record its end; its lines also go to the terminal."""
+        """Run a job and record its end; ``reads`` is the firmware that ``films`` is for. Its lines also go to the terminal."""
 
         def step(number: int) -> None:
             """Record the end of a step of ``make``."""
@@ -548,7 +570,7 @@ class App:
             if job.firmware == "original":
                 outcome = self.run_restore(self.paths, card, log, step)
             elif job.firmware == "films":
-                outcome = self.run_films(self.paths, choices, card)
+                outcome = self.run_films(self.paths, choices, card, reads)
                 step(1)
             else:
                 outcome = self.run(self.paths, choices, card, log, step, no_stabilizer)

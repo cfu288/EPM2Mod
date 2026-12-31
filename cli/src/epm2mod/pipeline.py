@@ -74,6 +74,7 @@ from .errors import (
     ContainerError,
     LookFileError,
     NotFoundError,
+    RefusedError,
     UnavailableError,
 )
 from .fileio import (
@@ -440,16 +441,16 @@ class Outcome:
 
 
 def _film_file(
-    paths: Locator, choices: Sequence[str]
+    paths: Locator, choices: Sequence[str], firmware: records.Firmware
 ) -> tuple[bytes, list[lookfile.Look]]:
-    """Return the film file of choices like ``ART2=velvia``, and its looks.
+    """Return the film file of choices like ``ART2=velvia`` for a camera with ``firmware``, and its looks.
 
     Raises:
-        UsageError: if a choice is wrong.
+        UsageError, RefusedError: if a choice is wrong or not for the firmware (``records.looks_of_choices``).
     """
     from .looks import records
 
-    return records.pack_choices(paths, choices)
+    return records.pack_choices(paths, choices, firmware)
 
 
 def _write_card(
@@ -565,7 +566,9 @@ def install(
     films: bytes | None = None
     looks: list[lookfile.Look] = []
     if choices:
-        films, looks = _film_file(paths, choices)
+        films, looks = _film_file(
+            paths, choices, records.firmware_of_build(description)
+        )
     expected = Content(stock.size, written.sha256)
     planned_files: dict[str, Content] = {FIRMWARE: expected}
     if films is not None:
@@ -613,6 +616,7 @@ def install(
 def set_films(
     paths: Locator,
     choices: Sequence[str],
+    firmware: records.Firmware,
     card: Path | None = None,
     out: Path | None = None,
     dry_run: bool = False,
@@ -622,16 +626,25 @@ def set_films(
 ) -> Outcome:
     """Write only the film file, to a card or a file (``epm2mod films set``, ``look pack``).
 
-    ``choices`` as for ``install``. ``looks``, if given, are written in place of the choices (``look pack``: a look
+    ``choices`` as for ``install``. ``firmware`` is the one the camera has: each film gets its newest revision for it.
+    ``looks``, if given, are written in place of the choices (``look pack``: a look
     list of fit files, for developers). With neither ``card`` nor ``out``, the file is only returned (the installer
     page's zip).
 
     Raises:
-        Epm2ModError: with a message for the user, if a step fails.
+        RefusedError: if the firmware cannot read a film simulation. Nothing is written.
+        Epm2ModError: with a message for the user, if another step fails.
     """
     if looks is None:
-        data, looks = _film_file(paths, choices)
+        data, looks = _film_file(paths, choices, firmware)
     else:
+        records.check_firmware(firmware)
+        for look in looks:
+            if look.level > firmware.level:
+                raise RefusedError(
+                    f"{look.name} does not work with EPM2Mod {firmware.label}. Update the camera's firmware first.",
+                    override="--firmware",
+                )
         data = lookfile.pack(looks)
     art_shows = catalogue.art_check(looks)
     content = {FILMS: Content.of(data)}
@@ -723,7 +736,12 @@ def _picture(look: lookfile.Look, films: Sequence[records.Film]) -> str:
     with saturation gain 0 (the look file format).
     """
     for film in films:
-        if dataclasses.replace(look, slot=0) == film.look:
+        # a file of an earlier version of this tool has no revision
+        if any(
+            dataclasses.replace(look, slot=0, revision=known.revision) == known
+            for known in film.looks
+            if isinstance(look, lookfile.ColourLook)
+        ):
             return "black-and-white" if film.kind == "Black and white" else "colour"
     colour = isinstance(look, lookfile.ColourLook) and look.gain != 0
     return "colour" if colour else "black-and-white"
@@ -742,7 +760,7 @@ class FileReport:
         build: the build a firmware file is: a build name, ``Olympus original``, or None if it is not known.
         version: the firmware's version: the build's label, ``1.6`` for Olympus's file, or None.
         checksums_ok: for a firmware file, True if every block's checksum is right.
-        films: the looks of a film file: ART number, name and kind.
+        films: the looks of a film file: ART number, name, kind and revision.
         problem: what is wrong with the file, or None.
     """
 
@@ -848,6 +866,7 @@ def _films_report(paths: Locator, path: Path, data: bytes) -> FileReport:
             "art": look.slot + 1,
             "name": look.name,
             "kind": _picture(look, catalogue_films),
+            "revision": getattr(look, "revision", 0) or None,
         }
         for look in looks
     )

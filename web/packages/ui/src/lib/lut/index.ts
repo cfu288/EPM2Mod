@@ -14,25 +14,27 @@ export interface FitRequest {
 
 export type FitReply =
   | { type: 'progress'; stage: string; nfev: number }
-  | {
-      type: 'done'
-      seconds: number
-      record: Uint8Array
-      score: Score
-      mono: boolean
-      grid: Float32Array
-      /** The largest gap between the look's three tone curves, in 8-bit codes. */
-      spread: number
-      /** How much the look moves Natural's darkest grays (L* below 15), in L*. */
-      shadowShift: number
-      /** How much lighter the camera makes the LUT's near-white grays, in L* (fit.ts highlightShift). */
-      highlightShift: number
-      /** Whether the LUT asks for more saturation or hue change than the camera gives (fit.ts atLimit). */
-      atLimit: boolean
-      /** Example colours of each row group (ROW_GROUPS): 8-bit RGB from the LUT and from the model of the camera. */
-      swatches: Record<string, { lut: number[]; camera: number[] } | undefined>
-    }
+  | ({ type: 'done'; seconds: number } & FitResult)
   | { type: 'error'; message: string }
+
+export interface FitResult {
+  record: Uint8Array
+  score: Score
+  mono: boolean
+  grid: Float32Array
+  /** The largest gap between the look's three tone curves, in 8-bit codes. */
+  spread: number
+  /** How much the look moves Natural's darkest grays (L* below 15), in L*. */
+  shadowShift: number
+  /** How much lighter the camera makes the LUT's near-white grays, in L* (fit.ts highlightShift). */
+  highlightShift: number
+  /** Whether the LUT asks for more saturation or hue change than the camera gives (fit.ts atLimit). */
+  atLimit: boolean
+  /** Example colours of each row group (ROW_GROUPS): 8-bit RGB from the LUT and from the model of the camera. */
+  swatches: Record<string, { lut: number[]; camera: number[] } | undefined>
+  /** The best fit without Natural's color table, for a firmware that cannot read the table; absent when this one has none. */
+  base?: FitResult
+}
 
 export type FitDone = Extract<FitReply, { type: 'done' }>
 

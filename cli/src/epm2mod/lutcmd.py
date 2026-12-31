@@ -29,6 +29,7 @@ import numpy as np
 
 from . import lutfit
 from .errors import FileError
+from .looks.lookfile import LEVEL_NATURAL_REGIONS
 
 #: A colour group whose mean ΔE2000 reaches this differs noticeably from the LUT (the page's groups BAND_EDGES: 3).
 REGION_LIMIT = 3.0
@@ -222,8 +223,10 @@ def convert(
     out: Path | None = None,
     progress: Callable[[str, int, float], None] | None = None,
     finished: bool = False,
+    level: int = LEVEL_NATURAL_REGIONS,
 ) -> LutResult:
-    """Fit a LUT file as the page does and write its fit file to ``out`` if given; ``finished`` as ``read``.
+    """Fit a LUT file as the page does and write its fit file to ``out`` if given; ``finished`` as ``read``. ``level``:
+    the look level of the camera's firmware (``looks.records.Firmware``).
 
     Raises:
         LutError: as ``read``.
@@ -235,6 +238,8 @@ def convert(
     )
     started = time.monotonic()
     fit = lutfit.fit_lut(model, tables, cube, settings, progress=progress)
+    if level < LEVEL_NATURAL_REGIONS:
+        fit = fit.get("base", fit)
     seconds = time.monotonic() - started
     if out is not None:
         lutfit.save_fit(out, fit, lut.name)

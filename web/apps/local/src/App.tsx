@@ -1,10 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useReducer, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useReducer, useRef, useState, type ReactNode } from 'react'
 import { ArrowDownTrayIcon, ArrowPathIcon, ChevronRightIcon } from '@heroicons/react/20/solid'
 import {
+  chosenFirmware,
   choicesOf,
   filmById,
   FilmCredit,
   FIND_MENU,
+  FIRMWARE_PATH,
+  FirmwareSelect,
   FLASH_CREDIT,
   MenuEditor,
   PageFrame,
@@ -15,7 +18,13 @@ import {
   slots,
   StripPreview,
   useLooks,
+  firmwareOf,
+  initialVersion,
+  reduceVersion,
+  type Firmware,
   type Looks,
+  type Version,
+  type VersionAction,
 } from '@epm2mod/ui'
 import {
   api,
@@ -23,7 +32,7 @@ import {
   type Build,
   type Card,
   type DeviceServer,
-  type Firmware,
+  type Firmware as Install,
   type Job,
   type WebcamServer,
 } from './api'
@@ -46,6 +55,8 @@ import {
   onTimeline,
   reduce,
   startReady,
+  firstInstall,
+  type FilmChoice,
   type Action,
   type State,
 } from './flow'
@@ -110,10 +121,14 @@ const cardLabel = (c: Card, cards: Card[]) => {
   const twin = cards.some((d) => d.path !== c.path && short(d) === short(c))
   return `${c.camera ? 'Camera card: ' : ''}${short(c)}${twin ? ` · ${c.path}` : ''}`
 }
+const NO_CUSTOM: never[] = []
+/** The version in the selected card's update file. */
+const cardOf = (state: { cards: Card[]; card: string }) =>
+  state.cards.find((c) => c.path === state.card)?.firmware ?? null
 const DEFAULT_CHOICES = choicesOf(presetSlots())
 
 /** What the user sees while the job runs, and the step of the job (`steps` of `epm2mod serve`) that ends each one. */
-function stages(job: Job | null, firmware: Firmware) {
+function stages(job: Job | null, firmware: Install) {
   const write = job?.card == null ? 'Prepare the zip' : 'Write to the SD card'
   if (firmware === 'films') return [{ label: write, step: 1 }]
   if (firmware === 'original')
@@ -179,6 +194,41 @@ const DEFAULT_MENU: ArtSlot[] = PRESET.map((id, index) => ({
   entry: slots[index]?.entry ?? '',
   film: filmById(id).name,
 }))
+
+/** The camera's firmware that a look pack is made for: read, or for the user to select. */
+function CameraFirmware({
+  version,
+  card,
+  build,
+  dispatch,
+}: {
+  version: Version
+  /** The version in the selected card's update file. */
+  card: string | null
+  build: Build
+  dispatch: (action: VersionAction) => void
+}) {
+  const { label, from } = chosenFirmware(version, card, build)
+  const path = `On the camera, go to ${FIRMWARE_PATH}`
+  return (
+    <FirmwareSelect
+      label={label}
+      own={build}
+      onChoose={(chosen) => {
+        dispatch({ type: 'choose', label: chosen })
+      }}
+    >
+      {
+        {
+          camera: 'Read from the connected camera.',
+          user: `${path} to see its version.`,
+          card: `The update file on the SD card has this version. ${path} to make sure that it is the same.`,
+          newest: `${path} and select the version that it shows. If the list does not have it, select the closest older one.`,
+        }[from]
+      }
+    </FirmwareSelect>
+  )
+}
 
 function StartStep(props: {
   zip: boolean
@@ -307,8 +357,8 @@ function StabilizerOption(props: { on: boolean; onChange: (on: boolean) => void 
 }
 
 function FirmwareStep(props: {
-  firmware: Firmware
-  onFirmware: (firmware: Firmware) => void
+  firmware: Install
+  onFirmware: (firmware: Install) => void
   noStabilizer: boolean
   onNoStabilizer: (on: boolean) => void
   onBack: () => void
@@ -368,9 +418,25 @@ function FilmsStep(props: {
   looks: Looks
   customizing: boolean
   onCustomize: (on: boolean) => void
-  onBuild: (custom: boolean) => void
+  onBuild: (films: FilmChoice) => void
   onBack: () => void
+  /** The camera has no film simulations yet (flow.ts firstInstall): then the default ones are the main choice. */
+  first: boolean
+  /** The version of the camera's firmware, to select when only the film file is written. */
+  version: ReactNode
+  reads: Firmware
 }) {
+  const keep = (
+    <button
+      type="button"
+      onClick={() => {
+        props.onBuild('keep')
+      }}
+      className={props.first ? secondary : primary}
+    >
+      Keep the camera&apos;s film simulations
+    </button>
+  )
   if (!props.customizing && !props.only)
     return (
       <Step
@@ -387,21 +453,29 @@ function FilmsStep(props: {
             >
               Customize
             </button>
+            {props.first && keep}
             <button
               type="button"
               onClick={() => {
-                props.onBuild(false)
+                props.onBuild('default')
               }}
-              className={primary}
+              className={props.first ? primary : secondary}
             >
               Use the default film simulations
             </button>
+            {!props.first && keep}
           </>
         }
       >
+        {!props.first && (
+          <p>
+            If your camera already has EPM2Mod, keep its film simulations. You can change them at any time after the
+            update. If this is your first EPM2Mod install, use the default ones.
+          </p>
+        )}
         <p>
-          The default film simulations replace all 12 Olympus art filters. Select Customize to choose others or keep
-          stock Olympus art filters.
+          The default film simulations replace all 12 entries of the ART menu. Select Customize to choose others or
+          Olympus art filters.
         </p>
         <ArtMenu title="The default film simulations" slots={DEFAULT_MENU} />
         <FilmCredit />
@@ -421,8 +495,9 @@ function FilmsStep(props: {
           />
           <button
             type="button"
+            disabled={props.reads.level === 0}
             onClick={() => {
-              props.onBuild(true)
+              props.onBuild('custom')
             }}
             className={primary}
           >
@@ -431,6 +506,13 @@ function FilmsStep(props: {
         </>
       }
     >
+      {props.version}
+      {props.reads.level === 0 && (
+        <p role="alert" className="border-ink border-l-4 pl-3 font-bold">
+          EPM2Mod {props.reads.label} is too old for these film simulations. Go back and choose EPM2Mod to update it
+          first.
+        </p>
+      )}
       {props.only && <p>This list replaces the camera&apos;s ART menu.</p>}
       <div className="sticky top-0 z-10 -mx-4 bg-white px-4 py-2">
         <div className="max-w-md">
@@ -445,7 +527,7 @@ function FilmsStep(props: {
 
 function BuildStep(props: {
   job: Job | null
-  firmware: Firmware
+  firmware: Install
   noStabilizer: boolean
   onRetry: () => void
   onBack: () => void
@@ -600,6 +682,12 @@ function InstallStep(props: {
         </ol>
       </Suspense>
       {job.slots.length > 0 && <ArtMenu title="The ART menu after Load Looks" slots={job.slots} />}
+      {job.firmware === 'epm2mod' && job.slots.length === 0 && (
+        <p>
+          Your camera&apos;s film simulations stay as they are. To get their newest versions, restart the camera with
+          EPM2Mod, then open {TOOL_TITLES.looks} here and write a new look pack.
+        </p>
+      )}
       <p className="text-ink-soft text-sm">
         <a className="hover:text-ink underline" href={HELP}>
           Install guide
@@ -617,10 +705,17 @@ function Installer(props: {
   /** Home also goes back to the first screen, where there is one. */
   onHome?: () => void
   onBackToWebcam?: () => void
+  /** The installer's build, null until the server has said it. */
+  build: Build | null
+  version: Version
+  onVersion: (action: VersionAction) => void
 }) {
-  const looks = useLooks(presetSlots)
-  const { state, dispatch } = props
-  const [build, setBuild] = useState<Build | null>(null)
+  const { state, dispatch, build, version, onVersion } = props
+  const cardFirmware = cardOf(state)
+  // a look pack beside the firmware is for that firmware, a look pack alone for the one that the camera has
+  const reads =
+    state.firmware === 'films' || build === null ? chosenFirmware(version, cardFirmware, build ?? undefined) : build
+  const looks = useLooks(presetSlots, NO_CUSTOM, Math.max(reads.level, 1))
   const { step, firmware, zip, card, job, problem } = state
   const running = job !== null && !job.done
   const { onLock } = props
@@ -656,11 +751,14 @@ function Installer(props: {
   }, [dispatch])
 
   useEffect(() => {
-    api.build().then(setBuild, (error: unknown) => {
-      dispatch({ type: 'problem', problem: message(error) })
-    })
     void refreshCards()
-  }, [dispatch, refreshCards])
+  }, [refreshCards])
+
+  // the camera has another version after this install
+  const flashes = firmware !== 'films' && job?.done === true && job.error === null
+  useEffect(() => {
+    if (flashes) onVersion({ type: 'flashed' })
+  }, [onVersion, flashes])
 
   // on the first screen, look for cards every 2 seconds
   useInterval(refreshCards, step === 'start' && !zip ? 2000 : null)
@@ -679,13 +777,13 @@ function Installer(props: {
     running ? 500 : null,
   )
 
-  const startBuild = (custom: boolean) => {
+  const startBuild = (films: FilmChoice) => {
     if (!canMake(state)) return
-    // the firmware has Olympus's art filters: every EPM2Mod install gets a look file, loaded with Load Looks; it
-    // names all 12 slots, so 12 Olympus art filters are a look file too
-    const wanted = firmware === 'original' ? [] : custom ? choicesOf(looks.items) : DEFAULT_CHOICES
-    dispatch({ type: 'make', custom })
-    api.make(firmware, wanted, zip ? null : card, noStabilizer(state)).then(
+    // a look pack names all 12 slots, so 12 Olympus art filters are a look pack too; no choices: no look pack
+    const wanted = { keep: [], default: DEFAULT_CHOICES, custom: choicesOf(looks.items) }[films]
+    dispatch({ type: 'make', films })
+    const options = firmware === 'films' ? { cameraFirmware: reads.label } : { noStabilizer: noStabilizer(state) }
+    api.make(firmware, wanted, zip ? null : card, options).then(
       (started) => {
         dispatch({ type: 'job', job: started })
       },
@@ -762,7 +860,7 @@ function Installer(props: {
             go('start')
           }}
           onNext={() => {
-            if (firmware === 'original') startBuild(false)
+            if (firmware === 'original') startBuild('keep')
             else go('films')
           }}
         />
@@ -780,6 +878,12 @@ function Installer(props: {
           onBack={() => {
             go('firmware')
           }}
+          first={firstInstall(version.camera)}
+          version={
+            firmware === 'films' &&
+            build && <CameraFirmware version={version} card={cardFirmware} build={build} dispatch={onVersion} />
+          }
+          reads={reads}
         />
       )}
       {step === 'build' && (
@@ -788,7 +892,7 @@ function Installer(props: {
           firmware={firmware}
           noStabilizer={noStabilizer(state)}
           onRetry={() => {
-            startBuild(state.lastCustom)
+            startBuild(state.films)
           }}
           onBack={() => {
             go(firmware === 'original' ? 'firmware' : 'films')
@@ -829,8 +933,13 @@ function LooksTool(props: {
   onLock: (why: '' | 'busy') => void
   onFirmware: () => void
   onHome: () => void
+  build: Build | null
+  version: Version
+  /** The firmware that the look pack is for (chosenFirmware). */
+  reads: Firmware
+  onVersion: (action: VersionAction) => void
 }) {
-  const { state, dispatch, looks, onLock } = props
+  const { state, dispatch, looks, onLock, build, version, reads } = props
   const busy = looksWriting(state)
   useEffect(() => {
     onLock(busy ? 'busy' : '')
@@ -869,7 +978,7 @@ function LooksTool(props: {
   const write = () => {
     if (!canStartWrite(state)) return
     dispatch({ type: 'write' })
-    api.make('films', choicesOf(looks.items), state.zip ? null : state.card).then(
+    api.make('films', choicesOf(looks.items), state.zip ? null : state.card, { cameraFirmware: reads.label }).then(
       (job) => {
         dispatch({ type: 'job', job })
       },
@@ -878,7 +987,7 @@ function LooksTool(props: {
       },
     )
   }
-  const firmware = firmwareLine(props.label)
+  const firmware = firmwareLine(props.label, firmwareOf(props.label ?? '', build ?? undefined).level)
   const current = LOOKS_STEPS.findIndex((s) => s.id === state.step)
   return (
     <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
@@ -901,6 +1010,7 @@ function LooksTool(props: {
           actions={
             <button
               type="button"
+              disabled={reads.level === 0}
               onClick={() => {
                 dispatch({ type: 'next' })
               }}
@@ -918,6 +1028,7 @@ function LooksTool(props: {
               {TOOL_TITLES.firmware}
             </button>
           )}
+          {build && <CameraFirmware version={version} card={cardOf(state)} build={build} dispatch={props.onVersion} />}
           <p>This list replaces the camera&apos;s ART menu.</p>
           <div className="sticky top-0 z-10 -mx-4 bg-white px-4 py-2">
             <div className="max-w-md">
@@ -941,7 +1052,7 @@ function LooksTool(props: {
               dispatch({ type: 'card', card })
             }}
             onNext={write}
-            ready={canWrite(state)}
+            ready={canWrite(state) && reads.level > 0}
             next={writeLabel(state.zip)}
             onBack={() => {
               dispatch({ type: 'back' })
@@ -1188,9 +1299,17 @@ export default function App() {
   const [device, setDevice] = useState<DeviceServer | null>(null)
   const [installer, dispatchInstaller] = useReducer(reduce, initial)
   const [looksState, dispatchLooks] = useReducer(reduceLooks, initialLooks)
-  const looks = useLooks(presetSlots)
+  const [version, dispatchVersion] = useReducer(reduceVersion, initialVersion)
+  const [build, setBuild] = useState<Build | null>(null)
+  const reads = chosenFirmware(version, cardOf(looksState), build ?? undefined)
+  const looks = useLooks(presetSlots, NO_CUSTOM, Math.max(reads.level, 1))
   const [label, setLabel] = useState<string | null | undefined>(null)
 
+  useEffect(() => {
+    api.build().then(setBuild, (error: unknown) => {
+      dispatchInstaller({ type: 'problem', problem: message(error) })
+    })
+  }, [])
   useEffect(() => {
     void probe().then(({ device: first, ...found }) => {
       if (first) setDevice(first)
@@ -1228,6 +1347,7 @@ export default function App() {
       (run) => {
         dispatchMode({ type: 'tether', here: run.supported === true || tetherRunning(run) })
         setLabel(run.label)
+        dispatchVersion({ type: 'camera', label: run.label ?? null })
       },
       () => undefined,
     )
@@ -1320,6 +1440,9 @@ export default function App() {
           state={installer}
           dispatch={dispatchInstaller}
           onLock={onLock}
+          build={build}
+          version={version}
+          onVersion={dispatchVersion}
           onHome={() => {
             dispatchMode({ type: 'home' })
           }}
@@ -1361,6 +1484,10 @@ export default function App() {
           dispatch={dispatchLooks}
           looks={looks}
           label={label}
+          build={build}
+          version={version}
+          reads={reads}
+          onVersion={dispatchVersion}
           onLock={onLock}
           onFirmware={() => {
             dispatchMode({ type: 'open', mode: 'firmware' })

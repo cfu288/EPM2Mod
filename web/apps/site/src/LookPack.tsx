@@ -6,10 +6,12 @@ import {
   lookFile,
   MenuEditor,
   openCustomLooks,
+  released,
   save,
   StripPreview,
   useCustomLooks,
   useLooks,
+  type Firmware,
 } from '@epm2mod/ui'
 import { Link } from './Link'
 import { packSlots } from './packSlots'
@@ -18,17 +20,20 @@ import { href } from './router'
 /** The ART-menu editor of the installer, started from the liked film simulations, with a download of the look pack. */
 export function LookPack({
   liked,
+  firmware,
   place,
   onPlaced,
 }: {
   liked: readonly string[]
+  /** The camera's firmware that the pack is for. */
+  firmware: Firmware
   /** A saved film simulation that the reader wants in the pack, and what to call when its entry is chosen. */
   place: string | null
   onPlaced: () => void
 }) {
   // the custom looks come from the browser's storage only (the LUT section writes them), and follow its changes
   const repo = useMemo(() => openCustomLooks(), [])
-  const looks = useLooks(() => packSlots(liked), useCustomLooks(repo))
+  const looks = useLooks(() => packSlots(liked), useCustomLooks(repo), firmware.level)
 
   return (
     <div className="mt-6 grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
@@ -40,7 +45,7 @@ export function LookPack({
           <button
             type="button"
             onClick={() => {
-              save(new Blob([lookFile(looks.items) as Uint8Array<ArrayBuffer>]), CARD_NAME) // packLooks makes a new ArrayBuffer
+              save(new Blob([lookFile(looks.items, firmware.level) as Uint8Array<ArrayBuffer>]), CARD_NAME) // packLooks makes a new ArrayBuffer
             }}
             className="btn bg-ink hover:text-ink justify-center px-4 py-3 text-base text-white hover:bg-white sm:px-6"
           >
@@ -56,7 +61,8 @@ export function LookPack({
           <li>On the camera: {LOAD_LOOKS_PATH}.</li>
         </ol>
         <p className="text-muted text-sm">
-          Load Looks needs EPM2Mod on the camera.{' '}
+          This look pack is for EPM2Mod {firmware.label}. Load Looks needs EPM2Mod {released[0]?.label} or newer on the
+          camera.{' '}
           <Link href={href('install')} className="hover:text-ink underline">
             Install it
           </Link>
