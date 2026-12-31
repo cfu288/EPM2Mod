@@ -793,6 +793,9 @@ def test_a_snapshot_has_the_new_settings(c: CameraCase) -> None:
 
 def mine(c: CameraCase, count: int) -> list[File]:
     """Take ``count`` photos, which stay on the card; their files, the oldest first. The Debug Log starts again after it."""
+    # playback reads the list again, so it no longer has the files that an earlier case removed over USB
+    play(c)
+    leave_playback(c, "PLAY")
     names = [name for _ in range(count) for name in on_card(c, c.take(1, keep=True))]
     c.log("")
     c.records.clear()
