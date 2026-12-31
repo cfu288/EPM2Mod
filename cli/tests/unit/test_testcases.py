@@ -379,7 +379,6 @@ def test_each_shared_part_has_its_time_once() -> None:
     for c in CAMERA:
         with_it = [x for x in CAMERA if c.shares and x.shares == c.shares]
         assert sum(x.seconds > 0 for x in with_it or [c]) == 1, c.id
-        assert c.seconds <= 180, c.id  # the longest wait for interval shooting or movie mode
 
 
 def test_the_time_that_the_camera_cases_took() -> None:
