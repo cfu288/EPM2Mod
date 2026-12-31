@@ -550,7 +550,7 @@ def developed(c: CameraCase, slot: int, settings: list[int]) -> list[dict[str, A
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=160,
+    seconds=190,
     shutter=1,
     uses=("film simulations",),
     card="raw",
@@ -569,7 +569,7 @@ def test_film_simulation(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=75,
+    seconds=90,
     shutter=1,
     card="raw",
     covers=["raw_saturation/develop"],

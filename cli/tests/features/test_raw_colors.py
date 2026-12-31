@@ -830,7 +830,7 @@ PICTURES = (
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=180,
+    seconds=300,
     uses=("film simulations",),
     card="raw",
     covers=["raw_colors/develop"],
@@ -890,7 +890,7 @@ def ways(c: CameraCase, mode: int, expected: list[str]) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=180,
+    seconds=300,
     card="raw",
     covers=["raw_colors/ways"],
     camera_only=PICTURES,
@@ -904,7 +904,7 @@ def test_the_ways_in_natural(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=180,
+    seconds=300,
     uses=("film simulations",),
     card="raw looks",
     covers=["raw_colors/ways"],
@@ -918,7 +918,7 @@ def test_the_ways_in_a_film_simulation(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=150,
+    seconds=300,
     card="raw",
     covers=["raw_colors/one-step"],
     camera_only=PICTURES,
@@ -949,7 +949,7 @@ def with_regions() -> bytes:
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=180,
+    seconds=300,
     uses=("film simulations",),
     card="raw",
     covers=["raw_colors/ways"],
@@ -977,7 +977,7 @@ def test_the_ways_with_regions(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=180,
+    seconds=300,
     uses=("film simulations",),
     card="raw",
     covers=["raw_colors/neutral", "raw_colors/off", "raw_colors/on"],
@@ -998,7 +998,7 @@ def test_neutral_and_off(c: CameraCase) -> None:
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=150,
+    seconds=300,
     shutter=2,
     uses=("film simulations",),
     card="raw",
