@@ -27,7 +27,7 @@ Users never see the level. They see the date that the camera's Firmware screen s
 
 - **Catalog.** `fits` lists the fit files of a film simulation, oldest first. The position in the list is the revision number, and a new fit goes at the end. The level comes from the record itself (byte 161), so nobody has to state it.
 - **Choice.** A tool takes the newest revision whose level the firmware has. With no such revision, it does not offer the film simulation.
-- **Firmware list.** `web/scripts/export_films.py` makes the list from the tags of the final releases: each date, with the level that the specs of the pinned build at that tag give. Nobody writes a row. The website's workflow makes the list again before it builds the site, and a test fails when the committed list differs from the tags. The installer also knows its own build, whose level it gets from the build's specs.
+- **Firmware list.** Nobody writes it, and it is not in Git. `records.released` makes it from the tags of the final releases: each date, with the level that the specs of the pinned build at that tag give. The builds of the website and of the installer page read it, and stop when the clone has no release tags. The installer's folder has no tags, so `release package` puts the list in its manifest. The installer also knows its own build, whose level it gets from the build's specs.
 - **Dates that are not in the list.** The table below gives the level, and why it is safe.
 
 | The camera shows | Look level | Why this is safe |
@@ -93,7 +93,8 @@ The version is shown while you choose the film simulations and while you choose 
 | Event | Choose | Card | Write | Load on the camera |
 |---|---|---|---|---|
 | Camera connected, its version is read | It becomes the version | Same | The running job keeps its version. The next one uses the new | Same as Write |
-| Camera's version is older than every release | Says to update the firmware first. Next is off, and a button opens the firmware installer | Write is off, same text | The running job ends | Nothing |
+| Camera's version is older than every release | Only the version, the message that it is too old, and **Update EPM2Mod**, which opens the firmware installer. No list | Write is off | The running job ends | Nothing |
+| The card's update file is older than every release, and no camera was read | As the row above, and the version can be changed, because the camera can have another one | Write is off | The running job ends | Nothing |
 | Camera gives no version (Olympus's firmware, 2026.11.30, or 2026.12.11) | Says so, and to install EPM2Mod if Load Looks is missing. The oldest version is selected, unless the user selected one, and the user can change it | Same | Nothing | Nothing |
 | Camera's version is newer than the installer knows | It is used with the level of the newest version the installer knows | Same | Same | Nothing |
 | Camera unplugged | The version stays: the card usually comes out of that camera next | Same | The job goes on | Nothing |
@@ -116,13 +117,17 @@ The version is shown while you choose the film simulations and while you choose 
 
 | Event | Film simulations step | Install step |
 |---|---|---|
-| EPM2Mod is installed, and a connected camera reported a version (EPM2Mod runs on it) | **Keep the camera's film simulations** is the main button. The default ones and Customize are beside it | – |
-| EPM2Mod is installed, and no camera is connected, or it cannot be read | The same: the installer cannot rule out that the camera has the user's own set. The text says to use the default ones for a first install | – |
-| EPM2Mod is installed, and the connected camera gives no version | The same. Two releases that can hold a user's own look pack give no version either, so this is no proof of a first install | – |
-| User keeps what is on the camera | No look pack is written, and a look pack on the card is not touched | Says how to get the newest versions of the film simulations later |
+| A connected camera reported a version, so EPM2Mod runs on it | **Keep the camera's film simulations** is the main button, beside Customize. No word about first installs | – |
+| No camera is connected, or it cannot be read | "Does your camera already have EPM2Mod?" with two equal answers: "Yes, keep its film simulations" and "No, this is the first install", which writes the default ones. Customize stays | – |
+| The connected camera gives no version | The same question. Olympus's firmware and two releases that can hold a user's own look pack answer alike (see below) | – |
+| A camera with a version is connected while the question shows | The first row's screen replaces it | – |
+| The camera is unplugged after it reported a version | The first row's screen stays | – |
+| User keeps what is on the camera | No look pack is written, and a look pack on the card is not touched | Says that they stay, and how to get their newest versions later. This text waits for the camera test (section 6) |
 | User takes the default ones or chooses others | A look pack for the installer's own build. The camera's version does not matter, because it changes with this install | Load Looks is a step, as today |
 | Olympus's firmware is restored | No film simulations | As today |
-| Only film simulations | As the Film simulations tool, with the same version reducer | As today |
+| Only film simulations | As the Film simulations tool, with the same version reducer. If the firmware is too old, **Update EPM2Mod** goes back to step 2 with EPM2Mod selected | As today |
+
+**Can the tool recognize Olympus's firmware over USB?** Not apart from 2026.11.30 and 2026.12.11 (I, read from the specs of both builds, not run on a camera). None of their patches changes a USB operation, the device information, or the version number 1.6, so the camera answers as with Olympus's firmware. The installer therefore asks.
 
 ### Command line, `films set` and `look pack`
 
@@ -160,27 +165,29 @@ The emulator does not install the update: it starts the later build with the fla
 
 ## 6. Camera test plan
 
-For the operator, with no person at the camera except to flash the second build. It answers what the emulator cannot: photos are the same with a revision, and a real update keeps the stored pack. Time: about 45 minutes, of which about 12 are the second flash, including the 10-minute wait.
+The camera part joins the camera run of the RAW edits build, which already flashes from one build to another. It adds about 5 minutes and no flash. Two cases need a camera:
 
-Needs: USB mode MTP, Disable IBIS variants of `next-release-3` and `natural-regions-1`, a settings snapshot, and numpy and Pillow. Run from this checkout with `PYTHONPATH=cli/src`. `S` is `experiments/2026-12-31-look-versions/scripts/camera_packs.py`, and `R` is `experiments/2026-12-30-lut-refine/camera-run/run_camera.py`.
+| Case | Why the emulator cannot show it |
+|---|---|
+| A real update keeps the stored look pack | The emulator starts the new build with the old settings. It does not run the update, which writes the flash |
+| `films set` reads the version over USB, and a pack with revisions loads | The emulator has no USB link to a computer |
 
-1. On this computer, run `uv run python S kit KIT`. The kit has 4 look packs of the 12 default film simulations: an old one, one with revisions, the old one again as the control, and one that turns on Natural's color table. (1 minute)
-2. Camera on `next-release-3`: run `uv run python R KIT RUN-1 . --plan versions`. Expect `4 of 4 batches done` and `the camera is put back`. (13 minutes)
-3. Run `uv run python S judge RUN-1 level1`. Expect 13 lines with `ok`. The four packs give the same photos.
-4. Run `uv run epm2mod films set -o PACK --film ART1=velvia-50 --film ART3=tri-x`. Expect `look pack for EPM2Mod` with the date on the camera's Firmware screen, and `read from the camera`. Then run `uv run python S load PACK BEFORE.bin`. (2 minutes)
-5. Run `uv run python S stored STORED.json`. Expect Velvia 50 in ART 1, Tri-X in ART 3, and Olympus names in the other entries. (1 minute)
-6. Flash `natural-regions-1`. (12 minutes)
-7. Run `uv run python S stored STORED.json` again. Expect `ok   the same film simulations`. (1 minute)
-8. Run `uv run python R KIT RUN-2 . --plan versions`, then `uv run python S judge RUN-2 level2`. Expect 13 lines with `ok`. Only the pack with the color table changes the 10 color film simulations. (13 minutes)
-9. Run `uv run python S load BEFORE.bin UNUSED.bin`, and restore the settings snapshot. (2 minutes)
+The other cases need no camera. The emulator shows that a revision leaves the memory of the ART entries the same, and that byte 161 changes nothing on level 1 builds. The camera run of `natural-regions-1` covers the color table in photos.
+
+Needs: USB mode MTP and a settings snapshot. Run from this checkout with `PYTHONPATH=cli/src`. `S` is `experiments/2026-12-31-look-versions/scripts/camera_packs.py`. Steps 1 and 2 come before the flash of the RAW edits build, and steps 3 and 4 after it.
+
+1. Run `uv run epm2mod films set -o PACK --film ART1=velvia-50 --film ART3=tri-x`. Expect `look pack for EPM2Mod` with the date on the camera's Firmware screen, and `read from the camera`. (1 minute)
+2. Run `uv run python S load PACK BEFORE.bin`, then `uv run python S stored STORED.json`. Expect Velvia 50 in ART 1, Tri-X in ART 3, and Olympus names in the other entries. (2 minutes)
+3. After the flash, and before anything loads a look pack, run `uv run python S stored STORED.json` again. Expect `ok   the same film simulations`. (1 minute)
+4. Run `uv run python S load BEFORE.bin UNUSED.bin`. (1 minute)
 
 | Result | Meaning |
 |---|---|
-| `3-old-again` differs from the old pack | The camera does not develop alike twice. The other rows say nothing |
-| `2-revision` differs, and the control does not | The firmware uses byte 162. Do not release revisions |
-| `4-table` differs on `next-release-3` | That firmware uses byte 161. The level of its releases is wrong |
-| `4-table` does not differ on `natural-regions-1` | The color table does not come on in photos |
-| Step 7 fails | An update changes the stored pack. The text in the installer and the main button Keep are wrong |
+| Step 1 names another version, or `newest` | The version is not read from the camera. The installer then asks or preselects, as without a camera |
+| Step 2 fails | A pack with revisions does not load on a camera. Do not release revisions |
+| Step 3 fails | An update changes the stored pack. The last commit of this branch and the button Keep are wrong |
+
+If step 3 passes, merge the last commit of the branch: the installer's last screen and the guide then say that an update keeps the film simulations.
 
 ## 7. What novice reviewers found
 
@@ -190,4 +197,4 @@ In each round, a new agent with the persona of a photographer got only the scree
 2. Round 2: the list looked as if it showed what is in the camera. Its title is now "The new ART menu", and the installer says that it does not show the camera's film simulations.
 3. Round 3: nothing important. Minor points stay open: the version list starts at the newest version, Add fills the first empty ART entry and not the highlighted one, and two Portra 800 names are cut off on a phone. The last two are older than this change.
 
-A check of the release builds also showed that a camera without a version is no proof of a first install. Keep is therefore the main button for every EPM2Mod install.
+A check of the release builds also showed that a camera without a version is no proof of a first install. The installer therefore keeps the film simulations only when the camera gave its version, and asks in every other case.

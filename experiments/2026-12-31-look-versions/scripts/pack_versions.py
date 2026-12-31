@@ -23,10 +23,10 @@ featurecases.event_words = lambda build: None  # the first releases have no card
 
 
 def packs():
-    known = records.load(RepoPaths(ROOT)); new = records.looks_of_choices(known, CHOICES, known.firmware[-1])
+    known = records.load(RepoPaths(ROOT)); newest = records.released(RepoPaths(ROOT))[-1]; new = records.looks_of_choices(known, CHOICES, newest)
     old = [dataclasses.replace(x, revision=0) for x in new]; two = bytearray(lookfile.pack(new)); two[4] = 2; struct.pack_into("<I", two, 12, zlib.crc32(bytes(two[16:])))
     return {"old": lookfile.pack(old), "revision": lookfile.pack([dataclasses.replace(x, revision=n) for x, n in zip(new, (1, 2, 200, 255))]), "table": lookfile.pack([dataclasses.replace(x, revision=2, natural_regions=True) for x in new]),
-            "format 2": bytes(two), "other": lookfile.pack(records.looks_of_choices(known, ["ART1=tri-x", "ART5=velvia"], known.firmware[-1]))}
+            "format 2": bytes(two), "other": lookfile.pack(records.looks_of_choices(known, ["ART1=tri-x", "ART5=velvia"], newest))}
 
 
 def entries(lab, ignore_flag=False):
