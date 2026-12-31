@@ -12,7 +12,7 @@ copy the 13 JPEGs to RUN/NAME and delete each from the card after its copy was r
 that an earlier batch had too (KIT/natural.json: of the pilot). Every end, an error and Ctrl-C too: the RAW leaves the card, and the look pack and settings go
 back, each also when another fails. Only these files are deleted: every LUTC9999.ORF, a name that only test RAWs have, also one that was
 there before the run, and new JPEGs that carry the RAW's time. The camera refuses to delete while a menu or a photo shows, so live view
-opens first.
+opens first. The camera ends on its USB screen.
 RUN/log.jsonl has one line per batch: times, bytes, temperature, Natural's difference.
 
 Exit status: 0 all batches done and the camera put back; 1 stopped or not put back (the last line says what to do)."""
@@ -67,6 +67,12 @@ class Run:
     def ready(self):
         """Live view, where the camera deletes files and takes the keys."""
         self.c._shoot(); self.c.live_view()
+
+    def usb_screen(self):
+        """End on the USB screen, where a firmware install starts: a restart with the cable in leads there."""
+        if not 0x6000 <= self.c.gui() < 0x6100: self.c.restart()
+        if not 0x6000 <= (gui := self.c.gui()) < 0x6100: raise Stop(f"the camera shows GUI state 0x{gui:04X}, not its USB screen")
+        say("the camera shows its USB screen")
 
     def names(self):
         """The paths of the pictures, and the names of the files in the card's root."""
@@ -173,7 +179,7 @@ class Run:
         attempt("files of this run", self.clear, tell=False)            # again below, after a possible restart
         attempt("film simulations", lambda: (self.ready(), self.c.load_looks(looks))); attempt("the card's look pack", look_file)
         attempt("settings", lambda: left.extend(map(str, self.c.restore(json.loads((self.run / "before.json").read_text()), self.states).left)))
-        attempt("files of this run", self.clear); attempt("film simulations", same_looks)
+        attempt("files of this run", self.clear); attempt("USB screen", self.usb_screen); attempt("film simulations", same_looks)
         try: has = self.names()
         except Exception as error: return [*left, f"the card's files cannot be listed: {error}"]
         return [*left, *(f"gone from the card: {n}" for n in sorted(had - has)), *(f"new on the card: {n}" for n in sorted(has - had))]
@@ -209,6 +215,7 @@ def go(connect, kit, run, plan, values, states, only_put_back=False, wait=time.s
             if (run / "before.json").exists():
                 left = r.put_back(); save(run / "put-back.json", left); say("the camera is put back" if not left else "NOT PUT BACK: " + "; ".join(left) + "\nRun the put-back command when the camera is on USB again.")
                 if left: why = why or "not put back"
+            else: r.usb_screen()                                # it stopped before the backup was whole
     except (Exception, KeyboardInterrupt) as error:
         why = f"{why or ''} {type(error).__name__}: {error}".strip()
         say(f"STOPPED: {why}\nThe camera is not put back. When it is on USB again, run the same command: it goes on after the last whole batch. Or add --put-back to only put it back.")
