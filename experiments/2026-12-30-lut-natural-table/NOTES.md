@@ -79,8 +79,8 @@ The fitter optimizes camera color settings so that a film simulation matches a t
 
 - **One score.** Each color patch is weighted by the share of pixels in real photographs that have its color. The previous hand-set weights, robust loss, and Portra starting point are gone.
 - **The table where it helps.** For each LUT, the fitter runs once without Natural's table and once with it, then keeps whichever result achieves the better score. There is no option for the user.
-- **Gray limits.** The mean difference of each third of the gray ramp and of the near-grays of photographs stays below 1.25, and the near-white grays stay within 2 L\*. The photo score cannot guard this, because light grays fill little of a photograph. The fitter accepts 0.9 of each limit, because photographs that no fit saw miss by up to a tenth more.
-- **A wall for the solver.** When the best fit misses a gray limit, the solver goes on from it with a cost that is exactly 0 up to 0.8 of each limit and steep from there. It makes two runs, with a steepness of 300 and then 3,000. No other LUT is affected.
+- **Gray limits.** The mean difference of each third of the gray ramp and of the near-grays of photographs stays below 1.25, and the near-white grays stay within 2 L\*. The photo score cannot guard this, because light grays fill little of a photograph. At first, the fitter accepted 0.9 of each limit. Since the camera run it adds a measured margin (section 6).
+- **A wall for the solver.** When the best fit misses a gray limit, the solver goes on from it with a cost that is exactly 0 up to 0.9 of each limit (margin included) and steep from there. It makes two runs, with a steepness of 300 and then 3,000. No other LUT is affected.
 
 ### Why the first gray rule was not enough
 
@@ -245,6 +245,56 @@ Before the run, on 2026-12-31, three faults were found and fixed. No picture exi
 - The look packs of the first kit had the table off in every entry, because `lutcheck.pack` left out `natural_regions`. `epm2mod lut camera-check` had the same fault. The script now compares each pack with its list of names (V).
 - `run_camera.py` stopped when the card had a `LUTC9999.ORF` from another run. It now removes that file. It opens live view before it deletes, and it puts the settings and the look pack back also when another step fails (V, on a made-up camera).
 - Through an 8-bit JPEG, the model's own pictures of Elite miss two gray limits: the gray ramp reads 1.27 (limit 1.25), and the light grays read 1.34 (limit 1.28). The exact values are 1.06 and 1.09. A miss of this size on the camera is rounding.
+
+### Results of the first camera run, 2026-12-31
+
+The run used the build raw-edit-colors-4 (Disable IBIS) and the 10 LUTs of the table, plus Positive Film and the neutral film simulations. All values below are from the camera's pictures (V, camera). The photo score is lower with the new fit for all 10 LUTs.
+
+| LUT | Photo score, today → new | Near-grays, a\*b\* | Gray ramp, a\*b\* | Light third | Near-white L\* |
+|---|---|---|---|---|---|
+| Elite | 2.00 → 1.78 | 0.92 → **1.30** | 1.08 → **1.41** | 1.40 → **1.57** | 0.07 → 0.46 |
+| PX-70 | 1.15 → 1.00 | 0.69 → 0.57 | 1.02 → 0.75 | 0.56 → 0.42 | 0.37 → 0.32 |
+| Superia | 2.37 → 1.75 | 2.07 → 2.16 | 1.76 → 1.68 | 1.30 → 1.09 | 0.77 → 0.35 |
+| identity | 1.11 → 0.75 | 0.25 → 0.31 | 0.04 → 0.10 | 0.04 → 0.14 | 0.08 → 0.55 |
+| colour-pop-red | 3.30 → 2.78 | 0.49 → 0.54 | 0.44 → 0.42 | 0.52 → 0.60 | 0.15 → 1.62 |
+| PX-680 | 2.02 → 1.52 | 0.87 → 0.90 | 0.83 → 0.91 | 0.78 → 0.93 | 0.38 → 0.10 |
+| bright-desaturating | 1.73 → 1.26 | 0.68 → 0.68 | 0.16 → 0.26 | 0.17 → 0.49 | 0.40 → 1.62 |
+| Polaroid 690 | 1.62 → 1.28 | 0.75 → 0.78 | 0.72 → 0.76 | 0.82 → 0.88 | 0.44 → 0.35 |
+| FP-100c | 3.26 → 2.27 | 1.14 → 0.88 | 1.41 → 0.96 | 1.59 → 1.11 | 1.11 → 1.55 |
+| teal-orange | 2.65 → 2.48 | 1.08 → 1.13 | 0.76 → 0.92 | 0.88 → 1.18 | 0.03 → 0.02 |
+
+Four limits failed. Three are the values of Elite in bold (limits 1.25, 1.25 and 1.40). Rounding explains only part of them. The fourth is today's fit of FP-100c: its distance to the model with the table off is 0.77 of that with the table on (limit 0.75). All other limits held, including those of Positive Film, the neutral film simulations and the `film_regions` records.
+
+### A margin for the camera's grays
+
+The fitter reads grays from the model, and the camera's grays are further from the LUT. Camera minus model, over today's and the new fits of the 10 LUTs (n = 20, V, camera):
+
+| | Dark third | Middle third | Light third | Near-grays | Near-white L\* |
+|---|---|---|---|---|---|
+| Mean | 0.17 | 0.17 | 0.26 | 0.15 | 0.05 |
+| 95th percentile | 0.47 | 0.33 | 0.50 | 0.37 | 0.15 |
+| Largest | 0.62 | 0.53 | 0.54 | 0.40 | 0.16 |
+
+The fitter now adds the 95th percentile to each predicted miss, and the sum must stay below the limit. This replaces the factor of 0.9. The rule was chosen before any new score, and it is the same for every LUT. It changes 8 of the 27 fits (V in the model, photographs that no fit saw):
+
+| LUT | Photo score: today, before the margin, with it | Light third, before → with it | Largest gray value with the margin (limit 1) |
+|---|---|---|---|
+| Elite | 2.02, 1.79, 1.80 | 1.09 → 1.06 | 1.25 |
+| Superia | 2.94, 2.38, 2.34 | 1.02 → 0.83 | 1.13 |
+| teal-orange | 2.57, 2.39, 2.46 | 0.84 → 0.81 | 1.19 |
+| colour-pop-red | 3.34, 2.86, 2.88 | 0.56 → 0.60 | 0.90 |
+| bright-desaturating | 1.78, 1.42, 1.41 | 0.47 → 0.52 | 1.00 |
+| velvia-like | 1.76, 1.51, 1.49 | 0.29 → 0.26 | 0.99 |
+| Time Zero | 1.00, 0.91, 0.88 | 0.59 → 0.58 | 0.91 |
+| TensionGreen4 | 1.83, 1.55, 1.52 | 0.84 → 0.65 | 0.92 |
+
+Over the 22 LUTs of section 4, the photo score is 1.35 / 2.46 (median / worst) with the margin, and 1.35 / 2.39 before it. None of the 8 is worse than today's fit. mono-red-filter is (0.42 → 0.44), but the margin does not change it.
+
+**Three LUTs cannot reach the margin.** A fit to the grays alone, with no other color counted, still has these values (V in the model): Elite 1.08 in the light third, teal-orange 0.93 in the dark and 0.95 in the middle third and 0.94 in the near-grays. Superia only just reaches the limit there. The camera's color stages set this floor, not the solver. Elite is therefore expected to miss its light grays again (I).
+
+The margin costs strong colors in two LUTs of `test_lut_corpus.py`. Four values in `OVER` went up: colour-pop-red skin 2.42 → 2.73 and saturated 8.45 → 10.20, teal-orange skin 0.64 → 0.98 and saturated 5.04 → 5.49.
+
+The second kit (`camera_check.py kit … 2`) has three batches: the 8 changed LUTs, the LUTs of `OVER` that no run had, and four more to fill the last look pack. Through an 8-bit JPEG, the pictures of the model itself miss one of its limits: the light third of Elite, 1.32 (limit 1.28).
 
 ## 7. For later
 
