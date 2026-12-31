@@ -654,6 +654,7 @@ SITE_IDS: dict[str, str | None] = {
     "raw-edit-sharpness": "raw-edit-sharpness",
     "snap-focus": "snap-focus",
     "mysets": "mysets",
+    "mysets-by-lens": "mysets-by-lens",
     "disable-ibis": "disable-ibis",
     "webcam": "webcam",
     "tethered-shooting": "tethered-shooting",

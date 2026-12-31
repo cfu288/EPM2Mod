@@ -201,6 +201,21 @@ export const features: Feature[] = [
     ],
   },
   {
+    id: 'mysets-by-lens',
+    guide: 'guide/mysets-by-lens',
+    name: 'Mysets by Lens',
+    summary: 'Link a lens to a Myset so your settings for that lens switch on when you attach it.',
+    steps: [
+      'Attach the lens and save your settings in a Myset.',
+      'MENU → SETUP → Shooting Menu 1 → Reset/Myset. Select that Myset, press RIGHT, select Link Lens, and press OK.',
+      'In P, A, S, or M, attach the lens to switch to its Myset.',
+    ],
+    screens: [
+      { src: ui('myset-link-lens.png'), alt: 'The Myset1 page at Link Lens with its help text' },
+      { src: ui('myset-lens-list.png'), alt: 'Reset/Myset with Myset1 reading Set 17mm and Mysets by Lens On' },
+    ],
+  },
+  {
     id: 'disable-ibis',
     guide: 'guide/disable-ibis',
     name: 'Disable IBIS',
