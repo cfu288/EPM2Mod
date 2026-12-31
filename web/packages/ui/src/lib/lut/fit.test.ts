@@ -1,5 +1,6 @@
 import json from '../../../../../../data/films/lut-model.json'
 import { SYNTHETIC_TABLES } from '../../test/lutTables'
+import { HIGHLIGHT_MISS } from './accuracy'
 import { applyCube, parseCube } from './cube'
 import { fitLut } from './fit'
 import { KIND } from './groups'
@@ -122,6 +123,15 @@ describe.runIf(SLOW)('fitLut on reported LUTs', { timeout: 300_000 }, () => {
     expect(fit.score.natural.mean).toBeLessThan(0.6)
     expect(group(fit, 'highlights')?.mean).toBeLessThan(0.5)
   })
+
+  it.each(['bright-desaturating', 'colour-pop-red'])(
+    'keeps the light grays of %s, which no fit for colors alone does',
+    (name) => {
+      const fit = fitOn(grayRich, testLut(name))
+      expect(Math.abs(fit.highlightShift)).toBeLessThan(HIGHLIGHT_MISS)
+      expect(fit.gray).toBeLessThan(1)
+    },
+  )
 
   it('reports a LUT that asks for more saturation than the camera gives', () => {
     // three times the saturation of the input: the gain ends at the top of its range

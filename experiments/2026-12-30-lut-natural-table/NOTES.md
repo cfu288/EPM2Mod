@@ -9,7 +9,7 @@ Evidence labels: V (verified: computed here, read from camera pictures, or run i
 A LUT (lookup table) defines a color grade, and the tool fits a camera film simulation to match it, saving the result into a look pack for the camera's 12 ART entries.
 
 1. When I fit a film simulation to a LUT, my photographs look closer to the LUT than they do with the current tool, and none look worse.
-2. When I photograph neutral grays, they show no color cast that is not in the LUT and no colored steps near black.
+2. When I photograph neutral grays, they show no color cast that is not in the LUT and no colored steps near black, and light grays are as light as the LUT makes them.
 3. When I photograph trees and grass, their greens match the LUT instead of shifting toward yellow.
 4. When I install a film simulation from the new tool on a camera running older firmware, it still works and looks about as good as a current fit.
 5. When I load an older look pack (from before this change) onto the new firmware, my pictures look the same as before.
@@ -24,6 +24,8 @@ A LUT (lookup table) defines a color grade, and the tool fits a camera film simu
 |---|---|---|
 | 1 | Photo score of each of the 24 LUTs | Not above today's fit |
 | 2 | Mean a\*, b\* miss of the near-grays and of the gray ramp, each LUT | At most 0.5 above today's, and below 1.25 |
+| 2 | Mean difference (as in the photo score, lightness included) of the dark, middle, and light third of the gray ramp, and of the near-grays, each LUT | Below 1.25 |
+| 2 | Mean lightness miss of the near-white grays (L\* above 85 in the LUT), each LUT | Below 2 L\*, from where the website says that highlights differ |
 | 2 | Largest step between two neighbors of the gray ramp above the LUT's own step | At most 2.5, or today's if that is larger |
 | 3 | Photo score of foliage | Median below today's |
 | 4 | Photo score with the table off | At most 0.25 above today's |
@@ -34,7 +36,7 @@ A LUT (lookup table) defines a color grade, and the tool fits a camera film simu
 
 | Check | Command |
 |---|---|
-| Scores of the 24 LUTs, computer | `web_fits.py`, then `judge_new.py` |
+| Scores of the 24 LUTs, computer | `gray_rule.py fit`, then `gray_rule.py show` and `judge_new.py` |
 | Website and command line give the same fit, computer | `cli/tests/component/test_lut_parity.py` |
 | Table chosen for each entry, sRGB and Adobe RGB, emulator | `emulator/filmcheck.py natural-regions-1` |
 | Life of the flag, emulator | `flag_life.py natural-regions-1 WORKDIR` |
@@ -77,7 +79,37 @@ The fitter optimizes camera color settings so that a film simulation matches a t
 
 - **One score.** Each color patch is weighted by the share of pixels in real photographs that have its color. The previous hand-set weights, robust loss, and Portra starting point are gone.
 - **The table where it helps.** For each LUT, the fitter runs once without Natural's table and once with it, then keeps whichever result achieves the better score. There is no option for the user.
-- **Gray limit.** Among candidate fits whose mean miss on neutral grays is below 1.25, the lowest photo score wins. If none passes that limit, the smallest gray miss wins. Because overall photo fidelity says nothing about color casts, gray accuracy is enforced as a limit rather than a weight.
+- **Gray limits.** The mean difference of each third of the gray ramp and of the near-grays of photographs stays below 1.25, and the near-white grays stay within 2 L\*. The photo score cannot guard this, because light grays fill little of a photograph. The fitter accepts 0.9 of each limit, because photographs that no fit saw miss by up to a tenth more.
+- **A wall for the solver.** When the best fit misses a gray limit, the solver goes on from it with a cost that is exactly 0 up to 0.8 of each limit and steep from there. It makes two runs, with a steepness of 300 and then 3,000. No other LUT is affected.
+
+### Why the first gray rule was not enough
+
+The first version of the fitter looked only at the a\*, b\* cast of the grays and chose among four fits. The light grays came out 4 L\* too dark for colour-pop-red and 8 L\* too dark for bright-desaturating. The mean difference over the ramp does not show this well: CIEDE2000 counts lightness less near white, so 4 L\* is about 1.2. The limit in L\* does.
+
+Choosing among the four fits cannot repair it either (V, `gray_rule.py show … every`):
+
+| Fit | colour-pop-red: score | Light third | Near-white L\* | bright-desaturating: score | Light third | Near-white L\* |
+|---|---|---|---|---|---|---|
+| Today | 3.34 | 0.25 | −0.1 | 1.78 | 0.13 | −0.4 |
+| From the LUT | 3.01 | 0.89 | +3.2 | 1.43 | 1.97 | −8.5 |
+| From the LUT, table | 3.00 | 0.90 | +3.3 | 1.32 | 2.04 | −8.7 |
+| LUT's saturation | 3.09 | 0.88 | −2.3 | 1.45 | 1.92 | −8.3 |
+| LUT's saturation, table | 3.00 | 1.01 | −4.0 | 1.31 | 1.90 | −8.1 |
+| **With the wall** | **2.86** | **0.56** | **−1.6** | **1.42** | **0.47** | **−1.6** |
+
+Five of the 27 LUTs need the wall: these two, teal-orange, Elite, and Polaroid Time Zero. Except for Elite, their light grays are still further from the LUT than today's fits, but no longer visibly so.
+
+**The steepness hardly matters.** The light third and the photo score when the last run has a tenth, once, and ten times the steepness (V, the fitter with other values of `GRAY_WALL.steep`, each run going on from the one before):
+
+| LUT | Light third, 300 / 3,000 / 30,000 | Near-white L\* | Photo score |
+|---|---|---|---|
+| bright-desaturating | 0.50 / 0.47 / 0.48 | −1.7 / −1.6 / −1.6 | 1.42 / 1.42 / 1.42 |
+| colour-pop-red | 0.55 / 0.56 / 0.58 | −1.7 / −1.6 / −1.6 | 2.94 / 2.87 / 2.86 |
+| Time Zero | 0.59 / 0.59 / 0.59 | −1.6 / −1.6 / −1.6 | 0.91 / 0.91 / 0.91 |
+| teal-orange | 1.01 / 0.84 / 0.83 | 0.0 / 0.0 / 0.0 | 2.31 / 2.39 / 2.40 |
+| Elite | 1.21 / 1.09 / 1.08 | 0.0 / −0.4 / −0.2 | 1.73 / 1.80 / 1.94 |
+
+The path does matter. A single run that starts at 3,000 or more often stops before it converges: bright-desaturating then ends at 1.67. At 300 alone, the near-grays of teal-orange stay at 1.28, over the limit. That is why there are two runs.
 
 ### Results
 
@@ -95,29 +127,48 @@ Which change does what, in a first run with the Python fitter (22 LUTs):
 
 The table always on makes five LUTs worse because it turns muted greens by up to 18 degrees. A LUT that takes most color out does not want that: Polaroid PX-100UV+ goes from 0.49 to 1.65.
 
-The fitter as it ships (the website's code, 80 evaluations, the model with the jump at −1.25), median / worst of 22 LUTs:
+The fitter as it ships (the website's code, 80 evaluations per run, the model with the jump at −1.25), median / worst of 22 LUTs:
 
 | | Today | New | New pack on older firmware |
 |---|---|---|---|
-| Photo score | 1.52 / 3.38 | 1.29 / 2.36 | 1.49 / 2.43 |
-| Near-grays, a\*b\* | 0.61 / 1.10 | 0.63 / 1.18 | 0.64 / 1.19 |
-| Gray ramp, a\*b\* | 0.26 / 1.09 | 0.39 / 1.17 | 0.39 / 1.17 |
+| Photo score | 1.52 / 3.38 | 1.35 / 2.39 | 1.50 / 2.45 |
+| **Light third of the gray ramp** | 0.24 / 1.26 | 0.49 / 1.09 | 0.49 / 1.09 |
+| **Lightness of the near-white grays, L\*** | 0.21 / 1.09 | 0.51 / 1.64 | 0.51 / 1.68 |
+| Middle third | 0.25 / 0.95 | 0.50 / 1.01 | 0.50 / 1.01 |
+| Dark third | 0.41 / 1.01 | 0.58 / 1.01 | 0.57 / 1.01 |
+| Near-grays of photographs | 0.66 / 1.23 | 0.72 / 1.19 | 0.74 / 1.21 |
+| Near-grays, a\*b\* | 0.61 / 1.10 | 0.63 / 1.16 | 0.64 / 1.16 |
+| Gray ramp, a\*b\* | 0.26 / 1.09 | 0.39 / 1.06 | 0.39 / 1.06 |
 | Step of the gray ramp above the LUT's | 1.05 / 2.66 | 1.06 / 1.93 | 1.06 / 1.93 |
-| Skin | 1.06 / 2.68 | 1.02 / 2.38 | 0.93 / 2.38 |
-| Foliage | 2.78 / 4.47 | 1.65 / 3.45 | 2.64 / 4.13 |
-| Sky | 1.28 / 5.63 | 0.92 / 2.81 | 0.97 / 2.79 |
-| Largest step between neighbors | 2.49 / 10.97 | 2.35 / 9.18 | 2.35 / 9.18 |
+| Skin | 1.06 / 2.68 | 1.02 / 2.03 | 0.93 / 2.03 |
+| Foliage | 2.78 / 4.47 | 1.65 / 3.64 | 2.82 / 4.23 |
+| Sky | 1.28 / 5.63 | 0.91 / 2.81 | 1.00 / 2.79 |
+| Largest step between neighbors | 2.49 / 10.97 | 2.43 / 9.18 | 2.45 / 9.18 |
 | LUTs better / worse than today | | 22 / 0 | 15 / 7 |
 
-No LUT changes by more than 1.25. Of all photographs and LUTs, 2.7 % get better by more than 1.25 and 0.1 % get worse by more than that. The table is on for 13 of the 22. The largest rise on older firmware is 0.15 (faded-matte). PX-70 goes from 1.55 to 1.12, and Superia from 2.94 to 2.53.
+No LUT changes by more than 1.25. Of all photographs and LUTs, 2.7 % get better by more than 1.25 and 0.1 % get worse by more than that. The table is on for 13 of the 22. The largest rise on older firmware is 0.15 (faded-matte). PX-70 goes from 1.55 to 1.12, and Superia from 2.94 to 2.38.
 
 ### Superia
 
-For Superia, no fit passes the 1.25 gray limit. This is not because the camera cannot reproduce those grays—a fit to the grays alone reaches 0.99 (`gray_reach.py`, V)—but because grays and other colors compete for the same tone curves. Superia is therefore a stated exception: its overall photo score still improves.
+Superia meets the new gray limits, which today's fit does not (dark third 1.25 → 1.06, light third 0.81 → 1.02). Its a\*, b\* cast alone grows from 1.13 to 1.54 on the ramp, over story 2's limit. A fit to the grays alone reaches 0.99 (`gray_reach.py`, V), but grays and other colors compete for the same tone curves. Superia stays a stated exception.
 
-### colour-pop-red
+### The old limits of `test_lut_corpus.py`
 
-This test LUT, which keeps only red, is not one of the 24. Its photo score improves from 3.34 to 3.00, but its light grays come out 4 L\* darker than in the LUT (V in the model). With today's fit they are right. The camera cannot take the color out of everything but red, and the fit trades the light grays for the other colors. The website shows its note that the highlights are darker than in the LUT. No rule covers the lightness of light grays. `test_lut_corpus.py` has higher limits for this LUT and for the highlights of a few others.
+This test fits the 15 test LUTs on made-up tone tables. Its limits are the values of the fitter of 2026-12-13 plus a small margin, so today's fitter passes all of them. They count each patch the same, while the new score counts the colors of photographs. The new fitter is over 25 of the 120 limits, on 9 LUTs:
+
+| LUT | Over its limit: new value (limit) |
+|---|---|
+| bleach-bypass | highlights 0.33 (0.15), neutrals 0.23 (0.18), saturated 1.78 (0.74), gray L\* 0.52 (0.31), red clip 2.68 % (1.00) |
+| bright-desaturating | highlights 0.66 (0.16), neutrals 0.50 (0.20), saturated 1.24 (0.91), gray L\* 1.05 (0.35) |
+| colour-pop-red | natural 2.52 (1.13), skin 2.42 (1.06), highlights 1.85 (0.37), neutrals 2.15 (0.73), saturated 8.45 (4.37), gray L\* 1.66 (0.34) |
+| split-tone | highlights 0.21 (0.14), gray L\* 0.34 (0.30), bright warm 1.27 (0.64) |
+| hue-rotate-20 | neutrals 0.23 (0.19), saturated 1.91 (1.25) |
+| teal-orange | highlights 0.90 (0.80), saturated 5.04 (4.33) |
+| dimmed-white F-Log2C | bright warm 1.23 (0.89) |
+| velvia-like | saturated 0.66 (0.43) |
+| vivid | bright warm 3.87 (3.49) |
+
+With the first gray rule, colour-pop-red had highlights 2.96 and gray L\* 4.60. The old limits stand in the test again, and `OVER` lists these 25 values one by one. The test does not accept a raised limit of 2 L\* or more for light grays.
 
 ### Colors just below 0
 
@@ -140,14 +191,16 @@ Measured in Chromium with the built website on the desktop computer, one fit at 
 
 | LUT | Today | New |
 |---|---|---|
-| velvia-like | 42 | 24 |
-| dimmed-white | 49 | 31 |
-| teal-orange | 46 | 28 |
-| cross-process | 21 | 25 |
+| velvia-like | 40 | 26 |
+| dimmed-white | 45 | 32 |
+| teal-orange (wall) | 41 | 45 |
+| cross-process | 19 | 25 |
+| bright-desaturating (wall) | 78 | 43 |
+| colour-pop-red (wall) | 60 | 51 |
 
-The slowest fit is faster. cross-process takes 4 seconds longer, because today's fitter ends early on it.
+The slowest fit is faster. cross-process takes 6 seconds longer, because today's fitter ends early on it. teal-orange takes 4 seconds longer, because the two runs with the wall add to its four fits.
 
-What is cut to make room for the four fits: the neutral start and the Portra start, 300 evaluations per start down to 80, and the 1,804 patches with the rarest colors. With 160 evaluations the median score is 1.26 in place of 1.29. The one LUT with a clear gain is Elite, 1.64 in place of 2.00, for almost twice the time.
+What is cut to make room for the four fits: the neutral start and the Portra start, 300 evaluations per start down to 80, and the 1,804 patches with the rarest colors. Before the gray limits, with 160 evaluations the median score was 1.26 in place of 1.29. The one LUT with a clear gain was Elite, 1.64 in place of 2.00, for almost twice the time.
 
 ## 6. The camera run
 
@@ -155,10 +208,10 @@ What is cut to make room for the four fits: the neutral start and the Portra sta
 
 | Batch | Entries |
 |---|---|
-| 1 | A neutral film simulation with the table, the same without it; then today's and the new fit of Elite, PX-70, Superia, the LUT with the most foliage gain (identity) and faded-matte |
-| 2 | Positive Film, the neutral one with the table again, then today's and the new fit of PX-680, Polaroid 690, FP-100c, teal-orange and BleachBypass |
+| 1 | A neutral film simulation with the table, the same without it; then today's and the new fit of Elite, PX-70, Superia, the LUT with the most foliage gain (identity) and colour-pop-red |
+| 2 | Positive Film, the neutral one with the table again, then today's and the new fit of PX-680, bright-desaturating, Polaroid 690, FP-100c and teal-orange |
 
-The first entry of each batch is Natural. The pass/fail limits are constants in the script, written before any picture existed:
+The first picture of each batch is Natural. `PB130001.ORF` contains the gray ramp, so each entry shows its light grays. The pass/fail limits are constants in the script, written before any picture existed:
 
 - For each color group, the camera agrees with the model within the limits of `data/films/lut-model-accuracy.json` (which also serves as the check for Positive Film).
 - Each picture is nearer to the model for its own table state than to the opposite state.
@@ -166,4 +219,8 @@ The first entry of each batch is Natural. The pass/fail limits are constants in 
 - The camera's pictures meet the limits of stories 1 and 2, with Superia's grays shown for inspection only.
 - The Debug Log has a `film_regions` record with the right value for each entry.
 
-To verify the test script itself, `camera_check.py self-check` runs the evaluation logic against made-up cameras. A correctly behaving camera passes, while all of the following fail: firmware without the flag, the table always on, today's and new fits swapped, green stripes near black, a cast of 4 codes, and a log without records.
+To verify the test script itself, `camera_check.py self-check` runs the evaluation logic against made-up cameras. A correctly behaving camera passes, while all of the following fail: firmware without the flag, the table always on, today's and new fits swapped, green stripes near black, a cast of 4 codes, light grays 4 L\* too dark, and a log without records.
+
+## 7. For later
+
+`epm2mod lut tune` still ranks settings by the older group scores (mean ΔE2000 with kL = 1 on all patches), not by the photo score and the gray limits that the fitter uses.

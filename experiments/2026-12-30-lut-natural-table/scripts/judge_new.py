@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import table_fits as F
 old, lf, lutcheck = F.old, F.lf, F.lutcheck
-CAST_RISE, CAST_MOST, STEP_MOST = .5, 1.25, 2.5         # STEP_MOST: twice what people can see, between two neighbors of the ramp
+CAST_RISE, CAST_MOST, STEP_MOST, LIGHT_MOST = .5, 1.25, 2.5, 2         # LIGHT_MOST: L* of the near-white grays; STEP_MOST: twice what people can see, between two neighbors of the ramp
 
 
 def ramp():
@@ -17,14 +17,26 @@ def ramp():
 def steps(x): return np.linalg.norm(np.diff(x, axis=0), axis=1)       # between neighbors of the ramp, in L*, a*, b*
 
 
+GRAYS = ("dark", "middle", "light", "photo grays", "near-white L*")
+
+
+def misses(x, t, r, rt, near, w, E):
+    """The groups of the fitter's gray rule: the ramp's dark, middle and light third and the near-grays of photographs (its difference), and the near-white grays (L*)."""
+    rl = old.lab(ramp()[1])[:, 0]; third = np.minimum((rl / 100 * 3).astype(int), 2); q = E(*r.T, *rt.T); b = rt[:, 0] > 85; e = E(*x[near].T, *t[near].T)
+    return [*(q[third == k].mean() for k in range(3)), e @ w[near] / w[near].sum(), (r - rt)[b, 0].mean() if b.any() else 0.]
+
+
+def passes(m): return max(m[:4]) < old.VISIBLE and abs(m[4]) < LIGHT_MOST
+
+
 def main(luts, photos, out, png=None):
     ph = np.load(photos); got = pickle.loads(Path(out).read_bytes()); cam = ph["cam"]; u, nat, group = cam[:, 3:6], cam[:, 6:9], cam[:, 2]; H = ph["coco_cam"][ph["half"] == 1].astype(float); H /= H.sum(1, keepdims=True); w = H.mean(0); on, off = F.tables(True), F.tables(False); E, lab = old.de(old.KL), old.lab
-    nl = lab(nat); gray = np.hypot(nl[:, 1], nl[:, 2]) < 5; grads = F.ramps(); parts = {g: group == 40 + k for k, g in enumerate(("skin", "foliage", "sky"))}; ru, rj = ramp(); rows = {}; info = {}; keys = ("score", "cast", "ramp cast", "ramp step", "skin", "foliage", "sky", "step")
+    nl = lab(nat); gray = np.hypot(nl[:, 1], nl[:, 2]) < 5; grads = F.ramps(); parts = {g: group == 40 + k for k, g in enumerate(("skin", "foliage", "sky"))}; ru, rj = ramp(); rows = {}; info = {}; keys = ("score", "cast", "ramp cast", "ramp step", *GRAYS, "skin", "foliage", "sky", "step")
     for i in range(24):
         r = old.load(luts, i); cube = r["cube"]; t, rt = lf.target_lab(cube, nat), lf.target_lab(cube, rj); f = got["new", i]; new = on if f["natural_regions"] else off; info[i] = dict(name=r["name"], on=f["natural_regions"], ramps=[old.lf.target_rgb(cube, rj)])
         for n, fit, tab in (("today", r["old"], off), ("new", f, new), ("new on webcam-19", f, off)):
-            st = lutcheck.stages(fit); x = lab(F.picture(st, u, tab)); e = E(*x.T, *t.T); d = x[:, 1:] - t[:, 1:]; rgb = F.picture(st, ru, tab); q = (lab(rgb) - rt)[:, 1:]; info[i]["ramps"].append(rgb); info[i][n] = q
-            rows[i, n] = dict(score=np.sqrt(e * e @ w), cast=np.hypot(*d[gray].T) @ w[gray] / w[gray].sum(), per=np.sqrt(H @ (e * e)), step=max(np.linalg.norm(np.diff(F.picture(st, g, tab), axis=0), axis=1).max() for g in grads.values()), **{"ramp cast": np.hypot(*q.T).mean(), "ramp step": (steps(lab(rgb)) - steps(rt)).max()}, **{k: np.sqrt((e[a] ** 2).mean()) for k, a in parts.items()})
+            st = lutcheck.stages(fit); x = lab(F.picture(st, u, tab)); e = E(*x.T, *t.T); d = x[:, 1:] - t[:, 1:]; rgb = F.picture(st, ru, tab); m = misses(x, t, lab(rgb), rt, gray, w, E); q = (lab(rgb) - rt)[:, 1:]; info[i]["ramps"].append(rgb); info[i][n] = q
+            rows[i, n] = dict(**dict(zip(GRAYS, [*m[:4], abs(m[4])])), score=np.sqrt(e * e @ w), cast=np.hypot(*d[gray].T) @ w[gray] / w[gray].sum(), per=np.sqrt(H @ (e * e)), step=max(np.linalg.norm(np.diff(F.picture(st, g, tab), axis=0), axis=1).max() for g in grads.values()), **{"ramp cast": np.hypot(*q.T).mean(), "ramp step": (steps(lab(rgb)) - steps(rt)).max()}, **{k: np.sqrt((e[a] ** 2).mean()) for k, a in parts.items()})
     use = [i for i in range(24) if i not in F.UNSTABLE]; names = ("today", "new", "new on webcam-19"); V = old.VISIBLE
     print(f"{len(use)} LUTs, median and worst; table on for {sum(info[i]['on'] for i in use)}\n{'':18s}" + " ".join(f"{k:>13s}" for k in keys) + "   better worse | by more than 1.25 | photos better, worse by more than 1.25")
     for n in names:
@@ -34,7 +46,7 @@ def main(luts, photos, out, png=None):
     fail = []
     for i in range(24):
         a, b, c = (rows[i, n] for n in names); n = info[i]["name"]
-        for bad, text in ((b["score"] > a["score"], f"photo score {a['score']:.2f} -> {b['score']:.2f}"), (c["score"] - a["score"] > .25, f"on webcam-19 {a['score']:.2f} -> {c['score']:.2f}"), (b["ramp step"] > max(a["ramp step"], STEP_MOST), f"largest step of the gray ramp above the LUT's {a['ramp step']:.2f} -> {b['ramp step']:.2f}"), *((b[k] - a[k] > CAST_RISE or b[k] > max(CAST_MOST, a[k]), f"{k} {a[k]:.2f} -> {b[k]:.2f}") for k in ("cast", "ramp cast"))):
+        for bad, text in ((b["score"] > a["score"], f"photo score {a['score']:.2f} -> {b['score']:.2f}"), (c["score"] - a["score"] > .25, f"on webcam-19 {a['score']:.2f} -> {c['score']:.2f}"), (b["ramp step"] > max(a["ramp step"], STEP_MOST), f"largest step of the gray ramp above the LUT's {a['ramp step']:.2f} -> {b['ramp step']:.2f}"), *((b[k] - a[k] > CAST_RISE or b[k] > max(CAST_MOST, a[k]), f"{k} {a[k]:.2f} -> {b[k]:.2f}") for k in ("cast", "ramp cast")), *((b[k] >= most, f"{k} {a[k]:.2f} -> {b[k]:.2f}") for k, most in zip(GRAYS, (old.VISIBLE,) * 4 + (LIGHT_MOST,)))):
             if bad: fail.append(f"{n}: {text}")
     print("\nFAIL " + "\nFAIL ".join(fail) if fail else "\nevery limit passes")
     worst = sorted(range(24), key=lambda i: -(rows[i, "new"]["ramp cast"] - rows[i, "today"]["ramp cast"]))[:3]; elite = [i for i in range(24) if info[i]["name"].startswith("Kodak Elite 100 XPRO")]; show = list(dict.fromkeys(worst + elite)); L = rj @ [.299, .587, .114]

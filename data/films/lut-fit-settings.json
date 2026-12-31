@@ -1,5 +1,5 @@
 {
-  "about": "The LUT fitter's settings (web/packages/ui/src/lib/lut/fit.ts and cli/src/epm2mod/lutfit.py read them). fitNfev: the most evaluations of each of the four fits. seconds: the slowest fit that epm2mod lut tune measured.",
+  "about": "The LUT fitter's settings (web/packages/ui/src/lib/lut/fit.ts and cli/src/epm2mod/lutfit.py read them). fitNfev: the most evaluations of each run. seconds: the slowest fit that epm2mod lut tune measured.",
   "fitNfev": 80,
-  "seconds": 34
+  "seconds": 48
 }

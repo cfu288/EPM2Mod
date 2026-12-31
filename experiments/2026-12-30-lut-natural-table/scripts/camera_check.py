@@ -1,6 +1,6 @@
 """The camera run of Natural's 12-region table in film simulations: make its kit, run it, judge it.
 
-    python camera_check.py kit KIT LUTS FITS.pkl POSITIVE.npz TESTRAW.ORF   writes KIT; FITS.pkl: from web_fits.py or new_fits.py
+    python camera_check.py kit KIT FITS.pkl POSITIVE.npz TESTRAW.ORF        writes KIT; FITS.pkl: from gray_rule.py fit
     python camera_check.py self-check KIT                 the judge on made-up cameras: the right one passes, each wrong one fails
     python camera_check.py run KIT RUN                    develops 2 batches of 13 JPEGs, unattended, and puts the camera back
     python camera_check.py judge KIT RUN                  exit status 1 when a limit fails
@@ -20,7 +20,10 @@ CODES = (79, 75, 71, 72, 94, 92, 125, 85, 98, 144, 156, 159)  # the art codes of
 VISIBLE, CAST_RISE, STEP, RAMP_PATCHES = 1.25, .5, 2.5, 2
 NEUTRAL = ("neutral, table on", "neutral, table off")
 LIFTED = "Polaroid PX-680 Warm 3"  # a LUT that lifts black: the camera model once had green stripes there
-EXCEPTION = "Fuji Superia 200 XPRO"  # its grays miss the limit in the model too; the photo score must still get better
+EXCEPTION = "Fuji Superia 200 XPRO"  # the cast of its grays misses the limit in the model too; the photo score must still get better
+#: identity has the most foliage gain; the light grays of colour-pop-red and bright-desaturating were 4 and 8 L* too dark before the fitter had its limits
+BATCHES = (("Kodak Elite 100 XPRO", "Polaroid PX-70 Cold 5", EXCEPTION, "identity", "colour-pop-red"), (LIFTED, "bright-desaturating", "Polaroid 690 Warm 5", "Fuji FP-100c Negative 2", "teal-orange"))
+LIGHT = 2  # L*, the near-white grays
 
 
 def neutral(on):
@@ -34,20 +37,14 @@ def rms(e, w): return float(np.sqrt(e * e @ w / w.sum()))
 def steps(x): return np.linalg.norm(np.diff(x, axis=0), axis=1)
 
 
-def kit(out, luts, fits, positive, raw):
+def kit(out, fits, positive, raw):
     """Batch 1 answers the questions about the table; batch 2 has the other LUTs and Positive Film."""
     import table_fits as F
-    out = Path(out); out.mkdir(parents=True); shutil.copy(raw, out / RAW); shutil.copy(LAYOUT, out / LAYOUT.name); got = pickle.loads(Path(fits).read_bytes()); model = F.old.MODEL; tab = F.tables(True); names = {F.old.load(luts, i)["name"]: i for i in range(24)}
-    jpg = np.reshape(model["patches"]["jpg"], (-1, 3)); w = np.array(model["patches"]["weight"]); nl = lab(jpg); leaf = (np.hypot(nl[:, 1], nl[:, 2]) >= 5) & (np.degrees(np.arctan2(nl[:, 2], nl[:, 1])) % 360 >= 90) & (np.degrees(np.arctan2(nl[:, 2], nl[:, 1])) % 360 < 180); plans = []
-
-    def gain(i):
-        r = F.old.load(luts, i); t = lf.target_lab(r["cube"], jpg)[leaf]; a, b = (rms(error(lab(lutcheck.predict(f, model, tab))[leaf], t), w[leaf]) for f in (r["old"], got["new", i])); return a - b
-    pick = lambda start: next(i for n, i in names.items() if n.startswith(start))
-    first = [pick(n) for n in ("Kodak Elite 100 XPRO", "Polaroid PX-70 Cold 5", EXCEPTION)]; first += [max((i for i in range(24) if i not in first), key=gain), pick("faded-matte")]; print("the most foliage gain:", F.old.load(luts, first[3])["name"])
-    second = [pick(n) for n in (LIFTED, "Polaroid 690 Warm 5", "Fuji FP-100c Negative 2", "teal-orange", "BleachBypass1")]; positive = {**lutcheck.stages(dict(np.load(positive))), "A": np.load(positive)["A"].ravel().tolist()}
-    for b, chosen, extra in ((1, first, [(NEUTRAL[0], neutral(True)), (NEUTRAL[1], neutral(False))]), (2, second, [("Positive Film", positive), (NEUTRAL[0] + ", again", neutral(True))])):
+    out = Path(out); out.mkdir(parents=True); shutil.copy(raw, out / RAW); shutil.copy(LAYOUT, out / LAYOUT.name); got = pickle.loads(Path(fits).read_bytes()); model = F.old.MODEL; tab = F.tables(True); jpg = np.reshape(model["patches"]["jpg"], (-1, 3)); plans = []
+    pick = lambda start: next(n for n in got if n.startswith(start)); positive = {**lutcheck.stages(dict(np.load(positive))), "A": np.load(positive)["A"].ravel().tolist()}
+    for b, chosen, extra in ((1, BATCHES[0], [(NEUTRAL[0], neutral(True)), (NEUTRAL[1], neutral(False))]), (2, BATCHES[1], [("Positive Film", positive), (NEUTRAL[0] + ", again", neutral(True))])):
         slots = [(n, f, None) for n, f in extra]
-        for i in chosen: r = F.old.load(luts, i); t = lf.target_rgb(r["cube"], jpg); slots += [(r["name"] + ", today", r["old"], t), (r["name"] + ", new", got["new", i], t)]
+        for n in map(pick, chosen): g = got[n]; t = lf.target_rgb(g["cube"], jpg); slots += [(n + ", today", g["today"], t), (n + ", new", g["chosen"], t)]
         truth = {}
         for art, (n, f, t) in enumerate(slots, 1):
             on, off = ({**f, "natural_regions": v} for v in (True, False)); truth |= {f"on{art}": lutcheck.predict(on, model, tab).round(2), f"off{art}": lutcheck.predict(off, model, tab).round(2)}
@@ -102,11 +99,13 @@ def judge(folder, reads, logs, show=True):
             if far > VISIBLE / 2: check(f"{name}: distance to the model with the table {'on' if on else 'off'}, as a share of that with it {'off' if on else 'on'}", rms(error(c, model), W) / rms(error(c, other), W), .75)
             if name.startswith(NEUTRAL[0]): check(f"{name}: photo score against Natural", rms(error(c, lab(natural)), W), rms(error(a, nl), W) + .5)
             if f"target{art}" not in truth.files: continue
-            t = lab(truth[f"target{art}"]); q = np.hypot(*(c - t)[:, 1:].T); up = steps(c[g]) - steps(t[g]); value = dict(score=rms(error(c, t), W), near=float(q @ np.where(ok, near, 0) / near[ok].sum()), ramp=float(q[g].mean()), step=float(np.sort(up)[-1 - RAMP_PATCHES])); lut, which = name.rsplit(", ", 1)
+            t = lab(truth[f"target{art}"]); q = np.hypot(*(c - t)[:, 1:].T); e = error(c, t); third = np.minimum((nl[g, 0] / 100 * 3).astype(int), 2); high = g[t[g, 0] > 85]; grays = {k: float(e[g][third == n].mean()) for n, k in enumerate(("dark", "middle", "light"))} | {"white": abs(float((c - t)[high, 0].mean())) if len(high) else 0.}; up = steps(c[g]) - steps(t[g]); value = dict(score=rms(error(c, t), W), near=float(q @ np.where(ok, near, 0) / near[ok].sum()), ramp=float(q[g].mean()), step=float(np.sort(up)[-1 - RAMP_PATCHES]), **grays); lut, which = name.rsplit(", ", 1)
             if which == "today": seen = value; continue
             say(f"  {lut}: today -> new " + ", ".join(f"{k} {seen[k]:.2f} -> {value[k]:.2f}" for k in value)); spare = lut.startswith(EXCEPTION)
             check(f"{lut}: photo score, new less today", value["score"] - seen["score"], 0)
             for k, what in (("near", "near-grays"), ("ramp", "gray ramp")): check(f"{lut}: {what}", value[k], max(min(seen[k] + CAST_RISE, VISIBLE), seen[k]), only_shown=spare)
+            for k in ("dark", "middle", "light"): check(f"{lut}: {k} grays with their lightness", value[k], max(VISIBLE, seen[k]), only_shown=spare)
+            check(f"{lut}: lightness of the near-white grays, L*", value["white"], max(LIGHT, seen["white"]))
             check(f"{lut}: step of the gray ramp above the LUT's", value["step"], max(seen["step"], STEP), only_shown=spare)
         told = {}
         for r in logs.get(b, []): told.setdefault(int(r["args"]["code"]), set()).add(int(r["args"]["natural"]))
@@ -136,7 +135,7 @@ def self_check(folder):
     other = lambda b, a, n, on, t: next(v for m, (x, o) in enumerate(json.loads((folder / f"names-{b}.json").read_text()), 1) if x == n for v in [t[("on" if o else "off") + str(m + (1 if n.endswith("today") else -1))]]) if n.endswith(("today", "new")) else right(b, a, n, on, t)
     def striped(b, a, n, on, t): x = right(b, a, n, on, t).copy(); r = np.flatnonzero(np.array(p["kind"]) == 2); r = r[np.argsort(ref[r] @ [.299, .587, .114], kind="stable")]; x[r[4:16:3]] = 0, 51, 0; return x if n.endswith("new") else right(b, a, n, on, t)
     for name, args, want in (("the model's own pictures", {}, ""), ("firmware that ignores the flag", {"change": lambda b, a, n, on, t: t[f"off{a}"], "logged": lambda on: False}, "table on"), ("the table always on", {"change": lambda b, a, n, on, t: t[f"on{a}"], "logged": lambda on: True}, "table off"),
-                             ("today and new swapped", {"change": other}, "new less today"), ("green stripes near black", {"change": striped}, "step of the gray ramp"), ("a cast of 4 codes", {"change": lambda b, a, n, on, t: right(b, a, n, on, t) + [0, 4, 0]}, "against the model"), ("no log records", {"logged": lambda on: 9}, "log")):
+                             ("today and new swapped", {"change": other}, "new less today"), ("green stripes near black", {"change": striped}, "step of the gray ramp"), ("a cast of 4 codes", {"change": lambda b, a, n, on, t: right(b, a, n, on, t) + [0, 4, 0]}, "against the model"), ("light grays 4 L* darker", {"change": lambda b, a, n, on, t: right(b, a, n, on, t) - (10 * (ref > 205)) * n.endswith("new")}, "near-white"), ("no log records", {"logged": lambda on: 9}, "log")):
         got = judge(folder, *camera(**args), show=False); ok = not got if not want else any(want in f for f in got); bad += not ok; print("ok  " if ok else "FAIL", name, "->", f"{len(got)} limits fail" + (f", first: {got[0]}" if got else ""))
     return int(bad > 0)
 

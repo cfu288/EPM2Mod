@@ -32,8 +32,6 @@ from .errors import FileError
 
 #: A colour group whose mean ΔE2000 reaches this differs noticeably from the LUT (the page's groups BAND_EDGES: 3).
 REGION_LIMIT = 3.0
-#: A miss of the LUT's near-white grays, in L*, from which highlights differ (the page's accuracy HIGHLIGHT_MISS).
-HIGHLIGHT_MISS = 2.0
 #: The page's notes (the page's LutCreator), word for word.
 CANNOT_REACH = (
     "The camera cannot change colors as strongly as your LUT does. Strong colors come out closer to the "
@@ -190,7 +188,7 @@ def result_of(
     )
     warnings = [MAYBE_LOG.format(name=name)] if maybe_log else []
     shift = float(fit["highlight_shift"])
-    if abs(shift) >= HIGHLIGHT_MISS:
+    if abs(shift) >= lutfit.HIGHLIGHT_MISS:
         warnings.append(
             f"Highlights come out {'lighter' if shift > 0 else 'darker'} than in your LUT."
         )

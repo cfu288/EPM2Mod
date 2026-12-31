@@ -38,7 +38,7 @@ export type FitDone = Extract<FitReply, { type: 'done' }>
 
 /** The most evaluations each stage of a fit makes (fit.ts): each start without and with Natural's 12-region table, each fit with its polish. */
 const POLISH = 100
-const RUNS = ['LUT', 'LUT, table', 'LUT saturation', 'LUT saturation, table']
+const RUNS = ['LUT', 'LUT, table', 'LUT saturation', 'LUT saturation, table', 'grays, 300', 'grays, 3000']
 const STAGES = Object.fromEntries(
   RUNS.flatMap((name, i) => {
     const before = i * (SETTINGS.fitNfev + POLISH)
