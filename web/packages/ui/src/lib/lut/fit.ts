@@ -42,11 +42,12 @@ const N_PARAMS = I_Q + 16
 const KL = 2.3
 /** The largest mean miss of each group of grays, in the score's ΔE: what half of the people see in a photograph. */
 const GRAY_LIMIT = 1.25
-/** The part of its limit that a group of grays may reach in a fit. Photographs that no fit saw miss by up to a tenth more. */
-const GRAY_MOST = 0.9
+/** How much more the camera's grays miss than the model's: the 95th percentile of 20 fits, 10 LUTs (camera, 2026-12-31). The dark, middle and light
+ * third of the ramp and the near-grays, in ΔE, and the near-white grays, in L*. */
+const GRAY_MARGIN = [0.47, 0.33, 0.5, 0.37, 0.15]
 /** The wall that keeps the grays inside: a cost that is 0 up to this part of a limit and rises from there, in two runs of rising steepness. It starts
- * below GRAY_MOST, because rounding to the stored values moves the grays. */
-const GRAY_WALL = { from: 0.8, steep: [300, 3000] }
+ * below 1, because rounding to the stored values moves the grays. */
+const GRAY_WALL = { from: 0.9, steep: [300, 3000] }
 
 export interface FitOptions {
   onProgress?: (stage: string, nfev: number, cost: number) => void
@@ -65,7 +66,7 @@ export interface Fit {
   cr: StoredCurve
   /** Whether the film simulation keeps Natural's 12-region table on. */
   naturalRegions: boolean
-  /** The largest miss of the grays, as a part of its limit: from 1, a group of grays is visibly off. */
+  /** The largest miss of the grays with the camera's margin, as a part of its limit: from 1, a group of grays can be visibly off. */
   gray: number
   mono: boolean
   score: Score
@@ -228,8 +229,8 @@ export function fitLut(
     for (let k = 0; k < g.length; k++) out[ns + k] = wall * Math.max((g[k] ?? 0) - GRAY_WALL.from, 0)
     return ns + g.length
   }
-  /** The misses of the last colors that patchRes read, each as a part of its limit: the mean ΔE of the ramp's thirds and of the near-gray colors
-   * of photographs, and how far the near-white grays are too light or too dark. */
+  /** The misses of the last colors that patchRes read, each with the camera's margin and as a part of its limit: the mean ΔE of the ramp's thirds
+   * and of the near-gray colors of photographs, and how far the near-white grays are too light or too dark. */
   const grayMisses = () => {
     const total = [0, 0, 0, 0, 0]
     for (const g of grays) {
@@ -238,7 +239,10 @@ export function fitLut(
       total[3] = (total[3] ?? 0) + e * g.near
       if (g.bright) total[4] = (total[4] ?? 0) + (light[g.s] ?? 0)
     }
-    return total.map((v, k) => Math.abs(v) / Math.max(sums[k] ?? 0, 1e-12) / (k === 4 ? HIGHLIGHT_MISS : GRAY_LIMIT))
+    return total.map(
+      (v, k) =>
+        (Math.abs(v) / Math.max(sums[k] ?? 0, 1e-12) + (GRAY_MARGIN[k] ?? 0)) / (k === 4 ? HIGHLIGHT_MISS : GRAY_LIMIT),
+    )
   }
   const renderAll = (st: Stages) => {
     for (let s = 0; s < ns; s++) {
@@ -351,9 +355,9 @@ export function fitLut(
     const without = run(name, p0, false)
     return [without, run(`${name}, table`, without.x, true)]
   })
-  // when the grays of the lowest cost are visibly off, that fit goes on with the wall
+  // when the grays of the lowest cost can be visibly off, that fit goes on with the wall
   const lowest = fits.reduce((a, b) => (b.cost < a.cost ? b : a))
-  if (lowest.gray >= GRAY_MOST) {
+  if (lowest.gray >= 1) {
     let { x } = lowest
     for (wall of GRAY_WALL.steep) {
       const fit = run(`grays, ${String(wall)}`, x, lowest.final.naturalRegions)
@@ -362,7 +366,7 @@ export function fitLut(
     }
   }
   // of the fits whose grays pass, the one with the lowest cost, and if none passes, the one with the smallest miss of the grays
-  const good = fits.filter((f) => f.gray < GRAY_MOST)
+  const good = fits.filter((f) => f.gray < 1)
   const { gray, final, gain, S, H, A, cb, cr } = (good.length ? good : fits).reduce((a, b) =>
     (good.length ? b.cost < a.cost : b.gray < a.gray) ? b : a,
   )
