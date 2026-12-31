@@ -3,11 +3,12 @@
     python camera_check.py kit KIT FITS.pkl POSITIVE.npz TESTRAW.ORF        writes KIT; FITS.pkl: from gray_rule.py fit
     python camera_check.py self-check KIT                 the judge on made-up cameras: the right one passes, each wrong one fails
     python camera_check.py run KIT RUN                    develops 2 batches of 13 JPEGs, unattended, and puts the camera back
+    python camera_check.py put-back KIT RUN               only puts the camera back as it was before the first start of the run
     python camera_check.py judge KIT RUN                  exit status 1 when a limit fails
 
 PYTHONPATH holds cli/src of this checkout. ``run`` needs numpy and Pillow, USB mode MTP and a build with natural-regions. After a cut,
 the same command goes on; ``../../2026-12-30-lut-refine/camera-run/run_camera.py`` says how it saves and restores the camera."""
-import contextlib, json, pickle, shutil, sys
+import contextlib, json, pickle, shutil, signal, sys
 from pathlib import Path
 import numpy as np
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[2]; sys.path[:0] = [str(HERE), str(HERE.parents[1] / "2026-12-30-lut-refine/camera-run")]
@@ -53,16 +54,25 @@ def kit(out, fits, positive, raw):
         (out / f"pack-{b}.bin").write_bytes(lutcheck.pack([lutcheck.Slot(a, f"T{b} {a:02d}", f, None) for a, (_, f, _) in enumerate(slots, 1)]))
         import run_camera as R
         plans.append({"name": f"table-{b}", **{k: v for key, v_ in (("raw", RAW), ("layout", LAYOUT.name), ("pack", f"pack-{b}.bin")) for k, v in ((key, v_), (key + "_sha", R.sha((out / v_).read_bytes())))}})
-    (out / "plan-table.json").write_text(json.dumps(plans, indent=1)); print("kit in", out)
+    (out / "plan-table.json").write_text(json.dumps(plans, indent=1)); packs_hold_the_names(out); print("kit in", out)
 
 
-def run(folder, out):
+def packs_hold_the_names(folder):
+    """The table's switch, byte 161 of a record, is in the look packs as in the names: the first kit had it off in all of them."""
+    for b in (1, 2):
+        data = (Path(folder) / f"pack-{b}.bin").read_bytes(); got = [bool(data[at + 161]) for at in range(lookfile.HEADER_BYTES, len(data), lookfile.RECORD_BYTES)]; want = [on for _, on in json.loads((Path(folder) / f"names-{b}.json").read_text())]
+        if got != want: sys.exit(f"pack-{b}.bin has Natural's table on in {got}, not in {want}: make the kit again")
+
+
+def run(folder, out, only_put_back=False):
     """Develop the batches with the Debug Log On and keep its film_regions records."""
     import run_camera as R
     from epm2mod.camera import Camera
     from epm2mod.camrecipes import settings_for
     from epm2mod.paths import RepoPaths
-    repo, folder, out = RepoPaths(ROOT), Path(folder), Path(out)
+    repo, folder, out = RepoPaths(ROOT), Path(folder), Path(out); packs_hold_the_names(folder)
+    def stop(*_): raise KeyboardInterrupt("a stop signal")
+    for s in (signal.SIGTERM, signal.SIGHUP): signal.signal(s, stop)
 
     @contextlib.contextmanager
     def connect():
@@ -77,7 +87,9 @@ def run(folder, out):
                         with camera.logging(repo) as records: return inner(*a)
                 finally: (out / f"log-{next(names)}.json").write_text(json.dumps({"lost": getattr(records, "lost", None), "records": [r for r in records if r["event"] == "film_regions"]}, default=str))
             camera.develop = develop; yield camera
-    plan = json.loads((folder / "plan-table.json").read_text()); return R.go(connect, folder, out, plan, lutcheck.DEVELOP, lambda c: c.states)
+    plan = json.loads((folder / "plan-table.json").read_text())
+    try: return R.go(connect, folder, out, plan, lutcheck.DEVELOP, lambda c: c.states, only_put_back)
+    except R.Stop as error: print("STOPPED:", error); return 1
 
 
 def judge(folder, reads, logs, show=True):
@@ -123,7 +135,7 @@ def read(folder, out):
 
 def self_check(folder):
     """Made-up cameras: the model's own pictures with noise, and faults."""
-    folder = Path(folder); rng = np.random.default_rng(1); p = json.loads((ROOT / "data/films/lut-model.json").read_text())["patches"]; ref = np.reshape(p["jpg"], (-1, 3)); bad = 0
+    folder = Path(folder); packs_hold_the_names(folder); rng = np.random.default_rng(1); p = json.loads((ROOT / "data/films/lut-model.json").read_text())["patches"]; ref = np.reshape(p["jpg"], (-1, 3)); bad = 0
 
     def camera(change=lambda b, a, name, on, truth: truth[("on" if on else "off") + str(a)], logged=lambda on: on):
         reads, logs = {}, {}
@@ -144,6 +156,7 @@ if __name__ == "__main__":
     what, *rest = sys.argv[1:]
     if what == "kit": kit(*rest)
     elif what == "run": sys.exit(run(*rest))
+    elif what == "put-back": sys.exit(run(*rest, only_put_back=True))
     elif what == "self-check": sys.exit(self_check(*rest))
     elif what == "judge": failed = judge(rest[0], *read(*rest)); print("PASS" if not failed else f"{len(failed)} limits fail:\n  " + "\n  ".join(failed)); sys.exit(bool(failed))
     else: sys.exit(__doc__)
