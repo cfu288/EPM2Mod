@@ -246,9 +246,9 @@ Before the run, on 2026-12-31, three faults were found and fixed. No picture exi
 - `run_camera.py` stopped when the card had a `LUTC9999.ORF` from another run. It now removes that file. It opens live view before it deletes, and it puts the settings and the look pack back also when another step fails (V, on a made-up camera).
 - Through an 8-bit JPEG, the model's own pictures of Elite miss two gray limits: the gray ramp reads 1.27 (limit 1.25), and the light grays read 1.34 (limit 1.28). The exact values are 1.06 and 1.09. A miss of this size on the camera is rounding.
 
-### Results of the two camera runs, 2026-12-31
+### Results of the three camera runs, 2026-12-31
 
-Both runs used the build raw-edit-colors-4 (Disable IBIS). Run 1 had the 10 LUTs of the batches above, plus Positive Film and the neutral film simulations. Run 2 (`camera_check.py kit … 2`, three batches) had 17 LUTs, and 5 of them were also in run 1. Together they cover 22 LUTs. All values below are from the camera's pictures (V, camera), today's fit → the new fit:
+Runs 1 and 2 used the build raw-edit-colors-4, and run 3 used raw-edit-colors-6 (both Disable IBIS). Run 1 had the 10 LUTs of the batches above, plus Positive Film and the neutral film simulations. Run 2 (`camera_check.py kit … 2`, three batches) had 17 LUTs, and 5 of them were also in run 1. Together they cover 22 LUTs. Run 3 (one batch) repeated three LUTs of run 2 with the fits that the tool makes now. All values below are from the camera's pictures (V, camera), today's fit → the new fit:
 
 | LUT | Run | Photo score | Near-grays, a\*b\* | Gray ramp, a\*b\* | Light third | Near-white L\* |
 |---|---|---|---|---|---|---|
@@ -271,19 +271,21 @@ Both runs used the build raw-edit-colors-4 (Disable IBIS). Run 1 had the 10 LUTs
 | CrispWarm | 2 | 1.39 → 1.31 | 0.75 → 0.78 | 0.88 → 0.95 | 0.84 → 0.91 | 0.54 → 0.52 |
 | BleachBypass1 | 2 | 1.74 → 1.61 | 0.37 → 0.34 | 0.06 → 0.05 | 0.00 → 0.00 | 0.07 → 0.02 |
 | PX-100UV+ | 2 | 0.77 → 0.68 | 0.56 → 0.35 | 0.51 → 0.47 | 0.59 → 0.67 | 0.00 → 0.00 |
-| velvia-like (with the margin) | 2 | 1.75 → 1.54 | 0.90 → 0.86 | 0.30 → 0.31 | 0.35 → 0.40 | 0.52 → 0.47 |
-| Time Zero (with the margin) | 2 | 1.21 → 0.94 | 1.30 → 1.25 | 1.10 → 1.16 | 0.69 → 0.86 | 0.26 → 1.74 |
-| TensionGreen4 (with the margin) | 2 | 1.77 → 1.56 | 0.70 → 0.82 | 0.55 → 0.90 | 0.43 → 1.05 | 0.42 → 0.80 |
+| velvia-like | 3 | 1.75 → 1.53 | 0.90 → 0.91 | 0.30 → 0.40 | 0.35 → 0.47 | 0.52 → 0.36 |
+| Time Zero | 3 | 1.21 → 0.96 | 1.30 → **1.34** | 1.10 → 1.18 | 0.69 → 0.86 | 0.26 → 1.71 |
+| TensionGreen4 | 3 | 1.77 → 1.57 | 0.70 → 0.83 | 0.55 → 0.91 | 0.43 → 1.04 | 0.42 → 0.76 |
 
-The photo score is lower with the new fit for all 22 LUTs. Run 2 used a fitter with a margin that is now gone (next section). The table shows the 5 LUTs of both runs with their values from run 1, because those are the fits that the tool makes now. Nine LUTs of run 2 have the same fit with and without the margin. The three marked "with the margin" do not: the camera has not taken pictures with the fits that the tool now makes for them (U). In the model, their photo score is 0.02 to 0.03 higher without the margin and still lower than today's.
+The photo score is lower with the new fit for all 22 LUTs. Run 2 used a fitter with a margin that is now gone (next section). The table shows the 5 LUTs of runs 1 and 2 with their values from run 1, because those are the fits that the tool makes now. Nine LUTs of run 2 have the same fit with and without the margin. The other three do not, so run 3 measured them again without it. Their photo scores in run 2, with the margin, were 1.54 (velvia-like), 0.94 (Time Zero) and 1.56 (TensionGreen4). So every value in the table belongs to a fit that the tool makes now. Run 3 had Time Zero and TensionGreen4 twice, and both entries gave the same values.
 
-**Elite is the one known miss of the gray limits.** In run 1, its near-grays (1.30) and gray ramp (1.41) are over 1.25, and its light third (1.57) is over 1.40, which is today's value. The photo score still improves from 2.00 to 1.78. A fit to the grays alone, with no other color counted, leaves the light third at 1.08 in the model, so the camera's color stages set this floor and not the solver (V in the model). The limits in `camera_check.py` stay as they are.
+**Elite and Time Zero miss gray limits.** In run 1, Elite is over three of them: near-grays 1.30 and gray ramp 1.41 (limit 1.25), and light third 1.57 (limit 1.40, which is today's value). The photo score still improves from 2.00 to 1.78. A fit to the grays alone, with no other color counted, leaves the light third at 1.08 in the model, so the camera's color stages set this floor and not the solver (V in the model).
+
+In run 3, the near-grays of Time Zero are 1.34 (limit 1.30, which is today's value). This miss is 0.04, and the photo score improves by 0.25 (1.21 to 0.96). With the margin, the near-grays were 1.25. The limits in `camera_check.py` stay as they are, and neither LUT is fitted again.
 
 Superia is the exception of section 4, so the script notes its grays and does not fail them. In run 1, two values are over the limit that any other LUT would have: near-grays 2.16 (limit 2.07) and the largest step of the gray ramp above the LUT's own, 3.11 (limit 2.63).
 
 Three other checks failed. Each compares the camera with the model, not with the LUT:
 
-- **TensionGreen4, new fit (run 2, with the margin):** strong colors are 0.83 from the model (limit 0.77). The website's preview and predicted difference are slightly less exact for strong colors. The camera's photo score still improves from 1.77 to 1.56.
+- **TensionGreen4, new fit (run 2, with the margin):** strong colors are 0.83 from the model (limit 0.77). The website's preview and predicted difference are slightly less exact for strong colors. The camera's photo score still improves from 1.77 to 1.56. The fit without the margin meets this limit (run 3).
 - **BleachBypass1, both fits (run 2):** strong colors are 0.97 from the model with the new fit and 1.13 with today's (limit 0.77). The preview is less exact for strong colors, but more exact than it is today. The photo score improves from 1.74 to 1.61. Today's fit also misses in cyans and blues, 1.15 (limit 1.09).
 - **FP-100c, today's fit (run 1):** its distance to the model with the table off is 0.77 of that with the table on (limit 0.75). This says nothing about the new fit.
 

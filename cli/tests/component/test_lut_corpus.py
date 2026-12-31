@@ -60,8 +60,9 @@ LIMITS: dict[str, tuple[float, ...]] = {
 
 #: The regions that are over LIMITS since the fitter follows the colors of photographs, with the same margins: these are
 #: strong colors that photographs hardly have, and grays that stay within GRAY_L.
-#: One known miss is a LUT that is not in this folder: Kodak Elite 100 XPRO of the RawTherapee collection. On the camera, the
-#: light third of its gray ramp is off by 1.57 (limit 1.40, today's fit 1.40), and its photo score goes from 2.00 to 1.78
+#: Two LUTs that are not in this folder miss gray limits on the camera, both of the RawTherapee collection. Kodak Elite 100 XPRO: the
+#: light third of its gray ramp is off by 1.57 (limit 1.40, today's fit 1.40), and its photo score goes from 2.00 to 1.78.
+#: Polaroid Time Zero: its near-grays are off by 1.34 (limit 1.30, today's fit 1.30), and its photo score goes from 1.21 to 0.96
 #: (experiments/2026-12-30-lut-natural-table/NOTES.md, section 6).
 OVER: dict[str, dict[str, float]] = {
     "bleach-bypass.cube": {"highlights": 0.43, "neutrals": 0.33, "saturated": 1.88, "gray L*": 0.82, "red clip %": 3.68},

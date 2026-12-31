@@ -1,6 +1,6 @@
 """The camera run of Natural's 12-region table in film simulations: make its kit, run it, judge it.
 
-    python camera_check.py kit KIT FITS.pkl POSITIVE.npz TESTRAW.ORF RUN    writes KIT for RUN 1 or 2 of BATCHES; FITS.pkl: from gray_rule.py fit
+    python camera_check.py kit KIT FITS.pkl POSITIVE.npz TESTRAW.ORF RUN    writes KIT for RUN 1, 2 or 3 of BATCHES; FITS.pkl: from gray_rule.py fit
     python camera_check.py self-check KIT                 the judge on made-up cameras: the right one passes, each wrong one fails
     python camera_check.py run KIT RUN                    develops 13 JPEGs for each batch, unattended, and puts the camera back
     python camera_check.py put-back KIT RUN               only puts the camera back as it was before the first start of the run
@@ -28,6 +28,8 @@ BATCHES = {
     # run 2, made to check a margin for the camera's grays (since removed): the fits that it changed, the LUTs over an old limit, and four that no run had
     "2": ((*NEUTRAL, "Kodak Elite 100 XPRO", EXCEPTION, "teal-orange", "colour-pop-red", "bright-desaturating"), ("bleach-bypass", "dimmed-white_F-Log2C", "hue-rotate-20", "split-tone", "velvia-like", "vivid"),
           ("Polaroid Time Zero", "TensionGreen4", "cross-process", "CrispWarm", "BleachBypass1", "Polaroid PX-100UV+")),
+    # run 3: the LUTs that run 2 photographed only with the margin; two are there twice, to fill the 12 entries
+    "3": ((*NEUTRAL, "velvia-like", "Polaroid Time Zero", "TensionGreen4", "Polaroid Time Zero", "TensionGreen4"),),
 }
 LIGHT = 2  # L*, the near-white grays
 
