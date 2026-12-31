@@ -63,8 +63,11 @@ The owner approved these on 2026-12-28.
 - **Firmware: write `usb_lcd` once per change.** In a webcam session before the recording starts, and after it, the Debug Log gets about ten equal `usb_lcd` records a second (runs 069 and 070). They push older records out of the 512-record ring in under a minute. No test lost a record because of it.
 - **Highlight-weighted metering.** Probe: find where the metering modes compute the exposure (spot metering at the AF
   point shows the path), and whether a highlight-weighted calculation fits there.
-- **Crop modes with framelines.** Probe: find the crop and aspect path, and draw framelines with the live-view overlay
-  that peaking and the level gauge use.
+- **More aspect ratios, such as 65:24 and 21:9.** Start with the Aspect row of Custom1 and Custom2 in RAW Data Edit (settings
+  515 and 516), because the RAW keeps the whole picture. Probe first: develop one RAW with a changed crop size, and check the
+  JPEG, its thumbnail and its playback.
+- **Crop modes with framelines,** after that. Probe: find the crop and aspect path, and draw framelines with the live-view
+  overlay that peaking and the level gauge use.
 
 ## Myset
 
