@@ -1,6 +1,6 @@
 # Tethering in the Mac menu bar app (2026-12-31)
 
-Design for [#194](https://github.com/cfu288/EPM2Mod/issues/194). **Nothing here is built.** Labels: **V** verified, **I** inferred from code, **U** unknown.
+Design for [#194](https://github.com/cfu288/EPM2Mod/issues/194). Built on the branch `mac-tethering`. The server and the browser page are tested with a made-up camera, and the menu bar app on macOS in CI with a made-up server. Nothing has run on a Mac with the camera yet. Labels: **V** verified, **I** inferred from code, **U** unknown.
 
 The browser page keeps setup and updates. The menu bar app gets the everyday controls of tethering, beside those of the webcam ([menu bar design](../2026-12-16-menubar/DESIGN.md)).
 
@@ -35,7 +35,7 @@ The app asks the server once a second and shows the answer. It stores three sett
 | **5 minutes pass** | – | Same, no limit | – | – | Error | – | – |
 | **Stop Tethering** | – | Idle | Idle | Idle, after the files that are being copied | Idle (today: V, only after the 5 minutes) | – | Off. Stop Webcam: Idle |
 | **Shutter button** | Not copied | Not copied | Copying | Copied next | Copied after the camera is back | Not copied | Not copied. The webcam pauses |
-| **Take a Photo** | Off | Off | Copying. A menu open on the camera: Error | Off | Off | Off | Off |
+| **Take a Photo** | Off | Off | Copying. A menu open on the camera: no photo, the run goes on, and the second line says "Close the menu on the camera, then try again" | Off | Off | Off | Off |
 | **A video app opens the webcam** | Webcam in use | Tethering keeps the camera, and the video app has no picture. The menu says to stop tethering, then reopen the video app | Tethering keeps the camera | Tethering keeps the camera | Tethering keeps the camera | Webcam in use | Same |
 | **Folder gone** | Same. Start asks for a folder | Same, then as Connected | Error at the next photo | Error | As Connected, after the camera is back | Same | – |
 | **Disk full** | – | – | Error at the next photo | Error | As Connected, after the camera is back | Same | – |
@@ -53,7 +53,7 @@ Error texts, as "cause" and "what about my photos". The window shows both, and t
 | Cause | Second sentence |
 |---|---|
 | The folder "Shoot 12" is gone | P1010235.JPG and any later photos were not copied. They are still on the camera's card. |
-| Your Mac's disk is full | The same |
+| The disk with the folder "Shoot 12" is full | The same |
 | The camera did not come back within 5 minutes | Any photos you took after the disconnect are on the camera's card. |
 | The camera was disconnected while taking a photo | Check the card before you take it again. |
 | The camera is too hot | Let it cool for 30 minutes out of the sun. |
@@ -66,12 +66,11 @@ If the camera saves only files that Files to Copy leaves out, Connected says so 
 
 The rows that exist keep their names, except Start and Stop, which become Start Webcam and Stop Webcam. "Live" becomes "Webcam live", so the first line names the user of the camera.
 
-![The menu in each state](mockups/menu.png)
-
-![The small window, and the browser page](mockups/window-and-page.png)
+The mockups are in [mockups.html](mockups/mockups.html). The CI job "Camera extension" makes pictures of the built menu in each state (artifact `menubar-shots`).
 
 - **The window** is a floating panel. It never takes the keyboard from the photo editor. It opens by itself for Reconnecting, Error, and no matching files. If the user closes it, it stays closed until the state changes. OK on "no matching files" lets tethering go on.
 - **The first line** says "Tethering: connected" until the first photo arrives.
+- **With nothing running,** the two lines fit the webcam and tethering. With no camera: "No camera connected", "Turn off, connect USB, turn on, and select MTP". With the camera: "Camera connected", "Start Tethering, or select EPM2Mod in a video app". Start Webcam is off with no camera. Start Tethering is on, because it can wait for the camera.
 - **The icon** is a video camera, as today. It is a filled photo camera while tethering is connected, and a warning triangle in Reconnecting and Error.
 - **Folder** opens the macOS folder dialog from the app. The server's dialog call goes away.
 
@@ -121,17 +120,19 @@ Steps on the Mac, each with one answer:
 7. Remove the external drive and take a photo. The window names the photo.
 8. Close the lid for a minute during tethering (U). Record what the menu says and whether the next photo arrives.
 9. Install a newer build over a running menu bar app and open it. The menu is the new version without a new login.
+10. Use a card with room for one photo, and take 2. Then take the card out during tethering (U). Record what the camera and the menu say each time.
 
-Steps 1 to 5 and 7 can be driven by a script that uses the server's calls and the test rig for the shutter. 6, 8, and 9 need a person at the Mac.
+`scripts/mac_run.py` does what needs no person: steps 1 to 5, step 7 with a disk image as the drive, a full disk, and the end of the server. It takes its photos with Take a Photo's call and works the cable with the test rig's relay. A person does steps 6, 8, 9, and 10, the presses of the shutter button, the folder dialog, the open menu, and Quit. The script prints that list at its end.
 
 ## 7. Decisions for the owner
 
-1. **Tethering now needs macOS 13 and the menu bar app.** Today the page also offers it on an older macOS and with no setup. Recommended: accept it. `epm2mod camera tether` stays for older Macs.
-2. **Order of the setup steps.** The menu bar app is step 3, after macOS allows the webcam. A Mac that forbids added cameras would then have no tethering. Recommended: turn on the menu bar app in step 2, and allow the webcam in step 3.
+Both are built as recommended, each in its own commit, until the owner decides.
+
+1. **Tethering needs macOS 13 and the menu bar app.** Before, the page also offered it on an older macOS and with no setup. `epm2mod camera tether` stays for older Macs.
+2. **The menu bar app is turned on in step 2,** and macOS allows the webcam in step 3. In the other order, a Mac that forbids added cameras would have no tethering.
 
 ## 8. Not included
 
 - A keyboard shortcut for Take a Photo, a preview of the last photo, and a list of recent folders.
 - Keeping the Mac awake during tethering. Step 8 shows whether it is needed.
-- A second try when Take a Photo meets an open menu on the camera. Today that ends the run (V, `test_camtether.py`).
 - The app keeps its name "EPM2Mod Webcam" in Login Items, because a new name would register a second login item (I).

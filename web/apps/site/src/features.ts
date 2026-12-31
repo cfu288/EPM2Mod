@@ -217,11 +217,11 @@ export const features: Feature[] = [
     name: 'Webcam',
     summary: 'Use your camera with your own lenses as a webcam on your Mac over USB. Requires EPM2Mod firmware.',
     steps: [
-      'Drag EPM2Mod to Applications, open it, and select Set up the webcam. Follow its three steps once.',
+      'Drag EPM2Mod to Applications, open it, and select Set up webcam and tethering. Follow its three steps once.',
       'Switch the camera off, plug its USB cable into the Mac, and switch it on. On the USB screen, choose MTP and press OK.',
       'Choose EPM2Mod E-PM2 as the camera in your video app. The webcam starts by itself, with EPM2Mod closed.',
     ],
-    screens: [{ src: ui('webcam-menu.png'), alt: 'The menu bar preview with the webcam live' }],
+    screens: [{ src: ui('webcam-menu.png'), alt: 'The menu in the menu bar with the webcam live' }],
   },
   {
     id: 'tethered-shooting',
@@ -229,10 +229,12 @@ export const features: Feature[] = [
     name: 'Tethered shooting',
     summary: 'Send each photo over USB to a folder on your Mac as you shoot, ready for your editor.',
     steps: [
-      'With the webcam firmware installed, connect the camera to your Mac and select MTP on the USB screen.',
-      'Open EPM2Mod, select Tethered shooting and choose a folder.',
-      'Select Start. Press the shutter button or select Take a photo.',
+      'In EPM2Mod, select Set up webcam and tethering, and follow its steps once.',
+      'Connect the camera to your Mac and select MTP on the USB screen.',
+      'Select the camera icon in the menu bar, then Start Tethering, and choose a folder. Press the shutter button, or select Take a Photo.',
     ],
-    screens: [{ src: ui('tethered-shooting.png'), alt: 'Tethered shooting with two photos received' }],
+    screens: [
+      { src: ui('tethered-shooting.png'), alt: 'The menu in the menu bar while tethering, with 12 photos copied' },
+    ],
   },
 ]
