@@ -5,6 +5,8 @@ import AppKit
 final class TetherWindow: NSObject, NSWindowDelegate {
     /// A button of the window was pressed: its id.
     let act: (String) -> Void
+    /// The window opens at the left of the screen, so an open menu does not cover it (--menu-shot).
+    var atLeft = false
     private var panel: NSPanel?
     private var texts: [NSTextField] = []
     private var shown: Notice?
@@ -83,7 +85,7 @@ final class TetherWindow: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.setContentSize(content.fittingSize)
         if let screen = NSScreen.main?.visibleFrame {
-            panel.setFrameTopLeftPoint(NSPoint(x: screen.maxX - panel.frame.width - 16, y: screen.maxY - 16))
+            panel.setFrameTopLeftPoint(NSPoint(x: atLeft ? screen.minX + 16 : screen.maxX - panel.frame.width - 16, y: screen.maxY - 16))
         }
         panel.orderFrontRegardless()
         self.panel = panel

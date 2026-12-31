@@ -50,6 +50,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.autoenablesItems = false
         item.menu = menu
         webcam.changed = { [weak self] in self?.redraw() }
+        window.atLeft = shot != nil
         redraw()
         if let shot {
             login = true
