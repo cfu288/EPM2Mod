@@ -17,8 +17,8 @@ A case is one behavior of one feature: a test function of ``cli/tests`` with the
 - The code it ran is unchanged (``codedeps.reach``).
 - Its session put the camera back at its end: else the file's ``open`` says why the attempt does not count (``hold``).
 - No failure in its history is unexplained. A pass after a failure counts only when the file's ``fixes`` give the cause,
-  and either the code or the firmware that the case uses changed after the failure, or the later attempt checks the
-  named precondition that was wrong. Else the case is flaky, and it does not count. For a failure whose cause nobody
+  and one of the later passes has what settles it: the code or the firmware that the case uses changed after the failure,
+  or that pass checks the named precondition that was wrong. Else the case is flaky, and it does not count. For a failure whose cause nobody
   found, the owner can accept that one attempt: ``accepted`` has the day, and the test report names the failure.
 
 The module needs only the standard library, so CI can import it without the package's dependencies.
@@ -485,10 +485,10 @@ def state(
         a
         for n, a in enumerate(attempts)
         if not passed(a)
-        and not explained(
-            a,
-            next(b for b in attempts[n + 1 :] if passed(b)),
-            doc["fixes"].get(a["sha256"]),
+        and not any(
+            explained(a, b, doc["fixes"].get(a["sha256"]))
+            for b in attempts[n + 1 :]
+            if passed(b)
         )
     ]
     if unexplained:

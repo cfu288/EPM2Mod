@@ -144,6 +144,20 @@ def test_a_precondition_that_the_case_now_checks(tmp_path: Path) -> None:
     assert judged(tmp_path / "2", attempt(ok=False), attempt(), fixes=fix)[0] == "flaky"
 
 
+def test_any_later_pass_with_the_fix_settles_a_failure(tmp_path: Path) -> None:
+    """A pass from before the fix settles nothing, and it does not stand in the way of a later one that has the fix."""
+    light = {"cause": "a dark room", "precondition": "light"}
+    failed, lucky, lit = attempt(ok=False), attempt(), attempt(preconditions={"clock": "set", "light": "LV 8"})
+    assert judged(tmp_path / "1", failed, lucky, lucky, fixes=light)[0] == "flaky"
+    assert judged(tmp_path / "2", failed, lucky, lit, fixes=light)[0] == "passed"
+    assert judged(tmp_path / "3", failed, lucky, lit)[0] == "flaky"  # no cause
+    assert judged(tmp_path / "4", failed, lucky, {**lit, "measures": attempt(ok=False)["measures"]}, lucky, fixes=light)[0] == "flaky"
+    old = {"a.py:f": "0"}
+    code = {"cause": "a fixed wait", "commit": "abc"}
+    assert judged(tmp_path / "5", attempt(ok=False, code=old), attempt(code=old), fixes=code, code=old)[0] == "flaky"
+    assert judged(tmp_path / "6", attempt(ok=False, code=old), attempt(code=old), attempt(), fixes=code)[0] == "passed"
+
+
 def test_an_edited_attempt_does_not_count(tmp_path: Path) -> None:
     doc = json.loads(testcases.add(tmp_path, attempt(ok=False)).read_text())
     doc["attempts"][0]["measures"][0]["measured"] = 53
