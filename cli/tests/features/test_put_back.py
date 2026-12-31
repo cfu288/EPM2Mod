@@ -20,6 +20,9 @@ A = 2
 )
 def test_session_end(c: CameraCase) -> None:
     """After a test session my camera has my settings, my shooting mode and my card again."""
+    if camcard.can_write(c.lab.peek):
+        names = c.env.root()
+        c.require(f"no {WRITTEN[0]} on the card", WRITTEN[0] not in names, names)
     mine = c.env.found()
     now = {i: mine["settings"][str(i)][0] for i in (2, 10)}
     c.put({2: 0 if now[2] == 170 else 170, 10: 1 if now[10] == 4 else 4})
