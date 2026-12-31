@@ -3856,6 +3856,299 @@
     ]
    },
    "sha256": "a74827619e2199449c4b943daceeeaf4ba404a9fd503232f9d12979ad8d3df3f"
+  },
+  {
+   "schema": "epm2-case/1",
+   "case": "ART BKT in RAW Data Edit.bracket_names",
+   "day": "2026-12-31 00:01",
+   "build": "next-release-2",
+   "image": "932d38c3fb807af274f91c66b7ff07f8e6f30f87af16e09401df7d0c9f7b527d",
+   "camera": "243",
+   "commit": "",
+   "specs": {
+    "stock": "OLY_E_101_1600_0000_0000.BIN",
+    "first_code": "true",
+    "interval-timelapse-v2": "0e72c177d429",
+    "interval-frames-240": "be848f035577",
+    "level-gauge-lvinfo-row": "19a90e7a3fff",
+    "level-adjust-row": "4ce977a97b4d",
+    "peaking-direct-4": "925b734dc6c1",
+    "peaking-gain-2x": "b915977fcbd1",
+    "custom-menu-rows-9": "1ca29b484e16",
+    "peaking-colours": "305c66dd895a",
+    "peaking-fast": "45a3a3199256",
+    "peaking-save-guard": "5c89502191f8",
+    "looks-menu-4": "940a84d0609d",
+    "stock-films-structure-4": "c525d4739d12",
+    "card-looks-11": "8f3ec30a93f4",
+    "log-menu-4": "d5e8ce82399e",
+    "lss-menu": "a922f9a5aad5",
+    "lss-core": "20898eaca818",
+    "build-label": "3c4f4442cc93",
+    "gauge-info": "3808abcb8d51",
+    "gauge-bar-left-2": "c8867284c09f",
+    "peaking-mf-2": "857b04f7a011",
+    "spot-core-2": "ba46f7c046f8",
+    "spot-menu": "f67e48f04ec1",
+    "light-box-row-2": "2893f65319b5",
+    "light-box-switch": "d794cae2e7bd",
+    "raw-edit-art-bkt-3": "b5ff2b5620bf",
+    "light-box-dial": "27345450d7f1",
+    "raw-edit-film-name": "ba3b35f3797b",
+    "snap-menu": "fcba46f88723",
+    "snap-focus": "b08105124f81",
+    "iso-low": "645a60f623dc",
+    "iso-low-play": "adfe5138059d",
+    "artbkt-names": "94534bfc5bf6",
+    "myset-button-2": "9f832bb55e42",
+    "myset-coverage": "77fe0f3ece40",
+    "myset-log-2": "2efe298144d1",
+    "myset-modescreen-3": "7f37aa26b5b4",
+    "myset-panel-4": "ff6a37a8dc7a",
+    "card-runner-10": "35cd78d2ccc4",
+    "lv-closeup-texts": "4e0995d107d8",
+    "console-restore": "c0ecb8c8cc66",
+    "iso-low-off": "0178df44ff63",
+    "log-pc-off": "35eb8acaef0b",
+    "log-flush-clamp": "67fb4c6d0e4c",
+    "myset-touch": "7a4c5086b414",
+    "myset-label": "16701edef8d7",
+    "myset-list": "a5d733322e72",
+    "usb-tools-12": "34767620cf0f",
+    "card-runner-end-7": "c57517d72790",
+    "usb-lcd": "071915a23f11",
+    "frame-list": "57d9fa7a24ca",
+    "usb-flash-mtp": "c0884fe22167",
+    "usb-card-write-2": "95ac8ed3a717",
+    "usb-flash-screen": "0dc8e550889f",
+    "usb-screen-7": "40b49f494fee",
+    "snap-focus-2": "8cb15d77d42d",
+    "myset-reset-basic": "40c50fdcc57d",
+    "interval-clock": "da420bcf7428",
+    "usb-onoff": "2fb064c37e8c",
+    "raw-edit-sharpness": "6a92066972ee",
+    "myset-cycle": "33303a475062",
+    "myset-lens": "73dc252eb990",
+    "playback-cable": "546e46c4e010",
+    "next-release-2-log": "505b4e6f328b",
+    "no-ibis": "081aa3fadeee",
+    "no-ibis-menu": "c111960137a8"
+   },
+   "code": {
+    "cli/src/epm2mod/builds.py": "2e9ed7d90c13",
+    "cli/src/epm2mod/camcard.py": "7c5b6238de7d",
+    "cli/src/epm2mod/camconnect.py": "ed73d8b2324d",
+    "cli/src/epm2mod/camdevelop.py": "fed71bba1f99",
+    "cli/src/epm2mod/camempty.py": "756b61e7b4e3",
+    "cli/src/epm2mod/camera.py": "d9dff5c2c265",
+    "cli/src/epm2mod/camlink.py": "d9f869a6ced6",
+    "cli/src/epm2mod/cammenu.py": "d89b5acf9c39",
+    "cli/src/epm2mod/cammovie.py": "967dfd34be23",
+    "cli/src/epm2mod/camphoto.py": "0f8e9aa27098",
+    "cli/src/epm2mod/camprim.py": "0a7d462b37e8",
+    "cli/src/epm2mod/camrecipes.py": "59e7808c90d6",
+    "cli/src/epm2mod/camrestore.py": "630c123585ec",
+    "cli/src/epm2mod/camrun.py": "058acdcca80e",
+    "cli/src/epm2mod/camscreen.py": "c7d36d2c67a5",
+    "cli/src/epm2mod/camscript.py": "3dc90c0e932c",
+    "cli/src/epm2mod/camshell.py": "99781d4a1315",
+    "cli/src/epm2mod/camshot.py": "b8860ee612b6",
+    "cli/src/epm2mod/catalogue.py": "36ad66eb4202",
+    "cli/src/epm2mod/container.py": "0714cce3ebc8",
+    "cli/src/epm2mod/errors.py": "302edc55e7c4",
+    "cli/src/epm2mod/eventlog.py": "cc54ae502d93",
+    "cli/src/epm2mod/fileio.py": "b0f8ee18601b",
+    "cli/src/epm2mod/hashing.py": "d07bf25461e2",
+    "cli/src/epm2mod/label.py": "cc3bcfd31cc0",
+    "cli/src/epm2mod/macptp.py": "16e6cfabc5e4",
+    "cli/src/epm2mod/paths.py": "7341a16d2e67",
+    "cli/src/epm2mod/pipeline.py": "ed6860a3e376",
+    "cli/src/epm2mod/scriptlab.py": "79f9cf0061c3",
+    "cli/src/epm2mod/spec.py": "084d14d1254d",
+    "cli/src/epm2mod/stock.py": "8866cb9bdb3f",
+    "cli/src/epm2mod/testcases.py": "8140b4b144b3",
+    "cli/tests/cameralab.py": "86655d372d13",
+    "cli/tests/envs.py": "00185d48bbd0",
+    "cli/tests/fanout.py": "aa27c29e03e7",
+    "cli/tests/featurecases.py": "4fe552e216a1",
+    "cli/tests/featurelab.py": "4bc9ddd0c37d",
+    "cli/tests/features/test_raw_art_bkt.py": "118d89b503e2",
+    "cli/tests/support.py": "a81246f6348c",
+    "cli/tests/webcamlab.py": "fb7f77f8df17",
+    "data/cam/allow.json": "9a3d36d64e02",
+    "data/cam/restore.tsv": "daf19482f090",
+    "data/cam/script.json": "bcb62b770917",
+    "data/logdict/definitions.json": "4f77a91bb176",
+    "data/logdict/events.json": "5bb075920e2c"
+   },
+   "outcome": "passed",
+   "reason": "",
+   "seconds": 73.5,
+   "preconditions": {
+    "battery level": "100 %",
+    "clock": "set",
+    "no Myset on": "mode dial 1",
+    "live view": "GUI state 0x5100",
+    "a RAW": "[{'name': 'PC300018.ORF', 'taken': '2026:12:30 19:00:37'}]",
+    "the time in the RAW": "[{'name': 'PC300018.ORF', 'taken': '2026:12:30 19:00:37'}]"
+   },
+   "measures": [
+    {
+     "field": "the film of each JPEG, and the time of my RAW",
+     "measured": [
+      {
+       "film": "OLYMPUS DIGITAL CAMERA",
+       "taken": "2026:12:30 19:00:37"
+      },
+      {
+       "film": "Portra 400",
+       "taken": "2026:12:30 19:00:37"
+      }
+     ],
+     "expected": [
+      {
+       "film": "OLYMPUS DIGITAL CAMERA",
+       "taken": "2026:12:30 19:00:37"
+      },
+      {
+       "film": "Portra 400",
+       "taken": "2026:12:30 19:00:37"
+      }
+     ]
+    },
+    {
+     "field": "other settings changed",
+     "measured": {},
+     "expected": {},
+     "other": true
+    },
+    {
+     "field": "shutter count",
+     "measured": 1,
+     "expected": 1,
+     "other": true
+    },
+    {
+     "field": "firmware errors in the Debug Log",
+     "measured": [],
+     "expected": [],
+     "other": true
+    },
+    {
+     "field": "settings not put back",
+     "measured": [],
+     "expected": [],
+     "other": true
+    },
+    {
+     "field": "screen at the end",
+     "measured": "0x5100",
+     "expected": "0x5100",
+     "other": true
+    },
+    {
+     "field": "files left on the card",
+     "measured": [],
+     "expected": [],
+     "other": true
+    },
+    {
+     "field": "card",
+     "measured": {
+      "files": 68,
+      "free bytes": 57117900800
+     },
+     "expected": {
+      "files": 68,
+      "free bytes": 57117900800
+     },
+     "other": true
+    }
+   ],
+   "notes": {
+    "lit": {
+     "start": false,
+     "end": true
+    },
+    "picture": {
+     "start": true,
+     "end": true
+    },
+    "battery": {
+     "start": {
+      "level": 100,
+      "source": 512,
+      "ch13": 126
+     },
+     "end": {
+      "level": 100,
+      "source": 512,
+      "ch13": 126
+     }
+    },
+    "memory": {
+     "start": {
+      "small_bits": 3200,
+      "small_set": 1515,
+      "small_longest_clear": 1574,
+      "large_bits": 64,
+      "large_set": 24,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 259,
+      "middle_longest_clear": 29
+     },
+     "end": {
+      "small_bits": 3200,
+      "small_set": 1587,
+      "small_longest_clear": 1504,
+      "large_bits": 64,
+      "large_set": 24,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 279,
+      "middle_longest_clear": 28
+     }
+    },
+    "temperature": {
+     "start": {
+      "body": 504,
+      "sensor": 338,
+      "level": 0,
+      "state": "SAFE",
+      "lock": 176,
+      "warn": 197,
+      "attention": 222
+     },
+     "end": {
+      "body": 508,
+      "sensor": 348,
+      "level": 0,
+      "state": "SAFE",
+      "lock": 176,
+      "warn": 197,
+      "attention": 222
+     }
+    },
+    "the film of each JPEG, and the time of my RAW": [
+     {
+      "name": "PC300019.JPG",
+      "film": "OLYMPUS DIGITAL CAMERA",
+      "iso": 250,
+      "seconds": 0.01
+     },
+     {
+      "name": "PC300020.JPG",
+      "film": "Portra 400",
+      "iso": 250,
+      "seconds": 0.01
+     }
+    ],
+    "taken off the card at the end": [
+     "109OLYMP/PC300018.ORF"
+    ]
+   },
+   "sha256": "dd1cbfa06a02293da85ce07f593d351efc8e87586eb3d9b29cbe74e7147bb343"
   }
  ],
  "fixes": {}

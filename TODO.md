@@ -13,7 +13,7 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 ### Features from GitHub issues
 
 - [ ] **Myset Cycle on the Fn button** ([#99](https://github.com/cfu288/EPM2Mod/issues/99)) and **Mysets by Lens** ([#187](https://github.com/cfu288/EPM2Mod/issues/187), both on branch `lens-myset-2`): all 21 camera cases passed on 2026-12-30. Open: 4 lens changes by hand.
-- [ ] **Show photos in playback with the USB cable in** ([#190](https://github.com/cfu288/EPM2Mod/issues/190), in the build `next-release-3`). On `next-release-2`, 10 of the 12 camera cases passed. The camera kept a deleted photo in its list; `next-release-3` fixes that, emulator only. Next: its camera cases.
+- [ ] **Show photos in playback with the USB cable in** ([#190](https://github.com/cfu288/EPM2Mod/issues/190), in the build `next-release-3`). On `next-release-2`, 10 of the 12 camera cases passed. The camera kept a deleted photo in its list; `next-release-3` fixes that, and all 15 camera cases passed on 2026-12-31. Next: its guide.
 - [ ] **Sharpness in RAW Data Edit** ([#186](https://github.com/cfu288/EPM2Mod/issues/186), branch `raw-edit-sharpness`), -2 to +2, with a value each for Custom1 and Custom2: its camera cases passed on 2026-12-30.
 - [ ] **One build with Sharpness, both Myset features and playback over USB** (`next-release-3`, branch `next-release`): install it and run the camera tests that are due from the Pi. `next-release-1`, without playback over USB, is the fallback.
 - [ ] **More edits for Custom1 and Custom2** in RAW Data Edit (#186), with no code in segment 1: Saturation, hue, saturation and luminance for 8 colors, grain and halation are in the build `raw-edit-colors-4` (branch `raw-edit-colors`, [notes](experiments/2026-12-30-raw-edit-colors/NOTES.md)): emulator only, camera cases next. The strength of the film simulation is open.
@@ -22,8 +22,8 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 
 ### Film simulations and LUTs
 
-- [ ] **Test Natural's 12-region table in film simulations made from LUTs** ([#191](https://github.com/cfu288/EPM2Mod/issues/191), branch `lut-score`): they are matched to Natural but switch this table off, which likely causes most of the error in foliage. On the camera, a neutral film simulation with the table equals Natural (2026-12-30). Next: fit real LUTs with the table and develop them.
-- [ ] **Positive Film** ([#192](https://github.com/cfu288/EPM2Mod/issues/192), branch `positive-film`), fitted to measurements of a Ricoh GR III: develop it on the camera, and render its menu name preview.
+- [ ] **Test Natural's 12-region table in film simulations made from LUTs** (branch `lut-score`): they are matched to Natural but switch this table off, which likely causes most of the error in foliage. On the camera, a neutral film simulation with the table equals Natural (2026-12-30). Next: fit real LUTs with the table and develop them.
+- [ ] **Positive Film** (branch `positive-film`), fitted to measurements of a Ricoh GR III: develop it on the camera, and render its menu name preview.
 - [ ] **Refine a LUT on the camera with one command** (branch `lut-refine`): fit it with the model, develop the synthetic RAW, measure, and fit again until it stops improving.
 
 ### Test rig
@@ -38,11 +38,6 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 
 ## Bugs to look into
 
-- **Decide whether 20 printing commands come back.** In webcam-19 and the builds after it, `sdk api` n01 to n12, n26 and
-  n28 to n34 (CustomPrint) do nothing. `usb-screen-7`, `snap-focus-2`, `usb-card-write-2`, `usb-flash-mtp`,
-  `usb-flash-screen` and `myset-reset-basic` have their code there. The owner's decision of 2026-12-09 keeps every stock
-  command working, and the one of 2026-12-28 allows only p01 to p34. Until this is settled, `test_console.py` fails on 29
-  lines: 28 of these commands, and `n13 1 1 1 1`, which works alone but prints values that n12 leaves.
 - **Time Lapse Settings is Off after a restart on the camera, and On in the emulator.** Camera run 091 on 2026-12-28 (webcam-18): the row was switched On with the clock set, then the camera restarted over USB. It went to the shooting screen, not to the USB screen, and the setting was Off in the first read. Not known: when it went Off, and whether Olympus's firmware does the same. An event that logs setting 482 at start-up would show it.
 - **The start with a lost clock (`interval-clock`) has run in the emulator only.** On the camera it needs a pull of the battery or the DC coupler.
 

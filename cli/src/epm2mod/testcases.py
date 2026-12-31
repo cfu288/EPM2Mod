@@ -17,8 +17,8 @@ A case is one behavior of one feature: a test function of ``cli/tests`` with the
 - The code it ran is unchanged (``codedeps.reach``).
 - Its session put the camera back at its end: else the file's ``open`` says why the attempt does not count (``hold``).
 - No failure in its history is unexplained. A pass after a failure counts only when the file's ``fixes`` give the cause,
-  and either the code or the firmware that the case uses changed after the failure, or the later attempt checks the
-  named precondition that was wrong. Else the case is flaky, and it does not count. For a failure whose cause nobody
+  and one of the later passes has what settles it: the code or the firmware that the case uses changed after the failure,
+  or that pass checks the named precondition that was wrong. Else the case is flaky, and it does not count. For a failure whose cause nobody
   found, the owner can accept that one attempt: ``accepted`` has the day, and the test report names the failure.
 
 The module needs only the standard library, so CI can import it without the package's dependencies.
@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Any, TypeGuard
 
 from . import codedeps
-from .errors import Epm2ModError
+from .errors import Epm2ModError, UnavailableError
 from .runchecks import digest, seal
 
 Record = dict[str, Any]
@@ -64,6 +64,8 @@ EMULATOR_LIMIT = 10
 SESSION = 30
 #: The feature that every camera case uses: it reads the log.
 LOG = "Debug Log"
+#: The definitions of the log's events, one for each key.
+EVENTS = "data/logdict/definitions.json"
 #: The states of a case that let a release go on: its recorded result counts, or the release workflow runs it.
 GOOD, IN_CI = "passed", "in CI"
 #: What the last release did in each emulator case, and which build that was.
@@ -223,10 +225,46 @@ def depends(code: codedeps.Code, case: Case) -> dict[str, str]:
     files: dict[str, list[str]] = {}
     for name, value in reached(code, case).items():
         files.setdefault(name.split(":")[0], []).append(f"{name} {value}")
-    return {
-        file: hashlib.sha256("\n".join(used).encode()).hexdigest()[:12]
-        for file, used in sorted(files.items())
-    }
+    return {file: _one_hash(used) for file, used in sorted(files.items())}
+
+
+def _one_hash(used: list[str]) -> str:
+    """The hash that a record keeps of what a case uses of one file: a line ``NAME HASH`` for each."""
+    return hashlib.sha256("\n".join(used).encode()).hexdigest()[:12]
+
+
+@functools.lru_cache(maxsize=None)
+def events_kept(root: Path, file: str, recorded: str) -> bool:
+    """Whether ``file`` is the list of the log's event definitions, and has every definition of the version whose hash
+    a record has, unchanged. A definition that came later cannot change a run from before it. An event that changes gets
+    a new key and a changed spec, which ``changed_for`` finds. The old version comes from the history in git.
+
+    Raises:
+        UnavailableError: the checkout does not have the whole history, so nobody can say which results count.
+    """
+    if file != EVENTS:
+        return False
+    now = json.loads((root / file).read_text(encoding="utf-8"))
+
+    def git(*args: str) -> bytes:
+        """What git says, or nothing."""
+        try:
+            return subprocess.run(["git", *args], cwd=root, capture_output=True).stdout
+        except OSError:  # no git on this computer
+            return b""
+
+    commits = git("log", "--format=%H", "--", file).decode().split()
+    for commit in commits:
+        old = git("show", f"{commit}:{file}")
+        if _one_hash([f"{file} {codedeps.digest_of(old)}"]) == recorded:
+            return all(now.get(k) == v for k, v in json.loads(old).items())
+    if git("rev-parse", "--is-shallow-repository").strip() != b"false" or not commits:
+        raise UnavailableError(
+            f"no result of an earlier build can be judged, because the git history of {EVENTS} is not here. In a checkout "
+            "with the whole history, list the cases that are due (pytest --on camera --when release --due --build NAME "
+            "--collect-only -q), then name them here in place of --due"
+        )
+    return False
 
 
 def _features(root: Path) -> Record:
@@ -414,6 +452,7 @@ def state(
     code: dict[str, str],
     of: dict[str, str],
     known: Callable[[Record], bool],
+    same: Callable[[str, str], bool] = lambda file, recorded: False,
 ) -> tuple[str, str]:
     """(state, why) of a camera case for a build: passed, due, failed or flaky.
 
@@ -424,6 +463,7 @@ def state(
         code: the case's ``depends`` now.
         of: ``owners``.
         known: whether an attempt's image is one of its build (``ran_on_its_build``).
+        same: whether a file that changed since it had this hash is the same for the case (``events_kept``).
     """
     if bad := record_problems(doc):
         return "failed", "; ".join(bad)
@@ -445,10 +485,10 @@ def state(
         a
         for n, a in enumerate(attempts)
         if not passed(a)
-        and not explained(
-            a,
-            next(b for b in attempts[n + 1 :] if passed(b)),
-            doc["fixes"].get(a["sha256"]),
+        and not any(
+            explained(a, b, doc["fixes"].get(a["sha256"]))
+            for b in attempts[n + 1 :]
+            if passed(b)
         )
     ]
     if unexplained:
@@ -456,12 +496,13 @@ def state(
         return "flaky", f"it failed on {days} and passed later, with no cause and fix"
     if specs_changed := changed_for(case, last["specs"], image, of):
         return "due", f"firmware changed since {last['build']}: {specs_changed}"
-    if last["code"] != code:
-        names = sorted(
-            k
-            for k in last["code"].keys() | code.keys()
-            if last["code"].get(k) != code.get(k)
-        )
+    names = sorted(
+        k
+        for k in last["code"].keys() | code.keys()
+        if last["code"].get(k) != code.get(k)
+        and not (k in code and same(k, last["code"].get(k, "")))
+    )
+    if names:
         more = f" and {len(names) - 3} more" if len(names) > 3 else ""
         return "due", f"code that it uses changed: {', '.join(names[:3])}{more}"
     if not known(last):
@@ -501,6 +542,7 @@ def camera_rows(root: Path, build: str, some: list[Case]) -> list[Row]:
                 depends(code, c),
                 of,
                 lambda attempt: ran_on_its_build(root, attempt),
+                functools.partial(events_kept, root),
             ),
         )
         for c in some

@@ -47,6 +47,7 @@ from envs import (  # noqa: E402
 )
 
 from epm2mod import camshell, macptp, testcases  # noqa: E402
+from epm2mod.errors import UnavailableError  # noqa: E402
 from epm2mod.testcases import (  # noqa: E402
     ASKED,
     CAMERA,
@@ -383,7 +384,10 @@ def in_turn(items: list[pytest.Item], build: str) -> list[pytest.Item]:
     if not build:
         raise pytest.UsageError("--due needs --build NAME: the build on the camera")
     known = [c for c in testcases.cases(ROOT) if CAMERA in c.on]
-    rows = testcases.camera_rows(ROOT, build, known)
+    try:
+        rows = testcases.camera_rows(ROOT, build, known)
+    except UnavailableError as error:
+        raise pytest.UsageError(str(error)) from None
     due = {r.case.id: r.case for r in rows if r.state != testcases.GOOD}
     longest: dict[str, int] = {}
     for c in known:

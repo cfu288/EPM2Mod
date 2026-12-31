@@ -2705,6 +2705,12 @@ def _cam_take_off(args: argparse.Namespace, ctx: Context) -> int:
         listed = {file.name: file for file in camera.files()}
         if gone := [name for name in args.files if name not in listed]:
             raise NotFoundError(f"not in the camera's list of files: {', '.join(gone)}")
+        # the camera deletes no file then, and a copy would stand in the way of the next try
+        if (state := camera.gui()) >> 12 == 3 or state >> 8 == 0x57:
+            raise UnavailableError(
+                "nothing was copied or deleted, because the camera shows photos or a menu. Press the shutter button "
+                "halfway, and then try again"
+            )
         for name in dict.fromkeys(args.files):
             for path in camera.take_off([listed[name]], Path(args.output)):
                 print(path)

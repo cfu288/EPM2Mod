@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +17,7 @@ import pytest
 import support
 
 from epm2mod import codedeps, stock, testcases
+from epm2mod.errors import UnavailableError
 from epm2mod.paths import RepoPaths
 from epm2mod.testcases import Case
 
@@ -81,6 +84,41 @@ def test_changed_code_makes_it_due_and_is_named(tmp_path: Path) -> None:
     assert state == "due" and "a.py:f" in why
 
 
+def test_the_definitions_of_the_events(tmp_path: Path) -> None:
+    """A new event leaves a result valid; a changed or a removed one does not, nor does a version that git does not have, nor
+    a change of another file."""
+    file = tmp_path / testcases.EVENTS
+    file.parent.mkdir(parents=True)
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    def used() -> dict[str, str]:
+        return {testcases.EVENTS: testcases._one_hash([f"{testcases.EVENTS} {codedeps.digest_of(file.read_bytes())}"])}
+
+    def judge(now: dict[str, Any], **more: str) -> str:
+        file.write_text(json.dumps(now))
+        testcases.events_kept.cache_clear()
+        same = functools.partial(testcases.events_kept, tmp_path)
+        return testcases.state(CASE, doc, SPECS, used() | more, OWNERS, lambda a: True, same)[0]
+
+    old = {"play-1": {"id": 1, "doc": "Play"}, "stop-1": {"id": 2}}
+    file.write_text(json.dumps(old))
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "the events of the run")
+    doc = json.loads(testcases.add(tmp_path, attempt(code=used())).read_text())
+    assert judge(old | {"list-1": {"id": 3}}) == "passed"
+    assert judge(old | {"list-1": {"id": 3}}, **{"a.py": "2"}) == "due"
+    assert judge(old | {"play-1": {"id": 1, "doc": "Other"}}) == "due"
+    assert judge({"play-1": old["play-1"]}) == "due"
+    shutil.rmtree(tmp_path / ".git")
+    file.write_text(json.dumps(old))
+    assert judge(old) == "passed"  # nothing changed: it needs no history
+    with pytest.raises(UnavailableError, match="history"):
+        judge(old | {"list-1": {"id": 3}})
+
+
 def test_a_failure_stays_and_a_lucky_pass_is_flaky(tmp_path: Path) -> None:
     assert judged(tmp_path, attempt(ok=False))[0] == "failed"
     assert judged(tmp_path, attempt())[0] == "flaky"
@@ -104,6 +142,20 @@ def test_a_precondition_that_the_case_now_checks(tmp_path: Path) -> None:
     lit = attempt(preconditions={"clock": "set", "light": "LV 8"})
     assert judged(tmp_path / "1", attempt(ok=False), lit, fixes=fix)[0] == "passed"
     assert judged(tmp_path / "2", attempt(ok=False), attempt(), fixes=fix)[0] == "flaky"
+
+
+def test_any_later_pass_with_the_fix_settles_a_failure(tmp_path: Path) -> None:
+    """A pass from before the fix settles nothing, and it does not stand in the way of a later one that has the fix."""
+    light = {"cause": "a dark room", "precondition": "light"}
+    failed, lucky, lit = attempt(ok=False), attempt(), attempt(preconditions={"clock": "set", "light": "LV 8"})
+    assert judged(tmp_path / "1", failed, lucky, lucky, fixes=light)[0] == "flaky"
+    assert judged(tmp_path / "2", failed, lucky, lit, fixes=light)[0] == "passed"
+    assert judged(tmp_path / "3", failed, lucky, lit)[0] == "flaky"  # no cause
+    assert judged(tmp_path / "4", failed, lucky, {**lit, "measures": attempt(ok=False)["measures"]}, lucky, fixes=light)[0] == "flaky"
+    old = {"a.py:f": "0"}
+    code = {"cause": "a fixed wait", "commit": "abc"}
+    assert judged(tmp_path / "5", attempt(ok=False, code=old), attempt(code=old), fixes=code, code=old)[0] == "flaky"
+    assert judged(tmp_path / "6", attempt(ok=False, code=old), attempt(code=old), attempt(), fixes=code)[0] == "passed"
 
 
 def test_an_edited_attempt_does_not_count(tmp_path: Path) -> None:
@@ -340,11 +392,26 @@ def test_the_time_that_the_camera_cases_took() -> None:
             assert not c.seconds or run["seconds"] <= c.seconds, f"{c.id} took {run['seconds']} s"
 
 
+def over_the_limit(minutes: dict[str, float], labels: dict[str, str], pinned: str) -> list[str]:
+    """The builds that can still be released and whose emulator cases took too long. The limit holds for the pinned build and
+    for the build with the newest label of those with a record; every other one was replaced."""
+    newest = max(minutes, key=lambda build: labels[build])
+    return [b for b in {pinned, newest} if minutes.get(b, 0) > testcases.EMULATOR_LIMIT]
+
+
 def test_the_emulator_cases_of_a_release_take_10_minutes_at_most() -> None:
-    """The time that --record-cases kept for each build."""
+    """The time that --record-cases kept for the builds that can still be released."""
+    minutes, labels = {}, {}
     for file in (ROOT / "docs" / "release-tests").glob("*.json"):
-        ran = json.loads(file.read_text()).get("emulator_cases")
-        assert not ran or ran["minutes"] <= testcases.EMULATOR_LIMIT, file.name
+        if ran := json.loads(file.read_text()).get("emulator_cases"):
+            minutes[file.stem] = ran["minutes"]
+            labels[file.stem] = json.loads((ROOT / "data" / "builds" / file.name).read_text())["label"]
+    pinned = Path(json.loads((ROOT / "data" / "pinned-build.json").read_text())["build"]).stem
+    assert over_the_limit(minutes, labels, pinned) == []
+    newest = max(labels, key=lambda build: labels[build])
+    for build in (newest, pinned):  # the same data with one of the two too slow
+        assert over_the_limit(minutes | {build: 10.1}, labels, pinned) == [build]
+    assert over_the_limit({"old": 10.6, "new": 8.3}, {"old": "2027.03.25", "new": "2027.04.01"}, pinned) == []
 
 
 #: What puts the camera back after a case, and after a session.

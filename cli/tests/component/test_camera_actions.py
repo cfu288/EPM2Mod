@@ -513,5 +513,9 @@ def test_the_commands(camera: Camera, body: FakeCamera, monkeypatch: pytest.Monk
     status, now = run("clock", "--set")
     assert status == 0 and abs(datetime.datetime.fromisoformat(now.strip()) - datetime.datetime.now()).seconds < 60
     assert run("take-off", "P1010009.JPG", "P1010001.JPG", "-o", str(tmp_path))[0] != 0 and "P1010001.JPG" in body.card
+    body.gui, live = 0x3000, body.gui  # the camera deletes nothing while it shows a photo
+    assert run("take-off", "P1010001.JPG", "-o", str(tmp_path))[0] == 6 and "P1010001.JPG" in body.card
+    assert not list(tmp_path.glob("*.JPG"))
+    body.gui = live
     assert run("take-off", "P1010001.JPG", "-o", str(tmp_path)) == (0, f"{tmp_path / 'P1010001.JPG'}\n")
     assert "P1010001.JPG" not in body.card

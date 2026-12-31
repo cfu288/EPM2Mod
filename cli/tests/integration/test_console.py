@@ -82,6 +82,46 @@ DECLARED = {
         )
     },
     **{
+        line: "Our code is in the place of this command of CustomPrint. The owner is okay with removing print commands and "
+        "developer tools for printing (2026-12-30)"
+        for line in (
+            "sdk api n01",
+            "sdk api n02",
+            "sdk api n03",
+            "sdk api n03 1 1 1 1",
+            "sdk api n04",
+            "sdk api n05",
+            "sdk api n05 1 1 1 1",
+            "sdk api n06",
+            "sdk api n06 1 1 1 1",
+            "sdk api n07",
+            "sdk api n07 1 1 1 1",
+            "sdk api n08",
+            "sdk api n09",
+            "sdk api n09 1 1 1 1",
+            "sdk api n10",
+            "sdk api n10 1 1 1 1",
+            "sdk api n11",
+            "sdk api n12",
+            "sdk api n12 1 1 1 1",
+            "sdk api n26",
+            "sdk api n28",
+            "sdk api n28 1 1 1 1",
+            "sdk api n29",
+            "sdk api n30",
+            "sdk api n31",
+            "sdk api n32",
+            "sdk api n33",
+            "sdk api n34",
+        )
+    },
+    "sdk api n13 1 1 1 1": "works, and prints values that n12 set on stock; n12 is one of the removed print commands "
+    "(owner, 2026-12-30)",
+    **{
+        line: "Playback over USB has its code in the place of this command of the PENPAL accessory"
+        for line in ("sdk api p04", "sdk api p34")
+    },
+    **{
         line: "`flash running` prints without end, also after the next lines; only the place where one line's text ends "
         "moves by a byte or a loop, and the joined text is as on stock"
         for line in ("flash running", "flash speed", "flash trace")
