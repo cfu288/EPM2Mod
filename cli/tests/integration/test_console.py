@@ -82,6 +82,10 @@ DECLARED = {
         )
     },
     **{
+        line: "Playback over USB has its code in the place of this command of the PENPAL accessory"
+        for line in ("sdk api p04", "sdk api p34")
+    },
+    **{
         line: "`flash running` prints without end, also after the next lines; only the place where one line's text ends "
         "moves by a byte or a loop, and the joined text is as on stock"
         for line in ("flash running", "flash speed", "flash trace")
