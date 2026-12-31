@@ -6,13 +6,17 @@ The E-PM2 ships with 12 Olympus art filters. A **look pack** (`EPM2LOOK.BIN` on 
 
 You can build `EPM2LOOK.BIN` in three ways:
 
-- **Website tool.** Open the [Film Simulations page](https://cfu288.github.io/EPM2Mod/films) in your browser to pick film simulations or fit a `.cube` LUT or a HaldCLUT `.png`. Download `EPM2LOOK.BIN` and copy it to the top folder of your SD card.
-- **Downloadable installer.** Download the [latest release](https://github.com/cfu288/EPM2Mod/releases/latest) and open the installer ([steps](../../README.md#using-the-installer)). Open **Film simulations**. Choose the entries and select **Next**. Choose your SD card and select **Write to SD card**. This writes the look pack without flashing firmware.
+- **Website tool.** Open the [Film Simulations page](https://cfu288.github.io/EPM2Mod/films) in your browser. Select the firmware version of your camera, then pick film simulations or fit a `.cube` LUT or a HaldCLUT `.png`. Download `EPM2LOOK.BIN` and copy it to the top folder of your SD card.
+- **Downloadable installer.** Download the [latest release](https://github.com/cfu288/EPM2Mod/releases/latest) and open the installer ([steps](../../README.md#using-the-installer)). Open **Film simulations**. If your camera isn't connected, select its firmware version. Choose the entries and select **Next**. Choose your SD card and select **Write to SD card**. This writes the look pack without flashing firmware.
 - **Command line.** Run `epm2mod films set` to write a look pack from your terminal ([install](../../README.md#using-the-command-line)):
 
   ```sh
   uv run epm2mod films set --card /path/to/card --film ART2=velvia-50
   ```
+
+  The command reads the firmware version from a connected camera. Without one, it uses the version of the update file on the card, or else the newest version. To set the version yourself, add `--firmware 2026.12.29`.
+
+To find the firmware version on the camera, go to **MENU → SETUP → wrench tab → Firmware**. The tools use it to offer only film simulations that work on your camera.
 
 ## Usage
 

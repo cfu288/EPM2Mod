@@ -15,7 +15,8 @@ Before any release, every [test case](testing.md#results-before-a-release) must 
 5. Run `epm2mod release status NAME` until every case has the state `passed`. Then pin the build with `epm2mod build pin` and merge the change to `main`.
 6. Run `epm2mod release check`. Then run the GitHub release workflow with `kind=rc` to publish the release candidate (rc), a test release that becomes the final one unchanged.
 7. Run `epm2mod release check --final --from TAG` to verify the final release.
-8. Run the GitHub release workflow with `kind=final` to publish the final release.
+8. Run the GitHub release workflow with `kind=final` to publish the final release. It then publishes the website again, which adds the release to the firmware versions that a user can select.
+9. Run `git fetch --tags` and `uv run python web/scripts/export_films.py --firmware`, and commit `data/films/film-records.json`. A test fails until the file lists the new release.
 
 `release check` fails when a case does not count or the menu comparison has not passed for the declared screens. The Menu comparison workflow re-runs the comparison on any pull request that edits `docs/release-tests/` and fails if the recorded pass disagrees. Menu screenshots and camera screen dumps stay on your computer because they show Olympus UI graphics. Only screen names, pass status, and script capture points go into git.
 

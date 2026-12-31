@@ -45,7 +45,8 @@ Kind 1 is the color record format used for all current color and black-and-white
 | 34 | 12 | Six-axis hue (`6 × s16`) |
 | 64 | 97 | Chroma curves (`u8`: Cb `x[16]`, `y[16]`, `slope[17]`, then Cr `x[16]`, `y[16]`, `slope[16]`) |
 | 161 | 1 | Natural's color table: `1` keeps the 12-region color table of Natural on in photos, `0` turns it off. Firmware without `natural-regions` ignores this byte: off |
-| 162 | 2 | Reserved |
+| 162 | 1 | Revision of the film simulation: `1` to `255`, or `0` for none. The camera ignores this byte |
+| 163 | 1 | Reserved |
 | 164 | 3 × 514 | Red, green, and blue tone curves |
 | 1706 | 2 | Reserved |
 
@@ -59,6 +60,24 @@ Kind 2 is the legacy black-and-white format, used only on build `card-looks` slo
 | 164 | 512 | Still grain table (`256 × u16`, `0..1023`, non-decreasing) |
 | 676 | 512 | Live-view and movie table (`256 × u16`, `0..1023`, non-decreasing) |
 | 1188 | 520 | Reserved |
+
+## Revisions and firmware versions
+
+A film simulation can get a better fit after its first release. The revision number says which fit a record holds. `epm2mod inspect` prints it, and the website and the installer do not show it. A film simulation from your own LUT has revision `0`, and so does every record of a tool that is older than this field.
+
+A **look level** says which bytes of a record a firmware uses. A record needs level 2 when byte 161 is `1`, and level 1 otherwise. The firmware list in `data/films/film-records.json` has the level of each final release:
+
+| Look level | What the firmware uses | Firmware |
+|---|---|---|
+| 1 | Everything except byte 161 | 2026.11.30, 2026.12.11, and 2026.12.29 |
+| 2 | Byte 161 too | Builds with `natural-regions` |
+
+For each film simulation, the tools write the newest revision whose level the camera's firmware has. If there is none, they do not offer the film simulation for that firmware.
+
+When you add a field to the format, decide whether the format version must go up:
+
+- **Keep format version 1** if older firmware can ignore the field and the only effect is slightly different colors. Use a reserved byte, let `0` mean the old behavior, and add a look level.
+- **Raise the format version** if older firmware would do anything else with the file. Older firmware then rejects the file, shows **Bad file**, and keeps the film simulations that it has.
 
 ## Slots
 

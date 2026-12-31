@@ -39,15 +39,18 @@ Each tool keeps its screen state in its own reducer:
 
 `App.tsx` only renders the current state, sends actions to the reducers, and makes the server calls. It stores server data that the screens display, such as the build description (the list of patches for a firmware image), the webcam device, and the camera's build label, in React state rather than in the reducers.
 
+The camera's firmware version has a reducer of its own, `packages/ui/src/lib/firmware.ts`, which the website uses too. It keeps the version that a look pack is made for. A new reading from the camera replaces the user's choice, and a later choice replaces the reading. If there is neither, the page selects the version of the update file on the card, or else the newest one. A camera that does not give its version gets the oldest release, because every release reads that look pack.
+
 Before starting a job, a button press asks its reducer first using `canMake` or `canStartWrite`. That check ensures a second press cannot start a second job.
 
 ## Tests
 
-Table tests verify that every reducer handles every state and external event without missing a case. Four reducers have table tests:
+Table tests verify that every reducer handles every state and external event without missing a case. Five reducers have table tests:
 
 - `mode.table.test.ts`
 - `flow.table.test.ts`
 - `looksFlow.test.ts`
 - `setupFlow.table.test.ts`
+- `packages/ui/src/lib/firmware.test.ts`
 
 Each table lists every state and every event, including a reload, a card taken out, and a failed job. If you add a new state or event, the test fails until you add its row.
