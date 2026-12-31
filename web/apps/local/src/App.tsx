@@ -350,7 +350,7 @@ function FirmwareStep(props: {
         <Choice
           group="firmware"
           title="EPM2Mod"
-          line="Install the EPM2Mod firmware, then load its film simulations."
+          line="Install the EPM2Mod firmware, and then load its film simulations."
           checked={props.firmware === 'epm2mod'}
           onChoose={() => {
             props.onFirmware('epm2mod')
@@ -657,8 +657,8 @@ function InstallStep(props: {
       )}
       {job.firmware === 'epm2mod' && job.slots.length === 0 && (
         <p>
-          The film simulations in your camera do not change. To add some later, open the installer again and select Film
-          simulations only.
+          The film simulations in your camera do not change. To add film simulations later, open the installer again and
+          select Film simulations only.
           {props.hadPack &&
             ' Your SD card has a look pack from before. If you use Load Looks, the camera loads that one.'}
         </p>
