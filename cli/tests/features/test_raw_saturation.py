@@ -500,17 +500,18 @@ def recorded(path: str) -> int | None:
 
 
 def take_jpegs(
-    c: CameraCase, count: int, press: Callable[[], object]
+    c: CameraCase, count: int, press: Callable[[], object], keep: bool = False
 ) -> list[dict[str, Any]]:
     """The JPEGs that ``press`` develops. The camera first goes back to live view: while a menu or a photo shows, it deletes
-    no file for the computer (gen/playback-cable/PLAN.md)."""
+    no file for the computer (gen/playback-cable/PLAN.md). ``keep``: they stay on the card until the case ends.
+    """
 
     def act() -> None:
         """The development, then live view."""
         press()
         camrun.to_live_view(c.env.link, c.lab.wait, camrun.PACE)
 
-    return c.take(count, act, kinds=("JPG",))
+    return c.take(count, act, keep, ("JPG",))
 
 
 def developed(c: CameraCase, slot: int, settings: list[int]) -> list[dict[str, Any]]:

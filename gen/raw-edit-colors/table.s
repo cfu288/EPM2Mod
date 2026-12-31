@@ -3,7 +3,7 @@
 # groups. Natural's regions go into the first group, and the edit into the second one, cut into arcs of the hue circle in which
 # neither hue, saturation nor lightness changes its sign.
 
-.text 2                          # the places of p13 to p33
+.text 6                          # the places of p13 to p33
 # a3 = the take. Fill TABLE from VALUES.
 EDITED:
     mov a3,a0
@@ -118,7 +118,7 @@ EDITED:
     call LOG,[],0
     ret [d2,d3,a2,a3],44
 
-.text 1                          # the places of p05 to p11
+.text 5                          # the places of p05 to p11
 # POINT = 32 points of hue, saturation and lightness, -84 to 84. Where the sign changes, the smaller one of the two points there becomes
 # 0. The way goes once around and starts at 0 four points before POINT, in LEVELS: from the second one on the points are right. It ends
 # two points behind POINT, in ARCLIST.
@@ -300,7 +300,7 @@ SIDE:
 3:  mov d3,d0
 9:  ret [d2,d3],12
 
-.text 2                          # the places of p13 to p33
+.text 6                          # the places of p13 to p33
 # d0 = a point: a0 = its hue, saturation and lightness, d0 = its hue; changes d1
 AT:
     and 31,d0
@@ -656,7 +656,7 @@ REGION:
     bne 6b
     ret [d2,d3,a2,a3],36
 
-.text 0                          # the place of p03
+.text 4                          # the place of p03
 # Write 16 points, each a level and the way to the next one, from the 17 levels at a1 to a0, d2 bytes apart. a1 goes on.
 CURVE:
     add 16,a1
@@ -679,7 +679,7 @@ CURVE:
     inc a1
     ret [d2],12
 
-.text 2                          # the places of p13 to p33
+.text 6                          # the places of p13 to p33
 # Region d2 of the table a2 becomes region d3 of TABLE
 MOVED:
     mov BLOCKS,a3

@@ -156,7 +156,7 @@ export const features: Feature[] = [
     guide: 'guide/raw-edits',
     name: 'Edits in RAW Data Edit',
     summary:
-      'Finish a RAW photo in the camera, also with a film simulation: adjust sharpness and saturation, change one color at a time, and add film grain or a red glow around bright lights.',
+      'Finish a RAW photo in the camera, also with a film simulation: adjust sharpness and saturation, change one color at a time, crop wide, and add film grain, a soft glow around bright lights, or a date.',
     steps: [
       'In playback, open a RAW photo, press OK, select RAW Data Edit, and press OK.',
       'Select Custom1 or Custom2 and press RIGHT. Press DOWN to move to an edit, then press RIGHT or LEFT to set its value.',

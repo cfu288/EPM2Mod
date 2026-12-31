@@ -2265,6 +2265,10 @@
     0
    ]
   },
+  "515": {
+   "name": "RAW Data Edit, Custom1's Aspect: 1 4:3, 7 21:9 and 8 65:24 (the row's keys wrote these values in the lab, raw-edit-colors-5). Other builds have no 7 and 8: raw-edit-colors-4 shows them as 4:3 in the lab",
+   "values": [1, 7, 8]
+  },
   "527": {
    "name": "RAW Data Edit's cursor (0 the first row, 1 the second: the camera remembers it; read 0, 1 and 2 from the camera's settings tables of the release runs, 2026-12-09/10)",
    "values": [
@@ -2468,12 +2472,16 @@
    "values": [0, 1, 2, 3, 4, 5, 6, 7]
   },
   "15028": {
-   "name": "RAW Data Edit, Custom1's Halation (the row's keys wrote these values in the lab, raw-edit-colors-1)",
+   "name": "RAW Data Edit, Custom1's Mist, Halation before raw-edit-colors-8 (the row's keys wrote these values in the lab, raw-edit-colors-1)",
    "values": [0, 1, 2, 3, 4, 5, 6, 7]
   },
   "15029": {
    "name": "RAW Data Edit, Custom1's All Edits: 0 On, 1 Off. Written as 0 only: Off also needs the values that the key keeps (raw-edit-colors-1)",
    "values": [0]
+  },
+  "15122": {
+   "name": "RAW Data Edit, Custom1's Date Stamp: 0 Off, 1 On (the row's keys wrote these values in the lab, raw-edit-colors-5)",
+   "values": [0, 1]
   },
   "672": {
    "name": "AF Mode S-AF+MF (1 with AF Mode S-AF = S-AF+MF; 1: the row of Custom Menu A wrote it in the lab, the myset-panel-6 script; written by iso-low-5a's script on the camera, 2026-12-09)",

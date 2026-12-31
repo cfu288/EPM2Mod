@@ -1,18 +1,22 @@
-"""Edits of eight colors, Grain, Halation and All Edits on the Custom1 and Custom2 strips of RAW Data Edit
+"""Edits of eight colors, Grain, Mist and All Edits on the Custom1 and Custom2 strips of RAW Data Edit
 (experiments/2026-12-30-raw-edit-colors/NOTES.md)."""
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
-from functools import partial
+import io
 import lzma
 import re
 import struct
 import tempfile
 import zlib
+from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from envs import REPORTS, ROOT
 from fanout import Profile
 from feature_checks import FN, FN_FUNCTION, MYSET1, in_pasm, log_on, ready, spec
@@ -25,36 +29,41 @@ from test_raw_art_bkt import ART_BKT, CURSOR, CUSTOM1, CUSTOM1_MODE, PIN_HOLE, p
 from test_raw_saturation import SATURATION, reset, take_jpegs
 from test_raw_sharpness import CUSTOM2, DEVELOPS, ROW, SHARP, no_display
 
-from epm2mod import camrecipes
+from epm2mod import camprim, camrecipes
 from epm2mod.looks import lookfile, records
 from epm2mod.lutcheck import DEVELOP
 from epm2mod.paths import RepoPaths
 from epm2mod.testcases import CAMERA, EMULATOR
 
-FEATURE = "Color, grain and halation in RAW Data Edit"
+FEATURE = "Color, grain and mist in RAW Data Edit"
 CUSTOM2_MODE = 510
 NATURAL, I_ENHANCE, FILM, DRAMATIC_TONE = 2, 7, 100, 109
 NO_EFFECT = "No effect in this mode"
 #: Where the settings store has the two arrays with the edits of Custom1 and Custom2, and the bytes of one.
 ARRAYS = {CUSTOM1: 0x603A0E38 + 8 * 0x5F0 + 4, CUSTOM2: 0x603A0E38 + 8 * 0x5F1 + 4}
 ARRAY = 63
-#: The rows' settings: Color to All Edits. The place of a value in the array: 3 for each color, then grain and halation.
-COLOR, HUE, PURITY, LUMINANCE, GRAIN, HALATION, ALL_EDITS = range(15059, 15066)
-BLUE, GRAIN_AT, HALATION_AT, OFF_AT = 5, 24, 25, 26
+#: The rows' settings: Color to All Edits. The place of a value in the array: 3 for each color, then grain and mist.
+COLOR, HUE, PURITY, LUMINANCE, GRAIN, MIST, ALL_EDITS = range(15059, 15066)
+BLUE, GRAIN_AT, MIST_AT, OFF_AT = 5, 24, 25, 26
+#: The weight of Mist Off, Low and High (gen/raw-edit-colors/glow.py).
+MIST_WEIGHTS = (0, 126, 252)
+#: Date Stamp of Custom1; that of Custom2 follows. Both are at the end of Custom2's array.
+DATE, DATE_AT = 15122, 56
+ASPECT, DATE_ORDER = 515, 20
 #: Each row's setting on the strip of Custom1, in order (the first one after the last).
-STRIP = (501, 495, 497, 499, 515, SHARP[1], SATURATION[1], *range(COLOR, ALL_EDITS + 1), 517, 519, 513, 509)  # fmt: skip
+STRIP = (501, 495, 497, 499, 515, SHARP[1], SATURATION[1], *range(COLOR, ALL_EDITS), 15122, ALL_EDITS, 517, 519, 513, 509)  # fmt: skip
 #: The setting with the first value of Custom1, the hue of red.
 FIRST = 15003
 #: Setting 293 is 60 after Reset Full, and the first use of a strip clears the arrays then.
 CLEARED = 293
 #: The words that name the camera's color tables, 52 bytes apart, and that of the film simulations.
 TABLES = (*range(0x7E78B884, 0x7E78B884 + 52 * 32, 52), 0x7EE40728)
-#: The passes of Star Light and of Soft Focus, which make the grain and the halation.
+#: The passes of Star Light and of Soft Focus, which make the grain and the mist.
 PASSES = ((0x7E856DC8, 16), (0x7E857E5C, 84))
 #: The image stage that a development goes through, and the word with the color table that it uses, plus 336.
 STAGE, IN_USE = 0x7E56B932, 0x6050E08C + 884
-#: Edits for the tests: the 24 color values, a grain and a halation.
-EDITS = [(7 * n) % 15 - 7 for n in range(24)] + [5, 3]
+#: Edits for the tests: the 24 color values, a grain, and Mist High.
+EDITS = [(7 * n) % 15 - 7 for n in range(24)] + [5, 2]
 #: The sha256 of the color table for EDITS, from the Python copy of the firmware's code (scripts/arcs.py of the experiment).
 TABLE = "4d7005cb4784f202ade26e9fd11df34066273661ed6202be90d790278a53265c"
 
@@ -82,7 +91,9 @@ ONE_STEP = "09e2dc5be63b21077c74d9bdebad5b6cdb733ce9f798344193edb0503e74a3f9"
 NO_REGIONS = "b4e580da85b98ecd3d11c7a643d2cb7b934536869919d1bd70d65e8e01c27bd6"
 #: Not 0: the film simulation in ART 1 keeps the color regions of Natural (gen/natural-regions).
 KEEPS_REGIONS = 0x7E4D4091
-TWIN = "it needs a RAW and a stand-in for the image engine; Color, grain and halation in RAW Data Edit.edits does it on the camera"
+TWIN = "it needs a RAW and a stand-in for the image engine; Color, grain and mist in RAW Data Edit.edits does it on the camera"
+#: Memory that nothing uses, for a take of our own
+TAKE = 0x64000000
 STAGE_ONLY = "it reads the numbers that the emulator's image stage gets"
 
 
@@ -92,7 +103,7 @@ def signed(values: bytes) -> list[int]:
 
 
 def edits(lab: Lab, slot: int = CUSTOM1) -> list[int]:
-    """The 24 color values, the grain, the halation, and 1 when All Edits is Off."""
+    """The 24 color values, the grain, the mist, and 1 when All Edits is Off."""
     (at,) = struct.unpack("<I", lab.peek(ARRAYS[slot], 4))
     return signed(lab.peek(at, OFF_AT + 1))
 
@@ -101,6 +112,12 @@ def store(lab: Lab, slot: int, values: list[int]) -> None:
     """Give a slot values, as its rows do."""
     (at,) = struct.unpack("<I", lab.peek(ARRAYS[slot], 4))
     lab.ask("poke", at=at, bytes=[v & 255 for v in values])
+
+
+def dates(lab: Lab) -> list[int]:
+    """Date Stamp of Custom1 and Custom2: 1 = On."""
+    (at,) = struct.unpack("<I", lab.peek(ARRAYS[CUSTOM2], 4))
+    return list(lab.peek(at + DATE_AT, 2))
 
 
 def words(lab: Lab) -> bytes:
@@ -167,8 +184,9 @@ def to(lab: Lab, row: int) -> None:
     covers=["raw_colors/rows"],
 )
 def test_the_rows(lab: Lab, p: Profile) -> None:
-    """The strip of Custom1 has Sharpness, Saturation, Color, Hue, Saturation of the color, Luminance, Grain, Halation and
-    All Edits between the aspect ratio and Noise Filter, and Custom2 has the same."""
+    """The strip of Custom1 has Sharpness, Saturation, Color, Hue, Saturation of the color, Luminance, Grain, Mist,
+    Date Stamp and All Edits between the aspect ratio and Noise Filter, and Custom2 has the same.
+    """
     lab.key("RIGHT", 800)
     seen = []
     for _ in STRIP:
@@ -177,8 +195,8 @@ def test_the_rows(lab: Lab, p: Profile) -> None:
     lab.saw("rows", seen)
     first = STRIP.index(COLOR)
     assert seen == [*STRIP[first:], *STRIP[:first]]
-    texts = [said(lab, n) for n in range(6)]
-    assert texts == ["Red: H0 S0 L0", "Red Hue", "Red Saturation", "Red Luminance", "Grain", "Halation"]  # fmt: skip
+    texts = [said(lab, n) for n in range(5)]
+    assert texts == ["Red: H0 S0 L0", "Red Hue", "Red Saturation", "Red Luminance", "Grain"]  # fmt: skip
 
 
 @case(
@@ -192,8 +210,8 @@ def test_the_rows(lab: Lab, p: Profile) -> None:
     covers=["raw_colors/step", "raw_colors/limit"],
 )
 def test_the_keys(lab: Lab, p: Profile) -> None:
-    """The rows Hue, Saturation and Luminance change the chosen color alone, from -7 to +7, and Grain and Halation go from 0
-    to 7. The Color row shows the values. Custom2 keeps its own."""
+    """The rows Hue, Saturation and Luminance change the chosen color alone, from -7 to +7, Grain goes from 0 to 7,
+    and Mist from Off to High. The Color row shows the values. Custom2 keeps its own."""
     lab.key("RIGHT", 800)
     lab.key("RIGHT " * BLUE)
     to(lab, HUE)
@@ -205,14 +223,121 @@ def test_the_keys(lab: Lab, p: Profile) -> None:
     to(lab, GRAIN)
     lab.key("LEFT")
     lab.key("RIGHT " * 9)
-    to(lab, HALATION)
-    lab.key("RIGHT RIGHT")
+    to(lab, MIST)
+    lab.key("LEFT")
+    lab.key("RIGHT " * 4)
     want = [0] * 27
     want[3 * BLUE], want[3 * BLUE + 2] = 7, -7
-    want[GRAIN_AT], want[HALATION_AT] = 7, 2
+    want[GRAIN_AT], want[MIST_AT] = 7, 2
     lab.saw("Custom1 and Custom2", (edits(lab), edits(lab, CUSTOM2)))
     assert edits(lab) == want
     assert edits(lab, CUSTOM2)[:26] == EDITS
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=lambda lab, p: logged(lab, p, [0] * 25 + [7]),
+    starts=no_display,
+    covers=["raw_colors/mist-old"],
+)
+def test_a_mist_of_an_older_build(lab: Lab, p: Profile) -> None:
+    """A slot with the value 7 of raw-edit-colors-8 develops with High. LEFT goes to Low, then to Off."""
+    lab.key("RIGHT", 800)
+    with lab.expect_event(
+        "raw_edit_start",
+        weight={"raw": "0x00FC0000", "grain": 0, "mist": MIST_WEIGHTS[2]},
+    ):
+        lab.key("OK", 8000)
+    lab.key("MENU", 1500)  # back to the strip
+    seen = []
+    to(lab, MIST)
+    for _ in range(3):
+        lab.key("LEFT")
+        seen.append(edits(lab)[MIST_AT])
+    lab.saw("Mist", seen)
+    assert seen == [1, 0, 0]
+
+
+def mist_row(lab: Lab) -> int:
+    """The row of the table of Mist that the last development used, one for each range of focal lengths."""
+    syms = spec("raw-edit-colors")
+    (at,) = struct.unpack("<I", lab.peek(syms["MIST_AT"], 4))
+    return int(at - syms["MIST"]) // 12
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw",
+    given=on_row(CUSTOM1, custom1=[0] * 25 + [1]),
+    starts=no_display,
+    covers=["raw_colors/mist-focal"],
+)
+def test_mist_and_the_focal_length(lab: Lab, p: Profile) -> None:
+    """The glow of Mist takes its width from the focal length in the RAW: under 40 mm, from 40 mm, and from 85 mm. A RAW without one, as from a lens
+    without contacts, develops as one under 40 mm.
+    """
+    find = spec("raw-edit-colors")["MIST_ROW"]
+    seen = {}
+    for mm, parts in {"17": (17, 1), "39.9": (399, 10), "42": (42, 1), "84": (84, 1), "150": (1500, 10), "none": (0, 0)}.items():  # fmt: skip
+        lab.ask("poke", at=TAKE + 0x950, bytes=list(struct.pack("<2I", *parts)))
+        lab.ask("piece", at=find, to=TAKE, regs={7: TAKE}, stack={0: TAKE})
+        seen[mm] = mist_row(lab)
+    lab.saw("the rows", seen)
+    assert seen == {"17": 0, "39.9": 0, "42": 1, "84": 1, "150": 2, "none": 0}
+    lab.key("OK", 8000)
+    assert mist_row(lab) == 0  # the RAW of the test is from 17 mm
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=on_row(CUSTOM1),
+    starts=no_display,
+    covers=["raw_colors/ratio"],
+)
+def test_the_ratios(lab: Lab, p: Profile) -> None:
+    """The Aspect row has the camera's five ratios in their order, then 21:9 and 65:24. From the last one RIGHT goes to 4:3, as before."""
+    lab.ask("put", values={ASPECT: 1})
+    lab.key("RIGHT", 800)
+    to(lab, ASPECT)
+    seen = []
+    for key in ("RIGHT",) * 7 + ("LEFT",):
+        lab.key(key)
+        seen.append(lab.ask("get", id=ASPECT))
+    lab.saw("ratios", seen)
+    assert seen == [3, 2, 4, 9, 7, 8, 1, 8]
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=on_row(CUSTOM1),
+    starts=no_display,
+    covers=["raw_colors/date"],
+)
+def test_the_date_row(lab: Lab, p: Profile) -> None:
+    """Date Stamp is Off until I switch it On, and Custom2 has its own."""
+    lab.key("RIGHT", 800)
+    to(lab, DATE)
+    seen = [dates(lab)]
+    for key in ("RIGHT", "LEFT", "RIGHT"):
+        lab.key(key)
+        seen.append(dates(lab))
+    lab.saw("Date Stamp of Custom1 and Custom2", seen)
+    assert seen == [[0, 0], [1, 0], [0, 0], [1, 0]]
 
 
 @case(
@@ -226,23 +351,40 @@ def test_the_keys(lab: Lab, p: Profile) -> None:
     covers=["raw_colors/off", "raw_colors/on"],
 )
 def test_all_edits(lab: Lab, p: Profile) -> None:
-    """All Edits Off sets every edit of the slot to 0, Sharpness and Saturation too, and On brings them back. A new value
-    while it is Off starts from 0 and switches it On."""
+    """All Edits Off sets every edit of the slot to 0, Sharpness, Saturation and Date Stamp too, and leaves the aspect ratio. On
+    brings them back. A new value while it is Off brings them back too, and the step counts from the old value.
+    """
     more = (SHARP[1], SATURATION[1])
-    lab.ask("put", values={more[0]: -2, more[1]: 3})
+    lab.ask("put", values={more[0]: -2, more[1]: 3, ASPECT: 8})
     lab.key("RIGHT", 800)
+    to(lab, DATE)
+    lab.key("RIGHT")
     to(lab, ALL_EDITS)
+
+    def now() -> tuple[list[int], list[int], list[int]]:
+        return edits(lab), [lab.ask("get", id=i) for i in more], dates(lab)
+
     found = []
     for key in ("LEFT", "RIGHT", "LEFT"):
         lab.key(key)
-        found.append((edits(lab), [lab.ask("get", id=i) for i in more]))
+        found.append(now())
     lab.saw("Off, On, Off", found)
-    off, on = ([0] * 26 + [1], [0, 1]), ([*EDITS, 0], [-2, 3])
+    off, on = ([0] * 26 + [1], [0, 1], [0, 0]), ([*EDITS, 0], [-2, 3], [1, 0])
     assert found == [off, on, off]
-    to(lab, COLOR)
-    to(lab, HUE)
-    lab.key("RIGHT")
-    assert edits(lab) == [1] + [0] * 26
+    assert lab.ask("get", id=ASPECT) == 8
+    found = []
+    for row, key in ((HUE, "RIGHT"), (HUE, "LEFT"), (HUE, "LEFT"), (SHARP[1], "RIGHT"), (DATE, "RIGHT")):  # fmt: skip
+        to(lab, row)
+        lab.key(key)
+        found.append(now())
+        to(lab, ALL_EDITS)
+        lab.key("LEFT")
+        assert now() == off
+    lab.saw("a key while All Edits is Off", found)
+    # the hue of red goes from -7 to -6, back, and stays there
+    one = ([-6, *EDITS[1:], 0], *on[1:])
+    sharp = (on[0], [-1, 3], [1, 0])
+    assert found == [one, on, on, sharp, sharp]
 
 
 @case(
@@ -534,9 +676,9 @@ def test_art_bkt(lab: Lab, p: Profile) -> None:
     assert own == during == words(lab)
 
 
-def logged(lab: Lab, p: Profile) -> None:
+def logged(lab: Lab, p: Profile, values: list[int] = EDITS) -> None:
     """A set-up: the cursor on Custom1 with edits, and Debug Log On since then (``playback``: not from the start)."""
-    on_row(CUSTOM1, custom1=EDITS)(lab, p)
+    on_row(CUSTOM1, custom1=values)(lab, p)
     lab.live_view()
     log_on(lab)
     for key, wait in (("PLAY", 1500), ("OK", 900), ("OK", 1500)):
@@ -557,17 +699,17 @@ def logged(lab: Lab, p: Profile) -> None:
 )
 def test_a_new_preview(lab: Lab, p: Profile) -> None:
     """OK makes a new preview after I change a value of any color, and none when I changed nothing. The log shows the edits,
-    the grain with both signs and the halation."""
+    the grain with both signs and the mist."""
     lab.key("RIGHT", 800)
     with (
         lab.expect_event(
             "raw_edit_start",
-            weight={"raw": "0x006C003C", "grain": 60, "halation": 108},
+            weight={"raw": "0x00FC003C", "grain": 60, "mist": 252},
         ),
         lab.expect_event("raw_edit_table", way="replaced", why="too many arcs"),
     ):
         with lab.expect_event("raw_edit_add", weight=-60):
-            with lab.expect_event("raw_edit_add", weight=108):
+            with lab.expect_event("raw_edit_add", weight=252):
                 with lab.expect_event("raw_edit_end", result=0):
                     lab.key("OK", 8000)
     lab.key("MENU", 1500)  # back to the strip
@@ -585,17 +727,193 @@ def test_a_new_preview(lab: Lab, p: Profile) -> None:
     assert not again
 
 
+#: The area with the date: pixels, and where it starts from the lower right corner of the crop.
+AREA, CORNER = (900, 224), (200 + 764 + 64, 200 + 96 + 64)
+#: The emulator has no image hardware, so the pass gets no picture. This is one of 4608 x 3456 pixels, Y Cb Y Cr, in memory that nothing uses.
+PICTURE, LINE = 0x64000000, 2 * 4608
+#: A gray area of it, and the sha256 of the area with the date of the RAW, 2026-11-09, from the model in date_check.py of the experiment.
+GRAY = bytes((120, 127, 120, 126))
+DATED = {
+    "26 11  9": "89336377a8be4860a50d3366b7a518635615d31286c6e725a7402760077728e1",
+    " 9 11 26": "a4be7ce6e81fb6ab282ba35f355d841eab228abb55d694dae2e86f550bdac6cb",
+    "11  9 26": "2e9d9bb0e46b07cdc9ae310ed3979ced33be6082d053b8aff0e0ec8eac2674ae",
+}
+
+
+def stamped(
+    lab: Lab, size: tuple[int, int], events: list[tuple[str, dict[str, Any]]]
+) -> str:
+    """OK for a preview with the date on a gray picture, for a crop of ``size``. The sha256 of the date's area after it."""
+    at = (
+        PICTURE
+        + LINE * ((3456 + size[1]) // 2 - CORNER[1])
+        + 2 * ((4608 + size[0]) // 2 - CORNER[0])
+    )
+    for y in range(AREA[1]):
+        lab.ask("poke", at=at + LINE * y, bytes=list(GRAY * (AREA[0] // 2)))
+    # SIZED: the pass has the address of the picture in d3
+    lab.ask(
+        "watch", at=spec("raw-edit-colors")["SIZED"], name="picture", set={3: PICTURE}
+    )
+    own = words(lab)
+    with contextlib.ExitStack() as after:
+        for name, fields in events:
+            after.enter_context(lab.expect_event(name, **fields))
+        lab.key("OK", 3000)
+        for _ in range(200):
+            if words(lab) == own:
+                break
+            lab.ask("run", ms=1000)
+        lab.ask("run", ms=3000)
+    assert words(lab) == own
+    return hashlib.sha256(
+        b"".join(lab.peek(at + LINE * y, 2 * AREA[0]) for y in range(AREA[1]))
+    ).hexdigest()
+
+
+def dated(order: int, ratio: int, custom1: list[int]):  # type: ignore[no-untyped-def]
+    """A set-up: Date Stamp On, with the camera's order of year, month and day, the ratio and the edits of Custom1, and Debug Log On."""
+
+    def given(lab: Lab, p: Profile) -> None:
+        logged(lab, p)
+        store(lab, CUSTOM1, custom1)
+        store(lab, CUSTOM2, [0] * DATE_AT + [1, 0])
+        lab.ask("put", values={DATE_ORDER: order, ASPECT: ratio})
+
+    return given
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw",
+    given=dated(0, 1, [0] * 27),
+    starts=no_display,
+    covers=["raw_colors/date"],
+)
+def test_the_date_alone(lab: Lab, p: Profile) -> None:
+    """With Date Stamp On and every other edit at 0, the date is in the lower right corner: year, month, day."""
+    done = (
+        ("raw_edit_start", {"grain": 0, "mist": 0}),
+        ("raw_edit_date", {"step": "ready"}),
+        ("raw_edit_end", {"result": 0}),
+    )
+    got = stamped(lab, (4608, 3456), list(done))
+    lab.saw("sha256 of the area", got)
+    assert got == DATED["26 11  9"]
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw",
+    given=dated(1, 8, [0] * 24 + [5, 2, 0]),
+    starts=no_display,
+    covers=["raw_colors/date", "raw_colors/ratio"],
+)
+def test_the_date_with_grain_and_mist(lab: Lab, p: Profile) -> None:
+    """The date goes into the corner of a 65:24 crop, in the camera's order day, month, year, beside Grain and Mist."""
+    done = (
+        ("raw_edit_crop", {"ratio": 8, "height": 1704}),
+        ("raw_edit_start", {"grain": 60, "mist": 252}),
+        ("raw_edit_date", {"step": "ready"}),
+        ("raw_edit_add", {"weight": 252}),
+        ("raw_edit_end", {"result": 0}),
+    )
+    got = stamped(lab, (4608, 1704), list(done))
+    lab.saw("sha256 of the area", got)
+    assert got == DATED[" 9 11 26"]
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw",
+    given=dated(2, 7, [0] * 27),
+    starts=no_display,
+    covers=["raw_colors/date", "raw_colors/ratio"],
+)
+def test_the_date_in_a_wide_crop(lab: Lab, p: Profile) -> None:
+    """The date goes into the corner of a 21:9 crop, in the camera's order month, day, year."""
+    done = ("raw_edit_crop", {"ratio": 7, "height": 1976}), ("raw_edit_date", {"step": "ready"})  # fmt: skip
+    got = stamped(lab, (4608, 1976), list(done))
+    lab.saw("sha256 of the area", got)
+    assert got == DATED["11  9 26"]
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=dated(0, 1, [0] * 27),
+    starts=no_display,
+    covers=["raw_colors/date"],
+)
+def test_the_date_waits_for_the_picture(lab: Lab, p: Profile) -> None:
+    """The camera starts the first effect while the hardware still makes the picture. The date comes after that: its first record names
+    the place in the picture, and the second one says ready."""
+    lab.ask(
+        "put", values={CUSTOM1_MODE: NATURAL}
+    )  # an art filter would run before the date
+    # the hardware's message "done"; bits 0-15 stand for the picture. Then the routine that draws
+    lab.ask("watch", at=0x7E72A93C, name="done")
+    lab.ask("watch", at=spec("raw-edit-colors")["SIZED"], name="date")
+    lab.ask("events")
+    with lab.expect_event("raw_edit_date", step="ready"):
+        lab.key("OK", 8000)
+    seen = [e[0] for e in lab.ask("events") if e[0] == "date" or e[1] & 0xFFFF]
+    lab.saw("the order", seen)
+    assert seen == ["done", "date"]
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=logged,
+    starts=no_display,
+    covers=["raw_colors/preview"],
+)
+def test_a_new_preview_with_the_date(lab: Lab, p: Profile) -> None:
+    """OK makes a new preview after I switch Date Stamp On, and after I change the ratio."""
+    lab.key("RIGHT", 800)
+    lab.key("OK", 8000)
+    lab.key("MENU", 1500)
+    lab.ask("watch", at=STAGE, name="stage")
+    stages = []
+    for row, key in ((DATE, "RIGHT"), (ASPECT, "LEFT")):
+        to(lab, row)
+        with lab.expect_event("raw_edit_set", place=DATE, value=1) if row == DATE else contextlib.nullcontext():  # fmt: skip
+            lab.key(key)
+        lab.ask("events")
+        lab.key("OK", 8000)
+        stages.append(len(lab.ask("events")))
+        lab.key("MENU", 1500)
+    lab.saw("stages after each change", stages)
+    assert all(stages)
+
+
 def both(lab: Lab) -> list[list[int]]:
-    """The edits of Custom1 and Custom2."""
-    return [edits(lab, slot)[:26] for slot in (CUSTOM1, CUSTOM2)]
+    """The edits of Custom1 and Custom2, and Date Stamp of each."""
+    return [*(edits(lab, slot)[:26] for slot in (CUSTOM1, CUSTOM2)), dates(lab)]
 
 
 def given_both(lab: Lab) -> list[list[int]]:
     """Give both slots edits, each its own; what they are."""
     lab.ask("put", values={CLEARED: 0})
     store(lab, CUSTOM1, EDITS)
-    store(lab, CUSTOM2, EDITS[::-1])
-    return [EDITS, EDITS[::-1]]
+    store(lab, CUSTOM2, EDITS[::-1] + [0] * (DATE_AT - 26) + [1, 1])
+    return [EDITS, EDITS[::-1], [1, 1]]
 
 
 @case(
@@ -633,7 +951,7 @@ def test_reset(lab: Lab, p: Profile) -> None:
         lab.key("UP")
     lab.key("RIGHT", 800)
     lab.saw("after Reset Full", both(lab))
-    assert both(lab) == [[0] * 26] * 2
+    assert both(lab) == [[0] * 26, [0] * 26, [0, 0]]
 
 
 @case(
@@ -657,6 +975,15 @@ def test_myset(lab: Lab, p: Profile) -> None:
 # ---- on the camera: each case brings its own RAW, a synthetic picture (make_raw.py of raw-edit-hsl)
 
 RAW = Path(__file__).with_name("raw_colors.ORF.xz")
+#: The same for Mist: four lamps in the dark (mist_raw.py in experiments/2026-12-31-raw-edit-aspect-date/scripts).
+LAMPS_RAW = Path(__file__).with_name("raw_mist.ORF.xz")
+#: Their middles in JPEG pixels.
+LAMPS = {
+    "white": (884, 892),
+    "blue": (3684, 892),
+    "red": (884, 2592),
+    "green": (3684, 2592),
+}
 #: The only name under which the camera takes a RAW over USB.
 CARD_RAW = "LUTC9999.ORF"
 #: Areas of the picture in JPEG pixels (left, top, right, bottom), without their borders.
@@ -670,9 +997,6 @@ AREAS = {
     "dark gray": (184, 1592, 884, 2192),
     "gray": (1124, 1592, 1824, 2192),
     "white": (1124, 2492, 1824, 3192),
-    # the bright square of 600 pixels in the dark: its middle, and beside it
-    "square": (3784, 2492, 4084, 2792),
-    "beside": (3544, 2442, 3584, 2842),
 }
 #: The pixels of the Natural development at 0 with the firmware before the edits (raw-edit-probe-1 and -2, 2026-12-30).
 NEUTRAL = "e7ea9c42fe8f919e6fd95dc80fe8320097a8095017f1f165d759977f521c009b"
@@ -680,7 +1004,7 @@ NEUTRAL = "e7ea9c42fe8f919e6fd95dc80fe8320097a8095017f1f165d759977f521c009b"
 Look = dict[str, tuple[float, ...]]
 
 
-def bring_raw(c: CameraCase) -> None:
+def bring_raw(c: CameraCase, raw: Path = RAW) -> None:
     """Write the RAW to the card, where it is the last picture, and restart, because playback lists it only then."""
     env = getattr(c.env, "env", None)
     if env is None:  # the emulator's card has a RAW already
@@ -695,7 +1019,14 @@ def bring_raw(c: CameraCase) -> None:
     path = f"{max(folders)}/{CARD_RAW}"
     c.require("no RAW of the test beside it", path not in [f.path for f in there], path)  # fmt: skip
     env.expect(1, ("ORF",))
-    camera.write_card([(f"DCIM/{path}", lzma.decompress(RAW.read_bytes()))])
+    camera.write_card([(f"DCIM/{path}", lzma.decompress(raw.read_bytes()))])
+    restart_camera(c)
+    env.own({f.handle: (f.path, f.size) for f in c.lab.files() if f.path == path})
+
+
+def restart_camera(c: CameraCase) -> None:
+    """Restart the camera, which then lists every file of the card in playback, and go to live view."""
+    env = c.env.env
 
     def restart() -> Any:
         """The restart; the new link."""
@@ -708,22 +1039,32 @@ def bring_raw(c: CameraCase) -> None:
 
     c.restarts(c.env.link, restart)
     c.lab.live_view()
-    env.own({f.handle: (f.path, f.size) for f in c.lab.files() if f.path == path})
 
 
 def weights(starts: list[dict[str, Any]]) -> list[dict[str, int]]:
-    """The weights of the grain and the halation in ``raw_edit_start`` records, each once: a preview and its JPEG have a
+    """The weights of the grain and the mist in ``raw_edit_start`` records, each once: a preview and its JPEG have a
     record each."""
     found: list[dict[str, int]] = []
     for args in (r["args"] for r in starts):
-        weight = {k: args["weight"][k] for k in ("grain", "halation")}
+        weight = {k: args["weight"][k] for k in ("grain", "mist")}
         if weight not in found:
             found.append(weight)
     return found
 
 
-def developed(c: CameraCase, jobs: list[tuple[list[int], bool]]) -> list[str]:
-    """Develop the RAW with Custom1 for each (edits, All Edits); the JPEGs. The slot has its own edits back at the end."""
+#: Seconds for a preview: the longest one took 1.13 s on the camera (2026-12-31).
+PREVIEW = 4
+
+
+def developed(
+    c: CameraCase,
+    jobs: list[tuple[list[int], bool]],
+    more: Sequence[dict[int, int]] = (),
+    keep: bool = False,
+) -> list[str]:
+    """Develop the RAW with Custom1 for each (edits, All Edits); the JPEGs. The slot has its own edits back at the end. ``more``:
+    other settings for each job. ``keep``: the JPEGs stay on the card until the case ends, and none comes back.
+    """
     c.wrote |= {CURSOR, 159, 681, ROW[CUSTOM1], SHARP[1], SATURATION[1]}
     lab = c.lab
     mine = edits(lab)
@@ -744,6 +1085,8 @@ def developed(c: CameraCase, jobs: list[tuple[list[int], bool]]) -> list[str]:
             lab.press("DOWN" if steps > 0 else "UP")
         for n, (want, on) in enumerate(jobs):
             give(want)
+            if more:
+                c.put(more[n])
             if n:
                 lab.press("OK")  # Reset
             if not on:
@@ -753,21 +1096,28 @@ def developed(c: CameraCase, jobs: list[tuple[list[int], bool]]) -> list[str]:
                 assert lab.until(lambda: edits(lab) == [0] * OFF_AT + [1])
             before = len(c.log("raw_edit_start"))
             lab.press("OK")
-            lab.wait(DEVELOPS)
+            lab.wait(PREVIEW)
             lab.press("OK")  # Yes
             lab.wait(DEVELOPS)
             logged.append(weights(c.log("raw_edit_start")[before:]))
 
     c.put({CLEARED: 0})
     c.ways_back.append(lambda: c.put(dict(enumerate([*mine[:26], 0], FIRST))))
-    photos = take_jpegs(c, len(jobs), press)
+    photos = take_jpegs(c, len(jobs), press, keep)
+    date = [bool(m.get(DATE)) for m in more] or [False] * len(jobs)
     want = [
-        [{"grain": 12 * v[GRAIN_AT], "halation": 36 * v[HALATION_AT]}] * (on and any(v))
-        for v, on in jobs
+        [{"grain": 12 * v[GRAIN_AT], "mist": MIST_WEIGHTS[v[MIST_AT]]}]
+        * (on and (any(v) or d))
+        for (v, on), d in zip(jobs, date)
     ]
     c.measure("the log", logged, want)
+    steps = [r["args"]["date"]["step"] for r in c.log("raw_edit_date")]
+    dates = sum(on and d for (_, on), d in zip(jobs, date))
+    c.measure(
+        "steps of the date", steps, ["started", "ready"] * dates
+    )  # any other step is a photo without its date
     c.measure("results in the log", {r["args"]["result"] for r in c.log("raw_edit_end")} <= {0}, True)  # fmt: skip
-    return [p["path"] for p in photos]
+    return [] if keep else [p["path"] for p in photos]
 
 
 def look(path: str) -> Look:
@@ -808,10 +1158,10 @@ def limits(c: CameraCase, what: str, value: float, low: float, high: float) -> N
 
 
 def only(**values: int) -> list[int]:
-    """Edits with these values alone: ``blue`` the luminance of blue, ``grain``, ``halation``."""
+    """Edits with these values alone: ``blue`` the luminance of blue, ``grain``, ``mist``."""
     out = [0] * 26
     out[3 * BLUE + 2] = values.get("blue", 0)
-    out[GRAIN_AT], out[HALATION_AT] = values.get("grain", 0), values.get("halation", 0)
+    out[GRAIN_AT], out[MIST_AT] = values.get("grain", 0), values.get("mist", 0)
     return out
 
 
@@ -820,17 +1170,20 @@ PICTURES = (
     *AREAS,
     "noise",
     "light",
-    "red",
+    "the glow",
     "the pixels",
     "the edits",
     "color",
+    "crop",
+    "the date",
+    "playback",
 )
 
 
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=300,
+    seconds=400,
     uses=("film simulations",),
     card="raw",
     covers=["raw_colors/develop"],
@@ -838,13 +1191,13 @@ PICTURES = (
 )
 def test_edits(c: CameraCase) -> None:
     """One RAW, developed with a film simulation: Blue Luminance -7 darkens blue, a sky less, and leaves skin, leaves and grays. Grain 5
-    adds noise and keeps the brightness. Halation 7 adds red light beside a bright area and leaves the area white.
+    adds noise and keeps the brightness.
     """
     c.start({**DEVELOP, 363: 0, CUSTOM1_MODE: PIN_HOLE, 511: 0})
     bring_raw(c)
-    jobs = [only(), only(blue=-7), only(grain=5), only(halation=7)]
+    jobs = [only(), only(blue=-7), only(grain=5)]
     paths = developed(c, [(j, True) for j in jobs])
-    zero, blue, grain, glow = map(look, paths)
+    zero, blue, grain = map(look, paths)
     # the model: -26 at this place (NOTES.md, section 9)
     limits(c, "blue, light", light(paths[1]) - light(paths[0]), -30, -10)
     limits(c, "sky, light", blue["sky"][0] - zero["sky"][0], -15, -5)
@@ -854,12 +1207,49 @@ def test_edits(c: CameraCase) -> None:
     noise = max(0, grain["noise"][0] ** 2 - zero["noise"][0] ** 2) ** 0.5
     limits(c, "noise of the grain", noise, 5, 10)
     limits(c, "light of the grain", grain["gray"][0] - zero["gray"][0], -1.5, 1.5)
-    limits(
-        c, "red beside the bright area", glow["beside"][2] - zero["beside"][2], 8, 90
-    )
-    for name in ("square", "dark gray"):
-        most = max(abs(a - b) for a, b in zip(glow[name], zero[name]))
-        limits(c, f"{name}, change by the halation", most, 0, 1)
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=300,
+    new=True,
+    card="raw",
+    covers=["raw_colors/mist"],
+    camera_only=PICTURES,
+)
+def test_mist(c: CameraCase) -> None:
+    """Four lamps in the dark, all white in the middle, developed with Mist Off and High: each one glows in the color of its edge, the
+    white one without a color, and the middle of the lamps and the dark far from them stay.
+    """
+    c.start({**DEVELOP, 111: NATURAL, 363: 0, CUSTOM1_MODE: NATURAL, 511: 0})
+    bring_raw(c, LAMPS_RAW)
+    before, after = developed(c, [(only(), True), (only(mist=2), True)])
+    beside = {n: (x + 250, y - 20, x + 290, y + 20) for n, (x, y) in LAMPS.items()}
+    middle = {n: (x - 40, y - 40, x + 40, y + 40) for n, (x, y) in LAMPS.items()}
+    boxes = [*beside.values(), *middle.values(), (2200, 1650, 2400, 1800)]
+    changes = [
+        [b - a for a, b in zip(x, y)]
+        for x, y in zip(means(before, boxes), means(after, boxes))
+    ]
+    white, blue, red, green, *still = changes
+    c.notes["Y, Cb and Cr of the glow"] = [[round(v, 1) for v in x] for x in changes]
+    # mist_raw.py: 12 for the white lamp; Cb +15 for the blue, Cr +15 for the red, Cb -8 and Cr -10 for the green one
+    limits(c, "the glow, light of the white lamp", white[0], 6, 25)
+    limits(c, "the glow, color of the white lamp", max(map(abs, white[1:])), 0, 5)
+    limits(c, "the glow, Cb of the blue lamp", blue[1], 7, 30)
+    limits(c, "the glow, Cr of the red lamp", red[2], 7, 30)
+    limits(c, "the glow, Cr of the green lamp", green[2], -20, -5)
+    limits(c, "the glow, Cb of the green lamp", green[1], -16, -4)
+    most = max(abs(v) for x in still for v in x)
+    limits(c, "the glow, change of the middles and far away", most, 0, 1)
+
+
+def means(path: str, boxes: Sequence[tuple[int, int, int, int]]) -> list[list[float]]:
+    """The mean Y, Cb and Cr of areas of a JPEG."""
+    with Image.open(path) as photo:
+        photo.draft("YCbCr", photo.size)
+        return [ImageStat.Stat(photo.crop(b).convert("YCbCr")).mean for b in boxes]
 
 
 def ways(c: CameraCase, mode: int, expected: list[str]) -> None:
@@ -988,7 +1378,7 @@ def test_neutral_and_off(c: CameraCase) -> None:
     gives the same pixels, and the edits themselves give others."""
     c.start({**DEVELOP, 111: NATURAL, 363: 0, CUSTOM1_MODE: NATURAL, 511: 0})
     bring_raw(c)
-    some = only(blue=-3, grain=2, halation=3)
+    some = only(blue=-3, grain=2, mist=1)
     zero, edited, off = map(pixels, developed(c, [(only(), True), (some, True), (some, False)]))  # fmt: skip
     c.measure("the pixels at 0", zero, NEUTRAL)
     c.measure("the pixels with All Edits Off", off, NEUTRAL)
@@ -1033,3 +1423,222 @@ def test_the_next_photo(c: CameraCase) -> None:
             means.append(ImageStat.Stat(picture.convert("YCbCr")).mean)
     most = max(abs(a - b) for a, b in zip(*means))
     limits(c, "color of the next photo, change", most, 0, 3)
+
+
+#: The date of the RAW, 2026-11-09, in the camera's three orders (setting 20).
+DATE_TEXTS = dict(enumerate(("26 11  9", " 9 11 26", "11  9 26")))
+#: The middle of each of a digit's seven bars, right of and below the digit's corner, and the bars of each digit as bits.
+BARS = ((26, 0), (51, 24), (51, 72), (26, 96), (0, 72), (0, 24), (26, 48))
+DIGITS = (0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F)
+
+
+def area(photo: Image.Image, box: tuple[int, int, int, int]) -> Any:
+    """A part of a JPEG as numbers. The whole photo as numbers would take most of the memory of the computer at the camera."""
+    return np.asarray(photo.crop(box)).astype(int)
+
+
+def cropped(
+    c: CameraCase, what: str, photo: Image.Image, whole: Image.Image, height: int
+) -> None:
+    """Measure that a JPEG is the middle of the 4:3 picture ``whole`` at this height, also in its EXIF size."""
+    exif = photo.getexif().get_ifd(0x8769)
+    sizes = [photo.size, (exif.get(0xA002), exif.get(0xA003))]
+    c.measure(f"crop to {what}, size", sizes, [(4608, height)] * 2)
+    if photo.size == (4608, height):  # a strip on the left, where no date is
+        top = (3456 - height) // 2
+        off = np.abs(area(photo, (512, 0, 1024, height)) - area(whole, (512, top, 1024, top + height)))  # fmt: skip
+        limits(
+            c,
+            f"crop to {what}, difference from the 4:3 picture",
+            float(off.mean()),
+            0,
+            1,
+        )
+
+
+def date_is_there(
+    c: CameraCase,
+    what: str,
+    photo: Image.Image,
+    whole: Image.Image,
+    text: str,
+    height: int = 3456,
+) -> None:
+    """Measure each bar of the date, 200 pixels from the lower right corner: a lit one is bright, another one is as in the 4:3
+    picture ``whole``, which has no date."""
+    c.measure(f"the date in {what}: size", photo.size, (4608, height))
+    if photo.size != (4608, height):
+        return  # the emulator's pictures are small
+    left, high = 4608 - 1024, 384
+    end = (3456 + height) // 2
+    picture = area(photo, (left, height - high, 4608, height))
+    plain = area(whole, (left, end - high, 4608, end))
+    wrong = []
+    for n, digit in enumerate(text):
+        bits = 0 if digit == " " else DIGITS[int(digit)]
+        for k, (right, down) in enumerate(BARS):
+            x = round(1024 - 964 + 101.75 * n + right + 0.07 * (96 - down))
+            y = high - 296 + down
+            now, old = (
+                p[y - 2 : y + 3, x - 2 : x + 3, 1].mean() for p in (picture, plain)
+            )
+            if not (now > 150 if bits >> k & 1 else abs(now - old) < 40):
+                wrong.append([n, k, round(now), round(old)])
+    c.measure(f"the date in {what}: bars that are wrong", wrong, [])
+
+
+def development(aspect: int, date: int) -> dict[int, int]:
+    """The settings of Custom1 beside its edits."""
+    return {ASPECT: aspect, DATE: date}
+
+
+def no_date_after(c: CameraCase) -> None:
+    """Give Date Stamp of Custom1 its own value back at the end of the case."""
+    own = dates(c.lab)[0]
+    c.ways_back.append(lambda: c.put({DATE: own}))
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=540,
+    new=True,
+    card="raw",
+    covers=["raw_colors/ratio", "raw_colors/date"],
+    camera_only=PICTURES,
+)
+def test_the_date_and_the_crops(c: CameraCase) -> None:
+    """One RAW, developed in 4:3, 21:9 and 65:24 with Date Stamp and no other edit, then in 4:3 with Grain alone and with Mist
+    alone beside it: each JPEG is the middle of the photo at its ratio, and the date of the RAW is in its lower right corner.
+    """
+    c.start({**DEVELOP, 111: NATURAL, 363: 0, CUSTOM1_MODE: NATURAL, 511: 0})
+    no_date_after(c)
+    bring_raw(c)
+    dated = (  # what, ratio, height, edits
+        ("4:3", 1, 3456, only()),
+        ("21:9", 7, 1976, only()),
+        ("65:24", 8, 1704, only()),
+        ("4:3 with grain", 1, 3456, only(grain=2)),
+        ("4:3 with mist", 1, 3456, only(mist=1)),
+    )
+    jobs = [(only(), True), *((edit, True) for *_, edit in dated)]
+    more = [development(1, 0), *(development(ratio, 1) for _, ratio, *_ in dated)]
+    first, *paths = developed(c, jobs, more)
+    times = [r["time_us"] for r in c.log("raw_edit_date")]
+    c.notes["ms for a date"] = [round((b - a) / 1000) for a, b in zip(times[::2], times[1::2])]  # fmt: skip
+    text = DATE_TEXTS[c.lab.ask("get", id=DATE_ORDER)]
+    whole = Image.open(first)
+    for (what, _, height, _), path in zip(dated, paths):
+        with Image.open(
+            path
+        ) as photo:  # one decoding for each photo: it takes seconds at the camera
+            if height < 3456:
+                cropped(c, what, photo, whole, height)
+            date_is_there(c, what, photo, whole, text, height)
+
+
+def likeness(screen: Any, photo: Any) -> float:
+    """How alike the upper part of a 720 x 480 screen and a photo are, 1 = the same; the screen's text is on its lower part. The display
+    is 16:9, so it stretches the 720 pixels, and a wide photo fills them."""
+    high = round(480 * 16 / 9 * photo.height / photo.width)
+    top = (480 - high) // 2
+    want = np.asarray(photo.resize((720, high)), float)[: 180 - top]
+    return float(np.corrcoef(want.flat, screen[top:180].flat)[0, 1])
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=280,
+    new=True,
+    card="raw",
+    covers=["raw_colors/ratio"],
+    camera_only=PICTURES,
+)
+def test_playback_of_a_crop(c: CameraCase) -> None:
+    """After a restart, playback opens on the 65:24 JPEG and shows it whole, with black above it."""
+    # 27: playback shows the photo without the histogram, which covers its middle
+    c.start({**DEVELOP, 111: NATURAL, 363: 0, CUSTOM1_MODE: NATURAL, 511: 0, 27: 0})
+    no_date_after(c)
+    bring_raw(c)
+    before = {f.path for f in c.lab.files()}
+    developed(c, [(only(), True)], [development(8, 1)], keep=True)
+    here = getattr(c.env, "env", None) is not None  # else the emulator
+    if here:
+        new = [f for f in c.lab.files() if f.path not in before]
+        c.measure("new files", [f.path[-3:].upper() for f in new], ["JPG"])
+        photo = Image.open(io.BytesIO(api(c.lab).read_file(new[0])))
+        photo.draft(
+            "L", (1152, 426)
+        )  # a quarter: the whole one takes minutes at the camera
+        restart_camera(c)
+    c.lab.press("PLAY")
+    c.lab.wait(4)
+    name = c.env.screenshot(c.lab)
+    c.notes["screen"] = name
+    if here:
+        screen = np.asarray(Image.open(REPORTS / "cases" / name).convert("L"), float)
+        limits(c, "playback, likeness of the screen and the photo", likeness(screen, photo.convert("L")), 0.9, 1)  # fmt: skip
+        c.measure("playback, black above the photo", float(np.median(screen[4:90, 100:620])) < 25, True)  # fmt: skip
+
+
+#: The rows of JPEG Edit that refuse a wide picture.
+WIDE_REFUSED = {"Trimming": 2, "Aspect": 3, "Resize": 7}
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=720,
+    new=True,
+    card="raw",
+    covers=["raw_colors/ratio", "raw_colors/date"],
+    camera_only=PICTURES,
+)
+def test_jpeg_edit_and_an_upright_photo(c: CameraCase) -> None:
+    """JPEG Edit refuses a 65:24 JPEG: Trimming and Aspect say The Image Cannot Be Edited, and Resize has each size in gray (a person
+    looks at the screens in the notes). After Rotate in playback, a RAW is an upright photo, and its date is along the long side.
+    """
+    c.start({**DEVELOP, 111: NATURAL, 363: 0, CUSTOM1_MODE: NATURAL, 511: 0, 27: 0})
+    no_date_after(c)
+    bring_raw(c)
+    env = getattr(c.env, "env", None)  # None in the emulator
+    before = {f.path for f in c.lab.files()} if env else set()
+    developed(c, [(only(), True)], [development(8, 0)], keep=True)
+    if env:
+        restart_camera(c)  # playback opens on the JPEG then
+    for name, row in WIDE_REFUSED.items():
+        c.lab.live_view()
+        c.lab.press("PLAY")
+        c.lab.wait(3)
+        c.lab.press("OK OK" + " DOWN" * row)
+        c.notes[f"{name}, before OK"] = c.env.screenshot(c.lab)
+        # the message stays for about a second, and lab.press waits longer
+        camrecipes.press_key(c.env.link, camprim.Key.OK, c.lab.wait)
+        c.notes[f"{name}, after OK"] = c.env.screenshot(c.lab)
+        c.lab.wait(2)
+        c.notes[f"{name}, 2 s later"] = c.env.screenshot(c.lab)
+    c.lab.live_view()
+    if env:
+        jpeg = {
+            f.handle: (f.path, f.size)
+            for f in c.lab.files()
+            if f.path not in before and f.path.endswith("JPG")
+        }
+        env.move(jpeg)
+        restart_camera(c)  # the RAW is the last picture again
+    c.lab.press("PLAY")
+    c.lab.wait(3)
+    c.lab.press("OK DOWN DOWN DOWN DOWN OK")
+    c.lab.wait(2)
+    c.lab.press("UP")
+    c.lab.wait(2)
+    c.notes["Rotate"] = c.env.screenshot(c.lab)
+    c.lab.press("OK")
+    c.lab.wait(2)
+    c.lab.live_view()
+    (path,) = developed(c, [(only(), True)], [development(1, 1)])
+    with Image.open(path) as photo:
+        c.measure("the date, orientation tag", photo.getexif().get(0x112), 8)
+        text = DATE_TEXTS[c.lab.ask("get", id=DATE_ORDER)]
+        date_is_there(c, "an upright photo", photo, photo, text)

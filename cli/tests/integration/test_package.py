@@ -527,6 +527,34 @@ class SpecTests(unittest.TestCase):
                 spec.spec_from_json(raw)
             self.assertIn("unknown key", str(raised.exception))
 
+    def test_hashed_bytes(self) -> None:
+        """An operation that names the bytes by their SHA-256 writes new ones or copies some, and refuses other bytes."""
+        stock = container.parse(TINY).blocks[0].payload
+        op = {
+            "type": "hashed-bytes",
+            "block": 0,
+            "offset": 0x10,
+            "size": 2,
+            "expect_sha256": sha256_bytes(stock[0x10:0x12]),
+        }
+        for how, want in (
+            ({"new": "aabb"}, b"\xaa\xbb"),
+            ({"copy_from": 4}, stock[4:6]),
+        ):
+            payload = container.parse(self.apply({**op, **how}).image).blocks[0].payload
+            self.assertEqual(payload[0x10:0x12], want)
+        for wrong in (
+            {"new": "aabb", "expect_sha256": "0" * 64},
+            {"new": "aabb", "block": 9},
+            {"new": "aa"},
+            {"copy_from": -1},
+            {"copy_from": len(stock) - 1},
+            {"new": "aabb", "copy_from": 4},
+            {},
+        ):
+            with self.subTest(wrong=wrong), self.assertRaises(SpecError):
+                self.apply({**op, **wrong})
+
     def test_an_operation_is_valid_when_it_is_made(self) -> None:
         bad_bytes: list[tuple[int, int, bytes, bytes]] = [
             (-1, 0, b"a", b"b"),
@@ -547,27 +575,6 @@ class SpecTests(unittest.TestCase):
         for block, old, new_text, count in bad_text:
             with self.subTest(old=old, new=new_text), self.assertRaises(SpecError):
                 spec.Utf16ReplaceAllOp(block, old, new_text, count)
-
-    def test_op_json_round_trip(self) -> None:
-        ops: list[dict[str, Any]] = [
-            {
-                "type": "bytes",
-                "block": 0,
-                "offset": "0x10",
-                "expect": "00",
-                "new": "01",
-            },
-            {
-                "type": "utf16-replace-all",
-                "block": 1,
-                "old": "a",
-                "new": "b",
-                "count": 2,
-            },
-            {"type": "utf16-replace-all", "block": 1, "old": "a", "new": "b"},
-        ]
-        for raw in ops:
-            self.assertEqual(spec.op_to_json(spec.op_from_json(raw, "op")), raw)
 
     def test_count_differences(self) -> None:
         a = bytes(200_000)

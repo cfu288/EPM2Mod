@@ -3,10 +3,11 @@
 
     python3 tools/freespace.py map                    # regenerate docs/reference/code-space-map.md and .tsv
     python3 tools/freespace.py check SPEC [SPEC ...]  # verify the bytes that specs add in free areas, and that no
-                                                      # spec changes an `sdk api` handler the table still points at
+                                                      # spec changes an `sdk api` handler the table still points at,
+                                                      # and that no two specs give the same menu text
     python3 tools/freespace.py check --build FILE     # the same for the specs of the build description FILE
     python3 tools/freespace.py check --build FILE --no-stabilizer   # ... with its no_stabilizer variant's specs
-    python3 tools/freespace.py live [BUILD ...]       # the live-handler check alone, for every build description
+    python3 tools/freespace.py live [BUILD ...]       # the live-handler and menu-text checks alone, for every build
     python3 tools/freespace.py area 0x7E4C9100        # all checks for the area that holds an address
     python3 tools/freespace.py selftest               # known facts; a few seconds
 
@@ -575,9 +576,13 @@ class Spec:
         d = d if d is not None else json.load(open(rel(path)))
         self.name = d.get("name", os.path.basename(path)[:-5])
         self.ops, self.other = [], 0
+        self.block1 = []                             # (first byte, last byte) of each op in block 1
         for i, o in enumerate(d["ops"]):
             if o.get("type") != "bytes" or o.get("block") != 0:
                 self.other += 1
+                if o.get("block") == 1 and "offset" in o:
+                    at = int(str(o["offset"]), 0)
+                    self.block1.append((at, at + (o.get("size") or len(o["new"]) // 2) - 1))
                 continue
             off = int(o["offset"], 0) if isinstance(o["offset"], str) else o["offset"]
             self.ops.append(Op(self, i, off, bytes.fromhex(o["expect"]), bytes.fromhex(o["new"])))
@@ -1253,6 +1258,33 @@ def check_live_handlers(specs, out=print):
     return fails
 
 
+@functools.lru_cache(maxsize=1)
+def text_tables():
+    """The table of text pointers of each menu language in stock block 1: a gen/lss-menu/blob.py Blob for each."""
+    sys.path[:0] = [rel("tools"), rel("gen/lss-menu")]
+    import blob
+    import oetool
+    block1 = bytes(oetool.parse(open(rel(STOCK_FW), "rb").read())[0][1]["payload"])
+    return [blob.Blob(block1, language) for language in range(1, 35)]
+
+
+def check_text_ids(specs, out=print):
+    """FAIL for each menu text whose pointer two specs write: the later spec's text then shows in the rows of the earlier
+    one (raw-edit-colors-6 put "65:24" beside Myset1 this way). Returns the number of FAIL lines.
+    shortcut: it does not see a text that code points elsewhere at run time (snap-focus), upgrade when one clashes."""
+    fails, owner = 0, {}
+    for s in specs:
+        ids = set()
+        for t in text_tables():
+            for first, last in s.block1:
+                ids.update(range(max(0, (first - t.array) // 4), min(len(t.pointers), (last - t.array) // 4 + 1)))
+        for by in sorted({owner[i] for i in ids if i in owner}):
+            fails += 1
+            out("FAIL  menu text: %s and %s both write the texts %s" % (by, s.name, sorted(i for i in ids if owner.get(i) == by)))
+        owner.update(dict.fromkeys(ids, s.name))
+    return fails
+
+
 def check_load_order(specs, out=print):
     """FAIL for each jump or call from code that is loaded early (kernel, segment 1) to code that is loaded later, when
     the pinned build does not have it. The check is emulator/hookcheck.py."""
@@ -1602,6 +1634,12 @@ def selftest():
           check_live_handlers([Spec("selftest/live.json", dict(base, name="fake-live", ops=[into]))], quiet) == 1)
         t("the same bytes pass once the handler's table word points elsewhere",
           check_live_handlers([Spec("selftest/dead.json", dict(base, name="fake-dead", ops=[into, away]))], quiet) == 0)
+    table = text_tables()[0].array
+    one, two, three = (Spec("selftest/%s.json" % n, dict(base, name=n, ops=[
+        {"type": "bytes", "block": 1, "offset": hex(table + 4 * first), "expect": "00" * 8, "new": "11" * 8}]))
+        for n, first in (("one", 1804), ("two", 1805), ("three", 1806)))
+    t("two specs that write the pointer of one menu text FAIL", check_text_ids([one, two], quiet) == 1)
+    t("two specs that write the pointers of different menu texts pass", check_text_ids([one, three], quiet) == 0)
     bad = dict(SITES)
     try:
         match_site(sp.b, "selftest", bad["boot_load_seg1"][0] + 1, bad["boot_load_seg1"][1])
@@ -1643,7 +1681,7 @@ def main():
                    help="accept code in an area that passes every static check but has never run code (the flash is the test)")
     c.add_argument("--no-stabilizer", action="store_true",
                    help="with --build: add the specs of the build's no_stabilizer variant")
-    c = sub.add_parser("live", help="the live-handler check alone, for build descriptions (default: every one)")
+    c = sub.add_parser("live", help="the live-handler and menu-text checks alone, for build descriptions (default: every one)")
     c.add_argument("builds", nargs="*")
     c = sub.add_parser("area")
     c.add_argument("addr")
@@ -1660,12 +1698,12 @@ def main():
             for variant in ([], build["no_stabilizer"]["specs"]) if "no_stabilizer" in build else ([],):
                 specs = [Spec(p) for p in build["specs"] + variant]
                 lines = []
-                if check_live_handlers(specs, lines.append):
+                if check_live_handlers(specs, lines.append) + check_text_ids(specs, lines.append):
                     waiver = os.path.abspath(path) in waived
                     fails += not waiver
                     print("%s%s: %s%s" % (os.path.basename(path), " (no_stabilizer)" if variant else "", "; ".join(lines),
                                           " (waived: %s)" % LIVE_WAIVERS if waiver else ""))
-        print("live handlers: %s (%d FAIL)" % ("FAIL" if fails else "PASS", fails))
+        print("live handlers and menu texts: %s (%d FAIL)" % ("FAIL" if fails else "PASS", fails))
         return 1 if fails else 0
     sp = Space(a.min_run, not a.no_decode, other_blocks=(a.cmd == "map" and not a.no_other_blocks))
     if a.cmd == "map":
@@ -1697,6 +1735,7 @@ def main():
     fails = check_specs(sp, specs, first_code=first_code)
     fails += check_sram_callers(specs)
     fails += check_load_order(specs)
+    fails += check_text_ids(specs)
     waived = {os.path.join(ROOT, row[0]) for row in read_tsv(LIVE_WAIVERS, 2)}
     live = check_live_handlers(specs)
     if live and a.build and os.path.abspath(a.build) in waived:

@@ -87,6 +87,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 510 | RAW Data Edit, Custom2's Picture Mode | Same as 111: 2 = Natural, 100 = ART1, 105 = ART6 | u8, 0 | none | code |
 | 511 | RAW Data Edit, Custom1's ART companion | Same as 363 | u8, 0 | none | lab |
 | 512 | RAW Data Edit, Custom2's ART companion | Same as 363 | u8, 0 | none | code |
+| 515 to 516 | RAW Data Edit, Aspect of Custom1 and Custom2 | 1 = 4:3, 2 = 3:2, 3 = 16:9, 4 = 1:1, 9 = 3:4; with raw-edit-colors-5 and later 7 = 21:9 and 8 = 65:24 | u8, 0 | unknown | lab |
 | 527 | RAW Data Edit's cursor | 0 = first row, 1 = second row; remembered by the camera | u16, 0 | none | camera |
 | 549 | Drive companion | 1 with Sequential H, 0 with Single | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab |
 | 550 | RAW Data Edit, Custom2's Saturation plus 1 (builds with raw-edit-saturation; unused in others) | 0, 1, 2, 3; 255 is -2, 1 is 0 | u8, 1 | none | lab |
@@ -106,7 +107,8 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 681 | Gradation Auto, second store (third element of tag 0x6BF1) | Same as 159; the menu writes it with 159 | u8, 0 | 3 (4 in the ART and scene lists) | camera (probe-159b) |
 | 694 | Movie quality, Fine or Normal (with 45 and 405) | 1 = Fine, 2 = Normal | unknown | unknown | code ([movie notes](../../experiments/2026-11-08-feature-map/sections/10c-movie.md)); camera values |
 | 1034 | Unknown; changed by playback's INFO key | 0 to 3 across the INFO presses in guide-shots run 1; only column 1 changes | u16, 0 | none | unknown |
-| 15003 to 15029 | RAW Data Edit, Custom1's edits (builds with raw-edit-colors; unused in others): Hue, Saturation and Luminance of red, orange, yellow, green, aqua, blue, purple and magenta, then Grain, Halation, and All Edits (0 = On, 1 = Off). Read them with `peek`: the shell takes no read of these ids | -7 to 7; Grain and Halation 0 to 7 | s8, 0 | none | lab |
+| 15003 to 15029 | RAW Data Edit, Custom1's edits (builds with raw-edit-colors; unused in others): Hue, Saturation and Luminance of red, orange, yellow, green, aqua, blue, purple and magenta, then Grain, Mist, and All Edits (0 = On, 1 = Off). Read them with `peek`: the shell takes no read of these ids | -7 to 7; Grain 0 to 7; Mist 0 Off, 1 Low, 2 High | s8, 0 | none | lab |
+| 15122 to 15123 | RAW Data Edit, Date Stamp of Custom1 and Custom2 (raw-edit-colors-5 and later; unused in others). Read them with `peek`, as the row above | 0 = Off, 1 = On | s8, 0 | none | lab |
 
 To identify an unknown id, change one menu row in the lab and compare `app tool getmodeinfo` before and after. Use `experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs` with `app key` lines, as the 2026-12-11 probe did for the mode change. Good first candidates are:
 
