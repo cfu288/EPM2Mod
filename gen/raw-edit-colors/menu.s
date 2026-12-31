@@ -636,14 +636,16 @@ TEXT:
     mov 1,d0
 1:  add 509,d0
     call GET,[],4
+    mov d0,d2
     mov 1,d1
     call CODE_OF,[d2,d3],12
+    mov d2,d1
     call NO_STAGE,[],0
     cmp 0,d0
     beq 9f
     mov CELLS,a0
     mov a2,a1
-    call PUTS,[],0               # "No effect: Dramatic Tone"
+    call PUTS,[],0               # "No effect in this mode"
 9:  ret [d2,d3,a2,a3],28
 
 # Copy the text a1 as UTF-16 to a0, with its end; a0 = that end, a1 = behind the text
@@ -657,8 +659,11 @@ PUTS:
     bra PUTS
 1:  retf [],0
 
-# d0 = an art code: 1 when the selector of the color tables 0x7E56E661 switches the stage off for it (Dramatic Tone), else 0
+# d0 = an art code, d1 = the Picture Mode: 1 when no table of ours is used, else 0. The selector of the color tables 0x7E56E661
+# switches the stage off for Dramatic Tone, and i-Enhance (7) makes its table later in RAM. Keeps d1
 NO_STAGE:
+    cmp 7,d1
+    beq 1f
     extbu d0
     add -96,d0
     cmp 1,d0

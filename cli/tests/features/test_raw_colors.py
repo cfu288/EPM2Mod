@@ -28,7 +28,8 @@ from epm2mod.testcases import CAMERA, EMULATOR
 
 FEATURE = "Color, grain and halation in RAW Data Edit"
 CUSTOM2_MODE = 510
-NATURAL, FILM, DRAMATIC_TONE = 2, 100, 109
+NATURAL, I_ENHANCE, FILM, DRAMATIC_TONE = 2, 7, 100, 109
+NO_EFFECT = "No effect in this mode"
 #: Where the settings store has the two arrays with the edits of Custom1 and Custom2, and the bytes of one.
 ARRAYS = {CUSTOM1: 0x603A0E38 + 8 * 0x5F0 + 4, CUSTOM2: 0x603A0E38 + 8 * 0x5F1 + 4}
 ARRAY = 63
@@ -49,8 +50,29 @@ PASSES = ((0x7E856DC8, 16), (0x7E857E5C, 84))
 STAGE, IN_USE = 0x7E56B932, 0x6050E08C + 884
 #: Edits for the tests: the 24 color values, a grain and a halation.
 EDITS = [(7 * n) % 15 - 7 for n in range(24)] + [5, 3]
-#: The sha256 of the color table for EDITS, from the Python encoder (devcheck.py --table).
-TABLE = "606667147436ed83900e0e13f64924893f3ece0e559c9c476e94281579da9c6f"
+#: The sha256 of the color table for EDITS, from the Python copy of the firmware's code (scripts/arcs.py of the experiment).
+TABLE = "3fa9256b1b4f8e2ccfd4f9e90c29ae63c9586d38139bea30b530bee9a0b51884"
+
+
+def colors(**values: tuple[int, int, int]) -> list[int]:
+    """The 26 edits with (hue, saturation, luminance) for each color that is named."""
+    names = ("red", "orange", "yellow", "green", "aqua", "blue", "purple", "magenta")
+    return [v for name in names for v in values.get(name, (0, 0, 0))] + [0, 0]
+
+
+#: An edit for each way to work with Natural's own color regions: they stay, or region 9 (pale yellow-green) goes before the others, or
+#: the edit replaces them because its own borders would show. The sha256 of its color table in Natural, from arcs.py.
+WAYS = {
+    "kept": (colors(blue=(0, 0, -7)), "ca06843e76ac5216dea706c9c878e71208286c38b8de512e1d913e98e1b5c99c"),
+    "region 9 first": (
+        colors(yellow=(0, 5, 0), green=(0, 5, 0)), "2a66a4ce33b5d00f0b20bec4a5217cf8e50b384d92d00deef304ebd1f4a08c92",
+    ),
+    "replaced": (
+        colors(blue=(0, 0, -7), aqua=(-7, 0, 5)), "10c0944e45778a78bb41b76ca61a3ad3de69a8703e1c603963807dd21be64a76",
+    ),
+}  # fmt: skip
+#: The first of them in a film simulation, which has no regions of its own.
+NO_REGIONS = "b4e580da85b98ecd3d11c7a643d2cb7b934536869919d1bd70d65e8e01c27bd6"
 TWIN = "it needs a RAW and a stand-in for the image engine; Color, grain and halation in RAW Data Edit.edits does it on the camera"
 STAGE_ONLY = "it reads the numbers that the emulator's image stage gets"
 
@@ -228,7 +250,24 @@ def test_dramatic_tone(lab: Lab, p: Profile) -> None:
     """With Dramatic Tone in the slot, the Color row says that the color edits have no effect."""
     lab.key("RIGHT", 800)
     lab.saw("text", said(lab, 0))
-    assert said(lab, 0) == "No effect: Dramatic Tone"
+    assert said(lab, 0) == NO_EFFECT
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=TWIN,
+    card="raw",
+    given=on_row(CUSTOM1, I_ENHANCE, custom1=EDITS),
+    starts=no_display,
+    covers=["raw_colors/no-effect"],
+)
+def test_i_enhance(lab: Lab, p: Profile) -> None:
+    """With i-Enhance in the slot, the Color row says that the color edits have no effect."""
+    lab.key("RIGHT", 800)
+    lab.saw("text", said(lab, 0))
+    assert said(lab, 0) == NO_EFFECT
 
 
 def halfway(lab: Lab) -> tuple[bytes, bytes, bytes]:
@@ -286,6 +325,74 @@ def test_custom2(lab: Lab, p: Profile) -> None:
     """A development with Custom2 uses the color table of Custom2's edits, not of Custom1's."""
     _, _, table = halfway(lab)
     assert hashlib.sha256(table).hexdigest() == TABLE
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw",
+    given=on_row(CUSTOM1, NATURAL, custom1=WAYS["kept"][0]),
+    starts=no_display,
+    covers=["raw_colors/ways"],
+)
+def test_regions_kept(lab: Lab, p: Profile) -> None:
+    """An edit of blue in Natural leaves all color regions of Natural on."""
+    _, _, table = halfway(lab)
+    lab.saw("sha256 of the table", hashlib.sha256(table).hexdigest())
+    assert hashlib.sha256(table).hexdigest() == WAYS["kept"][1]
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw",
+    given=on_row(CUSTOM1, NATURAL, custom1=WAYS["region 9 first"][0]),
+    starts=no_display,
+    covers=["raw_colors/ways"],
+)
+def test_region_9_first(lab: Lab, p: Profile) -> None:
+    """An edit of yellow and green in Natural keeps Natural's regions but one, and puts region 9 before the others."""
+    _, _, table = halfway(lab)
+    lab.saw("sha256 of the table", hashlib.sha256(table).hexdigest())
+    assert hashlib.sha256(table).hexdigest() == WAYS["region 9 first"][1]
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw",
+    given=on_row(CUSTOM1, NATURAL, custom1=WAYS["replaced"][0]),
+    starts=no_display,
+    covers=["raw_colors/ways"],
+)
+def test_regions_replaced(lab: Lab, p: Profile) -> None:
+    """An edit whose borders would show next to Natural's regions replaces them."""
+    _, _, table = halfway(lab)
+    lab.saw("sha256 of the table", hashlib.sha256(table).hexdigest())
+    assert hashlib.sha256(table).hexdigest() == WAYS["replaced"][1]
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    new=True,
+    not_on_camera=STAGE_ONLY,
+    card="raw looks",
+    given=on_row(CUSTOM1, FILM, looks=True, custom1=WAYS["kept"][0]),
+    starts=no_display,
+    covers=["raw_colors/ways"],
+)
+def test_film_without_regions(lab: Lab, p: Profile) -> None:
+    """In a film simulation, which has no color regions, the edit works alone."""
+    _, _, table = halfway(lab)
+    lab.saw("sha256 of the table", hashlib.sha256(table).hexdigest())
+    assert hashlib.sha256(table).hexdigest() == NO_REGIONS
 
 
 @case(
@@ -408,8 +515,12 @@ def test_a_new_preview(lab: Lab, p: Profile) -> None:
     """OK makes a new preview after I change a value of any color, and none when I changed nothing. The log shows the edits,
     the grain with both signs and the halation."""
     lab.key("RIGHT", 800)
-    with lab.expect_event(
-        "raw_edit_start", weight={"raw": "0x006C003C", "grain": 60, "halation": 108}
+    with (
+        lab.expect_event(
+            "raw_edit_start",
+            weight={"raw": "0x006C003C", "grain": 60, "halation": 108},
+        ),
+        lab.expect_event("raw_edit_table", way="replaced", why="too many arcs"),
     ):
         with lab.expect_event("raw_edit_add", weight=-60):
             with lab.expect_event("raw_edit_add", weight=108):
@@ -507,6 +618,7 @@ CARD_RAW = "LUTC9999.ORF"
 #: Areas of the picture in JPEG pixels (left, top, right, bottom), without their borders.
 AREAS = {
     "blue": (120, 400, 300, 500),
+    "yellow": (2030, 400, 2130, 500),
     "sky": (184, 662, 734, 772),
     "skin": (184, 932, 2214, 1042),
     "leaves": (2424, 932, 4454, 1042),
@@ -648,6 +760,7 @@ PICTURES = (
     "light",
     "red",
     "the pixels",
+    "the ways",
     "the edits",
     "color",
 )
@@ -656,7 +769,7 @@ PICTURES = (
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=230,
+    seconds=180,
     uses=("film simulations",),
     card="raw",
     covers=["raw_colors/develop"],
@@ -686,10 +799,60 @@ def test_edits(c: CameraCase) -> None:
         limits(c, f"{name}, change by the halation", most, 0, 1)
 
 
+def ways(c: CameraCase, mode: int, expected: list[str]) -> None:
+    """Develop the RAW in a Picture Mode at 0 and with the three edits of WAYS. The log has the way of each, and the colors that an
+    edit does not name change by less than 1.5 of 255, or 4 when the edit replaces Natural's regions.
+    """
+    c.start({**DEVELOP, 111: NATURAL, 363: 0, CUSTOM1_MODE: mode, 511: 0})
+    bring_raw(c)
+    jobs = [only(), *(edit for edit, _ in WAYS.values())]
+    zero, *others = map(look, developed(c, [(j, True) for j in jobs]))
+    found = [r["args"]["build"]["way"] for r in c.log("raw_edit_table")]
+    # an edit can have two records: one of the preview, one of the JPEG
+    c.measure("the ways", sorted(set(found)), sorted(set(expected)))
+    blue = ("skin", "leaves", "yellow", "gray", "dark gray")
+    unnamed = (blue, ("blue", "sky", "skin", "gray", "dark gray"), blue)
+    for way, photo, names, most in zip(WAYS, others, unnamed, (1.5, 1.5, 4)):
+        for name in names:
+            change = max(abs(a - b) for a, b in zip(photo[name], zero[name]))
+            limits(c, f"{name}, change by the edit for {way}", change, 0, most)
+    kept, first, _ = others
+    limits(c, "blue, light", kept["blue"][0] - zero["blue"][0], -30, -5)
+    limits(c, "leaves, blue", first["leaves"][1] - zero["leaves"][1], -25, -5)
+
+
 @case(
     FEATURE,
     on=CAMERA,
-    seconds=210,
+    seconds=180,
+    card="raw",
+    covers=["raw_colors/ways"],
+    camera_only=PICTURES,
+)
+def test_the_ways_in_natural(c: CameraCase) -> None:
+    """In Natural, an edit leaves the colors that it does not name, whether Natural's own color regions stay, region 9 goes first, or
+    the edit replaces them."""
+    ways(c, NATURAL, list(WAYS))
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=180,
+    uses=("film simulations",),
+    card="raw",
+    covers=["raw_colors/ways"],
+    camera_only=PICTURES,
+)
+def test_the_ways_in_a_film_simulation(c: CameraCase) -> None:
+    """In a film simulation, the same three edits leave the colors that they do not name."""
+    ways(c, FILM, ["no regions", "replaced"])
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=180,
     uses=("film simulations",),
     card="raw",
     covers=["raw_colors/neutral", "raw_colors/off", "raw_colors/on"],
@@ -720,7 +883,17 @@ def test_neutral_and_off(c: CameraCase) -> None:
 def test_the_next_photo(c: CameraCase) -> None:
     """After I develop a RAW with edits and Saturation, the next photo with the same film simulation has the colors of the
     photo before."""
-    c.start({**DEVELOP, 10: 1, 22: 0, 111: FILM, 363: 1, CUSTOM1_MODE: FILM, 511: 0})
+    c.start(
+        {
+            **DEVELOP,
+            10: 1,
+            22: 0,
+            111: FILM,
+            363: 1,
+            CUSTOM1_MODE: FILM,
+            511: 0,
+        }
+    )
     (before,) = c.take(1)
     c.lab.live_view()
     bring_raw(c)

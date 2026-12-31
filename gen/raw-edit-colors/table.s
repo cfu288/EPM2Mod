@@ -9,15 +9,17 @@ EDITED:
     mov a3,a0
     call ART_CODE,[],4
     mov d0,a0
+    movbu (MODE,a3),d0           # Vivid, Muted and Portrait have their own tables
+    mov d0,a1
     clr d0
     mov d0,(4,sp)
-    mov d0,a1
     movbu (SPACE,a3),d1          # 1 = Adobe RGB
     call SELECT,[d2,d3,a2,a3],20 # Olympus's choice for this Picture Mode, filter or film simulation
     cmp FILM,a0
     beq 1f                       # a film simulation has no regions: the call of HAS_TABLE goes here, with ART_CODE's d0
     mov (a0),a2
     mov (3024,a2),d0
+    or 8,d0                      # Muted has no region 3
     cmp 0x38F,d0                 # the seven regions of Natural; two filters have others, and an edit replaces those
     beq 2f
 1:  sub a2,a2
@@ -94,6 +96,14 @@ EDITED:
     bne 6b
     mov (20,sp),d2
     mov 0x3F,d3
+    mov (3024,a2),d0
+    and 8,d0
+    bne 7f
+    mov 0x37,d3                  # region 3 is off, in its place 3 or 4
+    movbu (8,sp),d0
+    cmp 1,d0
+    beq 7f
+    mov 0x2F,d3
     bra 7f
 8:  clr d3
 7:  mov 1,d1                     # the regions that are on

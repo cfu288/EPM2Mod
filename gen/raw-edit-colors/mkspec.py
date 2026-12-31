@@ -64,7 +64,7 @@ SHOWN = SLOT1 + 56
 TEXTS = (1793, 1794, 1795, 1796, 1797, 1798, 1800, 1801)
 COLORS = ("Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta")
 PARTS = (": H", " S", " L", " Hue", " Saturation", " Luminance", "Grain", "Halation", "All Edits Off", "All Edits On",
-         "No effect: Dramatic Tone")  # fmt: skip
+         "No effect in this mode")  # fmt: skip
 SIGNS, SLIDER, STEPS, PICTURES = sharp.HI_KIND + 4, 0x3C, 17, 2  # Olympus's 15 signs; the kinds of the bar
 #: Letters for the colors, as the monochrome filters and the mode dial have them, and a blue square. The second list is for the selected one.
 LETTERS = (
@@ -300,7 +300,7 @@ def main():
             "FREE_PICTURE", "ADDER_FREE", "ADDER", "SIZE", "ADDER_SET", "ADDER_RUN", "FILE_NAME")} | {
             "log_put": C.find_log_put(o), "SETINFO": 0x7E67F882, "RECORD_OF": 0x7E70782A, "LISTS_OF": sat.LISTS,
             "ART_CODE": 0x7E70DC05, "CODE_OF": 0x7E71BD94, "STAGE_JUMP": 0x7E78C514, "DEFAULT_PAIR": 0x7E76967E,
-            "STAGE_KEY": probe.SYMS["KEY"] + 0xAA, "OLYMPUS": raw, "SELECT": 0x7E56E495, "SPACE": 0x4040, "STAR_PASSES": 0x7E8586B0, **places,
+            "STAGE_KEY": probe.SYMS["KEY"] + 0xAA, "OLYMPUS": raw, "SELECT": 0x7E56E495, "SPACE": 0x405E, "STAR_PASSES": 0x7E8586B0, **places,
             "HI_KIND": sharp.HI_KIND, "HI_VALUE": sharp.HI_VALUE,
             "STOCK_ORDER": sharp.ORDER[0][0], "STOCK_ICONS": sharp.ICONS[0][0], "STOCK_LABELS": sharp.LABELS[0][0],
             "STOCK_BARS": sharp.BARS[0][0],

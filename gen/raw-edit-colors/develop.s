@@ -43,11 +43,11 @@ RUN:
     beq 3f
     mov a3,a0
     call ART_CODE,[],4
+    movbu (MODE,a3),d1
     call NO_STAGE,[],0
     cmp 0,d0
     beq 3f
     clr d3
-    movbu (MODE,a3),d1
     mov d2,a0
     mov %(off)d,d0
     call LOG,[],0

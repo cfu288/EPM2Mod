@@ -24,9 +24,10 @@ flowchart TD
 | `raw_colors/limit` | A value at its end | RIGHT or LEFT | The value stays | [Notes] |
 | `raw_colors/off` | All Edits On | LEFT on All Edits | Every edit is 0 | [Notes] |
 | `raw_colors/on` | All Edits Off | RIGHT on All Edits, or a new value | RIGHT brings the values back. A new value starts from 0 | [Notes] |
-| `raw_colors/no-effect` | Dramatic Tone in the slot | Color | The row says that the color edits have no effect | [Notes] |
+| `raw_colors/no-effect` | Dramatic Tone or i-Enhance in the slot | Color | The row says that the color edits have no effect | [Notes] |
 | `raw_colors/preview` | The slot's settings | OK | A new preview after a new value, and none without one | [Notes] |
 | `raw_colors/develop` | RAW Data Edit | The slot, Yes | A JPEG with the slot's edits | [Notes] |
+| `raw_colors/ways` | A color edit | The slot, Yes | The colors that the edit does not name stay, with Natural's own color regions on, in another order or replaced | [Notes] |
 | `raw_colors/neutral` | Every value 0 | The slot, Yes | The JPEG of a camera without the edits | [Notes] |
 | `raw_colors/next` | A development with edits ended | Current, ART BKT, live view or a photo | A picture without the edits | [Notes] |
 | `raw_colors/stop` | A development with edits runs | A key, power-off or an error | The camera has Olympus's colors after it | [Notes] |
