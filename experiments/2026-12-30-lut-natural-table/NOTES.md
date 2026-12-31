@@ -170,6 +170,25 @@ This test fits the 15 test LUTs on made-up tone tables. Its limits are the value
 
 With the first gray rule, colour-pop-red had highlights 2.96 and gray L\* 4.60. The old limits stand in the test again, and `OVER` lists these 25 values one by one. The test does not accept a raised limit of 2 L\* or more for light grays.
 
+### The strong colors behind two of the raised limits
+
+`strong_colors.py` names the colors of the "saturated" values above (V in the model). A strong color has a chroma of 30 or more in the LUT's result.
+
+- **colour-pop-red, 8.45.** The test has one such color, a light pink-red: Natural 231, 95, 112; LUT 199, 117, 123; new fit 195, 143, 140. In photographs, red is closer to the LUT than with today's fit.
+- **bleach-bypass, 1.78.** The test has five patches (four different colors), all pink to purple-red. In photographs the strong colors together are as close as before. Pinks and cyan to blue are further away, but each fills 0.19 % of the pixels.
+
+| Photographs that no fit saw | Share of the pixels | Error, today → new | Chroma: LUT, today, new |
+|---|---|---|---|
+| colour-pop-red, all strong colors | 1.30 % | 17.09 → 10.88 | 48, 11, 22 |
+| colour-pop-red, red | 1.20 % | 17.40 → 11.09 | 49, 11, 22 |
+| colour-pop-red, pink to red | 0.02 % | 14.04 → 7.87 | 38, 12, 26 |
+| bleach-bypass, all strong colors | 6.85 % | 1.28 → 1.26 | 40, 40, 40 |
+| bleach-bypass, red | 0.96 % | 1.45 → 1.53 | 44, 43, 46 |
+| bleach-bypass, pink to red | 0.19 % | 1.77 → 2.51 | 41, 41, 43 |
+| bleach-bypass, cyan to blue | 0.19 % | 1.89 → 2.83 | 35, 34, 35 |
+
+Per photograph, the strong colors of colour-pop-red get closer in all 743 of the 2,500 photographs that have them. The new fit keeps about twice the red of today's fit, but still less than half of the LUT's. The camera cannot take the color out of everything but red.
+
 ### Colors just below 0
 
 A LUT that lifts black produces tone curves that start far above 0. Because the camera applies these curves using the sign of the input value, a channel below 0 jumps abruptly from bright to dark. Two things follow:
