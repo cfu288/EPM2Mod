@@ -2653,6 +2653,9 @@ def _cam_flash(args: argparse.Namespace, ctx: Context) -> int:
         checked=args.image_on_stdin is not None,
         say=_hint,
     )
+    if args.image_on_stdin is not None:
+        # the camera cases on this computer ask for the pass, and the other computer has it
+        camflash.keep_pass(checkout, image)
     print(f"flashed {image.name}: the camera reads label {image.label or 'none'}")
     return 0
 

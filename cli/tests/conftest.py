@@ -46,8 +46,10 @@ from envs import (  # noqa: E402
     webcam_movies,
 )
 
-from epm2mod import camshell, macptp, testcases  # noqa: E402
+from epm2mod import camflash, camshell, macptp, testcases  # noqa: E402
+from epm2mod.builds import NO_STABILIZER  # noqa: E402
 from epm2mod.errors import UnavailableError  # noqa: E402
+from epm2mod.paths import RepoPaths  # noqa: E402
 from epm2mod.testcases import (  # noqa: E402
     ASKED,
     CAMERA,
@@ -128,7 +130,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--starts",
         default="few",
         choices=["one", "few", "all"],
-        help="the start settings in the emulator: one camera's (CI); a few; all, before a build is flashed. With --when "
+        help="the start settings in the emulator: one camera's (CI); a few; all, for a risky change. With --when "
         "release, the features that changed since the last release run from all",
     )
     group.addoption(
@@ -335,8 +337,12 @@ def pytest_collection_modifyitems(
     if option("due"):
         keep = in_turn(keep, build)
     if not config.option.collectonly and any(where(i) == (CAMERA,) for i in keep):
-        if why := image_problem(build, option("sha256")):
+        if why := image_problem(build, option("sha256"), when):
             raise pytest.UsageError(why)
+        if not testcases.full_record(ROOT, build):
+            config.stash[TOLD].append(
+                f"no full emulator run of {build} is on record: this session checked only its own cases"
+            )
     left = set(items) - set(keep)
     if left:
         config.hook.pytest_deselected(items=[i for i in items if i in left])
@@ -363,11 +369,21 @@ def all_starts(item: pytest.Item) -> list[tuple[str, str]]:
     ]
 
 
-def image_problem(build: str, sha256: str) -> str:
-    """Why a result of the camera would not say which firmware it is of, or ""."""
+def image_problem(build: str, sha256: str, when: str) -> str:
+    """Why a result of the camera would not say which firmware it is of, or "". A release needs the images that the
+    emulator run recorded. Any other run takes an image whose start-up checks passed, too.
+    """
     if not build or not sha256:
         return "the camera cases need --build NAME and --sha256 HEX: the file that was flashed, as the camera log names it"
     known = testcases.images(ROOT, build)
+    if not known and when != RELEASE:
+        passed = camflash.checks_passed(RepoPaths(ROOT), sha256)
+        if passed.split(" ")[0] in (build, build + NO_STABILIZER):
+            return ""
+        return (
+            f"this computer has no pass of the start-up checks for {build} with --sha256 {sha256[:12]}: install the build "
+            f"with epm2mod camera flash, or copy {camflash.PASSED}/{sha256} from the computer that checked it"
+        )
     if not known:
         return (
             f"docs/release-tests/{build}.json does not have the images of {build} as it is now: run the emulator cases first "

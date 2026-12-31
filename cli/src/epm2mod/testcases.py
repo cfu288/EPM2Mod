@@ -435,6 +435,20 @@ def images(root: Path, build: str) -> tuple[str, ...]:
     return tuple(kept["sha256"])
 
 
+def full_record(root: Path, build: str) -> bool:
+    """Whether docs/release-tests/BUILD.json has a pass of every emulator case of a release, on the build as it is now."""
+    path = root / "docs" / "release-tests" / f"{build}.json"
+    doc: Record = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    ran = doc.get("emulator_cases", {})
+    absent = absent_features(root, build)
+    needed = {
+        c.id
+        for c in cases(root)
+        if EMULATOR in c.on and c.when not in ASKED and c.feature not in absent
+    }
+    return ran.get("specs") == specs(root, build) and needed <= set(ran["cases"])
+
+
 def ran_on_its_build(root: Path, attempt: Record) -> bool:
     """Whether the image that the attempt names is one of the build that it names, as that build is now."""
     build = str(attempt["build"])
