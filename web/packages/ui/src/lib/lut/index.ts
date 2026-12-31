@@ -38,7 +38,7 @@ export type FitDone = Extract<FitReply, { type: 'done' }>
 
 /** The most evaluations each stage of a fit makes (fit.ts): each start without and with Natural's 12-region table, each fit with its polish. */
 const POLISH = 100
-const RUNS = ['LUT', 'LUT, table', 'LUT saturation', 'LUT saturation, table', 'grays, 300', 'grays, 3000']
+const RUNS = ['LUT', 'LUT, table', 'LUT saturation', 'LUT saturation, table']
 const STAGES = Object.fromEntries(
   RUNS.flatMap((name, i) => {
     const before = i * (SETTINGS.fitNfev + POLISH)
@@ -48,7 +48,8 @@ const STAGES = Object.fromEntries(
     ]
   }),
 ) as Record<string, [before: number, most: number]>
-/** The most evaluations a fit makes. A stage that ends early moves the count on to the next stage's start. */
+/** The most evaluations the four fits make. A stage that ends early moves the count on to the next stage's start. The two extra runs for the
+ * grays, which only some LUTs need, report FIT_STEPS: the four fits are done, and the page shows that the work goes on. */
 export const FIT_STEPS = RUNS.length * (SETTINGS.fitNfev + POLISH)
 
 /**
@@ -70,7 +71,7 @@ export function fitInWorker(
     worker.onmessage = (event: MessageEvent<FitReply>) => {
       const reply = event.data
       if (reply.type === 'progress') {
-        const [before, most] = STAGES[reply.stage] ?? [0, 0]
+        const [before, most] = STAGES[reply.stage] ?? [FIT_STEPS, 0]
         onProgress(before + Math.min(reply.nfev, most))
         return
       }

@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { CustomLook } from '../lib/customLooks'
-import { fitInWorker, type FitDone } from '../lib/lut'
+import { FIT_STEPS, fitInWorker, type FitDone } from '../lib/lut'
 import { SYNTHETIC_TABLES } from '../test/lutTables'
 import { fitTime, SETTINGS } from '../lib/lut/settings'
 import { LutCreator } from './LutCreator'
@@ -79,6 +79,9 @@ describe('LutCreator', () => {
     expect(screen.getByRole('progressbar')).toHaveValue(0)
     act(() => started[0]?.onProgress(350))
     expect(screen.getByRole('progressbar')).toHaveValue(350)
+    // the four fits are done, and the runs for the grays go on
+    act(() => started[0]?.onProgress(FIT_STEPS))
+    expect(screen.getByRole('progressbar')).not.toHaveAttribute('value')
     act(() => started[0]?.resolve(fitOf(1)))
     expect(await screen.findByText('Show the numbers')).toBeInTheDocument()
     expect(screen.queryByRole('progressbar')).toBeNull()

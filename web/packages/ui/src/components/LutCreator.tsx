@@ -485,7 +485,13 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
           <p>
             Fitting your film simulation. This takes about {fitTime()} on a fast computer and longer on older hardware.
           </p>
-          <progress className="accent-ink mt-2 w-full" max={FIT_STEPS} value={step} aria-label="Fit progress" />
+          {/* past the counted steps, a bar without a value shows that the fit still runs */}
+          <progress
+            className="accent-ink mt-2 w-full"
+            max={FIT_STEPS}
+            value={step < FIT_STEPS ? step : undefined}
+            aria-label="Fit progress"
+          />
         </div>
       )}
       {fit && file && (
