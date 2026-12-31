@@ -178,13 +178,12 @@ describe('the Film simulations tool', () => {
   })
 
   it('says what the camera can load (L3)', () => {
-    expect(firmwareLine(null, 0)).toEqual({
+    expect(firmwareLine(null)).toEqual({
       line: expect.stringMatching(/Install EPM2Mod firmware/) as string,
       install: false,
     })
-    expect(firmwareLine('', 0)).toMatchObject({ install: true })
-    expect(firmwareLine('2027.02.15', 1).line).toBe('The connected camera runs EPM2Mod 2027.02.15 and can load these.')
-    expect(firmwareLine('2026.11.18', 0)).toMatchObject({ install: true })
+    expect(firmwareLine('')).toMatchObject({ install: true })
+    expect(firmwareLine('2027.02.15')).toBeNull()
   })
 
   it('Back after a failed write returns to the card step, and Try again writes again (A1)', () => {

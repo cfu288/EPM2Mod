@@ -19,9 +19,9 @@ import {
   slots,
   StripPreview,
   useLooks,
-  firmwareOf,
   initialVersion,
   reduceVersion,
+  runsEpm2mod,
   type Firmware,
   type Looks,
   type Version,
@@ -213,6 +213,7 @@ function CameraFirmware({
 }) {
   const { label, from } = chosenFirmware(version, card, build)
   const path = `On the camera, go to ${FIRMWARE_PATH}`
+  const select = `${path} and select the version that it shows. If the list does not have it, select the closest older one.`
   return (
     <FirmwareSelect
       label={label}
@@ -226,8 +227,8 @@ function CameraFirmware({
           camera: 'Read from the connected camera.',
           user: `${path} to see its version.`,
           card: `The update file on the SD card has this version. ${path} to see the version. If it is another one, select it here.`,
-          oldest: `The connected camera does not give its version. ${path} and select the version that it shows. If the list does not have it, select the closest older one.`,
-          newest: `${path} and select the version that it shows. If the list does not have it, select the closest older one.`,
+          oldest: select,
+          newest: select,
         }[from]
       }
     </FirmwareSelect>
@@ -415,6 +416,28 @@ function FirmwareStep(props: {
   )
 }
 
+/** A firmware that cannot load the film simulations: nothing to choose before the update. */
+function TooOld(props: { label: string; version: ReactNode; onBack?: () => void; onUpdate: () => void }) {
+  return (
+    <Step
+      title="Update EPM2Mod first"
+      actions={
+        <>
+          {props.onBack && <BackButton onClick={props.onBack} />}
+          <button type="button" onClick={props.onUpdate} className={primary}>
+            Update EPM2Mod
+          </button>
+        </>
+      }
+    >
+      <p role="alert">
+        EPM2Mod {props.label} is too old for these film simulations. Update your camera, then choose them.
+      </p>
+      {props.version}
+    </Step>
+  )
+}
+
 function FilmsStep(props: {
   zip: boolean
   /** Only the film file is written: the editor opens at once, for a camera that has film simulations already. */
@@ -424,61 +447,74 @@ function FilmsStep(props: {
   onCustomize: (on: boolean) => void
   onBuild: (films: FilmChoice) => void
   onBack: () => void
+  /** The camera runs EPM2Mod, so it can hold the user's own film simulations (runsEpm2mod). */
+  keeps: boolean
+  onUpdate: () => void
   /** The version of the camera's firmware, to select when only the film file is written. */
   version: ReactNode
   reads: Firmware
 }) {
-  if (!props.customizing && !props.only)
+  const customize = (
+    <button
+      type="button"
+      onClick={() => {
+        props.onCustomize(true)
+      }}
+      className={secondary}
+    >
+      Customize
+    </button>
+  )
+  const build = (films: FilmChoice, label: string, className: string) => (
+    <button
+      type="button"
+      onClick={() => {
+        props.onBuild(films)
+      }}
+      className={className}
+    >
+      {label}
+    </button>
+  )
+  if (!props.customizing && !props.only && props.keeps)
     return (
       <Step
         title="Film simulations"
         actions={
           <>
             <BackButton onClick={props.onBack} />
-            <button
-              type="button"
-              onClick={() => {
-                props.onCustomize(true)
-              }}
-              className={secondary}
-            >
-              Customize
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                props.onBuild('default')
-              }}
-              className={secondary}
-            >
-              Use the default film simulations
-            </button>
-            {/* the main choice: no reading rules out that the camera holds the user's own film simulations */}
-            <button
-              type="button"
-              onClick={() => {
-                props.onBuild('keep')
-              }}
-              className={primary}
-            >
-              Keep the camera&apos;s film simulations
-            </button>
+            {customize}
+            {build('keep', "Keep the camera's film simulations", primary)}
           </>
         }
       >
-        <p>
-          If your camera already has EPM2Mod, keep its film simulations. You can change them at any time after the
-          update. If this is your first EPM2Mod install, the camera has only Olympus art filters: use the default film
-          simulations.
-        </p>
-        <p>
-          The default film simulations replace all 12 entries of the ART menu. Select Customize to choose others or
-          Olympus art filters.
-        </p>
-        <ArtMenu title="The default film simulations" slots={DEFAULT_MENU} />
+        <p>Your camera already has EPM2Mod: keep its film simulations, or select Customize to replace all 12.</p>
+      </Step>
+    )
+  // no reading rules out that the camera holds the user's own film simulations, so ask
+  if (!props.customizing && !props.only)
+    return (
+      <Step
+        title="Does your camera already have EPM2Mod?"
+        actions={
+          <>
+            <BackButton onClick={props.onBack} />
+            {customize}
+          </>
+        }
+      >
+        <p>If you are not sure, go to {FIRMWARE_PATH} on the camera. With EPM2Mod, the Body line shows its name.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {build('keep', 'Yes, keep its film simulations', secondary)}
+          {build('default', 'No, this is the first install', secondary)}
+        </div>
+        <ArtMenu title="A first install adds these film simulations" slots={DEFAULT_MENU} />
+        <p>To choose the 12 film simulations yourself, select Customize.</p>
         <FilmCredit />
       </Step>
     )
+  if (props.reads.level === 0)
+    return <TooOld label={props.reads.label} version={props.version} onBack={props.onBack} onUpdate={props.onUpdate} />
   const { looks } = props
   return (
     <Step
@@ -493,7 +529,6 @@ function FilmsStep(props: {
           />
           <button
             type="button"
-            disabled={props.reads.level === 0}
             onClick={() => {
               props.onBuild('custom')
             }}
@@ -505,12 +540,6 @@ function FilmsStep(props: {
       }
     >
       {props.version}
-      {props.reads.level === 0 && (
-        <p role="alert" className="border-ink border-l-4 pl-3 font-bold">
-          EPM2Mod {props.reads.label} is too old for these film simulations. Go back to step 2 and select EPM2Mod to
-          update it first.
-        </p>
-      )}
       {props.only && <p>{REPLACES}</p>}
       <div className="sticky top-0 z-10 -mx-4 bg-white px-4 py-2">
         <div className="max-w-md">
@@ -601,8 +630,6 @@ function InstallStep(props: {
   /** Home, beside the last button; none when the last button goes home itself. */
   onRestart?: () => void
   onFinish: () => void
-  /** After Home, what to select to change only the film simulations. */
-  filmsPath?: string
   /** Opened from the webcam's firmware screen: the last button leads back to it instead of closing the app. */
   onBackToWebcam?: () => void
   /** The last button's label; default Close the installer. */
@@ -683,13 +710,6 @@ function InstallStep(props: {
         </ol>
       </Suspense>
       {job.slots.length > 0 && <ArtMenu title="The ART menu after Load Looks" slots={job.slots} />}
-      {job.firmware === 'epm2mod' && job.slots.length === 0 && (
-        <p>
-          Your camera&apos;s film simulations stay as they are. If you want their newest versions, finish the update
-          first. Then select Home and {props.filmsPath}, and choose your film simulations again. They replace all 12
-          entries of the ART menu.
-        </p>
-      )}
       <p className="text-ink-soft text-sm">
         <a className="hover:text-ink underline" href={HELP}>
           Install guide
@@ -880,9 +900,17 @@ function Installer(props: {
           onBack={() => {
             go('firmware')
           }}
+          keeps={runsEpm2mod(version)}
+          onUpdate={() => {
+            dispatch({ type: 'firmware', firmware: 'epm2mod' })
+            go('firmware')
+          }}
           version={
             firmware === 'films' &&
-            build && <CameraFirmware version={version} card={cardFirmware} build={build} dispatch={onVersion} />
+            build &&
+            !(reads.level === 0 && version.camera) && (
+              <CameraFirmware version={version} card={cardFirmware} build={build} dispatch={onVersion} />
+            )
           }
           reads={reads}
         />
@@ -916,7 +944,6 @@ function Installer(props: {
             dispatch({ type: 'restart' })
             props.onHome?.()
           }}
-          filmsPath={props.onHome ? TOOL_TITLES.looks : 'Film simulations only in step 2'}
           onBackToWebcam={props.onBackToWebcam}
         />
       )}
@@ -989,7 +1016,7 @@ function LooksTool(props: {
       },
     )
   }
-  const firmware = firmwareLine(props.label, firmwareOf(props.label ?? '', build ?? undefined).level)
+  const firmware = firmwareLine(props.label)
   const current = LOOKS_STEPS.findIndex((s) => s.id === state.step)
   return (
     <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
@@ -1006,13 +1033,24 @@ function LooksTool(props: {
           {state.problem}
         </p>
       )}
-      {state.step === 'choose' && (
+      {state.step === 'choose' && reads.level === 0 && (
+        <TooOld
+          label={reads.label}
+          version={
+            build &&
+            !version.camera && (
+              <CameraFirmware version={version} card={cardOf(state)} build={build} dispatch={props.onVersion} />
+            )
+          }
+          onUpdate={props.onFirmware}
+        />
+      )}
+      {state.step === 'choose' && reads.level > 0 && (
         <Step
           title="Choose the film simulations"
           actions={
             <button
               type="button"
-              disabled={reads.level === 0}
               onClick={() => {
                 dispatch({ type: 'next' })
               }}
@@ -1022,10 +1060,12 @@ function LooksTool(props: {
             </button>
           }
         >
-          <p role="status" className={firmware.install ? 'border-ink border-l-4 pl-3 font-bold' : ''}>
-            {firmware.line}
-          </p>
-          {firmware.install && (
+          {firmware && (
+            <p role="status" className={firmware.install ? 'border-ink border-l-4 pl-3 font-bold' : ''}>
+              {firmware.line}
+            </p>
+          )}
+          {firmware?.install && (
             <button type="button" onClick={props.onFirmware} className={secondary}>
               {TOOL_TITLES.firmware}
             </button>

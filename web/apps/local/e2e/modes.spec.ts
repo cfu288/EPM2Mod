@@ -281,7 +281,7 @@ for (const width of [1280, 390]) {
       await expect(page).toHaveTitle('EPM2Mod Install or update firmware')
       await expect(page.getByRole('heading', { name: 'Choose what to install' })).toBeVisible()
       await page.getByRole('button', { name: 'Next' }).click()
-      await page.getByRole('button', { name: 'Use the default film simulations' }).click()
+      await page.getByRole('button', { name: 'No, this is the first install' }).click()
       await expect(page.getByText('EPM2Mod is on the SD card.')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Back to the webcam setup' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Close the installer' })).toHaveCount(0)

@@ -154,9 +154,9 @@ describe('the local app', () => {
     await next(user)
     expect(screen.getByRole('radio', { name: 'EPM2Mod' })).toBeChecked()
     await next(user)
-    expect(screen.getByRole('heading', { name: 'Film simulations' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Does your camera already have EPM2Mod?' })).toBeInTheDocument()
     expect(screen.getByText(/derived from/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Use the default film simulations' }))
+    await user.click(screen.getByRole('button', { name: 'No, this is the first install' }))
     expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path, no_stabilizer: false }])
     expect(await screen.findByRole('heading', { name: 'Install on the camera' })).toBeInTheDocument()
     const steps = await screen.findByRole('list', { name: 'Install steps' })
@@ -226,7 +226,7 @@ describe('the local app', () => {
     // back on the step, the chosen option is in view
     expect(screen.getByRole('checkbox', { name: 'Disable IBIS' })).toBeVisible()
     await next(user)
-    await user.click(screen.getByRole('button', { name: 'Use the default film simulations' }))
+    await user.click(screen.getByRole('button', { name: 'No, this is the first install' }))
     expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path, no_stabilizer: true }])
     expect(await screen.findByText('EPM2Mod with IBIS disabled is on the SD card.')).toBeInTheDocument()
   })
@@ -273,7 +273,7 @@ describe('the local app', () => {
     await user.selectOptions(select, OTHER.path)
     await next(user)
     await next(user)
-    await user.click(screen.getByRole('button', { name: 'Use the default film simulations' }))
+    await user.click(screen.getByRole('button', { name: 'No, this is the first install' }))
     expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: OTHER.path, no_stabilizer: false }])
   })
 
@@ -412,27 +412,31 @@ describe('the version of the camera', () => {
   }
   const version = () => screen.getByRole('combobox', { name: "Your camera's firmware" })
 
-  it('an update keeps the film simulations unless the user chooses others, and says how to get new versions', async () => {
+  it('an update keeps the film simulations without a question', async () => {
     const made = server([CARD], '2026.12.11')
     const user = userEvent.setup()
     render(<App />)
     await next(user)
     await next(user)
-    const buttons = screen.getAllByRole('button', { name: /film simulations$/ }).map((b) => b.textContent)
-    expect(buttons.at(-1)).toBe("Keep the camera's film simulations") // the main choice is last
+    expect(screen.getByRole('heading', { name: 'Film simulations' })).toBeInTheDocument()
+    expect(screen.queryByText(/first install/)).toBeNull()
     await user.click(screen.getByRole('button', { name: "Keep the camera's film simulations" }))
     expect(made).toEqual([{ firmware: 'epm2mod', choices: [], card: CARD.path, no_stabilizer: false }])
-    expect(await screen.findByText(/film simulations stay as they are/)).toBeInTheDocument()
   })
 
-  it('a camera that gives no version (Olympus, or a release before 2026.12.29) keeps its film simulations too', async () => {
-    server([CARD], '')
+  it.each([
+    ['a camera that gives no version (Olympus, or a release before 2026.12.29)', ''],
+    ['no camera', null],
+  ])('%s: an install asks whether the camera has EPM2Mod', async (_, label) => {
+    const made = server([CARD], label)
     const user = userEvent.setup()
     render(<App />)
     await next(user)
     await next(user)
-    const buttons = screen.getAllByRole('button', { name: /film simulations$/ }).map((b) => b.textContent)
-    expect(buttons.at(-1)).toBe("Keep the camera's film simulations")
+    expect(screen.getByRole('button', { name: 'Customize' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'No, this is the first install' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Yes, keep its film simulations' }))
+    expect(made).toMatchObject([{ firmware: 'epm2mod', choices: [] }])
   })
 
   it('a camera that gives no version gets a look pack that every release reads', async () => {
@@ -440,7 +444,7 @@ describe('the version of the camera', () => {
     const user = userEvent.setup()
     render(<App />)
     await films(user)
-    expect(version()).toHaveAccessibleDescription(/^The connected camera does not give its version/)
+    expect(version()).toHaveValue('2026.11.30')
     await user.click(screen.getByRole('button', { name: 'Write to SD card' }))
     expect(made).toMatchObject([{ firmware: 'films', camera_firmware: '2026.11.30' }])
   })
@@ -481,9 +485,11 @@ describe('the version of the camera', () => {
     const user = userEvent.setup()
     render(<App />)
     await films(user)
-    expect(version()).toHaveValue('2026.11.18')
-    expect(screen.getByRole('button', { name: 'Write to SD card' })).toBeDisabled()
     expect(screen.getByRole('alert')).toHaveTextContent('EPM2Mod 2026.11.18 is too old for these film simulations.')
+    expect(screen.queryByRole('region', { name: 'The new ART menu' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Write to SD card' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Update EPM2Mod' }))
+    expect(screen.getByRole('radio', { name: 'EPM2Mod' })).toBeChecked()
   })
 })
 
