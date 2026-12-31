@@ -86,48 +86,314 @@ A camera that gives no version gets the oldest one, 2026.11.30: every release re
 | Two cameras | Select the other version and download again | Same | Same | – |
 | Camera plugged in or out, card in or out | Nothing: the website cannot see them | Same | Same | Same |
 
-### Installer, Film simulations
+### Installer
 
-The version is shown while you choose the film simulations and while you choose the card.
+This section replaces the earlier installer tables. The design has three steps (Connect, Your plan, On the camera) for every starting state. No part of it is built. Proof labels: **C** seen on a camera, **E** run in the emulator, **I** inferred from code, **U** unknown.
 
-| Event | Choose | Card | Write | Load on the camera |
-|---|---|---|---|---|
-| Camera connected, its version is read | It becomes the version | Same | The running job keeps its version. The next one uses the new | Same as Write |
-| Camera's version is older than every release | Only the version, the message that it is too old, and **Update EPM2Mod**, which opens the firmware installer. No list | Write is off | The running job ends | Nothing |
-| The card's update file is older than every release, and no camera was read | As the row above, and the version can be changed, because the camera can have another one | Write is off | The running job ends | Nothing |
-| Camera gives no version (Olympus's firmware, 2026.11.30, or 2026.12.11) | Says so, and to install EPM2Mod if Load Looks is missing. The oldest version is selected, unless the user selected one, and the user can change it | Same | Nothing | Nothing |
-| Camera's version is newer than the installer knows | It is used with the level of the newest version the installer knows | Same | Same | Nothing |
-| Camera unplugged | The version stays: the card usually comes out of that camera next | Same | The job goes on | Nothing |
-| Second camera with another version connected | Its version replaces the first one | Same | The next job uses it | Nothing |
-| Card with an update file put in, no camera read, nothing selected | Its version is preselected. The text says that it comes from the card's update file, and how to check it on the camera | Same | – | Nothing |
-| Card without an update file, no camera | The newest version is selected, and the user can change it | Same | – | Nothing |
-| Card taken out | Back to the newest version if the version came from the card | Write is off | The job fails and says so, as today | Nothing |
-| Another card selected | – | Its version, if no camera was read and the user selected nothing | – | – |
-| User selects another version | As on the website | Not offered here: Back goes to Choose | – | – |
-| Firmware written to a card in the same session | The earlier camera reading and the earlier choice are dropped: the camera will have another version after the update. The card's update file gives the new one | Same | – | – |
-| Camera connected again after its update | Its new version is read | Same | Same | Same |
-| Page reloaded | The camera and the card are read again. The menu starts again, as today | Same as Choose | The page shows the running job, as today | Starts at Choose |
-| Back | – | To Choose, with menu and version kept | After a failure, to Card | – |
-| Home, then the tool again | Menu and version kept | Same | Not possible while it writes | Menu and version kept |
-| Look pack from an older tool, or for a newer firmware, is on the card | It is replaced when the user writes | Same | Same | – |
-| A chosen film simulation is not for the version | Its row shows the Olympus art filter, and the page names it | Same | The server refuses a request that names it and writes nothing | – |
-| Server stopped | "EPM2Mod has closed", as today | Same | Same | Same |
+#### Charts
 
-### Installer, firmware
+What the app does:
 
-| Event | Film simulations step | Install step |
+```mermaid
+stateDiagram-v2
+    state "1. Connect: camera or SD card" as Connect
+    state "2. Your plan" as Plan
+    state "Change film simulations" as List
+    state "Put the SD card back" as NoCard
+    state "Writing" as Write
+    state "Write failed" as Failed
+    state "3. On the camera" as Steps
+    state "Checked: done" as Done
+    [*] --> Connect
+    Connect --> Plan: camera read, or card or zip chosen
+    Plan --> List: Change film simulations
+    List --> Plan: Done or Cancel
+    Plan --> NoCard: card pulled
+    NoCard --> Plan: card back, plan kept
+    Plan --> Write: main button
+    Write --> Failed: error, or card pulled
+    Failed --> Write: Try again, card is in
+    Failed --> Plan: Back
+    Write --> Steps: files written
+    Steps --> Done: camera connected again and read
+    Plan --> Done: nothing to do (state 9)
+    Steps --> [*]: Close
+    Done --> [*]: Close
+```
+
+What the camera holds:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    state "Olympus firmware" as S0 {
+        state "1a. No look pack in memory" as A
+        state "1b. Look pack still in memory, not shown" as A2
+    }
+    state "Older EPM2Mod" as S1 {
+        state "2. Nothing loaded" as B
+        state "3, 4. Old film simulations" as C
+        state "5. New film simulations" as D
+    }
+    state "Current EPM2Mod" as S2 {
+        state "6. Nothing loaded" as E
+        state "7, 8. Old film simulations" as F
+        state "9. New film simulations" as G
+    }
+    A --> E: update
+    A2 --> F: update, no Load Looks
+    A2 --> G: update, no Load Looks
+    B --> E: update
+    C --> F: update
+    D --> G: update
+    B --> D: Load Looks
+    C --> D: Load Looks
+    E --> G: Load Looks
+    F --> G: Load Looks
+    G --> F: a later release has newer revisions
+    E --> A: Olympus firmware
+    F --> A2: Olympus firmware
+    G --> A2: Olympus firmware
+```
+
+#### Table A. The camera
+
+The ART menu follows one rule: **it shows the look pack in the camera's memory, or the Olympus filters if there is none. Only Load Looks changes that memory.** Each entry that a loaded pack leaves out shows its Olympus filter.
+
+| State | How the user gets there | ART menu now | After the update only | After Load Looks | Main choice | Proof |
+|---|---|---|---|---|---|---|
+| 1a. Olympus firmware | Never had EPM2Mod | Olympus filters | Olympus filters | The new set | Firmware + 12 defaults | E |
+| 1b. Olympus firmware, look pack in memory | Went back from EPM2Mod | Olympus filters | **The old set returns** | The new set | As 1a: the app cannot see it | E. Reset with Full does not clear it (E) |
+| 2. Older EPM2Mod, nothing loaded | Installed, skipped Load Looks | Olympus filters | Olympus filters | The new set | Firmware + 12 defaults | E |
+| 3. Older, old set | Loaded an earlier revision | The old set | The same set | The new set | Firmware + the same 12 in new versions | C for one update, E for 3 releases to 2 builds |
+| 4. As 3, own LUTs | Loaded own LUTs | The old set, own LUTs | The same | New versions, own LUTs | As 3, own LUTs kept | E |
+| 5. Older, new set | Loaded the newest revisions | The new set | The same set | – | Firmware only | E |
+| 6. Current, nothing loaded | Updated from 1a or 2 | Olympus filters | – | The new set | 12 defaults | E |
+| 7. Current, old set | Updated from 3, skipped Load Looks, or chose Firmware only | The old set | – | The new set | The same 12 in new versions | As 3 |
+| 8. As 7, own LUTs | Updated from 4 | The old set, own LUTs | – | New versions, own LUTs | As 7, own LUTs kept | E |
+| 9. Current, new set | Finished | The new set | – | – | Nothing to do | E |
+| 10. Newer than the app | Used a newer installer | What was loaded | Not offered | Not offered | Get the newer installer | E for packs with an unknown revision |
+
+**Properties that do not change the plan**
+
+- Own LUTs in state 5 or 9: every catalog entry is at its newest revision, so nothing needs an update. The plan is that of 5 or 9.
+- Mixed sets: an entry with an Olympus filter stays an Olympus filter.
+- A revision that the app does not know counts as new. The app keeps it.
+- An empty look pack in memory (the user loaded "all Olympus filters") is a choice. It gets the plan of 5 or 9, not the 12 defaults of 2 or 6. The app can tell them apart: state 2 has no pack in memory (I).
+
+**The two kinds of state 5**
+
+| Kind | On the older firmware | After the update | Proof |
+|---|---|---|---|
+| Written for the older firmware | Loads, looks as designed | State 7 if the new firmware has a newer revision, else 9 | E |
+| Written for the new firmware, loaded before the update or after a failed one | Loads on all three releases. The memory of the 12 entries equals that of the same records without Natural's table, so the older firmware ignores the table | State 9 | E |
+
+How far the greens of a film simulation that was fitted with the table are off without it is **U**: the test set the flag on records that were fitted without it.
+
+**Do old film simulations still look the same after an update?** Yes, for this release. For the 12 default film simulations and a set with an own LUT, the memory of the ART entries is the same on all three releases, `raw-edit-colors-4`, and `natural-regions-1` (E). What the firmware then writes to the color hardware is the same on all of them and `next-release-3`, for 12 entries in 6 synthetic jobs (E, `film_blocks.py`, one hash). No photo was compared. The text may say that they stay the same. It must not say that they may render wrong.
+
+**Events**
+
+| Event | What the ART menu does | Can the app know? | Proof |
+|---|---|---|---|
+| Update done | No change, except 1b | After a reconnect | C one update, E |
+| Update skipped | No change | After a reconnect | I |
+| Update fails partway | – | No | U |
+| Load Looks | All 12 entries change | After a reconnect | C, E |
+| Load Looks before the update, on EPM2Mod | The new set, and it stays through the update | After a reconnect | E |
+| Load Looks before the update, on Olympus firmware | Not possible: that firmware has no Load Looks text | – | E |
+| Load Looks with a damaged pack, a newer format, or no file | No change | No | E |
+| Card removed after Load Looks | No change | – | E |
+| Battery out right after "Loaded" | The new set stays | – | E |
+| Battery out while it saves | – | No | U |
+| Another camera | Its own state | Only after its own reading | I |
+| A second update later | The set stays, and becomes old if there are newer revisions | After a reconnect | E |
+| Back to an older EPM2Mod | The set stays, without Natural's table | After a reconnect with 2026.12.29 | E |
+| Back to Olympus firmware | Olympus filters, the set stays in memory | No | E |
+
+The emulator starts the other firmware with the saved settings. It does not run the update itself. One real update on a camera kept the look pack byte for byte.
+
+**Which states can the app tell apart?**
+
+| Camera firmware | Mac, USB mode MTP | Windows, Linux, USB mode Storage, card only, zip |
 |---|---|---|
-| A connected camera reported a version, so EPM2Mod runs on it | **Keep the camera's film simulations** is the main button, beside Customize. No word about first installs | – |
-| No camera is connected, or it cannot be read | "Does your camera already have EPM2Mod?" with two equal answers: "Yes, keep its film simulations" and "No, this is the first install", which writes the default ones. Customize stays | – |
-| The connected camera gives no version | The same question. Olympus's firmware and two releases that can hold a user's own look pack answer alike (see below) | – |
-| A camera with a version is connected while the question shows | The first row's screen replaces it | – |
-| The camera is unplugged after it reported a version | The first row's screen stays | – |
-| User keeps what is on the camera | No look pack is written, and a look pack on the card is not touched | Says that they stay, and how to get their newest versions later. This text waits for the camera test (section 6) |
-| User takes the default ones or chooses others | A look pack for the installer's own build. The camera's version does not matter, because it changes with this install | Load Looks is a step, as today |
-| Olympus's firmware is restored | No film simulations | As today |
-| Only film simulations | As the Film simulations tool, with the same version reducer. If the firmware is too old, **Update EPM2Mod** goes back to step 2 with EPM2Mod selected | As today |
+| Olympus | "No version". The same answer as 2026.11.30 and 2026.12.11 | Nothing |
+| 2026.11.30, 2026.12.11 | "No version": **1a, 1b, 2, 3, 4, and 5 are one state** | Nothing |
+| 2026.12.29 | 2, 3, 4, and 5 apart, and 10 for an older app | Nothing |
+| The next release | 6, 7, 8, and 9 apart, and 10 for an older app | Nothing |
 
-**Can the tool recognize Olympus's firmware over USB?** Not apart from 2026.11.30 and 2026.12.11 (I, read from the specs of both builds, not run on a camera). None of their patches changes a USB operation, the device information, or the version number 1.6, so the camera answers as with Olympus's firmware. The installer therefore asks.
+2026.12.29 has the read operation and the same memory address (I, from its specs). The look pack was read over USB on `raw-edit-colors-4` only (C). If the version is read but the look pack is not, 2 to 5 (or 6 to 9) are one state: the plan is then that of "can't read", with the version known.
+
+**States 3, 4, 7, and 8 have no users today.** Every catalog film simulation has one revision, and its record is the same in all three public releases (V). The first film simulation that gets a second revision creates these states.
+
+**Disable IBIS.** The Firmware screen and the version over USB are the same with and without it. A camera with a broken stabilizer would get the standard firmware from every "update" plan. The patched bytes can probably be read over USB (I, not tried). Until then the plan has to show this choice itself.
+
+#### Table B. The app
+
+A **reading** is `{version, look pack}` of one connection. The app reads when a camera appears. The step from Connect to Your plan takes a copy, and **the plan uses only that copy**. A later reading never changes the screen: it can only add one line with a **Read again** button. Pressing it makes a new plan.
+
+| Event | Connect | Your plan, Change film simulations | Writing | Write failed | On the camera | Checked |
+|---|---|---|---|---|---|---|
+| Camera plugged in | Reads it, then Your plan | Read. If the plan came from a card: "A camera is connected" and Read again | Nothing: not read during a write | Nothing | Read and compared with the plan (below) | Read again |
+| Camera unplugged | "Connect the camera, or choose an SD card" | Nothing. The plan stays | Nothing (card in a reader). A write over USB fails | Nothing | Nothing: expected | Nothing |
+| Another camera, or another reading | The new one counts | "This is not the camera in your plan" and Read again. The main button is off until the user selects Read again or unplugs it | The job goes on | As Your plan | "This camera does not have the new firmware yet" | Its own reading replaces the text |
+| Version read, look pack not | Plan "can't read", version known | Nothing | – | – | "Updated" only | – |
+| Nothing read, or no version | Plan "can't read" | Nothing | – | – | The steps stay | – |
+| Webcam or tethering holds the camera | "Stop the webcam first" | Nothing | – | – | The steps stay | – |
+| Card pulled | It leaves the list | "Put the SD card back", main button off, plan and list kept | The job fails: Write failed | Try again is off | Nothing: expected | Nothing |
+| Card back | Back in the list | The line goes away | – | Try again is on | Nothing | Nothing |
+| Another card | In the list | "Choose this card?" It is never chosen silently | Nothing | As Your plan | Nothing | Nothing |
+| Card full or not writable | – | – | Write failed, the reason | Stays | – | – |
+| Job fails | – | – | Write failed | – | – | – |
+| Job done | – | – | On the camera | – | – | – |
+| Main button pressed twice | – | One job | No second job | One job | – | – |
+| Page reloaded | Connect | Connect, reading taken again. An edited list is gone | Writing: the server has the job | Your plan, from a new reading | **On the camera: the server still has the job** (today: Start) | Connect |
+| Server restarted or closed | "EPM2Mod has closed" | Same | Same. The card may be incomplete | Same | Same. The page keeps the steps readable | Same |
+| Back | – | Connect. From the list: Your plan | Off | Your plan | Off: the files are written | – |
+| Home | Everything resets | Everything resets | Off | Everything resets | Everything resets | Everything resets |
+
+**Home resets everything but the cards plugged in:** reading, plan, list, Disable IBIS, zip, chosen card, job. Today `restart` keeps `reached`, `films`, and `noStabilizer`. `noStabilizer` is a fault: the next camera gets Disable IBIS because the first one did. `reached` goes away, and `films` goes into the plan.
+
+**The camera is connected again after the update**
+
+| Reading | Text | Next |
+|---|---|---|
+| New version, and the planned set | "Your camera is up to date." | Checked |
+| New version, another set, a set was planned | "The firmware is updated. Load your film simulations next." | Only the Load Looks steps stay |
+| New version, Firmware only planned | "Your camera is up to date." | Checked |
+| Old version | "The camera still has EPM2Mod 2026.12.29. Do the update steps again." | The steps stay |
+| No version | Nothing | The steps stay |
+
+This is a small addition: one reducer event and these texts. It uses the same reading as Connect, and every new firmware can be read. It works only on a Mac with USB mode MTP, so the written checks stay for everybody else.
+
+**What goes away**
+
+| Today | Then |
+|---|---|
+| `FLOWS.films` in `flow.ts`. Reached through "Film simulations only" in the Firmware step, the only way on Windows, Linux, and any Mac without the webcam part, which show no first screen with tools | Removed. States 6 to 8 get this plan by themselves. "Can't read" gets it under Other options |
+| `looksFlow.ts`, the Film simulations tool | Removed. The card on the first screen opens the same flow |
+| The Firmware and Film simulations steps, `customizing`, `reached`, `keeps` | Your plan |
+| `canMake`, which ignores the card | One rule: the plan needs a zip, or the chosen card plugged in |
+| `refused`, which goes to Start and loses the place | Write failed, with Back to Your plan |
+
+**A look pack from before on the card.** The app reads `EPM2LOOK.BIN` before it writes. If the plan writes a set, the plan says that it replaces the file. With Firmware only, the file stays, and On the camera says: "Your SD card has an older look pack. Load Looks would load that one." In "can't read", this file is also the best hint of what the user loaded, and it can hold own LUTs that exist nowhere else. Proposal: start the list from it, and name it as the source.
+
+#### How the files get to the camera
+
+The plan says **what** to deliver (firmware, set). A separate field says **how**, so another way can be added without new screens.
+
+| Way | Firmware | Set | Needs | Public releases |
+|---|---|---|---|---|
+| SD card in a reader | Yes | Yes, then Load Looks | A card reader | All |
+| Zip | Yes | Yes, then Load Looks | The user copies the files | All |
+| SD card in the camera, over USB (`Camera.write_card`, in the CLI as `install --camera`) | Yes, then the update on the camera | Yes, then Load Looks | A Mac, MTP, `usb-card-write` | 2026.12.29 |
+| Film simulations over USB (`Camera.load_looks`): **waits for the owner's decision** | – | Yes. No Load Looks by the user | As above, plus the camera in live view, a card in the camera, and 45 s at most | 2026.12.29 |
+
+`load_looks` needs no root in the Mac app: it uses the same helper as the webcam (I). It returns the set from before, which can be the undo. For the app it needs a server job that owns the camera, a state "Camera leaves during the load", and a rule for a camera that is not in live view. On 2026.11.30 and 2026.12.11 it cannot work: they have no USB operations. After a firmware update from these, it works, because the new firmware has them.
+
+**The flow needs a decision here.** The app writes only to a card in a reader. A user who connects the camera by USB in step 1 still has to take the card out for step 2, unless the app gets the third way.
+
+#### Your plan, for each state
+
+`N` counts entries. The button names what it writes.
+
+```text
+1, or can't read ─────────────────────────────────────────
+ Your plan
+ We can't read what your camera has now.
+   Firmware            EPM2Mod 2027.01.05
+   Film simulations    Our 12 defaults: Portra 400, Gold 200, ...
+ Load Looks replaces all 12 entries of your ART menu.
+ [ ] My camera's image stabilizer is broken (Disable IBIS)
+ [Write to the SD card]    Change film simulations
+ Other options: Firmware only · Film simulations only · Olympus firmware
+
+2 ────────────────────────────────────────────────────────
+ Your camera has EPM2Mod 2026.12.29 and no film simulations.
+   Firmware            2026.12.29 → 2027.01.05
+   Film simulations    Our 12 defaults: Portra 400, Gold 200, ...
+ [Write to the SD card]    Change film simulations
+ Other options: Firmware only · Disable IBIS · Olympus firmware
+
+3 ────────────────────────────────────────────────────────
+ Your camera has EPM2Mod 2026.12.29 and 12 film simulations.
+   Firmware            2026.12.29 → 2027.01.05
+   Film simulations    5 get a new version, 7 stay the same
+ [Write to the SD card]    Change film simulations
+ Other options: Firmware only · Disable IBIS · Olympus firmware
+
+4 ────────────────────────────────────────────────────────
+ As 3, with:
+   Film simulations    5 get a new version, 4 stay the same
+                       2 of your own LUTs and 1 Olympus filter stay
+
+5 ────────────────────────────────────────────────────────
+ Your camera has EPM2Mod 2026.12.29 and the newest film simulations.
+   Firmware            2026.12.29 → 2027.01.05
+   Film simulations    Stay as they are
+ [Write to the SD card]    Change film simulations
+ Other options: Disable IBIS · Olympus firmware
+
+6 ────────────────────────────────────────────────────────
+ Your camera has the newest EPM2Mod, 2027.01.05, and no film simulations.
+   Film simulations    Our 12 defaults: Portra 400, Gold 200, ...
+ [Write to the SD card]    Change film simulations
+ Other options: Install 2027.01.05 again · Disable IBIS · Olympus firmware
+
+7 ────────────────────────────────────────────────────────
+ Your camera has the newest EPM2Mod, 2027.01.05.
+   Film simulations    5 get a new version, 7 stay the same
+ [Write to the SD card]    Change film simulations
+ Other options: as 6
+
+8 ────────────────────────────────────────────────────────
+ As 7, with the film simulations line of 4.
+
+9 ────────────────────────────────────────────────────────
+ Your camera is up to date: EPM2Mod 2027.01.05 and the newest film simulations.
+ [Close]    Change film simulations
+ Other options: as 6
+
+10 ───────────────────────────────────────────────────────
+ Your camera has EPM2Mod 2027.02.01. This installer is older: 2027.01.05.
+ [Get the newest installer]
+ Other options: Olympus firmware
+
+Card pulled, any state ───────────────────────────────────
+ Put the SD card back to continue.           (main button off)
+
+Another camera, any state ────────────────────────────────
+ This is not the camera in your plan.  [Read again]
+```
+
+#### Table C. Sentences about the camera
+
+| Sentence | True because of | Keep? |
+|---|---|---|
+| "Load Looks replaces all 12 entries of your ART menu." | A, Load Looks (E) | Yes |
+| "Your camera has EPM2Mod *date*" | The reading (C) | Yes |
+| "... and no film simulations" | The reading: no pack in memory (I for 2026.12.29) | Yes, after one camera reading of 2026.12.29 |
+| "N get a new version" | The reading and the catalog | Yes |
+| "Stay as they are" (state 5) | A, update only (C once, E) | Yes |
+| "Your camera is up to date" | The reading | Only after a reading |
+| "Your SD card has an older look pack. Load Looks would load that one." | A, Load Looks loads the card's file (E) | Yes |
+| "If you skip this step, your ART menu stays as it is" | False in state 1b | **No.** Use: "Your film simulations change only when you load them." |
+| "Your camera's film simulations stay as they are" (today) | False in 1b, unclear when nothing was loaded | No, except in state 5 after a reading |
+| "The ART menu after Load Looks" (today, a title) | A | Yes |
+| "Install the EPM2Mod firmware and film simulations" (today, Firmware step) | False: it installs only the firmware | No |
+| "A first install adds these film simulations" (today) | False | No |
+| "Your camera already has EPM2Mod" (today, from a live fact) | Not proven after an unplug | No |
+| Old film simulations "may no longer render correctly" | Disproved for this release (E) | No |
+| "To reset the settings that EPM2Mod added" (restore step) | Does not clear the look pack (E) | Yes, but it must not claim to remove the film simulations |
+
+#### Where the coordinator's charts and this design differ
+
+1. `entry.mmd`, box "can't read": it holds more than state 1. On the two oldest releases and everywhere but a Mac, it holds all users.
+2. `camera.mmd` has no 1b. An update from Olympus firmware can bring an old set back without Load Looks.
+3. `entry.mmd` has no place for an own LUT with nothing to update, or for "all Olympus filters" by choice. Both follow 5 and 9.
+4. `app.mmd` ends at the steps. A page reload there goes to Start today, although the server still has the job.
+5. The list of Other options lacked Film simulations only. Without it, a user with the current EPM2Mod on Windows or Linux has to install the firmware again to change one film simulation.
+6. Test builds carry a later date than the releases (`next-release-3` is 2027.04.01). A camera with a test build is state 10 for a released installer.
 
 ### Command line, `films set` and `look pack`
 
@@ -163,6 +429,10 @@ The first run of the script compared the memory without the start in between, an
 
 The emulator does not install the update: it starts the later build with the flash settings that the earlier one left. That the update itself does not touch these settings is inferred from the camera logs, where settings survived updates.
 
+### What the ART menu shows in each state
+
+`scripts/world_states.py` ran on 2026-12-31 from Olympus firmware and the three public releases to `raw-edit-colors-4` and `natural-regions-1`: 114 checks, all passed (V, in the emulator). It reads the 12 names of the ART menu as the app would, with a pack on the card before and after Load Looks, after each update, after the way back, and after a start with the battery taken out. `scripts/reset_probe.py` shows that Reset with Full leaves the stored look pack in place. `scripts/film_blocks.py` gives one hash for what six builds write to the color hardware: `5a6434363991369f` on all of them.
+
 ## 6. Camera test plan
 
 The camera part joins the camera run of the RAW edits build, which already flashes from one build to another. It adds about 5 minutes and no flash. Two cases need a camera:
@@ -185,9 +455,9 @@ Needs: USB mode MTP and a settings snapshot. Run from this checkout with `PYTHON
 |---|---|
 | Step 1 names another version, or `newest` | The version is not read from the camera. The installer then asks or preselects, as without a camera |
 | Step 2 fails | A pack with revisions does not load on a camera. Do not release revisions |
-| Step 3 fails | An update changes the stored pack. The last commit of this branch and the button Keep are wrong |
+| Step 3 fails | An update changes the stored pack. Table A in section 4 is wrong |
 
-If step 3 passes, merge the last commit of the branch: the installer's last screen and the guide then say that an update keeps the film simulations.
+Steps 1 to 4 passed on a camera with `raw-edit-colors-4` on 2026-12-31, and a real update from `next-release-3` kept the stored pack byte for byte (reported by the coordinator).
 
 ## 7. What novice reviewers found
 
