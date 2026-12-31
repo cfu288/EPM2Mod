@@ -198,6 +198,7 @@ READ_THE_PIN = {
     "cli/src/epm2mod/cli.py:_camera_firmware",
     "cli/src/epm2mod/serve.py:App",
     "cli/src/epm2mod/serve.py:make_webcam",
+    "cli/src/epm2mod/testplan.py:_pinned_at",  # the pins of the final releases, which no later pin changes
 }
 #: Who uses the firmware date: the error text that names it, and the server.
 READ_THE_LABEL = {"cli/src/epm2mod/cammovie.py:Firmware", "cli/src/epm2mod/serve.py:webcam_firmware"}
