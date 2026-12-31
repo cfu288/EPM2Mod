@@ -152,7 +152,7 @@ jobs:
           RC: ${{ needs.plan.outputs.rc_sha256 }}
         run: release/publish.sh "$TAG" "$TITLE" "$PRERELEASE" "$COMMIT" "$CHECKED" "$PACKAGED" "$RC"
 
-  website:
+  publish-website:
     name: Publish the website with the new release
     needs: publish
     if: inputs.kind == 'final'
