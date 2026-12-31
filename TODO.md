@@ -52,6 +52,9 @@ The owner approved these on 2026-12-28.
 ## Experiments after the release
 
 - **More edits in RAW Data Edit after sharpness:** saturation, fade and split toning, individual colors, vignette, grain, and halation (`experiments/2026-12-28-raw-edit-options/NOTES.md`). They belong in RAW Data Edit and not in the film simulations, where a user can't tell whether a change is permanent or affects other film simulations (owner, 2026-12-28).
+- **Date Stamp in RAW Data Edit,** for Custom1 and Custom2 only: the date of the photo in orange digits in a corner, like a film
+  camera, with some halation. Start after the color edits and the release. Probe first: draw one orange bar in the corner before
+  the halation step. It needs a new place for code and RAM. Seven-bar digits need no font file; DSEG is under the OFL 1.1.
 - **Wake the camera on a timer with the cable unplugged.** Probe: send `per rtc setalrm_s 30` (probe B in `experiments/2026-12-11-usb-live-view/HANDS-FREE.md` on branch `feat/usb-live-view`).
 - **Fix the boot lab's card writes.** In the lab, stock firmware with no EPM2Mod code stops a growing file. It stops at 4,608 B in 512 B writes and near 145 KB in 16 KiB writes. The SD model answers every command with status 0 (`experiments/2026-12-19-usb-card-write/NOTES.md` section 4). Until this is fixed, no lab can prove a card write sequence. Next: trace the file layer above the SD driver (owner callback 0x7E5B42FC).
 - **Shorten the webcam's photo pause below 5 s.** The owner accepted 5.07-5.50 s as a known issue for the webcam release (2026-12-15). Queue 012c measured the camera ending the session's recording (0.57 s) and saving the photo (1.55 s) first. Next, run the same script on webcam-2 (queue task blocked/012b). On webcam-2 the pause was 4.26-4.46 s, so this run tells the firmware from the camera.
