@@ -378,11 +378,26 @@ def test_the_time_that_the_camera_cases_took() -> None:
             assert not c.seconds or run["seconds"] <= c.seconds, f"{c.id} took {run['seconds']} s"
 
 
+def over_the_limit(minutes: dict[str, float], labels: dict[str, str], pinned: str) -> list[str]:
+    """The builds that can still be released and whose emulator cases took too long. The limit holds for the pinned build and
+    for the build with the newest label of those with a record; every other one was replaced."""
+    newest = max(minutes, key=lambda build: labels[build])
+    return [b for b in {pinned, newest} if minutes.get(b, 0) > testcases.EMULATOR_LIMIT]
+
+
 def test_the_emulator_cases_of_a_release_take_10_minutes_at_most() -> None:
-    """The time that --record-cases kept for each build."""
+    """The time that --record-cases kept for the builds that can still be released."""
+    minutes, labels = {}, {}
     for file in (ROOT / "docs" / "release-tests").glob("*.json"):
-        ran = json.loads(file.read_text()).get("emulator_cases")
-        assert not ran or ran["minutes"] <= testcases.EMULATOR_LIMIT, file.name
+        if ran := json.loads(file.read_text()).get("emulator_cases"):
+            minutes[file.stem] = ran["minutes"]
+            labels[file.stem] = json.loads((ROOT / "data" / "builds" / file.name).read_text())["label"]
+    pinned = Path(json.loads((ROOT / "data" / "pinned-build.json").read_text())["build"]).stem
+    assert over_the_limit(minutes, labels, pinned) == []
+    newest = max(labels, key=lambda build: labels[build])
+    for build in (newest, pinned):  # the same data with one of the two too slow
+        assert over_the_limit(minutes | {build: 10.1}, labels, pinned) == [build]
+    assert over_the_limit({"old": 10.6, "new": 8.3}, {"old": "2027.03.25", "new": "2027.04.01"}, pinned) == []
 
 
 #: What puts the camera back after a case, and after a session.
