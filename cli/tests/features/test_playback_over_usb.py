@@ -23,15 +23,15 @@ from feature_checks import (
 )
 from featurecases import Bench, CameraCase, boot_lab, case
 from featurelab import Lab
-from lensswaps import ROW
+from lensswaps import ROW, name_rows
 from test_mysets import MYSET1_DIAL
 from test_myset_cycle import CYCLE, on_cycle, step
 from test_raw_sharpness import ROW as STRIP
 from test_raw_sharpness import SHARP, develop, developed, no_display
 from test_raw_art_bkt import CURSOR, CUSTOM1, CUSTOM1_MODE, PIN_HOLE
 
-from epm2mod import cammovie, camprim, camrecipes, camrestore, camrun
-from epm2mod.camera import HOLD
+from epm2mod import camlink, cammovie, camprim, camrecipes, camrestore, camrun
+from epm2mod.camera import HOLD, File
 from epm2mod.testcases import CAMERA, EMULATOR
 
 FEATURE = "playback over USB"
@@ -41,15 +41,16 @@ LIVE_VIEW = (0x5000, 0x5100)
 #: USB Mode (4 = MTP), the display of playback, INFO's displays that wait for a picture, which the lab does not decode, the
 #: Light Box row, and its value of the display.
 USB_MODE, DISPLAY, WAITING, BOX_ROW, BOX = 82, 27, (254, 255, 256), 257, 11
-#: INFO's displays with the others off, without the cable (E1.1 and E1.2 of the boot lab): six presses.
-DISPLAYS = {1: [4, BOX, 0] * 2, 0: [4, 0] * 3}
+#: What each row of INFO's displays adds to the two that are always there, without the cable (lab 2026-12-30): setting -> the
+#: value of ``DISPLAY``.
+ALWAYS, ADDS = {0, 4}, {254: 8, 255: 7, 256: 10, BOX_ROW: BOX}
 #: The firmware's USB mode in use, and its value for MTP (gen/playback-cable/PLAN.md).
 PC_STATE, MTP = 0x605EFE80, 2
 #: What the cases of the lab leave to the camera.
 NO_HANDS = "a person has to change the lens"
 LAB = "the lab changes the cable, the USB mode or the clock by itself; gen/playback-cable/PLAN.md names the camera case or says why there is none"
 #: The Debug Log's record of the choice: USB mode 2 is MTP, and photos 1 is no print screen.
-PHOTOS = {"what": {"mode": 2, "photos": 1}, "webcam": 0}
+PHOTOS = {"mode": 2, "photos": 1, "webcam": 0}
 
 
 def lab(bench: Bench) -> list[str]:
@@ -212,6 +213,75 @@ def test_rule_empty_card(bench: Bench) -> list[str]:
     return lab(bench)
 
 
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="playback-cable",
+    not_on_camera=LAB,
+    lines=(
+        "D1 ",
+        "D4 ",
+        "D7 ",
+    ),
+    covers=["playback_over_usb/deleted"],
+)
+def test_rule_deleted(bench: Bench) -> list[str]:
+    """After my computer deletes photos or writes a file to the card, PLAY shows the photos that are on the card, and only those."""
+    return lab(bench)
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="playback-cable",
+    not_on_camera=LAB,
+    lines=("D2 ",),
+    covers=["playback_over_usb/deleted-menu"],
+)
+def test_rule_deleted_menu(bench: Bench) -> list[str]:
+    """After my computer deletes the newest photo, a menu starts from the photos that are on the card."""
+    return lab(bench)
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="playback-cable",
+    not_on_camera=LAB,
+    lines=("D3 ",),
+    covers=["playback_over_usb/delete-refused"],
+)
+def test_rule_delete_waits(bench: Bench) -> list[str]:
+    """While a photo or a menu shows, my computer deletes nothing, and the camera says that it is busy."""
+    return lab(bench)
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="playback-cable",
+    not_on_camera=LAB,
+    lines=("D5 ",),
+    covers=["playback_over_usb/list-busy"],
+)
+def test_rule_list_busy(bench: Bench) -> list[str]:
+    """While the camera writes a photo, PLAY never opens an old list of photos."""
+    return lab(bench)
+
+
+@case(
+    FEATURE,
+    on=EMULATOR,
+    tool="playback-cable",
+    not_on_camera=LAB,
+    lines=("D6 ",),
+    covers=["playback_over_usb/deleted-start"],
+)
+def test_rule_deleted_start(bench: Bench) -> list[str]:
+    """After a delete, PLAY and a start, PLAY shows only photos that are on the card."""
+    return lab(bench)
+
+
 def plugged(lab: Lab, pictures: bool = False) -> None:
     """The cable is in, with a computer that holds the camera in MTP. In the lab the camera starts again first, with
     stand-ins for the pictures of playback unless ``pictures``, and with the Debug Log On after that.
@@ -233,7 +303,7 @@ def live(lab: Lab) -> bool:
 
 def photos_show(lab: Lab) -> None:
     """PLAY opens playback, and not the print screen, which has the same GUI state."""
-    with lab.expect_event("playback_usb", mode=2, photos=1, webcam=0):
+    with lab.expect_event("playback_usb", **PHOTOS):
         lab.key("PLAY", 1500)
     assert lab.until(lambda: lab.gui() == PLAYBACK), hex(lab.gui())
 
@@ -452,7 +522,15 @@ def leave_playback(c: CameraCase, how: str) -> None:
 
 def choices(c: CameraCase) -> list[Any]:
     """What the camera chose at each press of PLAY since the case began."""
-    return [r["args"] for r in c.log("playback_usb")]
+    records = [r["args"] for r in c.log("playback_usb")]
+    return [
+        {
+            "mode": r["what"]["mode"],
+            "photos": r["what"]["photos"],
+            "webcam": r["webcam"],
+        }
+        for r in records
+    ]
 
 
 @case(
@@ -460,7 +538,6 @@ def choices(c: CameraCase) -> list[Any]:
     on=CAMERA,
     seconds=30,
     card="raws",
-    camera_only=("the camera's choice",),
     covers=["playback_over_usb/play", "playback_over_usb/browse"],
 )
 def test_play_shows_my_photos(c: CameraCase) -> None:
@@ -492,7 +569,7 @@ def test_back_to_live_view(c: CameraCase) -> None:
     """From playback with the cable in, PLAY, a half press and MENU each go back to live view."""
     c.start({})
     photos(c, 1)
-    for key in ("PLAY", "HALF"):
+    for key in ("PLAY", "SHUTTER_HALF"):
         play(c)
         c.require("playback", c.lab.gui() == PLAYBACK, hex(c.lab.gui()))
         leave_playback(c, key)
@@ -511,16 +588,18 @@ def test_back_to_live_view(c: CameraCase) -> None:
 )
 def test_info_goes_through_the_displays(c: CameraCase) -> None:
     """With the cable in, INFO goes through the displays that it has without the cable: the Light Box only with its row On."""
-    c.start({**dict.fromkeys(WAITING, 0), DISPLAY: 0})
+    c.start({DISPLAY: 0})
     photos(c, 1)
-    for row, displays in DISPLAYS.items():
+    for row in (1, 0):
         c.put({BOX_ROW: row, DISPLAY: 0})
+        on = {shown for i, shown in ADDS.items() if c.lab.ask("get", id=i)}
         play(c)
-        seen = []
-        for _ in displays:
+        seen: list[int] = []
+        while 0 not in seen and len(seen) <= len(ALWAYS | on):
             c.lab.key("INFO", 1500)
             seen.append(c.lab.ask("get", id=DISPLAY))
-        c.measure(f"displays with the Light Box row at {row}", seen, displays)
+        field = f"displays with the Light Box row at {row}"
+        c.measure(field, sorted(seen), sorted(ALWAYS | on))
         leave_playback(c, "PLAY")
 
 
@@ -630,21 +709,24 @@ def test_a_restart_in_playback(c: CameraCase) -> None:
     """When my computer restarts the camera while a photo shows, it comes back over USB, and PLAY shows my photos."""
     c.start({})
     photos(c, 1)
-    play(c)
-    c.require("playback", c.lab.gui() == PLAYBACK, hex(c.lab.gui()))
 
     def restart() -> Any:
-        """Restart as ``epm2mod camera restart`` does; the new link."""
+        """Another program opens the camera, shows a photo and restarts the camera; the suite's new link."""
+        opener = c.env.env.opener
         with c.released():
-            again = camrecipes.restart_camera(
-                camrecipes.Cam(c.env.env.opener("mtp"), say=lambda _: None),
-                "mtp",
-                c.env.env.opener,
-            )
+            cam = camrecipes.Cam(opener("mtp"), say=lambda _: None)
+            camrecipes.start_shooting(cam)
+            for value in (0, 1):
+                camprim.ui_key(cam.link, camprim.Key.PLAYBACK, value)
+                cam.wait(HOLD)
+            cam.wait(3)
+            shown = camprim.gui_state(cam.link)
+            c.measure("GUI state before the restart", shown, PLAYBACK)
+            again = camrecipes.restart_camera(cam, "mtp", opener)
             assert again is not None
-            back_on = camprim.gui_state(again)
+            shown = camprim.gui_state(again)
             again.close()
-            c.measure("the screen after the restart", back_on, USB_SCREEN)
+            c.measure("GUI state after the restart", shown, USB_SCREEN)
         return c.env.link
 
     c.restarts(c.env.link, restart)
@@ -688,16 +770,202 @@ def test_raw_data_edit_from_playback(c: CameraCase) -> None:
 def test_a_snapshot_has_the_new_settings(c: CameraCase) -> None:
     """A snapshot of my camera has the settings of Sharpness, Myset Cycle and Mysets by Lens, and a restore puts them back."""
     c.start({})
+    linked = any(lens.links(c.lab))
+    c.require("no lens is linked, which would switch its Myset on", not linked, linked)
     mine = c.env.state()
     ids = [*SHARP.values(), ROW, FN_FUNCTION]
     was = {i: mine["settings"][str(i)][:2] for i in ids}
     c.measure("the links to lenses are in it", bool(mine["links"]), True)
     other = {SHARP[CUSTOM1]: 2, SHARP[CUSTOM1 + 1]: -2, ROW: 1, FN_FUNCTION: CYCLE}
     new = {i: v if was[i][0] != v else 0 for i, v in other.items()}
-    c.put(new)
+    c.put({i: v for i, v in new.items() if i != ROW})
+    # the camera takes Mysets by Lens only from its menu
+    c.wrote.add(ROW)
+    name_rows(c.lab)
+    lens.row(c.lab, "On" if new[ROW] else "Off")
     now = c.env.state()["settings"]
     c.measure("the settings changed", {i: now[str(i)][0] for i in ids}, new)
     left = [x for x in c.env.restore(mine) if x.startswith(camrestore.LEFT)]
     c.measure("what the restore left", left, [])
     now = c.env.state()["settings"]
     c.measure("the settings after it", {i: now[str(i)][:2] for i in ids}, was)
+
+
+def mine(c: CameraCase, count: int) -> list[File]:
+    """Take ``count`` photos, which stay on the card; their files, the oldest first. The Debug Log starts again after it."""
+    names = [name for _ in range(count) for name in on_card(c, c.take(1, keep=True))]
+    c.log("")
+    c.records.clear()
+    listed = {f.path: f for f in c.lab.files()}
+    return [listed[name] for name in names]
+
+
+def on_card(c: CameraCase, shots: list[dict[str, Any]]) -> list[str]:
+    """The path of the file of each shot, the newest of its name."""
+    return [
+        max(
+            (f for f in c.lab.files() if f.name == shot["name"]), key=lambda f: f.handle
+        ).path
+        for shot in shots
+    ]
+
+
+def card(c: CameraCase) -> dict[str, int]:
+    """The files on the card, path -> size, from a new session: the camera's list for the computer keeps a photo that was
+    erased in the camera until then."""
+    with c.released():
+        pass
+    return {f.path: f.size for f in c.lab.files()}
+
+
+def lists(c: CameraCase) -> list[tuple[int, int]]:
+    """Each time the camera read its list of photos again since the case began: its result, and how many photos went."""
+    records = [r["args"] for r in c.log("photo_list")]
+    return [(r["result"], r["what"]["before"] - r["what"]["after"]) for r in records]
+
+
+def shows_a_photo(c: CameraCase) -> None:
+    """Measure that playback shows a picture."""
+    c.lab.wait(2)
+    c.measure("GUI state", c.lab.gui(), PLAYBACK)
+    colors = c.lab.screenshot().convert("RGB").getcolors(720 * 480)
+    c.measure("a picture shows", colors is None or len(colors) > 16, True)
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=90,
+    shutter=3,
+    cable=True,
+    covers=["playback_over_usb/deleted", "playback_over_usb/erase"],
+)
+def test_erase_after_a_delete(c: CameraCase) -> None:
+    """Right after three photos my computer deletes the newest. PLAY shows the one before it, I erase that in the camera, and
+    every other file on the card is as before."""
+    c.start({})
+    first, second, third = mine(c, 3)
+    before = {f.path: f.size for f in c.lab.files()}
+    data = c.lab.read_file(first)
+    c.lab.remove_file(third)
+    play(c)
+    shows_a_photo(c)
+    c.measure("the list was read again", lists(c), [(0, 1)])
+    c.require("the list is right", lists(c) == [(0, 1)], lists(c))
+    c.lab._granted(["app key e"])
+    c.lab.wait(1.5)
+    c.lab.key("UP", 900)
+    c.lab.key("OK", 1500)
+    camrecipes.wait_card_idle(c.env.cam, 30.0)
+    leave_playback(c, "PLAY")
+    now = card(c)
+    gone = sorted(before.keys() - now.keys())
+    c.measure("files that went", gone, sorted([second.path, third.path]))
+    left = {path: size for path, size in before.items() if path not in gone}
+    c.measure("the other files", now, left)
+    again = next(f for f in c.lab.files() if f.path == first.path)
+    same = c.lab.read_file(again) == data
+    c.measure("the first photo has the same bytes", same, True)
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=75,
+    shutter=3,
+    cable=True,
+    covers=["playback_over_usb/photo-after-delete"],
+)
+def test_photo_after_a_delete(c: CameraCase) -> None:
+    """After my computer deletes the newest photo and I look at the others, my next photo replaces no file."""
+    c.start({})
+    first, second = mine(c, 2)
+    data = c.lab.read_file(first)
+    c.lab.remove_file(second)
+    play(c)
+    shows_a_photo(c)
+    leave_playback(c, "PLAY")
+    c.measure("the list was read again", lists(c), [(0, 1)])
+    before = card(c)
+    (new,) = on_card(c, c.take(1, keep=True))
+    now = card(c)
+    c.measure("the new photo has a name of its own", new in before, False)
+    kept = {path: size for path, size in now.items() if path != new}
+    c.measure("the other files", kept, before)
+    again = next(f for f in c.lab.files() if f.path == first.path)
+    same = c.lab.read_file(again) == data
+    c.measure("the first photo has the same bytes", same, True)
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=60,
+    shutter=1,
+    cable=True,
+    covers=["playback_over_usb/delete-refused", "playback_over_usb/deleted-menu"],
+)
+def test_a_delete_waits_for_live_view(c: CameraCase) -> None:
+    """While a photo or a menu shows, my computer cannot delete a photo, and it stays whole. In live view it can."""
+    c.start({})
+    (photo,) = mine(c, 1)
+    data = c.lab.read_file(photo)
+
+    def answer() -> int:
+        """The camera's answer to the delete."""
+        return camprim.delete_object(c.env.link, photo.handle)
+
+    play(c)
+    answers = [answer()]
+    c.lab.key("MENU", 1500)
+    c.measure("the menu opens", c.lab.gui() >> 8, 0x57)
+    answers.append(answer())
+    leave_playback(c, "MENU")
+    c.measure("answers in playback and in the menu", answers, [camlink.BUSY] * 2)
+    c.measure("deletes in the log", len(c.log("delete_refused")), 2)
+    c.measure("the photo is whole", c.lab.read_file(photo) == data, True)
+    c.measure("answer in live view", answer(), camlink.OK)
+    c.lab.key("MENU", 1500)
+    c.measure("the menu opens again", c.lab.gui() >> 8, 0x57)
+    c.measure("the list was read again", lists(c), [(0, 1)])
+    leave_playback(c, "MENU")
+
+
+@case(
+    FEATURE,
+    on=CAMERA,
+    seconds=90,
+    shutter=2,
+    cable=True,
+    covers=["playback_over_usb/deleted-start"],
+)
+def test_a_start_after_a_delete(c: CameraCase) -> None:
+    """My computer deletes the newest photo, I look at the others, and the camera starts again: PLAY shows a photo that is on
+    the card."""
+    c.start({})
+    _, second = mine(c, 2)
+    c.lab.remove_file(second)
+    play(c)
+    shows_a_photo(c)
+    leave_playback(c, "PLAY")
+    before = card(c)
+
+    def restart() -> Any:
+        """Another program restarts the camera; the suite's new link."""
+        opener = c.env.env.opener
+        with c.released():
+            cam = camrecipes.Cam(opener("mtp"), say=lambda _: None)
+            again = camrecipes.restart_camera(cam, "mtp", opener)
+            assert again is not None
+            again.close()
+        return c.env.link
+
+    c.restarts(c.env.link, restart)
+    camrun.to_live_view(c.env.link, c.lab.wait, camrun.PACE)
+    c.log("")
+    c.records.clear()
+    play(c)
+    shows_a_photo(c)
+    c.measure("the camera's choice", choices(c), [PHOTOS])
+    leave_playback(c, "PLAY")
+    c.measure("the files", card(c), before)

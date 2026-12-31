@@ -144,9 +144,9 @@ uv run python gen/myset/mkspec_lens.py "$work/myset-lens"
 # then both on webcam-19, for one camera test; it writes myset-21-log, its log dictionary and the build myset-21
 uv run python gen/myset/mkspec_both.py
 # then playback-cable on webcam-19: with the cable in and the camera in MTP, the playback button shows the photos; it writes
-# its log dictionary and the build playback-cable-2
+# its log dictionary and the build playback-cable-3
 uv run python gen/playback-cable/mkspec.py "$work/playback-cable"
-# then every feature for the next release on webcam-19; it writes the log spec, the log dictionary and the build next-release-2
+# then every feature for the next release on webcam-19; it writes the log spec, the log dictionary and the build next-release-3
 uv run python gen/next-release/mkspec.py
 # then raw-edit-saturation on raw-edit-sharpness-1: Saturation for the RAW Data Edit slots; it writes its log dictionary
 # and the build raw-edit-saturation-2
@@ -155,7 +155,7 @@ uv run python gen/raw-edit-saturation/mkspec.py "$work/raw-edit-saturation"
 # then raw-edit-probe on webcam-19, for one camera test: built-in edits of RAW Data Edit that setting 293 chooses; it writes
 # its log dictionary and the build raw-edit-probe-2
 uv run python gen/raw-edit-probe/mkspec.py "$work/raw-edit-probe"
-# then raw-edit-colors on next-release-2: Sharpness, Saturation, eight colors, Grain, Halation and All Edits for the RAW Data
+# then raw-edit-colors on next-release-3: Sharpness, Saturation, eight colors, Grain, Halation and All Edits for the RAW Data
 # Edit slots; it writes its log dictionary and the build raw-edit-colors-1
 uv run python gen/raw-edit-colors/mkspec.py "$work/raw-edit-colors"
 if [ "${1:-}" = "--check" ]; then

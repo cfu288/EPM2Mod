@@ -8,7 +8,7 @@
   "warn",
   "error"
  ],
- "note": "The dictionary of data/builds/raw-edit-colors-1.json: the events of data/logdict/events-5d1548cd715f568e.json (data/specs/usb-onoff.json) and of data/specs/myset-cycle.json, data/specs/myset-lens.json, data/specs/playback-cable.json, data/specs/raw-edit-colors.json. Written by gen/raw-edit-colors/mkspec.py.",
+ "note": "The dictionary of data/builds/next-release-3.json: the events of data/logdict/events-5d1548cd715f568e.json (data/specs/usb-onoff.json) and of data/specs/raw-edit-sharpness.json, data/specs/myset-cycle.json, data/specs/myset-lens.json, data/specs/playback-cable-2.json. Written by gen/next-release/mkspec.py.",
  "tables": {
   "bank_status": "bank_status-0adbad04",
   "card_status": "card_status-e0d07863",
@@ -138,25 +138,15 @@
   "myset_reset-72043f32",
   "iv_no_clock-ff9998e2",
   "usb_onoff-f981285a",
+  "raw_sharp_row-547c8af5",
+  "raw_sharp_set-47f0caab",
+  "raw_sharp_use-2ffdb901",
   "myset_cycle-4c365467",
   "myset_lens-760cbe93",
   "myset_link-58cac6d7",
   "lens_report-8b951bdc",
-  "playback_usb-7b2ac03e",
-  "raw_sharp_row-547c8af5",
-  "raw_sharp_set-47f0caab",
-  "raw_sharp_use-2ffdb901",
-  "raw_sat_row-a943e5d8",
-  "raw_sat_set-13062829",
-  "raw_sat_use-3ae6d008",
-  "raw_sat_gain-cdff5015",
-  "raw_edit_set-df399ed4",
-  "raw_edit_all-f7f95077",
-  "raw_edit_start-5e54ddbd",
-  "raw_edit_table-9c0add9c",
-  "raw_edit_off-1dcf936b",
-  "raw_edit_glow-4fb034a2",
-  "raw_edit_add-62c831f3",
-  "raw_edit_end-a583ce63"
+  "playback_usb-7e80d080",
+  "photo_list-29bdab63",
+  "delete_refused-e4141515"
  ]
 }

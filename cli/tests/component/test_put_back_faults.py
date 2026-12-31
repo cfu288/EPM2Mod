@@ -92,6 +92,33 @@ def test_a_shot_in_each_image_quality(world: World, quality: dict[int, int], kee
     assert world.env.close() == [] and mine(world.camera) == before
 
 
+@case("camera restore", "A test takes its own photo off my card when an older photo in another folder has the same name.", covers=["put_back/same-name"])
+@pytest.mark.parametrize("keep", [False, True])
+@pytest.mark.parametrize("new_folder", [False, True], ids=["folder there", "folder made by the photo"])
+def test_the_file_numbers_start_again(world: World, keep: bool, new_folder: bool) -> None:
+    """Camera 2026-12-30: folder 109 began at 0001 while folder 108 had an older photo 0001."""
+    old, new = "108OLYMP/PC300001.ORF", "109OLYMP/PC300001.ORF"
+    folders = {"108OLYMP", "109OLYMP"}
+    world.camera.folders |= folders
+    world.camera.card |= {"108OLYMP": b"", old: b"mine"} | ({} if new_folder else {"109OLYMP": b""})
+    world.env.close()
+    world.env = envs.CameraEnv("webcam-17", link=world.camera.link())
+    world.env.words = SimpleNamespace(build_id=bytes(8))
+
+    def check(c: CameraCase) -> None:
+        def act() -> None:
+            world.camera.card |= {"109OLYMP": b"", new: b"a new photo"}
+            world.camera.free -= len(b"a new photo")
+
+        shots = c.env.collect(c, 1, act, keep=keep, kinds=("ORF",))
+        c.measure("shots", [shot["name"] for shot in shots], ["PC300001.ORF"])
+
+    outcome, why, _ = world.case(case_of(check, shutter=0))
+    assert outcome == "passed", why
+    assert world.env.moved == [new] and world.env.close() == []
+    assert world.camera.card[old] == b"mine" and new not in world.camera.card
+
+
 def case_of(check: Callable[[CameraCase], None], shutter: int = 1) -> Any:
     return SimpleNamespace(check=check, shutter=shutter, shares="")
 

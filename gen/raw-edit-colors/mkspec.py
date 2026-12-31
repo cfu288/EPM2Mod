@@ -1,4 +1,4 @@
-"""Write the spec raw-edit-colors, the log spec and dictionary, and the build raw-edit-colors-1: next-release-2 with Saturation,
+"""Write the spec raw-edit-colors, the log spec and dictionary, and the build raw-edit-colors-1: next-release-3 with Saturation,
 Color, Hue, Saturation of that color, Luminance, Grain, Halation and All Edits on the Custom1 and Custom2 strips of RAW Data Edit.
 
     uv run python gen/raw-edit-colors/mkspec.py WORKDIR
@@ -48,9 +48,9 @@ sharp, runner = sat.sharp, sat.runner
 
 NAME, BASE_BUILD, BUILD, LABEL = (
     "raw-edit-colors",
-    "next-release-2",
+    "next-release-3",
     "raw-edit-colors-1",
-    "2027.03.30",
+    "2027.04.03",
 )
 AREAS = {
     ".p01": ("p01", "p01"),  # only tables
@@ -156,9 +156,10 @@ EVENTS = [
          "Mode; weight = how strong the noise and the glow are, of 256",
          [{"name": "use", "format": "hex", "fields": parts("edits", ("slot", SLOT), "mode")},
           {"name": "weight", "format": "hex", "fields": halves(("grain", "dec"), ("halation", "dec"))}]),
-        ("table", "The color table of the development is ready: regions = a bit for each of its regions that is on. build.way says what became of Natural's own color "
-         "regions: they stay, they stay, but the one for pale yellow and green goes first and another goes, because the edit touches yellow or green, the picture has none, or the "
-         "edit replaces them. build.why = why it replaces them; build.arcs = the parts of the hue circle that the edit needs, 7 = more than 6",
+        ("table", "The color table of the development is ready: regions = a bit for each of its regions that is on. build.way = what "
+         "became of Natural's own regions: kept = all of them work as before; region 9 first = the edit changes yellow or green, so the "
+         "region of pale yellow-green goes before the others and region 7 goes; no regions = the picture has none; replaced = only the edit "
+         "works. build.why = why it is replaced. build.arcs = the parts of the hue circle that the edit needs, 7 = more than 6",
          [{"name": "regions", "format": "hex"},
           {"name": "build", "format": "hex", "fields": parts(("way", WAYS), "arcs", ("why", WHYS))}]),
         ("off", "A RAW development does not take the color edits of its slot, because its filter, Dramatic Tone, switches the color stage off",
@@ -267,7 +268,7 @@ def main():
         assert o.get(a, n) == stock[a - C.BASE : a - C.BASE + n], hex(a)
         return o.get(a, n)
 
-    handlers = runner.handlers(blk)
+    handlers = runner.handlers(stock)  # next-release-3 has code in p04 and p34, which end two of the runs
     names, spans = [], {}
     for section, (first, last) in AREAS.items():
         run = runner.run_of(handlers, first, last=last)
@@ -368,7 +369,7 @@ def main():
         "sets the slot's rows to 0, On brings the values back). Each slot keeps its own values in the two unused arrays of the tags "
         "0x5F01 and 0x5F11, which setting 293 clears after Reset Full. A development with the slot gets its own color table, and the "
         "passes of Star Light and Soft Focus make its grain and its halation. RUN puts all this in place before the development and takes "
-        "it away after it. The code is in place of the PENPAL developer commands `sdk api` p03, p05 to p11 and p13 to p33 "
+        "it away after it. The code is in place of the PENPAL developer commands `sdk api` p01, p03, p05 to p11 and p13 to p33 "
         "(gen/raw-edit-colors/). In place of data/specs/%s.json: needs the specs of data/builds/%s.json before it, and a log spec after it "
         "for its events." % (sharp.NAME, sharp.BASE_BUILD),
         o.ops,

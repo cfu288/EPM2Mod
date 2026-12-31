@@ -1,6 +1,6 @@
 {
  "name": "raw-edit-colors",
- "description": "Nine rows on the Custom1 and Custom2 strips of RAW Data Edit, before Noise Filter: Sharpness and Saturation of the whole picture (-2 to +2), Color, then Hue, Saturation and Luminance of that color (-7 to +7), Grain and Halation (0 to 7), and All Edits (Off sets the slot's rows to 0, On brings the values back). Each slot keeps its own values in the two unused arrays of the tags 0x5F01 and 0x5F11, which setting 293 clears after Reset Full. A development with the slot gets its own color table, and the passes of Star Light and Soft Focus make its grain and its halation. RUN puts all this in place before the development and takes it away after it. The code is in place of the PENPAL developer commands `sdk api` p03, p05 to p11 and p13 to p33 (gen/raw-edit-colors/). In place of data/specs/raw-edit-sharpness.json: needs the specs of data/builds/webcam-19.json before it, and a log spec after it for its events.",
+ "description": "Nine rows on the Custom1 and Custom2 strips of RAW Data Edit, before Noise Filter: Sharpness and Saturation of the whole picture (-2 to +2), Color, then Hue, Saturation and Luminance of that color (-7 to +7), Grain and Halation (0 to 7), and All Edits (Off sets the slot's rows to 0, On brings the values back). Each slot keeps its own values in the two unused arrays of the tags 0x5F01 and 0x5F11, which setting 293 clears after Reset Full. A development with the slot gets its own color table, and the passes of Star Light and Soft Focus make its grain and its halation. RUN puts all this in place before the development and takes it away after it. The code is in place of the PENPAL developer commands `sdk api` p01, p03, p05 to p11 and p13 to p33 (gen/raw-edit-colors/). In place of data/specs/raw-edit-sharpness.json: needs the specs of data/builds/webcam-19.json before it, and a log spec after it for its events.",
  "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
  "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
  "_events": [
@@ -225,7 +225,7 @@
    "id": 2868,
    "name": "raw_edit_table",
    "level": "info",
-   "doc": "The color table of the development is ready: regions = a bit for each of its regions that is on. build.way says what became of Natural's own color regions: they stay, they stay, but the one for pale yellow and green goes first and another goes, because the edit touches yellow or green, the picture has none, or the edit replaces them. build.why = why it replaces them; build.arcs = the parts of the hue circle that the edit needs, 7 = more than 6",
+   "doc": "The color table of the development is ready: regions = a bit for each of its regions that is on. build.way = what became of Natural's own regions: kept = all of them work as before; region 9 first = the edit changes yellow or green, so the region of pale yellow-green goes before the others and region 7 goes; no regions = the picture has none; replaced = only the edit works. build.why = why it is replaced. build.arcs = the parts of the hue circle that the edit needs, 7 = more than 6",
    "args": [
     {
      "name": "regions",

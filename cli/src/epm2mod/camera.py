@@ -24,7 +24,7 @@ import math
 import re
 import struct
 import threading
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePath
@@ -167,11 +167,22 @@ class Setting:
 
 @dataclass(frozen=True)
 class File:
-    """A photo or a movie on the card: its number in the camera's list, its name and its size in bytes."""
+    """A photo or a movie on the card: its number in the camera's list, its name, its size in bytes, and its folder, such as
+    ``109OLYMP``.
+
+    The camera numbers its files from 0001 again, so two folders can have a file of one name. ``folder`` is empty when the
+    camera does not name it.
+    """
 
     handle: int
     name: str
     size: int
+    folder: str = ""
+
+    @property
+    def path(self) -> str:
+        """The folder and the name, such as ``109OLYMP/PC300001.ORF``: only one file on the card has it."""
+        return f"{self.folder}/{self.name}" if self.folder else self.name
 
 
 @dataclass(frozen=True)
@@ -748,9 +759,9 @@ class Camera(Menu):
         """
 
         def card() -> set[str]:
-            """The names of all files."""
+            """The paths of all files."""
             self.sync()
-            return {file.name for file in self.files()} | set(self.root_files())
+            return {file.path for file in self.files()} | set(self.root_files())
 
         self._open_session()
         left: list[str] = []
@@ -792,14 +803,21 @@ class Camera(Menu):
             UnavailableError: the link failed.
         """
         before = {file.handle: file for file in known}
-        out = []
-        for handle in camprim.object_handles(self.link):
-            if handle not in before:
-                info = camprim.object_info(self.link, handle)
-                if info.folder:
-                    continue
-            out.append(before.get(handle) or File(handle, info.name, info.size))
-        return out
+        handles = camprim.object_handles(self.link)
+        new = self._named(handles - before.keys(), handles)
+        old = [before[h] for h in handles if h in before]
+        return sorted(old + new, key=lambda file: file.handle)
+
+    def _named(self, handles: Iterable[int], listed: Collection[int]) -> list[File]:
+        """The files among ``handles``, with their folders, which are read once each when the camera has ``listed`` them."""
+        infos = {h: camprim.object_info(self.link, h) for h in sorted(handles)}
+        files = {h: info for h, info in infos.items() if not info.folder}
+        for parent in {i.parent for i in files.values()}.intersection(listed):
+            infos[parent] = camprim.object_info(self.link, parent)
+        names = {h: info.name for h, info in infos.items() if info.folder}
+        return [
+            File(h, i.name, i.size, names.get(i.parent, "")) for h, i in files.items()
+        ]
 
     def sync(self) -> None:
         """Update the camera's list of files to match the card.
@@ -1143,13 +1161,13 @@ class Camera(Menu):
                 continue
             if camrecipes.sync_objects(self.cam) != camlink.OK:
                 continue
-            found = camprim.object_handles(self.link) - before
+            listed = camprim.object_handles(self.link)
+            found = listed - before
             if found != new:
                 new, start = found, self.cam.clock()
             if len(new) >= count:
                 break
-        infos = {h: camprim.object_info(self.link, h) for h in sorted(new)}
-        return [File(h, i.name, i.size) for h, i in infos.items() if not i.folder]
+        return self._named(new, listed) if new else []
 
     def develop(
         self, raw: File, values: Mapping[int, int], row: str = camdevelop.ROWS[0]
@@ -1178,16 +1196,21 @@ class Camera(Menu):
         if self.unlisted:
             self.restart()
         self._shoot()
-        last = camprim.object_info(self.link, max(camprim.object_handles(self.link)))
+        files = self.files()
+        # a restart gives the files other handles
+        mine = [
+            f
+            for f in files
+            if f.name == raw.name and raw.folder in ("", f.folder or raw.folder)
+        ]
+        if not mine:
+            raise camdevelop.DevelopError(f"{raw.name} is not on the card")
+        last = max(files, key=lambda f: f.handle)
         # by the running number; the same one is the JPEG that the camera saved with the RAW
-        if not last.folder and last.name[4:8] > raw.name[4:8]:
+        if (last.folder, last.name[4:8]) > (mine[-1].folder, raw.name[4:8]):
             raise camdevelop.DevelopError(
                 f"{raw.name} is not the last picture on the card, {last.name} is"
             )
-        # a restart gives the files other handles
-        mine = [f for f in self.files() if f.name == raw.name]
-        if not mine:
-            raise camdevelop.DevelopError(f"{raw.name} is not on the card")
         taken = self.photo_info(mine[-1]).taken
         place = camrecipes.menu_cursor(self.cam)
         count = 0

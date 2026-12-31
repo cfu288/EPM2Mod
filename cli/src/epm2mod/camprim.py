@@ -491,15 +491,18 @@ def object_handles(link: Transport) -> set[int]:
 
 @dataclass(frozen=True)
 class ObjectInfo:
-    """One object of the camera's list: its file name, size in bytes, and whether it is a folder."""
+    """One object of the camera's list: its file name, size in bytes, whether it is a folder, and the handle of the folder it
+    is in (0: none).
+    """
 
     name: str
     size: int
     folder: bool
+    parent: int = 0
 
 
 def object_info(link: Transport, handle: int) -> ObjectInfo:
-    """Return an object's name, size and kind (GetObjectInfo).
+    """Return an object's name, size, kind and folder (GetObjectInfo).
 
     Args:
         link: The open camera link.
@@ -520,9 +523,10 @@ def object_info(link: Transport, handle: int) -> ObjectInfo:
     """
     data = _ok(link, 0x1008, [handle])
     kind, size = struct.unpack_from("<HxxI", data, 4)
+    (parent,) = struct.unpack_from("<I", data, 38)
     count = data[52]  # a PTP string: UTF-16 units with the final 0, then the units
     name = data[53 : 53 + 2 * count].decode("utf-16-le").rstrip("\0")
-    return ObjectInfo(name, size, kind == FOLDER)
+    return ObjectInfo(name, size, kind == FOLDER, parent)
 
 
 def read_object(link: Transport, handle: int, size: int) -> bytes:

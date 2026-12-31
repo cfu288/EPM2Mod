@@ -323,6 +323,9 @@ def run(
             # only here: with a lens, mysets.movie_button stops at 0x7E69053A, where the movie exposure divides by
             # statistics of the picture that the emulator does not have
             test_lens_mysets.put_on(lab, test_lens_mysets.L17)
+        if name.split(".")[0] in ("playback over USB", "Light Box"):
+            lab.ask("put", values={82: 4})  # USB Mode MTP
+            lab.ask("cable")
         link: Any = Recorded(SlowLink(lab, folder, *TIMING[timing], seed))
         for info, value in (quality or {}).items():
             for n in range(1, 9):

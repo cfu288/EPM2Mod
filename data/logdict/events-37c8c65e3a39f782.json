@@ -8,7 +8,7 @@
   "warn",
   "error"
  ],
- "note": "The dictionary of data/builds/raw-edit-colors-1.json: the events of data/logdict/events-5d1548cd715f568e.json (data/specs/usb-onoff.json) and of data/specs/myset-cycle.json, data/specs/myset-lens.json, data/specs/playback-cable.json, data/specs/raw-edit-colors.json. Written by gen/raw-edit-colors/mkspec.py.",
+ "note": "The dictionary of data/builds/raw-edit-colors-1.json: the events of data/logdict/events-5d1548cd715f568e.json (data/specs/usb-onoff.json) and of data/specs/myset-cycle.json, data/specs/myset-lens.json, data/specs/playback-cable-2.json, data/specs/raw-edit-colors.json. Written by gen/raw-edit-colors/mkspec.py.",
  "tables": {
   "bank_status": "bank_status-0adbad04",
   "card_status": "card_status-e0d07863",
@@ -142,7 +142,9 @@
   "myset_lens-760cbe93",
   "myset_link-58cac6d7",
   "lens_report-8b951bdc",
-  "playback_usb-7b2ac03e",
+  "playback_usb-7e80d080",
+  "photo_list-29bdab63",
+  "delete_refused-e4141515",
   "raw_sharp_row-547c8af5",
   "raw_sharp_set-47f0caab",
   "raw_sharp_use-2ffdb901",
@@ -153,7 +155,7 @@
   "raw_edit_set-df399ed4",
   "raw_edit_all-f7f95077",
   "raw_edit_start-5e54ddbd",
-  "raw_edit_table-c3f1f805",
+  "raw_edit_table-e81ac7bc",
   "raw_edit_off-1dcf936b",
   "raw_edit_glow-4fb034a2",
   "raw_edit_add-62c831f3",

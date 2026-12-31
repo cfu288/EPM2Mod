@@ -17,8 +17,8 @@ const host = await imp('host/boot.mjs');
 const { createE101 } = await imp('src/boot/e101.mjs');
 const { compose } = await imp('src/boot/e101screen.mjs');
 const { press, release } = await imp('src/boot/e101keys.mjs');
-const { R, PC, D0, D1, A0, A3, MDR } = await imp('src/boot/bootlab.mjs');
-const { buildFat16 } = await imp('src/boot/e101card.mjs');
+const { R, PC, D0, D1, A0, A1, A2, A3, SP, MDR } = await imp('src/boot/bootlab.mjs');
+const { buildFat16, listFat } = await imp('src/boot/e101card.mjs');
 
 const [bin, stateFile, cardDir, outDir, before] = process.argv.slice(2);
 const fw = host.readBin(bin, 'E101');
@@ -28,16 +28,22 @@ const PC_STATE = 0x605EFE80, LIVE_ON = 0xBF0EB7F4, WRITES_OFF = 0xBF0EB7FC, EV =
 const CONNECTED = 0x3000049;
 const hex = (x) => '0x' + (x >>> 0).toString(16);
 
-function start({ card = cardDir, state, cable = false }) {
+function start({ cardImg, card = cardDir, state, cable = false }) {
   const e = createE101({
-    rom: fw.rom, blocks: fw.blocks, flashState: state, card: card ? buildFat16(host.folderTree(card)).img : null,
+    rom: fw.rom, blocks: fw.blocks, flashState: state, card: cardImg ?? (card ? buildFat16(host.folderTree(card)).img : null),
     rtc: host.rtcSeconds('2026-12-26T12:00:00'), fast: false, cam: false, img: false, flashWrites: true, tilt: null,
     takeFake: [0x19, 0x2A], apiFake: Array.from({ length: 64 }, (_, i) => `80:${i.toString(16)}`),
   });
+  // without it a card access can end with a false error, and PLAY opens the card warning 0x3002 (as in lab-serve.mjs)
+  if (e.sdCmd && e.card) { const command = e.sdCmd; e.sdCmd = (c) => { if (e.r16(c + 14) === 3) e.w32(c + 48, 0); return command(c); }; }
   if (cable) e.ports &= ~8;      // port 3, key 0x400: the cable is in before the first instruction
-  const s = { e, stop: null, gui: 0, guis: [], codes: [], posts: [], logs: [], usb: [], prints: [], inject: null, rx: [] };
+  const s = { e, stop: null, gui: 0, guis: [], codes: [], posts: [], logs: [], usb: [], prints: [], lists: [], refused: [], nodes: [], errors: [], mounts: 0, call: null, inject: null, rx: [] };
   e.hook(0x7ECD1D9F, 'check15', () => { R[D0] = 1; });
-  e.hook(0x7E44B0DA, 'S-RXSTAT', () => e.ret(s.rx.length ? 1 : 0));
+  e.hook(0x7E44B0DA, 'S-RXSTAT', () => {
+    if (!s.call?.pad) return e.ret(s.rx.length ? 1 : 0);
+    const { fn, request, answer, pad } = s.call;      // `ptp` below
+    s.call = Array.from(R); R[A0] = request; R[A1] = answer; R[A2] = fn | 0; R[SP] -= 64; R[PC] = pad;
+  });
   e.hook(0x7E44B0BA, 'S-RXDATA', () => e.ret(s.rx.length ? s.rx.shift() : 0));
   e.hook(0x7E44E8D5, 'S-RXFAST', () => { if (s.rx.length) R[PC] = 0x7E44E8DE; });
   e.hook(0x7ECD3975, 'info4018', () => { if ((R[D0] & 0xffff) === 4018) e.ret(1); });
@@ -47,10 +53,15 @@ function start({ card = cardDir, state, cable = false }) {
   e.hook(0x7ECD6574, 'subapp', () => s.codes.push(R[D0] >>> 0));       // a sub-app change that a handler asks for
   e.hook(0x7ED01004, 'usb-screen-choice', () => s.usb.push('99'));       // event 99's own work: print or USB screen
   e.hook(0x7E4C9531, 'log_put', () => {
-    if ((R[D0] & 0xffff) !== EV) return;
-    const w = R[D1] >>> 0;
+    const w = R[D1] >>> 0, id = R[D0] & 0xffff;
+    if (id === EV + 1) s.lists.push(`result ${w}, ${R[A0] & 0xffff} -> ${R[A0] >>> 16}`);
+    if (id === EV + 2) s.refused.push(`handle ${w}, GUI ${hex(R[A0])}`);
+    if (id !== EV) return;
     s.logs.push(`mode ${w & 255} photos ${(w >>> 8) & 255} webcam ${R[A0] >>> 0}`);
   });
+  e.hook(0x7F0960FE, 'MOUNT', () => { s.mounts++; });                   // the camera reads its list of photos again
+  e.hook(0x7E5AF34D, 'node', () => s.nodes.push(R[D1] >>> 0));          // the number of a photo that the camera looks up
+  e.hook(0x7E426D4B, 'error', () => s.errors.push(hex(R[D0])));
   s.run = (ms) => { if (s.stop) return; const r = e.run({ maxLabMs: ms, maxMs: 1200000 }); if (r.why !== 'labtime') s.stop = `${r.why} at ${hex(r.pc ?? 0)}`; };
   s.key = (k, after = 900) => { press(e, k); s.run(120); release(e, k); s.run(after); };
   s.event = (event, after = 1500) => { s.inject = event; s.key('UP', after); };
@@ -78,6 +89,44 @@ function start({ card = cardDir, state, cable = false }) {
   s.run(4000); s.sh(':');
   return s;
 }
+// The list of photos after the computer changed the card (D lines): five photos in two folders, the newest a RAW with its
+// JPEG. `ptp` calls an operation's handler, which the lab has no USB for.
+const CARD_WRITE = 0x7E9B8F3C, TOTAL = 0x6053C4E4, LIST = 0x6053C688, BUSY = '0x2019', OK = '0x2001';
+const OPEN_SESSION = 0x7F09368A, DELETE = (s) => s.e.r32(0x7F0899FA) >>> 0;
+function fivePhotos() {
+  const folder = fs.mkdtempSync(path.join(outDir, 'five-'));
+  const from = path.join(cardDir, 'DCIM', '100OLYMP'), raw = fs.readFileSync(path.join(from, fs.readdirSync(from)[0])).subarray(0, 65536);
+  for (const name of ['100OLYMP/PB130001.ORF', '100OLYMP/PB130002.ORF', '100OLYMP/PB130003.ORF', '101OLYMP/PB130004.ORF', '101OLYMP/PB130005.ORF', '101OLYMP/PB130005.JPG']) {
+    fs.mkdirSync(path.join(folder, 'DCIM', path.dirname(name)), { recursive: true });
+    fs.writeFileSync(path.join(folder, 'DCIM', name), raw);
+  }
+  return folder;
+}
+function ptp(s, fn, ...params) {
+  const e = s.e, pad = 0x00014800, request = 0x00015100, answer = 0x00015000;
+  e.wr(request, new Uint8Array(64)); e.wr(answer, new Uint8Array(64)); params.forEach((v, i) => e.w32(request + 16 + 4 * i, v));
+  e.wr(pad, [0xF0, 0xF2, 0xCB]);      // calls (a2), in the console's task while it waits for a key
+  e.hook(pad + 2, 'answered', () => { for (const r of [0, 1, 2, 3, 4, 5, 6, 7, 8, 11]) R[r] = s.call[r]; s.call = null; e.ret(0); });
+  s.call = { fn, request, answer, pad };
+  for (let i = 0; i < 100 && s.call && !s.stop; i++) s.run(50);
+  return s.call ? 'no answer' : hex(e.r16(answer));
+}
+function objects(s) {          // the computer's list of files: [handle, name]
+  const out = [];
+  for (let at = 0xBDDD6000; s.e.r32(at) >>> 0 !== 0xDEADDEAD && out.length < 100; at += 48) {
+    const name = Array.from({ length: 11 }, (_, i) => String.fromCharCode(s.e.r8(at + 24 + i))).join('');
+    if (s.e.r32(at) && !(s.e.r32(at + 44) & 0x10000)) out.push([s.e.r32(at) >>> 0, name]);
+  }
+  return out;
+}
+const remove = (s, name) => ptp(s, DELETE(s), objects(s).find(([, n]) => n.startsWith(name))?.[0] ?? 0xBAD, 0);
+const photosOnCard = (s) => objects(s).length;
+function look(s, action) {     // what the camera did with its list
+  s.nodes.length = s.errors.length = s.lists.length = s.refused.length = s.mounts = 0; action(s);
+  return { mounts: s.mounts, total: s.e.r32(TOTAL) >>> 0, state: s.e.r16(LIST), nodes: [...new Set(s.nodes)], errors: s.errors.slice(), lists: s.lists.slice(), refused: s.refused.slice(), gui: s.gui };
+}
+const five = () => { const s = tether({ card: five.card ??= fivePhotos() }); ptp(s, OPEN_SESSION, 1); return s; };
+const told = (r) => JSON.stringify(r);
 // The settings of every flow; INFO's three displays that wait for a decoded picture (254-256) are off.
 const SETTINGS = { 82: 4, 27: 0, 254: 0, 255: 0, 256: 0, 257: 1 };
 const LIVE_VIEW = (s) => [0x51, 0x53].includes(s.gui >> 8);
@@ -154,7 +203,16 @@ if (before) {   // webcam-17 on the camera, 2026-12-26
   flow('E12', () => tether({ webcam: true }), (s, step) => { const p = step(PLAY), q = step(PLAY); return [p.gui === '0x3000' && p.event99 === 1 && p.logs.join() === 'mode 2 photos 0 webcam 1' && q.gui === '0x3000' && !q.codes.length, `webcam session: PLAY ${say(p)}; PLAY ${say(q)}`]; });
   flow('E13', boot, (s, step) => { s.e.w32(PC_STATE, 2); const p = step(PLAY), q = step(PLAY); return [p.gui === '0x3000' && p.event99 === 0 && !p.logs.length && q.gui === '0x5100', `no cable, the mode word 2 by hand: PLAY ${say(p)}; PLAY ${say(q)}`]; });
   flow('E15', () => tether({ card: none }), (s, step) => { const p = step(PLAY); s.shot('E15-empty'); const q = step(PLAY); return [p.event99 === 0 && q.gui === '0x5100', `empty card: PLAY ${say(p)}; PLAY ${say(q)}`]; });
+  // the computer changed the card
+  flow('D1', five, (s) => { const n = look(s, PLAY); PLAY(s); const d = remove(s, 'PB130004'), r = look(s, PLAY); s.shot('D1'); const b = look(s, (x) => { x.key('LEFT'); x.key('RIGHT'); }); PLAY(s); const again = look(s, PLAY); return [n.mounts === 0 && n.total === 5 && d === OK && r.mounts === 1 && r.total === 4 && r.state === 2 && r.gui === 0x3000 && r.lists.join() === 'result 0, 5 -> 4' && !r.errors.length && Math.max(...r.nodes, ...b.nodes) === 4 && !b.errors.length && again.mounts === 0 && again.gui === 0x3000, `nothing deleted: ${told(n)}; a photo deleted: PLAY ${told(r)}; LEFT, RIGHT ${told(b)}; the next PLAY ${told(again)}`]; });
+  flow('D2', five, (s) => { const d = [remove(s, 'PB130005ORF'), remove(s, 'PB130005JPG')], r = look(s, (x) => x.key('MENU', 2000)); return [d.join() === `${OK},${OK}` && r.mounts === 1 && r.total === 4 && r.gui >> 8 === 0x57 && !r.errors.length, `the newest photo deleted, MENU: ${told(r)}`]; });
+  flow('D3', five, (s) => { PLAY(s); const n = photosOnCard(s), p = look(s, (x) => { x.d = remove(x, 'PB130001'); }), dp = s.d; s.key('MENU', 2000); const m = look(s, (x) => { x.d = remove(x, 'PB130001'); }), dm = s.d, kept = photosOnCard(s) === n; for (let i = 0; i < 4 && !LIVE_VIEW(s); i++) s.key('MENU'); const dl = remove(s, 'PB130001'); return [dp === BUSY && dm === BUSY && p.refused.length === 1 && m.refused.length === 1 && kept && dl === OK && photosOnCard(s) === n - 1, `a delete while a photo shows ${dp} ${p.refused}, in the menu ${dm} ${m.refused}, the files stay ${kept}, in live view ${dl}`]; });
+  flow('D4', five, (s) => { const d = objects(s).map(([, name]) => remove(s, name)), r = look(s, PLAY); s.shot('D4'); PLAY(s); return [d.every((x) => x === OK) && r.mounts === 1 && r.total === 0 && r.gui === 0x3000 && LIVE_VIEW(s), `all ${d.length} files deleted: PLAY ${told(r)}, then GUI ${hex(s.gui)}`]; });
+  flow('D5', five, (s, step) => { remove(s, 'PB130003'); s.e.w16(LIST, 3); let r; const p = step((x) => { r = look(x, (y) => y.key('PLAY', 4500)); }); s.e.w16(LIST, 2); s.live(false); const q = look(s, PLAY); return [r.mounts === 0 && p.logs.join() === 'mode 2 photos 0 webcam 0' && p.event99 === 1 && r.lists.join() === 'result 65535, 5 -> 5' && q.total === 4 && q.gui === 0x3000, `a photo is being written: PLAY ${say(p)}, ${r.lists}; when it is ready: ${told(q)}`]; });
+  flow('D6', five, (s) => { remove(s, 'PB130002'); PLAY(s); PLAY(s); unplug(s); s.run(3000); const t = start({ state: JSON.parse(JSON.stringify(s.e.flashStateDoc())), cardImg: s.e.card.img }); for (let i = 0; i < 6 && !LIVE_VIEW(t); i++) t.key('MENU', 600); const r = look(t, PLAY); return [r.total === 4 && r.gui === 0x3000 && Math.max(...r.nodes) <= 4 && !t.stop, `a delete, PLAY, off and on: PLAY ${told(r)}`]; });
+  flow('D7', five, (s) => { const w = ptp(s, s.e.r32(CARD_WRITE) >>> 0, 3), r = look(s, PLAY); return [r.mounts === 1 && r.total === 5 && r.gui === 0x3000, `the computer wrote a file (its close: ${w}): PLAY ${told(r)}`]; });
 }
+if (five.card) fs.rmSync(five.card, { recursive: true });
 fs.rmSync(none, { recursive: true });
 console.log(`${checks.filter(Boolean).length} of ${checks.length} pass`);
 process.exit(checks.length && checks.every(Boolean) ? 0 : 1);
