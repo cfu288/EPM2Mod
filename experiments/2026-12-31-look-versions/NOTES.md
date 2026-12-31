@@ -27,7 +27,18 @@ Users never see the level. They see the date that the camera's Firmware screen s
 
 - **Catalog.** `fits` lists the fit files of a film simulation, oldest first. The position in the list is the revision number, and a new fit goes at the end. The level comes from the record itself (byte 161), so nobody has to state it.
 - **Choice.** A tool takes the newest revision whose level the firmware has. With no such revision, it does not offer the film simulation.
-- **Firmware list.** `catalogue.json` lists each final release with its level. A date that is not in the list counts as the newest listed release before it. A date before the first one is too old. The installer also knows its own build, whose level it gets from the build's specs.
+- **Firmware list.** `web/scripts/export_films.py` makes the list from the tags of the final releases: each date, with the level that the specs of the pinned build at that tag give. Nobody writes a row. The website's workflow makes the list again before it builds the site, and a test fails when the committed list differs from the tags. The installer also knows its own build, whose level it gets from the build's specs.
+- **Dates that are not in the list.** The table below gives the level, and why it is safe.
+
+| The camera shows | Look level | Why this is safe |
+|---|---|---|
+| A date before 2026.11.30 | 0: the tool refuses | Those builds kept film simulations in other ways, and most cannot load a look pack |
+| A date between two releases (a test build) | That of the release before the date | A test build may read less than that release. The camera then ignores byte 161, and the colors differ slightly |
+| A date after the newest release that the tool knows | That of the newest release or of the installer's own build | Releases only add. A later test build that reads less shows slightly different colors, as above |
+| A test build with an invented date in the future, such as 2027.04.02 | As the row above | Same. If the build reads more than the tool thinks, it gets the older revision, which every firmware shows |
+| No date (Olympus's firmware) | None: the selected version counts | Load Looks is not in its menu, so the file on the card does nothing |
+
+In each row the worst case is slightly different colors. A pack that would do more harm than that has a higher format version, and the camera answers **Bad file**.
 - **Own LUTs.** The fitter already fits each LUT without and with the table. The browser saves the best of both kinds, so one saved film simulation serves both levels. Its revision is 0, which means "not from the catalog". Records made before this change have 0 too.
 
 ### The look pack
@@ -45,7 +56,7 @@ V, read from the committed specs: the loaders `card-looks-9` (2026.11.30), `card
 | Source | What it gives | |
 |---|---|---|
 | The camera in USB mode MTP | The date, read from the running firmware. On macOS in the installer. A firmware without that operation (Olympus's, and early EPM2Mod) gives nothing | V |
-| `DCOLYMP/E1019999.BIN` on the card | The date inside the update file that the installer wrote. The install guide says you can leave the file on the card. It says what was last put on this card, and the camera has it only if the update was run | V for the date in the file, I that the camera runs it |
+| `DCOLYMP/E1019999.BIN` on the card | The date inside the update file that the installer wrote. The install guide says you can leave the file on the card. It says what was last copied to this card. The camera has it only if the update was run, so the tools preselect it, say where it comes from, and never call it detected | V for the date in the file, U whether the camera runs it |
 | EXIF of a photo | `Software` is `Version 1.6` for every build (V, checked on a photo from an EPM2Mod camera). `Image Description` has a film simulation's name, which gives no version | No use |
 | `EPM2LOG.BIN` | An id of the log's dictionary, and only when Debug Log is On, which it is not for users | No use |
 | `EPM2LOOK.BIN` | Says nothing about the firmware | No use |
@@ -87,7 +98,7 @@ The version is shown while you choose the film simulations and while you choose 
 | Camera's version is newer than the installer knows | It is used with the level of the newest version the installer knows | Same | Same | Nothing |
 | Camera unplugged | The version stays: the card usually comes out of that camera next | Same | The job goes on | Nothing |
 | Second camera with another version connected | Its version replaces the first one | Same | The next job uses it | Nothing |
-| Card with an update file put in, no camera read, nothing selected | Its version is used | Same | – | Nothing |
+| Card with an update file put in, no camera read, nothing selected | Its version is preselected. The text says that it comes from the card's update file, and how to check it on the camera | Same | – | Nothing |
 | Card without an update file, no camera | The newest version is selected, and the user can change it | Same | – | Nothing |
 | Card taken out | Back to the newest version if the version came from the card | Write is off | The job fails and says so, as today | Nothing |
 | Another card selected | – | Its version, if no camera was read and the user selected nothing | – | – |
@@ -105,9 +116,11 @@ The version is shown while you choose the film simulations and while you choose 
 
 | Event | Film simulations step | Install step |
 |---|---|---|
-| EPM2Mod is installed | Film simulations of the installer's own build. The camera's version does not matter | – |
+| EPM2Mod is installed, and a connected camera reported a version (EPM2Mod runs on it) | **Keep the camera's film simulations** is the main button. The default ones and Customize are beside it | – |
+| EPM2Mod is installed, and no camera is connected, or it cannot be read | The same: the installer cannot rule out that the camera has the user's own set. The text says to use the default ones for a first install | – |
+| EPM2Mod is installed, and the connected camera gives no version (Olympus's firmware, or an EPM2Mod too early to hold a look pack) | A first install: the default film simulations are the main button. Keep is beside it | – |
 | User keeps what is on the camera | No look pack is written, and a look pack on the card is not touched | Says how to get the newest versions of the film simulations later |
-| User takes the default ones or chooses others | A look pack for the installer's own build | Load Looks is a step, as today |
+| User takes the default ones or chooses others | A look pack for the installer's own build. The camera's version does not matter, because it changes with this install | Load Looks is a step, as today |
 | Olympus's firmware is restored | No film simulations | As today |
 | Only film simulations | As the Film simulations tool, with the same version reducer | As today |
 
@@ -118,11 +131,11 @@ The version is shown while you choose the film simulations and while you choose 
 | `--firmware DATE` given | That version. No camera is asked |
 | Camera connected in MTP | Its version |
 | Camera connected, but its link is busy or it leaves while it is read | The card's update file, then the newest version. The output says which version was used and why |
-| No camera, `--card` with an update file | The version in the file |
+| No camera, `--card` with an update file | The version in the file. The output says that it comes from the card's update file and names `--firmware` |
 | No camera and no update file, or `-o FILE` | The newest version, and the output says so and names `--firmware` |
 | Camera or `--firmware` older than every release | Refused with exit status 4. Nothing is written |
 | Camera gives no version | As with no camera |
-| Version newer than the tool knows | The level of the newest version it knows |
+| Version that is not in the list | As in section 2 |
 | Film simulation not for the version | Refused with exit status 4. The message names it and the firmware it needs. Nothing is written |
 | Two cameras | Give `--firmware` for the one that is not connected |
 | `install --film` | The level of the build that is installed. No detection |
