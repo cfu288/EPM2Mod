@@ -249,6 +249,21 @@ def resolve(data: RepoPaths, build: str | None, no_stabilizer: bool) -> Image:
 PASSED = Path("build") / "emu" / "out" / "flash-checks"
 
 
+def checks_passed(data: RepoPaths, sha256: str) -> str:
+    """The image and the day of its passed ``startup_checks``, as this computer keeps them, or ""."""
+    kept = data.root / PASSED / sha256
+    return kept.read_text().strip() if kept.is_file() else ""
+
+
+def keep_pass(data: RepoPaths, image: Image) -> None:
+    """Keep that the start-up checks passed on ``image`` on another computer, as ``startup_checks`` keeps its own."""
+    kept = data.root / PASSED / image.sha
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    kept.write_text(
+        f"{image.name} {datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d %H:%M} UTC\n"
+    )
+
+
 def startup_checks(data: RepoPaths, image: Image, say: Callable[[str], None]) -> None:
     """Run the start-up checks on ``image``, the file that ``build make`` wrote, and refuse it on any failure.
 

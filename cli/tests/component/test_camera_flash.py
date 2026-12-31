@@ -3,12 +3,15 @@ MTP, the card route with the owner's card update, and the label after."""
 
 from __future__ import annotations
 
+import argparse
 import datetime
 import fcntl
 import hashlib
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -17,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fakecam import ALLOW, FakeCamera, FakeLink  # noqa: E402
 from support import firmware_code, make_container  # noqa: E402
 
-from epm2mod import camflash, camlink, camprim, camrecipes, cards, cardio, camshell, flashlock  # noqa: E402
+from epm2mod import camflash, camlink, camprim, camrecipes, cards, cardio, camshell, cli, flashlock  # noqa: E402
 from epm2mod.camera import Camera  # noqa: E402
 from epm2mod.errors import CheckError, UnavailableError  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
@@ -265,6 +268,25 @@ def test_flash_on_checks_here_and_sends_only_the_image(monkeypatch: pytest.Monke
     # the camera's side runs on a terminal, so that Ctrl-C there ends it
     assert flash[:3] == ["ssh", "-t", "USER@HOST"]
     assert "camera flash test-build --image-on-stdin 2027.02.99 < /tmp/tmp.abc" in flash[3]
+
+
+def test_the_computer_with_the_camera_keeps_the_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """After a flash that another computer checked, the camera cases here find its pass; after a failed flash they do not."""
+    monkeypatch.setattr(sys, "stdin", SimpleNamespace(buffer=SimpleNamespace(read=lambda: IMAGE)))
+    ctx: Any = SimpleNamespace(checkout=lambda: RepoPaths(tmp_path))
+    names = {"build": "test-build", "image_on_stdin": NEW, "olympus_firmware": False, "no_stabilizer": False, "mac": None}
+    sha = hashlib.sha256(IMAGE).hexdigest()
+
+    def fails(*_: object, **__: object) -> None:
+        raise CheckError("no")
+
+    monkeypatch.setattr(Camera, "flash", fails)
+    with pytest.raises(CheckError):
+        cli._cam_flash(argparse.Namespace(**names), ctx)
+    assert camflash.checks_passed(RepoPaths(tmp_path), sha) == ""
+    monkeypatch.setattr(Camera, "flash", lambda *_, **__: None)
+    assert cli._cam_flash(argparse.Namespace(**names), ctx) == 0
+    assert camflash.checks_passed(RepoPaths(tmp_path), sha).startswith("test-build ")
 
 
 def test_start_up_checks_refuse_an_image_that_is_not_a_build(tmp_path: Path) -> None:

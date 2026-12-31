@@ -26,9 +26,10 @@ from featurecases import CameraCase, NotRun, case
 
 import test_raw_colors as raw_colors
 
-from epm2mod import camcard, camempty, camlink, cammovie, camprim, camrecipes, camrestore, macptp, testcases
+from epm2mod import camcard, camempty, camflash, camlink, cammovie, camprim, camrecipes, camrestore, hashing, macptp, testcases
 from epm2mod.camera import Camera
 from epm2mod.errors import UnavailableError
+from epm2mod.paths import RepoPaths
 
 pytestmark = pytest.mark.filterwarnings("ignore")
 #: A setting that the cases change and its owner's value: exposure compensation.
@@ -571,14 +572,42 @@ def test_the_image_of_a_result(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
     build = Path(pin).stem
     both = testcases.images(envs.ROOT, build)
     assert len(both) == 2
-    assert conftest.image_problem(build, both[1]) == ""
-    assert "no image of" in conftest.image_problem(build, "ab" * 32)
-    assert "--sha256 HEX" in conftest.image_problem(build, "") and "--build NAME" in conftest.image_problem("", both[0])
+    for when in ("", testcases.RELEASE):
+        assert conftest.image_problem(build, both[1], when) == ""
+        assert "no image of" in conftest.image_problem(build, "ab" * 32, when)
+    assert "--sha256 HEX" in conftest.image_problem(build, "", "") and "--build NAME" in conftest.image_problem("", both[0], "")
     ran = {"build": build, "specs": testcases.specs(envs.ROOT, build), "image": both[0]}
     assert testcases.ran_on_its_build(envs.ROOT, ran)
     assert not testcases.ran_on_its_build(envs.ROOT, {**ran, "image": ""})
     assert not testcases.ran_on_its_build(envs.ROOT, {**ran, "image": "ab" * 32})
     assert not testcases.ran_on_its_build(envs.ROOT, {**ran, "build": "none"})
+
+
+def test_a_build_with_no_emulator_run_on_record(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The camera runs its cases when the start-up checks passed on that image of that build; a release still refuses."""
+    monkeypatch.setattr(testcases, "images", lambda *_: ())
+    monkeypatch.setattr(conftest, "ROOT", tmp_path)
+    data, sha = RepoPaths(tmp_path), hashing.sha256_bytes(b"image")
+    assert "no pass of the start-up checks" in conftest.image_problem("new-1", sha, "")
+    camflash.keep_pass(data, camflash.Image("new-1-no-stabilizer", b"image", "2027.01.01"))
+    assert conftest.image_problem("new-1", sha, "") == ""
+    assert "no pass" in conftest.image_problem("new-2", sha, "")
+    assert "no pass" in conftest.image_problem("new-1", "ab" * 32, "")
+    assert "run the emulator cases first" in conftest.image_problem("new-1", sha, testcases.RELEASE)
+
+
+def test_a_full_record_has_every_case_of_the_build_as_it_is_now(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """One case that is missing, or a spec that changed, and the report says that there is no full emulator run."""
+    some = [SimpleNamespace(id=n, on=(testcases.EMULATOR,), when="", feature="mysets") for n in ("a", "b")]
+    monkeypatch.setattr(testcases, "cases", lambda _: some)
+    monkeypatch.setattr(testcases, "specs", lambda *_: {"s": "1"})
+    monkeypatch.setattr(testcases, "absent_features", lambda *_: set())
+    file = tmp_path / "docs" / "release-tests" / "new-1.json"
+    file.parent.mkdir(parents=True)
+    assert not testcases.full_record(tmp_path, "new-1")
+    for specs, ran, full in (("1", "ab", True), ("1", "a", False), ("2", "ab", False)):
+        file.write_text(json.dumps({"emulator_cases": {"specs": {"s": specs}, "cases": dict.fromkeys(ran, {})}}))
+        assert testcases.full_record(tmp_path, "new-1") == full
 
 
 # ---- whose a file is
