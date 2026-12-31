@@ -469,6 +469,16 @@
    "fit": "data/films/fits/smokey.npz",
    "note": "camera-checked",
    "license": "CC BY-SA 4.0"
+  },
+  {
+   "id": "positive-film",
+   "name": "Positive Film",
+   "film": "Ricoh GR III Positive Film",
+   "kind": "Color slide",
+   "medium": "GR III measurements by ThomasHMD",
+   "fit": "data/films/fits/positive-film.npz",
+   "note": "not camera-checked",
+   "license": "CC BY-NC-SA 4.0"
   }
  ]
 }
