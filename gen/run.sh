@@ -155,8 +155,11 @@ uv run python gen/raw-edit-saturation/mkspec.py "$work/raw-edit-saturation"
 # then raw-edit-probe on webcam-19, for one camera test: built-in edits of RAW Data Edit that setting 293 chooses; it writes
 # its log dictionary and the build raw-edit-probe-2
 uv run python gen/raw-edit-probe/mkspec.py "$work/raw-edit-probe"
-# then raw-edit-colors on next-release-3: Sharpness, Saturation, eight colors, Grain, Halation and All Edits for the RAW Data
-# Edit slots; it writes its log dictionary and the build raw-edit-colors-1
+# then natural-regions on next-release-3: a film simulation of a look pack can keep Natural's 12-region table; it writes its log
+# dictionary and the build natural-regions-1
+uv run python gen/natural-regions/mkspec.py "$work/natural-regions"
+# then raw-edit-colors on natural-regions-1: Sharpness, Saturation, eight colors, Grain, Halation and All Edits for the RAW Data
+# Edit slots; it writes its log dictionary and the build raw-edit-colors-2
 uv run python gen/raw-edit-colors/mkspec.py "$work/raw-edit-colors"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }

@@ -55,6 +55,7 @@ MATRIX_EXITS = {0x7E56C6B8: "table 1", 0x7E56C6C3: "table 2", 0x7E56C764: "film 
 # Jump tables of u32 handler addresses: (table, the art code of entry 0, the stage's common tail)
 SIX_JUMP, SAT_JUMP, CHROMA_JUMP = (0x7E78C254, 9, 0x7E56D8D8), (0x7E78C514, 69, 0x7E56DD79), (0x7E78AEA4, 69, 0x7E566810)
 TWELVE_MASK_AT, TWELVE_BYTES = 3024, 3028
+TWELVE_WORKER, TWELVE_OFF = 0x7E56E495, 0x7EE40728    # the selector's worker; the descriptor of the table that is off
 ART_CODES = range(69, 185)          # the codes that art_GetFilterType gives are in this range (stage range tests)
 
 
@@ -169,8 +170,13 @@ def selections(image, codes):
     return out
 
 
+def natural_flag(layout, k):
+    """Where the loader puts byte 161 of entry k's record: after the chroma curves."""
+    return layout["film_ram"] + layout["block"] * k + layout["offsets"]["chroma"] + 97
+
+
 def loaded(image, layout):
-    """The image with every entry's switched words in their film state."""
+    """The image with every entry's switched words in their film state, and the flag of Natural's 12-region table clear."""
     data = bytearray(image)
     for entry in layout["entries"]:
         for w in entry["switch"]:
@@ -180,6 +186,8 @@ def loaded(image, layout):
                 raise SystemExit(f"{entry['name']}: {w['note']}: the image does not hold the layout's stock bytes "
                                  "(the layout is not this build's)")
             data[a:a + len(film)] = film
+    for k in range(len(layout["entries"])):
+        data[natural_flag(layout, k) - BASE] = 0
     return bytes(data)
 
 
@@ -194,6 +202,39 @@ def film_wants(layout, k):
             "saturation": lambda got: got == (b + off["sat"],),
             "chroma": lambda got: got == (b + off["chroma"],),
             "12-region": lambda got: got[0] != "error" and got[1] == 0}
+
+
+def natural_table(stock, image, layout, codes, holds):
+    """The faults of the flag that keeps Natural's 12-region table (gen/natural-regions), for codes of entries that hold a film
+    simulation (holds) or not: a set flag gives a film simulation what the worker gives without an art code, a clear one the table
+    that is off, and a flag from before changes nothing for an Olympus filter. HAS_TABLE must say the same."""
+    spec = json.load(open(os.path.join(ROOT, "data", "specs", "natural-regions.json")))
+    has_table = int(spec["_symbols"]["HAS_TABLE"], 16)
+    entries = {e["code"]: k for k, e in enumerate(layout["entries"])}
+    faults = []
+    with tempfile.TemporaryDirectory() as folder, omemu.Emu() as emu, omemu.Emu() as ref:
+        for e, data, name in ((emu, image, "build"), (ref, stock, "stock")):
+            with open(os.path.join(folder, name), "wb") as fh:
+                fh.write(data)
+            e.load(os.path.join(folder, name))
+
+        def worker(e, code, d0, space, mode):
+            return e.call(TWELVE_WORKER, {"a0": code, "a1": mode, "d0": d0, "d1": space}, trace=False)["regs"]["a0"]
+
+        for code in codes:
+            for flag in (1, 0):
+                for k in entries.values():
+                    emu.write(natural_flag(layout, k), bytes([flag]))
+                film = holds and code in entries
+                keeps = bool(film and flag)
+                for d0, space, mode in ((0, 0, 2), (0, 1, 2), (1, 0, 2), (0, 0, 1), (0, 1, 3), (0, 0, 4)):
+                    got = worker(emu, code, d0, space, mode)
+                    want = TWELVE_OFF if film and not keeps else worker(ref, 0 if keeps else code, d0, space, mode)
+                    if got != want:
+                        faults.append(f"code {code} flag {flag} job {d0, space, mode}: 12-region table 0x{got:08x}, not 0x{want:08x}")
+                if bool(emu.call(has_table, {"d0": code}, trace=False)["regs"]["d0"]) != keeps:
+                    faults.append(f"code {code} flag {flag}: HAS_TABLE does not say {keeps}")
+    return faults
 
 
 def show(got):
@@ -358,6 +399,12 @@ def main():
         bad += len(wrong)
         print(f"loaded: {layout['entries'][k]['name']:18s} code {code:3d}: " +
               ("every stage selects the film's place" if not wrong else "WRONG " + "; ".join(wrong)))
+
+    if "data/specs/natural-regions.json" in json.load(open(args.build))["specs"]:
+        faults = (natural_table(stock, image, layout, [0, *olympus], False)
+                  + natural_table(stock, loaded(image, layout), layout, [0, *sorted(films)], True))
+        bad += len(faults)
+        print("\n".join(faults) or "Natural's 12-region table: only for a film simulation whose flag is set")
 
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         before, after = pool.map(block_sets, (stock, image), (olympus, olympus))
