@@ -1,0 +1,130 @@
+# Revisions of film simulations, and which firmware gets which (2026-12-31)
+
+Evidence labels: V (verified: read from the code or a file, or run in the emulator), I (inferred), and U (unknown).
+
+## 1. What a photographer gets
+
+1. When I make a look pack on the website, I say which firmware my camera has, and I see only film simulations that work on it. If I say nothing, the page assumes the newest firmware.
+2. When I come back to the website, it still has the firmware version that I chose.
+3. When I use the installer with my camera connected, it reads the firmware version by itself.
+4. When only my SD card is in the computer, the installer reads the version from the update file that it left on the card. If there is none, it asks me, and the newest version is already selected.
+5. When I choose the wrong version, my colors can be slightly different. My camera still works, and it keeps the film simulations it has if it cannot read the new file.
+6. When a film simulation gets better, I get the better one if my firmware supports it, and the older one if it does not.
+7. When I update my firmware, the installer can leave my film simulations alone, and then tells me how to get their newest versions.
+8. When I made a film simulation from my own LUT, it works for every version that I can select. I do not have to make it again.
+9. When my camera has Olympus's firmware or a very old EPM2Mod, the tool tells me to install the firmware first.
+
+## 2. The rule for compatibility
+
+**A look level, not a date.** A release gets its date when it is published, so a film simulation that needs the next firmware cannot name that date in advance. Test builds have invented dates in the future, so a comparison of dates gives them features that they do not have. Each film simulation therefore needs a *look level*, a number that counts what the camera reads from a look pack:
+
+| Look level | What the camera reads | Firmware |
+|---|---|---|
+| 1 | Format version 1 up to byte 160, and the tone curves | EPM2Mod 2026.11.30, 2026.12.11, 2026.12.29 |
+| 2 | Byte 161 too, Natural's color table | A build with the spec `natural-regions` (none is released) |
+
+Users never see the level. They see the date that the camera's Firmware screen shows.
+
+- **Catalog.** `fits` lists the fit files of a film simulation, oldest first. The position in the list is the revision number, and a new fit goes at the end. The level comes from the record itself (byte 161), so nobody has to state it.
+- **Choice.** A tool takes the newest revision whose level the firmware has. With no such revision, it does not offer the film simulation.
+- **Firmware list.** `catalogue.json` lists each final release with its level. A date that is not in the list counts as the newest listed release before it. A date before the first one is too old. The installer also knows its own build, whose level it gets from the build's specs.
+- **Own LUTs.** The fitter already fits each LUT without and with the table. The browser saves the best of both kinds, so one saved film simulation serves both levels. Its revision is 0, which means "not from the catalog". Records made before this change have 0 too.
+
+### The look pack
+
+- **Revision:** byte 162 of a color record, 1 to 255, or 0 for none.
+- **No "made for firmware" field.** The camera would ignore it, and a tool can read each record's level from byte 161. Nothing would use the field.
+- **When the format version must go up:** when an older camera, which ignores the reserved bytes, would do something other than show slightly different colors. Examples are a new record size, a new meaning of an existing byte, and a table that must not be read as the old one. Then the older camera answers **Bad file** and keeps what it has. A reserved byte that only refines the colors keeps version 1.
+
+### Do the released loaders ignore the byte?
+
+V, read from the committed specs: the loaders `card-looks-9` (2026.11.30), `card-looks-10` (2026.12.11), and `card-looks-11` (2026.12.29) have the same list of 30 copies from a record. The copies cover bytes 20 to 63, 64 to 160, and the curves from 164. `natural-regions` copies 64 to 161. The check before the copy reads the header, byte 0 (slot), and byte 1 (kind). The CRC covers byte 162, and the tools compute it over the written bytes. Section 5 has the emulator's result.
+
+## 3. What tells the firmware version
+
+| Source | What it gives | |
+|---|---|---|
+| The camera in USB mode MTP | The date, read from the running firmware. On macOS in the installer. A firmware without that operation (Olympus's, and early EPM2Mod) gives nothing | V |
+| `DCOLYMP/E1019999.BIN` on the card | The date inside the update file that the installer wrote. The install guide says you can leave the file on the card. It says what was last put on this card, and the camera has it only if the update was run | V for the date in the file, I that the camera runs it |
+| EXIF of a photo | `Software` is `Version 1.6` for every build (V, checked on a photo from an EPM2Mod camera). `Image Description` has a film simulation's name, which gives no version | No use |
+| `EPM2LOG.BIN` | An id of the log's dictionary, and only when Debug Log is On, which it is not for users | No use |
+| `EPM2LOOK.BIN` | Says nothing about the firmware | No use |
+
+The order is: the camera, then what the user selected, then the card's update file, then the newest version. A new reading from a camera replaces an earlier choice, because it is a fact. A later choice by the user replaces a reading, because the next camera may not be connected.
+
+## 4. Every event
+
+"Version" is the selected firmware version, and "menu" is the 12 chosen ART entries.
+
+### Website, Film Simulations page
+
+| Event | Nothing chosen yet | Version chosen | Menu edited | A LUT is being fitted, or its result shows |
+|---|---|---|---|---|
+| Page opens | Newest version | The version from the last visit | The menu starts again from the likes, as today | The fit is gone, as today |
+| Reload, or leave and come Back | Newest version | Same version | Same version. The menu starts again | Same version. Saved film simulations stay, an unsaved result is gone |
+| User selects another version | It is used and remembered | Same | The menu keeps its rows, each with the revision for that version. A row whose film simulation that version cannot use shows its Olympus art filter, and the page names it. Selecting the first version brings it back | The fit goes on. The result shows the estimate for the selected version |
+| Remembered version is no longer in the list | – | Newest version | Newest version | Newest version |
+| Camera has a newer version than the page knows | The user selects the newest in the list. The pack works, because levels only add | Same | Same | Same |
+| Camera has a version between two in the list | The page says to select the closest older one | Same | Same | Same |
+| Camera is older than every version in the list, or has Olympus's firmware | The page says that Load Looks needs EPM2Mod and links to Install | Same | Same | Same |
+| User selects a version that is too new for the camera | – | The pack loads, colors can be slightly different | Same | Same |
+| Saved LUT from before this change | Offered for every version, it needs level 1 | Same | Same | – |
+| Saved LUT that uses the table | Offered for every version, it has a record for each level | Same | Its row stays in the menu when the version changes | – |
+| Browser storage is blocked | Newest version | The choice lasts until the page closes | Same | Same |
+| Second tab selects another version | This tab keeps its own until a reload | Same | Same | Same |
+| Two cameras | Select the other version and download again | Same | Same | – |
+| Camera plugged in or out, card in or out | Nothing: the website cannot see them | Same | Same | Same |
+
+### Installer, Film simulations
+
+The version is shown while you choose the film simulations and while you choose the card.
+
+| Event | Choose | Card | Write | Load on the camera |
+|---|---|---|---|---|
+| Camera connected, its version is read | It becomes the version | Same | The running job keeps its version. The next one uses the new | Same as Write |
+| Camera's version is older than every release | Says to update the firmware first. Next is off, and a button opens the firmware installer | Write is off, same text | The running job ends | Nothing |
+| Camera gives no version (Olympus's firmware, or an early EPM2Mod) | The text of today: install EPM2Mod if Load Looks is missing. The version can still be selected | The version stays | Nothing | Nothing |
+| Camera's version is newer than the installer knows | It is used with the level of the newest version the installer knows | Same | Same | Nothing |
+| Camera unplugged | The version stays: the card usually comes out of that camera next | Same | The job goes on | Nothing |
+| Second camera with another version connected | Its version replaces the first one | Same | The next job uses it | Nothing |
+| Card with an update file put in, no camera read, nothing selected | Its version is used | Same | – | Nothing |
+| Card without an update file, no camera | The newest version is selected, and the user can change it | Same | – | Nothing |
+| Card taken out | Back to the newest version if the version came from the card | Write is off | The job fails and says so, as today | Nothing |
+| Another card selected | – | Its version, if no camera was read and the user selected nothing | – | – |
+| User selects another version | As on the website | Not offered here: Back goes to Choose | – | – |
+| Firmware written to a card in the same session | The earlier camera reading and the earlier choice are dropped: the camera will have another version after the update. The card's update file gives the new one | Same | – | – |
+| Camera connected again after its update | Its new version is read | Same | Same | Same |
+| Page reloaded | The camera and the card are read again. The menu starts again, as today | Same as Choose | The page shows the running job, as today | Starts at Choose |
+| Back | – | To Choose, with menu and version kept | After a failure, to Card | – |
+| Home, then the tool again | Menu and version kept | Same | Not possible while it writes | Menu and version kept |
+| Look pack from an older tool, or for a newer firmware, is on the card | It is replaced when the user writes | Same | Same | – |
+| A chosen film simulation is not for the version | Its row shows the Olympus art filter, and the page names it | Same | The server refuses a request that names it and writes nothing | – |
+| Server stopped | "EPM2Mod has closed", as today | Same | Same | Same |
+
+### Installer, firmware
+
+| Event | Film simulations step | Install step |
+|---|---|---|
+| EPM2Mod is installed | Film simulations of the installer's own build. The camera's version does not matter | – |
+| User keeps what is on the camera | No look pack is written, and a look pack on the card is not touched | Says how to get the newest versions of the film simulations later |
+| User takes the default ones or chooses others | A look pack for the installer's own build | Load Looks is a step, as today |
+| Olympus's firmware is restored | No film simulations | As today |
+| Only film simulations | As the Film simulations tool, with the same version reducer | As today |
+
+### Command line, `films set` and `look pack`
+
+| Event | Answer |
+|---|---|
+| `--firmware DATE` given | That version. No camera is asked |
+| Camera connected in MTP | Its version |
+| Camera connected, but its link is busy or it leaves while it is read | The card's update file, then the newest version. The output says which version was used and why |
+| No camera, `--card` with an update file | The version in the file |
+| No camera and no update file, or `-o FILE` | The newest version, and the output says so and names `--firmware` |
+| Camera or `--firmware` older than every release | Refused with exit status 4. Nothing is written |
+| Camera gives no version | As with no camera |
+| Version newer than the tool knows | The level of the newest version it knows |
+| Film simulation not for the version | Refused with exit status 4. The message names it and the firmware it needs. Nothing is written |
+| Two cameras | Give `--firmware` for the one that is not connected |
+| `install --film` | The level of the build that is installed. No detection |
+| `install` without `--film` | No look pack. The output says how to get the newest versions of the film simulations |
+| `inspect` on any pack | Shows the revision of each record that has one. A pack with a newer format version is reported as one that this tool cannot read |
