@@ -13,6 +13,7 @@ cable, and keeps a report. Only read operations and the shutter keys are sent: n
 from __future__ import annotations
 
 import contextlib
+import errno
 import json
 import tempfile
 import threading
@@ -23,8 +24,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from . import camjournal, camprim, camrecipes
-from .camlink import BUILD, NOT_SUPPORTED, OK, StartError, Transport
-from .errors import UnavailableError
+from .camlink import NOT_SUPPORTED, OK, StartError, Transport
+from .errors import FileError, UnavailableError
 
 #: The file types of a photo, by ``--only``.
 KINDS = {"both": (".JPG", ".ORF"), "jpeg": (".JPG",), "raw": (".ORF",)}
@@ -97,6 +98,8 @@ class Watcher:
         self.taken: set[tuple[str, int]] = set()
         self.seen: set[int] = set()
         self.free: int | None = None
+        #: The file that is being copied now.
+        self.copying: str | None = None
         #: The serial of the camera the run began with: the baseline and the settings are that camera's.
         self.serial = ""
 
@@ -120,9 +123,7 @@ class Watcher:
             if answer == OK:
                 break
             if answer == NOT_SUPPORTED:
-                raise StartError(
-                    f"this camera's firmware has no objsync: flash {BUILD}"
-                )
+                raise StartError(camrecipes.NO_TETHERING)
             self.cam.wait(POLL)
         else:
             raise StartError(
@@ -307,6 +308,11 @@ class Tether:
         #: When the link failed last (clock seconds).
         self.lost_at = 0.0
         self.stopping = threading.Event()
+        self.watcher: Watcher | None = None
+        #: How many shots from the computer the camera could not take, and whether its menu or playback, which
+        #: refused the last one, still shows.
+        self.shots_refused = 0
+        self.menu_open = False
 
     def shoot(self) -> None:
         """Take one more photo from the computer (the run takes them one after another)."""
@@ -331,7 +337,13 @@ class Tether:
             "skipped": len(self.report.skipped),
             "last_skipped": self.report.skipped[-1] if self.report.skipped else None,
             "last": last,
-            "shots_waiting": self.shots_asked - len(self.report.shots),
+            "shots_waiting": self.shots_asked
+            - self.shots_refused
+            - len(self.report.shots),
+            "menu_open": self.menu_open,
+            "copying": self.watcher.copying if self.watcher is not None else None,
+            # Stop was asked for, and the run has not ended yet
+            "stopping": self.stopping.is_set() and self.status in RUNNING,
             # while reconnecting: the seconds left before the run gives up
             "wait_left": (
                 round(max(0.0, RECONNECT_WAIT - (self.clock() - self.lost_at)))
@@ -381,7 +393,10 @@ class Tether:
             StartError: as ``run``.
             CameraGone: as ``run``.
         """
-        self.folder.mkdir(parents=True, exist_ok=True)
+        try:
+            self.folder.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            raise FileError(_no_folder(self.folder, error)) from error
         until_shots = self.shots_asked > 0 and count is None
         cam = camrecipes.Cam(
             self._first_link(first_wait), self.say, self.wait, self.clock
@@ -389,7 +404,7 @@ class Tether:
         if cam.link is None:
             return  # stopped before a camera came
         quiet = self.stream.quiet if self.stream is not None else (lambda: False)
-        watcher = Watcher(cam, self.report, self.only, quiet)
+        watcher = self.watcher = Watcher(cam, self.report, self.only, quiet)
         restored: list[camrecipes.Restore] = []
         serial, waiting = "", dict[str, camjournal.Pair]()
         try:
@@ -482,10 +497,7 @@ class Tether:
             reading.state == "LOCK"
             or reading.sensor <= reading.lock + TEMPERATURE_LOCK_MARGIN
         ):
-            self.error = (
-                "the camera became too hot, so tethering stopped before the camera would switch itself off: let it "
-                "cool for 30 minutes out of the sun, then start again"
-            )
+            self.error = "the camera is too hot: let it cool for 30 minutes out of the sun, then start again"
             return True
         if reading.state == "WARNING" or reading.level >= 2:
             self.warning = True
@@ -509,6 +521,7 @@ class Tether:
                 if first_wait is not None and waited >= first_wait:
                     raise
             if self.stopping.is_set():
+                self.error = None  # no failure: the user stopped the wait
                 return None
             self.wait(POLL)
 
@@ -549,17 +562,34 @@ class Tether:
                 # the photographer may change the image quality on the camera during the run
                 with contextlib.suppress(UnavailableError, PermissionError):
                     self.camera_saves = camrecipes.picture_quality(cam)
-            if shot_at is None and len(report.shots) < self.shots_asked:
+            if self.menu_open:
+                with contextlib.suppress(UnavailableError, PermissionError):
+                    self.menu_open = (
+                        camprim.gui_state(cam.link) not in camrecipes.LIVE_VIEW_STATES
+                    )
+            if (
+                shot_at is None
+                and len(report.shots) + self.shots_refused < self.shots_asked
+            ):
                 if self.stream is not None:
                     self.stream.photo()
                 else:
                     try:
                         camrecipes.take_photo(cam)
+                    except camrecipes.NotInLiveView:
+                        if until_shots:
+                            raise  # a run for these shots alone cannot do its work
+                        self.shots_refused, self.menu_open = (
+                            self.shots_refused + 1,
+                            True,
+                        )
+                        continue
                     except (StartError, PermissionError, camprim.ReplyError):
                         raise
                     except (UnavailableError, OSError) as error:
                         raise CameraGone(
-                            f"USB connection lost during the shot ({error}). Check the card before trying again."
+                            "the camera was disconnected while taking a photo: check the card before you take it "
+                            f"again ({error})"
                         ) from error
                 shot_stem = None
                 shot_at = cam.clock()
@@ -577,7 +607,10 @@ class Tether:
                 report.note(cam.clock(), "reconnect", why=str(error))
                 cam.say(f"the camera left ({error}): waiting for it")
                 self.status, self.lost_at = RECONNECTING, cam.clock()
-                _reopen(cam, watcher, self.open_link, own=self.stream is None)
+                if not _reopen(
+                    cam, watcher, self.open_link, self.stopping, self.stream is None
+                ):
+                    return  # stopped while the camera was away
                 self.status = CONNECTED
                 continue
             failures = 0
@@ -687,10 +720,21 @@ def _land(
 
     Raises:
         UnavailableError: the link failed.
+        FileError: the folder is gone, its disk is full, or it takes no files.
     """
     for photo in watcher.poll():
-        data = watcher.fetch(photo)
-        path = save(folder, photo.name, data)
+        watcher.copying = photo.name
+        try:
+            data = watcher.fetch(photo)
+            try:
+                path = save(folder, photo.name, data)
+            except OSError as error:
+                raise FileError(
+                    f"{_no_folder(folder, error)}: {photo.name} and any later photos were not copied. They are still "
+                    "on the camera's card"
+                ) from error
+        finally:
+            watcher.copying = None
         # taken only once written: a file whose read failed is read again after the reconnect
         watcher.taken.add((photo.name, photo.size))
         if path is None:
@@ -705,6 +749,15 @@ def _land(
             }
         )
         say(f"{path} ({len(data)} bytes, found by {photo.found})")
+
+
+def _no_folder(folder: Path, error: OSError) -> str:
+    """Why ``folder`` takes no file, in a few words."""
+    if error.errno == errno.ENOSPC:
+        return f'the disk with the folder "{folder.name}" is full'
+    if not folder.is_dir():
+        return f'the folder "{folder.name}" is gone'
+    return f'EPM2Mod cannot write in the folder "{folder.name}"'
 
 
 def _start(cam: camrecipes.Cam) -> None:
@@ -725,11 +778,12 @@ def _reopen(
     cam: camrecipes.Cam,
     watcher: Watcher,
     open_link: Callable[[], Transport],
+    stopping: threading.Event,
     own: bool = True,
-) -> None:
+) -> bool:
     """Close the old link, then open one again until the same camera answers, and start shooting on it. Another
     camera is not the one this run waits for: its old photos would land as new, and it would get the first camera's
-    settings at the end.
+    settings at the end. Return False when ``stopping`` ended the wait.
 
     Raises:
         CameraGone: the camera did not answer within ``RECONNECT_WAIT``.
@@ -749,11 +803,14 @@ def _reopen(
             if own:
                 _start(cam)
             watcher.start(cam.link)
-            return
+            return True
         except (StartError, UnavailableError) as error:
+            if stopping.is_set():
+                return False
             if cam.clock() - start > RECONNECT_WAIT:
                 raise CameraGone(
-                    f"the camera did not come back within {RECONNECT_WAIT / 60:.0f} minutes, so tethering stopped"
+                    f"the camera did not come back within {RECONNECT_WAIT / 60:.0f} minutes: any photos you took after "
+                    "the disconnect are on the camera's card"
                 ) from error
             cam.wait(POLL)
 

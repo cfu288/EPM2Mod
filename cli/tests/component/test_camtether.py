@@ -5,8 +5,10 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import re
+import shutil
 import sys
 import tempfile
 import threading
@@ -22,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fakecam import FakeCamera, FakeLink  # noqa: E402
 
 from epm2mod import camlink, camrecipes, camtether, cli  # noqa: E402
-from epm2mod.errors import UnavailableError  # noqa: E402
+from epm2mod.errors import FileError, UnavailableError  # noqa: E402
 from featurecases import case  # noqa: E402
 
 OLD = {"P1010001.JPG": b"old jpeg", "P1010001.ORF": b"old raw"}
@@ -108,7 +110,7 @@ class Shoot(Base):
 
     def test_transport_drop_does_not_repeat_the_shutter(self) -> None:
         with mock.patch.object(camrecipes, "take_photo", side_effect=UnavailableError("gone")) as take:
-            with self.assertRaisesRegex(camtether.CameraGone, "Check the card"):
+            with self.assertRaisesRegex(camtether.CameraGone, "disconnected while taking a photo: check the card"):
                 tether(self.camera, self.dir, self.clock, shoot=1)
         take.assert_called_once()
 
@@ -268,6 +270,37 @@ class Bounded(Base):
         with self.assertRaises(camtether.CameraGone):
             tether(self.camera, self.dir, self.clock, count=1)
         self.assertEqual(self.written(), [])
+
+    def ends(self, *steps: tuple[float, Callable[[], object]]) -> str:
+        """Tether into a folder of its own with ``steps``; return the error that ends the run."""
+        self.clock.at += steps
+        with self.assertRaises(FileError) as caught:
+            tether(self.camera, self.dir / "Shoot 12", self.clock)
+        return str(caught.exception)
+
+    LEFT = "P1010101.JPG and any later photos were not copied. They are still on the camera's card"
+
+    @case("tethering", "When the folder for my photos is gone, tethering ends and names the photo that is still on the card.",
+          covers=["tethering/folder-gone"])
+    def test_a_folder_that_is_gone(self) -> None:
+        error = self.ends((2.0, lambda: shutil.rmtree(self.dir / "Shoot 12")), (3.0, self.camera.shoot))
+        self.assertEqual(error, f'the folder "Shoot 12" is gone: {self.LEFT}')
+
+    def test_a_full_disk_and_a_folder_that_takes_no_files(self) -> None:
+        for number, cause in (
+            (errno.ENOSPC, 'the disk with the folder "Shoot 12" is full'),
+            (errno.EACCES, 'EPM2Mod cannot write in the folder "Shoot 12"'),
+        ):
+            with self.subTest(cause), mock.patch.object(
+                camtether.tempfile, "NamedTemporaryFile", side_effect=OSError(number, "x")
+            ):
+                self.setUp()
+                self.assertEqual(self.ends((3.0, self.camera.shoot)), f"{cause}: {self.LEFT}")
+
+    def test_a_folder_that_cannot_be_made(self) -> None:
+        (self.dir / "file").write_text("")
+        with self.assertRaisesRegex(FileError, 'the folder "Shoot" is gone'):
+            tether(self.camera, self.dir / "file" / "Shoot", self.clock)
 
     @case("tethering", "When the camera does not come back, tethering ends and says so.", covers=["tethering/never-back"])
     def test_a_camera_that_never_comes_back(self) -> None:
@@ -548,6 +581,66 @@ class Session(Base):
         self.assertIn("P1010101", state["last"])
         self.assertEqual(state["camera_saves"], "raw")  # the made-up camera's 10 = 4
 
+    @case("tethering", "When I take a photo from the Mac with a menu open on the camera, tethering goes on.",
+          covers=["tethering/menu-open"])
+    def test_a_shot_with_a_menu_open_goes_on(self) -> None:
+        """Take a Photo with a menu open on the camera takes none and says so; the run goes on, and the next one works."""
+        tether = camtether.Tether(self.camera.link, self.dir, say=lambda _: None, wait=lambda s: time.sleep(0.001))
+        thread = threading.Thread(target=tether.run, kwargs={"first_wait": None})
+        thread.start()
+        self.until(lambda: tether.state()["status"] == camtether.CONNECTED)
+        live, self.camera.gui = self.camera.gui, 0x5701 + 0x1000
+        tether.shoot()
+        self.until(lambda: tether.state()["menu_open"])
+        self.assertEqual((tether.state()["status"], tether.state()["shots_waiting"]), (camtether.CONNECTED, 0))
+        self.camera.gui = live
+        self.until(lambda: not tether.state()["menu_open"])
+        tether.shoot()
+        self.until(lambda: tether.state()["photos"] == 1)
+        tether.stop()
+        thread.join(5)
+        self.assertEqual((tether.state()["status"], tether.state()["error"]), (camtether.STOPPED, None))
+
+    @case("tethering", "When I stop tethering while the camera is disconnected, it ends at once.",
+          covers=["tethering/stop-while-away"])
+    def test_stop_while_the_camera_is_away(self) -> None:
+        away = [False]
+
+        def open_link() -> FakeLink:
+            if away[0]:
+                raise camlink.StartError("no camera in USB mode MTP")
+            return self.camera.link()
+
+        tether = camtether.Tether(open_link, self.dir, say=lambda _: None, wait=lambda s: time.sleep(0.001))
+        thread = threading.Thread(target=tether.run, kwargs={"first_wait": None})
+        thread.start()
+        self.until(lambda: tether.state()["status"] == camtether.CONNECTED)
+        away[0] = True
+        self.camera.unplug()
+        self.until(lambda: tether.state()["status"] == camtether.RECONNECTING)
+        tether.stop()
+        thread.join(2)
+        self.assertFalse(thread.is_alive())
+        state = tether.state()
+        self.assertEqual((state["status"], state["error"], state["stopping"]), (camtether.STOPPED, None, False))
+
+    def test_the_state_names_the_file_that_is_copied(self) -> None:
+        tether = camtether.Tether(self.camera.link, self.dir, say=lambda _: None, wait=lambda s: time.sleep(0.001))
+        seen: list[object] = []
+        save = camtether.save
+
+        def slow(folder: Path, name: str, data: bytes) -> Path | None:
+            tether.stop()
+            seen.append((tether.state()["copying"], tether.state()["stopping"]))
+            return save(folder, name, data)
+
+        tether.shoot()
+        with mock.patch.object(camtether, "save", slow):
+            tether.run()
+        self.assertEqual(sorted(seen), [("P1010101.JPG", True), ("P1010101.ORF", True)])
+        self.assertIsNone(tether.state()["copying"])
+        self.assertEqual(self.written(), ["P1010101.JPG", "P1010101.ORF"])  # Stop finishes the files that are there
+
     def test_stop_before_a_camera_comes(self) -> None:
         def open_link() -> FakeLink:
             raise camlink.StartError("no camera in USB mode MTP")
@@ -557,7 +650,7 @@ class Session(Base):
         thread.start()
         tether.stop()
         thread.join(5)
-        self.assertEqual(tether.state()["status"], camtether.STOPPED)
+        self.assertEqual((tether.state()["status"], tether.state()["error"]), (camtether.STOPPED, None))
 
     def until(self, test: Callable[[], bool]) -> None:
         for _ in range(5000):

@@ -35,7 +35,8 @@ API (JSON):
   ``supported``: the connected camera runs a build with tethering (``App.tether_supported``), and ``label``: its
   build label (None: no camera or not read yet; '': none, as Olympus's firmware).
   ``POST /api/tether/start`` with ``{"folder": PATH, "only": "both", "jpeg" or "raw"}``: start one, which waits for
-  the camera. ``POST /api/tether/shoot``: one photo from the computer. ``POST /api/tether/stop``: end it.
+  the camera. ``POST /api/tether/shoot``: one photo from the computer. ``POST /api/tether/stop``: end it, or
+  forget one that has ended.
   ``POST /api/tether/choose``: the folder picked in the system's dialog (macOS), or 501. ``POST /api/tether/open``:
   show the run's folder in the system's file manager.
 
@@ -286,6 +287,7 @@ class App:
         #: Opens the camera's link for a tether run; default: the macOS MTP link with the checkout's allow-list.
         self.open_camera = open_camera or self._open_mtp
         self.tether: camtether.Tether | None = None
+        self.tether_thread: threading.Thread | None = None
         #: An E-PM2 in USB mode MTP is on the bus (no connection); default ``macptp.camera_on_usb``.
         self.on_usb = on_usb or self._on_usb
         #: The build label read from the camera on the bus: None not read on this plug-in, '' none or unreadable.
@@ -335,7 +337,8 @@ class App:
 
     def webcam_state(self) -> dict[str, Any]:
         """``GET /api/webcam``: the webcam's state with ``camera``, an E-PM2 in USB mode MTP on the bus, and ``user``,
-        what holds the camera (``camera_user``: the menu bar app watches the screen only while it is ""). Where the
+        what holds the camera (``camera_user``: the menu bar app watches the screen only while it is ""), and
+        ``tether``, the tether run's state or None. Where the
         webcam can be set up (macOS 13 or later), the setup's check follows the camera: when it leaves the bus, a
         finished check is cleared, so the setup asks for the camera again."""
         webcam = self.webcam
@@ -346,7 +349,13 @@ class App:
         with webcam.lock:
             if not usb and webcam.checked["status"] in ("ok", "error"):
                 webcam.checked = {"status": "", "error": "", "problem": ""}
-        return {**webcam.state(), "camera": usb, "user": self.camera_user()}
+        return {
+            **webcam.state(),
+            "camera": usb,
+            "user": self.camera_user(),
+            # the menu bar app asks only here: ``tether_state`` opens the camera to read its label
+            "tether": self.tether.state() if self.tether is not None else None,
+        }
 
     def tether_state(self) -> dict[str, Any]:
         """The tether run's state, or idle with no folder; ``supported`` is False where tethering is not offered."""
@@ -452,8 +461,24 @@ class App:
                 journal=macptp.JOURNAL,
             )
             tether = self.tether
-        threading.Thread(target=self._tether_run, args=(tether,), daemon=True).start()
+            self.tether_thread = threading.Thread(
+                target=self._tether_run, args=(tether,), daemon=True
+            )
+            self.tether_thread.start()
         return tether.state()
+
+    def tether_stop(self) -> None:
+        """Stop the tether run; forget one that has ended, with its error."""
+        if self.tether is not None and self.tether.status in camtether.RUNNING:
+            self.tether.stop()
+        else:
+            self.tether = None
+
+    def tether_end(self, wait: float = 15.0) -> None:
+        """At the server's end: stop the run and wait until it has closed the camera, at most ``wait`` s."""
+        if self.tether is not None and self.tether_thread is not None:
+            self.tether.stop()
+            self.tether_thread.join(wait)
 
     @staticmethod
     def _tether_run(tether: camtether.Tether) -> None:
@@ -785,8 +810,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         tether = self.app.tether
         if path == "/api/tether/stop":
-            if tether is not None and tether.status in camtether.RUNNING:
-                tether.stop()
+            self.app.tether_stop()
             self._json(HTTPStatus.OK, self.app.tether_state())
             return
         if path == "/api/tether/shoot":
@@ -975,12 +999,12 @@ def app_owns_agent() -> bool:
 
 
 def make_webcam(
-    paths: Locator, width: int | None = None
+    paths: Locator, width: int | None = None, listen: bool = True
 ) -> camwebcam.Controller | None:
     """The app's webcam over USB mode MTP on macOS, from a checkout or a release folder; None on another system.
 
     The camera's allow-list is read at each start (``paths.cam_allow``, which a release's manifest names), and the
-    video decoder comes from ``webcam_decoder``.
+    video decoder comes from ``webcam_decoder``. ``listen`` False: a video app gets no answer until the caller listens.
     """
     from . import camconnect, macptp
     from .camlink import StartError
@@ -1025,8 +1049,9 @@ def make_webcam(
     webcam.firmware = firmware
     if width is not None:
         webcam.choose(width)
-    # from now on, a video app that opens EPM2Mod E-PM2 starts the webcam with no Start press
-    webcam.listen(tries=10)
+    if listen:
+        # from now on, a video app that opens EPM2Mod E-PM2 starts the webcam with no Start press
+        webcam.listen(tries=10)
     return webcam
 
 
@@ -1122,11 +1147,14 @@ def serve(
     background: bool = False,
     width: int | None = None,
     mirror: bool = False,
+    tether: Path | None = None,
+    only: str = "both",
 ) -> None:
     """Run the local app until the process is stopped.
 
     ``background`` (the menu bar app's start): no browser, and the server ends ``BACKGROUND_IDLE`` s after its work
     until a page calls it. ``width``: the picture size a video app's session takes; ``mirror``: flip it left to right.
+    ``tether``: start a tether run into this folder, which copies ``only`` (``camtether.KINDS``).
 
     Raises:
         UnavailableError: if the app page is not built.
@@ -1135,10 +1163,15 @@ def serve(
         raise UnavailableError(
             f"{paths.app}: the app page is not built: npm ci && npm run build:app"
         )
-    webcam = make_webcam(paths, width)
+    # with a tether run, listen after its start: a video app that is open must not take the camera first
+    webcam = make_webcam(paths, width, listen=tether is None)
     if webcam is not None:
         webcam.set_mirror(mirror)
     app = App(paths, webcam=webcam, device=camdevice.make_device())
+    if tether is not None:
+        app.tether_start({"folder": str(tether.absolute()), "only": only})
+        if webcam is not None:
+            webcam.listen(tries=10)
     httpd = server(app, port)
     url = page_url(app, httpd)
     print(f"EPM2Mod is open in your browser: {url}", flush=True)
@@ -1168,6 +1201,7 @@ def serve(
         httpd.serve_forever()
     finally:
         httpd.server_close()
+        app.tether_end()
         if app.webcam is not None:
             # end the camera session: the card writes come back and Debug Log, brightness and Rec View are restored
             app.webcam.stop()

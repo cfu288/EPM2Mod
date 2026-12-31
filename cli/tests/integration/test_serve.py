@@ -437,11 +437,29 @@ class TetherTests(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in target.iterdir()), ["P1010101.JPG"])
         self.assertEqual(self.server.request("POST", "/api/tether/stop")[0], 200)
         self.until("status", "stopped")
-        self.assertEqual(self.server.request("POST", "/api/tether/stop")[0], 200)
-        self.assertEqual(self.server.request("POST", "/api/tether/shoot")[0], 409)
         with mock.patch.object(serve.subprocess, "Popen") as popen:
             self.assertEqual(self.server.request("POST", "/api/tether/open")[0], 200)
         self.assertEqual(popen.call_args.args[0], ["open", str(target)])
+        self.assertEqual(self.server.request("POST", "/api/tether/stop")[0], 200)
+        self.assertEqual(self.server.request("POST", "/api/tether/shoot")[0], 409)
+
+    def test_stop_forgets_an_ended_run(self) -> None:
+        """The menu bar app's OK on an error."""
+        folder = Path(self.folder.name) / "file"
+        folder.write_text("")
+        self.server.request("POST", "/api/tether/start", {"folder": str(folder / "Shoot")})
+        self.until("status", "failed")
+        self.assertIn("is gone", self.state()["error"])
+        self.server.request("POST", "/api/tether/stop")
+        self.assertEqual(self.state()["status"], "idle")
+
+    def test_the_server_s_end_closes_the_camera(self) -> None:
+        self.server.request("POST", "/api/tether/start", {"folder": str(Path(self.folder.name) / "Capture")})
+        self.until("status", "connected")
+        self.server.app.tether_end()
+        assert self.server.app.tether is not None
+        self.assertEqual(self.server.app.tether.status, "stopped")
+        self.assertTrue(self.camera.connected and self.camera.connected.closed)
 
     def test_a_start_restores_what_a_killed_run_left(self) -> None:
         """A killed `camera tether --raw-jpeg --debug-log` left its settings: the page's Start puts the owner's back."""
@@ -757,15 +775,19 @@ class WebcamStateTests(unittest.TestCase):
         usb = [True]
         app = self.app(usb)
         self.assertEqual(
-            app.webcam_state(), {"check": {"status": "ok", "error": "", "problem": ""}, "camera": True, "user": ""}
+            app.webcam_state(), {"check": {"status": "ok", "error": "", "problem": ""}, "camera": True, "user": "", "tether": None}
         )
         usb[0] = False
         self.assertEqual(app.webcam_state()["check"]["status"], "")
         self.assertFalse(app.webcam_state()["camera"])
         usb[0] = True
         self.assertEqual(
-            app.webcam_state(), {"check": {"status": "", "error": "", "problem": ""}, "camera": True, "user": ""}
+            app.webcam_state(), {"check": {"status": "", "error": "", "problem": ""}, "camera": True, "user": "", "tether": None}
         )
+        app.tether = mock.Mock(status="connected", state=lambda: {"status": "connected", "photos": 3})
+        state = app.webcam_state()
+        self.assertEqual((state["user"], state["tether"]), ("tether", {"status": "connected", "photos": 3}))
+        self.assertIsNone(app.label)  # the menu bar app's call opens no camera
 
     def test_a_running_check_and_old_macos_are_left_alone(self) -> None:
         """A check that is running is not cleared; before macOS 13 the bus is not read."""

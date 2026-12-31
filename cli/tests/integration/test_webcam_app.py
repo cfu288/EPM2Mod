@@ -536,6 +536,61 @@ class Close(unittest.TestCase):
         self.assertEqual(webcam.status, "stopped")
         unloaded.assert_called_once_with()  # the app's quit unloads the camera agent
 
+    def test_a_start_with_tethering_beats_a_video_app_that_is_open(self) -> None:
+        """``--tether``: the run holds the camera before the stream's address answers, and the server's end stops it."""
+        import threading
+        from unittest import mock
+
+        from fakecam import FakeCamera
+
+        webcam, _ = controller()
+        camera = FakeCamera({})
+        apps: list[serve.App] = []
+        users: list[str] = []
+        real, listen = serve.App, webcam.listen
+
+        def app(paths: object, webcam: W.Controller, device: object) -> serve.App:
+            apps.append(real(RepoPaths(ROOT), static=Path(folder), webcam=webcam, open_camera=camera.link))
+            return apps[-1]
+
+        def first(tries: int = 1) -> bool:
+            users.append(apps[0].camera_user())  # who has the camera when a video app can first ask
+            return listen(tries)
+
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "index.html").write_text("<!doctype html>")
+            with (
+                mock.patch.object(serve, "make_webcam", return_value=webcam) as made,
+                mock.patch.object(serve, "app_owns_agent", return_value=False),
+                mock.patch.object(serve, "TETHER_AVAILABLE", True),
+                mock.patch.object(serve.macptp, "JOURNAL", Path(folder) / "restore.json"),
+                mock.patch.object(webcam, "listen", first),
+                mock.patch.object(serve, "App", side_effect=app),
+            ):
+
+                def run() -> None:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        paths = mock.Mock(app=Path(folder))
+                        serve.serve(paths, background=True, tether=Path(folder) / "Shoot", only="raw")
+
+                running = threading.Thread(target=run)
+                running.start()
+                try:
+                    until(lambda: bool(users))
+                    until(lambda: apps[0].tether is not None and apps[0].tether.status == "connected")
+                    webcam._open(W.CAMERA_DEVICE)
+                    self.assertEqual((webcam.problem, webcam.thread), ("busy", None))
+                finally:
+                    apps[0].quit.set()
+                    running.join(20)
+        self.assertFalse(running.is_alive())
+        self.assertFalse(made.call_args.kwargs["listen"])
+        self.assertEqual(users, ["tether"])
+        run_ = apps[0].tether
+        assert run_ is not None
+        self.assertEqual((run_.only, run_.status), ("raw", "stopped"))
+        self.assertTrue(camera.connected and camera.connected.closed)
+
 
 
 class Reports(unittest.TestCase):

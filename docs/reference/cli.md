@@ -353,7 +353,7 @@ epm2mod inspect E1019999.BIN
 Open the installer page in the browser.
 
 ```
-epm2mod serve [-h] [--port PORT] [--no-browser] [--background] [--width {1920,1280,640}] [--mirror]
+epm2mod serve [-h] [--port PORT] [--no-browser] [--background] [--width {1920,1280,640}] [--mirror] [--tether DIR] [--only {both,jpeg,raw}]
 ```
 
 - Output: the page's address; the page writes the card.
@@ -366,6 +366,8 @@ epm2mod serve [-h] [--port PORT] [--no-browser] [--background] [--width {1920,12
 | `--background` | for the menu bar app: no browser, and stop 30 s after the webcam stops unless a page is open |  |
 | `--width WIDTH` | the webcam's picture width when a video app starts it; default 1920 |  |
 | `--mirror` | flip the webcam's picture left to right |  |
+| `--tether DIR` | copy each new photo from the camera into this folder, from the start (macOS only) |  |
+| `--only ONLY` | with --tether, the files to copy; default: both | both |
 
 Examples:
 

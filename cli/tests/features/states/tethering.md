@@ -13,7 +13,7 @@ flowchart TD
     wait -->|"Camera in MTP"| run
     run -->|"Cable out, or<br/>camera off"| lost
     lost -->|"Cable in, MTP"| run
-    lost -->|"Time is up,<br/>or the link fails<br/>again and again"| ended
+    lost -->|"Time is up, Stop tethering,<br/>or the link fails<br/>again and again"| ended
     run -->|"Stop tethering, too hot,<br/>cable out while the Mac<br/>takes a photo"| ended
     wait -->|"Stop tethering"| ended
 ```
@@ -33,13 +33,14 @@ flowchart TD
 | `tethering/same-photo` | The same photo is in the folder already | The photo comes again | The folder has it once, and no second file (from the code, not run) | [Code] |
 | `tethering/part-of-a-file` | Connected | A photo does not arrive whole | It does not land in the folder | [Tests] |
 | `tethering/burst` | Connected | Take many photos in a row | The app asks for new photos only when the card is idle | [Design], [tests] |
-| `tethering/menu-open` | Connected | Open a menu or playback on the camera, then take a photo in the app | No photo, as the camera is not in live view | [Tests] |
+| `tethering/menu-open` | Connected | Open a menu or playback on the camera, then take a photo in the app | No photo, as the camera is not in live view. Tethering goes on | [Tests] |
 | `tethering/movie` | Connected | Record a movie with the movie button | Unknown | None |
 | `tethering/art-bkt` | Connected, ART BKT On | Take a photo | Unknown | None |
 | `tethering/myset` | Connected | Press Fn with a Myset | Unknown | None |
 | `tethering/on-off` | Connected | Press ON/OFF on the camera | The camera stays on and still takes photos | [Firmware], [camera test] |
 | `tethering/cable-out` | Connected, no photo from the Mac under way | Pull the cable, take a photo, plug the cable in | The photo lands once | [Guide], [tests] |
 | `tethering/cable-out-in-shot` | The Mac takes a photo | The cable comes out | Tethering ends and says to check the card. The Mac does not take the photo again | [Tests] |
+| `tethering/stop-while-away` | Camera disconnected | Stop tethering | It ends | [Tests] |
 | `tethering/other-camera` | Camera disconnected | Plug in another camera | It is not taken for the first one | [Tests] |
 | `tethering/never-back` | Camera disconnected | 300 s pass | Tethering ends and says so | [Tests] |
 | `tethering/link-fails-often` | Connected | The link fails more than five times in a row | Tethering ends and says so | [Tests] |
@@ -49,7 +50,7 @@ flowchart TD
 | `tethering/page-reload` | Connected | Reload the page | It shows the run that is still going | [Page tests] |
 | `tethering/too-hot` | Connected | The camera gets too hot | Tethering ends before the camera switches itself off | [Tests] |
 | `tethering/card-full` | Connected | The card is full | Unknown | None |
-| `tethering/folder-gone` | Connected | The Mac cannot write the photo, as when its disk is full | Tethering ends and shows the error (from the code, not run) | [Code] |
+| `tethering/folder-gone` | Connected | The Mac cannot write the photo, as when its disk is full | Tethering ends, and names the photo that is only on the card | [Tests] |
 | `tethering/battery-empty` | Connected | The battery gets empty | As with the cable out (from the code, not run) | [Design] |
 | `tethering/mac-sleeps` | Connected | The Mac sleeps, then wakes | Unknown | None |
 | `tethering/video-app` | Connected | A video app opens the webcam | Tethering keeps the camera, and the webcam does not start | [App tests] |

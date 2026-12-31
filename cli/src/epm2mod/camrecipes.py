@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 
 from . import camlink, camprim
-from .camlink import BUILD, OK, OPEN_ONLY, StartError, Transport
+from .camlink import BUILD, NOT_SUPPORTED, OK, OPEN_ONLY, StartError, Transport
 from .camprim import Key
 from .camshell import deferred_signals
 from .errors import UnavailableError
@@ -554,6 +554,10 @@ def read_heap(cam: Cam) -> dict[str, int]:
     )
 
 
+#: The error of a firmware that lacks live or objsync.
+NO_TETHERING = "this camera's firmware has no tethering: install the EPM2Mod firmware that has the webcam"
+
+
 def start_shooting(cam: Cam) -> None:
     """Open our session and switch the camera to shooting with the cable in (live 1).
 
@@ -576,6 +580,8 @@ def start_shooting(cam: Cam) -> None:
         the GUI sat in 0x0002 for about 1 s (camera 2026-12-14).
     """
     answer = camprim.live(cam.link, 1)
+    if answer == NOT_SUPPORTED:
+        raise StartError(NO_TETHERING)
     if answer != OK:
         raise StartError(
             f"live answered 0x{answer:04X}, so the camera does not shoot for this computer: flash {BUILD}"
