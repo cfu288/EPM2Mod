@@ -30,7 +30,7 @@ describe('the webcam setup (A2 to A4)', () => {
   it('keeps a pressed check until the server runs it', () => {
     const s = run(device('off'), { type: 'check' }, checked(''))
     expect(screen(s)).toBe('checking')
-    expect(screen(reduceSetup(s, checked('ok')))).toBe('allow')
+    expect(screen(reduceSetup(s, checked('ok')))).toBe('menubar')
   })
 
   it('a camera with other firmware goes to the firmware screen (A2)', () => {
@@ -50,24 +50,26 @@ describe('the webcam setup (A2 to A4)', () => {
     expect(problemParts(error)[1]).toBe('Connect it, switch it on and choose MTP.')
   })
 
-  it("step 2 is the camera's switch, and an allowed camera skips it (A3)", () => {
-    let s = run(device('off'), checked('ok'))
-    expect([screen(s), step(screen(s))]).toEqual(['allow', 2])
+  it("step 3 is the camera's switch, and an allowed camera skips it (A3)", () => {
+    let s = run(device('off', 'on'), checked('ok'))
+    expect([screen(s), step(screen(s))]).toEqual(['allow', 3])
     s = reduceSetup(s, { type: 'deviceTurn' })
     expect(screen(s)).toBe('approve')
     // the server has not seen the press yet: it stays pressed
-    expect(screen(reduceSetup(s, device('off')))).toBe('approve')
-    expect(screen(reduceSetup(s, device('waiting')))).toBe('approve')
+    expect(screen(reduceSetup(s, device('off', 'on')))).toBe('approve')
+    expect(screen(reduceSetup(s, device('waiting', 'on')))).toBe('approve')
     expect(screen(run(device('move'), checked('ok')))).toBe('move')
-    expect(screen(run(device('error', 'off', 'failed: x (OSSystemExtensionError 8)'), checked('ok')))).toBe('new-copy')
-    expect(screen(run(device('error', 'off', 'failed: x (OSSystemExtensionError 13)'), checked('ok')))).toBe(
+    expect(screen(run(device('error', 'on', 'failed: x (OSSystemExtensionError 8)'), checked('ok')))).toBe('new-copy')
+    expect(screen(run(device('error', 'on', 'failed: x (OSSystemExtensionError 13)'), checked('ok')))).toBe(
       'ext-problem',
     )
     const allowed = run(device('on'), checked('ok'))
-    expect([screen(allowed), step(screen(allowed))]).toEqual(['menubar', 3])
+    expect([screen(allowed), step(screen(allowed))]).toEqual(['menubar', 2])
   })
 
-  it('step 3 turns on the menu bar app, then the done screen (A4)', () => {
+  it('step 2 turns on the menu bar app, before macOS allows the camera (A4)', () => {
+    expect(step(screen(run(device('off'), checked('ok'))))).toBe(2)
+    expect(screen(run(device('off'), checked('ok'), { type: 'menubarTurn' }, device('off', 'on')))).toBe('allow')
     let s = run(device('on'), checked('ok'), { type: 'menubarTurn' })
     expect(s.menubar).toBe('turning-on')
     // a poll from before the press does not undo it
@@ -101,7 +103,7 @@ describe('each step follows the live state (owner, 2026-12-17)', () => {
 
   it('the camera leaves mid-setup: step 1 comes back; it comes back: the page checks it again and moves on', () => {
     let s = run(device('off'), camera(true))
-    expect(screen(s)).toBe('allow')
+    expect(screen(s)).toBe('menubar')
     // the server clears its check when the camera leaves the bus
     s = reduceSetup(s, camera(false, ''))
     expect([screen(s), step(screen(s)), autoCheck(s)]).toEqual(['connect', 1, false])
@@ -109,7 +111,7 @@ describe('each step follows the live state (owner, 2026-12-17)', () => {
     expect(autoCheck(s)).toBe(true)
     s = reduceSetup(s, { type: 'check', auto: true })
     expect([screen(s), autoCheck(s)]).toEqual(['checking', false])
-    expect(screen(reduceSetup(s, camera(true)))).toBe('allow')
+    expect(screen(reduceSetup(s, camera(true)))).toBe('menubar')
   })
 
   it('a failed check is not repeated by itself while the camera stays', () => {
@@ -117,9 +119,9 @@ describe('each step follows the live state (owner, 2026-12-17)', () => {
     expect([screen(s), autoCheck(s)]).toEqual(['firmware', false])
   })
 
-  it("macOS runs an earlier build's camera: step 2 asks to update it, and the update moves on", () => {
+  it("macOS runs an earlier build's camera: step 3 asks to update it, and the update moves on", () => {
     let s = run(device('update', 'on'), camera(true))
-    expect([screen(s), step(screen(s))]).toEqual(['update', 2])
+    expect([screen(s), step(screen(s))]).toEqual(['update', 3])
     expect(line(s)).toBe('This Mac still uses the camera from an earlier copy of EPM2Mod. Update it to this copy.')
     s = reduceSetup(s, { type: 'deviceTurn' })
     expect(screen(s)).toBe('updating')
@@ -135,16 +137,16 @@ describe('each step follows the live state (owner, 2026-12-17)', () => {
     expect(deviceProblem('failed: x (OSSystemExtensionError 4)')).toMatch(/did not find the webcam/)
   })
 
-  it('the menu bar app is not running: step 3 offers to start it', () => {
+  it('the menu bar app is not running: step 2 offers to start it', () => {
     let s = run(device('on', 'stopped'), camera(true))
-    expect([screen(s), step(screen(s))]).toEqual(['menubar-stopped', 3])
+    expect([screen(s), step(screen(s))]).toEqual(['menubar-stopped', 2])
     s = reduceSetup(s, { type: 'menubarTurn' })
     expect(reduceSetup(s, device('on', 'stopped')).menubar).toBe('turning-on')
     expect(screen(reduceSetup(s, device('on', 'on')))).toBe('done')
   })
 
   it('a setup that opens on a later step says which steps are done, until the user presses a step', () => {
-    expect(resumed(run(device('on', 'stopped'), camera(true)))).toBe('Steps 1 and 2 are already complete on this Mac.')
+    expect(resumed(run(device('off', 'on'), camera(true)))).toBe('Steps 1 and 2 are already complete on this Mac.')
     expect(resumed(run(device('off'), camera(true)))).toBe(
       'Step 1 is complete: the camera is connected and has the webcam firmware.',
     )

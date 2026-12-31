@@ -7,7 +7,7 @@ import { alarming, autoCheck, initialSetup, line, problemParts, reduceSetup, res
 const DOWNLOAD = `${REPO}/releases/latest`
 /** The webcam guide: everything the screen does not say. */
 export const HELP = `${REPO}/blob/main/docs/guide/webcam.md`
-const STEPS = ['Connect the camera', 'Allow the camera on this Mac', 'Turn on the menu bar app']
+const STEPS = ['Connect the camera', 'Turn on the menu bar app', 'Allow the camera on this Mac']
 
 const message = (error: unknown) =>
   error instanceof TypeError
@@ -16,7 +16,7 @@ const message = (error: unknown) =>
       ? error.message
       : String(error)
 
-/** The setup of the webcam and tethering: check the camera, allow it in macOS, turn on the menu bar app. */
+/** The setup of the webcam and tethering: check the camera, turn on the menu bar app, allow the camera in macOS. */
 export function WebcamSetup({
   onLock,
   onFirmware,

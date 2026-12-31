@@ -187,17 +187,17 @@ for (const width of [1280, 390]) {
       await common(page)
       await shot(page, `${String(width)}-07-setup-1-connect`)
       await page.getByRole('button', { name: 'Check the camera' }).click()
-      await expect(page.getByRole('button', { name: 'Allow the camera' })).toBeVisible()
-      await common(page)
-      await shot(page, `${String(width)}-08-setup-2-allow`)
-      await page.getByRole('button', { name: 'Allow the camera' }).click()
-      await expect(page.getByText('Allow the camera EPM2Mod E-PM2 on your Mac.')).toBeVisible()
-      await shot(page, `${String(width)}-09-setup-2-approve`)
-      now.device = 'on'
       await expect(page.getByRole('button', { name: 'Turn on the menu bar app' })).toBeVisible()
       await common(page)
-      await shot(page, `${String(width)}-10-setup-3-menubar`)
+      await shot(page, `${String(width)}-08-setup-2-menubar`)
       await page.getByRole('button', { name: 'Turn on the menu bar app' }).click()
+      await expect(page.getByRole('button', { name: 'Allow the camera' })).toBeVisible()
+      await common(page)
+      await shot(page, `${String(width)}-09-setup-3-allow`)
+      await page.getByRole('button', { name: 'Allow the camera' }).click()
+      await expect(page.getByText('Allow the camera EPM2Mod E-PM2 on your Mac.')).toBeVisible()
+      await shot(page, `${String(width)}-10-setup-3-approve`)
+      now.device = 'on'
       await expect(page.getByRole('status')).toHaveText(
         'Use the webcam and tethering from the camera icon in the menu bar.',
       )
@@ -342,10 +342,12 @@ for (const width of [1280, 390]) {
       await page.getByRole('button', { name: /^Install or update firmware/ }).click()
       await page.getByRole('button', { name: 'Menu' }).click()
       await page.getByRole('menuitemradio', { name: 'Set up webcam and tethering' }).click()
-      await expect(page.getByText('Steps 1 and 2 are already complete on this Mac.')).toBeVisible()
+      await expect(
+        page.getByText('Step 1 is complete: the camera is connected and has the webcam firmware.'),
+      ).toBeVisible()
       await expect(page.getByRole('button', { name: 'Start the menu bar app' })).toBeVisible()
       await common(page)
-      await shot(page, `${String(width)}-23-setup-resumed-step-3`)
+      await shot(page, `${String(width)}-23-setup-resumed-step-2`)
     })
 
     test('Film simulations: choose, card, write, load', async ({ page }) => {
