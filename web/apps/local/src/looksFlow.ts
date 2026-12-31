@@ -53,9 +53,9 @@ export const canStartWrite = (s: LooksState) => (s.step === 'where' || failed(s)
 /** A job is writing: the tools stay locked. */
 export const writing = (s: LooksState) => s.step === 'writing' && s.job?.done !== true
 
-/** What to know about the connected camera before you choose (`GET /api/tether`'s `label`): `null` no camera on USB or not read
- * yet, '' no EPM2Mod build label. Nothing for a camera that gave its version: the version's own line says so. */
-export function firmwareLine(label: string | null | undefined): { line: string; install: boolean } | null {
+/** What the camera's firmware means for Load Looks (`GET /api/tether`'s `label`): `null` no camera on USB or not
+ * read yet, '' no EPM2Mod build label, else the build. */
+export function firmwareLine(label: string | null | undefined): { line: string; install: boolean } {
   if (label === null || label === undefined)
     return {
       line: 'Load Looks is part of EPM2Mod. Install EPM2Mod firmware on your camera to load these.',
@@ -63,10 +63,10 @@ export function firmwareLine(label: string | null | undefined): { line: string; 
     }
   if (label === '')
     return {
-      line: "The connected camera does not give its version: it has Olympus's firmware or an older EPM2Mod. If MENU → SETUP → Custom Menu → J. Utility has no Load Looks row, install EPM2Mod first.",
+      line: 'The connected camera does not report EPM2Mod firmware. If Load Looks does not appear in its menu, install EPM2Mod first.',
       install: true,
     }
-  return null
+  return { line: `The connected camera runs EPM2Mod ${label} and can load these.`, install: false }
 }
 
 export function reduceLooks(state: LooksState, action: LooksAction): LooksState {

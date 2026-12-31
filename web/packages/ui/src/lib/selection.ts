@@ -16,6 +16,10 @@ function emptySlot(): SlotItem {
   return { key: `empty-${String(emptyCount)}`, filmId: null }
 }
 
+/** The twelve slots of a list of film ids, with `olympus` for a slot without a film. */
+export const slotsOf = (choices: readonly string[]): SlotItem[] =>
+  choices.map((id, i) => (id === 'olympus' ? emptySlot() : { key: `${id}-${String(i)}`, filmId: id }))
+
 /** Move the slot at `from` to `to`; the slots between shift by one. */
 export function moveSlot(items: readonly SlotItem[], from: number, to: number): SlotItem[] {
   const next = [...items]

@@ -18,8 +18,7 @@ async function fakeServer(page: Page) {
   await page.route('/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/ping') return route.fulfill({ json: { ok: true } })
-    if (path === '/api/build')
-      return route.fulfill({ json: { name: 'b', what: 'w', sha256: null, label: '2027.02.01', level: 1 } })
+    if (path === '/api/build') return route.fulfill({ json: { name: 'b', what: 'w', sha256: null } })
     if (path === '/api/cards') return route.fulfill({ json: [] })
     if (path === '/api/tether') return route.fulfill({ json: run })
     if (path === '/api/tether/start') {

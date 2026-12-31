@@ -11,22 +11,11 @@ export { HiddenFilms, MenuEditor } from './components/MenuEditor'
 export { PageFrame, REPO } from './components/PageFrame'
 export { StripPreview } from './components/StripPreview'
 export { openCustomLooks } from './lib/customLooks'
-export { filmById, films, recordFor, slots } from './lib/films'
-export {
-  chosenFirmware,
-  firmwareOf,
-  initialVersion,
-  reduceVersion,
-  released,
-  runsEpm2mod,
-  versions,
-  type Firmware,
-  type Version,
-  type VersionAction,
-} from './lib/firmware'
+export { filmById, films, recordFor, registerFilm, slots, type Film } from './lib/films'
+export { firmwareOf, released, versions, type Firmware } from './lib/firmware'
 export { CARD_NAME } from './lib/lookfile'
 export { storedTables, storeTables, tablesOfFirmware, type FirmwareTables } from './lib/lut'
-export { choicesOf, lookFile, SLOT_COUNT, type SlotItem } from './lib/selection'
+export { choicesOf, lookFile, SLOT_COUNT, slotsOf, type SlotItem } from './lib/selection'
 export { PRESET, presetSlots } from './lib/preset'
 export { save } from './lib/save'
 export { lookIdOf, useCustomLooks } from './lib/useCustomLooks'

@@ -16,6 +16,8 @@ export interface Looks {
   add: (film: Film) => void
   /** Go back to the rows the editor started with. */
   reset: () => void
+  /** Put other rows in; `reset` still gives the first ones. */
+  start: (rows: SlotItem[]) => void
   /** Take the film out of every row: all twelve keep their Olympus art filter. */
   clear: () => void
   /** The selected row if it is empty, else the first empty row, or -1 when every row has a film. */
@@ -67,6 +69,10 @@ export function useLooks(initial: () => SlotItem[], custom: readonly Film[], lev
     },
     reset: () => {
       setItems(initial())
+      setSelected(0)
+    },
+    start: (next) => {
+      setItems(next)
       setSelected(0)
     },
     clear: () => {

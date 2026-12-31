@@ -1,6 +1,7 @@
 // The installer's screens and every move between them, as one reducer: the page only renders the state and sends
 // actions. Side effects (the server calls) stay in App.
-import type { Card, Firmware, Job } from './api'
+import { PRESET, released } from '@epm2mod/ui'
+import type { Build, Card, Firmware, HeldLook, Job } from './api'
 
 export type StepId = 'start' | 'firmware' | 'films' | 'build' | 'install'
 
@@ -27,8 +28,16 @@ export const labels = (firmware: Firmware) =>
 /** The steps the user chooses on, in order; the build and install steps come only from a job. */
 const CHOICE_STEPS: StepId[] = ['start', 'firmware', 'films']
 
-/** What an EPM2Mod install does about the film simulations: no look pack, the default ones, or the edited list. */
-export type FilmChoice = 'keep' | 'default' | 'custom'
+export interface Base {
+  fromCard: boolean
+  /** What each of the 12 ART entries gets: a film id, `own-…`, or `olympus`. */
+  choices: readonly string[]
+  /** The entries that are the user's own LUTs. */
+  own: readonly HeldLook[]
+}
+
+/** The film simulations of a job: the ones of the film step's first page, the edited ones, or none (Firmware only). */
+export type List = 'base' | 'custom' | 'none'
 
 export interface State {
   step: StepId
@@ -42,10 +51,12 @@ export interface State {
   card: string
   /** The cards plugged in now. */
   cards: Card[]
+  /** The list that the film step starts from: the look pack on the card, or the defaults. */
+  base: Base
   /** The film editor is open instead of the film step's first page. */
   customizing: boolean
   /** The film simulations of the last job, for Try again. */
-  films: FilmChoice
+  last: List
   job: Job | null
   problem: string | null
   finished: boolean
@@ -59,7 +70,7 @@ export type Action =
   | { type: 'noStabilizer'; on: boolean }
   | { type: 'go'; step: StepId }
   | { type: 'customize'; on: boolean }
-  | { type: 'make'; films: FilmChoice }
+  | { type: 'make'; list: List }
   | { type: 'job'; job: Job | null }
   | { type: 'resume'; job: Job }
   | { type: 'refused'; problem: string }
@@ -75,8 +86,9 @@ export const initial: State = {
   zip: false,
   card: '',
   cards: [],
+  base: { fromCard: false, choices: PRESET, own: [] },
   customizing: false,
-  films: 'keep',
+  last: 'base',
   job: null,
   problem: null,
   finished: false,
@@ -85,13 +97,16 @@ export const initial: State = {
 /** The first step is done: there is a card, or the user wants a zip. */
 export const startReady = (state: State) => state.zip || state.card !== ''
 
+/** The files have a place to go: a zip, or the chosen card is plugged in. */
+export const canWrite = (state: State) => state.zip || state.cards.some((c) => c.path === state.card)
+
 /** The job is EPM2Mod for a broken image stabilizer: the tick stays when the user tries another firmware, but only
  * EPM2Mod uses it. */
 export const noStabilizer = (state: State) => state.noStabilizer && state.firmware === 'epm2mod'
 
-/** A build can start: no job is being started or written. The page calls the server only then, so a second press
+/** A build can start: the card is in, and no job is being started or written. The page calls the server only then, so a second press
  * does not start a second job. */
-export const canMake = (state: State) => state.step !== 'build' || state.job?.done === true
+export const canMake = (state: State) => canWrite(state) && (state.step !== 'build' || state.job?.done === true)
 
 /** Whether the user can go to a step now (Next, Back, or the timeline). */
 export function canGo(state: State, step: StepId): boolean {
@@ -109,6 +124,25 @@ export function canGo(state: State, step: StepId): boolean {
 export const onTimeline = (state: State, step: StepId) =>
   canGo(state, step) && CHOICE_STEPS.indexOf(step) <= state.reached
 
+/** The list for the film step: the card's look pack, else the defaults. A pulled card changes nothing. */
+function baseOf(state: State): Base {
+  const looks = state.zip ? null : state.cards.find((c) => c.path === state.card)?.looks
+  if (looks === undefined) return state.base
+  const base = looks?.length
+    ? { fromCard: true, choices: looks.map((look) => look.choice), own: looks.filter((look) => look.record !== null) }
+    : initial.base
+  // the same list again keeps the user's changes
+  return base.choices.join() === state.base.choices.join() && base.fromCard === state.base.fromCard ? state.base : base
+}
+
+/** The version that a look pack alone is for: the connected camera's, else the one of the card's update file, else the
+ * installer's own. A camera that gives no version ('') has one of the first releases, or Olympus's firmware. */
+export function versionFor(label: string | null | undefined, card: Card | undefined, own: Build): string {
+  const oldest = released[0]?.label ?? ''
+  if (label != null) return label || oldest
+  return card?.firmware && card.firmware >= oldest ? card.firmware : own.label
+}
+
 export function reduce(state: State, action: Action): State {
   switch (action.type) {
     case 'zip':
@@ -116,6 +150,8 @@ export function reduce(state: State, action: Action): State {
     case 'card':
       return { ...state, card: action.card }
     case 'cards': {
+      // after the first screen a pulled card stays the chosen one
+      if (state.step !== 'start') return { ...state, cards: action.cards }
       // a card is chosen for the user only when it is the only one, or the only camera card
       const { cards } = action
       const camera = cards.filter((c) => c.camera)
@@ -132,34 +168,51 @@ export function reduce(state: State, action: Action): State {
       return { ...state, firmware: action.firmware }
     case 'noStabilizer':
       return { ...state, noStabilizer: action.on }
-    case 'go':
+    case 'go': {
       if (!canGo(state, action.step)) return state
+      const base = action.step === 'films' ? baseOf(state) : state.base
       return {
         ...state,
+        base,
+        customizing: state.customizing && base === state.base,
         step: action.step,
         reached: Math.max(state.reached, CHOICE_STEPS.indexOf(action.step)),
         problem: null,
       }
+    }
     case 'customize':
       return { ...state, customizing: action.on }
     case 'make':
       if (!canMake(state)) return state
-      return { ...state, step: 'build', job: null, films: action.films, problem: null }
+      return { ...state, step: 'build', job: null, last: action.list, problem: null }
     case 'job': {
       const { job } = action
       const made = job?.done === true && job.error === null
+      // after a reload the list of a failed job is not known: start again
+      if (state.step === 'build' && state.reached === 0 && job?.error != null)
+        return { ...state, step: 'start', job: null, problem: job.error }
       return { ...state, job, step: made && state.step === 'build' ? 'install' : state.step }
     }
     case 'resume':
-      // the page opened while the server writes: show that job on Build, so the tools stay locked
-      if (state.job !== null || action.job.done) return state
-      return { ...state, step: 'build', firmware: action.job.firmware, job: action.job, problem: null }
+      // the page opened while the server writes, or on the steps of a finished job: show that job
+      if (state.job !== null || action.job.error !== null) return state
+      return {
+        ...state,
+        step: action.job.done ? 'install' : 'build',
+        reached: 0,
+        firmware: action.job.firmware,
+        noStabilizer: action.job.no_stabilizer,
+        zip: action.job.card === null,
+        job: action.job,
+        problem: null,
+      }
     case 'refused':
       return { ...state, step: 'start', problem: action.problem }
     case 'problem':
       return { ...state, problem: action.problem }
     case 'restart':
-      return { ...state, step: 'start', job: null, customizing: false, problem: null }
+      // the next camera gets nothing of this one
+      return { ...initial, base: { ...initial.base }, zip: state.zip, card: state.card, cards: state.cards }
     case 'finished':
       return { ...state, finished: true }
   }

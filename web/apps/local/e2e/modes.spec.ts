@@ -13,6 +13,7 @@ const CARD = {
   label: 'CARD',
   camera: false,
   firmware: null,
+  looks: null,
 }
 const JOB = {
   job: 1,
@@ -27,6 +28,8 @@ const JOB = {
   files: [],
   camera_steps: [{ id: 'eject', text: 'Eject the card and take it out.' }],
   slots: [],
+  no_stabilizer: false,
+  kept: null,
 }
 
 interface Opts {
@@ -281,7 +284,7 @@ for (const width of [1280, 390]) {
       await expect(page).toHaveTitle('EPM2Mod Install or update firmware')
       await expect(page.getByRole('heading', { name: 'Choose what to install' })).toBeVisible()
       await page.getByRole('button', { name: 'Next' }).click()
-      await page.getByRole('button', { name: 'No, this is the first install' }).click()
+      await page.getByRole('button', { name: 'Use the default film simulations' }).click()
       await expect(page.getByText('EPM2Mod is on the SD card.')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Back to the webcam setup' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Close the installer' })).toHaveCount(0)
@@ -398,7 +401,7 @@ for (const width of [1280, 390]) {
       await fakeServer(page, { device: 'off', label: '' })
       await page.goto('/#token=t0k3n')
       await page.getByRole('button', { name: /^Film simulations/ }).click()
-      await expect(page.getByText(/has Olympus's firmware or an older EPM2Mod/)).toBeVisible()
+      await expect(page.getByText(/does not report EPM2Mod firmware/)).toBeVisible()
       await common(page)
       await shot(page, `${String(width)}-34-film-no-epm2mod`)
       await page.getByRole('button', { name: 'Next' }).click()

@@ -21,6 +21,7 @@ const CARD: Card = {
   label: 'CARD',
   camera: false,
   firmware: null,
+  looks: null,
 }
 const job = (done: boolean, error: string | null = null) =>
   ({ job: 1, firmware: 'films', done, error, card: CARD.path, lines: [], step: 1, steps: 1 }) as unknown as Job
@@ -183,7 +184,7 @@ describe('the Film simulations tool', () => {
       install: false,
     })
     expect(firmwareLine('')).toMatchObject({ install: true })
-    expect(firmwareLine('2027.02.15')).toBeNull()
+    expect(firmwareLine('2027.02.15').line).toBe('The connected camera runs EPM2Mod 2027.02.15 and can load these.')
   })
 
   it('Back after a failed write returns to the card step, and Try again writes again (A1)', () => {

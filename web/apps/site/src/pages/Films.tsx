@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { FIRMWARE_PATH, FirmwareSelect } from '@epm2mod/ui'
+import { FirmwareSelect } from '@epm2mod/ui'
 import { FilmCarousel } from '../FilmCarousel'
 import { useLikes } from '../likes'
 import { useVersion } from '../version'
@@ -26,10 +26,7 @@ export function Films() {
       <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Film Simulations</h1>
 
       <div className="mt-8">
-        <FirmwareSelect label={firmware.label} onChoose={chooseFirmware}>
-          This page shows the film simulations that work with this version. To find your version, go to {FIRMWARE_PATH}{' '}
-          on the camera. If the list does not have it, select the closest older one.
-        </FirmwareSelect>
+        <FirmwareSelect label={firmware.label} onChoose={chooseFirmware} />
       </div>
 
       <div className="mt-10">

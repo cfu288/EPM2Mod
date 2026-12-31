@@ -1,76 +1,12 @@
-// Which firmware a look pack is for, as a table: every state × every event of the design note's section 4
-// (experiments/2026-12-31-look-versions/NOTES.md). cli/tests/component/test_lookfile.py has the levels of the same labels.
+// What each version of EPM2Mod reads. cli/tests/component/test_lookfile.py has the levels of the same labels.
 import { act, renderHook } from '@testing-library/react'
 import { filmOfLook } from './customLooks'
 import { recordFor, registerFilm, type Film } from './films'
-import {
-  chosenFirmware,
-  firmwareOf,
-  initialVersion,
-  reduceVersion,
-  released,
-  versions,
-  type VersionAction,
-} from './firmware'
+import { firmwareOf, released, versions } from './firmware'
 import { olympusSlots } from './selection'
 import { useLooks } from './useLooks'
 
 const OWN = { label: '2027.02.01', level: 2 }
-const CAMERA = '2027.01.15'
-const OLDEST = '2026.11.30'
-const CARD = '2026.12.11'
-
-const EVENTS = {
-  plugIn: { type: 'camera', label: CAMERA },
-  plugInOther: { type: 'camera', label: '2026.12.29' },
-  plugInNoVersion: { type: 'camera', label: '' },
-  unplug: { type: 'camera', label: null },
-  choose: { type: 'choose', label: '2026.12.11' },
-  flashed: { type: 'flashed' },
-} satisfies Record<string, VersionAction>
-
-const e = EVENTS
-const run = (...actions: VersionAction[]) => actions.reduce(reduceVersion, initialVersion)
-const STATES = {
-  nothing: initialVersion,
-  read: run(e.plugIn),
-  readThenUnplugged: run(e.plugIn, e.unplug),
-  chosen: run(e.choose),
-  readThenChosen: run(e.plugIn, e.choose),
-  noVersion: run(e.plugInNoVersion),
-  flashedWhileConnected: run(e.plugIn, e.flashed),
-}
-
-/** For each state, the version in use, then the one after each event in the order of EVENTS; `card` is the update file's, `-` none. */
-const TABLE: Record<keyof typeof STATES, string[]> = {
-  nothing: ['-', CAMERA, '2026.12.29', OLDEST, '-', '2026.12.11', '-'],
-  read: [CAMERA, CAMERA, '2026.12.29', OLDEST, CAMERA, '2026.12.11', '-'],
-  readThenUnplugged: [CAMERA, CAMERA, '2026.12.29', OLDEST, CAMERA, '2026.12.11', '-'],
-  chosen: ['2026.12.11', CAMERA, '2026.12.29', '2026.12.11', '2026.12.11', '2026.12.11', '-'],
-  // the same camera, still connected, does not undo the choice
-  readThenChosen: ['2026.12.11', '2026.12.11', '2026.12.29', '2026.12.11', '2026.12.11', '2026.12.11', '-'],
-  noVersion: [OLDEST, CAMERA, '2026.12.29', OLDEST, OLDEST, '2026.12.11', '-'],
-  // the old version is not read again until the camera was away
-  flashedWhileConnected: ['-', '-', '2026.12.29', OLDEST, '-', '2026.12.11', '-'],
-}
-
-describe('the version of the camera: every state × every event', () => {
-  for (const [name, state] of Object.entries(STATES))
-    it(name, () => {
-      const got = [state, ...Object.values(EVENTS).map((event) => reduceVersion(state, event))]
-      expect(got.map((s) => s.label ?? '-')).toEqual(TABLE[name as keyof typeof STATES])
-      // with no version read or chosen, the card's update file says it, and without one the newest
-      for (const s of got) {
-        expect(chosenFirmware(s, CARD, OWN).label).toBe(s.label ?? CARD)
-        expect(chosenFirmware(s, null, OWN).label).toBe(s.label ?? OWN.label)
-      }
-    })
-
-  it('a camera read again after the update has its new version', () => {
-    expect(run(e.plugIn, e.flashed, e.unplug, e.plugInOther).label).toBe('2026.12.29')
-  })
-})
-
 describe('what a version reads', () => {
   it.each([
     ['2026.11.29', 0], // older than every final release

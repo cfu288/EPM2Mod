@@ -154,14 +154,14 @@ export function MenuEditor({ looks, liked, place = null, onPlaced }: Props) {
   )
 }
 
-/** The rows whose film simulation the selected firmware version cannot use. */
+/** The rows whose film simulation the camera's firmware cannot use yet. */
 export function HiddenFilms({ looks }: { looks: Looks }) {
   if (looks.hidden.length === 0) return null
   return (
     <p role="status" className="border-ink mt-4 border-l-4 pl-4">
-      {looks.hidden.map(({ film }) => film.film).join(', ')} {looks.hidden.length === 1 ? 'does' : 'do'} not work with
-      this firmware version. {looks.hidden.map(({ art }) => `ART ${String(art)}`).join(', ')}{' '}
-      {looks.hidden.length === 1 ? 'gets its Olympus art filter instead.' : 'get their Olympus art filters instead.'}
+      Update EPM2Mod to use {looks.hidden.map(({ film }) => film.film).join(', ')}. Until then,{' '}
+      {looks.hidden.map(({ art }) => `ART ${String(art)}`).join(', ')}{' '}
+      {looks.hidden.length === 1 ? 'shows its Olympus art filter.' : 'show their Olympus art filters.'}
     </p>
   )
 }
