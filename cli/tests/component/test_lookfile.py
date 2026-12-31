@@ -360,7 +360,7 @@ class ChoiceTests(unittest.TestCase):
             assert isinstance(look, ColourLook)
             self.assertEqual((look.revision, look.level), (revision, revision))
             self.assertEqual(lookfile.encode_record(look)[162], revision)
-        with self.assertRaisesRegex(RefusedError, "2026.12.29"):
+        with self.assertRaisesRegex(RefusedError, "Update EPM2Mod on the camera to use Fujifilm C200"):
             records.looks_of_choices(both, ["ART2=c200"], Firmware("2026.12.29", 1))
         with self.assertRaisesRegex(RefusedError, "too old"):
             records.looks_of_choices(both, ["ART2=olympus"], Firmware("2026.11.18", 0))
