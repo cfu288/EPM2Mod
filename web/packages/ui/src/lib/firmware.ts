@@ -15,7 +15,7 @@ export const released: readonly Firmware[] = data.firmware
 export interface Version {
   /** The version read from the camera or selected by the user, null for neither. */
   label: string | null
-  from: 'camera' | 'user' | null
+  from: 'camera' | 'oldest' | 'user' | null
   /** The last reading of the camera: null for no camera, '' for a firmware that gives no version. */
   camera: string | null
 }
@@ -33,9 +33,11 @@ export function reduceVersion(state: Version, action: VersionAction): Version {
     case 'camera':
       // the page asks every few seconds: only a new reading replaces the user's choice, and an unplugged camera keeps its version
       if (action.label === state.camera) return state
-      return action.label
-        ? { label: action.label, from: 'camera', camera: action.label }
-        : { ...state, camera: action.label }
+      if (action.label) return { label: action.label, from: 'camera', camera: action.label }
+      // no version: Olympus's firmware or a release before 2026.12.29. Every release reads a pack for the first one
+      if (action.label === '' && state.from !== 'user')
+        return { label: released[0]?.label ?? null, from: 'oldest', camera: '' }
+      return { ...state, camera: action.label }
     case 'choose':
       return { ...state, label: action.label, from: 'user' }
     case 'flashed':
@@ -67,14 +69,14 @@ export const versions = (own?: Firmware, also?: string): string[] =>
   [...new Set([...known(own).map((f) => f.label), ...(also ? [also] : [])])].sort().reverse()
 
 /**
- * The firmware that the look pack is made for, and where it comes from: the camera or the user, else the update file on the card
+ * The firmware that the look pack is made for, and where it comes from: the camera (`oldest`: it gave no version) or the user, else the update file on the card
  * (`card`), else the newest version.
  */
 export function chosenFirmware(
   version: Version,
   card?: string | null,
   own?: Firmware,
-): Firmware & { from: 'camera' | 'user' | 'card' | 'newest' } {
+): Firmware & { from: 'camera' | 'oldest' | 'user' | 'card' | 'newest' } {
   if (version.label !== null && version.from) return { ...firmwareOf(version.label, own), from: version.from }
   if (card) return { ...firmwareOf(card, own), from: 'card' }
   return { ...firmwareOf(versions(own)[0] ?? '', own), from: 'newest' }

@@ -398,7 +398,7 @@ for (const width of [1280, 390]) {
       await fakeServer(page, { device: 'off', label: '' })
       await page.goto('/#token=t0k3n')
       await page.getByRole('button', { name: /^Film simulations/ }).click()
-      await expect(page.getByText(/does not report EPM2Mod firmware/)).toBeVisible()
+      await expect(page.getByText(/does not give its version/)).toBeVisible()
       await common(page)
       await shot(page, `${String(width)}-34-film-no-epm2mod`)
       await page.getByRole('button', { name: 'Next' }).click()

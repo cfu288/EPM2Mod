@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { ArrowDownTrayIcon } from '@heroicons/react/20/solid'
 import {
   CARD_NAME,
+  HiddenFilms,
   LOAD_LOOKS_PATH,
   lookFile,
   MenuEditor,
@@ -41,6 +42,7 @@ export function LookPack({
         <div className="max-w-md">
           <StripPreview art={looks.selected + 1} filmId={looks.items[looks.selected]?.filmId ?? null} />
         </div>
+        <HiddenFilms looks={looks} />
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -58,7 +60,7 @@ export function LookPack({
         )}
         <ol className="text-ink-soft list-decimal space-y-1 pl-5 text-sm">
           <li>Copy {CARD_NAME} to the top folder of your SD card.</li>
-          <li>On the camera: {LOAD_LOOKS_PATH}.</li>
+          <li>On the camera: {LOAD_LOOKS_PATH}. This replaces all 12 entries of the ART menu.</li>
         </ol>
         <p className="text-muted text-sm">
           This look pack is for EPM2Mod {firmware.label}. Load Looks needs EPM2Mod {released[0]?.label} or newer on the

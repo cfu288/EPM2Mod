@@ -217,7 +217,7 @@ epm2mod films set [-h] (--card DIR | -o FILE) (--film ARTn=FILM | --olympus-filt
 - `dry_run`: true if nothing was written
 - `card`: the card, or null
 - `firmware`: the version of the camera's firmware that the look pack is for
-- `firmware_from`: where that version comes from: option (--firmware), camera, card (its update file) or newest
+- `firmware_from`: where that version comes from: option (--firmware), camera, oldest (the camera does not give its version), card (its update file) or newest
 - `files`: each file written, or with --dry-run to be written
 - `files[].path`: where it goes
 - `files[].role`: firmware or films
@@ -761,7 +761,7 @@ epm2mod look pack [-h] (--card DIR | -o FILE) [--firmware VERSION] [--dry-run] [
 - `dry_run`: true if nothing was written
 - `card`: the card, or null
 - `firmware`: the version of the camera's firmware that the look pack is for
-- `firmware_from`: where that version comes from: option (--firmware), camera, card (its update file) or newest
+- `firmware_from`: where that version comes from: option (--firmware), camera, oldest (the camera does not give its version), card (its update file) or newest
 - `files`: each file written, or with --dry-run to be written
 - `files[].path`: where it goes
 - `files[].role`: firmware or films

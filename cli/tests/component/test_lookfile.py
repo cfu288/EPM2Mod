@@ -383,13 +383,14 @@ class ChoiceTests(unittest.TestCase):
         self.assertEqual(records.level_of_specs(["data/specs/card-looks-11.json"]), 1)
 
     def test_films_set_finds_the_firmware(self) -> None:
-        """The option, else the camera, else the card's update file, else the newest version."""
+        """The option, else the camera (the oldest version if it gives none), else the card's update file, else the newest version."""
         newest = records.newest_firmware(
             records.load(PATHS), records.firmware_of_build(PATHS.pinned_build())
         ).label
         rows = (
             (["--firmware", "2026.11.30"], "2026.12.29", True, 0, "2026.11.30", "option"),
             ([], "2026.12.29", True, 0, "2026.12.29", "camera"),
+            ([], "", True, 0, "2026.11.30", "oldest"),
             ([], None, True, 0, "2026.12.11", "card"),
             ([], None, False, 0, newest, "newest"),
             ([], "2026.11.18", True, 4, None, None),  # too old: nothing is written

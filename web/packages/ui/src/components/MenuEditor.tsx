@@ -40,7 +40,7 @@ export function MenuEditor({ looks, liked, place = null, onPlaced }: Props) {
     <div className="space-y-14">
       <section aria-labelledby="menu-heading">
         <div className="section-title flex flex-wrap items-baseline justify-between gap-x-4">
-          <h2 id="menu-heading">Your camera&apos;s ART menu</h2>
+          <h2 id="menu-heading">The new ART menu</h2>
           <span className="text-muted font-sans text-sm font-normal tracking-normal">
             {count(filled, 'film simulation')} · {count(SLOT_COUNT - filled, 'Olympus art filter')}
           </span>
@@ -75,13 +75,6 @@ export function MenuEditor({ looks, liked, place = null, onPlaced }: Props) {
             Olympus art filters
           </button>
         </div>
-        {looks.hidden.length > 0 && (
-          <p role="status" className="border-ink mt-4 border-l-4 pl-4">
-            {looks.hidden.map(({ film }) => film.film).join(', ')} {looks.hidden.length === 1 ? 'does' : 'do'} not work
-            with this firmware version. {looks.hidden.map(({ art }) => `ART ${String(art)}`).join(', ')}{' '}
-            {looks.hidden.length === 1 ? 'keeps its Olympus art filter.' : 'keep their Olympus art filters.'}
-          </p>
-        )}
         {placing && (
           <div className="border-ink mt-4 space-y-3 border-l-4 pl-4">
             <label htmlFor="place-entry" className="block font-bold">
@@ -158,5 +151,17 @@ export function MenuEditor({ looks, liked, place = null, onPlaced }: Props) {
         </div>
       </section>
     </div>
+  )
+}
+
+/** The rows whose film simulation the selected firmware version cannot use. */
+export function HiddenFilms({ looks }: { looks: Looks }) {
+  if (looks.hidden.length === 0) return null
+  return (
+    <p role="status" className="border-ink mt-4 border-l-4 pl-4">
+      {looks.hidden.map(({ film }) => film.film).join(', ')} {looks.hidden.length === 1 ? 'does' : 'do'} not work with
+      this firmware version. {looks.hidden.map(({ art }) => `ART ${String(art)}`).join(', ')}{' '}
+      {looks.hidden.length === 1 ? 'gets its Olympus art filter instead.' : 'get their Olympus art filters instead.'}
+    </p>
   )
 }

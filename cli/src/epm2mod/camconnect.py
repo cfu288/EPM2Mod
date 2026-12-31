@@ -64,8 +64,9 @@ def connected(
 
 
 def camera_label(data: Locator) -> str | None:
-    """Return the firmware label of the camera that is connected in USB mode MTP. None: no such camera, its link is
-    busy or fails, or its firmware has no label (Olympus's, or an early EPM2Mod)."""
+    """Return the firmware label of the camera that is connected in USB mode MTP. Empty: its firmware does not
+    give one (Olympus's, or a release before 2026.12.29). None: no such camera, or its link is busy or fails.
+    """
     from .camera import Camera
     from .camrecipes import Cam
 
@@ -73,7 +74,7 @@ def camera_label(data: Locator) -> str | None:
         if usb_mode() != "mtp":
             return None
         with connected(data, restart=False) as link:
-            return Camera(Cam(link)).firmware()[0] or None
+            return Camera(Cam(link)).firmware()[0]
     except (Epm2ModError, OSError, PermissionError):
         return None
 

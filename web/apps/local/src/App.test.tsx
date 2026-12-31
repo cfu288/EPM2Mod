@@ -183,7 +183,7 @@ describe('the local app', () => {
     expect(screen.getByRole('navigation', { name: 'Steps' })).toHaveTextContent('Load')
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByRole('heading', { name: 'Choose the film simulations' })).toBeInTheDocument()
-    expect(screen.getByText("This list replaces the camera's ART menu.")).toBeInTheDocument()
+    expect(screen.getByText(/^This list does not show what is in your camera now/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remove Kodak Gold 200 from ART 2' }))
     await user.click(screen.getByRole('button', { name: /^Add Fujifilm C200 to ART/ }))
     await user.click(screen.getByRole('button', { name: 'Write to SD card' }))
@@ -425,14 +425,24 @@ describe('the version of the camera', () => {
     expect(await screen.findByText(/film simulations stay as they are/)).toBeInTheDocument()
   })
 
-  it('a first install, from a camera with Olympus firmware, has the default ones as the main choice', async () => {
+  it('a camera that gives no version (Olympus, or a release before 2026.12.29) keeps its film simulations too', async () => {
     server([CARD], '')
     const user = userEvent.setup()
     render(<App />)
     await next(user)
     await next(user)
     const buttons = screen.getAllByRole('button', { name: /film simulations$/ }).map((b) => b.textContent)
-    expect(buttons.at(-1)).toBe('Use the default film simulations')
+    expect(buttons.at(-1)).toBe("Keep the camera's film simulations")
+  })
+
+  it('a camera that gives no version gets a look pack that every release reads', async () => {
+    const made = server([CARD], '')
+    const user = userEvent.setup()
+    render(<App />)
+    await films(user)
+    expect(version()).toHaveAccessibleDescription(/^The connected camera does not give its version/)
+    await user.click(screen.getByRole('button', { name: 'Write to SD card' }))
+    expect(made).toMatchObject([{ firmware: 'films', camera_firmware: '2026.11.30' }])
   })
 
   it('is read from the camera, and the look pack is for it', async () => {

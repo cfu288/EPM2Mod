@@ -9,6 +9,7 @@ import {
   FIRMWARE_PATH,
   FirmwareSelect,
   FLASH_CREDIT,
+  HiddenFilms,
   MenuEditor,
   PageFrame,
   PRESET,
@@ -55,7 +56,6 @@ import {
   onTimeline,
   reduce,
   startReady,
-  firstInstall,
   type FilmChoice,
   type Action,
   type State,
@@ -195,6 +195,9 @@ const DEFAULT_MENU: ArtSlot[] = PRESET.map((id, index) => ({
   film: filmById(id).name,
 }))
 
+const REPLACES =
+  'This list does not show what is in your camera now. It replaces all 12 entries of the ART menu, so write down your own film simulations first if you want to choose them again.'
+
 /** The camera's firmware that a look pack is made for: read, or for the user to select. */
 function CameraFirmware({
   version,
@@ -222,7 +225,8 @@ function CameraFirmware({
         {
           camera: 'Read from the connected camera.',
           user: `${path} to see its version.`,
-          card: `The update file on the SD card has this version. ${path} to make sure that it is the same.`,
+          card: `The update file on the SD card has this version. ${path} to see the version. If it is another one, select it here.`,
+          oldest: `The connected camera does not give its version. ${path} and select the version that it shows. If the list does not have it, select the closest older one.`,
           newest: `${path} and select the version that it shows. If the list does not have it, select the closest older one.`,
         }[from]
       }
@@ -420,23 +424,10 @@ function FilmsStep(props: {
   onCustomize: (on: boolean) => void
   onBuild: (films: FilmChoice) => void
   onBack: () => void
-  /** The camera has no film simulations yet (flow.ts firstInstall): then the default ones are the main choice. */
-  first: boolean
   /** The version of the camera's firmware, to select when only the film file is written. */
   version: ReactNode
   reads: Firmware
 }) {
-  const keep = (
-    <button
-      type="button"
-      onClick={() => {
-        props.onBuild('keep')
-      }}
-      className={props.first ? secondary : primary}
-    >
-      Keep the camera&apos;s film simulations
-    </button>
-  )
   if (!props.customizing && !props.only)
     return (
       <Step
@@ -453,26 +444,33 @@ function FilmsStep(props: {
             >
               Customize
             </button>
-            {props.first && keep}
             <button
               type="button"
               onClick={() => {
                 props.onBuild('default')
               }}
-              className={props.first ? primary : secondary}
+              className={secondary}
             >
               Use the default film simulations
             </button>
-            {!props.first && keep}
+            {/* the main choice: no reading rules out that the camera holds the user's own film simulations */}
+            <button
+              type="button"
+              onClick={() => {
+                props.onBuild('keep')
+              }}
+              className={primary}
+            >
+              Keep the camera&apos;s film simulations
+            </button>
           </>
         }
       >
-        {!props.first && (
-          <p>
-            If your camera already has EPM2Mod, keep its film simulations. You can change them at any time after the
-            update. If this is your first EPM2Mod install, use the default ones.
-          </p>
-        )}
+        <p>
+          If your camera already has EPM2Mod, keep its film simulations. You can change them at any time after the
+          update. If this is your first EPM2Mod install, the camera has only Olympus art filters: use the default film
+          simulations.
+        </p>
         <p>
           The default film simulations replace all 12 entries of the ART menu. Select Customize to choose others or
           Olympus art filters.
@@ -509,16 +507,17 @@ function FilmsStep(props: {
       {props.version}
       {props.reads.level === 0 && (
         <p role="alert" className="border-ink border-l-4 pl-3 font-bold">
-          EPM2Mod {props.reads.label} is too old for these film simulations. Go back and choose EPM2Mod to update it
-          first.
+          EPM2Mod {props.reads.label} is too old for these film simulations. Go back to step 2 and select EPM2Mod to
+          update it first.
         </p>
       )}
-      {props.only && <p>This list replaces the camera&apos;s ART menu.</p>}
+      {props.only && <p>{REPLACES}</p>}
       <div className="sticky top-0 z-10 -mx-4 bg-white px-4 py-2">
         <div className="max-w-md">
           <StripPreview art={looks.selected + 1} filmId={looks.items[looks.selected]?.filmId ?? null} />
         </div>
       </div>
+      <HiddenFilms looks={looks} />
       <MenuEditor looks={looks} />
       <FilmCredit />
     </Step>
@@ -602,6 +601,8 @@ function InstallStep(props: {
   /** Home, beside the last button; none when the last button goes home itself. */
   onRestart?: () => void
   onFinish: () => void
+  /** After Home, what to select to change only the film simulations. */
+  filmsPath?: string
   /** Opened from the webcam's firmware screen: the last button leads back to it instead of closing the app. */
   onBackToWebcam?: () => void
   /** The last button's label; default Close the installer. */
@@ -684,8 +685,9 @@ function InstallStep(props: {
       {job.slots.length > 0 && <ArtMenu title="The ART menu after Load Looks" slots={job.slots} />}
       {job.firmware === 'epm2mod' && job.slots.length === 0 && (
         <p>
-          Your camera&apos;s film simulations stay as they are. To get their newest versions, restart the camera with
-          EPM2Mod, then open {TOOL_TITLES.looks} here and write a new look pack.
+          Your camera&apos;s film simulations stay as they are. If you want their newest versions, finish the update
+          first. Then select Home and {props.filmsPath}, and choose your film simulations again. They replace all 12
+          entries of the ART menu.
         </p>
       )}
       <p className="text-ink-soft text-sm">
@@ -878,7 +880,6 @@ function Installer(props: {
           onBack={() => {
             go('firmware')
           }}
-          first={firstInstall(version.camera)}
           version={
             firmware === 'films' &&
             build && <CameraFirmware version={version} card={cardFirmware} build={build} dispatch={onVersion} />
@@ -915,6 +916,7 @@ function Installer(props: {
             dispatch({ type: 'restart' })
             props.onHome?.()
           }}
+          filmsPath={props.onHome ? TOOL_TITLES.looks : 'Film simulations only in step 2'}
           onBackToWebcam={props.onBackToWebcam}
         />
       )}
@@ -1029,12 +1031,13 @@ function LooksTool(props: {
             </button>
           )}
           {build && <CameraFirmware version={version} card={cardOf(state)} build={build} dispatch={props.onVersion} />}
-          <p>This list replaces the camera&apos;s ART menu.</p>
+          <p>{REPLACES}</p>
           <div className="sticky top-0 z-10 -mx-4 bg-white px-4 py-2">
             <div className="max-w-md">
               <StripPreview art={looks.selected + 1} filmId={looks.items[looks.selected]?.filmId ?? null} />
             </div>
           </div>
+          <HiddenFilms looks={looks} />
           <MenuEditor looks={looks} />
           <FilmCredit />
         </Step>

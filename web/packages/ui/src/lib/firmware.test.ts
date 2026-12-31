@@ -16,13 +16,14 @@ import { olympusSlots } from './selection'
 import { useLooks } from './useLooks'
 
 const OWN = { label: '2027.02.01', level: 2 }
-const CAMERA = '2026.11.30'
+const CAMERA = '2027.01.15'
+const OLDEST = '2026.11.30'
 const CARD = '2026.12.11'
 
 const EVENTS = {
   plugIn: { type: 'camera', label: CAMERA },
   plugInOther: { type: 'camera', label: '2026.12.29' },
-  plugInOlympus: { type: 'camera', label: '' },
+  plugInNoVersion: { type: 'camera', label: '' },
   unplug: { type: 'camera', label: null },
   choose: { type: 'choose', label: '2026.12.11' },
   flashed: { type: 'flashed' },
@@ -36,21 +37,21 @@ const STATES = {
   readThenUnplugged: run(e.plugIn, e.unplug),
   chosen: run(e.choose),
   readThenChosen: run(e.plugIn, e.choose),
-  olympus: run(e.plugInOlympus),
+  noVersion: run(e.plugInNoVersion),
   flashedWhileConnected: run(e.plugIn, e.flashed),
 }
 
 /** For each state, the version in use, then the one after each event in the order of EVENTS; `card` is the update file's, `-` none. */
 const TABLE: Record<keyof typeof STATES, string[]> = {
-  nothing: ['-', CAMERA, '2026.12.29', '-', '-', '2026.12.11', '-'],
-  read: [CAMERA, CAMERA, '2026.12.29', CAMERA, CAMERA, '2026.12.11', '-'],
-  readThenUnplugged: [CAMERA, CAMERA, '2026.12.29', CAMERA, CAMERA, '2026.12.11', '-'],
+  nothing: ['-', CAMERA, '2026.12.29', OLDEST, '-', '2026.12.11', '-'],
+  read: [CAMERA, CAMERA, '2026.12.29', OLDEST, CAMERA, '2026.12.11', '-'],
+  readThenUnplugged: [CAMERA, CAMERA, '2026.12.29', OLDEST, CAMERA, '2026.12.11', '-'],
   chosen: ['2026.12.11', CAMERA, '2026.12.29', '2026.12.11', '2026.12.11', '2026.12.11', '-'],
   // the same camera, still connected, does not undo the choice
   readThenChosen: ['2026.12.11', '2026.12.11', '2026.12.29', '2026.12.11', '2026.12.11', '2026.12.11', '-'],
-  olympus: ['-', CAMERA, '2026.12.29', '-', '-', '2026.12.11', '-'],
+  noVersion: [OLDEST, CAMERA, '2026.12.29', OLDEST, OLDEST, '2026.12.11', '-'],
   // the old version is not read again until the camera was away
-  flashedWhileConnected: ['-', '-', '2026.12.29', '-', '-', '2026.12.11', '-'],
+  flashedWhileConnected: ['-', '-', '2026.12.29', OLDEST, '-', '2026.12.11', '-'],
 }
 
 describe('the version of the camera: every state × every event', () => {

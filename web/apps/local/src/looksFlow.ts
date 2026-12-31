@@ -63,7 +63,7 @@ export function firmwareLine(label: string | null | undefined, level: number): {
     }
   if (label === '')
     return {
-      line: 'The connected camera does not report EPM2Mod firmware. If Load Looks does not appear in its menu, install EPM2Mod first.',
+      line: "The connected camera does not give its version: it has Olympus's firmware or an older EPM2Mod. If MENU → SETUP → Custom Menu → J. Utility has no Load Looks row, install EPM2Mod first.",
       install: true,
     }
   if (level === 0)

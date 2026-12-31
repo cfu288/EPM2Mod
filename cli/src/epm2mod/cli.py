@@ -308,7 +308,7 @@ _EJECT = {
 _REMOVED = {"removed": "the extra files removed from DCOLYMP"}
 _FIRMWARE = {
     "firmware": "the version of the camera's firmware that the look pack is for",
-    "firmware_from": "where that version comes from: option (--firmware), camera, card (its update file) or newest",
+    "firmware_from": "where that version comes from: option (--firmware), camera, oldest (the camera does not give its version), card (its update file) or newest",
 }
 _FILMS_SET_JSON = {**_CARD_WRITE, **_FIRMWARE, **_FILES, **_FILMS, **_EJECT, **_STEPS}
 _SET_EXITS = {
@@ -1553,6 +1553,9 @@ def _camera_firmware(args: argparse.Namespace, ctx: Context) -> tuple[Firmware, 
         label, source = args.firmware, "option"
     elif found := camconnect.camera_label(ctx.locator):
         label, source = found, "camera"
+    elif found == "":
+        # every release reads a look pack for the first one
+        label, source = films.firmware[0].label, "oldest"
     elif args.card and (found := label_of_file(Path(args.card) / FIRMWARE)):
         label, source = found, "card"
     else:
@@ -1561,6 +1564,7 @@ def _camera_firmware(args: argparse.Namespace, ctx: Context) -> tuple[Firmware, 
         why = {
             "camera": "read from the camera",
             "card": "the update file on the card has it",
+            "oldest": "the oldest version, because the connected camera does not give its version",
             "newest": "the newest version, because no camera was found",
         }[source]
         _hint(

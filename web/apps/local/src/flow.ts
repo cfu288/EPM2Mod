@@ -82,10 +82,6 @@ export const initial: State = {
   finished: false,
 }
 
-/** Whether an EPM2Mod install is the camera's first: a camera that is connected and gives no version has Olympus's
- * firmware, or an EPM2Mod too early to hold film simulations. With no camera connected, the installer cannot know. */
-export const firstInstall = (cameraLabel: string | null) => cameraLabel === ''
-
 /** The first step is done: there is a card, or the user wants a zip. */
 export const startReady = (state: State) => state.zip || state.card !== ''
 
