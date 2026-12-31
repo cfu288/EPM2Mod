@@ -1098,6 +1098,17 @@ def check_specs(sp, specs, out=print, first_code=False):
         if x in given and e.path not in given:
             earlier.append(e)
     targets = [t for s in specs for _, t in s.rel_targets()]
+    final = bytearray(sp.b)                      # the bytes after every given spec
+    for o in (o for s in specs for o in s.ops):
+        if final[o.off:o.off + len(o.expect)] == o.expect:
+            final[o.off:o.off + len(o.new)] = o.new
+
+    def goes_on_top(path, lo, hi):
+        """True if each op of the ledgered spec `path` in lo..hi expects what the given specs leave there. The spec is an
+        edit of this build, whichever of its specs wrote the bytes or gave them back."""
+        return all(final[q.off:q.off + len(q.expect)] == q.expect for x in sp.specs if x.path == path for q in x.ops
+                   if BASE + q.off < hi and BASE + q.off + len(q.new) > lo)
+
     fails = 0
     for s in specs:
         n_add = 0
@@ -1147,7 +1158,7 @@ def check_specs(sp, specs, out=print, first_code=False):
                 for path, cls, segs in a.ledger_rows:
                     if path in given or path in later or not any(x < hi and y > lo for x, y in segs):
                         continue
-                    if cls == "current" and not sp.is_overlay(path, o, lo, hi) and not any(
+                    if cls == "current" and not goes_on_top(path, lo, hi) and not sp.is_overlay(path, o, lo, hi) and not any(
                             sp.is_overlay(path, q, lo, hi) for e in earlier for q in e.ops
                             if q.clo is not None and BASE + q.off <= lo and hi <= BASE + q.off + len(q.new)):
                         problems.append("overlaps ledgered spec %s" % path)
@@ -1524,6 +1535,27 @@ def selftest():
         {"type": "bytes", "block": 0, "offset": hex(spot - BASE), "expect": "ff" * 8, "new": "11" * 8}]))
     t("a fake spec in free loaded padding passes when its area is usable",
       (check_specs(sp, [fake3], quiet) == 0) == (a.verdict in ("USABLE-DATA", "USABLE-CODE", "USED")))
+    # a ledgered spec on top of a build: `low` writes 8 free bytes, `mid` edits the first 4, `back` gives all 8 back
+    def fakes(*ops):
+        return [Spec("selftest/%s.json" % n, dict(base, name=n, ops=[
+            {"type": "bytes", "block": 0, "offset": hex(spot + at - BASE), "expect": e, "new": w}])) for n, at, e, w in ops]
+
+    low, mid, back = fakes(("low", 0, "ff" * 8, "11" * 8), ("mid", 0, "11" * 4, "22" * 4), ("back", 0, "11" * 8, "ff" * 8))
+    for what, specs, at, expect, claim in (
+            ("expects the bytes of two specs of the build passes", [low, mid], 0, "22" * 4 + "11" * 4, False),
+            ("expects the stock bytes that the build gives back passes", [low, back], 0, "ff" * 8, False),
+            ("expects stock bytes that the build changes FAILs", [low, mid], 0, "ff" * 8, True),
+            ("expects stock bytes in a part of the range FAILs", [low, mid], 4, "ff" * 4, True),
+            ("expects the build's bytes in only a part of its op FAILs", [low, mid], 0, "22" * 4 + "ff" * 4, True)):
+        top, = fakes(("top", at, expect, "33" * (len(expect) // 2)))
+        sp.specs.append(top)
+        a.verdict = ""
+        lines = []
+        check_specs(sp, specs, lines.append)
+        sp.specs.remove(top)
+        a.verdict = ""
+        t("a ledgered spec that " + what, claim == any("overlaps ledgered spec selftest/top.json" in x for x in lines),
+          "\n".join(lines[:3]))
     pair = [(x, by) for x, (by, _) in sp.superseded.items() if by != "history" and x.startswith("data/specs/")
             and any(q.path == x for q in sp.specs) and any(q.path == by for q in sp.specs)]
     if pair:   # an earlier version and its successor, both in data/specs/: the earlier one is still checked alone
