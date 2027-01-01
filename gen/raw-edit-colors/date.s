@@ -79,8 +79,8 @@ SIZE_TEXT:
 SHARES: .short %(shares)s
 %(fixed)s
 
-.text 1                          # the places of m01 to m08, behind BARS and the code of develop.s there
-.balign 4
+.text 1                          # the places of m01 to m08, behind BARS of the strip
+.org %(constants)d
 %(data)s
 
 .text 2                          # the places of n13 to n25

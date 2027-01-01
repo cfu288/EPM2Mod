@@ -315,17 +315,17 @@ GRAIN:
 2:  mov 2,d0
 9:  ret [],12
 
-# Soft Focus's third pass: change the small picture (4 bytes for a pixel: Y, Cb, Cr, 0) to a glow and a weak wide haze around its lights,
-# in the color of each light, and go on with Olympus's pass, which enlarges it. mist.py in
-# experiments/2026-12-31-raw-edit-aspect-date/scripts is the same in Python, glow.py has the numbers. The work area has 8 numbers of 16 bits for a
-# pixel: the light and its R, G and B for the glow, and the same for the haze.
+# Soft Focus's third pass: change the small picture (4 bytes for a pixel: Y, Cb, Cr, 0) to the layer of a mist filter: the blurred photo, and the mean
+# brightness of the photo. GLOW_ADD then takes the photo with a weight below 256 and the layer with the rest. Go on with Olympus's pass, which
+# enlarges it. mist.py in experiments/2026-12-31-raw-edit-aspect-date/scripts is the same in Python, glow.py has the numbers. The work area has 16
+# bytes for a pixel, of which the first 6 are used: the blurred Y, Cb and Cr with 8 more bits.
 .equ G_REQUEST, 12
 .equ G_STATE, 16
 .equ G_AREA, 20
 .equ G_PIXELS, 24
 .equ G_WIDTH, 28
-.equ G_TOP, 32                   # the brightest pixel, then the strength
-.equ G_COUNT, 36
+.equ G_HAZE, 32                  # the mean of Cr, Cb and then Y, and what it gives to the layer
+.equ G_CHANNEL, 36
 GLOW:
     movm [d2,d3,a2,a3],(sp)
     add -40,sp
@@ -354,7 +354,9 @@ GLOW:
     exthu d0
     cmp 0,d0
     beq 2f
-    mov 0x00808000,d0            # no memory: no glow
+    mov 256,d0                   # no memory: the photo as it is
+    movhu d0,(WEIGHTS+2)
+    mov 0x00808000,d0
 1:  mov d0,(a2)
     inc4 a2
     add -1,d3
@@ -364,73 +366,56 @@ GLOW:
     mov %(glow)d,d0
     call LOG,[],0
     bra 9f
-2:  mov (G_AREA,sp),a3
-    clr d2
-1:  call SPLIT,[d2,d3],16
-    movbu d0,(3,a2)              # how bright the pixel is: its strongest channel
-    cmp d0,d2
-    bge 3f
-    mov d0,d2
-3:  inc4 a2
-    add 16,a3
-    add -1,d3
-    bne 1b
-    mov d2,(G_TOP,sp)
+2:  mov 2,d2
+1:  mov d2,(G_CHANNEL,sp)
     mov (G_STATE,sp),a0
     mov (24,a0),a2
-    mov a2,a0
-    mov (G_AREA,sp),a1
+    add d2,a2
+    mov (G_AREA,sp),a3
+    add d2,a3
+    add d2,a3
     mov (G_PIXELS,sp),d3
+    mov a2,a1
+    mov a3,a0
     clr d2
-1:  movbu (3,a0),d0
-    add -%(mist_start)d,d0
-    bgt 2f
-    clr d0
-    bra 3f
-2:  inc d2
-    mov %(mist_gain)d,d1
-    mul d1,d0
-    lsr 6,d0
-    cmp 255,d0
-    ble 3f
-    mov 255,d0
-3:  movbu d0,(3,a0)
+2:  movbu (a1),d0
+    add d0,d2
     asl 8,d0
-    movhu d0,(a1)
-    movhu d0,(8,a1)
-    inc4 a0
-    add 16,a1
+    movhu d0,(a0)
+    inc4 a1
+    add 16,a0
     add -1,d3
-    bne 1b
+    bne 2b
+    clr d0
+    mov d0,mdr
+    mov (G_PIXELS,sp),d3
+    divu d3,d2
+    mov d2,(G_HAZE,sp)
+    mov a3,a0
+    mov (MIST_AT),a1
+    call BLUR,[d2,d3,a2,a3],40
+    mov (G_CHANNEL,sp),d2
+    add -1,d2
+    bge 1b
+    mov (G_HAZE,sp),d3
     mov (MIST_AT),d1             # the row of the table, for the log
     add -MIST,d1
     asl 8,d1
-    mov (G_TOP,sp),d0
-    or d0,d1
-    mov d2,a0
+    or d3,d1
+    mov (G_PIXELS,sp),a0
     mov %(glow)d,d0
     call LOG,[],0
-    mov (G_AREA,sp),a3
-    mov (G_PIXELS,sp),d2
-1:  call TINT,[d2,d3],12
+    mov %(mist_bright)d,d1
+    mul d3,d1
+    lsr 7,d1
+    add %(mist_mean)d,d1
+    mul d1,d3
+    lsr 8,d3
+    mov d3,(G_HAZE,sp)
+    mov (G_PIXELS,sp),d2         # a2 and a3 are at the first pixel
+1:  call SHINE,[d2,d3,a2,a3],24
     inc4 a2
     add 16,a3
-    add -1,d2
-    bne 1b
-1:  mov (G_AREA,sp),a0           # d2 = 0, 2 to 14: the eight numbers
-    add d2,a0
-    mov (MIST_AT),a1
-    cmp 8,d2
-    blt 2f
-    add 3,a1
-2:  call BLUR,[d2,d3,a2,a3],40
-    add 2,d2
-    cmp 16,d2
-    bne 1b
-    mov (G_PIXELS,sp),d2         # a2 and a3 are behind the last pixel
-1:  add -4,a2
-    add -16,a3
-    call SHINE,[d2,d3,a2,a3],40
     add -1,d2
     bne 1b
     mov (G_AREA,sp),d0
@@ -444,195 +429,72 @@ GLOW:
     jmp ENLARGE
 
 .text 2                          # the places of n13 to n25, which date.s has too
-# Weigh R, G and B at a3 of the pixel a2 by its light and by how colored it is, for the glow and the haze: a lamp that is white in its middle has
-# its color only at its edge.
-TINT:
-    movbu (3,a2),d1
-    cmp 0,d1
-    beq 4f
-    clr d2                       # the largest and the smallest
-    mov 255,d3
-    mov a3,a0
-    mov 3,d1
-1:  add 2,a0
-    movhu (a0),d0
-    cmp d0,d2
-    bge 2f
-    mov d0,d2
-2:  cmp d3,d0
-    bge 3f
-    mov d0,d3
-3:  add -1,d1
-    bne 1b
-    mov d2,d0
-    sub d3,d0
-    mov %(mist_pure)d,d1
-    mul d1,d0
-    clr d1
-    mov d1,mdr
-    divu d2,d0
-    add %(mist_pale)d,d0
-    movbu (3,a2),d1
-    mul d0,d1
-    lsr 8,d1
-4:  mov a3,a0
-    mov 3,d2
-1:  add 2,a0
-    movhu (a0),d0
-    mul d1,d0
-    movhu d0,(a0)
-    movhu d0,(8,a0)
-    add -1,d2
-    bne 1b
-    ret [d2,d3],12
-
-# The pixel a2 of the glow from the numbers at a3; d0 = the strength for the whole picture
+# The pixel a2 of the layer, from the photo in it and the blurred photo at a3
 SHINE:
-    clr d0
-    mov d0,(4,sp)                # R, G and B of the added light
-    mov d0,(8,sp)
-    mov d0,(12,sp)
-    mov (MIST_AT),a1
+    movbu (a2),d2
     movhu (a3),d3
-    movbu (6,a1),d2
-    asl 4,d2
-    mul d3,d2
-    movbu (7,a1),d0
-    asl 8,d0
-    add d0,d3
-    clr d0
-    mov d0,mdr
-    divu d3,d2
-    mov sp,a0
-    add 4,a0
-    call LAYER,[d2,d3,a2,a3],20
-    movhu (8,a3),d2
-    movbu (8,a1),d0
-    mul d0,d2
-    lsr 12,d2
-    add 8,a3
-    call LAYER,[d2,d3,a2,a3],20
-    movbu (a2),d0                # a place that is bright itself gets less
-    movbu (3,a2),d1
-    cmp d1,d0
-    bge 1f
-    mov d1,d0
-1:  mov 255,d3
-    sub d0,d3
-    mov 3,d2
-1:  mov (a0),d0
-    lsr 8,d0
+    mov %(mist_blur)d,d0
     mul d3,d0
-    lsr 8,d0
-    cmp 254*16,d0                # the most that Cb and Cr can hold
+    lsr 16,d0
+    mov (24+G_HAZE,sp),d1
+    add d1,d0                    # the brightness of the layer
+    lsr 8,d3
+    sub d2,d3                    # how much darker the place is than its surroundings
+    mov d2,d1
+    add -%(mist_keep)d,d1
     ble 2f
-    mov 254*16,d0
-2:  mov d0,(a0)
-    inc4 a0
-    add -1,d2
-    bne 1b
-    mov FROM_RGB,a1
-    mov 1024,d3
-    mov 3,d2
-1:  mov sp,a0
-    add 4,a0
-    mov d2,(16,sp)
-    mov 3,d2
-2:  movbu (a1),d1
-    inc a1
-    extb d1
-    mov (a0),d0
-    inc4 a0
-    mul d0,d1
-    add d1,d3
-    add -1,d2
-    bne 2b
-    lsr 11,d3
-    mov (16,sp),d2
-    movbu d3,(a2)
+    add d1,d1                    # a bright place stays more and more as it is, so white does not turn gray
+    cmp 256,d1
+    ble 1f
+    mov 256,d1
+1:  sub d0,d2
+    mul d1,d2
+    asr 8,d2
+    add d2,d0
+2:  cmp 255,d0
+    ble 1f
+    mov 255,d0
+1:  movbu d0,(a2)
+    mov %(mist_dark)d,d2
+    movbu (1,a3),d0
+    sub d0,d2
+    cmp d3,d2
+    ble 1f
+    mov d3,d2
+1:  cmp 0,d2
+    bge 1f
+    clr d2
+1:  mov %(mist_color)d,d0
+    mul d0,d2
+    add %(mist_around)d,d2       # the color beside a light in the dark is that of the light
+    mov 2,d3
+2:  add 2,a3
     inc a2
-    mov 128*2048+1024,d3
-    add -1,d2
-    bne 1b
-    movbu d2,(a2)
-    ret [d2,d3,a2,a3],40
-
-.text 1                          # the places of m01 to m08: BARS of the strip, then code and constants
-.org %(constants)d
-# Add light of the strength d2 to R, G and B at a0, in the color of the numbers at a3, whose largest one counts as 1: color to the power 4. Keeps a0, a1.
-LAYER:
-    clr d3
-    mov a3,a2
-    mov 3,d1
-1:  add 2,a2
-    movhu (a2),d0
-    cmp d0,d3
-    bge 2f
-    mov d0,d3
-2:  add -1,d1
-    bne 1b
-    cmp 0,d3
-    beq 9f
-    mov 3,a2
-1:  add 2,a3
     movhu (a3),d0
-    asl 8,d0
-    clr d1
-    mov d1,mdr
-    divu d3,d0
-    mul d0,d0
-    lsr 8,d0
-    mul d0,d0
-    lsr 8,d0
+    add -0x8000,d0
     mul d2,d0
-    mov (a0),d1
+    asr 16,d0
+    movbu (a2),d1
+    add -128,d1
+    mov d2,(4,sp)
+    mov %(mist_place)d,d2
+    mul d2,d1
+    mov (4,sp),d2
+    asr 8,d1
     add d1,d0
-    mov d0,(a0)
-    inc4 a0
-    add -1,a2
-    cmp 0,a2
-    bne 1b
-    add -12,a0
-9:  ret [d2,d3,a2,a3],20
+    add 128,d0
+    bge 1f
+    clr d0
+1:  cmp 255,d0
+    ble 1f
+    mov 255,d0
+1:  movbu d0,(a2)
+    add -1,d3
+    bne 2b
+    ret [d2,d3,a2,a3],24
 
 .text 0                          # the places of T11 to T15
-# The numbers R, G and B of the pixel a2, from 0 to 255, to a3; d0 = the largest
-SPLIT:
-    mov TO_RGB,a0
-    mov a3,a1
-    clr d2
-1:  movbu (a0),d1
-    extb d1
-    movbu (1,a2),d0
-    add -128,d0
-    mul d1,d0
-    movbu (1,a0),d3
-    extb d3
-    movbu (2,a2),d1
-    add -128,d1
-    mul d3,d1
-    add d1,d0
-    asr 5,d0
-    movbu (a2),d1
-    add d1,d0
-    cmp 0,d0
-    bge 2f
-    clr d0
-2:  cmp 255,d0
-    ble 2f
-    mov 255,d0
-2:  add 2,a1
-    movhu d0,(a1)
-    cmp d0,d2
-    bge 2f
-    mov d0,d2
-2:  add 2,a0
-    cmp TO_RGB+6,a0
-    bne 1b
-    mov d2,d0
-    ret [d2,d3],16
-
-# Find the row of the table MIST for the focal length of the take a3, a fraction of two numbers as in the RAW. d1 = the weight of the step in
+# Find the row of the table MIST for the focal length of the take a3, a fraction of two numbers as in the RAW. d1 = the photo's weight for the step in
 # VALUES+25: 1 Low, 2 High. A value of an older build, up to 7, is High.
 MIST_ROW:
     mov MIST,a0
@@ -651,10 +513,11 @@ MIST_ROW:
     add %(mist_row)d,a0
 9:  mov a0,(MIST_AT)
     movbu (VALUES+25),d0
+    mov %(mist_low)d,d1
     cmp 1,d0
     beq 1f
-    inc a0
-1:  movbu (9,a0),d1
+    mov %(mist_full)d,d1
+1:
     ret [],0                     # not retf: the division changed the register that has its way back
 
 .text 3                          # the place of n27
@@ -667,11 +530,13 @@ BLUR:
     beq 7f
     mov 16,a1
     mov (40+G_WIDTH,sp),d0
-    asl 4,d0
+    asl2 d0
+    asl2 d0
     mov d0,(8,sp)                # bytes from the first number of a line or column to behind its last one
     mov d0,(12,sp)               # and to the next one
     mov (40+G_PIXELS,sp),d0
-    asl 4,d0
+    asl2 d0
+    asl2 d0
 2:  mov (4,sp),a3
     add a3,d0
     mov d0,(16,sp)
@@ -679,7 +544,8 @@ BLUR:
     mov (8,sp),a2
     add a3,a2
     mov 2,d2
-4:  clr d0                       # the last number, with 8 more bits: with 16 bits alone a white glow gets a tint
+4:  movhu (a0),d0                # the last number, with 8 more bits: with 16 bits alone a white glow gets a tint. It goes on past the border
+    asl 8,d0
 5:  movhu (a0),d1
     asl 8,d1
     sub d0,d1
@@ -711,7 +577,8 @@ BLUR:
     bne 6f
     mov (8,sp),a1
     mov (40+G_PIXELS,sp),d0
-    asl 4,d0
+    asl2 d0
+    asl2 d0
     mov d0,(8,sp)
     mov 16,d0
     mov d0,(12,sp)
@@ -751,7 +618,7 @@ NOISE_TAKE:
     mov 0x400000,d0
     bra ADD
 
-# Soft Focus's fourth pass, with weights that add
+# Soft Focus's fourth pass: the photo with its weight, and the layer with the rest of 256
 GLOW_ADD:
     movm [d2,d3,a2,a3],(sp)
     add -48,sp
@@ -772,7 +639,9 @@ GLOW_ADD:
     clr d0
     mov d0,(20,a3)
 2:  mov (24,a3),d3
-    movhu (WEIGHTS+2),d2
+    movhu (WEIGHTS+2),d0
+    mov 256,d2
+    sub d0,d2
     mov 0x80000,d0
 # a2 = the request, a3 = the state, d3 = the picture to add, d2 = its weight, d0 = the pass
 ADD:
@@ -796,14 +665,15 @@ ADD:
     clr d0
     movbu d0,(37,a0)
     mov (24,sp),d1
-    mov 256,d0
-    movhu d0,(32,a0)
     movhu d2,(34,a0)
+    movhu (WEIGHTS+2),d0
     cmp 0x200000,d1
     blt 2f
     mov 16,d0                    # only in Olympus's grain pass
     movbu d0,(36,a0)
-2:  mov a2,a0
+    mov 256,d0
+2:  movhu d0,(32,a0)
+     mov a2,a0
     add 80,a0
     mov sp,a1
     add 28,a1

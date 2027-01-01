@@ -1,46 +1,41 @@
 """The numbers of the edit Mist, for GLOW in develop.s and for its Python copy (mist.py in
 experiments/2026-12-31-raw-edit-aspect-date/scripts). Change them here only, then run mkspec.py.
 
-The first row is the second fit to one night photo through a Black Pro-Mist 1/4, a lens of 25 mm on this camera, checked on two daylight photos
-(experiments/2026-12-31-mist-target/NOTES.md). The two rows for longer lenses are not measured.
+They are fitted to five pairs of photos with and without a Black Pro-Mist 1/4, which is High (the last section of
+experiments/2026-12-31-raw-edit-aspect-date/NOTES.md). The numbers for longer lenses are not measured.
 """
 
 import struct
 
-#: The glow starts above START, by the strongest of R, G and B. GAIN / 64 for each step more, so it is full at 255.
-START, GAIN = 180, 218
-#: The weight of a pixel for the color of its light: PALE for white, up to 255 more for a pure color. Together 255 at most.
-PALE, PURE = 5, 250
+#: The photo's weight of 256 at Low and High. The layer has the rest. High is the filter 1/4, Low is half of it.
+LOW, FULL = 213, 171
+#: The layer is BLUR / 256 of the blurred photo and a part of the mean of the whole photo: (MEAN + BRIGHT * mean / 128) / 256. A bright scene gets more haze.
+BLUR, MEAN, BRIGHT = 136, 65, 75
+#: The color of the layer, which keeps the photo as colorful as it is (the real filter fades colors by 15 to 25 % in daylight): PLACE / 256 of the
+#: place itself and AROUND / 256 of the blurred photo. Beside a light in the dark COLOR / 256 more of that for each step that the place is darker than
+#: its surroundings, or the surroundings darker than DARK, whichever is less: the halo has the color of its lamp.
+PLACE, AROUND, DARK, COLOR = 150, 105, 96, 10
+#: From the brightness KEEP on, the brightness of the layer is more and more that of the photo, 1 / 128 for each step, so white stays white.
+KEEP = 80
 #: The focal length in mm from which the second and the third row are used. A lens that gives none has the first row.
 FROM = (40, 85)
-#: A row for each range of focal lengths: the smoothing passes of the glow and of the haze (one or two; how much of the next pixel, in 1/32), the
-#: strength of the glow, its half point (255 = full light), the strength of the haze, and the weights of Low and High of 256
-ROWS = (
-    ((16,), (4, 4), 194, 255, 165, 126, 252),
-    ((12,), (3, 3), 194, 255, 165, 126, 252),
-    ((8,), (2, 2), 194, 255, 165, 126, 252),
-)
-ROW = 12
-#: Cb and Cr in each of R, G and B, in 1/32, and R, G and B in each of Y, Cb and Cr, in 1/128
-TO_RGB, FROM_RGB = (0, 45, -11, -23, 57, 0), (38, 75, 15, -21, -43, 64, 64, -54, -10)
+#: How much of the next pixel the smoothing pass takes, in 1/32, for each range of focal lengths
+ROWS = (9, 6, 4)
+ROW = 2
 
 
 def row(focal):
-    """The row for a focal length in mm, 0 = not known."""
+    """The smoothing for a focal length in mm, 0 = not known."""
     return ROWS[sum(focal >= f for f in FROM)]
 
 
 def tables():
-    """The rows as the camera has them (passes and 0, passes and 0, strength, half point, strength, Low, High, 0), and the two matrices."""
-    out = b""
-    for glow, haze, strong, half, weak, low, high in ROWS:
-        assert all(1 <= len(p) <= 2 and all(0 < x < 32 for x in p) for p in (glow, haze))
-        out += struct.pack("12B", *(*glow, 0, 0)[:3], *(*haze, 0, 0)[:3], strong, half, weak, low, high, 0)
-    assert PALE + PURE <= 255 and all(r[3] for r in ROWS)
-    return {"MIST": out, "TO_RGB": struct.pack("6b", *TO_RGB), "FROM_RGB": struct.pack("9b", *FROM_RGB)}
+    """The rows as the camera has them: the pass and a 0."""
+    assert all(0 < r < 32 for r in ROWS) and 128 <= FULL < LOW < 256
+    return {"MIST": b"".join(struct.pack("2B", r, 0) for r in ROWS)}
 
 
 def fields():
     """The numbers in the text of develop.s."""
-    names = ("START", "GAIN", "PALE", "PURE")
+    names = ("LOW", "FULL", "BLUR", "MEAN", "BRIGHT", "PLACE", "AROUND", "DARK", "COLOR", "KEEP")
     return {"mist_" + n.lower(): globals()[n] for n in names} | {"mist_long": FROM[0], "mist_longer": FROM[1], "mist_row": ROW}
