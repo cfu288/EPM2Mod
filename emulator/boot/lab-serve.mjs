@@ -30,6 +30,13 @@ const PAGES = new Set([15, 36, 38, 57]);
 
 let e = null, events = [], page = 0, gui = 0, armed = null, typed = [], replies = [], shellOpen = false, drawn = 0, took = 0;
 const opened = new Map();  // page block -> when the GUI last filled it (ms)
+// the last firmware file of this process, read: most starts are of the same file
+let firmware = { key: '' };
+function readFirmware(bin) {
+  const { mtimeMs, size } = fs.statSync(bin), key = `${bin} ${mtimeMs} ${size}`;
+  if (firmware.key !== key) firmware = { key, fw: host.readBin(bin, 'E101') };
+  return firmware.fw;
+}
 const u16 = (a) => { const b = e.rd(a, 2); return b[0] | (b[1] << 8); };
 const le = (v, n) => Array.from({ length: n }, (_, i) => (v >>> (8 * i)) & 255);
 const data = (tag) => e.r32(TAGS + 8 * (tag >> 4) + 4) >>> 0;
@@ -72,12 +79,18 @@ const settle = (ms, quiet, opens = [], since = e.labMs()) => {
 };
 
 // a hook at `at`: each task that gets there first sleeps `ms`, as if the code there called OlyTaDl. The task's registers
-// and the word at its stack pointer, which the call overwrites, go back before it goes on
+// and the word at its stack pointer, which the call overwrites, go back before it goes on. A second call changes only the
+// time: a task that sleeps then still gets its registers back
+const slow = new Map();   // an address -> its time
 function slowed(at, ms) {
+  const first = !slow.has(at);
+  slow.set(at, ms);
+  if (!first) return;
   const asleep = new Map();   // a task's stack pointer -> its registers and the word there
   e.hook(at, 'slowed', () => {
-    const sp = R[SP] >>> 0, was = asleep.get(sp);
+    const sp = R[SP] >>> 0, was = asleep.get(sp), ms = slow.get(at);
     if (!was) {
+      if (!ms) return;
       asleep.set(sp, { regs: R.slice(), word: e.r32(sp) });
       e.wr(sp, le(at, 4)); e.wr(sp - 4, le(R[2], 4));
       R[SP] = sp - 8; R[MDR] = at | 0; R[D0] = ms; R[PC] = SLEEP | 0;
@@ -95,7 +108,7 @@ const ops = {
   // clock is not set); noPictures: playback's picture commands are answered done and draw nothing, because the lab has no
   // JPEG codec (experiments/2026-11-19-light-box/scripts/lbprobe.mjs); tilt: the accelerometer reading [x, y, z], 16384 = 1 g
   boot({ bin, state = null, card = null, rtc = '2026-12-08T12:00:00', noPictures = false, tilt = null }) {
-    const fw = host.readBin(bin, 'E101');
+    const fw = readFirmware(bin);
     e = createE101({
       rom: fw.rom, blocks: fw.blocks, flashState: state ? host.readState(state) : null,
       card: card ? buildFat16(host.folderTree(card)).img : null, takeFake: [0x19, 0x2A],
@@ -108,7 +121,7 @@ const ops = {
     // start check 15 of a button's function wants a switch the lab does not have (experiments/2026-12-04-myset-latch)
     e.hook(0x7ECD1D9F, 'check15', () => { R[D0] = 1; });
     // the debug console's input comes from `typed` (experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs)
-    typed = []; replies = []; shellOpen = false; gui = 0; drawn = 0; opened.clear();
+    typed = []; replies = []; shellOpen = false; gui = 0; drawn = 0; opened.clear(); slow.clear();
     e.hook(0x7E44B0DA, 'S-RXSTAT', () => e.ret(typed.length ? 1 : 0));
     e.hook(0x7E44B0BA, 'S-RXDATA', () => e.ret(typed.length ? typed.shift() : 0));
     e.hook(0x7E44E8D5, 'S-RXFAST', () => { if (typed.length) R[PC] = 0x7E44E8DE; });

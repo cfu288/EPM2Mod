@@ -1444,6 +1444,31 @@ Examples:
 epm2mod camera screenshot SCREEN.png
 ```
 
+### epm2mod camera record
+
+Save an MP4 video of what the camera's screen shows, over USB mode MTP. Opens live view first, reads memory only, and writes nothing to the card.
+
+```
+epm2mod camera record [-h] [--seconds SECONDS] FILE
+```
+
+- Output: an MP4 file (H.264), 720 x 480 pixels shown as 16:9.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `FILE` | the MP4 file to write |  |
+| `--seconds SECONDS` | stop after this many seconds (default: run until Ctrl-C) |  |
+
+- Exit 6: no camera in USB mode MTP, no agent, a firmware without usb-tools, a movie or a webcam session is running, PyAV or numpy is missing, or the cable came out (the file has what came before).
+
+Examples:
+
+```sh
+epm2mod camera record SCREEN.mp4
+epm2mod camera record SCREEN.mp4 --seconds 20
+```
+
 ### epm2mod camera lens
 
 Show the lens on the camera: its maker, its name, its focal length and its model code. Reads memory only, and never the lens's serial number.

@@ -821,3 +821,19 @@ In all photos and made scenes the share of pixels of 250 or more does not grow. 
   and `update-path-test` pass. The Disable IBIS image passes the start-up checks with the menu comparison.
 - The full emulator set was not run. **Not run on the camera.** The case `mist` develops the new chart and has limits of about half to one and a half times the numbers from `mist_raw.py`.
 - The code of raw-edit-colors uses 7313 B, and 385 B are left in its blocks. Nothing new is in segment 1 or the kernel range.
+
+## 2027-01-01: Mist on the camera: its enlargement blurs the layer
+
+`raw-edit-colors-12`, in the build next-release-4, ran on the camera: three photos with Low and High, and the chart (V camera).
+
+- **The adder works as planned.** The two weights, the place of the layer and its color are right.
+- **The enlargement adds a blur that `mist.py` did not have.** The layer that the camera added, (256 x High - 171 x Off) / 85, equals the layer of `mist.py` after a Gaussian blur with a
+  sigma of 18 pixels at a width of 1600, on all four pictures. `mist.py` has this blur now. On the chart it is then within 3 levels of the camera at every place.
+- **Small lights lose more than planned.** With the blur, the near-white places of the five filter pairs change by -24, -10, -3, -10 and -7 levels at High. The real filter gives
+  -8, -7, -5, -3 and 0. Large white areas stay white. The results with the real filter in the section above were computed without the blur.
+- **The distance from the real photos is almost the same:** the mean differences over the five pairs add up to 65.8 with the blur and 65.6 without it. The tones are farther off in the
+  lanterns (4.7, not 2.9) and the harbor (5.6, not 4.0).
+- **No change to the firmware.** Sharpening the layer, and making lights larger in it, were tried in Python. The best one gives -19 for the lanterns, not -24, and a sum of 66.3. Side by side the
+  pictures look the same.
+- The first run of the case `mist` failed. Its places ignored the correction of the lens, which moves the chart by up to 30 pixels, and its numbers came from a model without the blur. Both are
+  corrected.

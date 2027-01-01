@@ -299,7 +299,7 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
 | 0x7E9BB6BA-0x7E9BB74A | 144 | listed: gen/playback-cable/PLAN.md, "Code space" (code, checked) | USABLE-DATA | data | 134 | 10 | ok | ok | ok | ok | ok | ok | - |
 | 0x7E9BE46D-0x7E9BEC8B | 2078 | listed: experiments/2026-12-07-card-runner/NOTES.md section 3 (code, checked) | USABLE-DATA | data | 0 | 2078 | ok | ok | ok | ok | ok | ok | - |
 | 0x7EBB1F4C-0x7EBB304C | 4352 | listed: reclaim-space row 2 (text, checked) | USABLE-CODE | code | 4341 | 11 | ok | ok | ok | ok | ok | ok | code evidence: data/specs/raw-edit-art-bkt-3.json (camera log 2026-11-27): jump at 0x7EDF7DF3 to 0x7EBB2AC4 |
-| 0x7EBF1090-0x7EBF3BAD | 11037 | listed: reclaim-space row 1 (text, checked) | USABLE-CODE | code | 10853 | 184 | ok | ok | ok | ok | ok | ok | code evidence: data/specs/log-core.json (camera log 2026-11-15): jump at 0x7ECDF6E4 to 0x7EBF2E0F |
+| 0x7EBF1090-0x7EBF3BAD | 11037 | listed: reclaim-space row 1 (text, checked) | USABLE-CODE | code | 10855 | 182 | ok | ok | ok | ok | ok | ok | code evidence: data/specs/log-core.json (camera log 2026-11-15): jump at 0x7ECDF6E4 to 0x7EBF2E0F |
 | 0x7EC1067A-0x7EC108F0 | 630 | listed: lens-myset 2026-12-26 (text, checked) | USABLE-DATA | data | 625 | 5 | ok | ok | ok | ok | ok | ok | - |
 | 0x7EC11FFB-0x7EC121A3 | 424 | listed: lens-myset 2026-12-26 (text, checked) | USABLE-DATA | data | 414 | 10 | ok | ok | ok | ok | ok | ok | - |
 | 0x7EC1280E-0x7EC129B6 | 424 | listed: lens-myset 2026-12-26 (text, checked) | USABLE-DATA | data | 422 | 2 | ok | ok | ok | ok | ok | ok | - |
@@ -398,8 +398,9 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/snap-probe-2.json` (superseded): 552 B in 0x7EBB2D18-0x7EBB2F40
   - `data/specs/snap-probe-3.json` (superseded): 612 B in 0x7EBB2D18-0x7EBB2F7C
   - `data/specs/snap-probe.json` (superseded): 488 B in 0x7EBB2D18-0x7EBB2F00
-- 0x7EBF1090-0x7EBF3BAD: free 0x7EBF109E-0x7EBF10A8 (10), 0x7EBF10BD-0x7EBF10C0 (3), 0x7EBF10D0-0x7EBF10D8 (8), 0x7EBF10F9-0x7EBF10FC (3), 0x7EBF1F27-0x7EBF1F28 (1), 0x7EBF1F4F-0x7EBF1F50 (1), 0x7EBF1FBB-0x7EBF1FC0 (5), 0x7EBF2526-0x7EBF252A (4), 0x7EBF2539-0x7EBF2542 (9), 0x7EBF2555-0x7EBF2556 (1), 0x7EBF283F-0x7EBF2844 (5), 0x7EBF2858-0x7EBF285C (4), 0x7EBF286B-0x7EBF2874 (9), 0x7EBF2887-0x7EBF2890 (9), 0x7EBF28C7-0x7EBF28C8 (1), 0x7EBF28F8-0x7EBF2900 (8), 0x7EBF295E-0x7EBF2960 (2), 0x7EBF2AF9-0x7EBF2B00 (7), 0x7EBF2BE3-0x7EBF2BE4 (1), 0x7EBF2DF6-0x7EBF2DF8 (2), 0x7EBF2E07-0x7EBF2E10 (9), 0x7EBF2E24-0x7EBF2E28 (4), 0x7EBF2E36-0x7EBF2E40 (10), 0x7EBF2E97-0x7EBF2E98 (1), 0x7EBF2F68-0x7EBF2F6C (4), 0x7EBF2FFF-0x7EBF3000 (1), 0x7EBF34FE-0x7EBF3500 (2), 0x7EBF38BA-0x7EBF38BC (2), 0x7EBF3A6F-0x7EBF3A70 (1), 0x7EBF3A80-0x7EBF3A88 (8), 0x7EBF3A9C-0x7EBF3AA0 (4), 0x7EBF3AAF-0x7EBF3AB8 (9), 0x7EBF3ACB-0x7EBF3AD0 (5), 0x7EBF3ADE-0x7EBF3AE8 (10), 0x7EBF3B36-0x7EBF3B38 (2), 0x7EBF3B4B-0x7EBF3B50 (5), 0x7EBF3B64-0x7EBF3B68 (4), 0x7EBF3B77-0x7EBF3B80 (9), 0x7EBF3BAC-0x7EBF3BAD (1)
+- 0x7EBF1090-0x7EBF3BAD: free 0x7EBF109E-0x7EBF10A8 (10), 0x7EBF10BD-0x7EBF10C0 (3), 0x7EBF10D0-0x7EBF10D8 (8), 0x7EBF10F9-0x7EBF10FC (3), 0x7EBF1F27-0x7EBF1F28 (1), 0x7EBF1F4F-0x7EBF1F50 (1), 0x7EBF1FBB-0x7EBF1FC0 (5), 0x7EBF2526-0x7EBF252A (4), 0x7EBF2539-0x7EBF2542 (9), 0x7EBF2555-0x7EBF2556 (1), 0x7EBF283F-0x7EBF2844 (5), 0x7EBF2858-0x7EBF285C (4), 0x7EBF286B-0x7EBF2874 (9), 0x7EBF2887-0x7EBF2890 (9), 0x7EBF28C7-0x7EBF28C8 (1), 0x7EBF28F8-0x7EBF2900 (8), 0x7EBF295E-0x7EBF2960 (2), 0x7EBF2AF9-0x7EBF2B00 (7), 0x7EBF2BE3-0x7EBF2BE4 (1), 0x7EBF2DF6-0x7EBF2DF8 (2), 0x7EBF2E07-0x7EBF2E10 (9), 0x7EBF2E24-0x7EBF2E28 (4), 0x7EBF2E36-0x7EBF2E40 (10), 0x7EBF2E97-0x7EBF2E98 (1), 0x7EBF2F68-0x7EBF2F6C (4), 0x7EBF2FFF-0x7EBF3000 (1), 0x7EBF38BA-0x7EBF38BC (2), 0x7EBF3A6F-0x7EBF3A70 (1), 0x7EBF3A80-0x7EBF3A88 (8), 0x7EBF3A9C-0x7EBF3AA0 (4), 0x7EBF3AAF-0x7EBF3AB8 (9), 0x7EBF3ACB-0x7EBF3AD0 (5), 0x7EBF3ADE-0x7EBF3AE8 (10), 0x7EBF3B36-0x7EBF3B38 (2), 0x7EBF3B4B-0x7EBF3B50 (5), 0x7EBF3B64-0x7EBF3B68 (4), 0x7EBF3B77-0x7EBF3B80 (9), 0x7EBF3BAC-0x7EBF3BAD (1)
   - `data/specs/artbkt-names.json` (current): 8 B in 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
+  - `data/specs/baking-message.json` (current): 1662 B in 0x7EBF3000-0x7EBF3582, 0x7EBF3584-0x7EBF3680
   - `data/specs/card-looks-10.json` (superseded): 332 B in 0x7EBF2890-0x7EBF28C7, 0x7EBF29C0-0x7EBF29EF, 0x7EBF2A8C-0x7EBF2AF9, 0x7EBF2B90-0x7EBF2BE3, 0x7EBF3B10-0x7EBF3B36
   - `data/specs/card-looks-11.json` (current): 332 B in 0x7EBF2890-0x7EBF28C7, 0x7EBF29C0-0x7EBF29EF, 0x7EBF2A8C-0x7EBF2AF9, 0x7EBF2B90-0x7EBF2BE3, 0x7EBF3B10-0x7EBF3B36
   - `data/specs/card-looks-2.json` (superseded): 494 B in 0x7EBF1090-0x7EBF10F3, 0x7EBF2888-0x7EBF28FE, 0x7EBF29C0-0x7EBF29EF, 0x7EBF2A8C-0x7EBF2AF9, 0x7EBF2B90-0x7EBF2BE3, 0x7EBF3B10-0x7EBF3B36
@@ -535,6 +536,7 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/usb-tools-8.json` (superseded): 666 B in 0x7EBF2280-0x7EBF2512, 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
   - `data/specs/usb-tools-9.json` (superseded): 666 B in 0x7EBF2280-0x7EBF2512, 0x7EBF2D0A-0x7EBF2D0E, 0x7EBF2D13-0x7EBF2D17
 - 0x7EC1067A-0x7EC108F0: free 0x7EC1067A-0x7EC1067C (2), 0x7EC108ED-0x7EC108F0 (3)
+  - `data/specs/baking-message.json` (current): 5 B in 0x7EC106B1-0x7EC106B6
   - `data/specs/myset-lens.json` (current): 576 B in 0x7EC1067C-0x7EC108BC
   - `data/specs/raw-edit-colors.json` (current): 49 B in 0x7EC108BC-0x7EC108ED
 - 0x7EC11FFB-0x7EC121A3: free 0x7EC11FFB-0x7EC11FFC (1), 0x7EC1216A-0x7EC1216C (2), 0x7EC1218A-0x7EC1218C (2), 0x7EC1219E-0x7EC121A3 (5)
@@ -588,6 +590,7 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
 | 0x7EE46D27-0x7EE4709D | 886 | listed: reclaim-space row 7 (code, checked) | USABLE-DATA | data | 881 | 5 | ok | ok | ok | ok | ok | ok | - |
 | 0x7EE5382E-0x7EE53D6A | 1340 | listed: reclaim-space row 5 (code, checked) | USABLE-DATA | data | 1338 | 2 | ok | ok | ok | ok | ok | ok | - |
 | 0x7EE541B3-0x7EE548B1 | 1790 | listed: reclaim-space row 3 (code, checked) | USABLE-DATA | data | 1781 | 9 | ok | ok | ok | ok | ok | ok | - |
+| 0x7EFF7E80-0x7EFF8360 | 1248 | listed: experiments/2027-01-01-baking-message/NOTES.md (text, checked) | USABLE-DATA | data | 712 | 536 | ok | ok | ok | ok | ok | ok | - |
 | 0x7F030748-0x7F0307A8 | 96 | 0xFF run | NEEDS-DECISION | data | 0 | 96 | ok | ok | FAIL | ok | ok | ? | **pointers**: 4 hit(s): 0x7F030748 at 0x7EEA7022 via runtime [add 2130904904,a3 at 0x7EEA7020]; 0x7F030748 at 0x7EEA774F via runtime [add 2130904904,a3 at 0x7EEA774D]; 0x7F030778 at 0x7EEA6FEC via runtime [add 2130904952,a0 at 0x7EEA6FEA]; 0x7F030778 at 0x7EEA7713 via runtime [add 2130904952,a0 at 0x7EEA7711]; explained noise: none; windows in the other blocks (reported, not counted: resource blocks, not classified): block 1 0, block 2 0, block 3 0, tail 0; **predecessor**: data before (766e766e766e766e); bound not proven: nothing shows where the reader of the object before stops; nearest referenced address before: 0x7F0306E8 (from 0x7EEA70B8, 0x7EEA71CE, 0x7EEA77F1 ...); after: 0x7F0307A8 (from 0x7EEA6FBD, 0x7EEA76E4) |
 | 0x7F033B7C-0x7F034000 | 1156 | 0xFF run | USABLE-DATA | data | 1144 | 12 | ok | ok | ok | ok | ok | ok | - |
 
@@ -682,6 +685,8 @@ Ledger (bytes that specs change inside an area; `history` and `superseded` do no
   - `data/specs/stock-films-structure-3.json` (superseded): 1296 B in 0x7EE541B4-0x7EE546C4
   - `data/specs/stock-films-structure-4.json` (current): 1296 B in 0x7EE541B4-0x7EE546C4
   - `data/specs/stock-films-structure.json` (superseded): 1296 B in 0x7EE541B4-0x7EE546C4
+- 0x7EFF7E80-0x7EFF8360: free 0x7EFF8148-0x7EFF8360 (536)
+  - `data/specs/baking-message.json` (current): 712 B in 0x7EFF7E80-0x7EFF8148
 - 0x7F033B7C-0x7F034000: free 0x7F033FF4-0x7F034000 (12)
   - `data/specs/card-looks-10.json` (superseded): 1144 B in 0x7F033B7C-0x7F033FF4
   - `data/specs/card-looks-11.json` (current): 1144 B in 0x7F033B7C-0x7F033FF4
@@ -756,14 +761,14 @@ USABLE columns count free bytes only. USED counts bytes of current specs in area
 | kernel | 0 | 10 | 1836 | 40190 | 0 |
 | segment-1 | 4779 | 38 | 12035 | 8665 | 0 |
 | data-image | 0 | 0 | 0 | 0 | 222 |
-| segment-2 | 2875 | 289 | 27860 | 66 | 0 |
-| segment-3 | 61 | 0 | 8332 | 96 | 0 |
+| segment-2 | 2875 | 287 | 27862 | 66 | 0 |
+| segment-3 | 597 | 0 | 9044 | 96 | 0 |
 | overlay-A | 0 | 0 | 0 | 574 | 0 |
 | overlay-B | 0 | 0 | 0 | 892 | 0 |
 | usr1-third | 0 | 0 | 0 | 156 | 0 |
 | sram-image | 0 | 0 | 0 | 32 | 663 |
 | not loaded | 0 | 0 | 0 | 0 | 1586842 |
-| **all** | 7715 | 337 | 50063 | 86153 | 1587847 |
+| **all** | 8251 | 335 | 50777 | 86153 | 1587847 |
 
 ## 5. Hand files
 
@@ -771,9 +776,9 @@ These files record manual decisions along with their evidence, so edit them inst
 
 | File | Rows | Columns |
 |---|---|---|
-| `tools/space-ledger/candidates.tsv` | 50 | start, end (exclusive), kind, status (`checked` or `auto`), source, note |
-| `tools/space-ledger/bounds.tsv` | 7 | object, bound (exclusive), reader site, expected bytes at the site, evidence |
-| `tools/space-ledger/pointer-waivers.tsv` | 82 | first site, end (exclusive), expected bytes at the first site, evidence |
+| `tools/space-ledger/candidates.tsv` | 51 | start, end (exclusive), kind, status (`checked` or `auto`), source, note |
+| `tools/space-ledger/bounds.tsv` | 8 | object, bound (exclusive), reader site, expected bytes at the site, evidence |
+| `tools/space-ledger/pointer-waivers.tsv` | 94 | first site, end (exclusive), expected bytes at the first site, evidence |
 | `tools/space-ledger/superseded.tsv` | 98 | spec, superseded by, evidence |
 
 The full evidence text of every check is in `docs/reference/code-space-map.tsv`.

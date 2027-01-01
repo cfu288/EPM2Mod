@@ -7,7 +7,8 @@ It checks the limits below on a night scene and a day scene made from numbers. T
 writes each picture with Mist Off, Low and High. With PHOTOS, the folder of the JPEGs of PHOTOS without Mist (P3250060-off.jpg and so on, the
 owner's), it checks them too. With PAIRS, the folder of the photos with and without a real filter (experiments/2026-12-31-mist-target/NOTES.md has the
 sources), it also shows how near High comes to the filter. No photo is in git.
-The numbers of Mist are in gen/raw-edit-colors/glow.py. The enlargement of the small picture is a bilinear one here.
+The numbers of Mist are in gen/raw-edit-colors/glow.py. The enlargement of the small picture is a bilinear one here, then the blur that the camera's
+enlargement adds (SOFT).
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "gen" / "raw-edit-c
 import glow as G  # noqa: E402
 
 W, H = 1600, 1200
+#: The blur of the camera's enlargement, the sigma as a share of the longer side: measured on four pairs of JPEGs, Off and High, from the camera
+SOFT = 18 / 1600
 TO_YCC = np.array([[0.299, 0.587, 0.114], [-0.168736, -0.331264, 0.5], [0.5, -0.418688, -0.081312]])
 #: Places in the photos that keep their color (not nearly gray ones, whose hue says little), as shares of the width and the height
 PHOTOS = {
@@ -142,7 +145,17 @@ def rgb(ycc: np.ndarray) -> np.ndarray:
 
 def add(ycc: np.ndarray, layer: np.ndarray, weight: int) -> np.ndarray:
     """The photo with its weight of 256, and the enlarged layer with the rest."""
-    return rgb((weight * ycc + (256 - weight) * resize(layer, (ycc.shape[1], ycc.shape[0]), Image.Resampling.BILINEAR)) / 256)
+    large = resize(layer, (ycc.shape[1], ycc.shape[0]), Image.Resampling.BILINEAR)
+    return rgb((weight * ycc + (256 - weight) * soft(large, SOFT * max(ycc.shape))) / 256)
+
+
+def soft(a: np.ndarray, sigma: float) -> np.ndarray:
+    """Three channels with a Gaussian blur, which goes on past the border."""
+    edge = int(4 * sigma)
+    a = np.pad(a, ((edge, edge), (edge, edge), (0, 0)), "edge")
+    y, x = np.fft.fftfreq(a.shape[0])[:, None, None], np.fft.fftfreq(a.shape[1])[None, :, None]
+    out = np.fft.ifft2(np.fft.fft2(a, axes=(0, 1)) * np.exp(-2 * (np.pi * sigma) ** 2 * (x * x + y * y)), axes=(0, 1)).real
+    return out[edge:-edge, edge:-edge]
 
 
 def steps(picture: np.ndarray) -> list[np.ndarray]:
@@ -178,7 +191,7 @@ def check(name: str, old: np.ndarray, sheets: Path | None, real: np.ndarray | No
     near = smooth(np.rint(a).astype(int), (21,)) >= 235
     if near.any():
         worst = float(np.percentile(abs(b - a)[near], 95))
-        out.append((f"{name}: change of near-white places, 95 % of them, 5 or less", round(worst, 1), worst <= 5))
+        out.append((f"{name}: change of near-white places, 95 % of them, 25 or less (small lights, NOTES.md)", round(worst, 1), worst <= 25))
     if sheets:
         sheet(sheets / f"{name}.jpg", [("Off", old), ("Low", low), ("High", high)] + ([] if real is None else [("The real filter 1/4", real)]))
     return high, out

@@ -107,7 +107,7 @@ Changing an event `id`, `name`, `level`, or `args` changes the build ID. Before 
 
 Compacting moves shared definitions into `data/logdict/definitions.json`. `epm2mod log decode` reads both full and compact dictionaries and matches each block by build ID. Unit tests verify that each filename matches its content's build ID and that patch specs reference a known dictionary.
 
-The build `myset-panel-14` writes build ID `292f62eee74e996a` (`data/logdict/events-292f62eee74e996a.json`). `data/logdict/events.json` has build ID `b51eb85720bb3c66` (`data/specs/snap-focus.json`) and omits the `iso_*` events.
+The build `webcam-19` writes build ID `5d1548cd715f568e` (`data/logdict/events-5d1548cd715f568e.json`). `data/logdict/events.json` has build ID `b51eb85720bb3c66` (`data/specs/snap-focus.json`) and omits the `iso_*` events.
 
 ## Add an event and a probe
 

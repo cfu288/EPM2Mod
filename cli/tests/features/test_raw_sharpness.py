@@ -15,12 +15,16 @@ from featurecases import CameraCase, case
 from featurelab import Lab
 from PIL import Image, ImageChops, ImageStat
 from test_raw_art_bkt import (
-    ART_BKT,
     CURSOR,
     CUSTOM1,
     CUSTOM1_MODE,
+    LIST_SHOWS,
     PIN_HOLE,
-    playback,
+    STRIP_SHOWS,
+    bake,
+    shows,
+    to_list,
+    to_raw_edit,
 )
 
 from epm2mod import camrecipes, camrun
@@ -52,6 +56,7 @@ def on_row(row: int, **values: int):  # type: ignore[no-untyped-def]
         lab.ask(
             "put",
             values={
+                CURSOR: row,
                 CUSTOM1_MODE: PIN_HOLE,
                 ROW[CUSTOM1]: SHARP[CUSTOM1],
                 ROW[CUSTOM2]: SHARP[CUSTOM2],
@@ -59,9 +64,7 @@ def on_row(row: int, **values: int):  # type: ignore[no-untyped-def]
                 SHARP[CUSTOM2]: values.get("custom2", 0),
             },
         )
-        playback(lab, p)
-        for _ in range(ART_BKT - row):
-            lab.key("UP")
+        to_raw_edit(lab)
 
     return given
 
@@ -71,10 +74,7 @@ def logged(lab: Lab, p: Profile) -> None:
     on_row(CUSTOM1)(lab, p)
     lab.live_view()
     log_on(lab)
-    for key, wait in (("PLAY", 1500), ("OK", 900), ("OK", 1500)):
-        lab.key(key, wait)
-    for _ in range(CUSTOM1 - lab.ask("get", id=CURSOR)):
-        lab.key("DOWN")
+    to_list(lab)
 
 
 def sharpness(jpeg: bytes) -> int:
@@ -101,8 +101,7 @@ def values(lab: Lab) -> list[int]:
 
 def develop(lab: Lab) -> int:
     """OK for the preview, then Yes; the sharpness that the new JPEG records."""
-    lab.key("OK", 8000)
-    lab.key("OK", 15000)
+    bake(lab)
     (made,) = [f for f in lab.ask("files") if f.endswith(".JPG")]
     found = sharpness(base64.b64decode(lab.ask("file", path=made)))
     lab.saw("sharpness of the JPEG", found)
@@ -121,10 +120,10 @@ def develop(lab: Lab) -> int:
 )
 def test_the_keys(lab: Lab, p: Profile) -> None:
     """RIGHT and LEFT on the row Sharpness of Custom1 go from -2 to +2, and Custom2 keeps its own value."""
-    lab.key("RIGHT")
-    lab.key("RIGHT RIGHT RIGHT")
+    shows(lab, "RIGHT", STRIP_SHOWS)
+    lab.press("RIGHT RIGHT RIGHT")
     most = values(lab)
-    lab.key("LEFT LEFT LEFT LEFT LEFT")
+    lab.press("LEFT LEFT LEFT LEFT LEFT")
     lab.saw("Custom1 and Custom2", (most, values(lab)))
     assert (most, values(lab)) == ([2, 1], [-2, 1])
 
@@ -190,12 +189,12 @@ def test_a_new_preview(lab: Lab, p: Profile) -> None:
     with lab.expect_event("raw_sharp_row", setting=632, value=0):
         lab.key("RIGHT")
     with lab.expect_event("raw_sharp_use", setting=632, value=0):
-        lab.key("OK", 8000)
-    lab.key("MENU", 1500)  # back to the strip
+        shows(lab, "OK", LIST_SHOWS, ms=8000)
+    shows(lab, "MENU", STRIP_SHOWS)
     with lab.expect_event("raw_sharp_set", setting=632, value=-1):
         lab.key("LEFT")
     with lab.expect_event("raw_sharp_use", setting=632, value=-1):
-        lab.key("OK", 8000)
+        shows(lab, "OK", LIST_SHOWS, ms=8000)
 
 
 @case(

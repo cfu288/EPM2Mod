@@ -25,11 +25,25 @@ from featurelab import Lab
 from PIL import Image, ImageStat
 from test_camera_api import api
 from test_mysets import SAVED, is_on
-from test_raw_art_bkt import ART_BKT, CURSOR, CUSTOM1, CUSTOM1_MODE, PIN_HOLE, playback
+from test_raw_art_bkt import (
+    ART_BKT,
+    CURSOR,
+    CUSTOM1,
+    CUSTOM1_MODE,
+    LIST_SHOWS,
+    PHOTO_SHOWS,
+    PIN_HOLE,
+    STRIP_SHOWS,
+    playback,
+    shows,
+    to_list,
+    to_raw_edit,
+    until_shown,
+)
 from test_raw_saturation import SATURATION, reset, take_jpegs
 from test_raw_sharpness import CUSTOM2, DEVELOPS, ROW, SHARP, no_display
 
-from epm2mod import camprim, camrecipes
+from epm2mod import camprim, camrecipes, camrun
 from epm2mod.looks import lookfile, records
 from epm2mod.lutcheck import DEVELOP
 from epm2mod.paths import RepoPaths
@@ -173,13 +187,40 @@ def to(lab: Lab, row: int) -> None:
     raise AssertionError(f"no row {row}")
 
 
+# ``go_to``, ``at_row``, ``at_row_logged`` and ``at_row_dated`` are for the emulator's cases. Camera cases reach ``to``, ``on_row``,
+# ``logged`` and ``dated`` by their names, so a change there makes their results old: put each two together after the release.
+def go_to(lab: Lab, row: int) -> None:
+    """The shorter way on the open strip of Custom1 to the row of a setting."""
+    here = lab.ask("get", id=ROW[CUSTOM1])
+    down = (STRIP.index(row) - STRIP.index(here)) % len(STRIP)
+    key, steps = min(("DOWN", down), ("UP", len(STRIP) - down), key=lambda way: way[1])
+    for _ in range(steps % len(STRIP)):
+        here = lab.ask("get", id=ROW[CUSTOM1])
+        lab.press(key)
+        assert lab.until(partial(moved, lab, here)), f"{key} did not leave row {here}"
+    assert lab.ask("get", id=ROW[CUSTOM1]) == row
+
+
+def at_row(row: int, mode: int = PIN_HOLE, looks: bool = False, **values: list[int]):  # type: ignore[no-untyped-def]
+    """A set-up: as ``on_row``, with ``to_raw_edit``."""
+
+    def given(lab: Lab, p: Profile) -> None:
+        slots = {CUSTOM1_MODE: mode, CUSTOM2_MODE: 1, ROW[CUSTOM1]: COLOR, ROW[CUSTOM2]: COLOR}  # fmt: skip
+        lab.ask("put", values={CURSOR: row, CLEARED: 0, **slots})
+        store(lab, CUSTOM1, values.get("custom1", [0] * ARRAY))
+        store(lab, CUSTOM2, values.get("custom2", [0] * ARRAY))
+        to_raw_edit(lab, looks)
+
+    return given
+
+
 @case(
     FEATURE,
     on=EMULATOR,
     new=True,
     not_on_camera=TWIN,
     card="raw",
-    given=on_row(CUSTOM1),
+    given=at_row(CUSTOM1),
     starts=no_display,
     covers=["raw_colors/rows"],
 )
@@ -187,11 +228,12 @@ def test_the_rows(lab: Lab, p: Profile) -> None:
     """The strip of Custom1 has Sharpness, Saturation, Color, Hue, Saturation of the color, Luminance, Grain, Mist,
     Date Stamp and All Edits between the aspect ratio and Noise Filter, and Custom2 has the same.
     """
-    lab.key("RIGHT", 800)
+    shows(lab, "RIGHT", STRIP_SHOWS)
     seen = []
     for _ in STRIP:
         seen.append(lab.ask("get", id=ROW[CUSTOM1]))
-        lab.key("DOWN")
+        lab.press("DOWN")
+        lab.until(partial(moved, lab, seen[-1]))
     lab.saw("rows", seen)
     first = STRIP.index(COLOR)
     assert seen == [*STRIP[first:], *STRIP[:first]]
@@ -205,27 +247,27 @@ def test_the_rows(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=TWIN,
     card="raw",
-    given=on_row(CUSTOM1, custom2=EDITS),
+    given=at_row(CUSTOM1, custom2=EDITS),
     starts=no_display,
     covers=["raw_colors/step", "raw_colors/limit"],
 )
 def test_the_keys(lab: Lab, p: Profile) -> None:
     """The rows Hue, Saturation and Luminance change the chosen color alone, from -7 to +7, Grain goes from 0 to 7,
     and Mist from Off to High. The Color row shows the values. Custom2 keeps its own."""
-    lab.key("RIGHT", 800)
-    lab.key("RIGHT " * BLUE)
-    to(lab, HUE)
-    lab.key("RIGHT " * 9)
-    to(lab, LUMINANCE)
-    lab.key("LEFT " * 9)
+    shows(lab, "RIGHT", STRIP_SHOWS)
+    lab.press("RIGHT " * BLUE)
+    go_to(lab, HUE)
+    lab.press("RIGHT " * 9)
+    go_to(lab, LUMINANCE)
+    lab.press("LEFT " * 9)
     lab.saw("text", said(lab, 0))
     assert said(lab, 0) == "Blue: H+7 S0 L-7" and said(lab, 3) == "Blue Luminance"
-    to(lab, GRAIN)
-    lab.key("LEFT")
-    lab.key("RIGHT " * 9)
-    to(lab, MIST)
-    lab.key("LEFT")
-    lab.key("RIGHT " * 4)
+    go_to(lab, GRAIN)
+    lab.press("LEFT")
+    lab.press("RIGHT " * 9)
+    go_to(lab, MIST)
+    lab.press("LEFT")
+    lab.press("RIGHT " * 4)
     want = [0] * 27
     want[3 * BLUE], want[3 * BLUE + 2] = 7, -7
     want[GRAIN_AT], want[MIST_AT] = 7, 2
@@ -240,23 +282,23 @@ def test_the_keys(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=TWIN,
     card="raw",
-    given=lambda lab, p: logged(lab, p, [0] * 25 + [7]),
+    given=lambda lab, p: at_row_logged(lab, p, [0] * 25 + [7]),
     starts=no_display,
     covers=["raw_colors/mist-old"],
 )
 def test_a_mist_of_an_older_build(lab: Lab, p: Profile) -> None:
     """A slot with the value 7 of raw-edit-colors-8 develops with High. LEFT goes to Low, then to Off."""
-    lab.key("RIGHT", 800)
+    shows(lab, "RIGHT", STRIP_SHOWS)
     with lab.expect_event(
         "raw_edit_start",
         weight={"raw": "0x00AB0000", "grain": 0, "mist": MIST_WEIGHTS[2]},
     ):
-        lab.key("OK", 8000)
-    lab.key("MENU", 1500)  # back to the strip
+        shows(lab, "OK", LIST_SHOWS, ms=8000)
+    shows(lab, "MENU", STRIP_SHOWS)
     seen = []
-    to(lab, MIST)
+    go_to(lab, MIST)
     for _ in range(3):
-        lab.key("LEFT")
+        lab.press("LEFT")
         seen.append(edits(lab)[MIST_AT])
     lab.saw("Mist", seen)
     assert seen == [1, 0, 0]
@@ -275,7 +317,7 @@ def mist_row(lab: Lab) -> int:
     new=True,
     not_on_camera=STAGE_ONLY,
     card="raw",
-    given=on_row(CUSTOM1, custom1=[0] * 25 + [1]),
+    given=at_row(CUSTOM1, custom1=[0] * 25 + [1]),
     starts=no_display,
     covers=["raw_colors/mist-focal"],
 )
@@ -291,7 +333,7 @@ def test_mist_and_the_focal_length(lab: Lab, p: Profile) -> None:
         seen[mm] = mist_row(lab)
     lab.saw("the rows", seen)
     assert seen == {"17": 0, "39.9": 0, "42": 1, "84": 1, "150": 2, "none": 0}
-    lab.key("OK", 8000)
+    shows(lab, "OK", LIST_SHOWS, ms=8000)
     assert mist_row(lab) == 0  # the RAW of the test is from 17 mm
 
 
@@ -301,18 +343,18 @@ def test_mist_and_the_focal_length(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=TWIN,
     card="raw",
-    given=on_row(CUSTOM1),
+    given=at_row(CUSTOM1),
     starts=no_display,
     covers=["raw_colors/ratio"],
 )
 def test_the_ratios(lab: Lab, p: Profile) -> None:
     """The Aspect row has the camera's five ratios in their order, then 21:9 and 65:24. From the last one RIGHT goes to 4:3, as before."""
     lab.ask("put", values={ASPECT: 1})
-    lab.key("RIGHT", 800)
-    to(lab, ASPECT)
+    shows(lab, "RIGHT", STRIP_SHOWS)
+    go_to(lab, ASPECT)
     seen = []
     for key in ("RIGHT",) * 7 + ("LEFT",):
-        lab.key(key)
+        lab.press(key)
         seen.append(lab.ask("get", id=ASPECT))
     lab.saw("ratios", seen)
     assert seen == [3, 2, 4, 9, 7, 8, 1, 8]
@@ -324,17 +366,17 @@ def test_the_ratios(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=TWIN,
     card="raw",
-    given=on_row(CUSTOM1),
+    given=at_row(CUSTOM1),
     starts=no_display,
     covers=["raw_colors/date"],
 )
 def test_the_date_row(lab: Lab, p: Profile) -> None:
     """Date Stamp is Off until I switch it On, and Custom2 has its own."""
-    lab.key("RIGHT", 800)
-    to(lab, DATE)
+    shows(lab, "RIGHT", STRIP_SHOWS)
+    go_to(lab, DATE)
     seen = [dates(lab)]
     for key in ("RIGHT", "LEFT", "RIGHT"):
-        lab.key(key)
+        lab.press(key)
         seen.append(dates(lab))
     lab.saw("Date Stamp of Custom1 and Custom2", seen)
     assert seen == [[0, 0], [1, 0], [0, 0], [1, 0]]
@@ -346,7 +388,7 @@ def test_the_date_row(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=TWIN,
     card="raw",
-    given=on_row(CUSTOM1, custom1=EDITS),
+    given=at_row(CUSTOM1, custom1=EDITS),
     starts=no_display,
     covers=["raw_colors/off", "raw_colors/on"],
 )
@@ -356,17 +398,17 @@ def test_all_edits(lab: Lab, p: Profile) -> None:
     """
     more = (SHARP[1], SATURATION[1])
     lab.ask("put", values={more[0]: -2, more[1]: 3, ASPECT: 8})
-    lab.key("RIGHT", 800)
-    to(lab, DATE)
-    lab.key("RIGHT")
-    to(lab, ALL_EDITS)
+    shows(lab, "RIGHT", STRIP_SHOWS)
+    go_to(lab, DATE)
+    lab.press("RIGHT")
+    go_to(lab, ALL_EDITS)
 
     def now() -> tuple[list[int], list[int], list[int]]:
         return edits(lab), [lab.ask("get", id=i) for i in more], dates(lab)
 
     found = []
     for key in ("LEFT", "RIGHT", "LEFT"):
-        lab.key(key)
+        lab.press(key)
         found.append(now())
     lab.saw("Off, On, Off", found)
     off, on = ([0] * 26 + [1], [0, 1], [0, 0]), ([*EDITS, 0], [-2, 3], [1, 0])
@@ -374,11 +416,11 @@ def test_all_edits(lab: Lab, p: Profile) -> None:
     assert lab.ask("get", id=ASPECT) == 8
     found = []
     for row, key in ((HUE, "RIGHT"), (HUE, "LEFT"), (HUE, "LEFT"), (SHARP[1], "RIGHT"), (DATE, "RIGHT")):  # fmt: skip
-        to(lab, row)
-        lab.key(key)
+        go_to(lab, row)
+        lab.press(key)
         found.append(now())
-        to(lab, ALL_EDITS)
-        lab.key("LEFT")
+        go_to(lab, ALL_EDITS)
+        lab.press("LEFT")
         assert now() == off
     lab.saw("a key while All Edits is Off", found)
     # the hue of red goes from -7 to -6, back, and stays there
@@ -393,13 +435,13 @@ def test_all_edits(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=TWIN,
     card="raw",
-    given=on_row(CUSTOM1, DRAMATIC_TONE, custom1=EDITS),
+    given=at_row(CUSTOM1, DRAMATIC_TONE, custom1=EDITS),
     starts=no_display,
     covers=["raw_colors/no-effect"],
 )
 def test_dramatic_tone(lab: Lab, p: Profile) -> None:
     """With Dramatic Tone in the slot, the Color row says that the color edits have no effect."""
-    lab.key("RIGHT", 800)
+    shows(lab, "RIGHT", STRIP_SHOWS)
     lab.saw("text", said(lab, 0))
     assert said(lab, 0) == NO_EFFECT
 
@@ -410,13 +452,13 @@ def test_dramatic_tone(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=TWIN,
     card="raw",
-    given=on_row(CUSTOM1, I_ENHANCE, custom1=EDITS),
+    given=at_row(CUSTOM1, I_ENHANCE, custom1=EDITS),
     starts=no_display,
     covers=["raw_colors/no-effect"],
 )
 def test_i_enhance(lab: Lab, p: Profile) -> None:
     """With i-Enhance in the slot, the Color row says that the color edits have no effect."""
-    lab.key("RIGHT", 800)
+    shows(lab, "RIGHT", STRIP_SHOWS)
     lab.saw("text", said(lab, 0))
     assert said(lab, 0) == NO_EFFECT
 
@@ -426,6 +468,7 @@ def halfway(lab: Lab) -> tuple[bytes, bytes, bytes]:
     own = words(lab)
     lab.ask("slow", at=STAGE, ms=4000)
     lab.key("OK", 500)
+    lab.ask("slow", at=STAGE, ms=0)  # only this one sleeps: some modes run it again
     during = words(lab)
     (at,) = struct.unpack("<I", during[:4])
     return own, during, lab.peek(at, 3028)
@@ -437,7 +480,7 @@ def halfway(lab: Lab) -> tuple[bytes, bytes, bytes]:
     new=True,
     not_on_camera=STAGE_ONLY,
     card="raw looks",
-    given=on_row(CUSTOM1, FILM, looks=True, custom1=EDITS),
+    given=at_row(CUSTOM1, FILM, looks=True, custom1=EDITS),
     starts=no_display,
     covers=["raw_colors/develop", "raw_colors/next"],
 )
@@ -449,13 +492,13 @@ def test_the_color_table(lab: Lab, p: Profile) -> None:
     lab.saw("sha256 of the table", hashlib.sha256(table).hexdigest())
     assert len(set(struct.unpack("<33I", during[:132]))) == 1  # in every Picture Mode
     assert hashlib.sha256(table).hexdigest() == TABLE
-    lab.ask("run", ms=8000)
+    until_shown(lab, LIST_SHOWS, ms=20000)
     mine = lab.peek(IN_USE, 4)
     assert words(lab) == own
-    lab.key("MENU", 2050)
-    lab.key("UP", 800)
+    shows(lab, "MENU", LIST_SHOWS)
+    lab.press("UP")
     lab.ask("put", values={111: FILM})
-    lab.key("OK", 8000)
+    shows(lab, "OK", LIST_SHOWS, ms=8000)
     current = lab.peek(IN_USE, 4)
     assert current != mine
     assert struct.unpack("<I", current)[0] - 336 in struct.unpack("<33I", own[:132])
@@ -468,7 +511,7 @@ def test_the_color_table(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=STAGE_ONLY,
     card="raw",
-    given=on_row(CUSTOM2, custom2=EDITS),
+    given=at_row(CUSTOM2, custom2=EDITS),
     starts=no_display,
     covers=["raw_colors/develop"],
 )
@@ -484,7 +527,7 @@ def test_custom2(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=STAGE_ONLY,
     card="raw",
-    given=on_row(CUSTOM1, NATURAL, custom1=WAYS["kept"][0]),
+    given=at_row(CUSTOM1, NATURAL, custom1=WAYS["kept"][0]),
     starts=no_display,
     covers=["raw_colors/ways"],
 )
@@ -501,7 +544,7 @@ def test_regions_kept(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=STAGE_ONLY,
     card="raw",
-    given=on_row(CUSTOM1, NATURAL, custom1=WAYS["region 9 first"][0]),
+    given=at_row(CUSTOM1, NATURAL, custom1=WAYS["region 9 first"][0]),
     starts=no_display,
     covers=["raw_colors/ways"],
 )
@@ -518,7 +561,7 @@ def test_region_9_first(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=STAGE_ONLY,
     card="raw",
-    given=on_row(CUSTOM1, NATURAL, custom1=WAYS["replaced"][0]),
+    given=at_row(CUSTOM1, NATURAL, custom1=WAYS["replaced"][0]),
     starts=no_display,
     covers=["raw_colors/ways"],
 )
@@ -535,7 +578,7 @@ def test_regions_replaced(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=STAGE_ONLY,
     card="raw",
-    given=on_row(CUSTOM1, NATURAL, custom1=colors(orange=(0, 1, 0), yellow=(0, -7, 0))),
+    given=at_row(CUSTOM1, NATURAL, custom1=colors(orange=(0, 1, 0), yellow=(0, -7, 0))),
     starts=no_display,
     covers=["raw_colors/one-step"],
 )
@@ -552,7 +595,7 @@ def test_neighbors_with_opposite_signs(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=STAGE_ONLY,
     card="raw looks",
-    given=on_row(CUSTOM1, FILM, looks=True, custom1=WAYS["kept"][0]),
+    given=at_row(CUSTOM1, FILM, looks=True, custom1=WAYS["kept"][0]),
     starts=no_display,
     covers=["raw_colors/ways"],
 )
@@ -569,7 +612,7 @@ def test_film_without_regions(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=STAGE_ONLY,
     card="raw looks",
-    given=on_row(CUSTOM1, FILM, looks=True, custom1=WAYS["kept"][0]),
+    given=at_row(CUSTOM1, FILM, looks=True, custom1=WAYS["kept"][0]),
     starts=no_display,
     covers=["raw_colors/ways"],
 )
@@ -587,7 +630,7 @@ def test_film_with_regions(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=STAGE_ONLY,
     card="raw",
-    given=on_row(CUSTOM1, NATURAL, custom2=EDITS),
+    given=at_row(CUSTOM1, NATURAL, custom2=EDITS),
     starts=no_display,
     covers=["raw_colors/neutral"],
 )
@@ -603,7 +646,7 @@ def test_neutral(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera="it needs a development that stops halfway",
     card="raw",
-    given=on_row(CUSTOM1, custom1=EDITS),
+    given=at_row(CUSTOM1, custom1=EDITS),
     starts=no_display,
     covers=["raw_colors/stop"],
 )
@@ -613,7 +656,7 @@ def test_a_key_during_a_development(lab: Lab, p: Profile) -> None:
     assert during != own
     for key in ("MENU", "PLAY", "S1"):
         lab.key(key, 200)
-    lab.ask("run", ms=8000)
+    until_shown(lab, LIST_SHOWS, ms=20000)
     assert words(lab) == own
 
 
@@ -623,7 +666,7 @@ def test_a_key_during_a_development(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera="it needs a development that fails",
     card="raw",
-    given=on_row(CUSTOM1, custom1=EDITS),
+    given=at_row(CUSTOM1, custom1=EDITS),
     starts=no_display,
     covers=["raw_colors/stop"],
 )
@@ -633,7 +676,7 @@ def test_a_failed_development(lab: Lab, p: Profile) -> None:
     assert during != own
     # the answer of the development, on its way to RAW Data Edit: error 9
     lab.ask("watch", at=0x7E50698E, name="failed", set={0: 9})
-    lab.ask("run", ms=8000)
+    until_shown(lab, PHOTO_SHOWS, ms=25000)
     assert words(lab) == own
 
 
@@ -643,7 +686,7 @@ def test_a_failed_development(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera="it switches the camera off",
     card="raw",
-    given=on_row(CUSTOM1, custom1=EDITS),
+    given=at_row(CUSTOM1, custom1=EDITS),
     starts=no_display,
     covers=["raw_colors/stop"],
 )
@@ -665,14 +708,14 @@ def test_power_off_during_a_development(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=STAGE_ONLY,
     card="raw",
-    given=on_row(ART_BKT, custom1=EDITS, custom2=EDITS),
+    given=at_row(ART_BKT, custom1=EDITS, custom2=EDITS),
     starts=no_display,
     covers=["raw_colors/next"],
 )
 def test_art_bkt(lab: Lab, p: Profile) -> None:
     """ART BKT has no edit of a slot."""
     own, during, _ = halfway(lab)
-    lab.ask("run", ms=15000)
+    until_shown(lab, LIST_SHOWS, ms=20000)
     assert own == during == words(lab)
 
 
@@ -687,20 +730,28 @@ def logged(lab: Lab, p: Profile, values: list[int] = EDITS) -> None:
         lab.key("DOWN")
 
 
+def at_row_logged(lab: Lab, p: Profile, values: list[int] = EDITS) -> None:
+    """A set-up: the cursor on Custom1 with edits, and Debug Log On since then (``playback``: not from the start)."""
+    at_row(CUSTOM1, custom1=values)(lab, p)
+    lab.live_view()
+    log_on(lab)
+    to_list(lab)
+
+
 @case(
     FEATURE,
     on=EMULATOR,
     new=True,
     not_on_camera=TWIN,
     card="raw",
-    given=logged,
+    given=at_row_logged,
     starts=no_display,
     covers=["raw_colors/preview"],
 )
 def test_a_new_preview(lab: Lab, p: Profile) -> None:
     """OK makes a new preview after I change a value of any color, and none when I changed nothing. The log shows the edits,
     the grain with both signs and the mist."""
-    lab.key("RIGHT", 800)
+    shows(lab, "RIGHT", STRIP_SHOWS)
     with (
         lab.expect_event(
             "raw_edit_start",
@@ -711,20 +762,24 @@ def test_a_new_preview(lab: Lab, p: Profile) -> None:
         with lab.expect_event("raw_edit_add", weight=-60):
             with lab.expect_event("raw_edit_add", weight=85):
                 with lab.expect_event("raw_edit_end", result=0):
-                    lab.key("OK", 8000)
-    lab.key("MENU", 1500)  # back to the strip
+                    shows(lab, "OK", LIST_SHOWS, ms=8000)
+    shows(lab, "MENU", STRIP_SHOWS)
     lab.ask("watch", at=STAGE, name="stage")
     lab.ask("events")
     lab.key("OK", 8000)
-    again = len(lab.ask("events"))
-    lab.key("MENU", 1500)
+    again = stages(lab.ask("events"))
+    shows(lab, "MENU", STRIP_SHOWS)
     with lab.expect_event("raw_edit_set", place=15003, value=EDITS[0] + 1):
-        to(lab, HUE)
+        go_to(lab, HUE)
         lab.key("RIGHT")
-    lab.ask("events")
-    lab.key("OK", 8000)
-    lab.saw("stages without and with a new value", (again, len(lab.ask("events"))))
+    new = stages(shows(lab, "OK", LIST_SHOWS, ms=8000))
+    lab.saw("stages without and with a new value", (again, new))
     assert not again
+
+
+def stages(events: list[list[Any]]) -> int:
+    """How often the image stage ran."""
+    return sum(e[0] == "stage" for e in events)
 
 
 #: The area with the date: pixels, and where it starts from the lower right corner of the crop.
@@ -759,12 +814,7 @@ def stamped(
     with contextlib.ExitStack() as after:
         for name, fields in events:
             after.enter_context(lab.expect_event(name, **fields))
-        lab.key("OK", 3000)
-        for _ in range(200):
-            if words(lab) == own:
-                break
-            lab.ask("run", ms=1000)
-        lab.ask("run", ms=3000)
+        shows(lab, "OK", LIST_SHOWS, ms=200000)
     assert words(lab) == own
     return hashlib.sha256(
         b"".join(lab.peek(at + LINE * y, 2 * AREA[0]) for y in range(AREA[1]))
@@ -783,13 +833,25 @@ def dated(order: int, ratio: int, custom1: list[int]):  # type: ignore[no-untype
     return given
 
 
+def at_row_dated(order: int, ratio: int, custom1: list[int]):  # type: ignore[no-untyped-def]
+    """A set-up: Date Stamp On, with the camera's order of year, month and day, the ratio and the edits of Custom1, and Debug Log On."""
+
+    def given(lab: Lab, p: Profile) -> None:
+        at_row_logged(lab, p)
+        store(lab, CUSTOM1, custom1)
+        store(lab, CUSTOM2, [0] * DATE_AT + [1, 0])
+        lab.ask("put", values={DATE_ORDER: order, ASPECT: ratio})
+
+    return given
+
+
 @case(
     FEATURE,
     on=EMULATOR,
     new=True,
     not_on_camera=STAGE_ONLY,
     card="raw",
-    given=dated(0, 1, [0] * 27),
+    given=at_row_dated(0, 1, [0] * 27),
     starts=no_display,
     covers=["raw_colors/date"],
 )
@@ -811,7 +873,7 @@ def test_the_date_alone(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=STAGE_ONLY,
     card="raw",
-    given=dated(1, 8, [0] * 24 + [5, 2, 0]),
+    given=at_row_dated(1, 8, [0] * 24 + [5, 2, 0]),
     starts=no_display,
     covers=["raw_colors/date", "raw_colors/ratio"],
 )
@@ -835,7 +897,7 @@ def test_the_date_with_grain_and_mist(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=STAGE_ONLY,
     card="raw",
-    given=dated(2, 7, [0] * 27),
+    given=at_row_dated(2, 7, [0] * 27),
     starts=no_display,
     covers=["raw_colors/date", "raw_colors/ratio"],
 )
@@ -853,7 +915,7 @@ def test_the_date_in_a_wide_crop(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=TWIN,
     card="raw",
-    given=dated(0, 1, [0] * 27),
+    given=at_row_dated(0, 1, [0] * 27),
     starts=no_display,
     covers=["raw_colors/date"],
 )
@@ -866,10 +928,9 @@ def test_the_date_waits_for_the_picture(lab: Lab, p: Profile) -> None:
     # the hardware's message "done"; bits 0-15 stand for the picture. Then the routine that draws
     lab.ask("watch", at=0x7E72A93C, name="done")
     lab.ask("watch", at=spec("raw-edit-colors")["SIZED"], name="date")
-    lab.ask("events")
     with lab.expect_event("raw_edit_date", step="ready"):
-        lab.key("OK", 8000)
-    seen = [e[0] for e in lab.ask("events") if e[0] == "date" or e[1] & 0xFFFF]
+        events = shows(lab, "OK", LIST_SHOWS, ms=8000)
+    seen = [n for n, d0, *_ in events if n == "date" or n == "done" and d0 & 0xFFFF]
     lab.saw("the order", seen)
     assert seen == ["done", "date"]
 
@@ -880,27 +941,25 @@ def test_the_date_waits_for_the_picture(lab: Lab, p: Profile) -> None:
     new=True,
     not_on_camera=TWIN,
     card="raw",
-    given=logged,
+    given=at_row_logged,
     starts=no_display,
     covers=["raw_colors/preview"],
 )
 def test_a_new_preview_with_the_date(lab: Lab, p: Profile) -> None:
     """OK makes a new preview after I switch Date Stamp On, and after I change the ratio."""
-    lab.key("RIGHT", 800)
-    lab.key("OK", 8000)
+    shows(lab, "RIGHT", STRIP_SHOWS)
+    shows(lab, "OK", LIST_SHOWS, ms=8000)
     lab.key("MENU", 1500)
     lab.ask("watch", at=STAGE, name="stage")
-    stages = []
+    found = []
     for row, key in ((DATE, "RIGHT"), (ASPECT, "LEFT")):
-        to(lab, row)
+        go_to(lab, row)
         with lab.expect_event("raw_edit_set", place=DATE, value=1) if row == DATE else contextlib.nullcontext():  # fmt: skip
             lab.key(key)
-        lab.ask("events")
-        lab.key("OK", 8000)
-        stages.append(len(lab.ask("events")))
-        lab.key("MENU", 1500)
-    lab.saw("stages after each change", stages)
-    assert all(stages)
+        found.append(stages(shows(lab, "OK", LIST_SHOWS, ms=8000)))
+        shows(lab, "MENU", STRIP_SHOWS)
+    lab.saw("stages after each change", found)
+    assert all(found)
 
 
 def both(lab: Lab) -> list[list[int]]:
@@ -946,10 +1005,9 @@ def test_reset(lab: Lab, p: Profile) -> None:
     reset(lab, basic=True)
     assert both(lab) == mine and lab.ask("get", id=CLEARED) == 0
     reset(lab, basic=False)
-    playback(lab, p)
-    for _ in range(ART_BKT - CUSTOM1):
-        lab.key("UP")
-    lab.key("RIGHT", 800)
+    lab.ask("put", values={CURSOR: CUSTOM1})
+    to_raw_edit(lab, again=True)
+    shows(lab, "RIGHT", STRIP_SHOWS)
     lab.saw("after Reset Full", both(lab))
     assert both(lab) == [[0] * 26, [0] * 26, [0, 0]]
 
@@ -977,12 +1035,12 @@ def test_myset(lab: Lab, p: Profile) -> None:
 RAW = Path(__file__).with_name("raw_colors.ORF.xz")
 #: The same for Mist: a chart with four lamps in the dark (mist_raw.py in experiments/2026-12-31-raw-edit-aspect-date/scripts).
 LAMPS_RAW = Path(__file__).with_name("raw_mist.ORF.xz")
-#: Their middles in JPEG pixels.
+#: Their middles in JPEG pixels, measured: the camera's correction of the lens moves them by up to 30 pixels.
 LAMPS = {
-    "white": (584, 492),
-    "blue": (1684, 492),
-    "red": (2784, 492),
-    "green": (3884, 492),
+    "white": (566, 473),
+    "blue": (1698, 504),
+    "red": (2787, 505),
+    "green": (3910, 478),
 }
 #: The only name under which the camera takes a RAW over USB.
 CARD_RAW = "LUTC9999.ORF"
@@ -1220,36 +1278,37 @@ def test_edits(c: CameraCase) -> None:
 )
 def test_mist(c: CameraCase) -> None:
     """A chart developed with Mist Off and High: a lamp in the dark glows in the color of its edge, the dark gets lighter and a
-    gray surface darker, and the middle of the lamps and a white surface stay.
+    gray surface darker. A white surface stays, and the middle of a small lamp gets a little darker.
     """
     c.start({**DEVELOP, 111: NATURAL, 363: 0, CUSTOM1_MODE: NATURAL, 511: 0})
     bring_raw(c, LAMPS_RAW)
     before, after = developed(c, [(only(), True), (only(mist=2), True)])
-    places = {n: (x + 160, y) for n, (x, y) in LAMPS.items()}
+    places = {n: (x + 165, y) for n, (x, y) in LAMPS.items()}
     places |= {f"middle of {n}": at for n, at in LAMPS.items()}
-    places |= {"dark": (4540, 3390), "gray": (3584, 1392), "white pane": (800, 1432)}
+    places |= {"dark": (4540, 3390), "gray": (2450, 1205), "white pane": (800, 1432)}
     boxes = [(x - 20, y - 20, x + 20, y + 20) for x, y in places.values()]
     off, high = means(before, boxes), means(after, boxes)
     change = {n: [b - a for a, b in zip(*x)] for n, *x in zip(places, off, high)}
     c.notes["Y, Cb and Cr that Mist adds"] = {
         n: [round(v, 1) for v in x] for n, x in change.items()
     }
-    # mist_raw.py forecasts 12.3 for the white lamp, Cb +4.6 for the blue, Cr +5.4 for the red, Cb -3.2 and Cr -5.1 for the green one,
-    # +6.0 in the dark and -6.4 on the gray surface
-    limits(c, "the glow, light of the white lamp", change["white"][0], 6, 19)
+    # mist.py gives 23.9 for the white lamp, Cb +5.9 for the blue, Cr +6.0 for the red, Cb -4.7 and Cr -6.8 for the green one, +8.7 in
+    # the dark, -16.1 on the gray surface, and -8 to -26 in the middle of the lamps
+    limits(c, "the glow, light of the white lamp", change["white"][0], 12, 32)
     tint = max(map(abs, change["white"][1:]))
     limits(c, "the glow, color of the white lamp", tint, 0, 2)
     limits(c, "the glow, Cb of the blue lamp", change["blue"][1], 2, 8)
     limits(c, "the glow, Cr of the red lamp", change["red"][2], 2, 9)
-    limits(c, "the glow, Cr of the green lamp", change["green"][2], -9, -2)
-    limits(c, "the glow, Cb of the green lamp", change["green"][1], -6, -1)
-    limits(c, "the glow, the dark gets lighter", change["dark"][0], 2, 10)
-    limits(c, "the glow, the gray surface gets darker", change["gray"][0], -11, -2)
+    limits(c, "the glow, Cr of the green lamp", change["green"][2], -11, -3)
+    limits(c, "the glow, Cb of the green lamp", change["green"][1], -8, -2)
+    limits(c, "the glow, the dark gets lighter", change["dark"][0], 4, 13)
+    limits(c, "the glow, the gray surface gets darker", change["gray"][0], -24, -8)
     tint = max(abs(v) for n in ("dark", "gray") for v in change[n][1:])
     limits(c, "the glow, the color of the dark and the gray surface", tint, 0, 2)
-    still = [change[f"middle of {n}"] for n in LAMPS] + [change["white pane"]]
-    most = max(abs(v) for x in still for v in x)
-    limits(c, "the glow, the change of white places", most, 0, 3)
+    middle = [change[f"middle of {n}"][0] for n in LAMPS]
+    limits(c, "the glow, light of the darkest middle of a lamp", min(middle), -38, 0)
+    most = max(map(abs, change["white pane"]))
+    limits(c, "the glow, the change of a white surface", most, 0, 3)
 
 
 def means(path: str, boxes: Sequence[tuple[int, int, int, int]]) -> list[list[float]]:
@@ -1627,8 +1686,9 @@ def test_jpeg_edit_and_an_upright_photo(c: CameraCase) -> None:
         c.notes[f"{name}, after OK"] = c.env.screenshot(c.lab)
         c.lab.wait(2)
         c.notes[f"{name}, 2 s later"] = c.env.screenshot(c.lab)
-    c.lab.live_view()
     if env:
+        # the camera deletes no file from a menu, and live_view can press MENU once too often, which opens the mode screen
+        camrun.to_live_view(c.env.link, c.lab.wait, camrun.PACE)
         jpeg = {
             f.handle: (f.path, f.size)
             for f in c.lab.files()
@@ -1636,6 +1696,8 @@ def test_jpeg_edit_and_an_upright_photo(c: CameraCase) -> None:
         }
         env.move(jpeg)
         restart_camera(c)  # the RAW is the last picture again
+    else:
+        c.lab.live_view()
     c.lab.press("PLAY")
     c.lab.wait(3)
     c.lab.press("OK DOWN DOWN DOWN DOWN OK")

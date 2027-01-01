@@ -24,6 +24,6 @@ Press the shutter button to start the sequence. The camera stays on until the se
 ## Limits
 
 - Each frame uses the mechanical shutter.
-- **Time Lapse Settings** is unavailable in iAUTO, ART, or movie mode. To use a film simulation, select it in **Picture Mode**.
+- **Time Lapse Settings** is unavailable in iAUTO, ART, SCN, or movie mode. To use a film simulation, select it in **Picture Mode**.
 
 For implementation details, see the [intervalometer notes](../../experiments/2026-11-13-intervalometer/README.md).

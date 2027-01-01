@@ -49,6 +49,6 @@ The camera restarts once if the shooting mode changes. Leave the cable connected
 - A file works only with the camera that it was saved from.
 - To save the settings inside your Mysets, connect in **MTP**. In **Storage**, the file holds only which Mysets you saved.
 - Your photos and the camera's date and time are not in the file.
-- Restore is tested in the emulator. It has not run on a camera yet.
+- Restoring settings and the shooting mode is tested on a camera. Restoring the settings inside your Mysets is tested only in the emulator.
 
 For implementation details, see the [restore notes](../../experiments/2026-12-25-camera-restore/NOTES.md).
