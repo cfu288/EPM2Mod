@@ -48,10 +48,16 @@ def attach(lab: Lab, late: int = 0) -> None:
 
 
 def a_lens(lab: Lab, p: Profile) -> None:
-    """Preset MF on Fn, and a lens that goes where it is sent."""
+    """Preset MF on Fn, and a lens that goes where it is sent. On the camera, the case before can have left Preset MF on, and
+    Fn would then switch it off."""
     ready(lab, p)
     lab.ask("put", values={FN_FUNCTION: PRESET_MF})
     attach(lab)
+    if p is ON_CAMERA and lab.ask("peek", at=STATE, n=1)[0]:
+        lab.press(FN)
+        off = lab.until(lambda: not lab.ask("peek", at=STATE, n=1)[0])
+        assert off, "Preset MF is still on from the case before"
+        focus_mode(lab, MF)  # as every case starts
 
 
 def a_lens_in_autofocus(lab: Lab, p: Profile) -> None:
