@@ -1,0 +1,339 @@
+{
+ "case": "Color, grain and mist in RAW Data Edit.playback_of_a_crop",
+ "attempts": [
+  {
+   "schema": "epm2-case/1",
+   "case": "Color, grain and mist in RAW Data Edit.playback_of_a_crop",
+   "day": "2027-01-01 06:48",
+   "build": "next-release-4",
+   "image": "6efdfb0de808092221d68f1ea7c38c8db9f274e37ad054279a393fa328310a7f",
+   "camera": "243",
+   "commit": "",
+   "specs": {
+    "stock": "OLY_E_101_1600_0000_0000.BIN",
+    "first_code": "true",
+    "interval-timelapse-v2": "0e72c177d429",
+    "interval-frames-240": "be848f035577",
+    "level-gauge-lvinfo-row": "19a90e7a3fff",
+    "level-adjust-row": "4ce977a97b4d",
+    "peaking-direct-4": "925b734dc6c1",
+    "peaking-gain-2x": "b915977fcbd1",
+    "custom-menu-rows-9": "1ca29b484e16",
+    "peaking-colours": "305c66dd895a",
+    "peaking-fast": "45a3a3199256",
+    "peaking-save-guard": "5c89502191f8",
+    "looks-menu-4": "940a84d0609d",
+    "stock-films-structure-4": "c525d4739d12",
+    "card-looks-11": "8f3ec30a93f4",
+    "log-menu-4": "d5e8ce82399e",
+    "lss-menu": "a922f9a5aad5",
+    "lss-core": "20898eaca818",
+    "build-label": "3c4f4442cc93",
+    "gauge-info": "3808abcb8d51",
+    "gauge-bar-left-2": "c8867284c09f",
+    "peaking-mf-2": "857b04f7a011",
+    "spot-core-2": "ba46f7c046f8",
+    "spot-menu": "f67e48f04ec1",
+    "light-box-row-2": "2893f65319b5",
+    "light-box-switch": "d794cae2e7bd",
+    "raw-edit-art-bkt-3": "b5ff2b5620bf",
+    "light-box-dial": "27345450d7f1",
+    "raw-edit-film-name": "ba3b35f3797b",
+    "snap-menu": "fcba46f88723",
+    "snap-focus": "b08105124f81",
+    "iso-low": "645a60f623dc",
+    "iso-low-play": "adfe5138059d",
+    "artbkt-names": "94534bfc5bf6",
+    "myset-button-2": "9f832bb55e42",
+    "myset-coverage": "77fe0f3ece40",
+    "myset-log-2": "2efe298144d1",
+    "myset-modescreen-3": "7f37aa26b5b4",
+    "myset-panel-4": "ff6a37a8dc7a",
+    "card-runner-10": "35cd78d2ccc4",
+    "lv-closeup-texts": "4e0995d107d8",
+    "console-restore": "c0ecb8c8cc66",
+    "iso-low-off": "0178df44ff63",
+    "log-pc-off": "35eb8acaef0b",
+    "log-flush-clamp": "67fb4c6d0e4c",
+    "myset-touch": "7a4c5086b414",
+    "myset-label": "16701edef8d7",
+    "myset-list": "a5d733322e72",
+    "usb-tools-12": "34767620cf0f",
+    "card-runner-end-7": "c57517d72790",
+    "usb-lcd": "071915a23f11",
+    "frame-list": "57d9fa7a24ca",
+    "usb-flash-mtp": "c0884fe22167",
+    "usb-card-write-2": "95ac8ed3a717",
+    "usb-flash-screen": "0dc8e550889f",
+    "usb-screen-7": "40b49f494fee",
+    "snap-focus-2": "8cb15d77d42d",
+    "myset-reset-basic": "40c50fdcc57d",
+    "interval-clock": "da420bcf7428",
+    "usb-onoff": "2fb064c37e8c",
+    "myset-cycle": "33303a475062",
+    "myset-lens": "73dc252eb990",
+    "playback-cable-2": "1e1bb26ad9ae",
+    "next-release-3-log": "fb5614798899",
+    "natural-regions": "390cdab67ec0",
+    "raw-edit-colors": "aaa5478fd2e5",
+    "raw-edit-colors-log": "6d662f68f07b",
+    "baking-message": "02a971fd5dff",
+    "baking-symbols": "406e5ac48f84",
+    "no-ibis": "081aa3fadeee",
+    "no-ibis-menu": "c111960137a8"
+   },
+   "code": {
+    "cli/src/epm2mod/builds.py": "2e9ed7d90c13",
+    "cli/src/epm2mod/camcard.py": "684bf9399d82",
+    "cli/src/epm2mod/camconnect.py": "87b4cadd1d1e",
+    "cli/src/epm2mod/camempty.py": "756b61e7b4e3",
+    "cli/src/epm2mod/camera.py": "5c255c3c5707",
+    "cli/src/epm2mod/camera_steps.py": "02273d02eac0",
+    "cli/src/epm2mod/camflash.py": "25107057485b",
+    "cli/src/epm2mod/camlink.py": "4c1254bc0444",
+    "cli/src/epm2mod/cammenu.py": "765531771962",
+    "cli/src/epm2mod/cammovie.py": "967dfd34be23",
+    "cli/src/epm2mod/camphoto.py": "df1046bab7de",
+    "cli/src/epm2mod/camprim.py": "3116e5c995c9",
+    "cli/src/epm2mod/camrecipes.py": "7cc064ed8fa1",
+    "cli/src/epm2mod/camrestore.py": "630c123585ec",
+    "cli/src/epm2mod/camrun.py": "058acdcca80e",
+    "cli/src/epm2mod/camscreen.py": "c7d36d2c67a5",
+    "cli/src/epm2mod/camscript.py": "3dc90c0e932c",
+    "cli/src/epm2mod/camshell.py": "99781d4a1315",
+    "cli/src/epm2mod/camshot.py": "312b3fe9973c",
+    "cli/src/epm2mod/cardio.py": "57eef6bbac5b",
+    "cli/src/epm2mod/cards.py": "ab3a8992ed51",
+    "cli/src/epm2mod/catalogue.py": "f53cb78107aa",
+    "cli/src/epm2mod/container.py": "0714cce3ebc8",
+    "cli/src/epm2mod/errors.py": "6bac07e55ea5",
+    "cli/src/epm2mod/eventlog.py": "cc54ae502d93",
+    "cli/src/epm2mod/fileio.py": "b0f8ee18601b",
+    "cli/src/epm2mod/flashlock.py": "05de6e7b0608",
+    "cli/src/epm2mod/hashing.py": "d07bf25461e2",
+    "cli/src/epm2mod/label.py": "cc3bcfd31cc0",
+    "cli/src/epm2mod/looks/lookfile.py": "0a9cd88d69c9",
+    "cli/src/epm2mod/lutcheck.py": "2e888c1a9ac3",
+    "cli/src/epm2mod/macptp.py": "16e6cfabc5e4",
+    "cli/src/epm2mod/paths.py": "fcd714340de4",
+    "cli/src/epm2mod/pipeline.py": "75246992a782",
+    "cli/src/epm2mod/scriptlab.py": "79f9cf0061c3",
+    "cli/src/epm2mod/spec.py": "c80d8ae97202",
+    "cli/src/epm2mod/stock.py": "4d8c080ac322",
+    "cli/src/epm2mod/testcases.py": "8140b4b144b3",
+    "cli/tests/cameralab.py": "86655d372d13",
+    "cli/tests/envs.py": "183fe576ec0b",
+    "cli/tests/fakecam.py": "d74415feee80",
+    "cli/tests/fanout.py": "aa27c29e03e7",
+    "cli/tests/feature_checks.py": "5713eb22336e",
+    "cli/tests/featurecases.py": "ebff9e2f615f",
+    "cli/tests/featurelab.py": "093f534f04c0",
+    "cli/tests/features/test_camera_api.py": "61b52a857035",
+    "cli/tests/features/test_raw_art_bkt.py": "359f9f4488f9",
+    "cli/tests/features/test_raw_colors.py": "4d0e82c5b908",
+    "cli/tests/features/test_raw_saturation.py": "d0963989ea1d",
+    "cli/tests/features/test_raw_sharpness.py": "bbee7d1d7b1b",
+    "cli/tests/support.py": "a81246f6348c",
+    "cli/tests/webcamlab.py": "fb7f77f8df17",
+    "data/cam/allow.json": "4b74ae12fc6d",
+    "data/cam/restore.tsv": "daf19482f090",
+    "data/cam/script.json": "bcb62b770917",
+    "data/logdict/definitions.json": "e7b9e79a6f6c",
+    "data/logdict/events.json": "5bb075920e2c",
+    "emulator/hookcheck.py": "3c59a9f4ad41",
+    "tools/freespace.py": "69e4c4141023",
+    "tools/menu-check.sh": "a428883d67f6"
+   },
+   "outcome": "passed",
+   "reason": "",
+   "seconds": 125.8,
+   "preconditions": {
+    "battery level": "100 %",
+    "clock": "set",
+    "no Myset on": "mode dial 1",
+    "live view": "GUI state 0x5100",
+    "a picture on the card": "['109OLYMP']",
+    "no RAW of the test beside it": "109OLYMP/LUTC9999.ORF",
+    "All Edits of Custom1 is On": "[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]"
+   },
+   "measures": [
+    {
+     "field": "the log",
+     "measured": [
+      [
+       {
+        "grain": 0,
+        "mist": 0
+       }
+      ]
+     ],
+     "expected": [
+      [
+       {
+        "grain": 0,
+        "mist": 0
+       }
+      ]
+     ]
+    },
+    {
+     "field": "steps of the date",
+     "measured": [
+      "started",
+      "ready"
+     ],
+     "expected": [
+      "started",
+      "ready"
+     ]
+    },
+    {
+     "field": "results in the log",
+     "measured": true,
+     "expected": true
+    },
+    {
+     "field": "new files",
+     "measured": [
+      "JPG"
+     ],
+     "expected": [
+      "JPG"
+     ]
+    },
+    {
+     "field": "playback, likeness of the screen and the photo: 0.9 to 1",
+     "measured": true,
+     "expected": true
+    },
+    {
+     "field": "playback, black above the photo",
+     "measured": true,
+     "expected": true
+    },
+    {
+     "field": "other settings changed",
+     "measured": {},
+     "expected": {},
+     "other": true
+    },
+    {
+     "field": "shutter count",
+     "measured": 0,
+     "expected": 0,
+     "other": true
+    },
+    {
+     "field": "firmware errors in the Debug Log",
+     "measured": [],
+     "expected": [],
+     "other": true
+    },
+    {
+     "field": "settings not put back",
+     "measured": [],
+     "expected": [],
+     "other": true
+    },
+    {
+     "field": "screen at the end",
+     "measured": "0x5100",
+     "expected": "0x5100",
+     "other": true
+    },
+    {
+     "field": "files left on the card",
+     "measured": [],
+     "expected": [],
+     "other": true
+    },
+    {
+     "field": "card",
+     "measured": {
+      "files": 68,
+      "free bytes": 57117900800
+     },
+     "expected": {
+      "files": 68,
+      "free bytes": 57117900800
+     },
+     "other": true
+    }
+   ],
+   "notes": {
+    "lit": {
+     "start": false,
+     "end": true
+    },
+    "picture": {
+     "start": true,
+     "end": true
+    },
+    "battery": {
+     "start": {
+      "level": 100,
+      "source": 512,
+      "ch13": 126
+     },
+     "end": {
+      "level": 100,
+      "source": 512,
+      "ch13": 126
+     }
+    },
+    "memory": {
+     "start": {
+      "small_bits": 3200,
+      "small_set": 1509,
+      "small_longest_clear": 1588,
+      "large_bits": 64,
+      "large_set": 22,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 263,
+      "middle_longest_clear": 24
+     },
+     "end": {
+      "small_bits": 3200,
+      "small_set": 1488,
+      "small_longest_clear": 1617,
+      "large_bits": 64,
+      "large_set": 24,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 241,
+      "middle_longest_clear": 23
+     }
+    },
+    "temperature": {
+     "start": {
+      "body": 504,
+      "sensor": 440,
+      "level": 0,
+      "state": "SAFE",
+      "lock": 176,
+      "warn": 197,
+      "attention": 222
+     },
+     "end": {
+      "body": 504,
+      "sensor": 439,
+      "level": 0,
+      "state": "SAFE",
+      "lock": 176,
+      "warn": 197,
+      "attention": 222
+     }
+    },
+    "screen": "screen-20270101-064752.png",
+    "playback, likeness of the screen and the photo": 1.0,
+    "taken off the card at the end": [
+     "109OLYMP/LUTC9999.ORF",
+     "110OLYMP/P1010001.JPG"
+    ]
+   },
+   "sha256": "106ad3ed454036a22f26c479f2c6a317a8529314cf35dcaaecfa57bfbb036cff"
+  }
+ ],
+ "fixes": {}
+}
