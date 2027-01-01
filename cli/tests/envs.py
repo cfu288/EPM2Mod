@@ -91,6 +91,8 @@ OLD_REPORTS = ROOT / "build" / "test-reports" / "e2e"
 EARLIER = "earlier-"
 #: The longest wait for a camera whose link was lost (s).
 RECONNECT = 60.0
+#: The setting Monitor brightness (-7 to 7).
+MONITOR_BRIGHTNESS = 31
 #: How long a camera that was stopped in a case must write nothing before its card is looked at (s).
 QUIET = 2.0
 
@@ -425,6 +427,10 @@ class CameraEnv(Env):
             self.start_state = self.state()
             self.start_card = self.whole_card()
             self.save()
+            # hours of tests would wear the screen; close() puts the owner's brightness back
+            row = self.start_state["settings"].get(str(MONITOR_BRIGHTNESS))
+            if row and row[0] != -7:
+                self.camera.set({MONITOR_BRIGHTNESS: -7})
         except BaseException:
             for line in self.close():
                 print(line, file=sys.__stderr__)

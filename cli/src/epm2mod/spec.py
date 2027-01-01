@@ -16,11 +16,16 @@ people write; they are accepted and not read here. So is any key that starts
 with ``_``, in a spec or in an operation. Every other unknown key is an error,
 so a misspelt key cannot silently switch a check off.
 
-There are two kinds of operation. Both keep the size of the firmware, and both
+There are three kinds of operation. All keep the size of the firmware, and all
 refuse to write unless they find what they expect::
 
     {"type": "bytes", "block": 0, "offset": "0x2CCEC0", "expect": "hex", "new": "hex"}
+    {"type": "hashed-bytes", "block": 1, "offset": 64, "size": 32, "expect_sha256": "...", "new": "hex"}
     {"type": "utf16-replace-all", "block": 1, "old": "text", "new": "text", "count": 16}
+
+``hashed-bytes`` is for long data of Olympus, which does not belong in a spec.
+With ``copy_from``, an offset in the same block, in place of ``new``, it copies
+bytes that are there when the operation runs.
 
 ``offset`` is a position in the unscrambled payload of the block: a whole
 number, or a string that Python's ``int(text, 0)`` reads. ``count`` is
@@ -48,6 +53,7 @@ NOTE_PREFIX = "_"
 _SPEC_KEYS = {"name", "description", "base", "base_sha256", "ops", "expected_sha256"}
 _SPEC_NOTE_KEYS = {"status", "attribution", "inputs_sha256"}
 _BYTES_KEYS = {"type", "block", "offset", "expect", "new"}
+_HASHED_KEYS = {"type", "block", "offset", "size", "expect_sha256"}
 _TEXT_KEYS = {"type", "block", "old", "new", "count"}
 
 T = TypeVar("T")
@@ -141,7 +147,35 @@ class Utf16ReplaceAllOp:
         return f"block{self.block}: '{self.old}' -> '{self.new}'"
 
 
+@dataclass(frozen=True)
+class HashedOp:
+    """Replace ``size`` bytes that are known by their SHA-256.
+
+    ``new`` is the bytes to write, or the offset in the block to copy them from.
+    """
+
+    block: int
+    offset: int
+    size: int
+    expect_sha256: str
+    new: bytes | int
+
+    def resolve(self, payloads: Sequence[bytes | bytearray]) -> BytesOp:
+        """Return the operation with its bytes; SpecError if they are not the expected ones."""
+        payload = payloads[self.block] if 0 <= self.block < len(payloads) else b""
+        old = bytes(payload[self.offset : self.offset + self.size])
+        if sha256_bytes(old) != self.expect_sha256:
+            raise SpecError(
+                f"block{self.block}+{self.offset:#x}: the {self.size} bytes there have another SHA-256"
+            )
+        new = self.new
+        if isinstance(new, int):
+            new = bytes(payload[max(new, 0) : new + self.size])
+        return BytesOp(self.block, self.offset, old, new)
+
+
 Op = Union[BytesOp, Utf16ReplaceAllOp]
+SpecOp = Union[Op, HashedOp]
 
 
 @dataclass(frozen=True)
@@ -163,7 +197,7 @@ class PatchSpec:
     description: str
     base: str
     base_sha256: str
-    ops: tuple[Op, ...]
+    ops: tuple[SpecOp, ...]
     expected_sha256: str | None = None
     source: Path | None = None
 
@@ -229,7 +263,7 @@ def _closed(raw: Mapping[str, Any], allowed: set[str], where: str) -> None:
         raise SpecError(f"{where}: unknown key(s): {', '.join(unknown)}")
 
 
-def op_from_json(raw: Mapping[str, Any], where: str) -> Op:
+def op_from_json(raw: Mapping[str, Any], where: str) -> SpecOp:
     """Build one operation from its JSON form.
 
     Args:
@@ -250,6 +284,20 @@ def op_from_json(raw: Mapping[str, Any], where: str) -> Op:
                 _offset(raw, where),
                 _hex(raw, "expect", where),
                 _hex(raw, "new", where),
+            )
+        if kind == "hashed-bytes":
+            source = "new" if "new" in raw else "copy_from"
+            _closed(raw, _HASHED_KEYS | {source}, where)
+            return HashedOp(
+                block,
+                _offset(raw, where),
+                _require(raw, "size", int, where),
+                _require(raw, "expect_sha256", str, where),
+                (
+                    _hex(raw, source, where)
+                    if source == "new"
+                    else _require(raw, source, int, where)
+                ),
             )
         if kind == "utf16-replace-all":
             _closed(raw, _TEXT_KEYS, where)
@@ -506,8 +554,9 @@ def apply_specs(stock: bytes, specs: Sequence[PatchSpec]) -> Applied:
     kept: dict[tuple[int, int], str] = {}
     for spec in specs:
         log.append(f"[{spec.name}]")
-        for index, op in enumerate(spec.ops):
+        for index, item in enumerate(spec.ops):
             try:
+                op = item.resolve(payloads) if isinstance(item, HashedOp) else item
                 log.append("  " + apply_op(payloads, op))
             except SpecError as error:
                 raise SpecError(f"{spec.name} op {index}: {error}") from None
@@ -515,24 +564,3 @@ def apply_specs(stock: bytes, specs: Sequence[PatchSpec]) -> Applied:
             _check_kept_bytes(kept, spec.name, index, op, stock_payloads)
     image = serialize(container.with_payloads([bytes(p) for p in payloads]))
     return Applied(image, tuple(log), count_differences(stock, image))
-
-
-def op_to_json(op: Op) -> dict[str, Any]:
-    """Return the JSON form of an operation."""
-    if isinstance(op, BytesOp):
-        return {
-            "type": "bytes",
-            "block": op.block,
-            "offset": hex(op.offset),
-            "expect": op.expect.hex(),
-            "new": op.new.hex(),
-        }
-    raw: dict[str, Any] = {
-        "type": "utf16-replace-all",
-        "block": op.block,
-        "old": op.old,
-        "new": op.new,
-    }
-    if op.count is not None:
-        raw["count"] = op.count
-    return raw

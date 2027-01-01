@@ -87,6 +87,7 @@ class Case:
         uses: the other features it needs.
         covers: the transitions of the feature's state chart that it checks, for the reader only.
         file: the file of the test.
+        specs: ``SPECS`` of its file: the specs, without their version, that a build with the feature can lack.
     """
 
     feature: str
@@ -99,6 +100,7 @@ class Case:
     uses: tuple[str, ...]
     covers: tuple[str, ...]
     file: Path
+    specs: tuple[str, ...] = ()
 
     @property
     def id(self) -> str:
@@ -170,6 +172,7 @@ def cases(root: Path) -> list[Case]:
                     more.get("uses", ()),
                     tuple(more.get("covers", ())),
                     file,
+                    value(names["SPECS"]) if "SPECS" in names else (),
                 )
             )
     return found
@@ -440,12 +443,9 @@ def full_record(root: Path, build: str) -> bool:
     path = root / "docs" / "release-tests" / f"{build}.json"
     doc: Record = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     ran = doc.get("emulator_cases", {})
-    absent = absent_features(root, build)
     needed = {
-        c.id
-        for c in cases(root)
-        if EMULATOR in c.on and c.when not in ASKED and c.feature not in absent
-    }
+        c.id for c in cases(root) if EMULATOR in c.on and c.when not in ASKED
+    } - absent_cases(root, build)
     return ran.get("specs") == specs(root, build) and needed <= set(ran["cases"])
 
 
@@ -655,18 +655,25 @@ def changed_features(root: Path, build: str, before: str) -> set[str]:
     return set(doc["features"]) if shared else {of[k] for k in differ if k in of}
 
 
-def absent_features(root: Path, build: str) -> set[str]:
-    """The features with specs of which the build has none, in any version (``usb-screen-6`` is ``usb-screen``)."""
+def absent_cases(root: Path, build: str) -> set[str]:
+    """The ids of the cases that the build cannot run: it has no spec of the case's feature or of one that the case uses,
+    or lacks one of the case's ``specs``, in any version (``usb-screen-6`` is ``usb-screen``).
+    """
 
     def family(spec: str) -> str:
         """A spec's name without its version."""
         return re.sub(r"-\d+$", "", spec)
 
     have = {family(s) for s in specs(root, build)}
-    return {
+    absent = {
         name
         for name, feature in _features(root)["features"].items()
         if feature["specs"] and not have & {family(s) for s in feature["specs"]}
+    }
+    return {
+        c.id
+        for c in cases(root)
+        if absent & {c.feature, *c.uses} or not have.issuperset(c.specs)
     }
 
 

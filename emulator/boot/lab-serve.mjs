@@ -28,7 +28,7 @@ const TOUCH_PANEL = 0x602B5EB4, UP_SLOT = 0x7EDB2AC0, TOUCH_SLOT = 0x7EDB3239;
 // 57 the values that open beside a row, 38 the picker with one value at a time
 const PAGES = new Set([15, 36, 38, 57]);
 
-let e = null, events = [], page = 0, gui = 0, armed = null, typed = [], replies = [], shellOpen = false, drawn = 0;
+let e = null, events = [], page = 0, gui = 0, armed = null, typed = [], replies = [], shellOpen = false, drawn = 0, took = 0;
 const opened = new Map();  // page block -> when the GUI last filled it (ms)
 const u16 = (a) => { const b = e.rd(a, 2); return b[0] | (b[1] << 8); };
 const le = (v, n) => Array.from({ length: n }, (_, i) => (v >>> (8 * i)) & 255);
@@ -194,8 +194,8 @@ const ops = {
   // run a piece of firmware code from `at` to `to` on the stopped camera, interrupts off, with these registers (0-3 d0-d3,
   // 4-7 a0-a3) and the words of `stack` (offset -> value) on a scratch stack; answers the eight registers at `to`. The
   // camera's own registers come back; what the code writes to RAM stays. `stubs` (address -> [d0, a0]) answers calls that
-  // need a lens or the light meter
-  piece({ at, to, regs = {}, stack = {}, stubs = {} }) {
+  // need a lens or the light meter; `insns` then tells how many instructions it took, and `most` limits them
+  piece({ at, to, regs = {}, stack = {}, stubs = {}, most = 2000000 }) {
     const kept = R.slice(), sp = 0x00018000;
     R[PC] = at; R[SP] = sp; R[PSW] &= ~0x0800;
     for (const [r, v] of Object.entries(regs)) R[Number(r)] = v;
@@ -203,12 +203,14 @@ const ops = {
     for (const [o, v] of Object.entries(stack)) e.wr(sp + Number(o), le(v, 4));
     for (const [a, [d0, a0]] of Object.entries(stubs)) e.hook(Number(a), 'stub', () => e.ret(d0, a0));
     e.hook(to, 'piece-end', () => 'stop');
-    const r = e.run({ maxInsns: 2000000 }), out = [...R.slice(0, 8)].map((v) => v >>> 0);
+    const t0 = e.labMs(), r = e.run({ maxInsns: most }), out = [...R.slice(0, 8)].map((v) => v >>> 0);
     for (const a of [to, ...Object.keys(stubs)]) e.unhook(Number(a));
     R.set(kept);
+    took = Math.round((e.labMs() - t0) * 1e6 / e.nsPerInsn);   // the lab's time comes from the instructions
     if (r.why !== 'hook:piece-end') throw new Error(`the piece at 0x${at.toString(16)} did not end: ${r.why}`);
     return out;
   },
+  insns() { return took; },
   // stand-ins for the image engine, so that playback opens a RAW and RAW Data Edit saves JPEGs, with empty pictures
   // (emulator/boot/artbkt.mjs)
   engine() {
