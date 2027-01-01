@@ -30,7 +30,7 @@ RAW Data Edit is the camera's built-in tool for developing a RAW file into a JPE
 | **Saturation** | -2 to +2 | Makes all colors weaker or stronger. |
 | **Hue**, **Saturation**, and **Luminance** of one color | -7 to +7 | Shifts one color, makes it weaker or stronger, or makes it darker or brighter. |
 | **Grain** | 0 to 7 | Adds film grain. |
-| **Mist** | Off, Low, High | Adds a soft glow and a weak haze around bright lights. |
+| **Mist** | Off, Low, High | Spreads light softly around bright areas, like a mist filter on the lens. Shadows get lighter, and contrast drops. |
 | **Date Stamp** | Off, On | Adds the shot date to the lower right corner. |
 
 ### Change one color
@@ -71,8 +71,14 @@ To preview the photo without your edits, press **DOWN** to move to **All Edits O
 
 - **One color:** The effect is strongest on saturated colors. A pale sky changes less than a deep blue sky, and neutral grays do not change at all.
 - **Grain:** Film grain is most visible in even areas such as skies and walls. Pure white becomes slightly gray: at **Grain +5**, it drops from 254 to 249 on a 255 scale.
-- **Mist:** Bright lights glow softly in their own color, with a weak haze farther out. **Low** adds half as much light as **High**. A longer focal length widens the glow. If your lens does not report its focal length, the glow is as wide as for a short lens. The glow shows most in night photos.
+- **Mist:** **High** is matched to photos taken through a real 1/4 strength mist filter. **Low** is half as strong, and its change is small. The glow takes the color of the light. A longer focal length widens the glow. If your lens does not report its focal length, the glow is as wide as for a short lens. The glow shows most in night photos.
 - **Date Stamp:** The camera adds the date as light, like a film camera does. It stands out on dark areas, becomes harder to see on bright areas, and disappears on pure white. In an upright photo, the date runs along the long side, so it appears sideways.
+
+## Progress messages
+
+While RAW Data Edit works, EPM2Mod shows its own messages in place of "Busy". You see "Baking" with a loaf of bread while the camera makes the preview. You see "Out for delivery" with a bicycle that carries bread while it saves the JPEG. Your photo and the time it takes stay the same.
+
+To show "Busy" again, go to **MENU → SETUP → Custom Menu → J. Utility → Baking Message → Off**.
 
 ## Limits
 
