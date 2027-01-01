@@ -27,8 +27,8 @@ uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=v
 ```text
 1/5 stock firmware: ok
 2/5 free-space check: not needed, the result is compared with the recorded sha256
-3/5 applied 58 patch specs (45015 bytes changed)
-4/5 sha256 3e3cace66dc64ccf1a2d32322f492d6f3fa18545da5a08fd76806287bd063703: this is the build that was tested on 2026-12-29
+3/5 applied 67 patch specs (76868 bytes changed)
+4/5 sha256 1fc52fa21301b8ead269f14b4dbc7a14b72659c0e057ba629b5c09eff8e129fd: this is the build that was tested on 2027-01-01
 5/5 on the card: /path/to/card  (written, flushed and read back)
 On the camera:
   1. Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject. Linux: ⏏ in the file manager) and take it out.
@@ -36,11 +36,11 @@ On the camera:
   3. Press and hold OK (the center of the arrow pad). While holding OK, press and hold ON/OFF too. Keep holding both until the orange light on the front stays lit, then let go of both.
   4. Wait 1 to 2 minutes until the light blinks. Do not touch or turn off the camera while the light is lit.
   5. Press ON/OFF to turn the camera off, then press it again to turn it back on.
-  6. Find the MENU button at the lower left of the arrow pad. Go to MENU → SETUP → wrench tab → Firmware and check that it reads Body : 1.6  EPM2Mod 2027.03.12.
+  6. Find the MENU button at the lower left of the arrow pad. Go to MENU → SETUP → wrench tab → Firmware and check that it reads Body : 1.6  EPM2Mod 2027.04.21.
   7. If MENU → SETUP has no Custom Menu tab (gears icon), turn it on first: MENU → SETUP → Setup Menu (wrench tab) → Menu Display → Custom Menu → On. Then go to MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK. The row reads Loaded.
   8. Check that MENU → ART shows Portra 400 in ART 1.
-wrote /path/to/card/DCOLYMP/E1019999.BIN (firmware, sha256 3e3cace6...)
-wrote /path/to/card/EPM2LOOK.BIN (films, sha256 02e4a8c2...)
+wrote /path/to/card/DCOLYMP/E1019999.BIN (firmware, sha256 1fc52fa2...)
+wrote /path/to/card/EPM2LOOK.BIN (films, sha256 b1fa08dd...)
   ART1  Portra 400
   ART2  Velvia 50
   ART3  Pale&Light Color (Olympus art filter)
@@ -87,7 +87,7 @@ On the camera:
   2. Put the card in the camera and switch it on.
   3. If MENU → SETUP has no Custom Menu tab (gears icon), turn it on first: MENU → SETUP → Setup Menu (wrench tab) → Menu Display → Custom Menu → On. Then go to MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK. ...
   4. Check that MENU → ART shows Tri-X in ART 3.
-replaced /path/to/card/EPM2LOOK.BIN (films, sha256 c81806a2...)
+replaced /path/to/card/EPM2LOOK.BIN (films, sha256 4a5c2e7a...)
   ART3  Tri-X
   ...
 ```
@@ -119,9 +119,9 @@ uv run epm2mod inspect --card /path/to/card
 ```
 
 ```text
-/path/to/card/DCOLYMP/E1019999.BIN: firmware, 43319360 bytes, sha256 3e3cace6...
+/path/to/card/DCOLYMP/E1019999.BIN: firmware, 43319360 bytes, sha256 1fc52fa2...
   model E-PM2, build next-release-4, version 2027.04.21
-/path/to/card/EPM2LOOK.BIN: films, 1740 bytes, sha256 c81806a2...
+/path/to/card/EPM2LOOK.BIN: films, 1740 bytes, sha256 4a5c2e7a...
   ART3  Tri-X (black-and-white)
 ```
 
