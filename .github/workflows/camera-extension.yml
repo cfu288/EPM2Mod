@@ -43,7 +43,7 @@ jobs:
           ls -l "$RUNNER_TEMP/frame.jpg"
           /usr/bin/python3 -c pass  # the first start of Apple's Python is slow; keep it out of the measured time
           ( sleep 3 && /usr/bin/python3 release/mac/camera-extension/checks/fake-stream.py "$RUNNER_TEMP/frame.jpg" 30 ) &
-          "$out/reader-check" read 20 5
+          "$out/reader-check" read 20 8  # the stream starts after 3 s, and Python's start on the runner took 2 s more
           wait
       # The extension reads the H.264 stream (camwebcam.send_h264) and decodes it with VideoToolbox: the same bar, on a
       # stream VideoToolbox's encoder makes in the camera's layout (a delimiter first, parameter sets on keyframes), and
