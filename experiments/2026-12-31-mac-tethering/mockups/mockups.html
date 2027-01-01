@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><title>Mockups: tethering in the menu bar</title>
+<style>
+body{font:13px -apple-system,"Helvetica Neue",Arial,sans-serif;background:#cfd6de;margin:0;color:#111}
+section{padding:24px;width:1500px;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:24px 20px;align-items:flex-start}
+figure{margin:0;width:345px}figcaption{font-weight:700;margin:0 0 6px;font-size:14px}
+.menu,.panel{background:#ececec;border-radius:8px;box-shadow:0 6px 20px #0005;border:1px solid #bbb}
+.menu{padding:5px 0}.r{padding:3px 12px 3px 24px;position:relative;white-space:nowrap}.off{color:#a2a2a2}
+.b{font-weight:700;color:#555}.h{font-size:11px;font-weight:700;color:#777;padding-left:12px}.s{border-top:1px solid #c9c9c9;margin:5px 12px}
+.r i{position:absolute;right:12px;font-style:normal;color:inherit}.c:before{content:"✓";position:absolute;left:8px}
+.pic{height:120px;margin:4px 14px;background:linear-gradient(135deg,#456,#a98,#567)}
+.panel{width:345px}.bar{background:#ddd;border-radius:8px 8px 0 0;padding:6px 10px;text-align:center;font-weight:700;color:#444;border-bottom:1px solid #c5c5c5}
+.in{padding:14px}.in p{margin:0 0 10px;line-height:1.4}.btns{text-align:right}.btns span{display:inline-block;border:1px solid #aaa;border-radius:5px;background:#fff;padding:3px 12px;margin-left:8px}.btns .p{background:#0a6cff;color:#fff;border-color:#0a6cff}
+.page{background:#fff;width:700px;padding:26px;box-sizing:border-box}.page h2{margin:0 0 16px;font-size:24px}.card{border:1px solid #ddd;padding:16px;margin-bottom:10px;font-size:14px;color:#555}.card b{display:block;font-size:17px;color:#111;margin-bottom:4px}.card u{color:#111;margin-top:8px;display:inline-block}
+</style><section id="menus"></section><section id="rest"></section><script>
+const run=['waiting','connected','copying','reconnecting','nomatch']
+function menu(k,name,status,hint,o={}){
+ const t=run.includes(k),w=k==='webcam',cam=!['nocamera'].includes(k)
+ const row=(s,on=true,x='')=>`<div class="r ${on?'':'off'}">${s}${x?`<i>${x}</i>`:''}</div>`
+ return `<figure><figcaption>${name}</figcaption><div class="menu">${w?'<div class="pic"></div>':''}<div class="r b">${status}</div>${hint?row(hint,false):''}<div class="s"></div>
+ <div class="h">Webcam</div>${row(w?'Stop Webcam':'Start Webcam',w||(!t&&cam))}${row('Picture Size',!w,'›')}${row('Mirror')}${row('Copy Stream Address')}<div class="s"></div>
+ <div class="h">Tethering</div>${row(t?'Stop Tethering':'Start Tethering',!w)}${row('Take a Photo',k==='connected')}${row('Folder: Shoot 12…',!t)}${row('Files to Copy: '+(o.files||'JPEG and RAW'),!t,'›')}${row('Open Folder',k!=='error')}<div class="s"></div>
+ <div class="r c">Start at Login</div>${row('Open EPM2Mod…')}${row('Quit',true,'⌘Q')}</div></figure>`}
+const mtp='Turn off, connect USB, turn on, and select MTP'
+menus.innerHTML=[
+['nocamera','Idle, no camera','No camera connected',mtp],
+['idle','Idle, camera connected','Camera connected','Start Tethering, or select EPM2Mod in a video app'],
+['waiting','Waiting for the camera','Tethering: waiting for the camera',mtp],
+['connected','Connected','Tethering: 12 photos copied','Press the shutter button, or select Take a Photo'],
+['copying','Copying','Tethering: copying P1010234.ORF','12 photos copied'],
+['reconnecting','Reconnecting','Tethering: camera disconnected','Reconnect within 4 min 12 s and select MTP'],
+['error','Error','Tethering stopped','The folder “Shoot 12” is gone'],
+['webcam','Webcam in use','Webcam live','Camera about 31 °C'],
+].map(a=>menu(...a)).join('')
+const panel=(name,head,text,btns)=>`<figure><figcaption>${name}</figcaption><div class="panel"><div class="bar">EPM2Mod Tethering</div><div class="in"><p><b>${head}</b></p>${text.map(x=>`<p>${x}</p>`).join('')}<div class="btns">${btns.map((b,i)=>`<span class="${b==='Stop Tethering'?'':i===btns.length-1?'p':''}">${b}</span>`).join('')}</div></div></div></figure>`
+rest.innerHTML=panel('Window: Reconnecting','The camera is disconnected',['Reconnect the cable within <b>4 min 12 s</b>. On the camera’s USB screen, select MTP and press OK.','Photos you take now are copied when the camera is back.'],['Stop Tethering'])
++panel('Window: Error, folder gone','Tethering stopped: the folder “Shoot 12” is gone',['P1010235.JPG and any later photos were not copied. They are still on the camera’s card.','To go on, select Start Tethering and choose a folder.'],['OK','Start Tethering'])
++panel('Window: Error, camera did not come back','Tethering stopped: the camera did not come back within 5 minutes',['Any photos you took after the disconnect are on the camera’s card.'],['OK','Start Tethering'])
++panel('Window: no matching files','The camera saves JPEG only, and you copy RAW only',['On the camera, change MENU → Shooting Menu 1 → Image quality to RAW or RAW+JPEG. Or stop tethering and change Files to Copy.'],['Stop Tethering','OK'])
++`<figure style="width:700px"><figcaption>Browser page on a Mac, before setup</figcaption><div class="page"><h2>What do you want to do?</h2>
+<div class="card"><b>Install or update firmware</b>Put EPM2Mod on the camera, or go back to Olympus's firmware.</div>
+<div class="card"><b>Film simulations</b>Choose the 12 film simulations for the camera's ART menu, or restore Olympus's art filters. Requires EPM2Mod on the camera.</div>
+<div class="card"><b>Set up webcam and tethering</b>Use your camera in video apps, or copy each photo to your Mac as you shoot. Requires EPM2Mod firmware on the camera.</div></div></figure>
+<figure style="width:700px"><figcaption>Browser page on a Mac, after setup</figcaption><div class="page"><h2>What do you want to do?</h2>
+<div class="card"><b>Install or update firmware</b>Put EPM2Mod on the camera, or go back to Olympus's firmware.</div>
+<div class="card"><b>Film simulations</b>Choose the 12 film simulations for the camera's ART menu, or restore Olympus's art filters. Requires EPM2Mod on the camera.</div>
+<div class="card"><b>Webcam and tethering are set up</b>Use them from the camera icon in the menu bar. In video apps, select EPM2Mod E-PM2.<br><u>Remove webcam and tethering</u></div></div></figure>`
+</script>

@@ -4,4 +4,4 @@
 echo "$*" >> "$EPM2MOD_RECORD/launches"
 echo $$ > "$EPM2MOD_SUPPORT/server.pid"
 # not exec: as launch.sh, this script stays the pid in server.pid, with its arguments
-/usr/bin/python3 "$(dirname "$0")/fake-server.py"
+/usr/bin/python3 "$(dirname "$0")/fake-server.py" "$@"

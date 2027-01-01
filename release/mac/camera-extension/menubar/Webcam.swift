@@ -1,17 +1,19 @@
-// The menu bar app's webcam, without its menu (menubar/main.swift has the menu; checks/menubar tests this file).
-// No EPM2Mod server runs while the webcam is idle: this listens on 127.0.0.1:8484, where the camera extension
+// The menu bar app's webcam and tethering, without the menu (menubar/main.swift has the menu, Tethering.swift the words
+// of tethering; checks/menubar tests this file). No EPM2Mod server runs while the camera is not used: this listens on 127.0.0.1:8484, where the camera extension
 // connects each second while a video app uses EPM2Mod E-PM2. Its request starts the server (launch.sh --background),
 // which then serves the stream, starts the session by itself and stops it 10 s after the last video app closes; the
 // server ends 30 s later. A Stop or an error holds the next start until the video app closes (a gap of HOLD_GAP s in
 // the extension's requests), so the camera is not opened again in a loop.
-// experiments/2026-12-16-menubar/DESIGN.md.
+// Start Tethering starts the same server with the run (launch.sh --background --tether FOLDER). One of the two uses the
+// camera at a time: the server refuses the other.
+// experiments/2026-12-16-menubar/DESIGN.md and experiments/2026-12-31-mac-tethering/DESIGN.md.
 import Foundation
 import IOKit
 import Network
 
 /// What the menu shows.
 struct MenuState: Equatable {
-    /// The first line: Live, Stopped, No camera, or a problem in a few words.
+    /// The first line: who uses the camera, no camera, or a problem in a few words.
     var status: String
     /// What to do, under it; "" for none.
     var hint: String = ""
@@ -19,10 +21,18 @@ struct MenuState: Equatable {
     var running: Bool = false
     /// The picture goes out: the icon is filled.
     var live: Bool = false
+    /// The tethering run, or the error of the last one.
+    var tether: Run?
+    /// The webcam can't start: it waits for a camera, or for another firmware.
+    var webcamBlocked = false
+    /// The installer page checks the webcam, so tethering can't start.
+    var checking = false
     /// The camera's temperature while a session runs ("Camera about 31 °C"), else "".
     var temperature: String = ""
     /// Start can work in this state: not without a camera, with a low battery or with the wrong firmware.
-    var canStart: Bool { ![noCamera, batteryLow, "Webcam firmware required"].contains(status) }
+    var canStart: Bool {
+        !webcamBlocked && tether?.going != true && ![noCamera, batteryLow, "Webcam firmware required"].contains(status)
+    }
 }
 
 let noCameraHint = "Turn off, connect USB, turn on, and select MTP"
@@ -35,7 +45,7 @@ let sizes: [(width: Int, title: String)] = [
     (1920, "Full HD (1920 × 1080)"), (1280, "HD (1280 × 720)"), (640, "Small (640 × 360)"),
 ]
 
-/// One row of the menu: `id` names its action ("" for a line of text, "-" for a separator).
+/// One row of the menu: `id` names its action ("" for a line of text, "-" for a separator, "header" for a group's name).
 struct Item: Equatable {
     var title: String
     var id: String
@@ -44,18 +54,23 @@ struct Item: Equatable {
     var children: [Item] = []
 }
 
-/// The menu's rows for a state and the settings: the status and its hint, Start or Stop, the settings, Open EPM2Mod…
-/// and Quit.
-func menuItems(_ state: MenuState, width: Int, mirror: Bool, login: Bool) -> [Item] {
+/// The menu's rows for a state and the settings: the status and its hint, the webcam, tethering, and the app.
+/// `folder`, `folderThere` and `only`: tethering's folder, whether it is there, and the files to copy.
+func menuItems(
+    _ state: MenuState, width: Int, mirror: Bool, login: Bool, folder: String = "", folderThere: Bool = false,
+    only: String = "both"
+) -> [Item] {
     // the live picture, only while the picture goes out (Preview)
     var items = state.live ? [Item(title: "", id: "preview", enabled: false)] : []
     items.append(Item(title: state.status, id: "", enabled: false))
     if !state.temperature.isEmpty { items.append(Item(title: state.temperature, id: "", enabled: false)) }
     if !state.hint.isEmpty { items.append(Item(title: state.hint, id: "", enabled: false)) }
     items.append(Item(title: "-", id: "-"))
+    items.append(Item(title: "Webcam", id: "header", enabled: false))
     items.append(
-        Item(title: state.running ? "Stop" : "Start", id: state.running ? "stop" : "start", enabled: state.running || state.canStart))
-    items.append(Item(title: "-", id: "-"))
+        Item(
+            title: state.running ? "Stop Webcam" : "Start Webcam", id: state.running ? "stop" : "start",
+            enabled: state.running || state.canStart))
     items.append(
         Item(
             title: "Picture Size", id: "size",
@@ -63,12 +78,36 @@ func menuItems(_ state: MenuState, width: Int, mirror: Bool, login: Bool) -> [It
                 Item(title: $0.title, id: "size:\($0.width)", enabled: !state.running, checked: $0.width == width)
             }))
     items.append(Item(title: "Mirror", id: "mirror", checked: mirror))
-    items.append(Item(title: "Start at Login", id: "login", checked: login))
     items.append(Item(title: "Copy Stream Address", id: "copy"))
     items.append(Item(title: "-", id: "-"))
-    items.append(Item(title: "Open EPM2Mod…", id: "open"))
+    items.append(Item(title: "Tethering", id: "header", enabled: false))
+    items += tetherItems(
+        state.tether, blocked: state.running || state.checking, folder: folder, folderThere: folderThere, only: only)
+    items.append(Item(title: "-", id: "-"))
+    items.append(Item(title: "Start at Login", id: "login", checked: login))
+    items.append(Item(title: "Open EPM2Mod", id: "open"))
     items.append(Item(title: "Quit", id: "quit"))
     return items
+}
+
+/// The menu for the webcam and a tethering run. The run has the first lines while it goes on, and after a failure
+/// until the webcam starts.
+func menuState(server: [String: Any]?, tether: Run?, cameraOnUSB: Bool, launching: Bool) -> MenuState {
+    let going = tether?.going == true
+    var state = menuState(server: server, cameraOnUSB: cameraOnUSB, launching: launching && !going)
+    let status = server?["status"] as? String ?? ""
+    let refused = going && status == "error" && server?["problem"] as? String == "busy"
+    state.checking = !state.running && server?["user"] as? String == "webcam"
+    state.tether = tether
+    guard let tether, let lines = tetherLines(tether), going || !state.running else { return state }
+    state.webcamBlocked = !state.canStart
+    state.status = lines.status
+    // a video app asked for the camera, and the run keeps it
+    state.hint = refused && tether.status == "connected" && !tether.menuOpen && tether.copying.isEmpty
+        ? "For the webcam: Stop Tethering, reopen the video app" : lines.hint
+    state.running = false
+    state.live = false
+    return state
 }
 
 /// The menu for a server's state (`GET /api/webcam`), or for none (`server` nil). `cameraOnUSB`: macOS lists an
@@ -78,18 +117,18 @@ func menuState(server: [String: Any]?, cameraOnUSB: Bool, launching: Bool) -> Me
     if launching && !["starting", "streaming", "waiting", "stopping"].contains(status) {
         return MenuState(status: "Connecting to camera…", hint: connectingHint, running: true)
     }
-    switch status {
+    switch server?["problem"] as? String == "busy" ? "" : status {
     case "starting":
         return MenuState(status: "Connecting to camera…", hint: connectingHint, running: true)
     case "streaming":
         if server?["paused"] as? Bool == true {
-            return MenuState(status: "Paused while saving a photo", running: true, live: true)
+            return MenuState(status: "Webcam: paused while saving a photo", running: true, live: true)
         }
         if server?["warning"] as? Bool == true {
             return MenuState(
-                status: "Live: camera is warm", hint: "Choose Stop to let the camera cool down", running: true, live: true)
+                status: "Webcam live: camera is warm", hint: "Choose Stop Webcam to let the camera cool down", running: true, live: true)
         }
-        return MenuState(status: "Live", running: true, live: true)
+        return MenuState(status: "Webcam live", running: true, live: true)
     case "waiting":
         return MenuState(status: noCamera, hint: "Check the USB cable and battery", running: true)
     case "stopping":
@@ -99,7 +138,7 @@ func menuState(server: [String: Any]?, cameraOnUSB: Bool, launching: Bool) -> Me
             error: server?["error"] as? String ?? "", kind: server?["problem"] as? String ?? "")
     default:
         return cameraOnUSB
-            ? MenuState(status: "Stopped", hint: "Select EPM2Mod E-PM2 in a video app to start")
+            ? MenuState(status: "Camera connected", hint: "Start Tethering, or select EPM2Mod in a video app")
             : MenuState(status: noCamera, hint: noCameraHint)
     }
 }
@@ -109,9 +148,9 @@ func problem(error: String, kind: String) -> MenuState {
     let text = error.lowercased()
     if kind == "firmware" {
         return MenuState(
-            status: "Webcam firmware required", hint: "Choose Open EPM2Mod… to install the firmware")
+            status: "Webcam firmware required", hint: "Choose Open EPM2Mod to install the firmware")
     }
-    if kind == "heat" { return MenuState(status: "Camera is too hot", hint: "Let the camera cool down, then choose Start") }
+    if kind == "heat" { return MenuState(status: "Camera is too hot", hint: "Let the camera cool down, then choose Start Webcam") }
     if text.contains("no olympus camera") || text.contains("camera left") {
         return MenuState(status: noCamera, hint: noCameraHint)
     }
@@ -119,14 +158,14 @@ func problem(error: String, kind: String) -> MenuState {
         return MenuState(status: batteryLow, hint: "Take the battery out and charge it in the charger")
     }
     if text.contains("webcam's address") {
-        return MenuState(status: "Webcam address in use", hint: "Quit the other app, then choose Start")
+        return MenuState(status: "Webcam address in use", hint: "Quit the other app, then choose Start Webcam")
     }
     // the server's sentence is "cause: what to do": the cause, without the camera's values in brackets
     var cause = String(error.split(separator: ":", maxSplits: 1).first ?? "Problem")
     if let bracket = cause.firstIndex(of: "(") { cause = String(cause[..<bracket]) }
     cause = cause.trimmingCharacters(in: .whitespaces)
     if cause.count > 40 { cause = String(cause.prefix(39)) + "…" }
-    return MenuState(status: cause.prefix(1).uppercased() + cause.dropFirst(), hint: "Choose Open EPM2Mod… for help")
+    return MenuState(status: cause.prefix(1).uppercased() + cause.dropFirst(), hint: "Choose Open EPM2Mod for help")
 }
 
 /// The camera's temperature line from the session's samples, changed at most once a `interval`; "" without a value.
@@ -273,7 +312,7 @@ final class Doorbell {
     }
 }
 
-/// The webcam the menu shows and drives.
+/// The webcam and the tethering run the menu shows and drives.
 final class Webcam {
     /// A Stop or an error holds the next start until the extension's requests pause this long (s).
     static let holdGap: TimeInterval = 5
@@ -292,7 +331,16 @@ final class Webcam {
     }
     /// Called on the main queue after each change of `menu`.
     var changed: () -> Void = {}
-    private(set) var menu = MenuState(status: "Stopped")
+    private(set) var menu = MenuState(status: "Camera connected")
+    /// The tethering run the server reports, one that is on its way, or the error of the last one.
+    private(set) var tether: Run?
+    /// The folder that gets the photos ("" before the first choice), and which files to copy: both, jpeg or raw.
+    var tetherFolder = ""
+    var tetherOnly = "both"
+    /// This app's tethering calls: how many, and how many wait for their answer. What the server said before or during
+    /// one is out of date.
+    private var tetherCalls = 0
+    private var tetherWaits = 0
     private(set) var server = Server.none
     private(set) var state: [String: Any]?
     private(set) var launches = 0
@@ -349,6 +397,13 @@ final class Webcam {
                 // the server ended: after a Stop or an error, hold the next start until the video app closes
                 let status = state?["status"] as? String
                 if status == "error" { held = true } else { state = nil }
+                if tether?.stopping == true {
+                    tether = nil
+                } else if tether?.going == true {
+                    tether = Run(
+                        status: "failed",
+                        error: "EPM2Mod stopped unexpectedly: any photos you took since then are on the camera's card")
+                }
             }
             server = found
             sizeSent = false
@@ -365,9 +420,13 @@ final class Webcam {
         case .running(let port, let token):
             doorbell.close()
             launchedAt = nil
+            let asked = tetherCalls
             call(port: port, token: token, method: "GET", body: nil) { [weak self] answer in
                 guard let self, let answer else { return }
                 self.state = answer
+                if asked == self.tetherCalls, self.tetherWaits == 0 {
+                    self.follow((answer["tether"] as? [String: Any]).map { Run($0) })
+                }
                 let status = answer["status"] as? String ?? ""
                 let busy = ["starting", "streaming", "waiting", "stopping"].contains(status)
                 if self.pendingStop {
@@ -409,7 +468,8 @@ final class Webcam {
         } else if server == .none {
             shown = nil
         }
-        var next = menuState(server: shown, cameraOnUSB: usb(), launching: launchedAt != nil || server == .starting)
+        var next = menuState(
+            server: shown, tether: tether, cameraOnUSB: usb(), launching: launchedAt != nil || server == .starting)
         let running = ["starting", "streaming", "waiting"].contains(shown?["status"] as? String ?? "")
         next.temperature = thermometer.update(running ? shown?["celsius"] as? Double : nil)
         if next != menu {
@@ -442,7 +502,87 @@ final class Webcam {
         }
     }
 
-    private func launch() {
+    var tetherFolderThere: Bool {
+        var isFolder: ObjCBool = false
+        return FileManager.default.fileExists(atPath: tetherFolder, isDirectory: &isFolder) && isFolder.boolValue
+    }
+
+    /// Start tethering into the chosen folder; `choose` asks for one when there is none, or when it is gone.
+    func startTethering(choose: () -> String?) {
+        guard tether?.going != true, !menu.running else { return }
+        if !tetherFolderThere {
+            guard let picked = choose() else { return }
+            tetherFolder = picked
+        }
+        tether = Run(status: "starting")
+        if case .running = server { postStart() } else { launch(tethering: true) }
+        update()
+    }
+
+    /// Stop tethering, also while the server is on its way or the camera is disconnected.
+    func stopTethering() {
+        guard tether?.going == true else { return }
+        tether?.stopping = true
+        if case .running = server { postTether("stop") }
+        update()
+    }
+
+    /// Take a photo with the camera in live view.
+    func shoot() { postTether("shoot") }
+
+    /// The user has read why tethering stopped.
+    func dismissTether() {
+        guard tether?.failed == true else { return }
+        tether = nil
+        postTether("stop")
+        update()
+    }
+
+    /// The server's answer about the run, each second.
+    private func follow(_ answer: Run?) {
+        let run = answer?.status == "stopped" ? nil : answer
+        if let mine = tether, mine.status == "starting" {
+            if mine.stopping {
+                // Stop was chosen while the server was on its way
+                tether = run
+                if run?.going == true {
+                    tether?.stopping = true
+                    postTether("stop")
+                }
+                return
+            }
+            // another start of EPM2Mod came first, and its server knows nothing of the run
+            if run == nil {
+                postStart()
+                return
+            }
+        }
+        tether = run
+    }
+
+    private func postStart() { postTether("start", ["folder": tetherFolder, "only": tetherOnly]) }
+
+    private func postTether(_ action: String, _ body: [String: Any] = [:]) {
+        guard case .running(let port, let token) = server else { return }
+        tetherCalls += 1
+        tetherWaits += 1
+        let mine = tetherCalls
+        call(port: port, token: token, method: "POST", path: "tether/\(action)", body: body) { [weak self] answer in
+            guard let self else { return }
+            self.tetherWaits -= 1
+            guard mine == self.tetherCalls else { return }
+            if action != "stop", let answer {
+                if answer["status"] != nil {
+                    self.tether = Run(answer)
+                } else if action == "start" {
+                    self.tether = Run(status: "failed", error: answer["error"] as? String ?? "")
+                }
+            }
+            self.update()
+        }
+    }
+
+    private func launch(tethering: Bool = false) {
         guard launchedAt == nil, server == .none else { return }
         doorbell.close()
         state = nil
@@ -451,6 +591,7 @@ final class Webcam {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = [launchScript.path, "--background", "--width", String(width)] + (mirror ? ["--mirror"] : [])
+            + (tethering ? ["--tether", tetherFolder, "--only", tetherOnly] : [])
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         // launch.sh runs the server: an exit before the server wrote its address means none comes
@@ -476,6 +617,13 @@ final class Webcam {
         launchedAt = nil
         pendingStart = false
         pendingStop = false
+        if tether?.status == "starting" {
+            tether = tether?.stopping == true
+                ? nil : Run(status: "failed", error: "EPM2Mod did not start: select Open EPM2Mod for help")
+            state = nil
+            update()
+            return
+        }
         state = ["status": "error", "error": "Unable to start the webcam: open EPM2Mod for help", "problem": ""]
         update()
     }
@@ -490,9 +638,9 @@ final class Webcam {
 
     /// One call to the server's API; `done` gets its JSON on the main queue, or nil.
     private func call(
-        port: Int, token: String, method: String, body: [String: Any]?, done: @escaping ([String: Any]?) -> Void
+        port: Int, token: String, method: String, path: String = "webcam", body: [String: Any]?, done: @escaping ([String: Any]?) -> Void
     ) {
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/api/webcam")!)
+        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/api/\(path)")!)
         request.httpMethod = method
         request.setValue(token, forHTTPHeaderField: "X-EPM2-Token")
         // the menu bar app's calls do not keep a server alive as a page does (serve.MENUBAR_HEADER)

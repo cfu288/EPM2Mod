@@ -40,8 +40,6 @@ interface Opts {
   /** What the camera check answers. */
   check?: object
   jobDone?: boolean
-  /** The connected camera runs a build with tethered shooting. */
-  tether?: boolean
   /** The camera's build label (`GET /api/tether`): null none read, '' no EPM2Mod label. */
   label?: string | null
   /** The camera check the server already holds, and whether the camera is on the bus. */
@@ -56,7 +54,6 @@ async function fakeServer(page: Page, opts: Opts = {}) {
     check: opts.checked ?? { status: '', error: '', problem: '' },
     device: opts.device,
     menubar: opts.menubar ?? 'off',
-    tether: opts.tether === true,
   }
   await page.route('/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname
@@ -70,7 +67,6 @@ async function fakeServer(page: Page, opts: Opts = {}) {
           status: 'idle',
           folder: '',
           only: 'both',
-          supported: now.tether,
           label: opts.label ?? null,
         },
       })
@@ -165,9 +161,9 @@ for (const width of [1280, 390]) {
       await expect(page.getByRole('menuitemradio', { name: 'Install or update firmware' })).toBeFocused()
       await common(page)
       await shot(page, `${String(width)}-04b-menu-open`)
-      await page.getByRole('menuitemradio', { name: 'Set up the webcam' }).click()
-      await expect(page.getByRole('heading', { name: 'Set up the webcam' })).toBeFocused()
-      await expect(page).toHaveTitle('EPM2Mod Set up the webcam')
+      await page.getByRole('menuitemradio', { name: 'Set up webcam and tethering' }).click()
+      await expect(page.getByRole('heading', { name: 'Set up webcam and tethering' })).toBeFocused()
+      await expect(page).toHaveTitle('EPM2Mod Set up webcam and tethering')
       await expect(page.locator('body')).not.toContainText(/installer/i)
       await common(page)
 
@@ -186,24 +182,24 @@ for (const width of [1280, 390]) {
     test('A2 to A4: the webcam setup, step by step', async ({ page }) => {
       const now = await fakeServer(page, { device: 'off' })
       await page.goto('/#token=t0k3n')
-      await page.getByRole('button', { name: /^Set up the webcam/ }).click()
+      await page.getByRole('button', { name: /^Set up webcam and tethering/ }).click()
       await expect(page.getByRole('status')).toHaveText('Connect your camera to this Mac.')
       await common(page)
       await shot(page, `${String(width)}-07-setup-1-connect`)
       await page.getByRole('button', { name: 'Check the camera' }).click()
-      await expect(page.getByRole('button', { name: 'Allow the camera' })).toBeVisible()
-      await common(page)
-      await shot(page, `${String(width)}-08-setup-2-allow`)
-      await page.getByRole('button', { name: 'Allow the camera' }).click()
-      await expect(page.getByText('Allow the camera EPM2Mod E-PM2 on your Mac.')).toBeVisible()
-      await shot(page, `${String(width)}-09-setup-2-approve`)
-      now.device = 'on'
       await expect(page.getByRole('button', { name: 'Turn on the menu bar app' })).toBeVisible()
       await common(page)
-      await shot(page, `${String(width)}-10-setup-3-menubar`)
+      await shot(page, `${String(width)}-08-setup-2-menubar`)
       await page.getByRole('button', { name: 'Turn on the menu bar app' }).click()
+      await expect(page.getByRole('button', { name: 'Allow the camera' })).toBeVisible()
+      await common(page)
+      await shot(page, `${String(width)}-09-setup-3-allow`)
+      await page.getByRole('button', { name: 'Allow the camera' }).click()
+      await expect(page.getByText('Allow the camera EPM2Mod E-PM2 on your Mac.')).toBeVisible()
+      await shot(page, `${String(width)}-10-setup-3-approve`)
+      now.device = 'on'
       await expect(page.getByRole('status')).toHaveText(
-        'The webcam is in your menu bar. Choose EPM2Mod E-PM2 in any video app.',
+        'Use the webcam and tethering from the camera icon in the menu bar.',
       )
       await common(page)
       await shot(page, `${String(width)}-11-setup-done`)
@@ -220,7 +216,7 @@ for (const width of [1280, 390]) {
         },
       })
       await page.goto('/#token=t0k3n')
-      await page.getByRole('button', { name: /^Set up the webcam/ }).click()
+      await page.getByRole('button', { name: /^Set up webcam and tethering/ }).click()
       await page.getByRole('button', { name: 'Check the camera' }).click()
       await expect(page.getByRole('status')).toHaveText('No Olympus camera in USB mode MTP.')
       await common(page)
@@ -230,12 +226,12 @@ for (const width of [1280, 390]) {
     test('A5: a set-up webcam on the chooser, and its removal', async ({ page }) => {
       await fakeServer(page, { device: 'on', menubar: 'on' })
       await page.goto('/#token=t0k3n')
-      await expect(page.getByRole('heading', { name: 'The webcam is set up' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Webcam and tethering are set up' })).toBeVisible()
       await common(page)
       await shot(page, `${String(width)}-02-chooser-set-up`)
-      await page.getByRole('button', { name: 'Remove the webcam' }).click()
-      await expect(page.getByRole('button', { name: /^Set up the webcam/ })).toBeVisible()
-      await expect(page.getByText(/The webcam has been removed/)).toBeVisible()
+      await page.getByRole('button', { name: 'Remove webcam and tethering' }).click()
+      await expect(page.getByRole('button', { name: /^Set up webcam and tethering/ })).toBeVisible()
+      await expect(page.getByText(/Webcam and tethering have been removed/)).toBeVisible()
       await shot(page, `${String(width)}-03-chooser-removed`)
     })
 
@@ -254,7 +250,7 @@ for (const width of [1280, 390]) {
       await common(page)
       await shot(page, `${String(width)}-06a-firmware-writing`)
       await page.getByRole('button', { name: 'Menu' }).click()
-      await expect(page.getByRole('menuitemradio', { name: 'Set up the webcam' })).toHaveAttribute(
+      await expect(page.getByRole('menuitemradio', { name: 'Set up webcam and tethering' })).toHaveAttribute(
         'aria-disabled',
         'true',
       )
@@ -275,7 +271,7 @@ for (const width of [1280, 390]) {
         },
       })
       await page.goto('/#token=t0k3n')
-      await page.getByRole('button', { name: /^Set up the webcam/ }).click()
+      await page.getByRole('button', { name: /^Set up webcam and tethering/ }).click()
       await page.getByRole('button', { name: 'Check the camera' }).click()
       await expect(page.getByRole('button', { name: 'Install the firmware first' })).toBeVisible()
       await common(page)
@@ -286,12 +282,12 @@ for (const width of [1280, 390]) {
       await page.getByRole('button', { name: 'Next' }).click()
       await page.getByRole('button', { name: 'Use the default film simulations' }).click()
       await expect(page.getByText('EPM2Mod is on the SD card.')).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Back to the webcam setup' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Back to the setup' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Close the installer' })).toHaveCount(0)
       await common(page)
       await shot(page, `${String(width)}-14-firmware-install-from-webcam`)
-      await page.getByRole('button', { name: 'Back to the webcam setup' }).click()
-      await expect(page.getByRole('heading', { name: 'Set up the webcam' })).toBeVisible()
+      await page.getByRole('button', { name: 'Back to the setup' }).click()
+      await expect(page.getByRole('heading', { name: 'Set up webcam and tethering' })).toBeVisible()
     })
 
     test('C11: no webcam here opens the installer at once, with no Home', async ({ page }) => {
@@ -303,32 +299,6 @@ for (const width of [1280, 390]) {
       await page.keyboard.press('Escape')
       await common(page)
       await shot(page, `${String(width)}-15-no-webcam-installer`)
-    })
-
-    test('K8 and K10: tethered shooting appears with a camera that has it, and stays while open', async ({ page }) => {
-      const now = await fakeServer(page, { device: 'off' })
-      await page.goto('/#token=t0k3n')
-      await expect(page.getByRole('heading', { name: 'What do you want to do?' })).toBeVisible()
-      await expect(page.locator('main button')).toHaveCount(3)
-      now.tether = true
-      await expect(page.locator('main button')).toHaveCount(4, { timeout: 5000 })
-      await common(page)
-      await shot(page, `${String(width)}-16-chooser-tether`)
-      await page.getByRole('button', { name: /^Tethered shooting/ }).click()
-      await expect(page.getByRole('heading', { name: 'Where should the photos go?' })).toBeFocused()
-      await expect(page).toHaveTitle('EPM2Mod Tethered shooting')
-      now.tether = false
-      await page.waitForTimeout(3500)
-      await page.getByRole('button', { name: 'Menu' }).click()
-      await expect(page.getByRole('menuitemradio', { name: 'Tethered shooting' })).toHaveAttribute(
-        'aria-checked',
-        'true',
-      )
-      await common(page)
-      await shot(page, `${String(width)}-17-tether-menu`)
-      await page.getByRole('menuitemradio', { name: 'Set up the webcam' }).click()
-      await page.getByRole('button', { name: 'Menu' }).click()
-      await expect(page.getByRole('menuitemradio', { name: 'Tethered shooting' })).toHaveCount(0)
     })
   })
 }
@@ -371,11 +341,13 @@ for (const width of [1280, 390]) {
       await page.goto('/#token=t0k3n')
       await page.getByRole('button', { name: /^Install or update firmware/ }).click()
       await page.getByRole('button', { name: 'Menu' }).click()
-      await page.getByRole('menuitemradio', { name: 'Set up the webcam' }).click()
-      await expect(page.getByText('Steps 1 and 2 are already complete on this Mac.')).toBeVisible()
+      await page.getByRole('menuitemradio', { name: 'Set up webcam and tethering' }).click()
+      await expect(
+        page.getByText('Step 1 is complete: the camera is connected and has the webcam firmware.'),
+      ).toBeVisible()
       await expect(page.getByRole('button', { name: 'Start the menu bar app' })).toBeVisible()
       await common(page)
-      await shot(page, `${String(width)}-23-setup-resumed-step-3`)
+      await shot(page, `${String(width)}-23-setup-resumed-step-2`)
     })
 
     test('Film simulations: choose, card, write, load', async ({ page }) => {

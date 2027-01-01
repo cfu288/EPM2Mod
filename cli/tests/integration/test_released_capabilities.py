@@ -9,15 +9,14 @@ import ast
 import dataclasses
 import json
 import re
-import tempfile
 import time
 import unittest
 from collections.abc import Sequence
 from pathlib import Path
-from unittest import mock
 
 
-from epm2mod import camcard, camflash, camlink, cammovie, camprim, camrecipes, camwebcam, container, serve
+from epm2mod import camcard, camflash, camlink, cammovie, camprim, camrecipes, camwebcam, container
+from epm2mod.camera import Camera
 from epm2mod.builds import BuildDescription, all_descriptions
 from epm2mod.paths import RepoPaths
 from epm2mod.pipeline import build_image, load_specs
@@ -98,13 +97,9 @@ class ReleasedBuildTests(unittest.TestCase):
         self.wait(lambda: webcam.checked["status"] != "checking")
         self.assertEqual(webcam.checked, {"status": "ok", "error": "", "problem": ""})
 
-    @case("tethering", "A released version offers tethered shooting.", covers=["tethering/offered"])
+    @case("tethering", "A released version has tethered shooting.")
     def test_tethering_is_offered(self) -> None:
-        app = serve.App(PATHS, static=Path(tempfile.gettempdir()), open_camera=self.link, on_usb=lambda: True)
-        with mock.patch.object(serve, "TETHER_AVAILABLE", True):
-            app.tether_supported()
-            self.wait(lambda: not app.reading)
-            self.assertTrue(app.tether_supported())
+        self.assertEqual(Camera(camrecipes.Cam(self.link())).firmware(), (RELEASED, True))  # type: ignore[arg-type]
 
     def test_card_writes_are_offered(self) -> None:
         self.assertTrue(camcard.can_write(self.link().peek))

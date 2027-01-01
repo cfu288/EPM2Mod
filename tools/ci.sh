@@ -106,6 +106,8 @@ oldest_python() {
 generated() {
   quiet uv run epm2mod repo generate --check
   quiet uv run python web/scripts/make_lut_fixtures.py --check
+}
+specs() {
   [ "$part" = cli ] && return 0
   quiet gen/run.sh --check
   quiet uv run python tools/freespace.py live
@@ -115,7 +117,8 @@ step "black, mypy (the files that cli/pyproject.toml names), the doc and writing
 step "the package compiles under Python 3.10, the oldest that cli/pyproject.toml allows"
 step "generated documents and generated specs; no build writes into a live \`sdk api\` handler or gives one menu text twice (tools/freespace.py live)"
 bg app_page; bg format_and_types; bg lint; bg oldest_python; bg generated
-join  # before the next steps: the generators write every spec again, and the tests and the builds read the specs
+join  # before the specs: the generators write every spec again, and the lint step, the tests and the builds read the specs
+specs
 
 if [ "$part" = cli ]; then
   step "stock firmware for the tests that read it, then the tests that need only this computer (cli/tests)"

@@ -1,5 +1,5 @@
 // The webcam setup's state, as one reducer: the page renders it and sends actions; the server calls stay in the
-// component. Three steps: check the camera, allow it in macOS, turn on the menu bar app
+// component. Three steps: check the camera, turn on the menu bar app, allow the camera in macOS
 // (docs/dev/local-app.md). The webcam itself runs from the menu bar app. Each step follows the
 // live state: the camera on the bus, the camera's build in macOS, the menu bar app running.
 
@@ -104,7 +104,7 @@ export function webcamCardState(device: {
     return { line: 'Allow the EPM2Mod E-PM2 camera on your Mac to continue.', action: 'setup' }
   if (device.menubar === 'stopped') return { line: 'The menu bar app is not running.', action: 'menubar-on' }
   return {
-    line: 'Control the webcam from the video camera icon in the menu bar, and select EPM2Mod E-PM2 in any video app.',
+    line: 'Use them from the camera icon in the menu bar. In video apps, select EPM2Mod E-PM2.',
   }
 }
 
@@ -176,25 +176,25 @@ export function screen(s: SetupState): Screen {
   if (s.check.status === 'checking') return 'checking'
   if (s.check.status === 'error') return s.check.problem === 'firmware' ? 'firmware' : 'check-problem'
   if (s.check.status !== 'ok') return 'connect'
-  // step 2: the camera in macOS
+  // step 2: the menu bar app, which has tethering also on a Mac that allows no added camera
   if (s.device.status === 'move') return 'move'
+  if (s.menubar === 'stopped') return 'menubar-stopped'
+  if (s.menubar === 'approval') return 'menubar-approval'
+  if (s.menubar === 'error') return 'menubar-problem'
+  if (s.menubar !== 'on') return 'menubar'
+  // step 3: the camera in macOS
   if (needsNewCopy(s)) return 'new-copy'
   if (['turning-on', 'waiting'].includes(s.device.status)) return 'approve'
   if (['update', 'updating', 'restart'].includes(s.device.status)) return s.device.status as Screen
   if (s.device.status === 'error') return 'ext-problem'
-  if (s.device.status !== 'on') return 'allow'
-  // step 3: the menu bar app
-  if (s.menubar === 'stopped') return 'menubar-stopped'
-  if (s.menubar === 'approval') return 'menubar-approval'
-  if (s.menubar === 'error') return 'menubar-problem'
-  return 'menubar'
+  return 'allow'
 }
 
 /** The step a screen belongs to, 1 to 3; 0 for none. */
 export function step(view: Screen): number {
   if (['connect', 'checking', 'firmware', 'check-problem'].includes(view)) return 1
-  if (['move', 'new-copy', 'approve', 'update', 'updating', 'restart', 'ext-problem', 'allow'].includes(view)) return 2
-  if (['menubar', 'menubar-stopped', 'menubar-approval', 'menubar-problem'].includes(view)) return 3
+  if (['move', 'menubar', 'menubar-stopped', 'menubar-approval', 'menubar-problem'].includes(view)) return 2
+  if (['new-copy', 'approve', 'update', 'updating', 'restart', 'ext-problem', 'allow'].includes(view)) return 3
   return 0
 }
 
@@ -216,7 +216,7 @@ export function resumed(s: SetupState): string {
 export function line(s: SetupState): string {
   switch (screen(s)) {
     case 'unavailable':
-      return 'The webcam works in EPM2Mod on a Mac with macOS 13 or later.'
+      return 'The webcam and tethering work in EPM2Mod on a Mac with macOS 13 or later.'
     case 'closed':
       return s.closed === 'move'
         ? 'EPM2Mod is closed. Next: finish moving it.'
@@ -232,7 +232,7 @@ export function line(s: SetupState): string {
     case 'check-problem':
       return problemParts(s.check.error)[0]
     case 'move':
-      return 'To use the camera in video apps, move EPM2Mod to your Applications folder.'
+      return 'To continue, move EPM2Mod to your Applications folder.'
     case 'new-copy':
       return 'Your Mac did not accept this copy of EPM2Mod. Get a new copy.'
     case 'approve':
@@ -248,15 +248,15 @@ export function line(s: SetupState): string {
     case 'allow':
       return 'Allow the camera EPM2Mod E-PM2 for your video apps. Your Mac asks for your approval once.'
     case 'menubar':
-      return 'The webcam runs from the menu bar, so you can use it without opening EPM2Mod.'
+      return 'The webcam and tethering run from the menu bar, so you can use them without opening EPM2Mod.'
     case 'menubar-stopped':
-      return 'The menu bar app is enabled but not running. Start it to use the webcam.'
+      return 'The menu bar app is enabled but not running. Start it to use the webcam and tethering.'
     case 'menubar-approval':
       return 'EPM2Mod Webcam is disabled in System Settings.'
     case 'menubar-problem':
       return `${plain(s.menubarError.replace(/^failed:\s*/i, ''))} Select Try again.`
     case 'done':
-      return 'The webcam is in your menu bar. Choose EPM2Mod E-PM2 in any video app.'
+      return 'Use the webcam and tethering from the camera icon in the menu bar.'
   }
 }
 

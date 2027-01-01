@@ -1,6 +1,6 @@
 # The local app's screens and state
 
-The local app (`web/apps/local/`) is the web page people use on their computer to install EPM2Mod firmware, change film simulations, and use the camera as a webcam or for tethered shooting. Both `epm2mod serve` (which starts the local web server and opens the page) and the Mac app open it.
+The local app (`web/apps/local/`) is the web page people use on their computer to install EPM2Mod firmware, change film simulations, and set up the webcam and tethered shooting on a Mac. Both `epm2mod serve` (which starts the local web server and opens the page) and the Mac app open it.
 
 Events happen outside the page while you use it: a camera plugs in, a write continues across a page reload, or the server stops. The app keeps its screen state in reducers (functions that take the current state and an event and return the next state), and each page only renders that state. Keeping every move between screens in one tested place lets you go back or forward several steps in the installer without redoing any of them.
 
@@ -18,8 +18,7 @@ The app shows one tool at a time, and the mode reducer in `mode.ts` tracks which
 | `chooser` | The first screen. It shows one card for each tool that this computer offers. |
 | `firmware` | The firmware installer. With no webcam on this computer, the app opens it at once and has no chooser. |
 | `looks` | The Film simulations tool. It writes only the look pack. |
-| `webcam` | The webcam setup (the Mac app only). |
-| `tether` | Tethered shooting, while the connected camera has it or a run goes. |
+| `webcam` | The setup of the webcam and tethered shooting (the Mac app only). |
 | `gone` | The server stopped answering two pings in a row. Every screen gives way to one that says so. |
 
 When the page opens while the server is already writing, it jumps straight to the tool showing that job. A look pack job opens the Film simulations tool, and any other job opens the installer. If you reload the page on the installer's last step, it comes back to that step until you select Home.
@@ -34,8 +33,9 @@ Each tool keeps its screen state in its own reducer:
 
 - `flow.ts` for the installer
 - `looksFlow.ts` for Film simulations
-- `setupFlow.ts` for webcam
-- `tetherFlow.ts` for tethered shooting
+- `setupFlow.ts` for the setup of the webcam and tethered shooting
+
+After the setup, people start and stop both from the menu bar app (`release/mac/camera-extension/menubar/`). It talks to the same server.
 
 `App.tsx` only renders the current state, sends actions to the reducers, and makes the server calls. It stores server data that the screens display, such as the build description (the list of patches for a firmware image), the webcam device, and the camera's build label, in React state rather than in the reducers.
 

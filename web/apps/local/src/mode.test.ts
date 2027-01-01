@@ -3,7 +3,6 @@ import { canLeave, canGoHome, hasMenu, initialMode, reduceMode, tools, type Mode
 
 const run = (...actions: ModeAction[]) => actions.reduce(reduceMode, initialMode)
 const here = { type: 'probe', webcamHere: true, suggest: '' } as const
-const tether = { type: 'tether', here: true } as const
 
 describe('the app mode (K13)', () => {
   it('waits for the probe, then opens the chooser where the webcam works', () => {
@@ -38,35 +37,19 @@ describe('the app mode (K13)', () => {
   it('chooses a listed tool from the chooser, and nothing from elsewhere', () => {
     expect(run(here, { type: 'choose', mode: 'firmware' }).mode).toBe('firmware')
     expect(run(here, { type: 'choose', mode: 'webcam' }).mode).toBe('webcam')
-    expect(run(here, { type: 'choose', mode: 'tether' }).mode).toBe('chooser')
-    expect(run(here, tether, { type: 'choose', mode: 'tether' }).mode).toBe('tether')
     const firmware = run(here, { type: 'choose', mode: 'firmware' })
     expect(reduceMode(firmware, { type: 'choose', mode: 'webcam' })).toBe(firmware)
     expect(run({ type: 'choose', mode: 'webcam' }).mode).toBe('loading')
   })
 
-  it('lists tethered shooting only while the camera has it (K8)', () => {
+  it('lists the tools of a Mac', () => {
     expect(tools(run(here))).toEqual(['firmware', 'looks', 'webcam'])
-    expect(tools(run(here, tether))).toEqual(['firmware', 'looks', 'webcam', 'tether'])
-    expect(tools(run(here, tether, { type: 'tether', here: false }))).toEqual(['firmware', 'looks', 'webcam'])
-    const s = run(here, tether)
-    expect(reduceMode(s, tether)).toBe(s)
-  })
-
-  it('keeps tethered shooting open and listed when the camera goes (K10)', () => {
-    const s = run(here, tether, { type: 'choose', mode: 'tether' }, { type: 'tether', here: false })
-    expect(s.mode).toBe('tether')
-    expect(tools(s)).toContain('tether')
-    // once left, it is gone until the camera is back
-    const firmware = reduceMode(s, { type: 'open', mode: 'firmware' })
-    expect(tools(firmware)).not.toContain('tether')
-    expect(reduceMode(firmware, { type: 'open', mode: 'tether' })).toBe(firmware)
   })
 
   it('opens every listed tool from every tool (K3)', () => {
-    for (const from of ['firmware', 'looks', 'webcam', 'tether'] as const)
-      for (const to of ['firmware', 'looks', 'webcam', 'tether'] as const) {
-        const s = run(here, tether, { type: 'choose', mode: from })
+    for (const from of ['firmware', 'looks', 'webcam'] as const)
+      for (const to of ['firmware', 'looks', 'webcam'] as const) {
+        const s = run(here, { type: 'choose', mode: from })
         const next = reduceMode(s, { type: 'open', mode: to })
         expect(next.mode).toBe(to)
         if (from === to) expect(next).toBe(s)
@@ -74,20 +57,19 @@ describe('the app mode (K13)', () => {
   })
 
   it('opens nothing and does not go Home while writing, and does once done (K5)', () => {
-    const locked = run(here, tether, { type: 'choose', mode: 'firmware' }, { type: 'lock', why: 'busy' })
+    const locked = run(here, { type: 'choose', mode: 'firmware' }, { type: 'lock', why: 'busy' })
     expect(hasMenu(locked)).toBe(true)
     expect(canLeave(locked)).toBe(false)
     expect(canGoHome(locked)).toBe(false)
     expect(reduceMode(locked, { type: 'open', mode: 'webcam' })).toBe(locked)
-    expect(reduceMode(locked, { type: 'open', mode: 'tether' })).toBe(locked)
     expect(reduceMode(locked, { type: 'home' })).toBe(locked)
     const free = reduceMode(locked, { type: 'lock', why: '' })
     expect(reduceMode(free, { type: 'open', mode: 'webcam' }).mode).toBe('webcam')
   })
 
   it('starts over from every tool (K6)', () => {
-    for (const from of ['firmware', 'looks', 'webcam', 'tether'] as const) {
-      const s = run(here, tether, { type: 'choose', mode: from }, { type: 'home' })
+    for (const from of ['firmware', 'looks', 'webcam'] as const) {
+      const s = run(here, { type: 'choose', mode: from }, { type: 'home' })
       expect(s.mode).toBe('chooser')
       expect(s.fromWebcam).toBe(false)
     }

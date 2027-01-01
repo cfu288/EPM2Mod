@@ -2161,6 +2161,8 @@ def _serve(args: argparse.Namespace, ctx: Context) -> int:
         background=args.background,
         width=args.width,
         mirror=args.mirror,
+        tether=args.tether,
+        only=args.only,
     )
     return 0
 
@@ -3854,6 +3856,18 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--mirror",
             action="store_true",
             help="flip the webcam's picture left to right",
+        )
+        parser.add_argument(
+            "--tether",
+            type=Path,
+            metavar="DIR",
+            help="copy each new photo from the camera into this folder, from the start (macOS only)",
+        )
+        parser.add_argument(
+            "--only",
+            choices=("both", "jpeg", "raw"),
+            default="both",
+            help="with --tether, the files to copy; default: both",
         )
     elif command == "look pack":
         parser.add_argument(
