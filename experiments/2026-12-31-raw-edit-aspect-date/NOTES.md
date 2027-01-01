@@ -671,9 +671,13 @@ The error against the filter table of the target note is 2.04, before 2.17 (V, P
 
 ### Limits
 
-Set before the numbers were chosen, and in `mist.py` now: the hue of a surface turns by 4 degrees or less (CIELAB); the sky gets a color that is stronger by 1.5
-or less and is brighter by 2 or less; a lamp gives 26 (red signal), 20 (yellow lamp) and 6 (headlight) in its own color, and half of it or less in
-the others. The limit for bright outlines in the sky came after the first round. The old version fails 15 limits. The new one fails two:
+These limits were set before the numbers were chosen. They are in `mist.py` now.
+
+- The hue of a surface turns by 4 degrees or less (CIELAB).
+- The color of the sky gets stronger by 1.5 or less, and the sky gets brighter by 2 or less.
+- A lamp adds its own color: 26 for the red signal, 20 for the yellow lamp, 6 for the headlight. The other colors get half of that or less.
+
+The limit for bright outlines in the sky came after the first round. The old version fails 16 limits, with those of the two scenes. The new one fails two:
 
 - The low sky, between two palms, gets 3.0 brighter, not 2. A narrow strip of sky looks like a lamp.
 - The headlight gets 4, not 6. It is one or two pixels in the small picture.
