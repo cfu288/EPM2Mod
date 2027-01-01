@@ -51,7 +51,9 @@ for n in range(2, 13):
 
 def render(film_id):
     paths = RepoPaths(ROOT)
-    looks = records.looks_of_choices(records.load(paths), ["ART%d=%s" % (n, film_id) for n in range(1, 13)])
+    films = records.load(paths)
+    firmware = records.released(paths)[0]  # the first release reads as much as card-looks-4
+    looks = records.looks_of_choices(films, ["ART%d=%s" % (n, film_id) for n in range(1, 13)], firmware)
     with tempfile.TemporaryDirectory() as tmp:
         card = Path(tmp, "card")
         (card / "DCIM" / "100OLYMP").mkdir(parents=True)

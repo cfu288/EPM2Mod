@@ -24,6 +24,7 @@ Started by 2026-12-30. Delete an item when its work is on `main`, or move what i
 - [ ] **Test Natural's 12-region table in film simulations made from LUTs** (branch `lut-score`): they are matched to Natural but switch this table off, which likely causes most of the error in foliage. On the camera, a neutral film simulation with the table equals Natural (2026-12-30). Next: fit real LUTs with the table and develop them.
 - [ ] **Positive Film** (branch `positive-film`), fitted to measurements of a Ricoh GR III: develop it on the camera, and render its menu name preview.
 - [ ] **Refine a LUT on the camera with one command** (branch `lut-refine`): fit it with the model, develop the synthetic RAW, measure, and fit again until it stops improving.
+- [ ] **Merge the two ways to write only film simulations** in the installer: the Film simulations tool, and **Film simulations only** at the Firmware step. The tool does not read the look pack on the card yet.
 
 ### Test rig
 

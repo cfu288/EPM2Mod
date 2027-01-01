@@ -49,9 +49,9 @@ const naturalPhotos = (photos as { looks: Record<string, string> }[]).flatMap((s
 /**
  * Film simulations from the reader's LUTs: make one and save it in the browser's storage, see the saved ones, delete
  * one. It shares nothing with the look pack builder but that storage, which tells the builder when it changes.
- * `onUse`: the reader wants the saved film simulation with this id in the look pack.
+ * `onUse`: the reader wants the saved film simulation with this id in the look pack. `level`: what the camera's firmware reads.
  */
-export function LutSection({ onUse }: { onUse: (filmId: string) => void }) {
+export function LutSection({ onUse, level }: { onUse: (filmId: string) => void; level: number }) {
   const repo = useMemo(() => openCustomLooks(), [])
   const saved = useCustomLooks(repo)
   const [firmware, giveFirmware] = useFirmware()
@@ -63,6 +63,7 @@ export function LutSection({ onUse }: { onUse: (filmId: string) => void }) {
         installHref={href('install')}
         photos={naturalPhotos}
         onSave={repo.save}
+        level={level}
       />
       {saved.length > 0 && (
         <section aria-labelledby="saved-heading" className="max-w-2xl">

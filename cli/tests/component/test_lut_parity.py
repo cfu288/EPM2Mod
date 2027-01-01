@@ -3,7 +3,7 @@
 The TypeScript one (web/packages/ui/src/lib/lut) runs in the browser. The Python one (web/scripts/fit_lut_lm.py)
 repeats it line for line and made the catalogue's fitted film simulations. Both fit one made-up LUT on every 16th
 patch of data/films/lut-model.json, and every LUT of web/packages/ui/src/test/luts on every 64th patch, on made-up
-tone tables in place of Olympus's. What the look file stores must be equal, and the tone curves and the costs equal to
+tables in place of Olympus's. What the look file stores must be equal, and the tone curves and the costs equal to
 within TOLERANCE. An F-Log2C LUT is converted to sRGB input by both, to within CONVERT_TOLERANCE.
 
 The check is in this suite because the web checks (tools/ci.sh web) run where there is no Python.
@@ -32,7 +32,23 @@ TOLERANCE = 1e-9
 #: The largest difference of a converted LUT value: the last printed digit, and log10's last bit in each language.
 CONVERT_TOLERANCE = 2e-6
 LUTS = sorted((WEB / "packages" / "ui" / "src" / "test" / "luts").glob("*.cube"))
-TABLES = {"base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)], "identity": [4 * i for i in range(256)]}
+
+
+def regions() -> list[int]:
+    """Return a made-up 12-region table: every region on, 88 degrees of hue wide, one after the other."""
+    words = [(16 + 7 * i % 48) << 8 | 5 * i % 64 for i in range(1514)]
+    for i in range(12):
+        # hue, chroma and luma: start and width; the effects; a word nothing reads; the scales 1/32, 1/2 and 1/4
+        words[14 * i : 14 * i + 14] = [2730 * i, 8000, 0, 0, 0, 0, 900, 65536 - 60, 40, 0, 0x501, 0x101, 0x201, 0]
+    words[1512] = 0xFFF
+    return words
+
+
+TABLES = {
+    "base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)],
+    "identity": [4 * i for i in range(256)],
+    "regions": regions(),
+}
 #: A LUT that darkens the middle grays and takes some red out of them.
 CUBE = "LUT_1D_SIZE 33\n" + "".join(
     f"{(i / 32) ** 1.3:.6f} {(i / 32) ** 1.15:.6f} {(i / 32) ** 1.15:.6f}\n" for i in range(33)
@@ -65,10 +81,10 @@ def bundle(folder: Path) -> list[str]:
 
 
 def python_fit(args: tuple[dict, Path]) -> dict:
-    """Fit a test LUT with the Python fitter as the TypeScript one reads it (fast)."""
+    """Fit a test LUT with the Python fitter as the TypeScript one reads it."""
     data, path = args
     cube = fit_lut_lm.read_lut(path.name, path.read_text())[0]
-    return fit_lut_lm.fit_lut(data, TABLES, cube, fast=True)
+    return fit_lut_lm.fit_lut(data, TABLES, cube)
 
 
 def inputs(data: dict, folder: Path) -> dict[str, str]:
@@ -84,7 +100,7 @@ def inputs(data: dict, folder: Path) -> dict[str, str]:
 
 def typescript_fits(run: list[str], env: dict[str, str], luts: list[Path]) -> list[dict]:
     """Return the fits of lut_fit.mjs for the LUT files, run side by side."""
-    jobs = [subprocess.Popen([*run, "fit", str(p), "--fast"], env=env, stdout=subprocess.PIPE, text=True) for p in luts]
+    jobs = [subprocess.Popen([*run, "fit", str(p)], env=env, stdout=subprocess.PIPE, text=True) for p in luts]
     out = [job.communicate()[0] for job in jobs]
     if any(job.returncode for job in jobs):
         raise RuntimeError("lut_fit.mjs failed")
@@ -97,6 +113,7 @@ class LutFitParity(unittest.TestCase):
         """Check that two fits store the same look, and that curves and costs agree to within TOLERANCE."""
         for key in ("gain", "S", "H", "A", "cb", "cr", "mono"):
             self.assertEqual(ts[key], py[key], f"{name}: {key}")
+        self.assertEqual(ts["naturalRegions"], py["natural_regions"], name)
         worst = 0.0
         for a, b in zip(ts["G"], py["G"].tolist()):
             for x, y in zip(a, b):
@@ -111,6 +128,11 @@ class LutFitParity(unittest.TestCase):
             self.assertLessEqual(abs(a["mean"] - b["mean"]), 1e-6, f"{name}: {a['id']}")
         self.assertLessEqual(abs(ts["highlightShift"] - py["highlight_shift"]), 1e-6, name)
         self.assertEqual(ts["atLimit"], py["at_limit"], name)
+        # a fit with Natural's table has one without it beside it
+        self.assertEqual("base" in py, py["natural_regions"], name)
+        self.assertEqual("base" in ts, "base" in py, name)
+        if "base" in py:
+            self.check(ts["base"], py["base"], f"{name}, without the table")
 
     def test_the_two_fitters_give_the_same_fit(self) -> None:
         data = model_data()
@@ -118,7 +140,7 @@ class LutFitParity(unittest.TestCase):
             folder = Path(tmp)
             (folder / "lut.cube").write_text(CUBE)
             ts = typescript_fits(bundle(folder), inputs(data, folder), [folder / "lut.cube"])[0]
-        py = fit_lut_lm.fit_lut(data, TABLES, fit_lut_lm.parse_cube(CUBE), fast=True)
+        py = fit_lut_lm.fit_lut(data, TABLES, fit_lut_lm.parse_cube(CUBE))
         self.check(ts, py, "lut.cube")
 
     def test_the_two_fitters_give_the_same_fit_for_every_test_lut(self) -> None:

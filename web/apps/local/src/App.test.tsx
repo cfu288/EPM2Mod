@@ -2,9 +2,9 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { choicesOf, lookFile, PRESET, presetSlots, slots } from '@epm2mod/ui'
 import App from './App'
-import type { Job } from './api'
+import type { HeldLook, Job } from './api'
 
-const BUILD = { name: 'card-looks-4', what: 'Film simulations', sha256: 'ab'.repeat(32) }
+const BUILD = { name: 'card-looks-4', what: 'Film simulations', sha256: 'ab'.repeat(32), label: '2027.02.01', level: 1 }
 const DEFAULT = choicesOf(presetSlots())
 const CARD = {
   path: '/media/u/CARD',
@@ -13,6 +13,8 @@ const CARD = {
   free: 31e9,
   label: 'CARD, 32.0 GB (31.0 GB free), /media/u/CARD',
   camera: false,
+  firmware: null as string | null,
+  looks: null as HeldLook[] | null,
 }
 const OTHER = { ...CARD, path: '/media/u/OTHER', name: 'OTHER', label: 'OTHER' }
 
@@ -25,6 +27,7 @@ interface MakeBody {
   firmware: string
   choices: string[]
   card: string | null
+  no_stabilizer?: boolean
 }
 
 /** Camera steps as `epm2mod serve` sends them (cli/src/epm2mod/camera_steps.py), cut to the ones the tests read. */
@@ -103,6 +106,8 @@ function server(cards = [CARD]) {
           error: null,
           sha256: BUILD.sha256,
           card: body.card,
+          no_stabilizer: body.no_stabilizer === true,
+          kept: null,
           files,
           camera_steps: cameraSteps(body),
           slots: body.choices.map((choice, index) => ({
@@ -121,6 +126,7 @@ function server(cards = [CARD]) {
 
 beforeEach(() => {
   window.location.hash = '#token=secret'
+  sessionStorage.clear()
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -172,6 +178,70 @@ describe('the local app', () => {
     expect(close).toHaveBeenCalledOnce()
   })
 
+  const toFilms = async (user: ReturnType<typeof userEvent.setup>) => {
+    await next(user)
+    await next(user)
+  }
+  /** The defaults with an own LUT in ART 2. */
+  const held = DEFAULT.map((choice, i): HeldLook => {
+    const id = choice.split('=')[1] ?? ''
+    return i === 1
+      ? { film: 'My LUT', choice: 'own-1', record: btoa('\0'.repeat(1708)) }
+      : { film: id, choice: id, record: null }
+  })
+
+  it('starts from the look pack on the card, and carries an own LUT over', async () => {
+    const made = server([{ ...CARD, looks: held }])
+    const user = userEvent.setup()
+    render(<App />)
+    await toFilms(user)
+    expect(screen.getByRole('heading', { name: 'Film simulations from your SD card' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'On your SD card' })).toHaveTextContent('ART 2My LUT')
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.click(screen.getByRole('button', { name: 'Move ART 2, My LUT' }))
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    await user.click(screen.getByRole('button', { name: 'Use these film simulations' }))
+    expect((made as MakeBody[])[0]?.choices[1]).toBe('ART2=own-1')
+  })
+
+  it('Firmware only writes no film simulations, and a reload comes back to the Install step until Home', async () => {
+    const made = server([{ ...CARD, looks: held }])
+    const user = userEvent.setup()
+    const page = render(<App />)
+    await toFilms(user)
+    await user.click(screen.getByRole('button', { name: 'Firmware only' }))
+    expect(made).toMatchObject([{ firmware: 'epm2mod', choices: [] }])
+    expect(await screen.findByText(/Film simulations already in your camera keep working/)).toHaveTextContent(
+      'the camera loads that one',
+    )
+    page.unmount()
+    const again = render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Install on the camera' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Home' }))
+    again.unmount()
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
+  })
+
+  it('a pulled card stops the build and keeps the list', async () => {
+    const cards = [{ ...CARD, looks: held }]
+    server(cards)
+    const user = userEvent.setup()
+    render(<App />)
+    await toFilms(user)
+    const card = cards.pop()
+    expect(await screen.findByText('Put the SD card back to continue.', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Use these film simulations' })).toBeDisabled()
+    expect(screen.getByRole('region', { name: 'On your SD card' })).toHaveTextContent('My LUT')
+    if (card) cards.push(card)
+    await waitFor(
+      () => {
+        expect(screen.getByRole('button', { name: 'Use these film simulations' })).toBeEnabled()
+      },
+      { timeout: 3000 },
+    )
+  })
+
   it('writes only the film simulations, for a camera that runs EPM2Mod', async () => {
     const made = server()
     const user = userEvent.setup()
@@ -181,7 +251,7 @@ describe('the local app', () => {
     expect(screen.getByRole('navigation', { name: 'Steps' })).toHaveTextContent('Load')
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByRole('heading', { name: 'Choose the film simulations' })).toBeInTheDocument()
-    expect(screen.getByText("This list replaces the camera's ART menu.")).toBeInTheDocument()
+    expect(screen.getByText('When you load this list on the camera, it replaces the ART menu.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remove Kodak Gold 200 from ART 2' }))
     await user.click(screen.getByRole('button', { name: /^Add Fujifilm C200 to ART/ }))
     await user.click(screen.getByRole('button', { name: 'Write to SD card' }))
@@ -256,8 +326,8 @@ describe('the local app', () => {
 
   it('keeps its default film simulations: the look file of the repository tool', async () => {
     expect(PRESET).toHaveLength(12)
-    expect(await sha256(lookFile(presetSlots()))).toBe(
-      'd566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598',
+    expect(await sha256(lookFile(presetSlots(), 1))).toBe(
+      '6a8e3b8b4e58685f7b73f0a21b840aafffcb3b848264aa8eeae5098251579db8',
     )
   })
 

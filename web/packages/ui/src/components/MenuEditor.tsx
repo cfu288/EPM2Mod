@@ -40,7 +40,7 @@ export function MenuEditor({ looks, liked, place = null, onPlaced }: Props) {
     <div className="space-y-14">
       <section aria-labelledby="menu-heading">
         <div className="section-title flex flex-wrap items-baseline justify-between gap-x-4">
-          <h2 id="menu-heading">Your camera&apos;s ART menu</h2>
+          <h2 id="menu-heading">The new ART menu</h2>
           <span className="text-muted font-sans text-sm font-normal tracking-normal">
             {count(filled, 'film simulation')} · {count(SLOT_COUNT - filled, 'Olympus art filter')}
           </span>
@@ -151,5 +151,17 @@ export function MenuEditor({ looks, liked, place = null, onPlaced }: Props) {
         </div>
       </section>
     </div>
+  )
+}
+
+/** The rows whose film simulation the camera's firmware cannot use yet. */
+export function HiddenFilms({ looks }: { looks: Looks }) {
+  if (looks.hidden.length === 0) return null
+  return (
+    <p role="status" className="border-ink mt-4 border-l-4 pl-4">
+      Update EPM2Mod to use {looks.hidden.map(({ film }) => film.film).join(', ')}. Until then,{' '}
+      {looks.hidden.map(({ art }) => `ART ${String(art)}`).join(', ')}{' '}
+      {looks.hidden.length === 1 ? 'shows its Olympus art filter.' : 'show their Olympus art filters.'}
+    </p>
   )
 }

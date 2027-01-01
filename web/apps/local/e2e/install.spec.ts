@@ -7,10 +7,12 @@ const CARD = {
   free: 31e9,
   label: 'CARD, 32.0 GB (31.0 GB free), /media/u/CARD',
   camera: false,
+  firmware: null,
+  looks: null as object[] | null,
 }
 
 /** Answer the calls of `epm2mod serve`; a job ends at its second poll. Returns the bodies of /api/make. */
-async function fakeServer(page: Page) {
+async function fakeServer(page: Page, looks: object[] | null = null) {
   const made: { firmware: string; choices: string[]; card: string | null; no_stabilizer: boolean }[] = []
   let polls = 0
   const job = (done: boolean) => {
@@ -23,6 +25,8 @@ async function fakeServer(page: Page) {
       steps: 5,
       done,
       error: null,
+      no_stabilizer: body?.no_stabilizer ?? false,
+      kept: null,
       sha256: 'ab'.repeat(32),
       card: body?.card ?? null,
       files: ['DCOLYMP/E1019999.BIN', ...(body?.choices.length ? ['EPM2LOOK.BIN'] : [])],
@@ -78,8 +82,10 @@ async function fakeServer(page: Page) {
     expect(request.headers()['x-epm2-token']).toBe('t0k3n')
     const path = new URL(request.url()).pathname
     if (path === '/api/build')
-      return route.fulfill({ json: { name: 'card-looks-4', what: 'Film simulations', sha256: null } })
-    if (path === '/api/cards') return route.fulfill({ json: [CARD] })
+      return route.fulfill({
+        json: { name: 'card-looks-4', what: 'Film simulations', sha256: null, label: '2027.02.01', level: 1 },
+      })
+    if (path === '/api/cards') return route.fulfill({ json: [{ ...CARD, looks }] })
     if (path === '/api/make') {
       made.push(request.postDataJSON() as (typeof made)[number])
       polls = 0
@@ -146,6 +152,28 @@ test('makes the zip of EPM2Mod for a broken image stabilizer', async ({ page }) 
   await expect(page.getByText('The zip with EPM2Mod with IBIS disabled is ready.')).toBeVisible()
   expect(made[0]?.no_stabilizer).toBe(true)
   expect(made[0]?.card).toBeNull()
+})
+
+test('starts from the look pack on the card, and Firmware only leaves it alone', async ({ page }) => {
+  const looks = Array.from({ length: 12 }, (_, i) => ({
+    film: i === 1 ? 'My LUT' : null,
+    choice: i === 0 ? 'portra-400' : i === 1 ? 'own-0123456789ab' : 'olympus',
+    record: i === 1 ? Buffer.alloc(1708).toString('base64') : null,
+  }))
+  const made = await fakeServer(page, looks)
+  await page.goto('/#token=t0k3n')
+  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.getByRole('region', { name: 'On your SD card' })).toContainText('My LUT')
+  await page.getByRole('button', { name: 'Customize' }).click()
+  await expect(page.getByRole('button', { name: 'Move ART 2, My LUT' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Firmware only' }).click()
+  await expect(page.getByRole('heading', { name: 'Install on the camera' })).toBeVisible()
+  expect(made[0]?.choices).toEqual([])
+  // a reload comes back to the steps
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Install on the camera' })).toBeVisible()
 })
 
 // Each flash step at a desktop and a phone width, for review: test-results/flash-steps/WIDTH-N.png. The drawings are

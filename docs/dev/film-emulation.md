@@ -165,6 +165,6 @@ Follow these steps to fit a new target LUT, verify it on the camera, and add it 
 2. **Fit the model.** Run `fit_film2.py --lut TARGET --name NAME --edge-weight 0.25`.
 3. **Test on the camera.** Pack a look file with `uv run epm2mod look pack LIST -o EPM2LOOK.BIN`. Develop `PB130001.ORF` on the camera and score the JPEG.
 4. **Correct and re-verify.** Run a camera-anchored correction (§3) and score again.
-5. **Commit to the catalog.** Save the `.npz` fit in `data/films/fits/` (use a new filename if an older spec references the previous one) and add an entry to `data/films/catalogue.json`. Then run `uv run python web/scripts/export_films.py`, `web/scripts/render_previews.py`, and `uv run epm2mod repo generate`.
+5. **Commit to the catalog.** Save the `.npz` fit in `data/films/fits/` (use a new filename if an older spec references the previous one) and add an entry to `data/films/catalogue.json`. For a better fit of a film simulation that is in the catalog, add the file at the end of its `fits` list instead, and keep the older ones. The position in the list is the [revision number](../reference/look-file-format.md#revisions-and-firmware-versions). Then run `uv run python web/scripts/export_films.py`, `web/scripts/render_previews.py`, and `uv run epm2mod repo generate`.
 
 To restore stock firmware at any time, flash `firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN`.

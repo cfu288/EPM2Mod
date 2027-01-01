@@ -76,6 +76,9 @@ export const FIND_MENU: FlashStep = {
 /** The menu path that loads the look pack, in the camera's menu names (LOAD_LOOKS_PATH in cli/src/epm2mod/camera_steps.py). */
 export const LOAD_LOOKS_PATH = 'MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK'
 
+/** Where the camera shows the version of its firmware (the check-firmware step in cli/src/epm2mod/camera_steps.py). */
+export const FIRMWARE_PATH = 'MENU → SETUP → wrench tab → Firmware'
+
 /** The file of a step's drawing in docs/images/flashing/. */
 export const flashSvgName = (index: number) =>
   `${String(index + 1).padStart(2, '0')}-${FLASH_STEPS[index]?.id ?? ''}.svg`

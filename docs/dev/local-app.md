@@ -22,7 +22,7 @@ The app shows one tool at a time, and the mode reducer in `mode.ts` tracks which
 | `tether` | Tethered shooting, while the connected camera has it or a run goes. |
 | `gone` | The server stopped answering two pings in a row. Every screen gives way to one that says so. |
 
-When the page opens while the server is already writing, it jumps straight to the tool showing that job. A look pack job opens the Film simulations tool, and any other job opens the installer.
+When the page opens while the server is already writing, it jumps straight to the tool showing that job. A look pack job opens the Film simulations tool, and any other job opens the installer. If you reload the page on the installer's last step, it comes back to that step until you select Home.
 
 The header menu lists the tools, Help, and Home. When the computer has a chooser (the first screen with one card per tool), Home returns to it, though the menu cannot leave the tool while a job writes.
 
@@ -38,6 +38,10 @@ Each tool keeps its screen state in its own reducer:
 - `tetherFlow.ts` for tethered shooting
 
 `App.tsx` only renders the current state, sends actions to the reducers, and makes the server calls. It stores server data that the screens display, such as the build description (the list of patches for a firmware image), the webcam device, and the camera's build label, in React state rather than in the reducers.
+
+The film step starts from the look pack on the card (`base` in `flow.ts`), or else from the default film simulations. The user's own LUTs in that look pack go along unchanged.
+
+When a job writes only a look pack, `versionFor` in `flow.ts` gives the firmware version that the look pack is for. It is the version of a connected camera, or else the one of the update file on the card, or else the installer's own. A camera that does not give its version gets the oldest release, because every release reads that look pack.
 
 Before starting a job, a button press asks its reducer first using `canMake` or `canStartWrite`. That check ensures a second press cannot start a second job.
 

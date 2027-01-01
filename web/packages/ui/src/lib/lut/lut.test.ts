@@ -75,6 +75,7 @@ function decode(record: Uint8Array) {
     A: s16(46, 9),
     cb: { x: [...chroma.subarray(0, 16)], y: [...chroma.subarray(16, 32)], s: [...chroma.subarray(32, 49)] },
     cr: { x: [...chroma.subarray(49, 65)], y: [...chroma.subarray(65, 81)], s: [...chroma.subarray(81, 97), 0] },
+    naturalRegions: record[161] === 1,
     G: [0, 1, 2].map((c) => curve(164 + 514 * c)),
   }
 }
@@ -83,13 +84,20 @@ describe('encodeColourLook', () => {
   it.each(films.slice(0, 6).map((film) => [film.id, film] as const))(
     'gives the bytes of the Python encoder for %s',
     (_id, film) => {
-      const record = decodeBase64(film.record)
+      const record = decodeBase64(film.records[0] ?? '')
+      record[162] = 0 // the revision: a LUT has none
       expect(encodeColourLook({ name: film.name, ...decode(record) })).toEqual(record)
     },
   )
 
+  it('keeps in byte 161 whether the 12-region table of Natural stays on, and changes nothing else', () => {
+    const film = { name: 'X', ...decode(decodeBase64(films[0]?.records[0] ?? '')) }
+    const [off, on] = [false, true].map((naturalRegions) => encodeColourLook({ ...film, naturalRegions }))
+    expect([...(on ?? [])].flatMap((v, i) => (v === off?.[i] ? [] : [i, off?.[i], v]))).toEqual([161, 0, 1])
+  })
+
   it('refuses values the look file cannot hold', () => {
-    const look = { name: 'X', ...decode(decodeBase64(films[0]?.record ?? '')) }
+    const look = { name: 'X', ...decode(decodeBase64(films[0]?.records[0] ?? '')) }
     expect(() => encodeColourLook({ ...look, A: [300, 0, 0, 0, 256, 0, 0, 0, 256] })).toThrow(/row 1 of the matrix/)
     expect(() => encodeColourLook({ ...look, gain: 70000 })).toThrow(/the gain/)
     expect(() => encodeColourLook({ ...look, name: 'a name too long here' })).toThrow(/at most 16 characters/)

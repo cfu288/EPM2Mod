@@ -114,7 +114,7 @@ class FakeRunner:
         self.release = threading.Event()
         self.release.set()
 
-    def __call__(self, paths, choices, card, log, step, no_stabilizer):  # type: ignore[no-untyped-def]
+    def __call__(self, paths, choices, card, log, step, no_stabilizer, own):  # type: ignore[no-untyped-def]
         self.calls.append((choices, card))
         self.no_stabilizer = no_stabilizer
         log("1/5 stock firmware: ok")
@@ -283,17 +283,22 @@ class ServerTests(unittest.TestCase):
         self.assertEqual((calls, self.runner.calls), ([None], []))
 
     def test_films_only_runs_the_film_file_job(self) -> None:
-        calls: list[tuple[list[str], Path | None]] = []
+        calls: list[tuple[list[str], Path | None, records.Firmware]] = []
 
-        def films(paths, choices, card):  # type: ignore[no-untyped-def]
-            calls.append((choices, card))
+        def films(paths, choices, card, firmware, own):  # type: ignore[no-untyped-def]
+            calls.append((choices, card, firmware))
             return outcome({"EPM2LOOK.BIN": b"looks"}, True)
 
         self.server.app.run_films = films
         status, _ = self.server.request(
             "POST",
             "/api/make",
-            {"firmware": "films", "choices": ["ART2=velvia"], "card": None},
+            {
+                "firmware": "films",
+                "choices": ["ART2=velvia"],
+                "card": None,
+                "camera_firmware": "2026.12.11",
+            },
         )
         self.assertEqual(status, 202)
         state = self.server.wait()
@@ -301,7 +306,9 @@ class ServerTests(unittest.TestCase):
             (state["firmware"], state["step"], state["steps"], state["files"]),
             ("films", 1, 1, ["EPM2LOOK.BIN"]),
         )
-        self.assertEqual((calls, self.runner.calls), ([(["ART2=velvia"], None)], []))
+        self.assertEqual((calls, self.runner.calls),
+            ([(["ART2=velvia"], None, records.Firmware("2026.12.11", 1))], []),
+        )
 
     def test_ping_keeps_it_alive_and_quit_stops_it(self) -> None:
         app = self.server.app
@@ -341,6 +348,19 @@ class ServerTests(unittest.TestCase):
             },
             {"firmware": "epm2mod", "choices": "ART2=velvia", "card": None},
             [],
+            {"firmware": "films", "choices": ["ART2=velvia"], "card": None},
+            {
+                "firmware": "films",
+                "choices": ["ART2=velvia"],
+                "card": None,
+                "camera_firmware": "2026.11.18",
+            },
+            {
+                "firmware": "epm2mod",
+                "choices": [],
+                "card": None,
+                "camera_firmware": "2026.12.11",
+            },
         ):
             status, _ = self.server.request("POST", "/api/make", body)
             self.assertEqual(status, 400, body)
@@ -563,7 +583,8 @@ class EndToEndTests(unittest.TestCase):
 
     def test_films_only_writes_what_films_set_writes(self) -> None:
         choices = ["ART2=velvia", "ART6=double-x"]
-        done = serve.run_films(self.paths, choices, self.app_card)
+        newest = records.released(self.paths)[-1]
+        done = serve.run_films(self.paths, choices, self.app_card, newest)
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             films = [word for choice in choices for word in ("--film", choice)]
             argv = ["films", "set", "--card", str(self.cli_card), *films]
@@ -572,7 +593,7 @@ class EndToEndTests(unittest.TestCase):
         on_card = (self.cli_card / name).read_bytes()
         self.assertEqual((self.app_card / name).read_bytes(), on_card)
         self.assertEqual(self.files(self.app_card), [name])
-        zipped = serve.run_films(self.paths, choices, None)
+        zipped = serve.run_films(self.paths, choices, None, newest)
         self.assertEqual(zipped.file_data(), {name: on_card})
         self.assertEqual(
             zipped.steps[0].text, f"Copy {name} from the zip to the top of the SD card."

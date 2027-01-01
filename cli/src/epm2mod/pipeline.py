@@ -43,14 +43,16 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
+import itertools
 import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from . import cardio, catalogue, testcases
@@ -74,6 +76,7 @@ from .errors import (
     ContainerError,
     LookFileError,
     NotFoundError,
+    RefusedError,
     UnavailableError,
 )
 from .fileio import (
@@ -410,6 +413,7 @@ class Outcome:
         build: the build of the firmware, or None.
         looks: the looks of the film file, if one is written.
         eject_error: why the card was not ejected when an eject was asked for, or None. The write is done.
+        kept: the copy of the look pack that was on the card, when the new one lacks a LUT of it (``_keep_own``).
     """
 
     files: tuple[Planned, ...]
@@ -421,6 +425,7 @@ class Outcome:
     build: BuildDescription | None = None
     looks: tuple[lookfile.Look, ...] = field(default=())
     eject_error: str | None = None
+    kept: Path | None = None
 
     def file_data(self) -> dict[str, bytes]:
         """Return the files' bytes by their path on the card (for the installer page's zip)."""
@@ -440,16 +445,58 @@ class Outcome:
 
 
 def _film_file(
-    paths: Locator, choices: Sequence[str]
+    paths: Locator,
+    choices: Sequence[str],
+    firmware: records.Firmware,
+    own: Mapping[str, lookfile.Look],
 ) -> tuple[bytes, list[lookfile.Look]]:
-    """Return the film file of choices like ``ART2=velvia``, and its looks.
+    """Return the film file of choices like ``ART2=velvia`` for a camera with ``firmware``, and its looks.
 
     Raises:
-        UsageError: if a choice is wrong.
+        UsageError, RefusedError: if a choice is wrong or not for the firmware (``records.looks_of_choices``).
     """
     from .looks import records
 
-    return records.pack_choices(paths, choices)
+    return records.pack_choices(paths, choices, firmware, own)
+
+
+def _keep_own(
+    paths: Locator,
+    card: Path | None,
+    new: bytes,
+    dry_run: bool,
+    is_card: Callable[[Path], bool],
+) -> Path | None:
+    """Copy the card's look pack to another name when the new one would lose a look that is not in the records.
+
+    The card can hold the only copy of the user's own LUT. Return the copy, or None when nothing would be lost. A pack that this
+    tool cannot read is copied too. With ``dry_run``, nothing is written.
+
+    Raises:
+        CardError: if the card cannot be read or take the copy. The look pack on it is then as it was.
+    """
+    from .looks import records
+
+    if card is None or not (card / FILMS).is_file():
+        return None
+    old = read_bytes(card / FILMS, CardError)
+    known = records.load(paths)
+    try:
+        had = {x.choice for x in records.held(known, old) if x.own}
+    except LookFileError:
+        had = {"unreadable"}
+    stays = {x.choice for x in records.held(known, new)}
+    if had <= stays:
+        return None
+    stem, suffix = Path(FILMS).stem, Path(FILMS).suffix
+    for number in itertools.count(1):
+        copy = card / f"{stem}-{number}{suffix}"
+        if copy.exists() and copy.read_bytes() != old:
+            continue
+        if not copy.exists() and not dry_run:
+            cardio.write(cardio.plan(card, {copy.name: Content.of(old)}, is_card))
+        return copy
+    raise AssertionError("unreachable")
 
 
 def _write_card(
@@ -534,6 +581,7 @@ def install(
     is_card: Callable[[Path], bool] = cardio.is_card,
     no_stabilizer: bool = False,
     image: bytes | None = None,
+    own: Mapping[str, lookfile.Look] = MappingProxyType({}),
 ) -> Outcome:
     """Make the firmware and write it, and the film file of the choices, to a card (``epm2mod install``).
 
@@ -553,6 +601,7 @@ def install(
             (``no_stabilizer_image``).
         image: the firmware file, already made (``build make`` on another computer, its sha256 checked by the
             caller): written as it is, so this computer needs no toolchain. None: make it here.
+        own: the looks that are not in the records, by their name in a choice (``records.Held.choice``).
 
     Raises:
         Epm2ModError: with a message for the user, if a step fails. The card then holds the files it had before,
@@ -565,7 +614,9 @@ def install(
     films: bytes | None = None
     looks: list[lookfile.Look] = []
     if choices:
-        films, looks = _film_file(paths, choices)
+        films, looks = _film_file(
+            paths, choices, records.firmware_of_build(description), own
+        )
     expected = Content(stock.size, written.sha256)
     planned_files: dict[str, Content] = {FIRMWARE: expected}
     if films is not None:
@@ -583,6 +634,7 @@ def install(
             )
         cardio.check_model(image)
         planned_files[FIRMWARE] = Content.of(image)
+    kept = None if films is None else _keep_own(paths, card, films, dry_run, is_card)
     files, removed, ejected, eject_error = _deliver(
         planned_files, card, None, dry_run, eject, is_card
     )
@@ -607,34 +659,47 @@ def install(
         written,
         tuple(looks),
         eject_error,
+        kept,
     )
 
 
 def set_films(
     paths: Locator,
     choices: Sequence[str],
+    firmware: records.Firmware,
     card: Path | None = None,
     out: Path | None = None,
     dry_run: bool = False,
     eject: bool = False,
     is_card: Callable[[Path], bool] = cardio.is_card,
     looks: Sequence[lookfile.Look] | None = None,
+    own: Mapping[str, lookfile.Look] = MappingProxyType({}),
 ) -> Outcome:
     """Write only the film file, to a card or a file (``epm2mod films set``, ``look pack``).
 
-    ``choices`` as for ``install``. ``looks``, if given, are written in place of the choices (``look pack``: a look
-    list of fit files, for developers). With neither ``card`` nor ``out``, the file is only returned (the installer
+    ``choices`` as for ``install``. ``firmware`` is the one the camera has: each film gets its newest revision for it.
+    ``looks``, if given, are written in place of the choices (``look pack``: a look
+    list of fit files, for developers). ``own`` as for ``install``. With neither ``card`` nor ``out``, the file is only returned (the installer
     page's zip).
 
     Raises:
-        Epm2ModError: with a message for the user, if a step fails.
+        RefusedError: if the firmware cannot read a film simulation. Nothing is written.
+        Epm2ModError: with a message for the user, if another step fails.
     """
     if looks is None:
-        data, looks = _film_file(paths, choices)
+        data, looks = _film_file(paths, choices, firmware, own)
     else:
+        records.check_firmware(firmware)
+        for look in looks:
+            if look.level > firmware.level:
+                raise RefusedError(
+                    f"{look.name} does not work with EPM2Mod {firmware.label}. Update the camera's firmware first.",
+                    override="--firmware",
+                )
         data = lookfile.pack(looks)
     art_shows = catalogue.art_check(looks)
     content = {FILMS: Content.of(data)}
+    kept = _keep_own(paths, card, data, dry_run, is_card)
     files, removed, ejected, eject_error = _deliver(
         content, card, out, dry_run, eject, is_card, role="films"
     )
@@ -659,6 +724,7 @@ def set_films(
         None,
         tuple(looks),
         eject_error,
+        kept,
     )
 
 
@@ -723,7 +789,12 @@ def _picture(look: lookfile.Look, films: Sequence[records.Film]) -> str:
     with saturation gain 0 (the look file format).
     """
     for film in films:
-        if dataclasses.replace(look, slot=0) == film.look:
+        # a file of an earlier version of this tool has no revision
+        if any(
+            dataclasses.replace(look, slot=0, revision=known.revision) == known
+            for known in film.looks
+            if isinstance(look, lookfile.ColourLook)
+        ):
             return "black-and-white" if film.kind == "Black and white" else "colour"
     colour = isinstance(look, lookfile.ColourLook) and look.gain != 0
     return "colour" if colour else "black-and-white"
@@ -742,7 +813,7 @@ class FileReport:
         build: the build a firmware file is: a build name, ``Olympus original``, or None if it is not known.
         version: the firmware's version: the build's label, ``1.6`` for Olympus's file, or None.
         checksums_ok: for a firmware file, True if every block's checksum is right.
-        films: the looks of a film file: ART number, name and kind.
+        films: the looks of a film file: ART number, name, kind and revision.
         problem: what is wrong with the file, or None.
     """
 
@@ -848,6 +919,7 @@ def _films_report(paths: Locator, path: Path, data: bytes) -> FileReport:
             "art": look.slot + 1,
             "name": look.name,
             "kind": _picture(look, catalogue_films),
+            "revision": getattr(look, "revision", 0) or None,
         }
         for look in looks
     )

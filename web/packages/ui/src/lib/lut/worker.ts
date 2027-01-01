@@ -2,12 +2,12 @@
 import data from '../../../../../../data/films/lut-model.json'
 import { srgbToLab } from './color'
 import { applyCube, type Cube } from './cube'
-import { fitLut } from './fit'
+import { fitLut, type Fit } from './fit'
 import { makeModel, type ModelData } from './model'
 import { membersOf, ROW_GROUPS } from './groups'
 import { changeGrid, swatchPatches } from './preview'
 import { encodeColourLook } from './record'
-import type { FitReply, FitRequest } from './index'
+import type { FitReply, FitRequest, FitResult } from './index'
 
 const model = data as ModelData
 
@@ -70,19 +70,19 @@ self.onmessage = (event: MessageEvent<FitRequest>) => {
         post({ type: 'progress', stage, nfev })
       },
     })
-    post({
-      type: 'done',
-      seconds: (performance.now() - t0) / 1000,
-      record: encodeColourLook({ name: 'LUT', ...fit }),
-      score: fit.score,
-      mono: fit.mono,
-      grid: changeGrid(model.patches.jpg, fit.predicted),
-      spread: spreadOf(fit.G),
-      shadowShift: shadowShift(fit.predicted),
-      highlightShift: fit.highlightShift,
-      atLimit: fit.atLimit,
-      swatches: swatchesOf(cube, fit.predicted),
+    const result = (of: Fit): FitResult => ({
+      record: encodeColourLook({ name: 'LUT', ...of }),
+      score: of.score,
+      mono: of.mono,
+      grid: changeGrid(model.patches.jpg, of.predicted),
+      spread: spreadOf(of.G),
+      shadowShift: shadowShift(of.predicted),
+      highlightShift: of.highlightShift,
+      atLimit: of.atLimit,
+      swatches: swatchesOf(cube, of.predicted),
+      ...(of.base && { base: result(of.base) }),
     })
+    post({ type: 'done', seconds: (performance.now() - t0) / 1000, ...result(fit) })
   } catch (error) {
     post({ type: 'error', message: error instanceof Error ? error.message : String(error) })
   }

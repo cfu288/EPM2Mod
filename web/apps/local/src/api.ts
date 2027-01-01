@@ -4,6 +4,9 @@ export interface Build {
   name: string
   what: string
   sha256: string | null
+  /** Its version, and what it reads from a look pack (`Firmware` in packages/ui). */
+  label: string
+  level: number
 }
 
 export interface Card {
@@ -15,6 +18,20 @@ export interface Card {
   label: string
   /** The card looks like an Olympus camera's card: Olympus folders or EPM2Mod files on it. */
   camera: boolean
+  /** The version of EPM2Mod in its update file, or null. */
+  firmware: string | null
+  /** The 12 entries of its look pack: null without one, [] for one that this app cannot read. */
+  looks: HeldLook[] | null
+}
+
+/** An ART entry of the look pack on a card (`App.looks_in` in cli/src/epm2mod/serve.py). */
+export interface HeldLook {
+  /** The name of its film simulation, or null: the entry keeps its Olympus art filter. */
+  film: string | null
+  /** What names it in a choice: a film id, `olympus`, or `own-…` for one that is not in the film records. */
+  choice: string
+  /** The record of an `own-…` choice, base64; else null. */
+  record: string | null
 }
 
 /** EPM2Mod, Olympus's original firmware (the way back), or only the film file for a camera that runs EPM2Mod. */
@@ -68,6 +85,16 @@ export interface Job {
   camera_steps: CameraStep[]
   /** The 12 ART slots, when the job is done and wrote a look pack; else none. */
   slots: ArtSlot[]
+  /** The firmware is the one with Disable IBIS. */
+  no_stabilizer: boolean
+  /** The new name of the look pack that was on the card, when it holds LUTs that the new one lacks; else null. */
+  kept: string | null
+}
+
+export interface MakeOptions {
+  noStabilizer?: boolean
+  /** The version of the camera that a look pack alone is for. */
+  cameraFirmware?: string
 }
 
 /** Which files of each photo the tether keeps. */
@@ -151,10 +178,16 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   build: () => json<Build>('/api/build'),
   cards: () => json<Card[]>('/api/cards'),
-  make: (firmware: Firmware, choices: string[], card: string | null, noStabilizer = false) =>
+  make: (firmware: Firmware, choices: string[], card: string | null, options: MakeOptions = {}) =>
     json<Job>('/api/make', {
       method: 'POST',
-      body: JSON.stringify({ firmware, choices, card, no_stabilizer: noStabilizer }),
+      body: JSON.stringify({
+        firmware,
+        choices,
+        card,
+        no_stabilizer: options.noStabilizer ?? false,
+        camera_firmware: options.cameraFirmware,
+      }),
     }),
   job: () => json<Job | null>('/api/job'),
   zip: async () => (await call('/api/zip')).blob(),

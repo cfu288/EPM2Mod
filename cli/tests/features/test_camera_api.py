@@ -156,6 +156,10 @@ def pack() -> bytes:
         file = Path(folder) / LOOK_PACK
         make = [sys.executable, "-m", "epm2mod", "films", "set", "-o", str(file)]
         make += [
+            "--firmware",
+            "2026.12.29",
+        ]  # do not look for a camera: the case has it
+        make += [
             f"--film=ART{n}={name.lower().replace(' ', '-')}"
             for n, name in FILMS.items()
         ]

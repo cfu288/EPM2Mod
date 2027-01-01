@@ -18,6 +18,7 @@ This module needs numpy.
 from __future__ import annotations
 
 import base64
+import dataclasses
 import struct
 import zipfile
 import zlib
@@ -169,6 +170,7 @@ def colour_look(fit: Fit, slot: int, name: str, where: str) -> ColourLook:
         matrix=tuple(whole_numbers(_array(fit, "A", where), 9, *_I16, "'A'", where)),
         chroma=chroma_record(fit, where),
         curves=tuple(tuple(int(v) for v in curve) for curve in rising),
+        natural_regions=bool(fit.get("natural_regions", False)),
     )
 
 
@@ -244,7 +246,7 @@ class CatalogueFilm:
         film: the film's full name.
         kind: what kind of film it is, in a few words (for example "Slide").
         medium: how the film was simulated.
-        fit: path of the fit file, relative to the repository root.
+        fits: paths of the fit files, relative to the repository root, oldest first: revision n is the n-th.
         note: a remark for the list (its accuracy, or how it was fitted), or "".
         license: the license of a film whose source has its own terms, or "" when the general credit covers it.
     """
@@ -254,7 +256,7 @@ class CatalogueFilm:
     film: str
     kind: str
     medium: str
-    fit: str
+    fits: tuple[str, ...]
     note: str
     license: str
 
@@ -270,14 +272,22 @@ def load_catalogue(paths: RepoPaths) -> dict[str, CatalogueFilm]:
     if not isinstance(films, list):
         raise BuildError(f"{paths.catalogue}: an object with a list 'films'")
     out: dict[str, CatalogueFilm] = {}
-    keys = {"id", "name", "film", "kind", "medium", "fit", "note", "license"}
+    texts = {"id", "name", "film", "kind", "medium", "note", "license"}
+    keys = {*texts, "fits"}
     for item in films:
         if not isinstance(item, dict) or set(item) != keys:
             raise BuildError(f"{paths.catalogue}: each film has exactly {sorted(keys)}")
-        if not all(isinstance(item[k], str) for k in keys):
-            raise BuildError(f"{paths.catalogue}: every field is a text")
-        film = CatalogueFilm(**item)
-        if film.id in out or not is_repo_relative(film.fit):
+        if not all(isinstance(item[k], str) for k in texts):
+            raise BuildError(f"{paths.catalogue}: every field but 'fits' is a text")
+        fits = item["fits"]
+        if (
+            not isinstance(fits, list)
+            or not fits
+            or not all(isinstance(fit, str) for fit in fits)
+        ):
+            raise BuildError(f"{paths.catalogue}: 'fits' is a list of paths")
+        film = CatalogueFilm(**{**item, "fits": tuple(fits)})
+        if film.id in out or not all(is_repo_relative(fit) for fit in film.fits):
             raise BuildError(f"{paths.catalogue}: '{film.id}' twice, or a bad fit path")
         out[film.id] = film
     return out
@@ -286,7 +296,8 @@ def load_catalogue(paths: RepoPaths) -> dict[str, CatalogueFilm]:
 def web_data(paths: RepoPaths) -> dict[str, Any]:
     """Return the film records (``RepoPaths.film_records``, read by ``records.load``).
 
-    ``films``: the catalogue, each film with its look record (1,708 bytes, base64) for slot 0 under the film's name.
+    ``films``: the catalogue, each film with the look record (1,708 bytes, base64) of each revision, oldest first, for
+    slot 0 under the film's name.
     ``slots``: the twelve ART entries in menu order, with the Olympus art filter that each one keeps when a look
     file names no film for it.
 
@@ -296,10 +307,15 @@ def web_data(paths: RepoPaths) -> dict[str, Any]:
     catalogue = load_catalogue(paths)
     films = []
     for film in catalogue.values():
-        look = look_of_fit(
-            load_fit(paths.resolve(film.fit)), MENU_ENTRIES[0], film.name, film.fit
-        )
-        record = encode_record(look)
+        records = []
+        for revision, fit in enumerate(film.fits, start=1):
+            look = look_of_fit(
+                load_fit(paths.resolve(fit)), MENU_ENTRIES[0], film.name, fit
+            )
+            if not isinstance(look, ColourLook):
+                raise BuildError(f"{fit}: a catalogue film needs tone curves")
+            record = encode_record(dataclasses.replace(look, revision=revision))
+            records.append(base64.b64encode(record).decode("ascii"))
         films.append(
             {
                 "id": film.id,
@@ -309,7 +325,7 @@ def web_data(paths: RepoPaths) -> dict[str, Any]:
                 "medium": film.medium,
                 "note": film.note,
                 "license": film.license,
-                "record": base64.b64encode(record).decode("ascii"),
+                "records": records,
             }
         )
     slots = [

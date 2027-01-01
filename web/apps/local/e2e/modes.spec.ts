@@ -5,7 +5,16 @@ import { expect, test, type Page } from '@playwright/test'
 // contact sheet.
 
 const APPS = /Zoom|\bMeet\b|FaceTime|OBS|Teams|Skype|Webex/
-const CARD = { path: '/Volumes/CARD', name: 'CARD', size: 32e9, free: 31e9, label: 'CARD', camera: false }
+const CARD = {
+  path: '/Volumes/CARD',
+  name: 'CARD',
+  size: 32e9,
+  free: 31e9,
+  label: 'CARD',
+  camera: false,
+  firmware: null,
+  looks: null,
+}
 const JOB = {
   job: 1,
   firmware: 'original',
@@ -19,6 +28,8 @@ const JOB = {
   files: [],
   camera_steps: [{ id: 'eject', text: 'Eject the card and take it out.' }],
   slots: [],
+  no_stabilizer: false,
+  kept: null,
 }
 
 interface Opts {
@@ -49,7 +60,8 @@ async function fakeServer(page: Page, opts: Opts = {}) {
   }
   await page.route('/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname
-    if (path === '/api/build') return route.fulfill({ json: { name: 'b', what: 'w', sha256: null } })
+    if (path === '/api/build')
+      return route.fulfill({ json: { name: 'b', what: 'w', sha256: null, label: '2027.02.01', level: 1 } })
     if (path === '/api/cards') return route.fulfill({ json: [CARD] })
     if (path === '/api/job') return route.fulfill({ json: job.value })
     if (path === '/api/tether')

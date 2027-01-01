@@ -18,6 +18,8 @@ export interface ColourLook {
   A: readonly number[]
   cb: StoredCurve
   cr: StoredCurve
+  /** Whether the camera keeps Natural's 12-region table on. */
+  naturalRegions: boolean
   /** Three float curves of 1,024 points; rounded and kept rising here, as lookpack.colour_look does. */
   G: readonly ArrayLike<number>[]
 }
@@ -103,6 +105,7 @@ export function encodeColourLook(look: ColourLook): Uint8Array {
     view.setInt16(46 + 2 * i, v, true)
   })
   record.set(chromaBytes(look.cb, look.cr), 64)
+  record[161] = look.naturalRegions ? 1 : 0
   look.G.forEach((curve, c) => {
     record.set(encodeCurve(rising(curve)), 164 + c * 514)
   })

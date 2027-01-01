@@ -1,5 +1,5 @@
-import { filmById } from './films'
-import { decodeBase64, packLooks } from './lookfile'
+import { filmById, recordFor } from './films'
+import { packLooks } from './lookfile'
 
 /** One of the twelve ART slots in order: a film, or none (the slot keeps its Olympus art filter). */
 export interface SlotItem {
@@ -15,6 +15,10 @@ function emptySlot(): SlotItem {
   emptyCount += 1
   return { key: `empty-${String(emptyCount)}`, filmId: null }
 }
+
+/** The twelve slots of a list of film ids, with `olympus` for a slot without a film. */
+export const slotsOf = (choices: readonly string[]): SlotItem[] =>
+  choices.map((id, i) => (id === 'olympus' ? emptySlot() : { key: `${id}-${String(i)}`, filmId: id }))
 
 /** Move the slot at `from` to `to`; the slots between shift by one. */
 export function moveSlot(items: readonly SlotItem[], from: number, to: number): SlotItem[] {
@@ -51,13 +55,15 @@ export function addFilm(items: readonly SlotItem[], index: number, filmId: strin
   return items.map((item, i) => (i === index ? { key: filmId, filmId } : item))
 }
 
-/** The look file of the filled slots: slot i holds ART i + 1. */
-export function lookFile(items: readonly SlotItem[]): Uint8Array {
+/** The look file of the filled slots for a firmware of `level`: slot i holds ART i + 1. */
+export function lookFile(items: readonly SlotItem[], level: number): Uint8Array {
   return packLooks(
     items.flatMap((item, index) => {
       if (!item.filmId) return []
       const film = filmById(item.filmId)
-      return [{ record: decodeBase64(film.record), art: index + 1, name: film.name }]
+      const record = recordFor(film, level)
+      if (!record) throw new Error(`${film.name} does not work with this firmware`)
+      return [{ record, art: index + 1, name: film.name }]
     }),
   )
 }

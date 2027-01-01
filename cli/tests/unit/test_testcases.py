@@ -237,8 +237,8 @@ def test_what_changes_a_hash(tmp_path: Path) -> None:
 
 
 
-#: Who can read the pinned build among what the camera cases reach. No case runs the installer or its server, so none of them
-#: runs in a case. A new name here needs that proof again, or the pin has to count.
+#: Who can read the pinned build among what the camera cases reach. No case runs the installer, its server, or films set
+#: without --firmware, so none of them runs in a case. A new name here needs that proof again, or the pin has to count.
 READ_THE_PIN = {
     "cli/src/epm2mod/builds.py:pinned_description",
     "cli/src/epm2mod/builds.py:pinned_path",
@@ -247,8 +247,10 @@ READ_THE_PIN = {
     "cli/src/epm2mod/catalogue.py:Locator",
     "cli/src/epm2mod/catalogue.py:build_to_install",
     "cli/src/epm2mod/pipeline.py:restore",
+    "cli/src/epm2mod/cli.py:_camera_firmware",
     "cli/src/epm2mod/serve.py:App",
     "cli/src/epm2mod/serve.py:make_webcam",
+    "cli/src/epm2mod/testplan.py:_pinned_at",  # the pins of the final releases, which no later pin changes
 }
 #: Who uses the firmware date: the error text that names it, and the server.
 READ_THE_LABEL = {"cli/src/epm2mod/cammovie.py:Firmware", "cli/src/epm2mod/serve.py:webcam_firmware"}

@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from .builds import BuildDescription
 from .errors import RefusedError, RepositoryError
-from .paths import RELEASE_KEY, RepoPaths, find_root
+from .paths import RELEASE_KEY, RELEASED_KEY, RepoPaths, find_root
 
 if TYPE_CHECKING:
     from .looks.lookfile import Look
@@ -66,6 +66,9 @@ class Locator(Protocol):
 
     def film_records_file(self) -> Path:
         """Return the file of the film records."""
+
+    def released_firmware(self) -> Any:
+        """Return the final releases, oldest first, as ``looks.records.released`` reads them."""
 
     @property
     def label_spec(self) -> Path:
@@ -110,6 +113,10 @@ class ReleaseLocator(RepoPaths):
     """An unpacked release folder: the pinned build, its specs, the film records, the installer page, and a cache for the download."""
 
     kind = "release"
+
+    def released_firmware(self) -> Any:
+        """Return the list that ``release.data_files`` put in the manifest."""
+        return self.manifest.get(RELEASED_KEY)
 
     def event_dictionaries(self) -> list[Path]:
         """Refuse: the release has no event dictionaries.

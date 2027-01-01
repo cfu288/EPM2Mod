@@ -17,7 +17,11 @@ from PIL import Image
 from epm2mod import lutcmd, lutfit
 
 LUTS = support.ROOT / "web" / "packages" / "ui" / "src" / "test" / "luts"
-TABLES = {"base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)], "identity": [4 * i for i in range(256)]}
+TABLES = {
+    "base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)],
+    "identity": [4 * i for i in range(256)],
+    "regions": [0] * lutfit.REGION_WORDS,  # no region is on
+}
 
 
 def small_model(step: int = 64) -> dict:
