@@ -1,12 +1,12 @@
 # Firmware update over USB
 
-Update EPM2Mod firmware over the USB cable with `uv run epm2mod camera flash` instead of taking out the SD card, copying a file, putting the card back, and starting the camera with a button held. When you flash test builds often, one command and a few button presses save time. The camera uses MTP, the USB mode for transferring pictures (also used by the webcam), so you do not switch to Storage, where the camera acts as a disk, or need administrator rights on a Mac. The camera checks the file before writing it, just as it does for a card update. It is tested on the camera with builds up to `webcam-19` ([camera log](../camera-log/2026-12-29-webcam-19.md)).
+Update EPM2Mod firmware over the USB cable with `uv run epm2mod camera flash` instead of taking out the SD card, copying a file, putting the card back, and starting the camera with a button held. When you flash test builds often, one command and a few button presses save time. The camera uses MTP, the USB mode for transferring pictures (also used by the webcam), so you do not switch to Storage, where the camera acts as a disk, or need administrator rights on a Mac. The camera checks the file before writing it, just as it does for a card update. It is tested on the camera: see the [camera log](../camera-log/README.md) for each update.
 
 For your first install or the card method, use the [README](../../README.md#install) or [flashing.md](../user/flashing.md). For what the command does step by step, see [camera commands](commands-camera.md#camera-flash).
 
 ## Update
 
-Follow these steps to flash a build over USB. Your camera must already run EPM2Mod firmware with this feature (Firmware screen 2027.02.25 or later).
+Follow these steps to flash a build over USB. Your camera must already run EPM2Mod firmware with this feature: release 2026.12.29 or later, or a development build from `webcam-8` on.
 
 1. Turn the camera off, connect its USB cable to the computer, and turn the camera on. On the camera's USB screen, select **MTP** and press **OK**.
 2. Run `uv run epm2mod camera flash BUILD`, where `BUILD` is the name of a build description in `data/builds/`. Add `--disable-ibis` if the camera's image stabilizer is broken.

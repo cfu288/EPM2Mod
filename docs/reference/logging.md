@@ -113,37 +113,21 @@ The build `webcam-19` writes build ID `5d1548cd715f568e` (`data/logdict/events-5
 
 To instrument a new firmware behavior, define an event in the dictionary and hook a probe (a small piece of code that logs one event) at an instruction site. Follow these steps to add, generate, and test the new probe:
 
-1. **Add the event to `data/logdict/events.json`**: Pick the next ID in the feature's 256-ID block (1 for core, 256 for peaking, 512 for picture mode, 768 for level gauge, 1024 for interval, 1280 for film simulations, 1536 for shooting, and 1792 for card looks). Set `name`, `level`, `spec`, `doc`, and up to two `args`. Each argument specifies `name` and `format` (`hex`, `dec`, `sdec`, or `addr`), plus optional `fields` (`name`, `shift`, `bits`, `format`, and `enum`).
-2. **Choose a hook site**: Pick at least 5 bytes of whole instructions with no branch target after the first byte. A displaced `call` is allowed, but no other PC-relative instruction is allowed. Kernel or segment-1 sites use `PROBES_K`, and segment-2 or segment-3 sites use `PROBES_U`.
-3. **Write the trampoline in `mkspec_log.py`** and add an entry to `HOOKS`:
+1. **Define the event in the generator of your feature** (`gen/FEATURE/mkspec.py`). Set `id`, `name`, `level`, `doc`, and up to two `args`. Each argument specifies `name` and `format` (`hex`, `dec`, `sdec`, or `addr`), plus optional `fields` (`name`, `shift`, `bits`, `format`, and `enum`). Choose an `id` that no event of the build uses. The generator stops when the `id` is taken.
+2. **Choose a hook site**: Pick at least 5 bytes of whole instructions with no branch target after the first byte. Follow the [placement rule](../dev/load-order.md#2-placement-rule) for the site and for your code.
+3. **Write the probe in the assembler file of your feature.** Load the first argument into `d1`, the second into `a0`, and the event's `id` into `d0`. Then call `log_put`. Preserve every register that the code after the hook needs.
+4. **Extend the dictionary in the generator**: `extend_dictionary` in `gen/common.py` adds your event to the dictionary of the build below yours. It writes `data/logdict/events-BUILDID.json` and compacts it. `patch_build_id` then puts the new build ID into the block header.
+5. **Generate, build, and check.** For example, for the event `usb_onoff` of the build `webcam-19`:
 
-      ```asm
-   T_NAME:
-       movm [other],(sp)        # saves d0, d1, a0, a1, mdr, lir, lar
-       mov ...,d1               # arg0
-       mov ...,a0               # arg1
-       mov %(event_name)d,d0
-       call log_put,[],0
-       movm (sp),[other]
-   %(displaced_NAME)s
-       jmp %(back_NAME)s
+   ```sh
+   uv run python gen/usb-onoff/mkspec.py /tmp/scratch/usb-onoff
+   uv run epm2mod build make webcam-19
+   python3 emulator/hookcheck.py data/builds/webcam-19.json
    ```
 
-   Preserve every register and CPU flag. Load arguments with `mov`, `movbu`, or `movhu`, or save PSW in `d2` as `T_GUI` does. Add a test case for the new hook in scenario S17 (`experiments/2026-11-15-log/scripts/scen_log.py`).
-
-   For per-frame code, use `log_chg` (`a1` = gate) to log only when `arg0` changes. Use `log_cnt` (`a1` = gate) to log a fixed count after another probe budgets the gate. Each gate uses 8 bytes in `PST`.
-4. **Generate, build, and check**:
-
-      ```sh
-   python3 tools/oetool.py unpack build/iso-low-4.BIN /tmp/scratch/pinned
-   uv run python experiments/2026-11-15-log/scripts/mkspec_log.py /tmp/scratch/pinned /tmp/scratch/asm
-   uv run epm2mod build make debug-log
-   python3 emulator/hookcheck.py data/specs/log-core.json data/specs/log-probes.json
-   ```
-
-   `gen/log-menu/mkspec.py` writes `data/specs/log-menu-4.json` for the pinned build. The generator rejects unaligned sites, disallowed PC-relative instructions, and internal branch targets.
-5. **Preserve older dictionaries**: If your change alters the build ID and the previous build was flashed, save its dictionary first.
 6. **Add name tables**: Define a table for any enumerated argument so JSON and summary output show readable labels.
+
+To see a complete small example, read `gen/usb-onoff/mkspec.py` and `gen/usb-onoff/onoff.s`.
 
 Each probe uses 31–66 bytes of code and 5–10 bytes at the hook site plus 0 or 8 bytes of RAM. One `log_put` call runs about 40 instructions with interrupts disabled on that CPU.
 

@@ -227,3 +227,21 @@ developments of `test_the_ways_in_natural` write six `raw_edit_start` records, a
 records in a row, and color edits all have the weights 0 and 0. It also compared the field `raw`, which the decoder adds. The rehearsal
 did not judge the log, because the emulator develops only with Debug Log Off at the start. Now the rehearsal switches it On after the
 start, and the case judges the records of each development by itself. `test_the_ways_in_natural` also measured the pale blue; it now measures the dark blue.
+
+## Every edit at its lowest and highest value (2027-01-01)
+
+The camera developed one synthetic chart 65 times with next-release-4: each edit at its lowest and highest value, Grain 1 and 4, Mist Low, and the
+wide crops with the date. `scripts/before_after.py` judges the JPEGs. Its limits were committed (5cd27aa25, d348450a9) before the pictures were
+opened. Yellow Saturation -7 and Blue Luminance -7 had been seen in earlier pictures.
+
+**162 of 165 checks passed.** The other three say that gray squares stay within 1.5 levels:
+
+| Edit | Limit | Measured |
+|---|---|---|
+| Blue Saturation -7 | 1.5 | 4.0 |
+| Blue Saturation +7 | 1.5 | 2.0 |
+| Saturation of all colors | 1.5 | 2.0 |
+
+The gray squares of the chart are not neutral. Without an edit the middle one is 168, 169, 173 (V), a pale blue. Blue Saturation -7 makes it
+169, 169, 169 and +7 makes it 166, 169, 174 (V). So the edit does what its name says, and the check was wrong to expect a neutral square. The
+limits are unchanged. That a neutral square stays as it is follows from this, and is not measured (I).

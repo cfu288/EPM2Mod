@@ -129,7 +129,7 @@ Run these commands from your clone, for example `uv run epm2mod build make NAME`
 - [`epm2mod look`](docs/dev/commands-look.md): Build a look pack from fit files.
 - [`epm2mod lut`](docs/dev/commands-lut.md): Fit a .cube LUT or a HaldCLUT .png as a film simulation and score it. Choose the fitter's settings.
 - [`epm2mod log`](docs/dev/commands-log.md): Decode a Debug Log and compact old event dictionaries.
-- [`epm2mod camera`](docs/dev/commands-camera.md): Control a camera over USB. Save and restore its settings, read its log, and update its firmware.
+- [`epm2mod camera`](docs/dev/commands-camera.md): Control a camera over USB. Save and restore its settings, record its screen, read its log, and update its firmware.
 - [`epm2mod script`](docs/dev/camera-scripts.md): Check, stage, and read a test script that runs on the camera.
 - [`epm2mod release`](docs/dev/commands-release.md): Check release readiness and build the release zip archive.
 

@@ -93,14 +93,20 @@ This table compares stock camera features against what custom firmware adds acro
 | Live ND | No | No + PEN-F Live ND | Some bodies + Caduceus | Yes | Yes |
 | Pro Capture | No | No + fenykl (E-M10 II), Caduceus-EM10II | Some bodies | Yes | Yes |
 | Snap focus (Preset MF) | No + EPM2Mod | No | Some bodies | Yes | Yes |
+| One button steps through all saved Mysets | No + EPM2Mod | No | No | No | No |
+| Mysets linked to a lens | No + EPM2Mod | No | No | No | No |
 | Tethering | No + EPM2Mod | Some bodies | Some bodies | Yes | Some bodies |
+| Playback during tethering | No + EPM2Mod | Unknown | Unknown | Unknown | Unknown |
+| Webcam over USB | No + EPM2Mod | Some bodies | Some bodies | Yes | Some bodies |
 | Light Box | No + EPM2Mod | Yes | Some bodies | Some bodies | No |
 | Lowest shutter speed for Auto ISO | No + EPM2Mod | Some bodies + db firmware | No + db firmware, Caduceus | Yes | Yes |
-| 12-color editing, photos | No | Some bodies + PEN-F HSL, Asclepius (E-PL8) | Some bodies + Caduceus | No + Caduceus, OMKit | Some bodies + Caduceus |
+| 12-color editing, photos | No + EPM2Mod (8 colors, RAW photos) | Some bodies + PEN-F HSL, Asclepius (E-PL8) | Some bodies + Caduceus | No + Caduceus, OMKit | Some bodies + Caduceus |
 | 12-color editing, live view and movie | No | Some bodies | Some bodies + Caduceus | No + OMKit | Some bodies + Caduceus |
 | Longer movie limit | No | No + om10mi-mods | No + Caduceus, em1x-mod | No | Yes |
 | 10-bit movie | No | No | No | No | Yes |
-| Grain and other per-pixel effects | No | No + em10brew, Asclepius (E-PL8), Caduceus-EM10II, PEN-F tone and grain | No + Caduceus | No + OMKit | Some bodies + Caduceus |
+| Grain and other per-pixel effects | No + EPM2Mod (RAW photos) | No + em10brew, Asclepius (E-PL8), Caduceus-EM10II, PEN-F tone and grain | No + Caduceus | No + OMKit | Some bodies + Caduceus |
+| Wide aspect ratios (21:9 or 65:24) | No + EPM2Mod (RAW photos) | No | No + Caduceus | No + open-em1m3 | No + Caduceus |
+| Date stamp in the JPEG | No + EPM2Mod (RAW photos) | No | No | No | No |
 | Focus stacking with any lens | No | Some bodies | No + em1x-mod, emudojo/caduceus | No + open-em1m3 | No + db firmware |
 | Film simulations | No + EPM2Mod | No + om10mi-mods, Olympus-EM5ii-Firmware, Caduceus-EM10II, caduceus-penf, E-PL8 film simulation, Asclepius (E-PL8), Olymging Recipe (E-M5 II) | No + Caduceus, db firmware, Olymging Recipe (E-M1 II) | No + Caduceus, OMKit, open-em1m3, db firmware | No + Caduceus, Nostalgia-OM, db firmware |
 | Looks or code from the card | No + EPM2Mod, fovea (E-PL3) | No + fenykl (E-M10 II), Caduceus-EM10II, caduceus-penf | No + Caduceus | No + OMKit, Caduceus | No + Caduceus |

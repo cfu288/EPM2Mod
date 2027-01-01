@@ -16,7 +16,7 @@ A Myset is a saved group of camera settings. Mysets by Lens links a lens to a My
 ## Usage
 
 1. Set the camera to P, A, S, or M.
-2. Attach a linked lens. The camera switches to its Myset, and live view shows the Myset name, such as **My1**. This also works when you change lenses while the camera is off or asleep.
+2. Attach a linked lens. The camera switches to its Myset, and live view shows the Myset name, such as **My1**. This also works when you change lenses while the camera is off.
 3. To exit the Myset, press **MENU** and then **OK**.
 
 An unlinked lens changes nothing: the camera keeps its current settings.

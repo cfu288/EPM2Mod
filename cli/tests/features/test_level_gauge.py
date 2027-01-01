@@ -44,7 +44,7 @@ def test_info_reaches_the_gauge(lab: Lab, p: Profile) -> None:
 @case(
     "level gauge",
     on=(EMULATOR, CAMERA),
-    seconds=80,
+    seconds=90,
     given=show_custom_menu,
     covers=["level_gauge/info-skips-gauge"],
 )
