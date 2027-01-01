@@ -1,0 +1,58 @@
+{
+ "name": "baking-symbols",
+ "description": "Two symbols in the box of RAW Data Edit, with English as the menu language: a loaf before \"Baking\" and a bicycle with bread before \"Out for delivery\". They are two letters, U+0080 and U+0081, that the letter font of English did not have. Only block 1 changes. Needs the specs of data/builds/baking-1.json before it. experiments/2027-01-01-baking-message/NOTES.md, section 7.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "ops": [
+  {
+   "type": "hashed-bytes",
+   "block": 1,
+   "offset": "0x9B36D4",
+   "size": 240,
+   "expect_sha256": "582d00bfb3b0a2fb44ff1be27243236d30902ebd512e42c25df20e21d0c88353",
+   "new": "1fb002090b41064106410b0a40c0400540c0400540c0400b0ac08006c08006c0800c0a80c00680c00680c00c0bc106c106c10b0cc08006c08006c0800a0c81068106810a0b40c0400540c0400540c0400a0b41064106410b2b0e4082c582400e0a4080d180400a084080c380c780c741080780c4400040c5400040c540004080070540c54001c54001c54001c240050480c54001c54001c54001c5040380c54001c54001c54001c7030240c54001c54001c54001c840020280c48001c58001c58001ca0202c640c740c740cb0202e50202e50202e5020280e4020240e3800203e30304e140030540dd80052b2b2b2b00",
+   "_note": "behind the pictures of raw-edit-colors: the loaf, 44 x 32 pixels"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x66D3D4",
+   "expect": "0000000000000000",
+   "new": "2c002000f478ccbf",
+   "_note": "the font of English: the empty letter U+0080 -> the loaf"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38650E",
+   "expect": "420061006b0069006e006700000000000000",
+   "new": "80002000420061006b0069006e0067000000",
+   "_note": "English text 1386: 'Baking' -> the loaf, then the same words"
+  },
+  {
+   "type": "hashed-bytes",
+   "block": 1,
+   "offset": "0x9B37C4",
+   "size": 392,
+   "expect_sha256": "628c79d156fcf834d94f6a72b2ba87e99f7751e83324b2cb53c940645bf861f2",
+   "new": "1fb002092b2040c0800240c080011f40c2400080c2011e40c30080c280011d80c2800080c280021c40c2800080c2800316440080c1800180c140040ac703c401410341050ac7034280c04f0d40c0800840c081cc400ecd80cc000d40cd80cb80000dc30680c080cd40000680c381c081c0400440c0800080cc40000440c801c104c10040c780060380c14003c2800080c0400280c04080c30240c180050240c10440c081c041c0800180c08040c10040c0400380c0400402c14004c101c10080c041c08000c14001c08004c1040140c0800480c0400180c041c080c10040c0800280c0400380c040030140c0400340c14280c08040c2400040c0400240c0800340c040030180c04003cb800180c04003c10340c080030140c040034580c080420240c04003410340c040030140c0800980c0400540c0800980c0400302c14008c107c14008c1040240c10780c0400740c10780c040040380c1400340c1800980c1400340c180050480c281c2800b80c281c28006054080c380400d4080c38040072b2b2b2b000000",
+   "_note": "behind the pictures of raw-edit-colors: the bicycle, 44 x 32 pixels"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x66D3DC",
+   "expect": "0000000000000000",
+   "new": "2c002000e479ccbf",
+   "_note": "the font of English: the empty letter U+0081 -> the bicycle"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x386F26",
+   "expect": "4f0075007400200066006f0072002000640065006c0069007600650072007900000000000000",
+   "new": "810020004f0075007400200066006f0072002000640065006c00690076006500720079000000",
+   "_note": "English text 1421: 'Out for delivery' -> the bicycle, then the same words"
+  }
+ ]
+}

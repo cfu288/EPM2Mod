@@ -136,8 +136,8 @@
    }
   },
   "Messages in RAW Data Edit": {
-   "specs": ["baking-message"],
-   "code": "gen/baking-message/baking.s, spec baking-message",
+   "specs": ["baking-message", "baking-symbols"],
+   "code": "gen/baking-message/baking.s, gen/baking-symbols, specs baking-message and baking-symbols",
    "depends": {
     "shooting mode": {}, "RAW Data Edit cursor": {}, "card": {"none": "off"}, "Mysets for iAUTO": {}, "menu language": {"Japanese": "the camera's own text", "Spanish": "the camera's own text"}, "menu help box": {}, "clock": {}
    }

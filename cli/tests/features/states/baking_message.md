@@ -1,6 +1,6 @@
 # Messages in RAW Data Edit
 
-While the camera works on a RAW, RAW Data Edit shows "Baking" (preview) and "Out for delivery" (save) in place of "Busy". Custom Menu J,
+While the camera works on a RAW, RAW Data Edit shows a loaf and "Baking" (preview), then a bicycle and "Out for delivery" (save), in place of "Busy". Custom Menu J,
 Baking Message switches the messages off.
 
 ```mermaid

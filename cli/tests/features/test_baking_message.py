@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import struct
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -34,7 +35,10 @@ FEATURE = "Messages in RAW Data Edit"
 MESSAGE, ON, OFF = 531, 0, 1
 ROW = ("Custom Menu", UTILITY, "Baking Message")
 LANGUAGE, JAPANESE, ENGLISH, SPANISH = 1009, 0, 1, 4
-BUSY, BAKING, DELIVERY = "Busy", "Baking", "Out for delivery"
+#: The letters U+0080 and U+0081 of the English font are the loaf and the bicycle (gen/baking-symbols).
+BUSY, BAKING, DELIVERY = "Busy", "\x80 Baking", "\x81 Out for delivery"
+#: The two letters in the font that the camera loads for English: {u16 width, u16 height, u32 address}.
+LETTERS, SIZE = 0xBFEC5020 + 0x27D4 + 8 * 0x80, [44, 32]
 #: The id of Olympus's "Busy", and the data-model block of the box: its text id, then how far the bar is.
 BUSY_ID, BOX = 1364, 27
 #: Where the firmware shows a panel: d0 is its number and d1 its form. The box is panel 4, in form 2 from a menu. Form 1 is
@@ -52,6 +56,12 @@ def box(lab: Lab) -> str:
     """The text that the box had last."""
     b = lab.block(BOX)
     return text(lab, b[0] | b[1] << 8)
+
+
+def symbols(lab: Lab) -> list[list[int]]:
+    """The width and height of the loaf and of the bicycle in the font in use."""
+    raw = bytes(lab.ask("peek", at=LETTERS, n=16))
+    return [list(struct.unpack_from("<2H", raw, at)) for at in (0, 8)]
 
 
 def boxes(lab: Lab, key: str, ms: int) -> list[str]:
@@ -117,8 +127,10 @@ def jpegs(lab: Lab) -> int:
 @case(FEATURE, on=EMULATOR, new=True, not_on_camera=TWIN, card="raw jpeg", given=raw_edit(), starts=no_display,
       covers=["baking_message/preview", "baking_message/save"])  # fmt: skip
 def test_the_messages(lab: Lab, p: Profile) -> None:
-    """RAW Data Edit says "Baking" while it makes the preview and "Out for delivery" while it saves the JPEG."""
+    """RAW Data Edit shows a loaf and "Baking" while it makes the preview, then a bicycle and "Out for delivery" while it saves
+    the JPEG."""
     assert develop(lab) == [[BAKING], [DELIVERY]]
+    assert symbols(lab) == [SIZE, SIZE]
     assert jpegs(lab) == 2, "no new JPEG"
 
 
@@ -148,6 +160,7 @@ def own_text(lab: Lab) -> None:
     own = text(lab, BUSY_ID)
     lab.saw("the language's text", own)
     assert own != BUSY and develop(lab) == [[own], [own]]
+    assert SIZE not in symbols(lab), "the font of English is loaded"
 
 
 @case(FEATURE, on=EMULATOR, new=True, not_on_camera=TWIN, card="raw jpeg", given=raw_edit(language=JAPANESE), starts=no_display,
@@ -288,7 +301,7 @@ def test_myset(lab: Lab, p: Profile) -> None:
 
 @case(FEATURE, on=CAMERA, seconds=150, shutter=1, card="raw",
       covers=["baking_message/preview", "baking_message/save", "baking_message/off", "baking_message/row"],
-      camera_only=("the box", "the pictures"))  # fmt: skip
+      camera_only=("the box", "the symbols", "the pictures"))  # fmt: skip
 def test_on_the_camera(c: CameraCase) -> None:
     """RAW Data Edit shows my two messages, and "Busy" after I choose Off in the menu. The picture is the same."""
     c.start({10: 4, 111: 2, 363: 0})
@@ -311,5 +324,6 @@ def test_on_the_camera(c: CameraCase) -> None:
 
         made += take_jpegs(c, 1, press)
     c.measure("the box", said, [BAKING, DELIVERY, BUSY, BUSY])
+    c.measure("the symbols", symbols(c.lab), [SIZE, SIZE])
     with Image.open(made[0]["path"]) as on, Image.open(made[1]["path"]) as off:
         c.measure("the pictures", ImageChops.difference(on, off).getbbox(), None)

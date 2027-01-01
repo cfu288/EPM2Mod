@@ -164,6 +164,8 @@ uv run python gen/raw-edit-colors/mkspec.py "$work/raw-edit-colors"
 # then baking-message on raw-edit-colors-9: the two messages of RAW Data Edit and their row in Custom Menu J; it writes the build
 # baking-1
 uv run python gen/baking-message/mkspec.py "$work/baking-message"
+# then baking-symbols on baking-1: a loaf and a bicycle before the two messages; it writes the build baking-2
+uv run python gen/baking-symbols/mkspec.py
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may

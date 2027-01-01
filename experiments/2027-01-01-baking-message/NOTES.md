@@ -113,14 +113,33 @@ The Debug Log has no event for the messages, so that a development writes the sa
   camera. It would change the text on every screen with this box: card work, movies, copying, and printing too. It cannot tell a preview
   from a save.
 
-## 7. Pictures in the box (not built)
+## 7. A loaf and a bicycle before the words (`baking-2`)
 
-A loaf beside "Baking" and a bicycle beside "Out for delivery" can come in two ways.
+`baking-2` is `baking-1` with the spec `baking-symbols`. The box draws a loaf before "Baking", and a bicycle with bread before "Out for
+delivery". Both are as high as a letter, have one color, and stand still. Only block 1 changes, by 704 bytes. No code changes.
 
-| | A symbol in the text | A picture of its own |
+**How.** Each menu language has its own letter font in block 1, and entry 42 is the font of English (V: its 95 letters, and the font in
+memory with English, Japanese and Spanish). A letter is {u16 width, u16 height, u32 address of its data}, at 0x66CFD4 + 8 x its
+number. The two symbols are the letters U+0080 and U+0081.
+
+| Bytes of block 1 | What | What was there |
 |---|---|---|
-| How | The font has symbols that a text names as `@A025@`. The box draws them (V emulator, with two symbols of Olympus) | Panel 4 gets a fifth part. It has a list of four (0x7ED7B928) |
-| Look | One color, 30 pixels high at most, left of the words | Colors, any size. It can move with the bar |
-| Code space | About 76 bytes: both texts move to segment 2, where 256 are free (I) | About 170 bytes (I) |
-| Picture data, in block 1, outside the code space | About 550 bytes for the loaf and 740 for the bicycle (I) | 950 to 1,420 bytes for the loaf, and 920 to 1,200 for the bicycle (V, the format of `gen/raw-edit-colors/icons.py`) |
-| What else uses it | The font. Two numbers that no text uses must be found (U) | Every screen with this box |
+| 0x66D3D4, 16 B | The letters U+0080 and U+0081 of the English font | Zeros: no letter |
+| 0x9B36D4, 632 B | The data of the two symbols | The rest of the second copy of a picture, which `raw-edit-colors` freed. No address in block 1 points there. 22,337 bytes are left |
+| 0x38650E, 18 B, and 0x386F26, 38 B | The English texts 1386 and 1421: the symbol, a space, the words | The words of `baking-1`, with the same text numbers |
+
+**Why not two symbols of the font.** The camera also has 240 symbols that a text names as `@A025@`. Texts name all of them, so none is
+free (V: all texts of the 34 languages).
+
+**Why the two letters are free.** None of the 1,970 English texts has U+0080 or U+0081 (V, the generator checks it). Before, the
+camera drew nothing for them. Not checked: a name from outside with such a letter, for example in a file.
+
+| Check in the emulator, against `raw-edit-colors-9` | Result |
+|---|---|
+| The box in JPEG Edit (Shadow Adj, Aspect, Black & White, Resize) and All Erase | The same pixels |
+| JPEG Edit after a RAW edit that was saved, left with No, or failed | The same pixels |
+| RAW Data Edit with Baking Message Off, and in Japanese and Spanish | The same pixels: no symbol |
+| RAW Data Edit with the messages, also Custom1 and ART BKT | Only the words and the symbol differ: x 295 to 427 for "Baking", x 235 to 486 for "Out for delivery", y 215 to 245 |
+| Every menu screen | Only the three places of section 5 differ |
+
+The places that did not run (section 5) write text 1364. That text has neither letter, so they show no symbol (V code).
