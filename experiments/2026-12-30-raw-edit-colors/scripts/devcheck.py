@@ -224,7 +224,7 @@ def main() -> None:
                 chain = [e[0] for e in x["chain"]]
                 if not (grain or halo) and chain != [e[0] for e in y["chain"]]:
                     bad.append("passes %s" % chain)
-                g, s = 12 * grain, 252 if halo else 0  # Mist High of raw-edit-colors-9
+                g, s = 12 * grain, 85 if halo else 0  # the layer of Mist High, 256 - 171
                 weights = (
                     []
                     if not preview

@@ -1,4 +1,4 @@
-"""Write the spec raw-edit-colors, the log spec and dictionary, and the build raw-edit-colors-9: natural-regions-1 with Saturation,
+"""Write the spec raw-edit-colors, the log spec and dictionary, and the build raw-edit-colors-12: natural-regions-1 with Saturation,
 Color, Hue, Saturation of that color, Luminance, Grain, Mist, Date Stamp and All Edits on the Custom1 and Custom2 strips of RAW Data
 Edit, and with 21:9 and 65:24 in their Aspect row.
 
@@ -45,8 +45,8 @@ sharp, runner = sat.sharp, sat.runner
 NAME, BASE_BUILD, BUILD, LABEL = (
     "raw-edit-colors",
     "natural-regions-1",
-    "raw-edit-colors-9",
-    "2027.04.13",
+    "raw-edit-colors-12",
+    "2027.04.20",
 )
 #: the runs of handlers that hold only tables, and the section in the bytes of each other run, from the lowest address on
 TABLE_AREAS, RAM_AREA = ("p01", "T03", "T09", "n23"), ("m01", "m08")
@@ -179,7 +179,7 @@ EVENTS = [
          "the values, 1 brought them back",
          [{"name": "slot", "format": "dec"}, {"name": "on", "format": "dec"}]),
         ("start", "A RAW development with edits starts. use.edits = 1 colors, 2 the passes of the grain and the date, 4 mist, 8 date, added up; use.mode = the Picture "
-         "Mode; weight = how strong the noise and the glow are, of 256",
+         "Mode; weight.grain = how strong the noise is, of 256; weight.mist = how much of 256 the photo keeps, the layer of the mist has the rest, 0 = no mist",
          [{"name": "use", "format": "hex", "fields": parts("edits", ("slot", SLOT), "mode")},
           {"name": "weight", "format": "hex", "fields": halves(("grain", "dec"), ("mist", "dec"))}]),
         ("table", "The color table of the development is ready: regions = a bit for each of its regions that is on. build.way = what "
@@ -190,9 +190,9 @@ EVENTS = [
           {"name": "build", "format": "hex", "fields": parts(("way", WAYS), "arcs", ("why", WHYS))}]),
         ("off", "A RAW development does not take the color edits of its slot, because its Picture Mode makes no use of them: Dramatic Tone or i-Enhance",
          [{"name": "mode", "format": "dec"}, {"name": "slot", "format": "dec"}]),
-        ("glow", "The small picture is a glow now: light.white = the brightest pixel, "
-         "light.row = the range of the focal length of the RAW, under it also when the lens gives none, pixels = how many of the small picture are over the start, -1 = no memory, so no glow",
-         [{"name": "light", "format": "hex", "fields": parts("white", ("row", MIST_ROWS))}, {"name": "pixels", "format": "sdec"}]),
+        ("glow", "The small picture is the layer of Mist now: light.mean = the mean brightness of the photo, "
+         "light.row = the range of the focal length of the RAW, under it also when the lens gives none, pixels = the pixels of the small picture, -1 = no memory, so no mist",
+         [{"name": "light", "format": "hex", "fields": parts("mean", ("row", MIST_ROWS))}, {"name": "pixels", "format": "sdec"}]),
         ("add", "The adder starts: pass = 0x200000 the grain, 0x400000 the same noise again, moved by 32 pixels, 0x80000 the mist; "
          "weight of 256",
          [{"name": "pass", "format": "hex"}, {"name": "weight", "format": "sdec"}]),
@@ -356,9 +356,9 @@ def main():
         for a, was in zip(swaps[::3], swaps[2::3])
     )
     for n, (name, what) in enumerate((
-        (".crop", "CROP of date.s, and MIST_ROW and SPLIT of develop.s"),
-        (".rows", "BARS, which TABLES of menu.s writes, LAYER of develop.s, and the constants"),
-        (".date", "the date, date.s, and TINT and SHINE of develop.s"),
+        (".crop", "CROP of date.s, and MIST_ROW of develop.s"),
+        (".rows", "BARS, which TABLES of menu.s writes, and the constants"),
+        (".date", "the date, date.s, and SHINE of develop.s"),
         (".blur", "BLUR of develop.s, and ORDERS of date.s"),
         (".two", "USE, READ, CHECK, LOAD, FRESH and ROW of menu.s"),
         (".one", "LINK, TABLES, COPY and LIST of menu.s"),

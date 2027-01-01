@@ -1,0 +1,34 @@
+{
+  "case_differs": [
+    {
+      "case": "Run Custom Script.runs_the_script",
+      "what": "gui",
+      "spec": "card-runner-end-7",
+      "why": "A script ends on the Firmware screen; v2026.12.11 ended it with three half presses of the shutter button"
+    },
+    {
+      "case": "Run Custom Script.refuses_an_unchecked_script",
+      "what": "gui",
+      "spec": "card-runner-end-7",
+      "why": "A script ends on the Firmware screen; v2026.12.11 ended it with three half presses of the shutter button"
+    },
+    {
+      "case": "Run Custom Script.no_script_on_the_card",
+      "what": "gui",
+      "spec": "card-runner-end-7",
+      "why": "A script ends on the Firmware screen; v2026.12.11 ended it with three half presses of the shutter button"
+    },
+    {
+      "case": "snap focus.fn_switches_to_mf",
+      "what": "setting 542",
+      "spec": "snap-focus-2",
+      "why": "Setting 542 holds the mark of Preset MF (gen/snap-focus/keep.s), so Preset MF comes back after a power-off, a Myset and SCN"
+    },
+    {
+      "case": "snap focus.the_lens_is_sent_to_my_distance",
+      "what": "setting 542",
+      "spec": "snap-focus-2",
+      "why": "Setting 542 holds the mark of Preset MF (gen/snap-focus/keep.s), so Preset MF comes back after a power-off, a Myset and SCN"
+    }
+  ]
+}

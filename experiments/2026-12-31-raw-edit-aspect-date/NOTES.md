@@ -627,3 +627,197 @@ not judge the look.
 - The full set took 13.6 minutes with 8 workers beside another job, over the limit of 10 minutes that a unit test sets for a recorded run.
   The record is not in `docs/release-tests/`. A run alone with 14 workers can make it.
 - **Not run on the camera.** The case `mist` has new limits for these values.
+
+## 2027-01-01: Mist on real photos (raw-edit-colors-10)
+
+On three photos from the camera, Mist of raw-edit-colors-9 turned a pink flower red, made the whole sky bluer and brighter, and hardly showed
+around lamps. The model is a mist filter on the lens: lamps glow in their own color, and a surface keeps its color.
+
+### The cause
+
+- `mist.py` gives the camera's Low and High from the JPEGs without Mist: the measured places differ by 3 of 255 at most, and the mean over the small picture is
+  0.5 to 1.2 (V). So changes can be judged on the computer.
+- In the small picture a lamp is a narrow peak of 200 to 250, the sky is 200 to 220 and the pink flower 222 (V). The start test, the strongest channel over
+  180, takes all of them for lights.
+- Each surface then lit itself. The power 4 made that light almost pure red for pink and blue for the sky (V). The power alone is not the fault: with the
+  surfaces out of the lights it can stay, and the reference needs it. The fit error is 4.9 with the power 2 and 6.6 with 1, in an early version (V).
+
+### The change
+
+- **What is a light:** a pixel counts only as far as it is over twice its surroundings. The surroundings are the smoothing of the haze, which `GLOW` now
+  runs once more before it weighs the colors. A wide area has as much light around it as in it, so nothing is left.
+- **The border:** `BLUR` starts each line with its first value, not with black. With black, the sky glowed blue at the left and right border.
+- **Numbers:** start 150 and full at 204 (before, 180 and 255), strength 150 with the half point 64 (194 and 255), haze 5/32 (4/32). Small lamps
+  reach the full glow now. The rows for longer lenses changed in the same way and are not measured.
+- Not taken: less glow where a place is bright itself. It gave bright outlines with steps around the palms. A start at 130 with a steep rise put an orange
+  spot on a museum wall.
+
+### Numbers
+
+Mean R, G, B of 50 x 50 pixels. Old is from the camera, new from `mist.py`.
+
+| Place | Off | Old Low | Old High | New Low | New High |
+|---|---|---|---|---|---|
+| Pink carnation | 222 33 96 | 254 33 99 | 255 33 101 | 222 33 96 | 222 33 96 |
+| Its center | 157 23 63 | 190 23 66 | 223 24 68 | 157 23 63 | 157 23 63 |
+| Light pink | 224 163 181 | 240 166 187 | 252 170 193 | 224 163 181 | 224 163 181 |
+| Sky top | 134 164 200 | 137 170 213 | 140 178 228 | 134 164 200 | 134 164 200 |
+| Sky low | 220 206 201 | 227 213 207 | 236 220 215 | 225 210 204 | 230 214 207 |
+| Beside the red signal | 54 16 22 | 64 18 25 | 75 20 26 | 65 16 22 | 75 16 23 |
+
+Light added 2 to 3 small pixels from a lamp at High, old and new from `mist.py`: red signal 26 and 27, yellow lamp 8 and 26, headlight 2 and 4.
+
+The error against the filter table of the target note is 2.04, before 2.17 (V, Python, the small picture made with a box filter).
+
+### Limits
+
+These limits were set before the numbers were chosen. They are in `mist.py` now.
+
+- The hue of a surface turns by 4 degrees or less (CIELAB).
+- The color of the sky gets stronger by 1.5 or less, and the sky gets brighter by 2 or less.
+- A lamp adds its own color: 26 for the red signal, 20 for the yellow lamp, 6 for the headlight. The other colors get half of that or less.
+
+The limit for bright outlines in the sky came after the first round. The old version fails 16 limits, with those of the two scenes. The new one fails two:
+
+- The low sky, between two palms, gets 3.0 brighter, not 2. A narrow strip of sky looks like a lamp.
+- The headlight gets 4, not 6. It is one or two pixels in the small picture.
+
+### What got worse
+
+- A large light, such as a window, a skylight or a white wall, hardly glows now. A real filter lifts the dark places beside it.
+- A red signal in front of the bright sky has no glow of its own.
+- The corners of a wide colored area can still get a little light: up to 23 of 255 in the day scene.
+
+### Size
+
+The code is 45 B longer, in the same handlers of the printing and PENPAL commands. 45 B are left there. No more RAM or picture memory is used. `GLOW` smooths nine
+times, not eight.
+
+### Checks
+
+- `scripts/mist_check.py`: `GLOW` equals `mist.py` in every byte for ten pictures (V emulator). Noise and a white picture give no glow any more, so
+  there is a new one with many small lamps.
+- It takes 19 to 23 million instructions, about 10 % more than raw-edit-colors-9 (V emulator). The time on the camera is U.
+- `devcheck.py`: 48 developments, every picture taken is given back (V emulator).
+- The emulator cases of the RAW edits pass: 216 runs of four test files, none failed. `hookcheck`, `boot-test` and `update-path-test` pass for both images.
+- The Disable IBIS image passes the start-up checks with the menu comparison.
+- The full emulator set was not run. It waits for the build that also has the messages of RAW Data Edit.
+- **Not run on the camera.** The case `mist` has new limits from `mist_raw.py`, about half to one and a half times its numbers.
+
+## 2027-01-01: Mist as a veil (raw-edit-colors-11)
+
+On the three photos, raw-edit-colors-10 kept the colors and had three faults: High was almost the same as Off on the flowers, a bright window gave nothing to the
+dark places beside it, and there was an orange patch on the museum floor and a red one on a dark red petal, both without a lamp. The patches
+came from the lamp test: the floor is 184 and the petals are about 200 in the small picture, as bright as the red signals (199 to 209).
+
+### The change
+
+- **A veil beside everything bright.** A mist filter scatters light, so a place gains half (64/128) of what its wide surroundings have more than the place
+  itself, for each of R, G and B, as light (the squares of the numbers). A wide surface has the same light around it, so it gains nothing and keeps its color.
+  The place is smoothed first, so the edges of the palms get no steps.
+- **Back to the numbers of the picture** by a square root, with the brightness of the strongest channel for all three. With an own root for each
+  channel the pink flower turned by 4.5 to 6.7 degrees. 30 more in the root keeps black from rising too much: without it the dark around the
+  lanterns of the reference rose by 68 and the filter's by 26.
+- **Lamps** keep their glow in their own color. A lamp is now over 185, and over twice its wide surroundings. The lamps do not count for the veil: a clipped
+  lamp is white in its middle, and with a veil alone a red or green lamp glowed almost white (the other colors 0.98 and 1.06 of its own; now 0.42 and 0.69 or less).
+- The haze of the lamps is gone. The veil takes its place and its memory.
+
+### Limits
+
+Set before the tuning: the hue of a surface turns by 4 degrees or less, a sky gets no stronger color, no glow without a lamp or a wide bright area, and a clear
+step from Off to Low to High. `mist.py` has them, on six photos: the three from the camera, and the JPEGs inside three more RAWs. Four limits of the
+day and night scenes were raised, because a veil beside a white wall is wanted now.
+
+All scene limits pass. On the photos, 4 fail (V, Python):
+
+- The wall and the beam beside the museum's skylight get 5.5 and 5.1 lighter (CIELAB) at High, not 6.
+- The red signal adds 24 of its own color 2 to 3 small pixels out, not 26, and the veil of the sky adds 21 of the other colors there, not 12 or less.
+
+| Place, mean R G B | Off | raw-edit-colors-10 High | Low | High |
+|---|---|---|---|---|
+| Pink carnation | 222 33 96 | 222 33 96 | 223 37 101 | 223 41 105 |
+| Dark leaf | 60 79 49 | U | 79 93 67 | 97 107 85 |
+| Leaf by the window | 60 77 54 | U | 75 84 63 | 91 92 73 |
+| Wall by the skylight | 121 104 84 | U | 127 111 92 | 134 118 99 |
+| Museum floor, top left | 145 107 82 | U | 146 108 83 | 147 109 83 |
+| Sky low | 220 206 201 | 230 214 207 | 220 206 201 | 220 206 201 |
+
+The error against the filter table of the target note is 3.8, before 2.0 (V, Python). At High the glow is wider than the filter's: 32 and 26 at 1.7 %.
+
+### What is worse
+
+- Thick palm crowns before a bright sky get a soft gray spot in their middle at High.
+- Colored things in the dark can count as lamps: yellow steel before a dark blue sky glows a little.
+- The rows for longer lenses are not measured.
+
+### Checks
+
+- `mist_check.py`: `GLOW` equals `mist.py` in every byte for ten pictures (V emulator). It takes 19 to 31 million instructions, about 20 % more than
+  raw-edit-colors-10 on the night scene. The time on the camera is U.
+- `devcheck.py`: 48 developments, every picture taken is given back (V emulator). 216 runs of the RAW edit cases, the unit and component tests, `hookcheck`, `boot-test`
+  and `update-path-test` pass. The Disable IBIS image passes the start-up checks with the menu comparison.
+- The full emulator set was not run. **Not run on the camera.** The case `mist` has new limits from `mist_raw.py`, about half to one and a half times its numbers.
+
+## 2027-01-01: Mist fitted to photos through a real filter (raw-edit-colors-12)
+
+The veil of raw-edit-colors-11 added light only. It had no softer contrast, and Low and High were hard to tell from Off on most photos. This version is fitted to
+five pairs of photos by other people, each without and with a Black Pro-Mist 1/4: lanterns at night, a yard in two lenses, a sky, and a harbor at night. The photos are
+for measuring only and are not in the repository.
+
+### What the pairs show
+
+- Dark places get lighter, and more so in a bright scene: the darkest 1 % goes from 1 to 4 at night, and from 41 to 79 under a bright sky.
+- Bright places get no brighter. The brightest 1 % is 247 and 242 for the lanterns, 254 and 254 for the sky.
+- About half of the scattered light spreads over the whole picture. An extra gain for the light of lamps did not make the fit better.
+- Beside a red lantern the dark gets red. In the two yard photos the colors fade to 77 to 86 % of their strength.
+
+### A target that was wrong
+
+A formula for a strong filter was the target for a short time. It added light around each bright surface, so windows and white paper grew into white areas without
+detail. No pair shows this. It is withdrawn, and nothing here was tuned to it. A plain mix of 2/3 photo and 1/3 blurred photo was wrong too: it made the
+lanterns gray (208, the real filter has 240).
+
+### The change
+
+- **The photo gets a weight below 256.** High is 171/256 of the photo and 85/256 of a layer, Low is 213 and 43, half as much. Olympus's own fourth pass of Soft Focus writes
+  two weights that add up to 256, 150 and 106, so the adder takes them (V, firmware code). Our use of it is U until a camera test.
+- **The brightness of the layer** is 136/256 of the blurred photo and a haze from the mean of the photo, which grows faster than the mean. From a brightness of 80 on, the layer
+  becomes more and more the small picture itself, so lanterns and white places stay bright.
+- **The color of the layer** is 150/256 of the place and 105/256 of its surroundings, more beside a light in the dark. So colors do not fade as they do with the real filter. This is a
+  choice, not a fit.
+- There is no lamp test, no square root and no change to R, G and B. `LAYER`, `SPLIT` and `TINT` are gone.
+- The log event `glow` has the mean brightness and the number of pixels of the small picture now, and `start` has the weight of the photo.
+
+### Result
+
+All at High, three aligned pairs, from `mist.py` (V, Python). "R, G, B model" is the other form that was fitted: 0.945 of the photo and light from the cubes of
+the brightness, for each of R, G and B alone.
+
+| | No filter | Real filter | R, G, B model | raw-edit-colors-12 |
+|---|---|---|---|---|
+| Mean difference from the real photo | 17.0 | 0 | 15.0 | 12.6 |
+| Difference of the tones: lanterns, yard, sky | 5.8, 11.4, 12.7 | 0 | 3.6, 6.0, 7.5 | 2.9, 3.8, 4.3 |
+| Lanterns | 247 208 199 | 240 188 179 | 237 202 195 | 239 199 190 |
+| Strong red | 184 58 31 | 160 59 39 | 183 65 39 | 168 54 29 |
+| Dark red beside the lanterns | 28 5 2 | 51 12 5 | 42 13 10 | 40 11 5 |
+| Color strength of the flower photo | 100 % | U | 78 to 79 % | 98 to 103 % |
+| Large near-white areas of our photos | 0 | U | -12 to -13 | -0.3 to -0.8 |
+
+In all photos and made scenes the share of pixels of 250 or more does not grow. The hue of the surfaces in our photos turns by 2.9 degrees or less.
+
+### What is open or worse
+
+- The glow in the dark is weaker than the real one: 40, not 51, beside the lanterns. A higher `COLOR` gives 42 to 45, but makes the daylight photos up to 21 % more colorful.
+- The glow beside a small lamp is weak: on the made chart 12 in brightness and 5 in color at High. raw-edit-colors-11 had 34 in brightness, on an earlier chart.
+- Black under a bright sky rises to 63, the real filter's to 79.
+- Small bright lights lose brightness, 18 for the headlights at dusk. The real filter takes 8 to 44 from small lights in the three pairs.
+- The numbers for longer lenses are not measured.
+
+### Checks
+
+- `mist_check.py`: `GLOW` equals `mist.py` in every byte for ten pictures (V emulator). It takes 3 to 5 million instructions, a quarter or less of raw-edit-colors-11. The time on the
+  camera is U.
+- `devcheck.py` passes, and every picture taken is given back (V emulator). The 216 runs of the RAW edit cases, the unit and component tests, `hookcheck`, `boot-test`
+  and `update-path-test` pass. The Disable IBIS image passes the start-up checks with the menu comparison.
+- The full emulator set was not run. **Not run on the camera.** The case `mist` develops the new chart and has limits of about half to one and a half times the numbers from `mist_raw.py`.
+- The code of raw-edit-colors uses 7313 B, and 385 B are left in its blocks. Nothing new is in segment 1 or the kernel range.
