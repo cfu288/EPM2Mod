@@ -169,6 +169,9 @@ def test_gray_in_automatic_modes(lab: Lab, p: Profile) -> None:
 MIDDLE, TARGETS = 17, 35
 #: How much the light at the two targets must differ (EV), and the least change of the exposure that follows it.
 CONTRAST, FOLLOWED = 1.0, 0.33
+#: The middle target of the first photo is darker than this (EV) only when the room is: -1.5 to -2.6 in 18 passes, -4.9 at
+#: night with no lamp.
+TOO_DARK = -3.5
 #: A part of the picture is black or white below and above these levels; the most of it at a target.
 BLACK, WHITE, LOST = 8, 250, 0.1
 
@@ -234,6 +237,9 @@ def test_exposure_follows_the_af_target(c: CameraCase) -> None:
     at = light(Path(one[0]["path"]))
     c.notes["light at the targets (EV)"] = {t: round(ev, 1) for t, ev in at.items()}
     c.require("light at the middle target", MIDDLE in at, "black or white")
+    # with too little light the first photo is at the longest time already, and the second cannot differ
+    lit = f"{at[MIDDLE]:.1f} EV"
+    c.require("the middle target is not too dark", at[MIDDLE] >= TOO_DARK, lit)
     second = second_target(at, MIDDLE)
     c.notes["second target"] = second
     brighter = at[second] - at[MIDDLE]

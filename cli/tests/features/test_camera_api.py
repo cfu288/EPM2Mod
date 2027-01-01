@@ -22,7 +22,7 @@ from cameralab import CameraLab
 from envs import REPORTS, ROOT
 from fanout import Profile
 from feature_checks import with_card
-from featurecases import DERIVED, UNSTEADY, CameraCase, case
+from featurecases import DERIVED, UNSTEADY, CameraCase, NotRun, case
 from featurelab import Lab, LabLink
 from PIL import Image
 
@@ -159,7 +159,9 @@ def pack() -> bytes:
             f"--film=ART{n}={name.lower().replace(' ', '-')}"
             for n, name in FILMS.items()
         ]
-        subprocess.run(make, check=True, capture_output=True)
+        made = subprocess.run(make, capture_output=True, text=True)
+        if made.returncode:  # such as a copy of the repository without its release tags
+            raise NotRun(f"no look pack: {made.stderr.strip()}")
         return file.read_bytes()
 
 
