@@ -83,10 +83,19 @@ until the last JPEG, the box says "Out for delivery", also while the camera deve
 | Baking Message Off: every screen of a RAW edit, pixel by pixel | The same as on `raw-edit-colors-9` (V emulator) |
 | Baking Message On: the first 64 KB of the JPEG | The same bytes as on `raw-edit-colors-9` (V emulator, whose pictures are empty) |
 | Reset Basic and Full, loading a Myset, power-off | The choice stays (V emulator) |
+| Every menu screen, against `raw-edit-colors-9` | Only the new row and the two rows below it in group J differ (V emulator) |
+| Every emulator case of every feature, four starts each | 1,431 pass, 9 skipped (V emulator) |
+| The start and the firmware update, both images | The same as stock (V emulator) |
 | The pixels of a real photo | U, the case `on_the_camera` compares them |
 
-Not checked, with what the code shows: about ten more places write text 1364, such as movie editing, copying, and the PENPAL screens.
-None of their bytes changed, and each writes its own record before it shows the box (V code for the record, no run).
+Text 1364 is loaded at 37 places. The build changes two of them, 0x7EDF8076 and 0x7EDFAA0D. At the other 35, every byte up to 64 bytes
+before and after is the same as on `raw-edit-colors-9`, so each still writes 1364 into its own record (V, byte comparison). Fifteen of
+them are JPEG Edit (0x7EDF9096 to 0x7EDFA449).
+
+All Erase ran and uses one of the next 15 places. The other 14 did not run: 0x7ED0D3E7, 0x7EDE1C14,
+0x7EDE4442, 0x7EDE46F5, 0x7EDE494D, 0x7EDE4B14, 0x7EDE4CEC, 0x7EDE99E1, 0x7EDEF6DD,
+0x7EDEF7AC, 0x7EDEFB7B, 0x7EDFAC86, 0x7EDFAFAE, 0x7EDFB35E, and 0x7EDFB4FE. Movies, copying, and the PENPAL and print screens are among
+them (I).
 
 The card was never full in a test. The failed edit stands in for it.
 
@@ -103,3 +112,15 @@ The Debug Log has no event for the messages, so that a development writes the sa
 - **One shared change.** About 50 bytes in the routine that stores the record, 0x7ECEF667 (I). It runs for every menu block of the
   camera. It would change the text on every screen with this box: card work, movies, copying, and printing too. It cannot tell a preview
   from a save.
+
+## 7. Pictures in the box (not built)
+
+A loaf beside "Baking" and a bicycle beside "Out for delivery" can come in two ways.
+
+| | A symbol in the text | A picture of its own |
+|---|---|---|
+| How | The font has symbols that a text names as `@A025@`. The box draws them (V emulator, with two symbols of Olympus) | Panel 4 gets a fifth part. It has a list of four (0x7ED7B928) |
+| Look | One color, 30 pixels high at most, left of the words | Colors, any size. It can move with the bar |
+| Code space | About 76 bytes: both texts move to segment 2, where 256 are free (I) | About 170 bytes (I) |
+| Picture data, in block 1, outside the code space | About 550 bytes for the loaf and 740 for the bicycle (I) | 950 to 1,420 bytes for the loaf, and 920 to 1,200 for the bicycle (V, the format of `gen/raw-edit-colors/icons.py`) |
+| What else uses it | The font. Two numbers that no text uses must be found (U) | Every screen with this box |
