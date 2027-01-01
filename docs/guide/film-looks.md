@@ -107,7 +107,7 @@ The film simulations from the [RawTherapee Film Simulation Collection](https://r
 
 ## Limits
 
-- Film simulations change color and tone only. There is no halation and no grain.
+- Film simulations change color and tone only. You can add grain and a soft glow to a RAW photo with the [edits in RAW Data Edit](raw-edits.md).
 - There is no color wheel. The camera has a 12-color stage for photos only (not live view or movies). EPM2Mod does not change it ([details](../dev/feasibility.md#color-wheel-and-twelve-color-editors)).
 - Movies apply only part of each film simulation.
 - Filter Type and Add Effects are not tested with film simulations.
