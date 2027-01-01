@@ -749,3 +749,11 @@ The error against the filter table of the target note is 3.8, before 2.0 (V, Pyt
 - Thick palm crowns before a bright sky get a soft gray spot in their middle at High.
 - Colored things in the dark can count as lamps: yellow steel before a dark blue sky glows a little.
 - The rows for longer lenses are not measured.
+
+### Checks
+
+- `mist_check.py`: `GLOW` equals `mist.py` in every byte for ten pictures (V emulator). It takes 19 to 31 million instructions, about 20 % more than
+  raw-edit-colors-10 on the night scene. The time on the camera is U.
+- `devcheck.py`: 48 developments, every picture taken is given back (V emulator). 216 runs of the RAW edit cases, the unit and component tests, `hookcheck`, `boot-test`
+  and `update-path-test` pass. The Disable IBIS image passes the start-up checks with the menu comparison.
+- The full emulator set was not run. **Not run on the camera.** The case `mist` has new limits from `mist_raw.py`, about half to one and a half times its numbers.
