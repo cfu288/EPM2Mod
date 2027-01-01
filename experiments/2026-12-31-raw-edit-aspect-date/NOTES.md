@@ -703,3 +703,49 @@ times, not eight.
 - The Disable IBIS image passes the start-up checks with the menu comparison.
 - The full emulator set was not run. It waits for the build that also has the messages of RAW Data Edit.
 - **Not run on the camera.** The case `mist` has new limits from `mist_raw.py`, about half to one and a half times its numbers.
+
+## 2027-01-01: Mist as a veil (raw-edit-colors-11)
+
+On the three photos, raw-edit-colors-10 kept the colors and had three faults: High was almost the same as Off on the flowers, a bright window gave nothing to the
+dark places beside it, and there was an orange patch on the museum floor and a red one on a dark red petal, both without a lamp. The patches
+came from the lamp test: the floor is 184 and the petals are about 200 in the small picture, as bright as the red signals (199 to 209).
+
+### The change
+
+- **A veil beside everything bright.** A mist filter scatters light, so a place gains half (64/128) of what its wide surroundings have more than the place
+  itself, for each of R, G and B, as light (the squares of the numbers). A wide surface has the same light around it, so it gains nothing and keeps its color.
+  The place is smoothed first, so the edges of the palms get no steps.
+- **Back to the numbers of the picture** by a square root, with the brightness of the strongest channel for all three. With an own root for each
+  channel the pink flower turned by 4.5 to 6.7 degrees. 30 more in the root keeps black from rising too much: without it the dark around the
+  lanterns of the reference rose by 68 and the filter's by 26.
+- **Lamps** keep their glow in their own color. A lamp is now over 185, and over twice its wide surroundings. The lamps do not count for the veil: a clipped
+  lamp is white in its middle, and with a veil alone a red or green lamp glowed almost white (the other colors 0.98 and 1.06 of its own; now 0.42 and 0.69 or less).
+- The haze of the lamps is gone. The veil takes its place and its memory.
+
+### Limits
+
+Set before the tuning: the hue of a surface turns by 4 degrees or less, a sky gets no stronger color, no glow without a lamp or a wide bright area, and a clear
+step from Off to Low to High. `mist.py` has them, on six photos: the three from the camera, and the JPEGs inside three more RAWs. Four limits of the
+day and night scenes were raised, because a veil beside a white wall is wanted now.
+
+All scene limits pass. On the photos, 4 fail (V, Python):
+
+- The wall and the beam beside the museum's skylight get 5.5 and 5.1 lighter (CIELAB) at High, not 6.
+- The red signal adds 24 of its own color 2 to 3 small pixels out, not 26, and the veil of the sky adds 21 of the other colors there, not 12 or less.
+
+| Place, mean R G B | Off | raw-edit-colors-10 High | Low | High |
+|---|---|---|---|---|
+| Pink carnation | 222 33 96 | 222 33 96 | 223 37 101 | 223 41 105 |
+| Dark leaf | 60 79 49 | U | 79 93 67 | 97 107 85 |
+| Leaf by the window | 60 77 54 | U | 75 84 63 | 91 92 73 |
+| Wall by the skylight | 121 104 84 | U | 127 111 92 | 134 118 99 |
+| Museum floor, top left | 145 107 82 | U | 146 108 83 | 147 109 83 |
+| Sky low | 220 206 201 | 230 214 207 | 220 206 201 | 220 206 201 |
+
+The error against the filter table of the target note is 3.8, before 2.0 (V, Python). At High the glow is wider than the filter's: 32 and 26 at 1.7 %.
+
+### What is worse
+
+- Thick palm crowns before a bright sky get a soft gray spot in their middle at High.
+- Colored things in the dark can count as lamps: yellow steel before a dark blue sky glows a little.
+- The rows for longer lenses are not measured.

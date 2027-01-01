@@ -1,11 +1,11 @@
-"""The edit Mist in Python: a glow around the lights of a picture, in the color of each light. GLOW in gen/raw-edit-colors/develop.s does
+"""The edit Mist in Python: a glow around the lamps of a picture, in the color of each lamp, and a weak veil beside everything bright. GLOW in gen/raw-edit-colors/develop.s does
 the same steps with whole numbers (mist_check.py compares the two).
 
     uv run python experiments/2026-12-31-raw-edit-aspect-date/scripts/mist.py [SHEETS [PHOTOS]]
 
 Without SHEETS it checks the limits below on a night scene and a day scene made from numbers. The exit status is 0 if all pass. With SHEETS,
 a folder, it also writes night.png and day.png: no edit, the red halation of raw-edit-colors-7 at 7, Mist Low and High. With PHOTOS, the folder of
-the camera's JPEGs of PATCHES without Mist (P3250060-off.jpg and so on, the owner's, not in git), it checks the limits on them too.
+the JPEGs of PATCHES without Mist (P3250060-off.jpg and so on, the owner's, not in git), it checks the limits on them too.
 The numbers of Mist are in gen/raw-edit-colors/glow.py. The enlargement of the small picture is a bilinear one here. On those photos the camera's own
 Mist of raw-edit-colors-9 differs from this by 0.5 to 1.2 of 255 (mean of the small picture).
 """
@@ -24,13 +24,19 @@ import glow as G  # noqa: E402
 
 W, H = 1600, 1200
 TO_YCC = np.array([[0.299, 0.587, 0.114], [-0.168736, -0.331264, 0.5], [0.5, -0.418688, -0.081312]])
-#: Places in the photos, as shares of the width and the height: surfaces that keep their color, sky, and lamps in front of something dark, with
-#: their own channels and the least that each of them gets
+#: Places in the photos, as shares of the width and the height: surfaces that keep their color, sky, dark places beside something wide and bright, and
+#: lamps in front of something dark, with their own channels and the least that each of them gets
 PATCHES = {
-    "P3260131": {"surface": {"pink carnation": (0.86, 0.27), "its center": (0.80, 0.25), "dark red": (0.43, 0.35), "light pink": (0.17, 0.62),
-                             "leaf": (0.72, 0.93), "green leaf": (0.93, 0.66)}},
+    "P3260131": {"surface": {"pink carnation": (0.86, 0.27), "its center": (0.80, 0.25), "dark red": (0.43, 0.35), "its petal": (0.52, 0.36),
+                             "light pink": (0.17, 0.62), "leaf": (0.72, 0.93), "green leaf": (0.93, 0.66)},
+                 "dark": {"leaf by the window": (0.475, 0.19), "dark leaf": (0.13, 0.75)}},
+    "P3290068": {"surface": {"floor, top left": (0.206, 0.083), "floor": (0.30, 0.20)},
+                 "dark": {"wall by the skylight": (0.66, 0.5), "beam by the skylight": (0.945, 0.75)}},
     "P3250060": {"sky": {"sky top": (0.4, 0.12), "sky low": (0.55, 0.66)},
                  "lamp": {"red signal": (0.928, 0.665, (0,), 26), "yellow lamp": (0.655, 0.875, (0, 1), 20), "headlight": (0.117, 0.83, (0, 1, 2), 6)}},
+    "P3260168": {"sky": {"blue sky": (0.1, 0.1)}},
+    "PA300151": {"surface": {"grass": (0.25, 0.5)}, "dark": {"palm crown": (0.73, 0.79)}},
+    "PA280249": {"surface": {"big leaf": (0.84, 0.55)}},
 }  # fmt: skip
 WHITE, BLUE, MAGENTA, RED, GREEN = (190, 300), (1010, 300), (1290, 300), (740, 420), (740, 540)
 
@@ -56,33 +62,40 @@ def smooth(a: np.ndarray, passes: tuple[int, ...]) -> np.ndarray:
     return a
 
 
-def layer(strength: np.ndarray, color: np.ndarray) -> np.ndarray:
-    """Light in a color whose strongest channel counts as 1, to the power 4."""
-    top = color.max(2)
-    q = (color << 8) // np.maximum(top, 1)[..., None]
-    for _ in range(2):
-        q = q * q >> 8
-    return strength[..., None] * q
+def lamps(strongest: np.ndarray, wide: tuple[int, ...]) -> np.ndarray:
+    """How much of a lamp each pixel is, 0 to 255. A sky or a flower has as much around it, so it is none."""
+    return np.clip((strongest - np.maximum(G.START, 2 * smooth(strongest, wide))) * G.GAIN >> 6, 0, 255)
+
+
+def veil(place: np.ndarray, around: np.ndarray) -> np.ndarray:
+    """How much brighter the light makes a place that its wide surroundings have more than it. It is the same light for R, G and B, so the
+    color stays. In the camera a loop counts the steps."""
+    light = np.maximum(around - place * place, 0) * G.VEIL >> 7
+    twice, steps = 2 * (place.max(2) + G.TOE)[..., None], np.zeros_like(light)
+    for bit in (128, 64, 32, 16, 8, 4, 2, 1):
+        more = steps + bit
+        steps = np.where(more * (more - 1 + twice) <= light, more, steps)
+    return steps
 
 
 def mist(small: np.ndarray, focal: int = 0) -> tuple[np.ndarray, int, int]:
-    """The small picture (Y, Cb, Cr) as a glow, and the log's numbers: the brightest pixel and the pixels over the start."""
-    near, wide, strong, half, weak, *_ = G.row(focal)
-    rgb_, y = split(small), small[..., 0].astype(int)
-    top_channel = rgb_.max(2)
-    top = int(top_channel.max())
-    m = np.clip((top_channel - G.START) * G.GAIN >> 6, 0, 255)
-    count = int((m > 0).sum())
-    m = np.maximum(m - (smooth(m << 8, wide) * G.AROUND >> 8), 0)  # less the surroundings: a sky or a flower is no lamp
+    """The small picture (Y, Cb, Cr) as the light to add, and the log's numbers: the brightest pixel and the pixels of lamps."""
+    near, wide, strong, half, *_ = G.row(focal)
+    rgb_ = split(small)
+    strongest = rgb_.max(2)
+    lamp = lamps(strongest, wide)
     # the color comes from the colored pixels: a clipped lamp has its color only at its edge
-    weight = m * ((top_channel - rgb_.min(2)) * G.PURE // np.maximum(top_channel, 1) + G.PALE) >> 8
-    color = rgb_ * weight[..., None]
-    light, haze = smooth(m << 8, near), smooth(m << 8, wide)
-    out = layer((light * strong << 4) // (light + (half << 8)), smooth(color, near)) + layer(haze * weak >> 12, smooth(color, wide))
-    room = 255 - np.maximum(y, m)  # a place that is bright itself gets less
-    out = np.minimum((out >> 8) * room[..., None] >> 8, 254 * 16)
+    weight = lamp * ((strongest - rgb_.min(2)) * G.PURE // np.maximum(strongest, 1) + G.PALE) >> 8
+    light, color = smooth(lamp << 8, (near,)), smooth(rgb_ * weight[..., None], (near,))
+    color = (color << 8) // np.maximum(color.max(2), 1)[..., None]  # its strongest channel counts as 1, to the power 4
+    for _ in range(2):
+        color = color * color >> 8
+    glow = ((light * strong << 4) // (light + (half << 8)))[..., None] * color
+    glow = glow * (255 - strongest)[..., None] >> 16  # a place that is bright itself gets less
+    around = smooth(rgb_ * rgb_ * (255 - lamp)[..., None] >> 8, wide)  # a lamp has its glow already
+    out = np.minimum(glow + 16 * veil(smooth(rgb_, (near,)), around), 254 * 16)
     back = np.array(G.FROM_RGB).reshape(3, 3)
-    return (out @ back.T + [1024, 128 * 2048 + 1024, 128 * 2048 + 1024]) >> 11, top, count
+    return (out @ back.T + [1024, 128 * 2048 + 1024, 128 * 2048 + 1024]) >> 11, int(strongest.max()), int((lamp > 0).sum())
 
 
 def halation(small: np.ndarray) -> np.ndarray:
@@ -219,16 +232,18 @@ def limits() -> list[tuple[str, float, bool]]:
     check("small white lamp, 5 to 13 pixels out: the least of R, G and B that is added, 12 or more", small_lamp.min(), lambda v: v >= 12)
     most = lambda ys, xs: abs(change[slice(*ys), slice(*xs)]).max()  # noqa: E731
     check("night, the middle of the white lamp: change, 0", abs(change[away(WHITE) < 22]).max(), lambda v: v == 0)
-    check("night, far from the lights: change, 2 or less", most((1000, H), (0, W)), lambda v: v <= 2)
+    check("night, far from the lights: change, 10 or less", most((1000, H), (0, W)), lambda v: v <= 10)
     ycc = camera(day())
     change = add(ycc, mist(shrink(ycc))[0], G.row(0)[-1]) - rgb(ycc)
     for what, ys, xs, limit in (
         ("the red area", (705, 995), (205, 495), 30), ("beside the red area", (720, 980), (130, 195), 30),
-        ("the ground below the horizon", (601, 640), (20, 540), 5), ("the dark window in the white wall", (670, 740), (1015, 1065), 10),
-        ("10 pixels beside the wall", (650, 800), (1308, 1314), 15), ("the middle of the wall", (780, 880), (1100, 1280), 2),
-        ("the sky away from the clouds", (20, 60), (1300, W), 3), ("the middle of the pink area", (720, 830), (630, 730), 5),
+        ("the ground below the horizon", (601, 640), (20, 540), 20), ("10 pixels beside the wall", (650, 800), (1308, 1314), 25), ("the middle of the wall", (780, 880), (1100, 1280), 2),
+        ("the sky away from the clouds", (20, 60), (1300, W), 3), ("the middle of the pink area", (720, 830), (630, 730), 15),
     ):  # fmt: skip
         check(f"day, {what}: change, {limit} or less", most(ys, xs), lambda v, limit=limit: v <= limit)
+    window = change[670:740, 1015:1065].mean((0, 1))
+    check("day, the dark window in the white wall: brighter by, 20 or more", window.min(), lambda v: v >= 20)
+    check("day, the dark window: how far R, G and B differ, 6 or less", np.ptp(window), lambda v: v <= 6)
     return out
 
 
@@ -238,7 +253,8 @@ def photo_limits(folder: Path) -> list[tuple[str, float, bool]]:
     for name, kinds in PATCHES.items():
         old = np.asarray(Image.open(folder / f"{name}-off.jpg").convert("RGB")).astype(np.float32)
         ycc, (h, w, _) = old @ TO_YCC.T + [0, 128, 128], old.shape
-        new = add(ycc, mist(shrink(ycc))[0], G.row(0)[-1])
+        glow = mist(shrink(ycc))[0]
+        low, new = (add(ycc, glow, part) for part in G.row(0)[-2:])
         for kind, places in kinds.items():
             for what, (x, y, *lamp) in places.items():
                 px, py = int(x * w), int(y * h)
@@ -252,16 +268,21 @@ def photo_limits(folder: Path) -> list[tuple[str, float, bool]]:
                         out.append((f"{what}: the other colors, half of it or less", round(float(others.max()), 1), bool(others.max() <= light / 2)))
                     continue
                 box = np.s_[py - 25 : py + 25, px - 25 : px + 25]
-                a, b = old[box].mean((0, 1)), new[box].mean((0, 1))
-                print("    ", what, a.astype(int), "->", b.astype(int))
+                a, half, b = (picture[box].mean((0, 1)) for picture in (old, low, new))
+                print("    ", what, a.astype(int), "->", half.astype(int), b.astype(int))
+                more, bright, some = lab(b)[1] - lab(a)[1], lab(b)[0] - lab(a)[0], lab(half)[0] - lab(a)[0]
                 if kind == "surface":
                     out.append((f"{what}: turn of the hue, 4 degrees or less", round(turned(a, b), 1), turned(a, b) <= 4))
+                    out.append((f"{what}: stronger color, 3 or less", round(more, 1), more <= 3))
+                elif kind == "dark":
+                    out.append((f"{what}: brighter at High, 6 or more", round(bright, 1), bright >= 6))
+                    out.append((f"{what}: Low over High, 0.35 to 0.7", round(some / bright, 2), 0.35 <= some / bright <= 0.7))
                 else:
-                    more = lab(b)[1] - lab(a)[1]
                     out.append((f"{what}: stronger color, 1.5 or less", round(more, 1), more <= 1.5))
-                    out.append((f"{what}: brighter, 2 or less", round(lab(b)[0] - lab(a)[0], 1), lab(b)[0] - lab(a)[0] <= 2))
-        if "sky" in kinds:  # no bright outline around what stands before the sky
-            value = float(np.percentile(resize(new - old, (160, 120), Image.Resampling.BOX)[:60, :120].max(2), 98))
+                    out.append((f"{what}: brighter, 2 or less", round(bright, 1), bright <= 2))
+        if "lamp" in kinds:  # no bright outline in the sky around what stands before it
+            added, sky = resize(new - old, (160, 120), Image.Resampling.BOX)[:60, :120].max(2), shrink(ycc)[:60, :120, 0] > 110
+            value = float(np.percentile(added[sky], 98))
             out.append(("sky, 98 % of it: brighter by, 10 or less", round(value, 1), value <= 10))
     return out
 

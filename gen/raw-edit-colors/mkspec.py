@@ -1,4 +1,4 @@
-"""Write the spec raw-edit-colors, the log spec and dictionary, and the build raw-edit-colors-10: natural-regions-1 with Saturation,
+"""Write the spec raw-edit-colors, the log spec and dictionary, and the build raw-edit-colors-11: natural-regions-1 with Saturation,
 Color, Hue, Saturation of that color, Luminance, Grain, Mist, Date Stamp and All Edits on the Custom1 and Custom2 strips of RAW Data
 Edit, and with 21:9 and 65:24 in their Aspect row.
 
@@ -45,8 +45,8 @@ sharp, runner = sat.sharp, sat.runner
 NAME, BASE_BUILD, BUILD, LABEL = (
     "raw-edit-colors",
     "natural-regions-1",
-    "raw-edit-colors-10",
-    "2027.04.16",
+    "raw-edit-colors-11",
+    "2027.04.18",
 )
 #: the runs of handlers that hold only tables, and the section in the bytes of each other run, from the lowest address on
 TABLE_AREAS, RAM_AREA = ("p01", "T03", "T09", "n23"), ("m01", "m08")

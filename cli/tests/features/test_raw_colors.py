@@ -266,7 +266,7 @@ def mist_row(lab: Lab) -> int:
     """The row of the table of Mist that the last development used, one for each range of focal lengths."""
     syms = spec("raw-edit-colors")
     (at,) = struct.unpack("<I", lab.peek(syms["MIST_AT"], 4))
-    return int(at - syms["MIST"]) // 12
+    return int(at - syms["MIST"]) // 10
 
 
 @case(
@@ -1234,13 +1234,13 @@ def test_mist(c: CameraCase) -> None:
     ]
     white, blue, red, green, *still = changes
     c.notes["Y, Cb and Cr of the glow"] = [[round(v, 1) for v in x] for x in changes]
-    # mist_raw.py: 30 for the white lamp; Cb +20 for the blue, Cr +21 for the red, Cb -12 and Cr -16 for the green one
-    limits(c, "the glow, light of the white lamp", white[0], 16, 45)
+    # mist_raw.py: 34 for the white lamp; Cb +29 for the blue, Cr +31 for the red, Cb -19 and Cr -24 for the green one
+    limits(c, "the glow, light of the white lamp", white[0], 17, 51)
     limits(c, "the glow, color of the white lamp", max(map(abs, white[1:])), 0, 5)
-    limits(c, "the glow, Cb of the blue lamp", blue[1], 11, 35)
-    limits(c, "the glow, Cr of the red lamp", red[2], 11, 35)
-    limits(c, "the glow, Cr of the green lamp", green[2], -28, -9)
-    limits(c, "the glow, Cb of the green lamp", green[1], -22, -7)
+    limits(c, "the glow, Cb of the blue lamp", blue[1], 15, 44)
+    limits(c, "the glow, Cr of the red lamp", red[2], 16, 47)
+    limits(c, "the glow, Cr of the green lamp", green[2], -36, -12)
+    limits(c, "the glow, Cb of the green lamp", green[1], -29, -10)
     most = max(abs(v) for x in still for v in x)
     limits(c, "the glow, change of the middles and far away", most, 0, 1)
 
