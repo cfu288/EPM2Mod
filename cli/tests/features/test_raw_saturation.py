@@ -21,8 +21,15 @@ from test_raw_art_bkt import (
     CURSOR,
     CUSTOM1,
     CUSTOM1_MODE,
+    LIST_SHOWS,
+    PHOTO_SHOWS,
     PIN_HOLE,
-    playback,
+    STRIP_SHOWS,
+    bake,
+    shows,
+    to_list,
+    to_raw_edit,
+    until_shown,
 )
 from test_raw_sharpness import CURRENT, CUSTOM2, DEVELOPS, ROW, no_display
 
@@ -39,8 +46,6 @@ FILM = 105
 IN_USE = 59
 #: Where the camera keeps the two color gains of the picture that it develops (V lab, the notes).
 GAINS = 0x60504454
-#: Load Looks: 0 is On.
-LOAD_LOOKS = 449
 #: Where the two gains are of the film simulations in ART 6 and ART 1 (card-looks), of Watercolor (ART 12) and of ART 2.
 PAIRS = {FILM: 0x7E4E3A00, 100: 0x7E4D4000, 120: 0x7E7696F0}
 ART2 = 0x7E76969C
@@ -63,17 +68,15 @@ def on_row(row: int, mode: int = PIN_HOLE, looks: bool = False, **values: int): 
         lab.ask(
             "put",
             values={
+                CURSOR: row,
                 CUSTOM1_MODE: mode,
-                LOAD_LOOKS: int(not looks),
                 ROW[CUSTOM1]: SATURATION[CUSTOM1],
                 ROW[CUSTOM2]: SATURATION[CUSTOM2],
                 SATURATION[CUSTOM1]: byte(values.get("custom1", 0)),
                 SATURATION[CUSTOM2]: byte(values.get("custom2", 0)),
             },
         )
-        playback(lab, p)
-        for _ in range(ART_BKT - row):
-            lab.key("UP")
+        to_raw_edit(lab, looks)
 
     return given
 
@@ -83,10 +86,7 @@ def logged(lab: Lab, p: Profile) -> None:
     on_row(CUSTOM1)(lab, p)
     lab.live_view()
     log_on(lab)
-    for key, wait in (("PLAY", 1500), ("OK", 900), ("OK", 1500)):
-        lab.key(key, wait)
-    for _ in range(CUSTOM1 - lab.ask("get", id=CURSOR)):
-        lab.key("DOWN")
+    to_list(lab)
 
 
 def saturation(jpeg: bytes) -> int:
@@ -113,8 +113,7 @@ def values(lab: Lab) -> list[int]:
 
 def develop(lab: Lab, jpegs: int = 1) -> list[int]:
     """OK for the preview, then Yes; the saturation that each new JPEG records."""
-    lab.key("OK", 8000)
-    lab.key("OK", 15000)
+    bake(lab)
     made = sorted(f for f in lab.ask("files") if f.endswith(".JPG"))
     found = [saturation(base64.b64decode(lab.ask("file", path=f))) for f in made]
     lab.saw("saturation of the JPEGs", found)
@@ -134,10 +133,10 @@ def develop(lab: Lab, jpegs: int = 1) -> list[int]:
 )
 def test_the_keys(lab: Lab, p: Profile) -> None:
     """RIGHT and LEFT on the row Saturation of Custom1 go from -2 to +2, and Custom2 keeps its own value."""
-    lab.key("RIGHT")
-    lab.key("RIGHT RIGHT RIGHT")
+    shows(lab, "RIGHT", STRIP_SHOWS)
+    lab.press("RIGHT RIGHT RIGHT")
     most = values(lab)
-    lab.key("LEFT LEFT LEFT LEFT LEFT")
+    lab.press("LEFT LEFT LEFT LEFT LEFT")
     lab.saw("Custom1 and Custom2", (most, values(lab)))
     assert (most, values(lab)) == ([2, 1], [-2, 1])
 
@@ -200,13 +199,10 @@ def strength(lab: Lab, modes: Iterable[int]) -> None:
         seen = {}
         for value in (0, -2, -1, 1, 2, 0):
             lab.ask("put", values={SATURATION[CUSTOM1]: byte(value)})
-            lab.key(
-                "OK", 3000
-            )  # a preview that is not ready has the gains of the last value
+            shows(lab, "OK", LIST_SHOWS, ms=8000)
             seen[value] = gains(lab)
             assert pair(lab, at) == zero
-            # not 2000: there the screen task of the lab stops, on webcam-19 at 2001 too
-            lab.key("MENU", 2050)
+            shows(lab, "MENU", LIST_SHOWS)
         lab.saw(f"gains of the Picture Mode {mode}", seen)
         assert min(zero) > 100 and seen[0] == staged(zero)
         for value, found in seen.items():
@@ -261,14 +257,14 @@ def test_the_next_pictures(lab: Lab, p: Profile) -> None:
     film simulation's own colors. My Picture Mode is at +2 too, so that the camera sees the same two values again.
     """
     own = pair(lab)
-    lab.key("OK", 8000)
+    shows(lab, "OK", LIST_SHOWS, ms=8000)
     strong = gains(lab)
-    lab.key("MENU", 2000)
-    lab.key("UP", 800)
+    shows(lab, "MENU", LIST_SHOWS)
+    lab.press("UP")
     lab.ask("put", values={111: FILM, IN_USE: 2})
-    lab.key("OK", 8000)
+    shows(lab, "OK", LIST_SHOWS, ms=8000)
     current = gains(lab)
-    lab.key("MENU", 2000)
+    shows(lab, "MENU", LIST_SHOWS)
     lab.live_view()
     # the lab takes no pictures: run the stage as live view and a photo do
     d = lab.ask(
@@ -283,6 +279,7 @@ def halfway(lab: Lab) -> tuple[tuple[int, ...], tuple[int, ...]]:
     own = pair(lab)
     lab.ask("slow", at=STAGE, ms=4000)
     lab.key("OK", 500)
+    lab.ask("slow", at=STAGE, ms=0)  # only this one sleeps: some modes run it again
     during = pair(lab)
     assert during != own
     return own, during
@@ -304,7 +301,7 @@ def test_a_key_during_a_development(lab: Lab, p: Profile) -> None:
     own, _ = halfway(lab)
     for key in ("MENU", "PLAY", "S1"):
         lab.key(key, 200)
-    lab.ask("run", ms=8000)
+    until_shown(lab, LIST_SHOWS, ms=20000)
     assert pair(lab) == own
 
 
@@ -323,7 +320,7 @@ def test_a_failed_development(lab: Lab, p: Profile) -> None:
     own, _ = halfway(lab)
     # the answer of the development, on its way to RAW Data Edit: error 9
     lab.ask("watch", at=0x7E50698E, name="failed", set={0: 9})
-    lab.ask("run", ms=8000)
+    until_shown(lab, PHOTO_SHOWS, ms=25000)
     assert pair(lab) == own
 
 
@@ -369,7 +366,8 @@ def bracket(lab: Lab, p: Profile) -> None:
     on = list(ART_ENTRIES)[1]
     lab.ask("put", values={111: NATURAL, IN_USE: 2, SATURATION[CUSTOM1]: byte(2)})
     lab.ask("put", values={363: 0, **{i: int(i == on) for i in ART_ENTRIES}})
-    playback(lab, p)
+    lab.ask("put", values={CURSOR: ART_BKT})
+    to_raw_edit(lab)
     lab.ask("put", values={IN_USE: 2})
 
 
@@ -406,13 +404,13 @@ def test_a_new_preview(lab: Lab, p: Profile) -> None:
     with lab.expect_event("raw_sat_row", setting=mine, value=0):
         lab.key("RIGHT")
     with lab.expect_event("raw_sat_use", setting=mine, value=0):
-        lab.key("OK", 8000)
-    lab.key("MENU", 1500)  # back to the strip
+        shows(lab, "OK", LIST_SHOWS, ms=8000)
+    shows(lab, "MENU", STRIP_SHOWS)
     with lab.expect_event("raw_sat_set", setting=mine, value=-1):
         lab.key("LEFT")
     with lab.expect_event("raw_sat_gain", used=253, now=281):
         with lab.expect_event("raw_sat_use", setting=mine, value=-1):
-            lab.key("OK", 8000)
+            shows(lab, "OK", LIST_SHOWS, ms=8000)
 
 
 @case(

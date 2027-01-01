@@ -10,7 +10,7 @@ from typing import Any
 from fanout import Profile
 from feature_checks import with_card
 from featurecases import NO_FILM, CameraCase, case
-from featurelab import Lab
+from featurelab import HOLD, MOST, QUIET, Lab
 
 from epm2mod.testcases import CAMERA, EMULATOR
 
@@ -19,6 +19,9 @@ ART_ENTRIES = dict(zip((*range(414, 425), 469), (*range(100, 110), 119, 120)))
 #: RAW Data Edit's cursor (setting 527), two of its rows, and the Picture Mode of its row Custom1 (ART 6).
 CURSOR, CUSTOM1, ART_BKT = 527, 1, 3
 CUSTOM1_MODE, PIN_HOLE = 509, 105
+#: Where the firmware shows a panel, and the number of each in d0: the box while it develops or saves, a strip of RAW Data
+#: Edit, a picture in playback, and a list.
+PANEL, BOX_SHOWS, STRIP_SHOWS, PHOTO_SHOWS, LIST_SHOWS = 0x7EDC5D2D, 4, 41, 50, 61
 
 
 def playback(lab: Lab, p: Profile) -> None:
@@ -37,6 +40,55 @@ def playback(lab: Lab, p: Profile) -> None:
         lab.key("DOWN")
 
 
+def until_shown(lab: Lab, *panels: int, ms: int = MOST) -> list[list[Any]]:
+    """Let the camera run until it shows one of these panels and is quiet; what each ``watch`` reported meanwhile. Fails when
+    none shows in ``ms``."""
+    lab.ask("watch", at=PANEL, name="panel")
+    seen: list[list[Any]] = []
+    for _ in range(ms // 50):
+        seen += lab.ask("events")
+        if any(e[0] == "panel" and e[1] in panels for e in seen):
+            lab.ask("settle", ms=MOST, quiet=QUIET)
+            return seen + list(lab.ask("events"))
+        lab.ask("run", ms=50)
+    shown = [e[1] for e in seen if e[0] == "panel"]
+    raise AssertionError(f"none of the panels {panels} in {ms} ms, only {shown}")
+
+
+def shows(lab: Lab, key: str, *panels: int, ms: int = MOST) -> list[list[Any]]:
+    """Press a key, and then ``until_shown``."""
+    lab.ask("watch", at=PANEL, name="panel")
+    lab.ask("events")
+    lab.ask("key", name=key, hold=HOLD, after=0)
+    return until_shown(lab, *panels, ms=ms)
+
+
+def to_list(lab: Lab, raw_after: str = "") -> None:
+    """From live view to the list of RAW Data Edit. ``raw_after``: the key from the card's last picture to the RAW."""
+    for key in ("PLAY", *raw_after.split()):
+        shows(lab, key, PHOTO_SHOWS)
+    for _ in range(2):
+        shows(lab, "OK", LIST_SHOWS)
+
+
+# For the emulator's cases. Camera cases reach ``playback`` by its name, so a change there makes their results old: put the two
+# together after the release.
+def to_raw_edit(lab: Lab, looks: bool = False, again: bool = False, raw_after: str = "") -> None:  # fmt: skip
+    """As ``playback``, with the cursor where the setting has it, and with no second start: to switch the Debug Log and the
+    histogram off is enough. ``looks``: load the card's look pack. ``again``: what the case changed needs a second start.
+    """
+    lab.ask("put", values={27: 0, 447: 0})
+    if again:
+        with tempfile.TemporaryDirectory() as folder:
+            lab.restart(Path(folder) / "state.json", settled=True)
+    lab.ask("engine")
+    lab.live_view()
+    # Load Looks: the firmware sets it from 0 (On) to 1 when it has loaded the pack
+    lab.ask("put", values={449: int(not looks)})
+    assert lab.until(lambda: bool(lab.ask("get", id=449))), "the look pack is not loaded"  # fmt: skip
+    to_list(lab, raw_after)
+
+
 def with_entries(*entries: int):  # type: ignore[no-untyped-def]
     """A set-up: these ART BKT entries On, and then ``playback``."""
 
@@ -45,15 +97,23 @@ def with_entries(*entries: int):  # type: ignore[no-untyped-def]
             "put",
             values={111: 2, 363: 0, **{i: int(i in entries) for i in ART_ENTRIES}},
         )
-        playback(lab, p)
+        to_raw_edit(lab)
+        for _ in range((ART_BKT - lab.ask("get", id=CURSOR)) % 4):
+            lab.press("DOWN")
 
     return given
 
 
+def bake(lab: Lab) -> None:
+    """OK for the preview, then Yes, and 1 s more, in which another JPEG would start."""
+    shows(lab, "OK", LIST_SHOWS, ms=8000)
+    shows(lab, "OK", LIST_SHOWS, PHOTO_SHOWS, ms=15000)
+    lab.ask("run", ms=1000)
+
+
 def develop(lab: Lab) -> int:
     """OK on ART BKT, then Yes; the number of new JPEGs."""
-    lab.key("OK", 8000)
-    lab.key("OK", 15000)
+    bake(lab)
     files = [f for f in lab.ask("files") if f.endswith(".JPG")]
     lab.saw("JPEGs", len(files))
     return len(files)

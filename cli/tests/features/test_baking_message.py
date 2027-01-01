@@ -23,7 +23,19 @@ from featurelab import Lab
 from PIL import Image, ImageChops
 from test_myset_cycle import text
 from test_mysets import SAVED, is_on
-from test_raw_art_bkt import ART_BKT, ART_ENTRIES, CURSOR, CUSTOM1
+from test_raw_art_bkt import (
+    ART_BKT,
+    ART_ENTRIES,
+    BOX_SHOWS,
+    CURSOR,
+    CUSTOM1,
+    LIST_SHOWS,
+    PANEL,
+    PHOTO_SHOWS,
+    shows,
+    to_raw_edit,
+    until_shown,
+)
 from test_raw_saturation import reset, take_jpegs
 from test_raw_sharpness import CURRENT, DEVELOPS, no_display
 
@@ -41,9 +53,9 @@ BUSY, BAKING, DELIVERY = "Busy", "\x80 Baking", "\x81 Out for delivery"
 LETTERS, SIZE = 0xBFEC5020 + 0x27D4 + 8 * 0x80, [44, 32]
 #: The id of Olympus's "Busy", and the data-model block of the box: its text id, then how far the bar is.
 BUSY_ID, BOX = 1364, 27
-#: Where the firmware shows a panel: d0 is its number and d1 its form. The box is panel 4, in form 2 from a menu. Form 1 is
-#: "Picture Error", which has no text of the block BOX.
-PANEL, BOXES = 0x7EDC5D2D, ([4, 0], [4, 2])
+#: The box at PANEL: d0 is its number and d1 its form, which is 2 from a menu. Form 1 is "Picture Error", which has no text
+#: of the block BOX.
+BOXES = ([4, 0], [4, 2])
 #: The image stage, where a development can be made to wait (test_raw_saturation), and its answer to RAW Data Edit.
 STAGE, ANSWER = 0x7E56DC71, 0x7E50698E
 #: Why the emulator's cases do not run on the camera.
@@ -64,16 +76,24 @@ def symbols(lab: Lab) -> list[list[int]]:
     return [list(struct.unpack_from("<2H", raw, at)) for at in (0, 8)]
 
 
-def boxes(lab: Lab, key: str, ms: int) -> list[str]:
-    """Press a key and let the camera run: the texts of the box while it showed, without repeats."""
+def boxes(lab: Lab, key: str, ms: int, ends: bool = True) -> list[str]:
+    """Press a key and let the camera run: the texts of the box while it showed, without repeats. It ends 300 ms after
+    another panel showed, and fails when none shows in ``ms``. ``ends`` False: it lasts ``ms``.
+    """
     lab.ask("watch", at=PANEL, name="panel")
     lab.ask("events")
     lab.ask("key", name=key, after=50)
     seen: list[str] = []
-    for _ in range(ms // 50):
-        if any(e[1:3] in BOXES for e in lab.ask("events")):
+    left = ms // 50
+    while left > 0:
+        panels = [e[1:3] for e in lab.ask("events") if e[0] == "panel"]
+        if any(p in BOXES for p in panels):
             seen.append(box(lab))
+        if ends and any(p[0] != BOX_SHOWS for p in panels):
+            left, ends = 7, False
         lab.ask("run", ms=50)
+        left -= 1
+    assert not ends, f"no other panel than the box in {ms} ms"
     return list(dict.fromkeys(seen))
 
 
@@ -85,33 +105,26 @@ def develop(lab: Lab) -> list[list[str]]:
 
 
 def raw_edit(row: int = CURRENT, message: int = ON, language: int = ENGLISH):  # type: ignore[no-untyped-def]
-    """A set-up: RAW Data Edit of the card's RAW, with the cursor on ``row``. The Debug Log and playback's histogram are off
-    for the lab, as in test_raw_art_bkt.playback."""
+    """A set-up: RAW Data Edit of the card's RAW, with the cursor on ``row``."""
 
     def given(lab: Lab, p: Profile) -> None:
-        values = {27: 0, 447: 0, MESSAGE: message, LANGUAGE: language, CURSOR: row}
-        lab.ask("put", values=values | {i: int(i == 414) for i in ART_ENTRIES})
-        with tempfile.TemporaryDirectory() as folder:
-            lab.restart(Path(folder) / "state.json")
-        lab.ask("engine")
-        lab.live_view()
-        lab.key("PLAY", 1500)
-        lab.key("LEFT", 1500)  # from the JPEG to the RAW
-        lab.key("OK", 900)
-        lab.key("OK", 1500)
+        lab.ask("put", values={i: int(i == 414) for i in ART_ENTRIES})
+        again = lab.ask("get", id=LANGUAGE) != language  # a start loads its font
+        lab.ask("put", values={MESSAGE: message, LANGUAGE: language, CURSOR: row})
+        to_raw_edit(lab, again=again, raw_after="LEFT")
 
     return given
 
 
 def jpeg_edit(lab: Lab, row: int) -> list[str]:
     """From the JPEG in playback: a row of JPEG Edit with its second choice, saved; the texts of the box."""
-    lab.key("OK", 1000)
-    lab.key("OK", 1000)
-    lab.key(" ".join(["DOWN"] * row)) if row else None
+    for _ in range(2):
+        shows(lab, "OK", LIST_SHOWS)
+    lab.press("DOWN " * row)
     found = []
     if row in (ASPECT, RESIZE):  # a list of ratios or sizes first
         found += boxes(lab, "OK", 3000)
-        lab.key("DOWN")
+        lab.press("DOWN")
     if row == ASPECT:  # the frame of the cut
         found += boxes(lab, "OK", 3000)
     found += boxes(lab, "OK", 6000) + boxes(lab, "OK", 8000)
@@ -194,8 +207,7 @@ def test_the_row(lab: Lab, p: Profile) -> None:
 def in_playback(lab: Lab, p: Profile) -> None:
     """A set-up: the card's JPEG in playback."""
     raw_edit()(lab, p)
-    lab.key("MENU MENU", 1000)
-    lab.key("RIGHT", 1500)
+    leave(lab)
 
 
 def _jpeg_edit(row: int, name: str) -> Callable[[Lab, Profile], None]:
@@ -223,15 +235,16 @@ test_jpeg_edit_resize = _jpeg_edit(RESIZE, "resize")
 def test_after_a_saved_edit(lab: Lab, p: Profile) -> None:
     """After a RAW edit that I saved, JPEG Edit says "Busy"."""
     develop(lab)
-    lab.key("MENU", 1500)
-    lab.key("LEFT", 1500)  # the new JPEG shows; before it is the card's own
+    shows(lab, "MENU", BOX_SHOWS)  # the lab cannot show the new JPEG: Picture Error
+    shows(lab, "LEFT", PHOTO_SHOWS)  # the new JPEG shows; before it is the card's own
     assert set(jpeg_edit(lab, SHADOW_ADJ)) == {BUSY}
 
 
 def leave(lab: Lab) -> None:
     """From the list of RAW Data Edit to the card's JPEG in playback."""
-    lab.key("MENU MENU", 1000)
-    lab.key("RIGHT", 1500)
+    shows(lab, "MENU", LIST_SHOWS)
+    for key in ("MENU", "RIGHT"):
+        shows(lab, key, PHOTO_SHOWS)
 
 
 @case(FEATURE, on=EMULATOR, new=True, not_on_camera=TWIN, card="raw jpeg", given=raw_edit(), starts=no_display,
@@ -239,8 +252,8 @@ def leave(lab: Lab) -> None:
 def test_after_no_at_the_preview(lab: Lab, p: Profile) -> None:
     """After a RAW edit that I left with No at the preview, JPEG Edit says "Busy"."""
     assert boxes(lab, "OK", 8000) == [BAKING]
-    lab.key("DOWN")
-    lab.key("OK", 2000)
+    lab.press("DOWN")
+    shows(lab, "OK", LIST_SHOWS)
     leave(lab)
     assert set(jpeg_edit(lab, SHADOW_ADJ)) == {BUSY}
 
@@ -250,11 +263,11 @@ def test_after_no_at_the_preview(lab: Lab, p: Profile) -> None:
 def test_a_slow_development(lab: Lab, p: Profile) -> None:
     """A preview that takes 4 s longer shows "Baking" until it is ready, and then I can save the JPEG."""
     lab.ask("slow", at=STAGE, ms=4000)
-    assert boxes(lab, "OK", 500) == [BAKING]
+    assert boxes(lab, "OK", 500, ends=False) == [BAKING]
     lab.ask(
         "slow", at=STAGE, ms=0
     )  # the development sleeps now, and must go on with its own registers
-    lab.ask("run", ms=8000)
+    until_shown(lab, LIST_SHOWS, ms=20000)
     assert boxes(lab, "OK", 15000) == [DELIVERY]
     assert jpegs(lab) == 2, "no new JPEG"
 
@@ -264,13 +277,14 @@ def test_a_slow_development(lab: Lab, p: Profile) -> None:
 def test_after_a_failed_edit(lab: Lab, p: Profile) -> None:
     """After a RAW edit that failed, JPEG Edit says "Busy"."""
     lab.ask("slow", at=STAGE, ms=4000)
-    assert boxes(lab, "OK", 500) == [BAKING]
+    assert boxes(lab, "OK", 500, ends=False) == [BAKING]
     lab.ask("watch", at=ANSWER, name="failed", set={0: 9})  # error 9
-    lab.ask("run", ms=20000)  # in iAUTO the stage runs three times, 4 s longer each
+    # in iAUTO the stage runs three times, 4 s longer each
+    until_shown(lab, PHOTO_SHOWS, ms=25000)
     assert jpegs(lab) == 1, "the edit did not fail"
     lab.ask("watch", at=ANSWER, name="answers")
     lab.ask("slow", at=STAGE, ms=0)
-    lab.key("RIGHT", 1500)
+    shows(lab, "RIGHT", PHOTO_SHOWS)
     assert set(jpeg_edit(lab, SHADOW_ADJ)) == {BUSY}
 
 
@@ -278,9 +292,10 @@ def test_after_a_failed_edit(lab: Lab, p: Profile) -> None:
       covers=["baking_message/elsewhere"])  # fmt: skip
 def test_all_erase(lab: Lab, p: Profile) -> None:
     """Card Setup, All Erase says "Busy"."""
-    lab.ask("put", values={LANGUAGE: ENGLISH})
-    with tempfile.TemporaryDirectory() as folder:
-        lab.restart(Path(folder) / "state.json")
+    if lab.ask("get", id=LANGUAGE) != ENGLISH:
+        lab.ask("put", values={LANGUAGE: ENGLISH})
+        with tempfile.TemporaryDirectory() as folder:
+            lab.restart(Path(folder) / "state.json", settled=True)
     lab.menu("Shooting Menu 1", "Card Setup")
     lab.key("OK OK UP", 1000)
     found = boxes(lab, "OK", 6000)
