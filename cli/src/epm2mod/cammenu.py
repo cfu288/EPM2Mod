@@ -59,6 +59,8 @@ TEXT_IDS: dict[str, list[int]] = {
     "Disp/@A006@/PC": [108],
     "Exp/@A019@/ISO": [127],
     "Custom Menu": [527],
+    "@A008@ Utility": [81],
+    "Baking Message": [1813],
     "Button/Dial": [79],
     "Button Function": [96],
     "@A01E@Function": [1086],

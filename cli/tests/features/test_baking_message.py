@@ -1,0 +1,315 @@
+"""The two messages in RAW Data Edit's box and the row Baking Message (experiments/2027-01-01-baking-message/NOTES.md)."""
+
+from __future__ import annotations
+
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+
+from fanout import Profile
+from feature_checks import (
+    FN,
+    FN_FUNCTION,
+    MYSET1,
+    UTILITY,
+    in_pasm,
+    ready,
+    show_custom_menu,
+    with_card,
+)
+from featurecases import CameraCase, case
+from featurelab import Lab
+from PIL import Image, ImageChops
+from test_myset_cycle import text
+from test_mysets import SAVED, is_on
+from test_raw_art_bkt import ART_BKT, ART_ENTRIES, CURSOR, CUSTOM1
+from test_raw_saturation import reset, take_jpegs
+from test_raw_sharpness import CURRENT, DEVELOPS, no_display
+
+from epm2mod import camrecipes
+from epm2mod.testcases import CAMERA, EMULATOR
+
+FEATURE = "Messages in RAW Data Edit"
+#: The row's setting: 0 is On.
+MESSAGE, ON, OFF = 531, 0, 1
+ROW = ("Custom Menu", UTILITY, "Baking Message")
+LANGUAGE, JAPANESE, ENGLISH, SPANISH = 1009, 0, 1, 4
+BUSY, BAKING, DELIVERY = "Busy", "Baking", "Out for delivery"
+#: The id of Olympus's "Busy", and the data-model block of the box: its text id, then how far the bar is.
+BUSY_ID, BOX = 1364, 27
+#: Where the firmware shows a panel: d0 is its number and d1 its form. The box is panel 4, in form 2 from a menu. Form 1 is
+#: "Picture Error", which has no text of the block BOX.
+PANEL, BOXES = 0x7EDC5D2D, ([4, 0], [4, 2])
+#: The image stage, where a development can be made to wait (test_raw_saturation), and its answer to RAW Data Edit.
+STAGE, ANSWER = 0x7E56DC71, 0x7E50698E
+#: Why the emulator's cases do not run on the camera.
+TWIN = "it needs a RAW and a stand-in for the image engine; Messages in RAW Data Edit.on_the_camera does it on the camera"
+#: The rows of JPEG Edit, by their place.
+SHADOW_ADJ, ASPECT, BLACK_WHITE, RESIZE = 0, 3, 4, 7
+
+
+def box(lab: Lab) -> str:
+    """The text that the box had last."""
+    b = lab.block(BOX)
+    return text(lab, b[0] | b[1] << 8)
+
+
+def boxes(lab: Lab, key: str, ms: int) -> list[str]:
+    """Press a key and let the camera run: the texts of the box while it showed, without repeats."""
+    lab.ask("watch", at=PANEL, name="panel")
+    lab.ask("events")
+    lab.ask("key", name=key, after=50)
+    seen: list[str] = []
+    for _ in range(ms // 50):
+        if any(e[1:3] in BOXES for e in lab.ask("events")):
+            seen.append(box(lab))
+        lab.ask("run", ms=50)
+    return list(dict.fromkeys(seen))
+
+
+def develop(lab: Lab) -> list[list[str]]:
+    """OK for the preview, then Yes: the texts of the box during each."""
+    found = [boxes(lab, "OK", 8000), boxes(lab, "OK", 15000)]
+    lab.saw("the box during the preview and the save", found)
+    return found
+
+
+def raw_edit(row: int = CURRENT, message: int = ON, language: int = ENGLISH):  # type: ignore[no-untyped-def]
+    """A set-up: RAW Data Edit of the card's RAW, with the cursor on ``row``. The Debug Log and playback's histogram are off
+    for the lab, as in test_raw_art_bkt.playback."""
+
+    def given(lab: Lab, p: Profile) -> None:
+        values = {27: 0, 447: 0, MESSAGE: message, LANGUAGE: language, CURSOR: row}
+        lab.ask("put", values=values | {i: int(i == 414) for i in ART_ENTRIES})
+        with tempfile.TemporaryDirectory() as folder:
+            lab.restart(Path(folder) / "state.json")
+        lab.ask("engine")
+        lab.live_view()
+        lab.key("PLAY", 1500)
+        lab.key("LEFT", 1500)  # from the JPEG to the RAW
+        lab.key("OK", 900)
+        lab.key("OK", 1500)
+
+    return given
+
+
+def jpeg_edit(lab: Lab, row: int) -> list[str]:
+    """From the JPEG in playback: a row of JPEG Edit with its second choice, saved; the texts of the box."""
+    lab.key("OK", 1000)
+    lab.key("OK", 1000)
+    lab.key(" ".join(["DOWN"] * row)) if row else None
+    found = []
+    if row in (ASPECT, RESIZE):  # a list of ratios or sizes first
+        found += boxes(lab, "OK", 3000)
+        lab.key("DOWN")
+    if row == ASPECT:  # the frame of the cut
+        found += boxes(lab, "OK", 3000)
+    found += boxes(lab, "OK", 6000) + boxes(lab, "OK", 8000)
+    lab.saw("the box in JPEG Edit", found)
+    return found
+
+
+def jpegs(lab: Lab) -> int:
+    """How many JPEGs are on the card."""
+    return sum(f.endswith(".JPG") for f in lab.ask("files"))
+
+
+@case(FEATURE, on=EMULATOR, new=True, not_on_camera=TWIN, card="raw jpeg", given=raw_edit(), starts=no_display,
+      covers=["baking_message/preview", "baking_message/save"])  # fmt: skip
+def test_the_messages(lab: Lab, p: Profile) -> None:
+    """RAW Data Edit says "Baking" while it makes the preview and "Out for delivery" while it saves the JPEG."""
+    assert develop(lab) == [[BAKING], [DELIVERY]]
+    assert jpegs(lab) == 2, "no new JPEG"
+
+
+@case(FEATURE, on=EMULATOR, new=True, not_on_camera=TWIN, card="raw jpeg", given=raw_edit(CUSTOM1), starts=no_display,
+      covers=["baking_message/preview", "baking_message/save"])  # fmt: skip
+def test_custom1(lab: Lab, p: Profile) -> None:
+    """A RAW that I develop with Custom1 shows the two messages too."""
+    assert develop(lab) == [[BAKING], [DELIVERY]]
+
+
+@case(FEATURE, on=EMULATOR, new=True, not_on_camera=TWIN, card="raw jpeg", given=raw_edit(ART_BKT), starts=no_display,
+      covers=["baking_message/art-bkt"])  # fmt: skip
+def test_art_bkt(lab: Lab, p: Profile) -> None:
+    """ART BKT says "Baking" for the first preview, and "Out for delivery" from Yes until the last JPEG is saved."""
+    assert develop(lab) == [[BAKING], [DELIVERY]]
+
+
+@case(FEATURE, on=EMULATOR, new=True, not_on_camera=TWIN, card="raw jpeg", given=raw_edit(message=OFF), starts=no_display,
+      covers=["baking_message/off"])  # fmt: skip
+def test_off(lab: Lab, p: Profile) -> None:
+    """With Baking Message Off, RAW Data Edit says "Busy" both times."""
+    assert develop(lab) == [[BUSY], [BUSY]]
+
+
+def own_text(lab: Lab) -> None:
+    """The box has the language's own "Busy" both times, and that is not English."""
+    own = text(lab, BUSY_ID)
+    lab.saw("the language's text", own)
+    assert own != BUSY and develop(lab) == [[own], [own]]
+
+
+@case(FEATURE, on=EMULATOR, new=True, not_on_camera=TWIN, card="raw jpeg", given=raw_edit(language=JAPANESE), starts=no_display,
+      covers=["baking_message/language"])  # fmt: skip
+def test_japanese(lab: Lab, p: Profile) -> None:
+    """With Japanese as the menu language, the box keeps the camera's own text."""
+    own_text(lab)
+
+
+@case(FEATURE, on=EMULATOR, new=True, not_on_camera=TWIN, card="raw jpeg", given=raw_edit(language=SPANISH), starts=no_display,
+      covers=["baking_message/language"])  # fmt: skip
+def test_spanish(lab: Lab, p: Profile) -> None:
+    """With Spanish as the menu language, the box keeps the camera's own text."""
+    own_text(lab)
+
+
+@case(FEATURE, on=EMULATOR, new=True, not_on_camera="it needs the camera switched off and on", given=show_custom_menu,
+      starts=with_card, covers=["baking_message/row"])  # fmt: skip
+def test_the_row(lab: Lab, p: Profile) -> None:
+    """Custom Menu J has Baking Message. It is On until I choose Off, and my choice stays after the camera was off."""
+    found = [lab.ask("get", id=MESSAGE)]
+    for choice in ("Off", "On"):
+        lab.menu(*ROW, choose=choice)
+        with tempfile.TemporaryDirectory() as folder:
+            lab.restart(Path(folder) / "state.json")
+        found.append(lab.ask("get", id=MESSAGE))
+    lab.saw("at first, then after Off and after On with a restart", found)
+    assert found == [ON, OFF, ON]
+
+
+def in_playback(lab: Lab, p: Profile) -> None:
+    """A set-up: the card's JPEG in playback."""
+    raw_edit()(lab, p)
+    lab.key("MENU MENU", 1000)
+    lab.key("RIGHT", 1500)
+
+
+def _jpeg_edit(row: int, name: str) -> Callable[[Lab, Profile], None]:
+    def test(lab: Lab, p: Profile) -> None:
+        assert set(jpeg_edit(lab, row)) == {BUSY}
+        assert jpegs(lab) == 2, "no new JPEG"
+
+    test.__name__ = f"test_jpeg_edit_{name}"
+    test.__doc__ = f"JPEG Edit, {name.replace('_', ' ')} says Busy."
+    made: Callable[[Lab, Profile], None] = case(
+        FEATURE, on=EMULATOR, new=True, not_on_camera=TWIN, card="raw jpeg", given=in_playback, starts=no_display,
+        covers=["baking_message/elsewhere"],
+    )(test)  # fmt: skip
+    return made
+
+
+test_jpeg_edit_shadow_adj = _jpeg_edit(SHADOW_ADJ, "shadow_adj")
+test_jpeg_edit_aspect = _jpeg_edit(ASPECT, "aspect")
+test_jpeg_edit_black_and_white = _jpeg_edit(BLACK_WHITE, "black_and_white")
+test_jpeg_edit_resize = _jpeg_edit(RESIZE, "resize")
+
+
+@case(FEATURE, on=EMULATOR, new=True, not_on_camera=TWIN, card="raw jpeg", given=raw_edit(), starts=no_display,
+      covers=["baking_message/after"])  # fmt: skip
+def test_after_a_saved_edit(lab: Lab, p: Profile) -> None:
+    """After a RAW edit that I saved, JPEG Edit says "Busy"."""
+    develop(lab)
+    lab.key("MENU", 1500)
+    lab.key("LEFT", 1500)  # the new JPEG shows; before it is the card's own
+    assert set(jpeg_edit(lab, SHADOW_ADJ)) == {BUSY}
+
+
+def leave(lab: Lab) -> None:
+    """From the list of RAW Data Edit to the card's JPEG in playback."""
+    lab.key("MENU MENU", 1000)
+    lab.key("RIGHT", 1500)
+
+
+@case(FEATURE, on=EMULATOR, new=True, not_on_camera=TWIN, card="raw jpeg", given=raw_edit(), starts=no_display,
+      covers=["baking_message/after"])  # fmt: skip
+def test_after_no_at_the_preview(lab: Lab, p: Profile) -> None:
+    """After a RAW edit that I left with No at the preview, JPEG Edit says "Busy"."""
+    assert boxes(lab, "OK", 8000) == [BAKING]
+    lab.key("DOWN")
+    lab.key("OK", 2000)
+    leave(lab)
+    assert set(jpeg_edit(lab, SHADOW_ADJ)) == {BUSY}
+
+
+@case(FEATURE, on=EMULATOR, new=True, not_on_camera="it needs a development that fails", card="raw jpeg", given=raw_edit(),
+      starts=no_display, covers=["baking_message/after"])  # fmt: skip
+def test_after_a_failed_edit(lab: Lab, p: Profile) -> None:
+    """After a RAW edit that failed, JPEG Edit says "Busy"."""
+    lab.ask("slow", at=STAGE, ms=4000)
+    assert boxes(lab, "OK", 500) == [BAKING]
+    lab.ask("watch", at=ANSWER, name="failed", set={0: 9})  # error 9
+    lab.ask("run", ms=8000)
+    assert jpegs(lab) == 1, "the edit did not fail"
+    lab.ask("watch", at=ANSWER, name="answers")
+    lab.ask("slow", at=STAGE, ms=0)
+    lab.key("RIGHT", 1500)
+    assert set(jpeg_edit(lab, SHADOW_ADJ)) == {BUSY}
+
+
+@case(FEATURE, on=EMULATOR, new=True, not_on_camera="it erases the card", card="raw jpeg", starts=with_card,
+      covers=["baking_message/elsewhere"])  # fmt: skip
+def test_all_erase(lab: Lab, p: Profile) -> None:
+    """Card Setup, All Erase says "Busy"."""
+    lab.ask("put", values={LANGUAGE: ENGLISH})
+    with tempfile.TemporaryDirectory() as folder:
+        lab.restart(Path(folder) / "state.json")
+    lab.menu("Shooting Menu 1", "Card Setup")
+    lab.key("OK OK UP", 1000)
+    found = boxes(lab, "OK", 6000)
+    lab.saw("the box", found)
+    assert found == [BUSY]
+    assert not [f for f in lab.ask("files") if f.endswith((".JPG", ".ORF"))]
+
+
+@case(FEATURE, on=EMULATOR, new=True, not_on_camera="it resets the camera", starts=in_pasm,
+      covers=["baking_message/reset"])  # fmt: skip
+def test_reset(lab: Lab, p: Profile) -> None:
+    """Reset Basic and Reset Full leave Baking Message as I set it."""
+    lab.ask("put", values={MESSAGE: OFF})
+    found = []
+    for basic in (True, False):
+        reset(lab, basic)
+        found.append(lab.ask("get", id=MESSAGE))
+    lab.saw("after Reset Basic and Reset Full", found)
+    assert found == [OFF, OFF]
+
+
+@case(FEATURE, on=EMULATOR, new=True, not_on_camera="it writes a saved Myset into the store", given=ready,
+      covers=["baking_message/myset"])  # fmt: skip
+def test_myset(lab: Lab, p: Profile) -> None:
+    """Loading a Myset leaves Baking Message as it is, whatever it was when I saved the Myset."""
+    lab.save_myset(1, SAVED[1] | {MESSAGE: ON})
+    lab.ask("put", values={MESSAGE: OFF, FN_FUNCTION: MYSET1})
+    lab.press(FN)
+    is_on(lab, 1)
+    assert lab.ask("get", id=MESSAGE) == OFF
+
+
+@case(FEATURE, on=CAMERA, seconds=150, shutter=1, card="raw",
+      covers=["baking_message/preview", "baking_message/save", "baking_message/off", "baking_message/row"],
+      camera_only=("the box", "the pictures"))  # fmt: skip
+def test_on_the_camera(c: CameraCase) -> None:
+    """RAW Data Edit shows my two messages, and "Busy" after I choose Off in the menu. The picture is the same."""
+    c.start({10: 4, 111: 2, 363: 0})
+    c.take(1, keep=True)
+    c.wrote |= {CURSOR, 159, 681, MESSAGE}
+    c.ways_back.append(lambda: c.lab.menu(*ROW, choose="On"))
+    made, said = [], []
+    for choice in ("On", "Off"):
+        c.lab.menu(*ROW, choose=choice)
+
+        def press() -> None:
+            """The menu's way to RAW Data Edit and Current; OK for the preview, then Yes. The box's text stays in memory."""
+            camrecipes.to_raw_data_edit(c.env.cam)
+            for _ in range(c.lab.ask("get", id=CURSOR)):
+                c.lab.press("UP")
+            for _ in range(2):
+                c.lab.press("OK")
+                c.lab.wait(DEVELOPS)
+                said.append(box(c.lab))
+
+        made += take_jpegs(c, 1, press)
+    c.measure("the box", said, [BAKING, DELIVERY, BUSY, BUSY])
+    with Image.open(made[0]["path"]) as on, Image.open(made[1]["path"]) as off:
+        c.measure("the pictures", ImageChops.difference(on, off).getbbox(), None)

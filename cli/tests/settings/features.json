@@ -135,6 +135,13 @@
     "shooting mode": {}, "Picture Mode": {}, "RAW Data Edit cursor": {}, "image quality": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}, "clock": {}
    }
   },
+  "Messages in RAW Data Edit": {
+   "specs": ["baking-message"],
+   "code": "gen/baking-message/baking.s, spec baking-message",
+   "depends": {
+    "shooting mode": {}, "RAW Data Edit cursor": {}, "card": {"none": "off"}, "Mysets for iAUTO": {}, "menu language": {"Japanese": "the camera's own text", "Spanish": "the camera's own text"}, "menu help box": {}, "clock": {}
+   }
+  },
   "film simulations": {
    "specs": ["looks-menu-4", "stock-films-structure-4", "card-looks-11", "natural-regions", "artbkt-names"],
    "code": "gen/stock-films/loader.s, specs card-looks-11, looks-menu-4",

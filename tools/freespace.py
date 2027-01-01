@@ -972,10 +972,14 @@ class Space:
         else:
             refs = lin_refs if lin_refs is not None else self.lin.operand_refs([(a.lo, a.hi)])
             mine = sorted(r for r in refs if a.lo <= r[0] < a.hi)
+            waived = [r for r in mine if any(lo <= r[1] < hi for lo, hi, _ in self.waivers)]
+            mine = [r for r in mine if r not in waived]
             real = [r for r in mine if self.lin.in_function(r[1]) and not self.in_listed(r[1]) and not a.lo <= r[1] < a.hi]
             listed = sum(1 for r in mine if self.in_listed(r[1]))
             other = len(mine) - len(real) - listed
             tail = "; %d from listed areas, %d outside the function DB (data decoded as code) ignored" % (listed, other)
+            if waived:
+                tail += ", %d explained in %s" % (len(waived), WAIVERS)
             if real:
                 ck["operands"] = (FAIL, "%d operand(s) in functions: %s%s%s" % (
                     len(real), "; ".join("%s %s at %s" % (r[2], h(r[0]), h(r[1])) for r in real[:4]), " ..." if len(real) > 4 else "", tail))
@@ -1109,10 +1113,14 @@ def check_specs(sp, specs, out=print, first_code=False):
             final[o.off:o.off + len(o.new)] = o.new
 
     def goes_on_top(path, lo, hi):
-        """True if each op of the ledgered spec `path` in lo..hi expects what the given specs leave there. The spec is an
-        edit of this build, whichever of its specs wrote the bytes or gave them back."""
-        return all(final[q.off:q.off + len(q.expect)] == q.expect for x in sp.specs if x.path == path for q in x.ops
-                   if BASE + q.off < hi and BASE + q.off + len(q.new) > lo)
+        """True if each op of the ledgered spec `path` in lo..hi expects what the given specs, and its own ops before, leave
+        there. The spec is an edit of this build, whichever of its specs wrote the bytes or gave them back."""
+        left = bytearray(final)
+        for q in (q for x in sp.specs if x.path == path for q in x.ops):
+            if BASE + q.off < hi and BASE + q.off + len(q.new) > lo and left[q.off:q.off + len(q.expect)] != q.expect:
+                return False
+            left[q.off:q.off + len(q.new)] = q.new
+        return True
 
     fails = 0
     for s in specs:
