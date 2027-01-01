@@ -200,6 +200,25 @@ It takes about a second, reads memory only, and writes nothing to the card. It e
 
 Keep the file out of git, because the picture can show your room and Olympus's images. With the cable out, a camera script can copy the screen to the card; see [Copy the screen to the card](camera-scripts.md#copy-the-screen-to-the-card).
 
+## camera record
+
+Run `uv run epm2mod camera record /path/to/screen.mp4` to record a video of what the camera's screen shows: live view with its icons and focus peaking, and menus. Install PyAV once with `uv sync --extra webcam`. The command opens live view and starts recording. Press Ctrl-C to stop, or pass `--seconds 20`.
+
+The video is silent and has the 16:9 shape of the camera's screen. It plays at true speed, with fewer frames a second than the screen. A slow computer gives fewer frames: a Raspberry Pi Zero gave 4.5 a second. When the camera changes to another screen, one frame can still show the old icons over the new picture. When your computer is slower than the camera, the command keeps encoding after you stop.
+
+It exits with status 6 while a movie records or a webcam session runs. If the cable comes out, the command also exits with status 6, and the file keeps what came before. Keep the file out of git, because the video can show your room and Olympus's images.
+
+To repeat a tutorial exactly, record it from a Python script that presses the keys:
+
+```python
+camera.live_view()
+with camera.record(Path("menu.mp4")) as video:
+    camera.press("MENU DOWN DOWN")
+    video.wait(2)
+```
+
+![A recording of the mode screen while a script presses the down arrow twice](../images/ui/camera-record.gif)
+
 ## camera looks
 
 Run `uv run epm2mod camera looks` to print the 12 entries of the camera's ART menu, one per line, such as `ART1    Portra 400`: a film simulation or Olympus's own filter.

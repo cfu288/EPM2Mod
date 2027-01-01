@@ -1018,6 +1018,24 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
+            "camera record",
+            DEVELOPERS,
+            "Save an MP4 video of what the camera's screen shows, over USB mode MTP. Opens live view first, reads memory "
+            "only, and writes nothing to the card.",
+            "an MP4 file (H.264), 720 x 480 pixels shown as 16:9",
+            True,
+            "",
+            (
+                "epm2mod camera record SCREEN.mp4",
+                "epm2mod camera record SCREEN.mp4 --seconds 20",
+            ),
+            {},
+            {
+                6: "no camera in USB mode MTP, no agent, a firmware without usb-tools, a movie or a webcam session is "
+                "running, PyAV or numpy is missing, or the cable came out (the file has what came before)"
+            },
+        ),
+        Command(
             "camera lens",
             DEVELOPERS,
             "Show the lens on the camera: its maker, its name, its focal length and its model code. Reads memory only, "
@@ -2680,6 +2698,20 @@ def _cam_screenshot(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+def _cam_record(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera record``: a video of the camera's screen until Ctrl-C or ``--seconds``."""
+    from .camera import Camera
+
+    with Camera.connect(ctx.checkout(), say=_hint) as camera:
+        camera.live_view()
+        with camera.record(Path(args.file)) as video:
+            _hint("recording: press Ctrl-C to stop")
+            with contextlib.suppress(KeyboardInterrupt):
+                video.wait(args.seconds)
+    print(f"{args.file}: {video.seconds:.1f} s, {video.frames} frames")
+    return 0
+
+
 def _cam_lens(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera lens``: the lens on the camera."""
     from .camera import Camera
@@ -3413,6 +3445,7 @@ HANDLERS: dict[str, Handler] = {
     "camera flash": _cam_flash,
     "camera battery": _cam_battery,
     "camera screenshot": _cam_screenshot,
+    "camera record": _cam_record,
     "camera lens": _cam_lens,
     "camera take-off": _cam_take_off,
     "camera focus": _cam_focus,
@@ -3996,6 +4029,13 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         )
     elif command == "camera screenshot":
         parser.add_argument("file", metavar="FILE", help="the PNG file to write")
+    elif command == "camera record":
+        parser.add_argument("file", metavar="FILE", help="the MP4 file to write")
+        parser.add_argument(
+            "--seconds",
+            type=float,
+            help="stop after this many seconds (default: run until Ctrl-C)",
+        )
     elif command == "camera take-off":
         parser.add_argument(
             "files",

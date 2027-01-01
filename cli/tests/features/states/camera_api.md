@@ -47,6 +47,9 @@ flowchart TD
 | `camera_api/peek` | The camera is open | `peek` | The bytes at the address, such as the names of the film simulations that were loaded | [Tests] |
 | `camera_api/word` | The camera is open | `word` | Four bytes as a number, such as the address of a name | [Tests] |
 | `camera_api/screenshot` | The menu is open | `screenshot` | A picture of 720 x 480 pixels with what the menu draws | [Tests] |
+| `camera_api/record` | Live view | `record`, then a menu opens | A video as long as the recording, first with live view and at the end with the menu | [Tests] |
+| `camera_api/record-refused` | The camera records a movie or is a webcam | `record` | An error, and no file | [Computer tests of the video] |
+| `camera_api/record-cut` | The screen is being recorded | The cable comes out | An error, and the video has what came before | [Computer tests of the video] |
 | `camera_api/shutter-count` | The camera is open | A photo | `shutter_count` is one more | [Tests] |
 | `camera_api/photo` | Live view | `photo` | One shot more, and its files are on the card | [Tests] |
 | `camera_api/photo-late` | A photo is saved slowly | `photo` | It waits, and has the files | [Computer tests] |
@@ -98,3 +101,5 @@ flowchart TD
 [feature cases]: ../
 
 [computer tests]: ../../component/test_camera_actions.py
+
+[computer tests of the video]: ../../component/test_camera_record.py
