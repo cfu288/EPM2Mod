@@ -1398,7 +1398,7 @@ epm2mod camera flash [-h] [--olympus-firmware] [--disable-ibis] [--mac USER@HOST
 Examples:
 
 ```sh
-epm2mod camera flash webcam-19 --disable-ibis
+epm2mod camera flash next-release-4 --disable-ibis
 epm2mod camera flash --olympus-firmware
 ```
 
@@ -1608,7 +1608,7 @@ Examples:
 
 ```sh
 epm2mod camera state
-epm2mod camera state --expect-build webcam-19
+epm2mod camera state --expect-build next-release-4
 ```
 
 ### epm2mod camera wait

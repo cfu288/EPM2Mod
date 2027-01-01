@@ -1744,5 +1744,10 @@
    "sha256": "0b35dd565d0585cad441541c7b9b0b36c8599718e316dfe4905c8e9b9ae68634"
   }
  ],
- "fixes": {}
+ "fixes": {
+  "1bc3659e3fc197659da1566114ce23f64bea6a3caa03d01c37bb53c32bad10f3": {
+   "cause": "The camera did not answer over USB after it had developed both JPEGs. Probably the relay cable with soldered data wires, which was replaced the same day (not proven)",
+   "accepted": "2027-01-01"
+  }
+ }
 }

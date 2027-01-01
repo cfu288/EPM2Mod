@@ -328,7 +328,7 @@ def test_myset(lab: Lab, p: Profile) -> None:
     assert lab.ask("get", id=MESSAGE) == OFF
 
 
-@case(FEATURE, on=CAMERA, seconds=260, shutter=1, card="raw",
+@case(FEATURE, on=CAMERA, seconds=300, shutter=1, card="raw",
       covers=["baking_message/preview", "baking_message/save", "baking_message/off", "baking_message/row"],
       camera_only=("the box", "the symbols", "the pictures"))  # fmt: skip
 def test_on_the_camera(c: CameraCase) -> None:

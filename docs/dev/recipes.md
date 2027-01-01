@@ -320,7 +320,7 @@ Use this recipe to check that the camera runs the firmware you flashed.
 In USB mode MTP, `camera state` prints the label. With `--expect-build`, it exits with status 1 when the camera runs another build:
 
 ```sh
-uv run epm2mod camera state --expect-build webcam-19
+uv run epm2mod camera state --expect-build next-release-4
 ```
 
 In Python, `firmware()` returns the label and whether the firmware supports tethering:
@@ -634,13 +634,13 @@ Run a camera script on the camera with no hands on its keys, then read its verdi
 1. Check the script in the emulator, passing the build installed on the camera. Leave out `--disable-ibis` for the standard image.
 
    ```sh
-   uv run epm2mod script check /path/to/test.src --build webcam-19 --disable-ibis
+   uv run epm2mod script check /path/to/test.src --build next-release-4 --disable-ibis
    ```
 
 2. Stage the script. The command prints the size and the sha256 of `EPM2CMD.BIN`.
 
    ```sh
-   uv run epm2mod script stage /path/to/test.src /path/to/stage --build webcam-19 --disable-ibis
+   uv run epm2mod script stage /path/to/test.src /path/to/stage --build next-release-4 --disable-ibis
    ```
 
 3. Copy `EPM2CMD.BIN` to the SD card's root and delete any old `EPM2LOG.BIN` there.
@@ -652,7 +652,7 @@ Run a camera script on the camera with no hands on its keys, then read its verdi
 9. Read the verdicts.
 
    ```sh
-   uv run epm2mod script read /path/to/EPM2LOG.BIN /path/to/test.src --build webcam-19 --disable-ibis
+   uv run epm2mod script read /path/to/EPM2LOG.BIN /path/to/test.src --build next-release-4 --disable-ibis
    ```
 
 | | |
