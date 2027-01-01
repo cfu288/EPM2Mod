@@ -131,6 +131,22 @@ To choose tests, use these options from `cli/`. They work together, and with a f
 Only `--on camera` opens the camera's USB link. In any other run, a test that tries to open it fails. A run with
 `--on camera` also needs `--build` and `--sha256`, which name the firmware [on the camera](#on-the-camera).
 
+### When to run what
+
+Choose which tests to run based on where you are in a change:
+
+| When | Run |
+|---|---|
+| While you work on a change | The emulator cases for the feature: `uv run pytest --on emulator -n auto --build NAME --feature mysets` |
+| Before you install a build | The start-up checks (hookcheck, boot-test, and update-path-test). `epm2mod camera flash` runs them and refuses a build that fails |
+| After you install it | The camera cases for the feature: `uv run pytest --on camera --build NAME --sha256 HEX --feature mysets` |
+| When the feature is nearly complete, or the change is risky | The full emulator set: [In the emulator](#in-the-emulator) |
+| Before a release | The full emulator set and the camera regression tests: [On the camera](#on-the-camera) |
+
+A change is risky when it touches start-up code, a hook shared by several features, the kernel, or the code for the card or USB.
+
+Omitting `--when release` lets you run camera cases on a build that has no full emulator run on record, and the test report notes this in one line. Even then, the computer connected to the camera must have the passing start-up checks for `HEX` in `build/emu/out/flash-checks`, which `epm2mod camera flash` puts there.
+
 ## Results before a release
 
 The cases answer one question before a release: does everything that worked in the last release still work? A result belongs
@@ -174,7 +190,7 @@ people's cameras have other settings than the test camera.
 |---|---|---|
 | `one` | One real camera's | CI, on each firmware change |
 | `few` | Stock defaults, two real cameras' and one combination | While you work |
-| `all` | Combinations in which every pair of values that the feature depends on occurs. It takes about 20 minutes | Before you flash a build |
+| `all` | Combinations in which every pair of values that the feature depends on occurs. It takes about 20 minutes | For a risky change |
 
 `--when release` runs as `few`, and as `all` for each feature whose firmware changed since the last release.
 
@@ -255,7 +271,7 @@ new failure makes the case flaky again. The test report lists the failure.
 
 ### A case that a card script runs
 
-A few cases need the cable out, such as the Light Box: with the cable in, the camera's print screen covers playback. The
+Use a card script for a case that needs the cable out. No case does today. The
 source of the [card script](camera-scripts.md) is beside the test, as `cli/tests/features/FEATURE_CASE.src`. It names one
 build, so it needs a new `build` line before it can run on another one. `release status` names the cases that are due.
 
@@ -266,14 +282,14 @@ build, so it needs a new `build` line before it can run on another one. `release
    script, it adds nothing.
 
    ```sh
-   uv run python tests/cardcase.py judge "Light Box.two_photos" FOLDER BEFORE.json --build NAME --sha256 HEX
+   uv run python tests/cardcase.py judge "FEATURE.CASE" FOLDER BEFORE.json --build NAME --sha256 HEX
    ```
 
 4. Put the settings back with `uv run epm2mod camera restore BEFORE.json`, and save them again as `AFTER.json`. The attempt
    counts only after this command finds no difference:
 
    ```sh
-   uv run python tests/cardcase.py confirm "Light Box.two_photos" BEFORE.json AFTER.json
+   uv run python tests/cardcase.py confirm "FEATURE.CASE" BEFORE.json AFTER.json
    ```
 
 ### Before a case runs on a camera
@@ -492,8 +508,7 @@ The suite has these limits:
 
 The cable runner (`camrun`) runs a [camera script](camera-scripts.md) over USB and keeps the card runner's conditions. It
 starts and ends in still live view and presses MENU from any other screen. The playback key opens playback over the cable.
-There, the camera's print screen covers playback, and INFO does nothing, so a cable test can't reach the Light Box or another
-playback display. [A card script](#a-case-that-a-card-script-runs) can. When the script presses the playback key in playback, the cable runner sends `live 1` instead, which leaves
+On a build without `playback-cable`, the camera's print screen covers playback there, and INFO does nothing. When the script presses the playback key in playback, the cable runner sends `live 1` instead, which leaves
 playback. When the session drops to the USB screen (0x6005), it sends `live 1` too. After each shutter release, it waits
 until the shot is recorded, for at most 150 s, enough for a 60" exposure and its noise reduction.
 

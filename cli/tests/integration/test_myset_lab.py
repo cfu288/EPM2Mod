@@ -41,9 +41,8 @@ CM = "MENU RIGHT OK DOWN DOWN DOWN RIGHT"
 ROW_ON = (
     CM + " DOWN RIGHT DOWN DOWN DOWN DOWN RIGHT DOWN OK MENU MENU"
 )  # Custom Menu B, Mysets for iAUTO: On
-FN1 = (
-    CM + " DOWN RIGHT RIGHT RIGHT" + " UP" * 7 + " OK MENU MENU MENU"
-)  # Fn Function: Live Guide -> Myset1
+#: Fn Function: Live Guide -> Myset1. Myset Cycle is one more entry between them, in a build that has it.
+FN1 = CM + " DOWN RIGHT RIGHT RIGHT" + " UP" * 7 + " UP_IF_CYCLE OK MENU MENU MENU"
 PLACE = "MENU RIGHT RIGHT RIGHT"  # from P: the mode screen, the place of iAUTO
 ON2 = PLACE + " DOWN OK"  # Myset2 on by the keys (4 saved)
 SETTLE = ["w:1500", "logon"]
@@ -417,6 +416,7 @@ class Lab:
             (ROOT / "data" / "builds" / f"{build}.json").read_text()
         )
         specs = {Path(s).stem for s in description.get("specs", [])}
+        self.cycle = "myset-cycle" in specs
         self.kinds = {"touch"} if "myset-touch" in specs else set()
         if self.kinds:
             self.kinds |= (
@@ -501,7 +501,11 @@ class Lab:
                 str(PROBE),
                 str(self.image),
                 state,
-                *steps,
+                *(
+                    s.removesuffix("_IF_CYCLE")
+                    for s in steps
+                    if self.cycle or s != "key:UP_IF_CYCLE"
+                ),
             ],
             cwd=ROOT,
             env=env,

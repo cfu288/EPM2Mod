@@ -1,0 +1,60 @@
+{
+ "name": "playback-cable",
+ "description": "With the USB cable in and the camera in MTP, the playback button shows the photos, not Olympus's print screen or the USB screen. Storage, the print modes and a webcam session stay as before, and a cable that is plugged in during playback still opens the print screen. The Debug Log writes playback_usb (3862) (gen/playback-cable/PLAN.md). Needs the specs of data/builds/webcam-19.json before it, and after it a log spec, whose dictionary has the _events.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_events": [
+  {
+   "id": 3862,
+   "name": "playback_usb",
+   "level": "info",
+   "doc": "The playback button was pressed with the USB cable in. what.mode: the USB mode (1 Storage, 2 MTP, 3 and 4 print, 0 none). what.photos: 1 = the photos, 0 = Olympus's print or USB screen. webcam: usb-tools' writes_off, not 0 while a webcam session holds the camera (read only in mode 2)",
+   "args": [
+    {
+     "name": "what",
+     "format": "hex",
+     "fields": [
+      {
+       "name": "mode",
+       "shift": 0,
+       "bits": 8,
+       "format": "dec"
+      },
+      {
+       "name": "photos",
+       "shift": 8,
+       "bits": 8,
+       "format": "dec"
+      }
+     ]
+    },
+    {
+     "name": "webcam",
+     "format": "dec"
+    }
+   ],
+   "spec": "playback-cable",
+   "feature": "playback over USB"
+  }
+ ],
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1BD78",
+   "expect": "00008259288cdd4a4b6cffc0088188dd1c4b6cff000082f1dc5930dd354b6cffc0088188dd074b6cff00004210f80a38f80208",
+   "new": "fca580fe5e609000a502c911fca0fcb70ebfb000c9072d0201ca08158063f81234fccc160f0000dd72c768ff0000dcf947eaff",
+   "_addr": "0x7EE3CD98",
+   "_note": "P_PLAY (51 B in segment 3, reclaim-space row 6, entered only from startPlay in segment 3)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8C059A",
+   "expect": "8063f81234",
+   "new": "dcdeb71500",
+   "_addr": "0x7ECE15BA",
+   "_note": "startPlay, cable in: `mov 99,d0; mov d0,(52,a2)` -> `jmp P_PLAY` 0x7EE3CD98"
+  }
+ ]
+}

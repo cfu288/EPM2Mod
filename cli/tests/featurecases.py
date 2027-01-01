@@ -19,6 +19,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
+import lzma
 import os
 import re
 import shutil
@@ -196,7 +197,8 @@ class Bench:
 
     def card(self, kind: str) -> Path:
         """A card of a kind: empty, looks (a look pack) or damaged looks, raw (one RAW), raws (two), raws and a
-        movie (the newest file), or a camera script (``SCRIPTS``)."""
+        movie (the newest file), raw jpeg (a RAW, then a gray JPEG with the EXIF block of the emulator's JPEGs), or a
+        camera script (``SCRIPTS``)."""
         if kind in self._cards:
             return self._cards[kind]
         card = self._cards[kind] = self.folder / f"card-{kind.replace(' ', '-')}"
@@ -233,6 +235,9 @@ class Bench:
             shutil.copy(raw, photos)
         if kind.startswith("raws"):
             shutil.copy(raw, photos / "PB130002.ORF")
+        if kind == "raw jpeg":
+            gray = (ROOT / "cli/tests/features/baking_message.JPG.xz").read_bytes()
+            (photos / "PB130002.JPG").write_bytes(lzma.decompress(gray))
         if kind == "raws and a movie":
             (photos / "PB130003.MOV").write_bytes(MOVIE)
         return card
@@ -633,8 +638,9 @@ START: dict[int, int] = {
 }
 #: Settings that the camera derives from others (the focus mode in use, the lens, the last screen): a change of one of
 #: these is no change that the user sees (data/cam/restore.tsv, docs/reference/camera-shell.md). 696 is the number of Live Bulb
-#: pictures, from the ISO: 24 at 200, 14 at 800 (V: 0x7E7045F4, table 0x7E826B94).
-DERIVED = frozenset({25, 57, 78, 82, 448, 488, 564, 667, 676, 692, 696, 1034})
+#: pictures, from the ISO: 24 at 200, 14 at 800 (V: 0x7E7045F4, table 0x7E826B94). 293 goes from 60 to 0 at the first use of the
+#: edits in RAW Data Edit after Reset Full (gen/raw-edit-colors/menu.s, FRESH).
+DERIVED = frozenset({25, 57, 78, 82, 293, 448, 488, 564, 667, 676, 692, 696, 1034})
 #: The name of the state that every camera case of a session starts from and leaves (``CameraCase.ready``), beside what the
 #: cases share.
 HOME = "the state between the cases"
@@ -1089,12 +1095,12 @@ class Body:
         self.env.expect(shots, kinds)
 
     def move(self, new: dict[int, tuple[str, int]]) -> dict[str, Path]:
-        """Move the case's own photos and movies, object -> (name, size), into the reports folder."""
+        """Move the case's own photos and movies, object -> (path, size), into the reports folder."""
         moved: dict[str, Path] = self.env.move(new)
         return moved
 
     def clear(self) -> tuple[list[str], list[str]]:
-        """Take the case's files off the card: (the names taken, those that stay)."""
+        """Take the case's files off the card: (the paths taken, those that stay)."""
         found: tuple[list[str], list[str]] = self.env.clear()
         return found
 
@@ -1118,8 +1124,9 @@ class Body:
         return left
 
     def names(self) -> list[str]:
-        """The names of the photos and movies on the card, also of the empty movies that the camera's list leaves out."""
-        listed = [name for name, _ in self.env.files().values()]
+        """The paths of the photos and movies on the card, and the names of the empty movies that the camera's list leaves
+        out."""
+        listed = [path for path, _ in self.env.files().values()]
         return listed + [m[0] for m in webcamlab.empty_movies(self.link)]
 
     def card(self) -> dict[str, int]:
@@ -1128,8 +1135,8 @@ class Body:
         webcam = {m[0] for m in camempty.noted(macptp.JOURNAL, self.env.serial)}
         return {
             "files": sum(
-                bool(size) or name not in webcam
-                for name, size in self.env.files().values()
+                bool(size) or path.rpartition("/")[2] not in webcam
+                for path, size in self.env.files().values()
             ),
             "free bytes": self.env.camera.free_bytes(),
         }
@@ -1162,21 +1169,21 @@ class Body:
             return files_to_come
 
         new = case.lab.new_files(shoot, meanwhile=lambda: case.log(""))
-        files = {f.handle: (f.name, f.size) for f in new}
+        files = {f.handle: (f.path, f.size) for f in new}
         if keep:
             self.env.own(files)
             handles = {n: h for h, (n, _) in files.items()}
             # one piece of the file is enough: its time is in the first 4 KB
             return [
                 {
-                    "name": n,
+                    "name": n.rpartition("/")[2],
                     "taken": taken(camprim.read_object(self.link, handles[n], 1)),
                 }
                 for n in one_a_shot(handles)
             ]
         moved = self.move(files)
         return [
-            {"name": n, "path": str(moved[n]), **exif(moved[n])}
+            {"name": n.rpartition("/")[2], "path": str(moved[n]), **exif(moved[n])}
             for n in one_a_shot(moved)
         ]
 

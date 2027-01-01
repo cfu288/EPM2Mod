@@ -46,7 +46,7 @@ from . import (
     cardio,
     flashlock,
 )
-from .builds import BuildDescription, all_descriptions
+from .builds import NO_STABILIZER, BuildDescription, all_descriptions
 from .camlink import PtpTransport
 from .camrecipes import Cam
 from .errors import (
@@ -249,6 +249,21 @@ def resolve(data: RepoPaths, build: str | None, no_stabilizer: bool) -> Image:
 PASSED = Path("build") / "emu" / "out" / "flash-checks"
 
 
+def checks_passed(data: RepoPaths, sha256: str) -> str:
+    """The image and the day of its passed ``startup_checks``, as this computer keeps them, or ""."""
+    kept = data.root / PASSED / sha256
+    return kept.read_text().strip() if kept.is_file() else ""
+
+
+def keep_pass(data: RepoPaths, image: Image) -> None:
+    """Keep that the start-up checks passed on ``image`` on another computer, as ``startup_checks`` keeps its own."""
+    kept = data.root / PASSED / image.sha
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    kept.write_text(
+        f"{image.name} {datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d %H:%M} UTC\n"
+    )
+
+
 def startup_checks(data: RepoPaths, image: Image, say: Callable[[str], None]) -> None:
     """Run the start-up checks on ``image``, the file that ``build make`` wrote, and refuse it on any failure.
 
@@ -301,8 +316,9 @@ def startup_checks(data: RepoPaths, image: Image, say: Callable[[str], None]) ->
         lines += check_in_emulator(
             data, image_path(data, image.name), description.boot_differs
         )
-        if description.menu_differs is not None:
-            base = image.name.removesuffix("-no-stabilizer")
+        # the version for a broken stabilizer has the menus of its build, whose description declares them
+        base = image.name.removesuffix(NO_STABILIZER)
+        if data.build(base).menu_differs is not None:
             menus = subprocess.run(
                 [str(data.location("menu_check_tool")), "flash", base],
                 cwd=data.root,
@@ -314,6 +330,8 @@ def startup_checks(data: RepoPaths, image: Image, say: Callable[[str], None]) ->
                     f"the menu comparison failed: {menus.stdout[-2000:]}{menus.stderr[-2000:]}"
                 )
             lines.append("menu comparison: pass")
+        else:
+            lines.append("menu comparison: not run, the build declares no changed menu")
     except Epm2ModError as error:
         if isinstance(error, CheckError):
             raise

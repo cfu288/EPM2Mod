@@ -13,12 +13,13 @@ Building and verifying a simulation follows four steps:
 
 The firmware keeps all 12 Olympus art filters. A look pack (`EPM2LOOK.BIN`) on the SD card overwrites only the ART entries it lists.
 
-The catalog (`data/films/catalogue.json`) contains 47 film simulations, all adjusting color and tone without grain or halation, fitted to four other projects that publish simulated film colors:
+The catalog (`data/films/catalogue.json`) contains 48 film simulations, all adjusting color and tone without grain or halation, fitted to five other projects that publish film colors:
 
 - 22 fitted to **spektrafilm** (CC BY-SA 4.0).
 - 10 fitted to **Spectral Film LUT** (MIT). Because Spectral Film LUT renders the same stocks differently (ΔE 5–9), its catalog entries note "simulated with Spectral Film LUT" (`experiments/2026-11-19-film-sources/NOTES.md`).
 - 3 (Nostalgic Neg., Classic Neg., and Bleach Bypass, added 2026-12-07) fitted to **Fujifilm Camera Profiles** by abpy under CC BY-NC-SA 4.0 (no commercial use). Their target is the LUT applied to stock Natural. Each was fitted four ways and developed on the camera on 2026-12-07 (`experiments/2026-12-07-fuji-films/NOTES.md`).
 - 12 (added 2026-12-17) fitted with `epm2mod lut convert` to HaldCLUTs of the **RawTherapee Film Simulation Collection** under CC BY-SA 4.0. Their target is the HaldCLUT applied to stock Natural. Their scores are fit scores against the camera model, a program that predicts the JPEG the camera would make from given stage values. All 12 were developed on the camera on 2026-12-17: 11 passed every color region, and Moonlight is slightly off in oranges and yellows ([camera log](../camera-log/2026-12-17-rawtherapee-films-042c.md)).
+- 1 (Positive Film, added 2026-12-30) fitted to a measured model of the Ricoh GR III by **ThomasHMD** under CC BY-NC-SA 4.0 (no commercial use). Its target comes from the raw values, not from stock Natural. It is not developed on the camera yet (`experiments/2026-12-30-positive-film/NOTES.md`).
 
 For the full experiment logs and hardware flash history behind these measurements, see `experiments/2026-11-09-film-portra/NOTES.md` (method and model), `experiments/2026-11-20-film-camera-round/NOTES.md` (latest calibration round), and the [camera log](../camera-log/README.md).
 

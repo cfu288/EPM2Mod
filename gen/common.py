@@ -160,7 +160,10 @@ def extend_dictionary(specs, new_events, note_fn, spec_name, feature, changes=No
     existing = {e["id"] for e in d["events"]}
     for ev in new_events:
         assert ev["id"] not in existing, ev["id"]
-    events = d["events"] + [dict(copy.deepcopy(ev), spec=spec_name, feature=feature) for ev in new_events]
+    events = d["events"] + [
+        {**copy.deepcopy(ev), "spec": ev.get("spec", spec_name), "feature": ev.get("feature", feature)}
+        for ev in new_events
+    ]
     for name, change in (changes or {}).items():
         next(e for e in events if e["name"] == name).update(change)
     bid = build_id(events)
@@ -177,6 +180,66 @@ def extend_dictionary(specs, new_events, note_fn, spec_name, feature, changes=No
     )
     print("wrote", os.path.relpath(out, ROOT))
     return bytes.fromhex(old), bid
+
+
+def log_spec(name, specs, build, generator, flush_range=(0x7EBF2BE4, 0x7EBF2DF8)):
+    """Write data/specs/<name>.json, the last spec of ``build`` after ``specs``: the build id of a log dictionary with the
+    ``_events`` of the specs after the last one with a build id. Two features whose own specs hold no build id can then be
+    in one build, or each in its own."""
+    loaded = [(x, json.load(open(os.path.join(ROOT, x)))) for x in specs]
+    last = max(i for i, (_, s) in enumerate(loaded) if "_build_id" in s)
+    new = [(x, s) for x, s in loaded[last + 1 :] if "_events" in s]
+    events = [ev for _, s in new for ev in s["_events"]]
+    names = ", ".join(x for x, _ in new)
+    blk = image(specs)[0]
+    o = Ops(blk)
+    old_id, bid = extend_dictionary(
+        specs,
+        events,
+        lambda old, prev: "The dictionary of data/builds/%s.json: the events of data/logdict/events-%s.json (%s) and of %s. "
+        "Written by %s." % (build, old, prev, names, generator),
+        name,
+        "log",
+    )
+    patch_build_id(o, blk, old_id, bid, flush_range)
+    spec(
+        name,
+        "The log's block header names the dictionary data/logdict/events-%s.json, which has the events of %s. Needs the "
+        "specs of data/builds/%s.json before it." % (bid.hex(), names, build),
+        o.ops,
+        _build_id=bid.hex(),
+    )
+
+
+def join_builds(base, parts, build, label, generator):
+    """Write data/builds/<build>.json, ``base`` with the features of several builds, and its log spec and dictionary.
+    ``parts``: {spec of the feature: the build of the feature alone, whose description says what it adds}. Each feature's
+    spec must apply without the others."""
+
+    def description(name):
+        return json.load(open(os.path.join(ROOT, "data", "builds", name + ".json")))
+
+    desc, screens = description(base), []
+    base_what = desc["what"].replace(desc["label"], label)
+    desc["what"] = base_what
+    for spec_name, alone in parts.items():
+        with open(os.path.join(ROOT, "data", "specs", spec_name + ".json")) as fh:
+            assert "_build_id" not in json.load(fh), "%s has a log dictionary of its own: give it a log spec" % spec_name
+        one = description(alone)
+        what = one["what"].replace(one["label"], label)
+        assert what.startswith(base_what), "%s is not on %s" % (alone, base)
+        desc["what"] += what[len(base_what):]
+        differs = one.get("menu_differs", {})
+        # a build that changes no menu screen still has the declaration of the base, against an older build
+        if differs.get("base") == base:
+            screens += differs["screens"]
+        desc["specs"].append("data/specs/%s.json" % spec_name)
+    log_spec(build + "-log", desc["specs"], build, generator)
+    desc["specs"].append("data/specs/%s-log.json" % build)
+    desc["label"] = label
+    desc["first_code"] = True
+    desc["menu_differs"] = {"base": base, "screens": screens}
+    write_build(build, desc)
 
 
 def write_build(build_name, desc):

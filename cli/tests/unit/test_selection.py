@@ -30,8 +30,8 @@ def taken(*options: str) -> frozenset[str]:
 
 
 def nodes(on: str, when: tuple[str, ...], without: Collection[str] = ()) -> set[str]:
-    """The cases that say they can run there, each as FILE::NAME; not those of the features ``without``."""
-    found = [c for c in CASES if on in c.on and c.when in when and c.feature not in without]
+    """The cases that say they can run there, each as FILE::NAME; not those with an id in ``without``."""
+    found = [c for c in CASES if on in c.on and c.when in when and c.id not in without]
     return {f"{c.file.relative_to(ROOT / 'cli').as_posix()}::test_{c.name}" for c in found}
 
 
@@ -49,7 +49,7 @@ def test_the_default_run_needs_only_this_computer() -> None:
 
 def test_an_emulator_run_takes_no_camera_test() -> None:
     found = taken("--on", EMULATOR, "--starts", "all")
-    absent = testcases.absent_features(ROOT, pinned())  # a feature that the build lacks runs from no start settings
+    absent = testcases.absent_cases(ROOT, pinned())  # a case that the build cannot run has no start settings
     assert len(functions(found)) > 50 and nodes(EMULATOR, ("",), absent) <= functions(found)
     only_camera = {n for n in nodes(CAMERA, ("", SOAK, PERSON))} - nodes(EMULATOR, ("",))
     assert only_camera and not functions(found) & only_camera
@@ -67,11 +67,16 @@ def test_a_camera_run_leaves_out_the_soak_and_what_needs_a_person() -> None:
 
 
 def test_no_run_takes_a_case_of_a_card_script() -> None:
-    """The cable changes what it looks at, also when its file is named."""
-    script = nodes(CAMERA, (CARD,))
-    assert script
-    for more in ((), ("--when", RELEASE), sorted(script)):
-        assert not functions(taken("--on", CAMERA, *more)) & script
+    """The cable changes what it looks at. No case has ``CARD`` now, so the marks of this one are made up."""
+    import conftest
+
+    def item(when: str) -> Any:
+        marks = {"on": (CAMERA,), "case": ("Light Box",), "when": (when,)}
+        return SimpleNamespace(get_closest_marker=lambda name: SimpleNamespace(args=marks[name]))
+
+    for when in ("", RELEASE):
+        assert not conftest.selected(item(CARD), [CAMERA], when, [])
+        assert conftest.selected(item(""), [CAMERA], when, [])
 
 
 def test_a_camera_run_is_one_test_at_a_time() -> None:

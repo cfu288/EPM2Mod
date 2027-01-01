@@ -1,0 +1,138 @@
+{
+ "name": "natural-regions",
+ "description": "A film simulation of a look pack keeps Natural's 12-region color table when byte 161 of its record is not 0. In every pack made before, the byte is 0, and the picture stays as it was. The byte goes to 0x7E4D4091 + 0x3200 x (ART number - 1) with the chroma curves. CASE at 0x7E9BA868 (segment 2; 114 B with HAS_TABLE) reads it when the camera chooses the table. HAS_TABLE at 0x7E9BA2D8 tells other features the same: art code in d0, not 0 or 0 back in d0 (gen/natural-regions/regions.s). film_regions (3878) is in the log. Needs the specs of data/builds/next-release-3.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "ad25431048902c5c",
+ "_symbols": {
+  "HAS_TABLE": "0x7E9BA2D8"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x5992B8",
+   "expect": "cfa0f8fefccdc65a0004f008fcddc30f9a7ef82a0400f0f282fccc02040500ddf942fbff800488dd5f2dfeffb01c88dd8467feff800800dfa00c",
+   "new": "81fcdc93a89b7efcdd91404d7ef040a000c81da1c80941fad10032caf254fcdc02c4787ef400a0608000c404f041de0000fcdc2807e47edef014",
+   "_addr": "0x7E9BA2D8",
+   "_note": ".has, 58 B in the bytes of the `sdk api` handler p02"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8980",
+   "expect": "d8a29b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF99A0",
+   "_note": "`sdk api` table, p02's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x599848",
+   "expect": "cfa0f8fefccd36550004f008fcddc30f9a7ef82a2c00f0f282fccc0c040500dd693dfbff800488ddcf27feffb01c88ddf461feff800800df",
+   "new": "cf08f8fef48c2808cd68fa000083f1ec2c260ffcffb6ecb0fff8fe0cce08af00c905cc7ffa9cdc4e3dbbff4f4b47485e5c7d5562909c9f00",
+   "_addr": "0x7E9BA868",
+   "_note": ".case, 56 B in the bytes of the `sdk api` handler p12"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89F8",
+   "expect": "68a89b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A18",
+   "_note": "`sdk api` table, p12's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x88FB58",
+   "expect": "fcdc2807e4",
+   "new": "dcf09cd0ff",
+   "_addr": "0x7ECB0B78",
+   "_note": "the 12-region case of every film simulation: `mov OFFDESC,a0` -> `jmp CASE`"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1FBAA",
+   "expect": "61",
+   "new": "62",
+   "_addr": "0x7EE40BCA",
+   "_note": "Load Looks copies 98 bytes from byte 64 of a record, not 97: byte 161 too"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "2f",
+   "new": "ad",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 2f -> ad (data/logdict/events-ad25431048902c5c.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "3a",
+   "new": "25",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 3a -> 25 (data/logdict/events-ad25431048902c5c.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "69",
+   "new": "43",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 69 -> 43 (data/logdict/events-ad25431048902c5c.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "87",
+   "new": "10",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 87 -> 10 (data/logdict/events-ad25431048902c5c.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "0a",
+   "new": "48",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 0a -> 48 (data/logdict/events-ad25431048902c5c.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "0b",
+   "new": "90",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 0b -> 90 (data/logdict/events-ad25431048902c5c.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "41",
+   "new": "2c",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 41 -> 2c (data/logdict/events-ad25431048902c5c.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "b3",
+   "new": "5c",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 b3 -> 5c (data/logdict/events-ad25431048902c5c.json)"
+  }
+ ]
+}

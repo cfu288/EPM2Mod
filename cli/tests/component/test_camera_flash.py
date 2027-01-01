@@ -3,11 +3,15 @@ MTP, the card route with the owner's card update, and the label after."""
 
 from __future__ import annotations
 
+import argparse
 import datetime
 import fcntl
 import hashlib
+import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -16,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fakecam import ALLOW, FakeCamera, FakeLink  # noqa: E402
 from support import firmware_code, make_container  # noqa: E402
 
-from epm2mod import camflash, camlink, camprim, camrecipes, cards, cardio, camshell, flashlock  # noqa: E402
+from epm2mod import camflash, camlink, camprim, camrecipes, cards, cardio, camshell, cli, flashlock  # noqa: E402
 from epm2mod.camera import Camera  # noqa: E402
 from epm2mod.errors import CheckError, UnavailableError  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
@@ -266,6 +270,25 @@ def test_flash_on_checks_here_and_sends_only_the_image(monkeypatch: pytest.Monke
     assert "camera flash test-build --image-on-stdin 2027.02.99 < /tmp/tmp.abc" in flash[3]
 
 
+def test_the_computer_with_the_camera_keeps_the_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """After a flash that another computer checked, the camera cases here find its pass; after a failed flash they do not."""
+    monkeypatch.setattr(sys, "stdin", SimpleNamespace(buffer=SimpleNamespace(read=lambda: IMAGE)))
+    ctx: Any = SimpleNamespace(checkout=lambda: RepoPaths(tmp_path))
+    names = {"build": "test-build", "image_on_stdin": NEW, "olympus_firmware": False, "no_stabilizer": False, "mac": None}
+    sha = hashlib.sha256(IMAGE).hexdigest()
+
+    def fails(*_: object, **__: object) -> None:
+        raise CheckError("no")
+
+    monkeypatch.setattr(Camera, "flash", fails)
+    with pytest.raises(CheckError):
+        cli._cam_flash(argparse.Namespace(**names), ctx)
+    assert camflash.checks_passed(RepoPaths(tmp_path), sha) == ""
+    monkeypatch.setattr(Camera, "flash", lambda *_, **__: None)
+    assert cli._cam_flash(argparse.Namespace(**names), ctx) == 0
+    assert camflash.checks_passed(RepoPaths(tmp_path), sha).startswith("test-build ")
+
+
 def test_start_up_checks_refuse_an_image_that_is_not_a_build(tmp_path: Path) -> None:
     with pytest.raises(CheckError, match="not a build"):
         camflash.startup_checks(DATA, image(), lambda text: None)
@@ -286,6 +309,36 @@ def test_a_passed_image_is_not_checked_again(tmp_path: Path, monkeypatch: pytest
 
     monkeypatch.setattr(pipeline, "build_image", never)
     camflash.startup_checks(data, img, lambda text: None)
+
+
+@pytest.mark.parametrize("no_stabilizer", [False, True])
+def test_the_menus_of_both_images_of_a_build_are_compared(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_stabilizer: bool
+) -> None:
+    from epm2mod import pipeline
+
+    monkeypatch.setattr(camflash, "PASSED", tmp_path / "passed")
+    description = RepoPaths(ROOT).build("webcam-19")
+    assert description.menu_differs is not None
+    if no_stabilizer:
+        description = description.with_no_stabilizer()
+    img = camflash.Image(description.name, IMAGE, "2027.03.12", description)
+    monkeypatch.setattr(camflash, "read_stock", lambda *_: b"")
+    monkeypatch.setattr(pipeline, "load_specs", lambda *_: [])
+    monkeypatch.setattr(pipeline, "build_image", lambda *_: (IMAGE, img.sha))
+    monkeypatch.setattr(pipeline, "check_free_space", lambda *_: "free space: pass")
+    monkeypatch.setattr(pipeline, "check_in_emulator", lambda *_: [])
+    ran: list[list[str]] = []
+
+    def run(argv: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        ran.append(argv)
+        return subprocess.CompletedProcess(argv, 0, "pass", "")
+
+    monkeypatch.setattr(camflash.subprocess, "run", run)
+    said: list[str] = []
+    camflash.startup_checks(RepoPaths(ROOT), img, said.append)
+    assert ran[-1][1:] == ["flash", "webcam-19"]
+    assert "flash: menu comparison: pass" in said
 
 
 def test_the_card_route_without_the_mtp_operations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

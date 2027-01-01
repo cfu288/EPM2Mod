@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import sys
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -10,13 +11,17 @@ from unittest import mock
 import pytest
 from cameralab import CameraLab
 from fakecam import FakeCamera
-from features import test_light_box as light_box
-from features import test_spot_metering as spot
 from PIL import Image
 
+from epm2mod import camshot
 from epm2mod.camrecipes import CardBusy
 
+import envs
 import featurecases
+
+sys.path.insert(0, str(envs.ROOT / "cli" / "tests" / "features"))
+import test_light_box as light_box  # noqa: E402
+import test_spot_metering as spot  # noqa: E402
 
 USB, LIVE = {"what": {"gui": "0x6005"}}, {"what": {"parameter": 1}}
 
@@ -142,27 +147,21 @@ def test_an_even_scene_has_no_contrast(tmp_path: Path) -> None:
     assert abs(at[spot.second_target(at, spot.MIDDLE)] - at[spot.MIDDLE]) < spot.CONTRAST
 
 
-def display(page: int, *pictures: tuple[int, int, int]) -> tuple[bytes, bytes]:
-    """The resizer's job and both video pages: made-up pictures (first column, width, values) on this page, and one photo on
-    the whole display on the other page."""
-    pages = bytearray(b"\x10\x80" * light_box.PAGE_BYTES)
-    for at, parts in ((page, pictures), (1 - page, [(90, 540, 160)])):
-        for left, width, values in parts:
-            for y in range(480):
-                start = at * light_box.PAGE_BYTES + y * light_box.ROW + 2 * left
-                pages[start : start + 2 * width] = bytes((k * 7 + y) % values for k in range(2 * width))
-    job = bytearray(512)
-    job[light_box.PAGE_WORD : light_box.PAGE_WORD + 4] = (light_box.PAGES + page * light_box.PAGE_BYTES).to_bytes(4, "little")
-    return bytes(job), bytes(pages)
+def display(*pictures: tuple[int, int, int]) -> bytes:
+    """A video page with made-up pictures (first column, width, values)."""
+    page = bytearray(b"\x10\x80" * camshot.PAGE_VISIBLE)
+    for left, width, values in pictures:
+        for y in range(480):
+            start = y * light_box.LINE + 2 * left
+            page[start : start + 2 * width] = bytes((k * 7 + y) % values for k in range(2 * width))
+    return bytes(page)
 
 
-@pytest.mark.parametrize("page", [0, 1])
-def test_the_two_pictures_of_the_light_box(page: int) -> None:
+def test_the_two_pictures_of_the_light_box() -> None:
     """The layout of the camera run of 2026-12-11: 360 pixels each, and the right picture is a dark one."""
-    assert light_box.halves(*display(page, (0, 360, 160), (360, 360, 20))) == [True, True]
-    assert light_box.halves(*display(page, (0, 360, 160))) == [True, False]
-    assert light_box.halves(*display(page, (90, 540, 160))) == [False, False]  # one photo on the whole display
-    assert light_box.halves(b"", b"") == [False, False]  # the script wrote no files
+    assert light_box.halves(display((0, 360, 160), (360, 360, 20))) == [True, True]
+    assert light_box.halves(display((0, 360, 160))) == [True, False]
+    assert light_box.halves(display((90, 540, 160))) == [False, False]  # one photo on the whole display
 
 
 @pytest.mark.parametrize(

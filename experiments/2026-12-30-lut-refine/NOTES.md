@@ -1,6 +1,6 @@
 # LUT refine: is a further refit of the camera model worth shipping? (2026-12-30)
 
-`epm2mod lut refine` develops a fitted LUT on the camera, corrects the fit from the reading, and repeats. The command is on the branch `lut-refine` and not in the tool. [PLAN.md](PLAN.md) has its criteria. These notes record what a better camera model could add. Numbers are mean ΔE2000 between the model and earlier camera readings, unless stated.
+`epm2mod lut refine` develops a fitted LUT on the camera, corrects the fit from the reading, and repeats. [PLAN.md](PLAN.md) has its criteria. These notes record what a better camera model could add. Numbers are mean ΔE2000 between the model and earlier camera readings, unless stated.
 
 **Result: do not ship the new model yet.** The camera run found what the model lacks: the camera takes chroma away in bright colors. A model with this step describes the camera three times better on the settings and colors that no fit used: 0.95 falls to 0.31. But it misses one of the 13 frozen limits, because foliage gets worse by 0.026 where 0.02 is allowed. And the 12 test LUTs, fitted again, hardly change: the median error goes from 0.97 to 0.96. See [The camera run](#the-camera-run). The error of the new fits is only predicted so far. A [comparison run](camera-run/RUN.md#comparison-run-the-fits-of-both-models-in-the-camera) with 12 batches is prepared to measure it.
 

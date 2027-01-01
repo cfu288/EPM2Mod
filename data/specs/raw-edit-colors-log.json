@@ -1,0 +1,81 @@
+{
+ "name": "raw-edit-colors-log",
+ "description": "The log's block header names the dictionary data/logdict/events-8fc78aad9f75e762.json, which has the events of data/specs/raw-edit-colors.json. Needs the specs of data/builds/raw-edit-colors-12.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "8fc78aad9f75e762",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "ad",
+   "new": "8f",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 ad -> 8f (data/logdict/events-8fc78aad9f75e762.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "25",
+   "new": "c7",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 25 -> c7 (data/logdict/events-8fc78aad9f75e762.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "43",
+   "new": "8a",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 43 -> 8a (data/logdict/events-8fc78aad9f75e762.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "10",
+   "new": "ad",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 10 -> ad (data/logdict/events-8fc78aad9f75e762.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "48",
+   "new": "9f",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 48 -> 9f (data/logdict/events-8fc78aad9f75e762.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "90",
+   "new": "75",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 90 -> 75 (data/logdict/events-8fc78aad9f75e762.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "2c",
+   "new": "e7",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 2c -> e7 (data/logdict/events-8fc78aad9f75e762.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "5c",
+   "new": "62",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 5c -> 62 (data/logdict/events-8fc78aad9f75e762.json)"
+  }
+ ]
+}

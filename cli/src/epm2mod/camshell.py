@@ -28,7 +28,7 @@ import struct
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -1148,6 +1148,19 @@ def take_snapshot(
     return {} if check_only else snapshot(answers)
 
 
+def linked(snapshot: Mapping[str, Any]) -> dict[int, str]:
+    """Return the links of Mysets by Lens in a snapshot: Myset -> the lens model and its focal lengths, 16 hex digits.
+
+    The camera ignores all of it without the signature MLN1 at the end, and a link whose model is 0: Unlink Lens leaves the
+    focal lengths there (gen/myset/lens.s).
+    """
+    links = snapshot.get("links") or ""
+    if not links.endswith(b"MLN1".hex()):
+        return {}
+    found = {n: links[16 * (n - 1) : 16 * n] for n in range(1, 5)}
+    return {n: link for n, link in found.items() if link[:8] != "0" * 8}
+
+
 def diff(a: dict[str, Any], b: dict[str, Any], names: dict[int, str]) -> list[str]:
     """Return a line for each setting, counter, battery, lens or adapter value that differs from ``a`` to ``b``."""
 
@@ -1174,4 +1187,6 @@ def diff(a: dict[str, Any], b: dict[str, Any], names: dict[int, str]) -> list[st
     kept_a, kept_b = a.get("mysets"), b.get("mysets")
     if kept_a and kept_b and kept_a != kept_b:
         out.append("the settings inside the Mysets differ")
+    if a.get("links") and b.get("links") and linked(a) != linked(b):
+        out.append("the lenses linked to the Mysets differ")
     return out

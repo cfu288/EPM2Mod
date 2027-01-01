@@ -198,6 +198,43 @@ def test_the_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None
         assert main(["camera", "restore", file]) == 7
 
 
+MLN1 = int.from_bytes(b"MLN1", "little")
+
+
+def test_the_links_to_lenses_go_back_and_are_saved() -> None:
+    """The links of the snapshot come back and go to flash; a link of a test is taken away. The last lens alone is no
+    difference, because the camera writes it."""
+    camera = camera_with(s37=[1, 1])
+    link = camera.link()
+    none = camrestore.take(link, "mtp")
+    camera.links = [0x210, 0x110011, 0, 0, 0, 0, 0, 0, 0x210, 16, MLN1]
+    one = camrestore.take(link, "mtp")
+    camera.links[8] = 0x710
+    assert camrestore.changes(one, camrestore.read(link, "mtp"), {}) == []
+    camera.links[0] = 0  # Unlink Lens leaves the focal lengths
+    assert camrestore.changes(none, camrestore.read(link, "mtp"), {}) == []
+    camera.links[0] = 0x210
+    assert restore(link, none).lines() == ["back: the lenses linked to the Mysets"]
+    assert camera.links == camera.links_in_flash == [0] * 11
+    assert not restore(link, one).left
+    assert camera.links == camera.links_in_flash == [0x210, 0x110011, 0, 0, 0, 0, 0, 0, 0x210, 16, MLN1]
+    assert writes(link)[-2:] == ["prm psave 4", "prm psave 8"] and not link.guard.granted
+    assert link.guard.check("prm psave 4")
+    assert any("not compared" in x for x in restore(link, one, "storage").left)
+
+
+def test_a_snapshot_without_the_links_says_so(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """In USB mode Storage, with Mysets by Lens On, snapshot and restore say that the links are not in the file; with Off
+    they do not, and in MTP the links are in it."""
+    file = str(tmp_path / "links.json")
+    for mode, row, said in (("storage", 1, True), ("storage", 0, False), ("mtp", 1, False)):
+        camera = camera_with(s37=[row, row])
+        with mock.patch.object(camconnect, "open_link", lambda *_: (mode, camera.link())):
+            for command in (["snapshot", file], ["restore", file]):
+                assert main(["camera", *command]) == 0
+                assert (camrestore.LINKS_LEFT_OUT in capsys.readouterr().err) is said
+
+
 def test_the_ordinary_restore_holds_the_other_lines() -> None:
     """``ordinary`` sends only the lines that ran on a camera before; a bank copy is named with its line, not as left."""
     camera = camera_with(s13=[1, 2])

@@ -2671,6 +2671,9 @@ def _cam_flash(args: argparse.Namespace, ctx: Context) -> int:
         checked=args.image_on_stdin is not None,
         say=_hint,
     )
+    if args.image_on_stdin is not None:
+        # the camera cases on this computer ask for the pass, and the other computer has it
+        camflash.keep_pass(checkout, image)
     print(f"flashed {image.name}: the camera reads label {image.label or 'none'}")
     return 0
 
@@ -2737,6 +2740,12 @@ def _cam_take_off(args: argparse.Namespace, ctx: Context) -> int:
         listed = {file.name: file for file in camera.files()}
         if gone := [name for name in args.files if name not in listed]:
             raise NotFoundError(f"not in the camera's list of files: {', '.join(gone)}")
+        # the camera deletes no file then, and a copy would stand in the way of the next try
+        if (state := camera.gui()) >> 12 == 3 or state >> 8 == 0x57:
+            raise UnavailableError(
+                "nothing was copied or deleted, because the camera shows photos or a menu. Press the shutter button "
+                "halfway, and then try again"
+            )
         for name in dict.fromkeys(args.files):
             for path in camera.take_off([listed[name]], Path(args.output)):
                 print(path)
@@ -3033,6 +3042,8 @@ def _cam_restore(args: argparse.Namespace, ctx: Context) -> int:
     saved = read_json(Path(args.snapshot))
     if not isinstance(saved, dict) or not isinstance(saved.get("settings"), dict):
         raise UsageError(f"{args.snapshot}: not a snapshot")
+    if camrestore.lacks_links(saved):
+        _hint(camrestore.LINKS_LEFT_OUT)
     with Camera.connect(checkout, "auto", say=_hint) as camera:
         if args.dry_run:
             for change, why in camera.restore_plan(saved):
@@ -3084,6 +3095,8 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
             _hint(
                 "the settings inside your Mysets are not in this file: take it in USB mode MTP to keep them too"
             )
+        if camrestore.lacks_links(document):
+            _hint(camrestore.LINKS_LEFT_OUT)
         return 0
     script = Path(args.script)
     steps = camshell.parse_script(read_text(script))

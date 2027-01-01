@@ -516,7 +516,7 @@ The cursor value equals `tab × 256 + row`.
 |---|---|
 | Success | The `expect cursor` line passes. The emulator check shows the screen after each key in `shots/op-NNN-OFFSET.png` |
 | Limits | The value holds the tab and the row of the tab's page only. A row inside a deeper page is not in it. A menu page can open on the row where an earlier walk left it, so start each walk from live view |
-| Proof | Camera: UP, DOWN and RIGHT in the scripts of the `myset-panel-14` release test. LEFT in [light_box_two_photos.src](../../cli/tests/features/light_box_two_photos.src) on `webcam-18` |
+| Proof | Camera: UP, DOWN and RIGHT in the scripts of the `myset-panel-14` release test. LEFT in [card_example.src](../../cli/tests/component/card_example.src) on `webcam-18` |
 
 ### open_menu
 

@@ -132,6 +132,40 @@ uv run python gen/interval/mkspec_clock.py "$work/interval-clock"
 # then usb-onoff on webcam-18: with the USB cable in, a press of ON/OFF does not stop photos; it writes its log dictionary
 # and webcam-19
 uv run python gen/usb-onoff/mkspec.py "$work/usb-onoff"
+# then raw-edit-sharpness on webcam-19: Sharpness for the RAW Data Edit slots; it writes its log dictionary and the build
+# raw-edit-sharpness-1
+uv run python gen/raw-edit-sharpness/mkspec.py "$work/raw-edit-sharpness"
+# then myset-cycle on webcam-19: the Fn Function entry Myset Cycle steps through the saved Mysets; it writes myset-cycle,
+# myset-cycle-log, its log dictionary and myset-cycle-3
+uv run python gen/myset/mkspec_cycle.py "$work/myset-cycle"
+# then myset-lens on webcam-19: a lens linked to a Myset switches it on (GitHub issue 187); it writes its log dictionary and
+# the build myset-lens-5
+uv run python gen/myset/mkspec_lens.py "$work/myset-lens"
+# then both on webcam-19, for one camera test; it writes myset-21-log, its log dictionary and the build myset-21
+uv run python gen/myset/mkspec_both.py
+# then playback-cable on webcam-19: with the cable in and the camera in MTP, the playback button shows the photos; it writes
+# its log dictionary and the build playback-cable-3
+uv run python gen/playback-cable/mkspec.py "$work/playback-cable"
+# then every feature for the next release on webcam-19; it writes the log spec, the log dictionary and the build next-release-3
+uv run python gen/next-release/mkspec.py
+# then raw-edit-saturation on raw-edit-sharpness-1: Saturation for the RAW Data Edit slots; it writes its log dictionary
+# and the build raw-edit-saturation-2
+uv run python gen/raw-edit-saturation/mkspec.py "$work/raw-edit-saturation"
+
+# then raw-edit-probe on webcam-19, for one camera test: built-in edits of RAW Data Edit that setting 293 chooses; it writes
+# its log dictionary and the build raw-edit-probe-2
+uv run python gen/raw-edit-probe/mkspec.py "$work/raw-edit-probe"
+# then natural-regions on next-release-3: a film simulation of a look pack can keep Natural's 12-region table; it writes its log
+# dictionary and the build natural-regions-1
+uv run python gen/natural-regions/mkspec.py "$work/natural-regions"
+# then raw-edit-colors on natural-regions-1: Sharpness, Saturation, eight colors, Grain, Mist, Date Stamp and All Edits for the RAW Data
+# Edit slots; it writes its log dictionary and the build raw-edit-colors-12
+uv run python gen/raw-edit-colors/mkspec.py "$work/raw-edit-colors"
+# then baking-message on raw-edit-colors: the two messages of RAW Data Edit and their row in Custom Menu J; it writes the build
+# baking-1
+uv run python gen/baking-message/mkspec.py "$work/baking-message"
+# then baking-symbols on baking-1: a loaf and a bicycle before the two messages; it writes the build next-release-4
+uv run python gen/baking-symbols/mkspec.py
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may

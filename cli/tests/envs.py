@@ -91,6 +91,8 @@ OLD_REPORTS = ROOT / "build" / "test-reports" / "e2e"
 EARLIER = "earlier-"
 #: The longest wait for a camera whose link was lost (s).
 RECONNECT = 60.0
+#: The setting Monitor brightness (-7 to 7).
+MONITOR_BRIGHTNESS = 31
 #: How long a camera that was stopped in a case must write nothing before its card is looked at (s).
 QUIET = 2.0
 
@@ -425,6 +427,10 @@ class CameraEnv(Env):
             self.start_state = self.state()
             self.start_card = self.whole_card()
             self.save()
+            # hours of tests would wear the screen; close() puts the owner's brightness back
+            row = self.start_state["settings"].get(str(MONITOR_BRIGHTNESS))
+            if row and row[0] != -7:
+                self.camera.set({MONITOR_BRIGHTNESS: -7})
         except BaseException:
             for line in self.close():
                 print(line, file=sys.__stderr__)
@@ -473,7 +479,7 @@ class CameraEnv(Env):
                 if (made := saved.get("made")) is not None:
                     there = {n.upper() for n in self.camera.root_files()}
                     left += [n for n in made["root"] if n.upper() in there]
-                    names = Counter(name for name, _ in self.files().values())
+                    names = Counter(path for path, _ in self.files().values())
                     was = Counter(name for name, _ in made["before"])
                     photos = sorted((names - was).elements())
             except (Epm2ModError, ValueError, KeyError) as error:
@@ -669,10 +675,11 @@ class CameraEnv(Env):
         return result.lines()
 
     def files(self, fresh: bool = False) -> dict[int, tuple[str, int]]:
-        """The files in the camera's list: object -> (name, size). Those of before the case are read once; ``fresh``: all are
+        """The files in the camera's list: object -> (path, size), with the folder in the path, because the camera can number
+        the files of a new folder from 0001 again. Those of before the case are read once; ``fresh``: all are
         read now."""
         known = self.listed if self.listed_on is self.link and not fresh else ()
-        return {f.handle: (f.name, f.size) for f in self.camera.files(known)}
+        return {f.handle: (f.path, f.size) for f in self.camera.files(known)}
 
     def list_files(self) -> None:
         """Refresh the camera's list and keep its files as ``listed``."""
@@ -681,7 +688,7 @@ class CameraEnv(Env):
         self.listed, self.listed_on = self.camera.files(known), self.link
 
     def whole_card(self) -> tuple[Counter[str], int]:
-        """(the names of the files with bytes in them, the free bytes), once two readings 2 s apart are the same: a file can
+        """(the paths of the files with bytes in them, the free bytes), once two readings 2 s apart are the same: a file can
         come into the camera's list late.
 
         Raises:
@@ -691,7 +698,7 @@ class CameraEnv(Env):
         for _ in range(10):
             self.list_files()
             now = (
-                Counter(f.name for f in self.listed if f.size),
+                Counter(f.path for f in self.listed if f.size),
                 self.camera.free_bytes(),
             )
             if now == last:
@@ -725,7 +732,7 @@ class CameraEnv(Env):
         """
         self.list_files()
         self.made = {
-            "before": sorted([f.name, f.size] for f in self.listed),
+            "before": sorted([f.path, f.size] for f in self.listed),
             "root_before": sorted(self.camera.root_files()),
             "to_come": 0,
             "kinds": [],
@@ -764,7 +771,7 @@ class CameraEnv(Env):
         """Take these new files for the case's own: they must be as many shots as it makes, each with all of its files.
 
         Raises:
-            AssertionError: they are not, or one has the name of a file from before the case. None of them may be removed.
+            AssertionError: they are not, or one has the folder and the name of a file from before the case. None of them may be removed.
         """
         assert self.made is not None, "no case runs"
         unknown = [f for f in new.values() if list(f) not in self.made["found"]]
@@ -803,7 +810,7 @@ class CameraEnv(Env):
         )
 
     def move(self, new: dict[int, tuple[str, int]]) -> dict[str, Path]:
-        """Move the case's own photos and movies off the card: name -> its verified copy in the reports folder.
+        """Move the case's own photos and movies off the card, object -> (path, size): path -> its verified copy in the reports folder.
 
         Raises:
             AssertionError: they may not be the case's (``own``), or the card is another one: none was removed.
@@ -816,15 +823,16 @@ class CameraEnv(Env):
         if why := self.other_card():
             raise AssertionError(why)
         out = {}
-        for handle, (name, size) in sorted(new.items()):
+        for handle, (path, size) in sorted(new.items()):
+            folder, _, name = path.rpartition("/")
             copy = evidence_path(REPORTS / "cases", name)
-            self.camera.take_off([File(handle, name, size)], copy.parent)
-            out[name] = copy
-            self.moved.append(name)
+            self.camera.take_off([File(handle, name, size, folder)], copy.parent)
+            out[path] = copy
+            self.moved.append(path)
         return out
 
     def clear(self) -> tuple[list[str], list[str]]:
-        """Take what the case left off the card: (the names of the photos and movies taken, what stays with the reason). When
+        """Take what the case left off the card: (the paths of the photos and movies taken, what stays with the reason). When
         it is not sure whose a file is, it stays.
         """
         if self.made is None:
@@ -844,11 +852,12 @@ class CameraEnv(Env):
             # the empty movies of webcam sessions go at the next start of the webcam
             webcam = {m[0] for m in camempty.noted(macptp.JOURNAL, self.serial)}
             files = self.files()
-            names = Counter(name for name, _ in files.values())
+            paths = Counter(path for path, _ in files.values())
             new = {
-                handle: (name, size)
-                for handle, (name, size) in files.items()
-                if names[name] > before[name] and (size or name not in webcam)
+                handle: (path, size)
+                for handle, (path, size) in files.items()
+                if paths[path] > before[path]
+                and (size or path.rpartition("/")[2] not in webcam)
             }
             self.move(new)
         except Exception as error:

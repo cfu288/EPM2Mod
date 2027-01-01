@@ -56,6 +56,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 262 | Unknown; changed with 295 by keys in live view | 10 before, 45 after RAW Data Edit's keys landed in live view; columns 1 and 2 only | unknown | unknown | camera (e2e run 2, release-3); meaning unknown |
 | 273 | Level Gauge: MENU → SETUP → Custom Menu → D → ▶/Info Settings → LV-Info → Level Gauge | 0 = Off, 1 = On | u8, 0 | 3 | camera, lab |
 | 291 | AF Mode, Still Picture (Custom Menu A) | 0 = S-AF, 1 = MF | u8, 0 | 3 (4 when info 109 = 2) | camera, lab |
+| 293 | Marks whether RAW Data Edit's edits are in use (builds with raw-edit-colors). In raw-edit-probe-1 and raw-edit-probe-2, the built-in edit | 60 = the next use of Custom1 or Custom2 clears their edits and writes 0; Reset Full writes 60. In the probes, 0 = none, 1 to 20 = an edit of the [first build](../../experiments/2026-12-30-raw-edit-hsl/PROBE.md), 1 to 13 of the [second](../../experiments/2026-12-30-raw-edit-hsl/PROBE-2.md) | u8, 60 | none | lab |
 | 295 | Live Control's cursor (inferred: a Live Control ISO change writes it) | 10 before, 45 after RAW Data Edit's keys landed in live view; columns 1 and 2 only | unknown | unknown | lab (sdk-api), camera (e2e run 2, release-3) |
 | 314 | Gradation's key, second store | Same as 105 | unknown | unknown | lab (menu diff and develop, webcam-5, 2026-12-14) |
 | 318 | Unknown | Firmware list: 0, 2, 1. A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |
@@ -69,6 +70,7 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 414 to 424 | ART BKT entries Pop Art (ART1) to Key Line (ART11) | 0 = Off, 1 = On | u8; 1 for 424, else 0 | 3 | camera, lab |
 | 433 | Menu help box | 1 = On (stock default), 0 = Off (press INFO on a menu while the help box is open) | u8, 1 | none | camera (release run 1), lab |
 | 442 | Mysets for iAUTO: MENU → SETUP → Custom Menu → B. Button/Dial → Mysets for iAUTO | 0 = Off, 1 = On | u8, 1 | none | camera, lab |
+| 446 | RAW Data Edit, Custom1's Saturation plus 1 (builds with raw-edit-saturation; unused in others) | 0, 1, 2, 3; 255 is -2, 1 is 0 | u8, 1 | none | lab |
 | 447 | Debug Log (Custom Menu J) | 0 = Off, 1 = On | u8, 0 | none | camera, lab |
 | 448 | Run Custom Script: MENU → SETUP → Custom Menu → J. Utility → Run Custom Script | 0 arms a run at the next live view; 1 = Off; 2 is the stored arm written over USB (runs once at the next live view, then the camera writes 1) | u8, 0 | none | camera (arm scripts), lab |
 | 449 | Load Looks: MENU → SETUP → Custom Menu → J. Utility → Load Looks | 0 loads EPM2LOOK.BIN at the next GUI state; 1 after the load | u8, 0 | none | camera, lab |
@@ -81,10 +83,14 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 485 | Time Lapse Settings, Interval Time | Seconds | u32, 0 | unknown | lab |
 | 486 | Time Lapse Settings, Time Lapse Movie | 0 = Off, 1 = On | u8, 0 | unknown | lab |
 | 488 | A Time Lapse value (prm 0xDE74) | Toggling Time Lapse On then Off changes it from 1 to 0 in the lab; meaning unknown | u32, 0 | none | unknown |
-| 509 | RAW Data Edit, Custom1's Picture Mode | Same as 111: 105 = ART6 | u8, 0 | none | lab (release-test playback harness) |
+| 509 | RAW Data Edit, Custom1's Picture Mode | Same as 111: 2 = Natural, 100 = ART1, 102 = ART3, 105 = ART6 | u8, 0 | none | lab (release-test playback harness) |
+| 510 | RAW Data Edit, Custom2's Picture Mode | Same as 111: 2 = Natural, 100 = ART1, 105 = ART6 | u8, 0 | none | code |
 | 511 | RAW Data Edit, Custom1's ART companion | Same as 363 | u8, 0 | none | lab |
+| 512 | RAW Data Edit, Custom2's ART companion | Same as 363 | u8, 0 | none | code |
+| 515 to 516 | RAW Data Edit, Aspect of Custom1 and Custom2 | 1 = 4:3, 2 = 3:2, 3 = 16:9, 4 = 1:1, 9 = 3:4; with raw-edit-colors-5 and later 7 = 21:9 and 8 = 65:24 | u8, 0 | unknown | lab |
 | 527 | RAW Data Edit's cursor | 0 = first row, 1 = second row; remembered by the camera | u16, 0 | none | camera |
 | 549 | Drive companion | 1 with Sequential H, 0 with Single | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab |
+| 550 | RAW Data Edit, Custom2's Saturation plus 1 (builds with raw-edit-saturation; unused in others) | 0, 1, 2, 3; 255 is -2, 1 is 0 | u8, 1 | none | lab |
 | 555 | Drive | 0 = Single, 2 = Sequential H. Write 549 and 625 along with it, as the live control does | u8, 0 | 3 (4 when info 109 = 1 or 2) | camera, lab |
 | 566 | Unknown | unknown | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 593 | Spot: MENU → SETUP → Custom Menu → E → Spot Metering → Spot | 0 = Off, 1 = On | u8, 0 | 3 (myset-coverage) | camera, lab |
@@ -92,6 +98,8 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 616 | Unknown | Resetting Myset1 sets its Myset bank value to the default | u8, 0 | 3 (4 when info 109 = 2) | camera (the Reset effect); meaning unknown |
 | 621 | Spot Shadow: MENU → SETUP → Custom Menu → E → Spot Metering → Spot Shadow | 0 = Off, 1 = On | u8, 0 | 3 (myset-coverage) | lab (spot-menu) |
 | 625 | Drive companion | Same as 549 | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab |
+| 632 | RAW Data Edit, Custom1's Sharpness (builds with raw-edit-sharpness; unused in others) | -2 to 2 | s8, 0 | none | lab |
+| 633 | RAW Data Edit, Custom2's Sharpness (builds with raw-edit-sharpness; unused in others) | -2 to 2 | s8, 0 | none | lab |
 | 653 | Lowest S/S Setting: MENU → SETUP → Custom Menu → E → Lowest S/S Setting | List index in steps of 1/3 EV: 0 = Auto, 1 = 60", 39 = 1/100, 55 = 1/4000 | u8, 0 | 3 (myset-coverage) | camera, lab |
 | 665 | Unknown | unknown | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 672 | AF Mode S-AF+MF | 1 with AF Mode S-AF means S-AF+MF | u8, 0 | 3 (4 when info 109 = 2) | camera, lab |
@@ -99,6 +107,8 @@ The `myset-coverage` spec (a spec is one firmware patch) adds six settings to th
 | 681 | Gradation Auto, second store (third element of tag 0x6BF1) | Same as 159; the menu writes it with 159 | u8, 0 | 3 (4 in the ART and scene lists) | camera (probe-159b) |
 | 694 | Movie quality, Fine or Normal (with 45 and 405) | 1 = Fine, 2 = Normal | unknown | unknown | code ([movie notes](../../experiments/2026-11-08-feature-map/sections/10c-movie.md)); camera values |
 | 1034 | Unknown; changed by playback's INFO key | 0 to 3 across the INFO presses in guide-shots run 1; only column 1 changes | u16, 0 | none | unknown |
+| 15003 to 15029 | RAW Data Edit, Custom1's edits (builds with raw-edit-colors; unused in others): Hue, Saturation and Luminance of red, orange, yellow, green, aqua, blue, purple and magenta, then Grain, Mist, and All Edits (0 = On, 1 = Off). Read them with `peek`: the shell takes no read of these ids | -7 to 7; Grain 0 to 7; Mist 0 Off, 1 Low, 2 High | s8, 0 | none | lab |
+| 15122 to 15123 | RAW Data Edit, Date Stamp of Custom1 and Custom2 (raw-edit-colors-5 and later; unused in others). Read them with `peek`, as the row above | 0 = Off, 1 = On | s8, 0 | none | lab |
 
 To identify an unknown id, change one menu row in the lab and compare `app tool getmodeinfo` before and after. Use `experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs` with `app key` lines, as the 2026-12-11 probe did for the mode change. Good first candidates are:
 

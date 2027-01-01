@@ -152,6 +152,24 @@ export const features: Feature[] = [
     ],
   },
   {
+    id: 'raw-edits',
+    guide: 'guide/raw-edits',
+    name: 'Edits in RAW Data Edit',
+    summary:
+      'Finish a RAW photo in the camera, also with a film simulation: adjust sharpness and saturation, change one color at a time, crop wide, and add film grain, a soft glow around bright lights, or a date.',
+    steps: [
+      'In playback, open a RAW photo, press OK, select RAW Data Edit, and press OK.',
+      'Select Custom1 or Custom2 and press RIGHT. Press DOWN to move to an edit, then press RIGHT or LEFT to set its value.',
+      'To change one color, press DOWN until a color such as Blue: H0 S0 L0 appears and press RIGHT or LEFT to choose the color. Then press DOWN for its Hue, Saturation, or Luminance.',
+      'Press OK, select Yes, and press OK.',
+    ],
+    screens: [
+      { src: ui('raw-edit-custom1.png'), alt: 'RAW Data Edit with the cursor on Custom1' },
+      { src: ui('raw-edit-color.png'), alt: 'The settings of Custom1 with blue selected: H+3 S0 L-4' },
+      { src: ui('raw-edit-grain.png'), alt: 'The settings of Custom1 with Grain at +2' },
+    ],
+  },
+  {
     id: 'snap-focus',
     guide: 'guide/snap-focus',
     name: 'Snap focus',
@@ -171,16 +189,33 @@ export const features: Feature[] = [
     id: 'mysets',
     guide: 'guide/mysets',
     name: 'Mysets on Fn and the top menu',
-    summary: 'Switch to a saved Myset with one press of Fn, or choose it on the top menu in place of iAUTO.',
+    summary:
+      'Switch to a saved Myset with one press of Fn, step through all your saved Mysets with Fn, or choose one on the top menu in place of iAUTO.',
     steps: [
       'Set the camera the way you want it. Then MENU → SETUP → Shooting Menu 1 → Reset/Myset → Myset1 → Set.',
       'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Myset1.',
       'Press Fn to switch to Myset1. Press Fn again to go back.',
+      'To step through all your saved Mysets, set Fn Function to Myset Cycle instead. Each press of Fn goes to the next one.',
       'For the top menu: MENU → SETUP → Custom Menu → B. Button/Dial → Mysets for iAUTO → On.',
     ],
     screens: [
       { src: ui('myset-top-menu-camera.png'), alt: "The camera's top menu with My1 to My4 where iAUTO was" },
       { src: ui('myset-fn-function.png'), alt: 'The Fn Function picker at Myset1 with its help text' },
+    ],
+  },
+  {
+    id: 'mysets-by-lens',
+    guide: 'guide/mysets-by-lens',
+    name: 'Mysets by Lens',
+    summary: 'Link a lens to a Myset so your settings for that lens switch on when you attach it.',
+    steps: [
+      'Attach the lens and save your settings in a Myset.',
+      'MENU → SETUP → Shooting Menu 1 → Reset/Myset. Select that Myset, press RIGHT, select Link Lens, and press OK.',
+      'In P, A, S, or M, attach the lens to switch to its Myset.',
+    ],
+    screens: [
+      { src: ui('myset-link-lens.png'), alt: 'The Myset1 page at Link Lens with its help text' },
+      { src: ui('myset-lens-list.png'), alt: 'Reset/Myset with Myset1 reading Set 17mm and Mysets by Lens On' },
     ],
   },
   {
@@ -219,5 +254,19 @@ export const features: Feature[] = [
       'Select Start. Press the shutter button or select Take a photo.',
     ],
     screens: [{ src: ui('tethered-shooting.png'), alt: 'Tethered shooting with two photos received' }],
+  },
+  {
+    id: 'playback-over-usb',
+    guide: 'guide/playback-over-usb',
+    name: 'Playback over USB',
+    summary: 'Check your photos on the camera during tethered shooting without unplugging the cable.',
+    steps: [
+      'Start Tethered shooting.',
+      'Press the playback button to see your newest photo. Press LEFT or RIGHT to browse.',
+      'Press the shutter button halfway to go back to live view.',
+    ],
+    screens: [
+      { src: ui('playback-raw-menu.png'), alt: 'The menu of a RAW photo in playback with the cursor on RAW Data Edit' },
+    ],
   },
 ]

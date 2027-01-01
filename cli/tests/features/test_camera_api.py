@@ -22,7 +22,7 @@ from cameralab import CameraLab
 from envs import REPORTS, ROOT
 from fanout import Profile
 from feature_checks import with_card
-from featurecases import DERIVED, UNSTEADY, CameraCase, case
+from featurecases import DERIVED, UNSTEADY, CameraCase, NotRun, case
 from featurelab import Lab, LabLink
 from PIL import Image
 
@@ -159,7 +159,9 @@ def pack() -> bytes:
             f"--film=ART{n}={name.lower().replace(' ', '-')}"
             for n, name in FILMS.items()
         ]
-        subprocess.run(make, check=True, capture_output=True)
+        made = subprocess.run(make, capture_output=True, text=True)
+        if made.returncode:  # such as a copy of the repository without its release tags
+            raise NotRun(f"no look pack: {made.stderr.strip()}")
         return file.read_bytes()
 
 
@@ -444,13 +446,17 @@ def test_a_photo(c: CameraCase) -> None:
         True,
     )
     c.notes["the focus"], c.notes["the photo"] = str(focus), f"{seconds} s f/{aperture}"
-    # the light can change between the two by a little
+    # focus() lets go of the button, so the photo meters again: near the border of two steps the program then chooses
+    # another aperture or shutter time, and the light can change by a little. So compare the two values as one exposure
+    # (camera 2026-12-31: f/3.5 and 1/101 s, then f/3.2 and 1/100 s). The case sets the ISO. The limit is the half stop
+    # that the camera showed between the two on 2026-12-30, and the rounding of the numbers
+    said = (focus.aperture or math.nan) ** 2 / focus.shutter
+    taken = aperture**2 / seconds
     c.measure(
-        "the shutter time that focus said",
-        abs(math.log2(focus.shutter / seconds)) <= 0.5,
+        "the exposure that focus said, within half a stop",
+        abs(math.log2(said / taken)) <= 0.5 + 0.1,
         True,
     )
-    c.measure("the aperture that focus said", focus.aperture, aperture)
 
 
 @case(

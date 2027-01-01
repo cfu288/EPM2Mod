@@ -102,7 +102,7 @@ Use `camera snapshot` to record the camera's settings, counters, battery, lens, 
 uv run epm2mod camera snapshot /path/to/before.json
 ```
 
-A snapshot runs nine commands: `pwr vbat`, `pwr level`, `pwr tmp`, `sdk api l06`, `lens confdata lens`, `lens confdata adapter`, `app tool getmodeinfo`, `prm getval 9954` (the shooting mode the camera starts in), and `sdk api E01` (the clock). It also holds the camera's serial number. In USB mode MTP it holds the build label and the settings inside the Mysets too. If `getmodeinfo` is truncated (missing `@E`), no file is written and the exit status is 6.
+A snapshot runs nine commands: `pwr vbat`, `pwr level`, `pwr tmp`, `sdk api l06`, `lens confdata lens`, `lens confdata adapter`, `app tool getmodeinfo`, `prm getval 9954` (the shooting mode the camera starts in), and `sdk api E01` (the clock). It also holds the camera's serial number. In USB mode MTP it holds the build label, the settings inside the Mysets, and the lenses linked to them too. If `getmodeinfo` is truncated (missing `@E`), no file is written and the exit status is 6.
 
 The snapshot is a JSON file with these keys.
 
@@ -116,7 +116,10 @@ The snapshot is a JSON file with these keys.
 | `dial` | decimal or null | The shooting mode the camera starts in: 1 P, 2 A, 3 S, 4 M, 10 movie, 42 SCN, 49 iAUTO, 51 ART, 53 to 56 Myset1 to Myset4 |
 | `clock` | string or null | The camera's date and time, null when the clock is not set |
 | `mysets` | string or null | The settings inside the Mysets: 12,618 32-bit values, compressed (null in USB mode Storage) |
+| `links` | string or null | The memory of **Mysets by Lens**, 44 bytes in hex: which lens model is linked to which Myset (null in USB mode Storage) |
 | `answers` | object: line → text | Each raw answer as printed by the camera |
+
+A snapshot from USB mode Storage doesn't hold which lens is linked to which Myset, and `camera restore` then leaves those links as they are on the camera. When **Mysets by Lens** is **On** in such a snapshot, both commands print a line that says so.
 
 ## camera diff
 
@@ -147,13 +150,13 @@ uv run epm2mod camera restore /path/to/before.json
 The command does these steps:
 
 1. It reads the camera and refuses a snapshot of another camera (the serial number), or one with other setting ids. Then it writes nothing.
-2. It writes each value that differs: the current value, the stored value, the copies for the other shooting modes, the saved Mysets with their settings, and the mode dial.
+2. It writes each value that differs: the current value, the stored value, the copies for the other shooting modes, the saved Mysets with their settings, the lenses linked to them, and the mode dial.
 3. When the shooting mode changes, it restarts the camera once with the cable in, because the camera reads the mode dial only when it starts.
-4. It saves the settings with `prm psave 8`, reads everything again, and prints a line per setting.
+4. It saves the settings with `prm psave 8`, and changed links with `prm psave 4`. Then it reads everything again, and prints a line per setting.
 
 It exits 1 when something is not back, and the line that starts with `NOT back` says why. When the cable comes out halfway, run it again.
 
-A restore sends lines that every other command is refused: any setting id, `mcon Set_CameraBankInfo`, and `prm setval` for the tags 9954 and 85d4. The guard takes them as whole lines (`Guard.granted`), made from the snapshot of this camera, and only while the restore writes. [data/cam/restore.tsv](../../data/cam/restore.tsv) says for each of the 736 ids whether a restore puts it back or the camera sets it by itself. The evidence is in the [notes](../../experiments/2026-12-25-camera-restore/NOTES.md).
+A restore sends lines that every other command is refused: any setting id, `mcon Set_CameraBankInfo`, `prm setval` for the tags 9954, 85d4 and e014, and `prm psave 4`. The guard takes them as whole lines (`Guard.granted`), made from the snapshot of this camera, and only while the restore writes. [data/cam/restore.tsv](../../data/cam/restore.tsv) says for each of the 736 ids whether a restore puts it back or the camera sets it by itself. The evidence is in the [notes](../../experiments/2026-12-25-camera-restore/NOTES.md).
 
 A camera task's script calls `camera snapshot` before its first step and `camera restore` after its last.
 

@@ -19,6 +19,7 @@ from featurecases import Bench, CameraCase, boot_lab, case
 from featurelab import event_words
 
 from epm2mod import camflash, cammovie, camprim, camrun, camscreen, hashing
+from epm2mod.paths import RepoPaths
 from epm2mod.testcases import CAMERA, EMULATOR, PERSON
 
 
@@ -69,11 +70,11 @@ def test_install(c: CameraCase) -> None:
     """I update the camera over USB with its screen lit, and then it runs the new version."""
     build, image = c.env.env.installs, Path(os.environ["EPM2_IMAGE"])
     c.notes["from"] = c.env.env.build
-    c.measure(
-        "the image's sha256",
-        hashing.sha256_bytes(image.read_bytes()),
-        os.environ["EPM2_SHA256"],
-    )
+    sha256, data = hashing.sha256_bytes(image.read_bytes()), RepoPaths(ROOT)
+    c.require("the image's sha256", sha256 == os.environ["EPM2_SHA256"], sha256)
+    # --image-on-stdin below skips the start-up checks
+    passed = camflash.known(data).get(sha256) or camflash.checks_passed(data, sha256)
+    c.require("start-up checks passed on the image", bool(passed), passed or sha256)
     flash = ["uv", "run", "epm2mod", "camera", "flash", "--disable-ibis", build.name]
     flash += ["--image-on-stdin", build.label]
     with c.released():
