@@ -396,7 +396,6 @@ GLOW:
     mov 255,d0
 3:  movbu d0,(3,a0)
     asl 8,d0
-    movhu d0,(a1)
     movhu d0,(8,a1)
     inc4 a0
     add 16,a1
@@ -410,9 +409,25 @@ GLOW:
     mov d2,a0
     mov %(glow)d,d0
     call LOG,[],0
+    mov (G_AREA,sp),a0           # the surroundings of each pixel
+    add 8,a0
+    mov (MIST_AT),a1
+    add 3,a1
+    call BLUR,[d2,d3,a2,a3],40
     mov (G_AREA,sp),a3
     mov (G_PIXELS,sp),d2
-1:  call TINT,[d2,d3],12
+1:  movbu (3,a2),d1              # less the surroundings: a sky or a flower is no lamp
+    movhu (8,a3),d0
+    lsr %(mist_around)d,d0
+    sub d0,d1
+    bge 2f
+    clr d1
+2:  movbu d1,(3,a2)
+    mov d1,d0
+    asl 8,d0
+    movhu d0,(a3)
+    movhu d0,(8,a3)
+    call TINT,[d2,d3],12
     inc4 a2
     add 16,a3
     add -1,d2
@@ -667,11 +682,13 @@ BLUR:
     beq 7f
     mov 16,a1
     mov (40+G_WIDTH,sp),d0
-    asl 4,d0
+    asl2 d0
+    asl2 d0
     mov d0,(8,sp)                # bytes from the first number of a line or column to behind its last one
     mov d0,(12,sp)               # and to the next one
     mov (40+G_PIXELS,sp),d0
-    asl 4,d0
+    asl2 d0
+    asl2 d0
 2:  mov (4,sp),a3
     add a3,d0
     mov d0,(16,sp)
@@ -679,7 +696,8 @@ BLUR:
     mov (8,sp),a2
     add a3,a2
     mov 2,d2
-4:  clr d0                       # the last number, with 8 more bits: with 16 bits alone a white glow gets a tint
+4:  movhu (a0),d0                # the last number, with 8 more bits: with 16 bits alone a white glow gets a tint. It goes on past the border
+    asl 8,d0
 5:  movhu (a0),d1
     asl 8,d1
     sub d0,d1
@@ -711,7 +729,8 @@ BLUR:
     bne 6f
     mov (8,sp),a1
     mov (40+G_PIXELS,sp),d0
-    asl 4,d0
+    asl2 d0
+    asl2 d0
     mov d0,(8,sp)
     mov 16,d0
     mov d0,(12,sp)

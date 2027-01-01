@@ -627,3 +627,64 @@ not judge the look.
 - The full set took 13.6 minutes with 8 workers beside another job, over the limit of 10 minutes that a unit test sets for a recorded run.
   The record is not in `docs/release-tests/`. A run alone with 14 workers can make it.
 - **Not run on the camera.** The case `mist` has new limits for these values.
+
+## 2027-01-01: Mist on real photos (raw-edit-colors-10)
+
+On three photos from the camera, Mist of raw-edit-colors-9 turned a pink flower red, made the whole sky bluer and brighter, and hardly showed
+around lamps. The model is a mist filter on the lens: lamps glow in their own color, and a surface keeps its color.
+
+### The cause
+
+- `mist.py` gives the camera's Low and High from the JPEGs without Mist: the measured places differ by 3 of 255 at most, and the mean over the small picture is
+  0.5 to 1.2 (V). So changes can be judged on the computer.
+- In the small picture a lamp is a narrow peak of 200 to 250, the sky is 200 to 220 and the pink flower 222 (V). The start test, the strongest channel over
+  180, takes all of them for lights.
+- Each surface then lit itself. The power 4 made that light almost pure red for pink and blue for the sky (V). The power alone is not the fault: with the
+  surfaces out of the lights it can stay, and the reference needs it. The fit error is 4.9 with the power 2 and 6.6 with 1, in an early version (V).
+
+### The change
+
+- **What is a light:** a pixel counts only as far as it is over twice its surroundings. The surroundings are the smoothing of the haze, which `GLOW` now
+  runs once more before it weighs the colors. A wide area has as much light around it as in it, so nothing is left.
+- **The border:** `BLUR` starts each line with its first value, not with black. With black, the sky glowed blue at the left and right border.
+- **Numbers:** start 150 and full at 204 (before, 180 and 255), strength 150 with the half point 64 (194 and 255), haze 5/32 (4/32). Small lamps
+  reach the full glow now. The rows for longer lenses changed in the same way and are not measured.
+- Not taken: less glow where a place is bright itself. It gave bright outlines with steps around the palms. A start at 130 with a steep rise put an orange
+  spot on a museum wall.
+
+### Numbers
+
+Mean R, G, B of 50 x 50 pixels. Old is from the camera, new from `mist.py`.
+
+| Place | Off | Old Low | Old High | New Low | New High |
+|---|---|---|---|---|---|
+| Pink carnation | 222 33 96 | 254 33 99 | 255 33 101 | 222 33 96 | 222 33 96 |
+| Its center | 157 23 63 | 190 23 66 | 223 24 68 | 157 23 63 | 157 23 63 |
+| Light pink | 224 163 181 | 240 166 187 | 252 170 193 | 224 163 181 | 224 163 181 |
+| Sky top | 134 164 200 | 137 170 213 | 140 178 228 | 134 164 200 | 134 164 200 |
+| Sky low | 220 206 201 | 227 213 207 | 236 220 215 | 225 210 204 | 230 214 207 |
+| Beside the red signal | 54 16 22 | 64 18 25 | 75 20 26 | 65 16 22 | 75 16 23 |
+
+Light added 2 to 3 small pixels from a lamp at High, old and new from `mist.py`: red signal 26 and 27, yellow lamp 8 and 26, headlight 2 and 4.
+
+The error against the filter table of the target note is 2.04, before 2.17 (V, Python, the small picture made with a box filter).
+
+### Limits
+
+Set before the numbers were chosen, and in `mist.py` now: the hue of a surface turns by 4 degrees or less (CIELAB); the sky gets a color that is stronger by 1.5
+or less and is brighter by 2 or less; a lamp gives 26 (red signal), 20 (yellow lamp) and 6 (headlight) in its own color, and half of it or less in
+the others. The limit for bright outlines in the sky came after the first round. The old version fails 15 limits. The new one fails two:
+
+- The low sky, between two palms, gets 3.0 brighter, not 2. A narrow strip of sky looks like a lamp.
+- The headlight gets 4, not 6. It is one or two pixels in the small picture.
+
+### What got worse
+
+- A large light, such as a window, a skylight or a white wall, hardly glows now. A real filter lifts the dark places beside it.
+- A red signal in front of the bright sky has no glow of its own.
+- The corners of a wide colored area can still get a little light: up to 23 of 255 in the day scene.
+
+### Size
+
+The code is 45 B longer, in the same handlers of the printing and PENPAL commands. 45 B are left there. No more RAM or picture memory is used. `GLOW` smooths nine
+times, not eight.

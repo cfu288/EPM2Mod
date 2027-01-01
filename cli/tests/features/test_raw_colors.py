@@ -1234,13 +1234,13 @@ def test_mist(c: CameraCase) -> None:
     ]
     white, blue, red, green, *still = changes
     c.notes["Y, Cb and Cr of the glow"] = [[round(v, 1) for v in x] for x in changes]
-    # mist_raw.py: 12 for the white lamp; Cb +15 for the blue, Cr +15 for the red, Cb -8 and Cr -10 for the green one
-    limits(c, "the glow, light of the white lamp", white[0], 6, 25)
+    # mist_raw.py: 30 for the white lamp; Cb +20 for the blue, Cr +21 for the red, Cb -12 and Cr -16 for the green one
+    limits(c, "the glow, light of the white lamp", white[0], 16, 45)
     limits(c, "the glow, color of the white lamp", max(map(abs, white[1:])), 0, 5)
-    limits(c, "the glow, Cb of the blue lamp", blue[1], 7, 30)
-    limits(c, "the glow, Cr of the red lamp", red[2], 7, 30)
-    limits(c, "the glow, Cr of the green lamp", green[2], -20, -5)
-    limits(c, "the glow, Cb of the green lamp", green[1], -16, -4)
+    limits(c, "the glow, Cb of the blue lamp", blue[1], 11, 35)
+    limits(c, "the glow, Cr of the red lamp", red[2], 11, 35)
+    limits(c, "the glow, Cr of the green lamp", green[2], -28, -9)
+    limits(c, "the glow, Cb of the green lamp", green[1], -22, -7)
     most = max(abs(v) for x in still for v in x)
     limits(c, "the glow, change of the middles and far away", most, 0, 1)
 
