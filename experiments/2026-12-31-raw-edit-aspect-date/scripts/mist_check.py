@@ -44,6 +44,7 @@ def main() -> int:
         "all white": np.full((108, 160, 3), (255, 128, 128)),
         "dark": rng.integers(0, 90, (80, 160, 3)) + [0, 80, 80],
         "strongest colors": rng.choice([0, 255], (120, 160, 3)),
+        "many small lamps": np.where(rng.random((120, 160, 1)) < 0.02, rng.integers(0, 256, (120, 160, 3)), (20, 128, 128)),
         "night, 60 mm": M.shrink(M.camera(M.night())),
         "night, 150 mm": M.shrink(M.camera(M.night())),
         "no memory": M.shrink(M.camera(M.night())),

@@ -1,4 +1,4 @@
-"""Write data/specs/baking-symbols.json and data/builds/baking-2.json: a loaf before "Baking", and a bicycle with bread before
+"""Write data/specs/baking-symbols.json and data/builds/baking-3.json: a loaf before "Baking", and a bicycle with bread before
 "Out for delivery".
 
     uv run python gen/baking-symbols/mkspec.py
@@ -23,7 +23,7 @@ import icons  # noqa: E402
 import symbols  # noqa: E402
 from blob import BLOCK1_LOAD, Blob  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "baking-symbols", "baking-1", "baking-2", "2027.04.17"
+NAME, BASE_BUILD, BUILD, LABEL = "baking-symbols", "baking-1", "baking-3", "2027.04.19"
 #: Text number: (its letter, the symbol, the words)
 MESSAGES = {1386: (0x80, "loaf", "Baking"), 1421: (0x81, "bicycle", "Out for delivery")}
 #: The entries of block 1 with the texts and the font of English, and where the camera loads a font

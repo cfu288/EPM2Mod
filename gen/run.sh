@@ -159,12 +159,12 @@ uv run python gen/raw-edit-probe/mkspec.py "$work/raw-edit-probe"
 # dictionary and the build natural-regions-1
 uv run python gen/natural-regions/mkspec.py "$work/natural-regions"
 # then raw-edit-colors on natural-regions-1: Sharpness, Saturation, eight colors, Grain, Mist, Date Stamp and All Edits for the RAW Data
-# Edit slots; it writes its log dictionary and the build raw-edit-colors-9
+# Edit slots; it writes its log dictionary and the build raw-edit-colors-11
 uv run python gen/raw-edit-colors/mkspec.py "$work/raw-edit-colors"
-# then baking-message on raw-edit-colors-9: the two messages of RAW Data Edit and their row in Custom Menu J; it writes the build
+# then baking-message on raw-edit-colors: the two messages of RAW Data Edit and their row in Custom Menu J; it writes the build
 # baking-1
 uv run python gen/baking-message/mkspec.py "$work/baking-message"
-# then baking-symbols on baking-1: a loaf and a bicycle before the two messages; it writes the build baking-2
+# then baking-symbols on baking-1: a loaf and a bicycle before the two messages; it writes the build baking-3
 uv run python gen/baking-symbols/mkspec.py
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }

@@ -28,32 +28,36 @@ def drawing(name):
             d.ellipse(at([(x - r, y - r), (x + r, y + r)]), fill=level)
 
     if name == "loaf":
-        d.rounded_rectangle(at([(3, 14), (41, 28)]), 6 * SCALE, fill=255)
-        d.ellipse(at([(5, 10), (39, 27)]), fill=255)
-        for x in (13, 22, 31):
-            line([(x - 2.5, 18.5), (x + 2.5, 13.5)], 2, 0)
+        d.rounded_rectangle(at([(6, 15), (38, 28)]), 6 * SCALE, fill=255)
+        d.ellipse(at([(8, 11), (36, 27)]), fill=255)
+        for x in (15.5, 22, 28.5):
+            line([(x - 1.5, 19.5), (x + 1.5, 15.7)], 1.8, 0)
+        for x in (15, 22, 29):
             line(
                 [
-                    (x + 1.2 * math.sin(s / 7 * 2 * math.pi), 8 - s)
-                    for s in np.arange(0, 7.1, 0.25)
+                    (x + 1.2 * math.sin((9 - y) / 7 * 2 * math.pi), y)
+                    for y in np.arange(9, 1.9, -0.25)
                 ],
                 1.4,
             )
     else:
-        for x in (10, 32):
+        # the round loaf, then the basket in front of the handlebar
+        d.ellipse(at([(31, 2), (41, 14)]), fill=255)
+        for x in (33.5, 37.5):
+            line([(x, 6.3), (x + 1.4, 4.2)], 1.2, 0)
+        d.rectangle(at([(27, 8), (44, 16)]), fill=0)
+        d.rectangle(at([(30, 9), (42, 10.5)]), fill=255)
+        d.polygon(at([(31, 10), (41, 10), (40, 14), (32, 14)]), fill=255)
+        for x in (11.5, 32.5):
             d.ellipse(
-                at([(x - 7.5, 13), (x + 7.5, 28)]),
+                at([(x - 7.5, 15), (x + 7.5, 30)]),
                 outline=255,
                 width=round(1.8 * SCALE),
             )
-        line([(10, 20.5), (16, 11), (27.5, 11), (20.5, 20.5), (10, 20.5)], 1.8)
-        line([(20.5, 20.5), (15, 8)], 1.8)
-        line([(12, 8), (18, 8)], 2.2)
-        line([(32, 20.5), (27, 7.5), (24, 7.5)], 1.8)
-        d.polygon(at([(29, 8.6), (43.5, 8.6), (42, 14), (30.5, 14)]), fill=255)
-        for x in (30.9, 36.7):
-            line([(x, 6), (x + 3.8, 2.6)], 3)
-        line([(29, 7.9), (43.5, 7.9)], 0.9, 0)
+        line([(11.5, 22.5), (17.7, 12.6), (29.2, 12.6), (22.5, 22.5), (11.5, 22.5)], 1.7)
+        line([(22.5, 22.5), (16.7, 9)], 1.7)
+        line([(13.7, 9), (19.7, 9)], 2.2)
+        line([(32.5, 22.5), (27.7, 7.4), (24.5, 7.1)], 1.7)
     small = np.asarray(big.resize((WIDTH, HEIGHT), Image.Resampling.BOX))
     return np.rint(small / 85).astype(np.uint8)
 

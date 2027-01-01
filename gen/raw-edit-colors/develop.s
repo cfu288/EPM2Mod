@@ -315,17 +315,17 @@ GRAIN:
 2:  mov 2,d0
 9:  ret [],12
 
-# Soft Focus's third pass: change the small picture (4 bytes for a pixel: Y, Cb, Cr, 0) to a glow and a weak wide haze around its lights,
-# in the color of each light, and go on with Olympus's pass, which enlarges it. mist.py in
+# Soft Focus's third pass: change the small picture (4 bytes for a pixel: Y, Cb, Cr, 0) to the light that a mist filter adds: a glow around each
+# lamp, in its color, and a weak veil beside everything bright. Go on with Olympus's pass, which enlarges it. mist.py in
 # experiments/2026-12-31-raw-edit-aspect-date/scripts is the same in Python, glow.py has the numbers. The work area has 8 numbers of 16 bits for a
-# pixel: the light and its R, G and B for the glow, and the same for the haze.
+# pixel. First: one not used, R, G and B to smooth, the strongest of them to smooth, and R, G and B. Then: the light of a lamp, its R, G and B, one not used,
+# and R, G and B as light.
 .equ G_REQUEST, 12
 .equ G_STATE, 16
 .equ G_AREA, 20
 .equ G_PIXELS, 24
 .equ G_WIDTH, 28
 .equ G_TOP, 32                   # the brightest pixel, then the strength
-.equ G_COUNT, 36
 GLOW:
     movm [d2,d3,a2,a3],(sp)
     add -40,sp
@@ -371,62 +371,51 @@ GLOW:
     cmp d0,d2
     bge 3f
     mov d0,d2
-3:  inc4 a2
+3:  movhu d0,(8,a3)
+    inc4 a2
     add 16,a3
     add -1,d3
     bne 1b
     mov d2,(G_TOP,sp)
     mov (G_STATE,sp),a0
     mov (24,a0),a2
-    mov a2,a0
-    mov (G_AREA,sp),a1
-    mov (G_PIXELS,sp),d3
-    clr d2
-1:  movbu (3,a0),d0
-    add -%(mist_start)d,d0
-    bgt 2f
-    clr d0
-    bra 3f
-2:  inc d2
-    mov %(mist_gain)d,d1
-    mul d1,d0
-    lsr 6,d0
-    cmp 255,d0
-    ble 3f
-    mov 255,d0
-3:  movbu d0,(3,a0)
-    asl 8,d0
-    movhu d0,(a1)
-    movhu d0,(8,a1)
-    inc4 a0
-    add 16,a1
-    add -1,d3
-    bne 1b
+    mov 10,d3                    # first the place itself (2 to 6) and its wide surroundings (8)
+1:  clr d2
+2:  mov (G_AREA,sp),a0
+    add d2,a0
+    mov (MIST_AT),a1
+    cmp 8,d2
+    blt 3f
+    add 2,a1
+3:  call BLUR,[d2,d3,a2,a3],40
+    add 2,d2
+    cmp d3,d2
+    bne 2b
+    cmp 16,d2
+    beq 5f
+    mov (G_AREA,sp),a3
+    mov (G_PIXELS,sp),d2
+    clr d3
+3:  call TINT,[d2,d3],12
+    movhu (a3),d0
+    cmp 0,d0
+    beq 4f
+    inc d3
+4:  inc4 a2
+    add 16,a3
+    add -1,d2
+    bne 3b
     mov (MIST_AT),d1             # the row of the table, for the log
     add -MIST,d1
     asl 8,d1
     mov (G_TOP,sp),d0
     or d0,d1
-    mov d2,a0
+    mov d3,a0
     mov %(glow)d,d0
     call LOG,[],0
-    mov (G_AREA,sp),a3
-    mov (G_PIXELS,sp),d2
-1:  call TINT,[d2,d3],12
-    inc4 a2
-    add 16,a3
-    add -1,d2
-    bne 1b
-1:  mov (G_AREA,sp),a0           # d2 = 0, 2 to 14: the eight numbers
-    add d2,a0
-    mov (MIST_AT),a1
-    cmp 8,d2
-    blt 2f
-    add 3,a1
-2:  call BLUR,[d2,d3,a2,a3],40
-    add 2,d2
-    cmp 16,d2
-    bne 1b
+    mov 16,d3                    # then the eight numbers of TINT
+    bra 1b
+5:
     mov (G_PIXELS,sp),d2         # a2 and a3 are behind the last pixel
 1:  add -4,a2
     add -16,a3
@@ -443,50 +432,124 @@ GLOW:
     movm (sp),[d2,d3,a2,a3]
     jmp ENLARGE
 
+# Scale the light R, G and B at a0 down, less where the place is bright itself, and add the veil: what the wide surroundings have more than the
+# smoothed place, as light. d2 counts how many steps brighter that makes the place: each step from n on takes 2 n of the light.
+VEIL:
+    clr d3                       # the strongest of the smoothed R, G and B
+    mov a2,a1
+    mov 3,d1
+1:  movbu (a1),d0
+    inc a1
+    cmp d0,d3
+    bge 2f
+    mov d0,d3
+2:  add -1,d1
+    bne 1b
+    add %(mist_toe)d,d3
+    add d3,d3
+    mov d3,(4,sp)
+1:  movbu (a2),d0
+    mul d0,d0
+    movhu (10,a3),d1
+    add 2,a3
+    sub d0,d1
+    mov %(mist_veil)d,d0
+    mul d0,d1
+    asr 7,d1
+    mov (4,sp),d3
+    clr d2
+2:  sub d3,d1
+    blt 3f
+    add 2,d3
+    inc d2
+    bra 2b
+3:  asl 4,d2
+    mov 255,d0
+    movbu (a1),d1                # a1 is at the last byte of the pixel
+    mov (a0),d3
+    sub d1,d0
+    mul d3,d0
+    lsr 16,d0
+    add d2,d0
+    cmp 254*16,d0                # the most that Cb and Cr can hold
+    ble 2f
+    mov 254*16,d0
+2:  mov d0,(a0)
+    inc4 a0
+    inc a2
+    cmp a1,a2
+    bne 1b
+    ret [d2,d3,a2,a3],24
+
 .text 2                          # the places of n13 to n25, which date.s has too
-# Weigh R, G and B at a3 of the pixel a2 by its light and by how colored it is, for the glow and the haze: a lamp that is white in its middle has
-# its color only at its edge.
+# The pixel a2 with its numbers at a3: is it a lamp, and how colored? A lamp that is white in its middle has its color only at its edge. The smoothed
+# R, G and B go to the small picture.
 TINT:
     movbu (3,a2),d1
+    movhu (8,a3),d0              # a sky or a flower has as much around it, so it is no lamp
+    add d0,d0
+    cmp %(mist_start)d,d0
+    bge 1f
+    mov %(mist_start)d,d0
+1:  sub d0,d1
+    bge 2f
+    clr d1
+2:  mov %(mist_gain)d,d0
+    mul d0,d1
+    lsr 6,d1
+    cmp 255,d1
+    ble 3f
+    mov 255,d1
+3:  mov d1,d0
+    asl 8,d0
+    movhu d0,(a3)
     cmp 0,d1
     beq 4f
-    clr d2                       # the largest and the smallest
-    mov 255,d3
+    movbu (3,a2),d2              # the largest and the smallest
+    mov d2,d3
     mov a3,a0
     mov 3,d1
 1:  add 2,a0
-    movhu (a0),d0
-    cmp d0,d2
+    movhu (8,a0),d0
+    cmp d3,d0
     bge 2f
-    mov d0,d2
-2:  cmp d3,d0
-    bge 3f
     mov d0,d3
-3:  add -1,d1
+2:  add -1,d1
     bne 1b
     mov d2,d0
     sub d3,d0
-    mov %(mist_pure)d,d1
-    mul d1,d0
-    clr d1
+    mov %(mist_pure)d,d3
+    mul d3,d0
     mov d1,mdr
     divu d2,d0
     add %(mist_pale)d,d0
-    movbu (3,a2),d1
+    movbu (1,a3),d1
     mul d0,d1
     lsr 8,d1
-4:  mov a3,a0
-    mov 3,d2
+4:  mov 255,d3
+    movbu (1,a3),d0
+    sub d0,d3
+    mov a3,a0
+    mov a2,a1
 1:  add 2,a0
     movhu (a0),d0
+    movbu d0,(a1)
+    inc a1
+    movhu (8,a0),d0
+    mov d0,d2
     mul d1,d0
     movhu d0,(a0)
-    movhu d0,(8,a0)
-    add -1,d2
+    mul d2,d2                    # as light, and less of a lamp: it has its glow
+    mul d3,d2
+    lsr 8,d2
+    movhu d2,(8,a0)
+    mov a0,d0
+    sub a3,d0
+    cmp 6,d0
     bne 1b
     ret [d2,d3],12
 
-# The pixel a2 of the glow from the numbers at a3; d0 = the strength for the whole picture
+# The pixel a2 of the light to add, from the numbers at a3
 SHINE:
     clr d0
     mov d0,(4,sp)                # R, G and B of the added light
@@ -494,10 +557,10 @@ SHINE:
     mov d0,(12,sp)
     mov (MIST_AT),a1
     movhu (a3),d3
-    movbu (6,a1),d2
+    movbu (5,a1),d2
     asl 4,d2
     mul d3,d2
-    movbu (7,a1),d0
+    movbu (6,a1),d0
     asl 8,d0
     add d0,d3
     clr d0
@@ -506,31 +569,7 @@ SHINE:
     mov sp,a0
     add 4,a0
     call LAYER,[d2,d3,a2,a3],20
-    movhu (8,a3),d2
-    movbu (8,a1),d0
-    mul d0,d2
-    lsr 12,d2
-    add 8,a3
-    call LAYER,[d2,d3,a2,a3],20
-    movbu (a2),d0                # a place that is bright itself gets less
-    movbu (3,a2),d1
-    cmp d1,d0
-    bge 1f
-    mov d1,d0
-1:  mov 255,d3
-    sub d0,d3
-    mov 3,d2
-1:  mov (a0),d0
-    lsr 8,d0
-    mul d3,d0
-    lsr 8,d0
-    cmp 254*16,d0                # the most that Cb and Cr can hold
-    ble 2f
-    mov 254*16,d0
-2:  mov d0,(a0)
-    inc4 a0
-    add -1,d2
-    bne 1b
+    call VEIL,[d2,d3,a2,a3],24
     mov FROM_RGB,a1
     mov 1024,d3
     mov 3,d2
@@ -615,7 +654,6 @@ SPLIT:
     asr 5,d0
     movbu (a2),d1
     add d1,d0
-    cmp 0,d0
     bge 2f
     clr d0
 2:  cmp 255,d0
@@ -626,7 +664,8 @@ SPLIT:
     cmp d0,d2
     bge 2f
     mov d0,d2
-2:  add 2,a0
+2:  movhu d0,(8,a1)
+    add 2,a0
     cmp TO_RGB+6,a0
     bne 1b
     mov d2,d0
@@ -654,7 +693,7 @@ MIST_ROW:
     cmp 1,d0
     beq 1f
     inc a0
-1:  movbu (9,a0),d1
+1:  movbu (7,a0),d1
     ret [],0                     # not retf: the division changed the register that has its way back
 
 .text 3                          # the place of n27
@@ -667,11 +706,13 @@ BLUR:
     beq 7f
     mov 16,a1
     mov (40+G_WIDTH,sp),d0
-    asl 4,d0
+    asl2 d0
+    asl2 d0
     mov d0,(8,sp)                # bytes from the first number of a line or column to behind its last one
     mov d0,(12,sp)               # and to the next one
     mov (40+G_PIXELS,sp),d0
-    asl 4,d0
+    asl2 d0
+    asl2 d0
 2:  mov (4,sp),a3
     add a3,d0
     mov d0,(16,sp)
@@ -679,7 +720,8 @@ BLUR:
     mov (8,sp),a2
     add a3,a2
     mov 2,d2
-4:  clr d0                       # the last number, with 8 more bits: with 16 bits alone a white glow gets a tint
+4:  movhu (a0),d0                # the last number, with 8 more bits: with 16 bits alone a white glow gets a tint. It goes on past the border
+    asl 8,d0
 5:  movhu (a0),d1
     asl 8,d1
     sub d0,d1
@@ -711,7 +753,8 @@ BLUR:
     bne 6f
     mov (8,sp),a1
     mov (40+G_PIXELS,sp),d0
-    asl 4,d0
+    asl2 d0
+    asl2 d0
     mov d0,(8,sp)
     mov 16,d0
     mov d0,(12,sp)
