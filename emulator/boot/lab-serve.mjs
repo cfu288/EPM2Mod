@@ -30,6 +30,13 @@ const PAGES = new Set([15, 36, 38, 57]);
 
 let e = null, events = [], page = 0, gui = 0, armed = null, typed = [], replies = [], shellOpen = false, drawn = 0, took = 0;
 const opened = new Map();  // page block -> when the GUI last filled it (ms)
+// the last firmware file of this process, read: most starts are of the same file
+let firmware = { key: '' };
+function readFirmware(bin) {
+  const { mtimeMs, size } = fs.statSync(bin), key = `${bin} ${mtimeMs} ${size}`;
+  if (firmware.key !== key) firmware = { key, fw: host.readBin(bin, 'E101') };
+  return firmware.fw;
+}
 const u16 = (a) => { const b = e.rd(a, 2); return b[0] | (b[1] << 8); };
 const le = (v, n) => Array.from({ length: n }, (_, i) => (v >>> (8 * i)) & 255);
 const data = (tag) => e.r32(TAGS + 8 * (tag >> 4) + 4) >>> 0;
@@ -101,7 +108,7 @@ const ops = {
   // clock is not set); noPictures: playback's picture commands are answered done and draw nothing, because the lab has no
   // JPEG codec (experiments/2026-11-19-light-box/scripts/lbprobe.mjs); tilt: the accelerometer reading [x, y, z], 16384 = 1 g
   boot({ bin, state = null, card = null, rtc = '2026-12-08T12:00:00', noPictures = false, tilt = null }) {
-    const fw = host.readBin(bin, 'E101');
+    const fw = readFirmware(bin);
     e = createE101({
       rom: fw.rom, blocks: fw.blocks, flashState: state ? host.readState(state) : null,
       card: card ? buildFat16(host.folderTree(card)).img : null, takeFake: [0x19, 0x2A],
