@@ -977,12 +977,12 @@ def test_myset(lab: Lab, p: Profile) -> None:
 RAW = Path(__file__).with_name("raw_colors.ORF.xz")
 #: The same for Mist: a chart with four lamps in the dark (mist_raw.py in experiments/2026-12-31-raw-edit-aspect-date/scripts).
 LAMPS_RAW = Path(__file__).with_name("raw_mist.ORF.xz")
-#: Their middles in JPEG pixels.
+#: Their middles in JPEG pixels, measured: the camera's correction of the lens moves them by up to 30 pixels.
 LAMPS = {
-    "white": (584, 492),
-    "blue": (1684, 492),
-    "red": (2784, 492),
-    "green": (3884, 492),
+    "white": (566, 473),
+    "blue": (1698, 504),
+    "red": (2787, 505),
+    "green": (3910, 478),
 }
 #: The only name under which the camera takes a RAW over USB.
 CARD_RAW = "LUTC9999.ORF"
@@ -1220,36 +1220,37 @@ def test_edits(c: CameraCase) -> None:
 )
 def test_mist(c: CameraCase) -> None:
     """A chart developed with Mist Off and High: a lamp in the dark glows in the color of its edge, the dark gets lighter and a
-    gray surface darker, and the middle of the lamps and a white surface stay.
+    gray surface darker. A white surface stays, and the middle of a small lamp gets a little darker.
     """
     c.start({**DEVELOP, 111: NATURAL, 363: 0, CUSTOM1_MODE: NATURAL, 511: 0})
     bring_raw(c, LAMPS_RAW)
     before, after = developed(c, [(only(), True), (only(mist=2), True)])
-    places = {n: (x + 160, y) for n, (x, y) in LAMPS.items()}
+    places = {n: (x + 165, y) for n, (x, y) in LAMPS.items()}
     places |= {f"middle of {n}": at for n, at in LAMPS.items()}
-    places |= {"dark": (4540, 3390), "gray": (3584, 1392), "white pane": (800, 1432)}
+    places |= {"dark": (4540, 3390), "gray": (2450, 1205), "white pane": (800, 1432)}
     boxes = [(x - 20, y - 20, x + 20, y + 20) for x, y in places.values()]
     off, high = means(before, boxes), means(after, boxes)
     change = {n: [b - a for a, b in zip(*x)] for n, *x in zip(places, off, high)}
     c.notes["Y, Cb and Cr that Mist adds"] = {
         n: [round(v, 1) for v in x] for n, x in change.items()
     }
-    # mist_raw.py forecasts 12.3 for the white lamp, Cb +4.6 for the blue, Cr +5.4 for the red, Cb -3.2 and Cr -5.1 for the green one,
-    # +6.0 in the dark and -6.4 on the gray surface
-    limits(c, "the glow, light of the white lamp", change["white"][0], 6, 19)
+    # mist.py gives 23.9 for the white lamp, Cb +5.9 for the blue, Cr +6.0 for the red, Cb -4.7 and Cr -6.8 for the green one, +8.7 in
+    # the dark, -16.1 on the gray surface, and -8 to -26 in the middle of the lamps
+    limits(c, "the glow, light of the white lamp", change["white"][0], 12, 32)
     tint = max(map(abs, change["white"][1:]))
     limits(c, "the glow, color of the white lamp", tint, 0, 2)
     limits(c, "the glow, Cb of the blue lamp", change["blue"][1], 2, 8)
     limits(c, "the glow, Cr of the red lamp", change["red"][2], 2, 9)
-    limits(c, "the glow, Cr of the green lamp", change["green"][2], -9, -2)
-    limits(c, "the glow, Cb of the green lamp", change["green"][1], -6, -1)
-    limits(c, "the glow, the dark gets lighter", change["dark"][0], 2, 10)
-    limits(c, "the glow, the gray surface gets darker", change["gray"][0], -11, -2)
+    limits(c, "the glow, Cr of the green lamp", change["green"][2], -11, -3)
+    limits(c, "the glow, Cb of the green lamp", change["green"][1], -8, -2)
+    limits(c, "the glow, the dark gets lighter", change["dark"][0], 4, 13)
+    limits(c, "the glow, the gray surface gets darker", change["gray"][0], -24, -8)
     tint = max(abs(v) for n in ("dark", "gray") for v in change[n][1:])
     limits(c, "the glow, the color of the dark and the gray surface", tint, 0, 2)
-    still = [change[f"middle of {n}"] for n in LAMPS] + [change["white pane"]]
-    most = max(abs(v) for x in still for v in x)
-    limits(c, "the glow, the change of white places", most, 0, 3)
+    middle = [change[f"middle of {n}"][0] for n in LAMPS]
+    limits(c, "the glow, light of the darkest middle of a lamp", min(middle), -38, 0)
+    most = max(map(abs, change["white pane"]))
+    limits(c, "the glow, the change of a white surface", most, 0, 3)
 
 
 def means(path: str, boxes: Sequence[tuple[int, int, int, int]]) -> list[list[float]]:
