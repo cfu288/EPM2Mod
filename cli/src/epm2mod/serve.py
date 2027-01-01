@@ -35,7 +35,7 @@ API (JSON):
   ``label``: the connected camera's build label (None: no camera or not read yet; '': none, as Olympus's firmware).
   ``POST /api/tether/start`` with ``{"folder": PATH, "only": "both", "jpeg" or "raw"}``: start one, which waits for
   the camera. ``POST /api/tether/shoot``: one photo from the computer. ``POST /api/tether/stop``: end it, or
-  forget one that has ended. The menu bar app (release/mac/camera-extension/menubar) is the user of these three.
+  forget one that has ended. The Mac menu bar app is the user of these three.
 
 The server stops by itself on ``POST /api/quit`` (the page's Close the installer), or when no page has called it for
 ``IDLE_SECONDS`` and no job runs (the page was closed).

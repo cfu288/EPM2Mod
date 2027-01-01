@@ -42,7 +42,10 @@ function cameraSteps(body: MakeBody) {
       ...(body.card === null
         ? [{ id: 'copy', text: 'Copy EPM2LOOK.BIN from the zip to the top of the SD card.' }]
         : []),
-      { id: 'eject', text: 'Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.' },
+      {
+        id: 'eject',
+        text: 'Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject. Linux: ⏏ in the file manager) and take it out.',
+      },
       { id: 'insert', text: 'Put the card in the camera and switch it on.' },
       { id: 'load-films', text: 'MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK.' },
       { id: 'check-art', text: `Check that MENU → ART shows ${art}` },
@@ -51,7 +54,10 @@ function cameraSteps(body: MakeBody) {
     ...(body.card === null
       ? [{ id: 'copy', text: `Copy DCOLYMP${films ? ' and EPM2LOOK.BIN' : ''} to the top of the SD card.` }]
       : []),
-    { id: 'eject', text: 'Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.' },
+    {
+      id: 'eject',
+      text: 'Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject. Linux: ⏏ in the file manager) and take it out.',
+    },
     {
       id: 'insert',
       text: 'Open the cover on the bottom of the camera, insert a charged battery and the SD card, and close the cover.',

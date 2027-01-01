@@ -19,7 +19,7 @@ The command prints instructions for loading the file on the camera and lists the
 ```text
 On the camera:
   1. Copy EPM2LOOK.BIN to the top of the SD card.
-  2. Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.
+  2. Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject. Linux: ⏏ in the file manager) and take it out.
   3. Put the card in the camera and switch it on.
   4. If MENU → SETUP has no Custom Menu tab (gears icon), turn it on first: MENU → SETUP → Setup Menu (wrench tab) → Menu Display → Custom Menu → On. Then go to MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK. ...
   5. Check that MENU → ART shows Portra 400 in ART 1.

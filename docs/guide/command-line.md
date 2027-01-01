@@ -31,7 +31,7 @@ uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=v
 4/5 sha256 1ea258a6775d1ded2930be0fdb7a136b1e000e5ad27c8f617d8a912a78c48873: this is the build that was tested on 2026-12-11
 5/5 on the card: /path/to/card  (written, flushed and read back)
 On the camera:
-  1. Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.
+  1. Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject. Linux: ⏏ in the file manager) and take it out.
   2. Open the cover on the bottom of the camera, insert a charged battery and the SD card, and close the cover.
   3. Press and hold OK (the center of the arrow pad). While holding OK, press and hold ON/OFF too. Keep holding both until the orange light on the front stays lit, then let go of both.
   4. Wait 1 to 2 minutes until the light blinks. Do not touch or turn off the camera while the light is lit.
@@ -83,7 +83,7 @@ uv run epm2mod films set --card /path/to/card --film ART3=tri-x
 
 ```text
 On the camera:
-  1. Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.
+  1. Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject. Linux: ⏏ in the file manager) and take it out.
   2. Put the card in the camera and switch it on.
   3. If MENU → SETUP has no Custom Menu tab (gears icon), turn it on first: MENU → SETUP → Setup Menu (wrench tab) → Menu Display → Custom Menu → On. Then go to MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK. ...
   4. Check that MENU → ART shows Tri-X in ART 3.

@@ -55,7 +55,7 @@ def _start(copy: str | None, ejected: bool) -> list[Step]:
         steps.append(
             Step(
                 "eject",
-                "Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.",
+                "Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject. Linux: ⏏ in the file manager) and take it out.",
             )
         )
     return steps

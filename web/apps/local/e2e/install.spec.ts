@@ -41,7 +41,7 @@ async function fakeServer(page: Page, looks: object[] | null = null) {
               : [
                   {
                     id: 'eject',
-                    text: 'Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.',
+                    text: 'Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject. Linux: ⏏ in the file manager) and take it out.',
                   },
                 ]),
             {
