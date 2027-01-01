@@ -332,9 +332,9 @@ class FakeLink:
     )
 
     def __init__(self, ram: FakeRam, clock: Clock) -> None:
-        """A camera on its USB screen (GUI 0x6003), card ready, battery 100 %."""
+        """A camera on its USB screen (GUI 0x6005), card ready, battery 100 %."""
         self.ram, self.clock = ram, clock
-        self.gui, self.media, self.switch, self.battery = 0x6003, 0xF000, 0, 100
+        self.gui, self.media, self.switch, self.battery = 0x6005, 0xF000, 0, 100
         #: vbat8: low (0x90) unless a test sets a charged one.
         self.vbat8 = 0x90
         self.mov_state, self.mov_function = 2, 0x7E6C48D0  # MOV_TASK ready
@@ -512,7 +512,7 @@ class FakeLink:
     def replug(self) -> None:
         """The cable out and in: a new connection, whose list holds every file, and the camera on its USB screen."""
         self.ram.recording = False
-        self.gui, self.switch = 0x6003, 0
+        self.gui, self.switch = 0x6005, 0
         self._list(list(self.unlisted))
 
     def files(self) -> list[str]:
@@ -522,6 +522,12 @@ class FakeLink:
     def events(self) -> bytes:
         """No events."""
         return b""
+
+    def new_session(self) -> None:
+        """A new session takes the camera off "One Moment"."""
+        self.log.append(("new session", ""))
+        if self.gui == 0x6003:
+            self.gui = 0x6005
 
     def close(self) -> None:
         """Nothing to give back."""

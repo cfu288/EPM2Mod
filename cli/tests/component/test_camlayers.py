@@ -158,6 +158,23 @@ class SmallReads(unittest.TestCase):
         self.assertEqual(wrap.request.call_args.kwargs["limit"], 2)
 
 
+class NewSession(unittest.TestCase):
+    def test_it_closes_then_opens_and_forgets_ours(self) -> None:
+        wrap = mock.Mock()
+        wrap.request.return_value = (camlink.OK, [], b"")
+        link = camlink.PtpTransport(wrap, mock.Mock(), lambda: None)
+        link.live(3)
+        link.new_session()
+        self.assertEqual([c.args for c in wrap.request.call_args_list[1:]], [(0x1003, []), (0x1002, [1])])
+        self.assertFalse(link.lived or link.opened)
+
+    def test_a_refused_session_is_an_error(self) -> None:
+        wrap = mock.Mock()
+        wrap.request.return_value = (0x2002, [], b"")
+        with self.assertRaisesRegex(UnavailableError, "OpenSession answered 0x2002"):
+            camlink.PtpTransport(wrap, mock.Mock(), lambda: None).new_session()
+
+
 class ClosedLink(unittest.TestCase):
     def test_a_closed_link_sends_nothing(self) -> None:
         """pyusb claims the interface again for a call after the close, and the next link found it busy (camera task 104)."""

@@ -330,6 +330,9 @@ class LabLink:
         """The lab lists no files."""
         return b""
 
+    def new_session(self) -> None:
+        """The lab has no USB session."""
+
     def close(self) -> None:
         """Nothing to give back."""
 

@@ -159,6 +159,8 @@ for (error, cause, advice) in [
      "The camera's firmware has no tethering", "Select Open EPM2Mod and install the firmware."),
     ("live 1: no live view after 10 s (GUI state 0x2): close the menu", "The camera does not show live view",
      "Close the menu or the playback screen on the camera, then select Start Tethering."),
+    ("the camera still shows One Moment: unplug the cable, switch the camera off, then press OK",
+     "The camera still shows One Moment", "Unplug the cable, switch the camera off, then press OK."),
     ("something else", "Something else", "Select Start Tethering to try again."),
 ] {
     let (gotCause, gotAdvice) = failure(error)

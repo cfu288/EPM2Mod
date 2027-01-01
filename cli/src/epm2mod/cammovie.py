@@ -427,10 +427,12 @@ class MovieRecorder:
             CardNotReady: no card, or a card the camera cannot record to.
             camrecipes.CardBusy: the camera still writes a photo.
             WrongFirmware: the camera's firmware has no webcam (``check_firmware``).
-            StartError: the firmware has no live operation, or no recording started.
+            StartError: the firmware has no live operation, the camera still shows "One Moment", or no recording
+                started.
             UnavailableError: the link failed.
         """
         check_firmware(self.peek, self.nolimit, self.firmware)
+        camrecipes.wait_connected(self.cam)
         self._live(OPEN_ONLY, "our session, the screen as it is")
         # first, so a start the camera refuses below still gives back what a killed session left
         self.serial = camprim.camera_serial(self.link)

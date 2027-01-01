@@ -94,15 +94,37 @@ class Shoot(Base):
         report = tether(self.camera, self.dir, self.clock, shoot=1)
         self.assertEqual(len(report.shots), 1)
         gui = [entry[1] for entry in self.camera.connected.log if entry[0] == "gui"]  # type: ignore[union-attr]
-        self.assertEqual(gui[:21], [0x0002] * 20 + [0x5300])
+        self.assertEqual(gui[1:22], [0x0002] * 20 + [0x5300])  # the first read is before live 1
 
     def test_no_live_view_after_live_1_is_a_clear_error(self) -> None:
         self.camera.start_reads = 10_000
         with self.assertRaisesRegex(camrecipes.NotInLiveView, r"no live view after 10 s \(GUI state 0x2\)"):
             tether(self.camera, self.dir, self.clock, shoot=1)
 
-    def test_a_shot_outside_live_view_sends_no_key(self) -> None:
+    def test_one_moment_gets_a_wait_before_live(self) -> None:
         self.camera.gui = 0x6003
+        self.clock.at.append((1.0, lambda: setattr(self.camera, "gui", 0x6005)))
+        tether(self.camera, self.dir, self.clock, shoot=1)
+        log = self.camera.connected.log  # type: ignore[union-attr]
+        self.assertNotIn(("new session",), log)
+        self.assertGreater(log.index(("live", 1)), 10)
+
+    def test_one_moment_that_stays_gets_one_new_session(self) -> None:
+        self.camera.gui = 0x6003
+        report = tether(self.camera, self.dir, self.clock, shoot=1)
+        log = self.camera.connected.log  # type: ignore[union-attr]
+        self.assertEqual((log.count(("new session",)), len(report.shots)), (1, 1))
+        self.assertLess(log.index(("new session",)), log.index(("live", 1)))
+
+    def test_one_moment_for_good_asks_for_a_replug(self) -> None:
+        self.camera.gui, self.camera.session_helps = 0x6003, False
+        with self.assertRaisesRegex(camlink.StartError, "still shows One Moment: unplug the cable"):
+            tether(self.camera, self.dir, self.clock, shoot=1)
+        log = self.camera.connected.log  # type: ignore[union-attr]
+        self.assertNotIn(("live", 1), log)
+
+    def test_a_shot_outside_live_view_sends_no_key(self) -> None:
+        self.camera.gui = 0x6001
         with self.assertRaises(camrecipes.NotInLiveView):
             tether(self.camera, self.dir, self.clock, shoot=1)
         self.assertTrue(self.camera.connected and self.camera.connected.closed)
