@@ -128,7 +128,7 @@ def words(lab: Lab) -> bytes:
 def said(lab: Lab, row: int) -> str:
     """The text of a row, which the camera writes to its RAM."""
     cell = spec("raw-edit-colors")["CELLS"] + 64 * row
-    return lab.peek(cell, 64).decode("utf-16-le").split("\0")[0]
+    return lab.peek(cell, 64).decode("utf-16-le", "replace").split("\0")[0]
 
 
 def on_row(row: int, mode: int = PIN_HOLE, looks: bool = False, **values: list[int]):  # type: ignore[no-untyped-def]
