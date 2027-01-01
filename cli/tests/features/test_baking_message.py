@@ -245,6 +245,20 @@ def test_after_no_at_the_preview(lab: Lab, p: Profile) -> None:
     assert set(jpeg_edit(lab, SHADOW_ADJ)) == {BUSY}
 
 
+@case(FEATURE, on=EMULATOR, new=True, not_on_camera="it needs a slower development", card="raw jpeg", given=raw_edit(),
+      starts=no_display, covers=["baking_message/preview"])  # fmt: skip
+def test_a_slow_development(lab: Lab, p: Profile) -> None:
+    """A preview that takes 4 s longer shows "Baking" until it is ready, and then I can save the JPEG."""
+    lab.ask("slow", at=STAGE, ms=4000)
+    assert boxes(lab, "OK", 500) == [BAKING]
+    lab.ask(
+        "slow", at=STAGE, ms=0
+    )  # the development sleeps now, and must go on with its own registers
+    lab.ask("run", ms=8000)
+    assert boxes(lab, "OK", 15000) == [DELIVERY]
+    assert jpegs(lab) == 2, "no new JPEG"
+
+
 @case(FEATURE, on=EMULATOR, new=True, not_on_camera="it needs a development that fails", card="raw jpeg", given=raw_edit(),
       starts=no_display, covers=["baking_message/after"])  # fmt: skip
 def test_after_a_failed_edit(lab: Lab, p: Profile) -> None:

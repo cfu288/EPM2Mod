@@ -72,12 +72,18 @@ const settle = (ms, quiet, opens = [], since = e.labMs()) => {
 };
 
 // a hook at `at`: each task that gets there first sleeps `ms`, as if the code there called OlyTaDl. The task's registers
-// and the word at its stack pointer, which the call overwrites, go back before it goes on
+// and the word at its stack pointer, which the call overwrites, go back before it goes on. A second call changes only the
+// time: a task that sleeps then still gets its registers back
+const slow = new Map();   // an address -> its time
 function slowed(at, ms) {
+  const first = !slow.has(at);
+  slow.set(at, ms);
+  if (!first) return;
   const asleep = new Map();   // a task's stack pointer -> its registers and the word there
   e.hook(at, 'slowed', () => {
-    const sp = R[SP] >>> 0, was = asleep.get(sp);
+    const sp = R[SP] >>> 0, was = asleep.get(sp), ms = slow.get(at);
     if (!was) {
+      if (!ms) return;
       asleep.set(sp, { regs: R.slice(), word: e.r32(sp) });
       e.wr(sp, le(at, 4)); e.wr(sp - 4, le(R[2], 4));
       R[SP] = sp - 8; R[MDR] = at | 0; R[D0] = ms; R[PC] = SLEEP | 0;
@@ -108,7 +114,7 @@ const ops = {
     // start check 15 of a button's function wants a switch the lab does not have (experiments/2026-12-04-myset-latch)
     e.hook(0x7ECD1D9F, 'check15', () => { R[D0] = 1; });
     // the debug console's input comes from `typed` (experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs)
-    typed = []; replies = []; shellOpen = false; gui = 0; drawn = 0; opened.clear();
+    typed = []; replies = []; shellOpen = false; gui = 0; drawn = 0; opened.clear(); slow.clear();
     e.hook(0x7E44B0DA, 'S-RXSTAT', () => e.ret(typed.length ? 1 : 0));
     e.hook(0x7E44B0BA, 'S-RXDATA', () => e.ret(typed.length ? typed.shift() : 0));
     e.hook(0x7E44E8D5, 'S-RXFAST', () => { if (typed.length) R[PC] = 0x7E44E8DE; });
