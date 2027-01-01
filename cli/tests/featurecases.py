@@ -19,6 +19,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
+import lzma
 import os
 import re
 import shutil
@@ -196,7 +197,8 @@ class Bench:
 
     def card(self, kind: str) -> Path:
         """A card of a kind: empty, looks (a look pack) or damaged looks, raw (one RAW), raws (two), raws and a
-        movie (the newest file), or a camera script (``SCRIPTS``)."""
+        movie (the newest file), raw jpeg (a RAW, then a gray JPEG with the EXIF block of the emulator's JPEGs), or a
+        camera script (``SCRIPTS``)."""
         if kind in self._cards:
             return self._cards[kind]
         card = self._cards[kind] = self.folder / f"card-{kind.replace(' ', '-')}"
@@ -234,6 +236,9 @@ class Bench:
             shutil.copy(raw, photos)
         if kind.startswith("raws"):
             shutil.copy(raw, photos / "PB130002.ORF")
+        if kind == "raw jpeg":
+            gray = (ROOT / "cli/tests/features/baking_message.JPG.xz").read_bytes()
+            (photos / "PB130002.JPG").write_bytes(lzma.decompress(gray))
         if kind == "raws and a movie":
             (photos / "PB130003.MOV").write_bytes(MOVIE)
         return card

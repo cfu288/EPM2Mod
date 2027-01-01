@@ -223,7 +223,7 @@ uv run pytest --on camera --when release --due --build NAME --sha256 HEX
 the run stops before it opens the camera. The camera itself reports only the build's label, so check `HEX` against the camera
 log.
 
-A small computer, such as a Raspberry Pi, can drive the camera for a release. The release cases still check that the webcam starts, stops, and recovers from common problems. The `SOAK` cases check Full HD, delay, and lost frames. Run them on a desktop or laptop computer, because a small computer can lose frames that those computers do not.
+A small computer, such as the Raspberry Pi of the [test rig](../../experiments/2026-12-29-test-rig/RIG.md), can drive the camera for a release. The release cases still check that the webcam starts, stops, and recovers from common problems. The `SOAK` cases check Full HD, delay, and lost frames. Run them on a desktop or laptop computer, because a small computer can lose frames that those computers do not.
 
 You can stop the run at any time with Ctrl-C: the cases that already ran keep their result. Each case does this:
 
@@ -399,7 +399,7 @@ uv run pytest --on emulator --starts all tests/integration/test_camera_restore.p
 
 If a camera test session stops before cleaning up, its `camera-state-*.json` file stays in `build/test-reports/camera/`. To restore the camera, pass that file to [`epm2mod camera restore`](commands-camera.md#camera-restore). Two environment variables change what the suite sends to the camera:
 
-- `EPM2_RESTORE=all`: put everything back as `camera restore` does. Without it the suite writes only with `app Set_CameraInfo` and `app Set_CameraUserInfo`, and chooses the shooting mode with keys, because the other lines have not run on a camera yet. Every value in use goes back. A line that starts with `held, would send` names a copy for another shooting mode, or a value inside a Myset, that needs one of the other lines.
+- `EPM2_RESTORE=all`: put everything back as `camera restore` does. Without it the suite writes only with `app Set_CameraInfo` and `app Set_CameraUserInfo`, and chooses the shooting mode with keys, because the camera records do not show that all the other lines have run on a camera. Every value in use goes back. A line that starts with `held, would send` names a copy for another shooting mode, or a value inside a Myset, that needs one of the other lines.
 - `EPM2_GRABS=ram`: read the screen copies from the camera's memory only. Without it each copy also writes a file in the card's root, which the computer cannot delete.
 
 ## Command-line tool

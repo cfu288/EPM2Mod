@@ -1,0 +1,1463 @@
+{
+ "name": "baking-message",
+ "description": "Two messages in RAW Data Edit: with English as the menu language, the box with the progress bar reads \"Baking\" in place of \"Busy\" while the camera makes the preview, and \"Out for delivery\" while it saves the JPEG. Custom Menu J has the row Baking Message below Load Looks (setting 531: 0 = On, the default; 1 = Off). Nothing is in the kernel range or in segment 1. Needs the specs of data/builds/raw-edit-colors-9.json before it. experiments/2027-01-01-baking-message/NOTES.md.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_ram": "the row-state array of the Custom Menu page grows by 2 bytes (174 -> 176), up to 0x606A31C8 (the next addressed object is 0x606A32F0)",
+ "_symbols": {
+  "PROGRESS": "0x7EBF3584",
+  "SAVE": "0x7EBF35A8",
+  "TEXT": "0x7EBF35BA",
+  "M_FIX": "0x7EBF35DA"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1FE0",
+   "expect": "00003300d00700000000a6010000010000001b02620000000100a7010000000000002c00440000000200b0016e0000000000e000510000000300aa01680000000000b605a90000000400b7056900000000008b00260000000500ac01000000000000ac001d0100000600ad016b00000000002f00ee0000000700ae016c000000000032003e0000000800af016d00000000008200f1000000090085040000000001006000d007000000005e040000010001006300d00700000100b3010000000001006200d00700000200b4011f02000001006400820100000200b501740000000200de004f00000000005f04750000000200dd0050000000010060047600000002008904ae010000020027057700000002002905af01000003002a05780000000200c005b90100000400c105470200000200e606ee0100000500e7069002000003007e06d00700000000b7010000010003001101f2030000010001047a00000003005000d0070000020062040000000003009500d0070000030061040000000003001d039b0000000400c805490200000300cc00d007000005004c020000010003009000d007000006006304000001000300ae0037010000070064047f0000000300b800240000000800b9018000000003005705100100000000e5065502000003003b008301000009006504000000000300d606d00100000000d706910200000300c405580100000a00c5054a02000003004800a10000000c0028050000000003000501200000000d00bd018600000003004b00120000000f00be018700000003001001520000001000c0010000000004007d00400000000000c1018a0000000400bd00230000000000cb01960000000400bc008f0000000100cc019700000004009900060000000300c4018d00000004009e008d000000040002048e00000004009b00d00700000500c5010000010004009a00ef0000000600c601000000000400a900010000000100c2018b00000004002d00670000000200c3018c0000000400b805ad0000000700b905910000000400ba05b50100000800bb054c0200000400bc05b60100000900bd054d02000004003900a70000000a00c8019200000005008900720000000000c9019300000005008800ae0000000100ca01940000000500a4007100000002006704950000000600d600d00700000800d201000001000600ce00d00700000900d301000001000600fe003d0000000700d1019d00000006001901090000000200cd010000010006003800d0070000030068040000000006001e02ad0100000400ce010000010006001f023e0100000500d00100000000060058003c0000000600cf019c0000000700d7008e0000000000d401a00000000700d8008b0000000100d501a100000007008500150000000200d601a200000007007400d00700000300d701000000000700d200530000000400d801a400000007006d00b20000000500d901a500000007005d00d00700000600da010000010008005e00a200000000006904a70000000800b400660000000200db01a90000000800d405bc0100000200d5054e02000008003f04b20100000200d3054f02000008005d05b30100000200d205500200000900cf00ff0700000000dc010000000009008100d00700000100dd0100000100090049001601000002006b04000000000900a000a50800000300de010000010009002002ab01000004006c04000001000900a705940100000500df01000000006200ddeb9ddaff0004f004cc41fa6c74640000001900000065000000620000007000000041000000680000005100000069000000a90000006a000000260000006b0000001d0100006c000000ee0000006d0000003e00000083000000f100000072000000dd0800006e0000002500000073000000f30000007400000082010000750000004f000000760000005000000077000000ae01000078000000af01000047020000b901000090020000ee01000079000000c00800007a000000f20300007c000000c50800007b00000087080000490200009b0000007d000000de0800007e0000003f0100007f0000003701000080000000240000005502000010010000810000008301000091020000d00100004a0200005801000085000000a10000008600000020000000870000001200000089000000520000008a000000400000009600000023000000970000008f0000008d000000060000008e0000008d0000008f0000007000000090000000ef0000008b000000010000008c0000006700000091000000ad0000004c020000b50100004d020000b601000092000000a7000000930000007200000094000000ae00000095000000710000009e000000ea0000009f000000af0000009d0000003d0000009800000009000000990000003f0800009a000000ad0100009b0000003e0100009c0000003c000000a00000008e000000a10000008b000000a200000015000000a300000041080000a400000053000000d6010000b3000000a6000000df080000a7000000a2000000a9000000660000004e020000bc0100004f020000b201000050020000b3010000aa000000ff070000ab00000012010000ac00000016010000ad000000a5080000ae000000ab010000af000000940100000000000000000000",
+   "new": "70696e67496e666f006c30350067657453797374656d56657273696f6e006c3036006765744d61696e74656e616e636544617461006c30370067657453657269616c4e756d626572006c30380067657444616d616765496e666f006c303900636c65617244616d616765496e666f006c3130007570646174654669726d77617265006c3131007570646174654669726d7761726543617264006c31320063616e5570646174654669726d7761726543617264006d3031006d30320073656c656374006d3033006d3034006d3035006765745374696c6c496d616765436f756e74006d3036007072696e74006d303700636f6e74696e75655072696e74006d30380061626f72745072696e74006d3039006d3130006765744672616d65496e666f006e3031007374617274437573746f6d5072696e7453657276696365006e303200676574537570706f727465645072696e744d6f6465006e3033007365745072696e744d6f6465006e303400676574506170657253657474696e67006e3035006368616e6765506170657253697a65006e3036006368616e6765426f7264657253657474696e67006e3037006368616e67654d756c7469436f756e74006e303800736574506170657253657474696e67006e3039006e3130006e31310064657461696c4d6f6465006e3132006e3133006e3134006e3135006e3136006e3137006e3138006e3139006e3230006368616e676546696c654e616d655072696e74006e3231007365745072696e7453657474696e67006e32320072657365745072696e7453657474696e67006e3233006e32340063616e44657461696c53657474696e67006e3235006e3236006e3237006e3238006e3239007365745472696d6d696e67006e3330006e3331006e3332006e3333006e333400656e64437573746f6d5072696e7453657276696365006f303100636f6e6e656374006f303200646973636f6e6e656374006f303300676574537461747573006f3034006973436f6d6d756e69636174696f6e00703031007374617274436f6d6d756e69636174696f6e007030320073746f70436f6d6d756e69636174696f6e007030330072657175657374436f6e6e656374696f6e007030340063616e63656c436f6e6e656374696f6e0070303500736561726368446576696365007030360063616e63656c536561726368446576696365007030370073656e64496d616765007030380063616e63656c53656e64496d61676500703039007265717565737450616972696e67007031300063616e63656c50616972696e6700703131007761697452657175657374007031320061626f72745761697452657175657374007031330061636365707450616972696e67007031340072656a65637450616972696e670070313500616363657074436f6e6e656374696f6e007031360072656a656374436f6e6e656374696f6e007031370072656365697665496d616765007031380063616e63656c52656365697665496d616765007031390072656d6f766550616972696e67446576696365007032300073656e6450696e436f6465007032310063726561746553656e64496d6167650070323200676574536561726368446576696365436f756e7400703233006765745365617263684465766963654c697374007032340067657450616972696e67446576696365436f756e74007032350067657450616972696e674465766963654c697374007032360067657450616972696e67526573756c740070323700676574436f6d6d696e67446576696365496e666f00703238007265636f726452656365697665496d61676500703239006765744d79446576696365496e666f00703330007365744d794465766963654e616d65007033310073657450616972696e674465766963654e616d65007033320073686f7753656e64496d616765007033330073686f7752656365697665496d6167650070333400676574417574684e756d6265720071303100736353657454696d657200713032007363537461727454696d65720071303300736353746f7054696d6572007130340073634b696c6c54696d6572007130350073635374726e637079007130360073635763736e637079007130370073635374726e636174007130380073635763736e636174007130390073635374726e636d70007131300073635763736e636d70007131310073635374726c656e007131320073635763736c656e007131330073635374726e757072007131340073635763736e75707200713135007363576373746f6c00713136007363537072696e7466007131370073635763737072696e7466007131380073634d616c6c6f630071313900736346726565007132300073634d656d637079007132310073634d656d7365740071323200736353656e644462674c6f670071323300736353657444626746756e6374696f6e007132340073634f734372656174655461736b007132350073634f7344656c6574655461736b007132360073634f7353746172745461736b007132370073634f734953746172745461736b007132380073634f7353746f705461736b007132390073634f7357616b6575705461736b007133300073634f734957616b6575705461736b007133310073",
+   "_addr": "0x7EBF3000",
+   "_note": "level-adjust-row's two tables and FIX are given back: nothing reads them after this spec"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1FE0",
+   "expect": "70696e67496e666f006c30350067657453797374656d56657273696f6e006c3036006765744d61696e74656e616e636544617461006c30370067657453657269616c4e756d626572006c30380067657444616d616765496e666f006c303900636c65617244616d616765496e666f006c3130007570646174654669726d77617265006c3131007570646174654669726d7761726543617264006c31320063616e5570646174654669726d7761726543617264006d3031006d30320073656c656374006d3033006d3034006d3035006765745374696c6c496d616765436f756e74006d3036007072696e74006d303700636f6e74696e75655072696e74006d30380061626f72745072696e74006d3039006d3130006765744672616d65496e666f006e3031007374617274437573746f6d5072696e7453657276696365006e303200676574537570706f727465645072696e744d6f6465006e3033007365745072696e744d6f6465006e303400676574506170657253657474696e67006e3035006368616e6765506170657253697a65006e3036006368616e6765426f7264657253657474696e67006e3037006368616e67654d756c7469436f756e74006e303800736574506170657253657474696e67006e3039006e3130006e31310064657461696c4d6f6465006e3132006e3133006e3134006e3135006e3136006e3137006e3138006e3139006e3230006368616e676546696c654e616d655072696e74006e3231007365745072696e7453657474696e67006e32320072657365745072696e7453657474696e67006e3233006e32340063616e44657461696c53657474696e67006e3235006e3236006e3237006e3238006e3239007365745472696d6d696e67006e3330006e3331006e3332006e3333006e333400656e64437573746f6d5072696e7453657276696365006f303100636f6e6e656374006f303200646973636f6e6e656374006f303300676574537461747573006f3034006973436f6d6d756e69636174696f6e00703031007374617274436f6d6d756e69636174696f6e007030320073746f70436f6d6d756e69636174696f6e007030330072657175657374436f6e6e656374696f6e007030340063616e63656c436f6e6e656374696f6e0070303500736561726368446576696365007030360063616e63656c536561726368446576696365007030370073656e64496d616765007030380063616e63656c53656e64496d61676500703039007265717565737450616972696e67007031300063616e63656c50616972696e6700703131007761697452657175657374007031320061626f72745761697452657175657374007031330061636365707450616972696e67007031340072656a65637450616972696e670070313500616363657074436f6e6e656374696f6e007031360072656a656374436f6e6e656374696f6e007031370072656365697665496d616765007031380063616e63656c52656365697665496d616765007031390072656d6f766550616972696e67446576696365007032300073656e6450696e436f6465007032310063726561746553656e64496d6167650070323200676574536561726368446576696365436f756e7400703233006765745365617263684465766963654c697374007032340067657450616972696e67446576696365436f756e74007032350067657450616972696e674465766963654c697374007032360067657450616972696e67526573756c740070323700676574436f6d6d696e67446576696365496e666f00703238007265636f726452656365697665496d61676500703239006765744d79446576696365496e666f00703330007365744d794465766963654e616d65007033310073657450616972696e674465766963654e616d65007033320073686f7753656e64496d6167",
+   "new": "00003300d00700000000a601000001000000e605c30100000a00c2058e02000000001b02620000000100a7010000000000002c00440000000200b0016e0000000000e000510000000300aa01680000000000b605a90000000400b7056900000000008b00260000000500ac01000000000000ac001d0100000600ad016b0000000000e105ca0100000700e2055f02000000002f00ee0000000700ae016c000000000032003e0000000800af016d00000000008200f1000000090085040000000001006000d007000000005e040000010001006300d00700000100b3010000000001006200d00700000200b4011f02000001006400820100000200b501740000000100e705ba0100000300e8058c0200000200de004f00000000005f04750000000200dd0050000000010060047600000002008904ae010000020027057700000002002905af01000003002a05780000000200c005b90100000400c105470200000200e606ee0100000500e7069002000003007e06d00700000000b7010000010003001101f2030000010001047a00000003005000d0070000020062040000000003009500d0070000030061040000000003001d039b0000000400c805490200000300cc00d007000005004c020000010003009000d007000006006304000001000300ae0037010000070064047f0000000300b800240000000800b9018000000003005705100100000000e5065502000003003b008301000009006504000000000300d606d00100000000d706910200000300c405580100000a00c5054a02000003004800a10000000c0028050000000003000501200000000d00bd018600000003004b00120000000f00be018700000003001001520000001000c0010000000004007d00400000000000c1018a0000000400bd00230000000000cb01960000000400bc008f0000000100cc019700000004009900060000000300c4018d00000004009e008d000000040002048e0000000400df058d0200000b00e0056102000004009b00d00700000500c5010000010004009a00ef0000000600c601000000000400a900010000000100c2018b00000004002d00670000000200c3018c0000000400d605d00700000c00e505000001000400b805ad0000000700b905910000000400ba05b50100000800bb054c0200000400bc05b60100000900bd054d02000004003900a70000000a00c8019200000005008900720000000000c9019300000005008800ae0000000100ca01940000000500a4007100000002006704950000000600d600d00700000800d201000001000600ce00d00700000900d301000001000600fe003d0000000700d1019d00000006001901090000000200cd010000010006003800d0070000030068040000000006001e02ad0100000400ce010000010006001f023e0100000500d00100000000060058003c0000000600cf019c0000000700d7008e0000000000d401a00000000700d8008b0000000100d501a100000007008500150000000200d601a200000007007400d00700000300d701000000000700d200530000000400d801a400000007006d00b20000000500d901a500000007005d00d00700000600da010000010008005e00a200000000006904a70000000800b400660000000200db01a90000000800d405bc0100000200d5054e02000008003f04b20100000200d3054f02000008005d05b30100000200d205500200000900cf00ff0700000000dc010000000009008100d00700000100dd0100000100090049001601000002006b04000000000900a000a50800000300de010000010009002002ab01000004006c04000001000900a705940100000500df01000000000900da05c10100000600d9056202000009001507130200000700ca054b0200000900e305bf0100000800e405600200000900c305c00100000900cd05530200006200",
+   "_addr": "0x7EBF3000",
+   "_note": "Custom Menu item table, 88 rows + the end group 98, with {group 9 (J), text 1813 'Baking Message', setting 531, order 7, help 1482, list 587} below Load Looks; in place of level-adjust-row's two tables, which nothing reads since custom-menu-rows, and of myset-button-2's FIX"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D2564",
+   "expect": "7033330073686f7752656365697665496d6167650070333400676574417574684e756d6265720071303100736353657454696d657200713032007363537461727454696d65720071303300736353746f7054696d6572007130340073634b696c6c54696d6572007130350073635374726e637079007130360073635763736e637079007130370073635374726e636174007130380073635763736e636174007130390073635374726e636d70007131300073635763736e636d70007131310073635374726c656e007131320073635763736c656e007131330073635374726e757072007131340073635763736e75707200713135007363576373746f",
+   "new": "f8bd50fccc6a050000fcc968020000c408fccc8d050000cd1f008008f89328dcd94a2000fccc8d050000cd0c008008f072dc5d74200082fccc13020000dd61c2a8ff0004fcc80100000088c908fccc54050000df8008fca8b8d04fbea000c90c2c040bdd2457befff014ddef9cdaff0004f004dc45f9ffff420061006b0069006e00670020004d006500730073006100670065000000530068006f007700200066007200690065006e0064006c00790020006d0065007300730061006700650073000d000a007700680069006c00650020005200410057002000440061007400610020004500640069007400200077006f0072006b0073002e000000",
+   "_addr": "0x7EBF3584",
+   "_note": "PROGRESS, SAVE, TEXT, a copy of M_FIX and FIX, and the two texts of the row"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD6E60",
+   "expect": "00003300d00700000000a6010000010000001b02620000000100a7010000000000002c00440000000200b0016e0000000000e000510000000300aa01680000000000b605a90000000400b7056900000000008b00260000000500ac01000000000000ac001d0100000600ad016b00000000002f00ee0000000700ae016c000000000032003e0000000800af016d00000000008200f1000000090085040000000001006000d007000000005e040000010001006300d00700000100b3010000000001006200d00700000200b4011f02000001006400820100000200b501740000000200de004f00000000005f04750000000200dd0050000000010060047600000002008904ae010000020027057700000002002905af01000003002a05780000000200c005b90100000400c105470200000200e606ee0100000500e7069002000003007e06d00700000000b7010000010003001101f2030000010001047a00000003005000d0070000020062040000000003009500d0070000030061040000000003001d039b0000000400c805490200000300cc00d007000005004c020000010003009000d007000006006304000001000300ae0037010000070064047f0000000300b800240000000800b9018000000003005705100100000000e5065502000003003b008301000009006504000000000300d606d00100000000d706910200000300c405580100000a00c5054a02000003004800a10000000c0028050000000003000501200000000d00bd018600000003004b00120000000f00be018700000003001001520000001000c0010000000004007d00400000000000c1018a0000000400bd00230000000000cb01960000000400bc008f0000000100cc019700000004009900060000000300c4018d00000004009e008d000000040002048e00000004009b00d00700000500c5010000010004009a00ef0000000600c601000000000400a90001000000",
+   "new": "64000000190000008e020000c301000065000000620000007000000041000000680000005100000069000000a90000006a000000260000006b0000001d0100005f020000ca0100006c000000ee0000006d0000003e00000083000000f100000072000000dd0800006e0000002500000073000000f300000074000000820100008c020000ba010000750000004f000000760000005000000077000000ae01000078000000af01000047020000b901000090020000ee01000079000000c00800007a000000f20300007c000000c50800007b00000087080000490200009b0000007d000000de0800007e0000003f0100007f0000003701000080000000240000005502000010010000810000008301000091020000d00100004a0200005801000085000000a10000008600000020000000870000001200000089000000520000008a000000400000009600000023000000970000008f0000008d000000060000008e0000008d000000610200008d0200008f0000007000000090000000ef0000008b000000010000008c00000067000000520200000100000091000000ad0000004c020000b50100004d020000b601000092000000a7000000930000007200000094000000ae00000095000000710000009e000000ea0000009f000000af0000009d0000003d0000009800000009000000990000003f0800009a000000ad0100009b0000003e0100009c0000003c000000a00000008e000000a10000008b000000a200000015000000a300000041080000a400000053000000d6010000b3000000a6000000df080000a7000000a2000000a9000000660000004e020000bc0100004f020000b201000050020000b3010000aa000000ff070000ab00000012010000ac00000016010000ad000000a5080000ae000000ab010000af0000009401000062020000c10100004b0200001302000060020000bf01000053020000c00100000000000000000000",
+   "_addr": "0x7EFF7E80",
+   "_note": "Custom Menu child list, 88 entries + zero entry, in place of Olympus's item table, which nothing reads since level-adjust-row"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8B7D",
+   "expect": "44cd7c7e",
+   "new": "0030bf7e",
+   "_addr": "0x7EDE9B9D",
+   "_note": "item-table address -> 0x7EBF3000"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8CBD",
+   "expect": "44cd7c7e",
+   "new": "0030bf7e",
+   "_addr": "0x7EDE9CDD",
+   "_note": "item-table address -> 0x7EBF3000"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8D65",
+   "expect": "44cd7c7e",
+   "new": "0030bf7e",
+   "_addr": "0x7EDE9D85",
+   "_note": "item-table address -> 0x7EBF3000"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8EF9",
+   "expect": "44cd7c7e",
+   "new": "0030bf7e",
+   "_addr": "0x7EDE9F19",
+   "_note": "item-table address -> 0x7EBF3000"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C900A",
+   "expect": "44cd7c7e",
+   "new": "0030bf7e",
+   "_addr": "0x7EDEA02A",
+   "_note": "item-table address -> 0x7EBF3000"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C9015",
+   "expect": "44cd7c7e",
+   "new": "0030bf7e",
+   "_addr": "0x7EDEA035",
+   "_note": "item-table address -> 0x7EBF3000"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C92D2",
+   "expect": "44cd7c7e",
+   "new": "0030bf7e",
+   "_addr": "0x7EDEA2F2",
+   "_note": "item-table address -> 0x7EBF3000"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C9372",
+   "expect": "44cd7c7e",
+   "new": "0030bf7e",
+   "_addr": "0x7EDEA392",
+   "_note": "item-table address -> 0x7EBF3000"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C9381",
+   "expect": "44cd7c7e",
+   "new": "0030bf7e",
+   "_addr": "0x7EDEA3A1",
+   "_note": "item-table address -> 0x7EBF3000"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C93D5",
+   "expect": "44cd7c7e",
+   "new": "0030bf7e",
+   "_addr": "0x7EDEA3F5",
+   "_note": "item-table address -> 0x7EBF3000"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9800",
+   "expect": "c01fbf7e",
+   "new": "807eff7e",
+   "_addr": "0x7EFFA820",
+   "_note": "page record: child list -> 0x7EFF7E80"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9828",
+   "expect": "c01fbf7e",
+   "new": "807eff7e",
+   "_addr": "0x7EFFA848",
+   "_note": "page record: child list -> 0x7EFF7E80"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9850",
+   "expect": "c01fbf7e",
+   "new": "807eff7e",
+   "_addr": "0x7EFFA870",
+   "_note": "page record: child list -> 0x7EFF7E80"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9878",
+   "expect": "c01fbf7e",
+   "new": "807eff7e",
+   "_addr": "0x7EFFA898",
+   "_note": "page record: child list -> 0x7EFF7E80"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD98A0",
+   "expect": "c01fbf7e",
+   "new": "807eff7e",
+   "_addr": "0x7EFFA8C0",
+   "_note": "page record: child list -> 0x7EFF7E80"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD98C8",
+   "expect": "c01fbf7e",
+   "new": "807eff7e",
+   "_addr": "0x7EFFA8E8",
+   "_note": "page record: child list -> 0x7EFF7E80"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD98F0",
+   "expect": "c01fbf7e",
+   "new": "807eff7e",
+   "_addr": "0x7EFFA910",
+   "_note": "page record: child list -> 0x7EFF7E80"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9918",
+   "expect": "c01fbf7e",
+   "new": "807eff7e",
+   "_addr": "0x7EFFA938",
+   "_note": "page record: child list -> 0x7EFF7E80"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9940",
+   "expect": "c01fbf7e",
+   "new": "807eff7e",
+   "_addr": "0x7EFFA960",
+   "_note": "page record: child list -> 0x7EFF7E80"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9968",
+   "expect": "c01fbf7e",
+   "new": "807eff7e",
+   "_addr": "0x7EFFA988",
+   "_note": "page record: child list -> 0x7EFF7E80"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9990",
+   "expect": "c01fbf7e",
+   "new": "807eff7e",
+   "_addr": "0x7EFFA9B0",
+   "_note": "page record: child list -> 0x7EFF7E80"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8AC5",
+   "expect": "2dae00",
+   "new": "2db000",
+   "_addr": "0x7EDE9AE5",
+   "_note": "constructor: one row more"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8B65",
+   "expect": "a556",
+   "new": "a557",
+   "_addr": "0x7EDE9B85",
+   "_note": "open: one row more"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8B72",
+   "expect": "aa57",
+   "new": "aa58",
+   "_addr": "0x7EDE9B92",
+   "_note": "open: one row more"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8C9A",
+   "expect": "8556",
+   "new": "8557",
+   "_addr": "0x7EDE9CBA",
+   "_note": "UP: one row more"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8CF0",
+   "expect": "8056",
+   "new": "8057",
+   "_addr": "0x7EDE9D10",
+   "_note": "UP, skip a greyed row: one row more"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8D06",
+   "expect": "aa57",
+   "new": "aa58",
+   "_addr": "0x7EDE9D26",
+   "_note": "UP: one row more"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8D4B",
+   "expect": "a056",
+   "new": "a057",
+   "_addr": "0x7EDE9D6B",
+   "_note": "DOWN: one row more"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8D9F",
+   "expect": "a556",
+   "new": "a557",
+   "_addr": "0x7EDE9DBF",
+   "_note": "DOWN, skip a greyed row: one row more"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8DAC",
+   "expect": "aa57",
+   "new": "aa58",
+   "_addr": "0x7EDE9DCC",
+   "_note": "DOWN: one row more"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4CD842",
+   "expect": "0900",
+   "new": "0a00",
+   "_addr": "0x7E8EE862",
+   "_note": ".data image (RAM 0x602BE3A2): rows in group 9 (J), 9 -> 10"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D7056",
+   "expect": "2c5405f89328",
+   "new": "dc0eb5dfffcb",
+   "_addr": "0x7EDF8076",
+   "_note": "RawEditProcessCallback, the text of the box: 1364 -> PROGRESS"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D99ED",
+   "expect": "2c5405f072",
+   "new": "dc9b8bdfff",
+   "_addr": "0x7EDFAA0D",
+   "_note": "the save page of RAW Data Edit, the text of the box: 1364 -> SAVE"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7EF691",
+   "expect": "dcc185bcff",
+   "new": "dc292ffeff",
+   "_addr": "0x7EC106B1",
+   "_note": "myset-lens's FIXL: the jump to M_FIX -> its copy here"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBEAC6C",
+   "expect": "730005000000000001000000e85f007f",
+   "new": "1302020000000000010000007431817e",
+   "_addr": "0x7F00BC8C",
+   "_note": "list 587 (the hours to switch off, in no menu of this camera): setting 115 -> 531, with the entries Off = 1 and On = 0 of Run Custom Script"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBF3F20",
+   "expect": "7c41017f",
+   "new": "8839817e",
+   "_addr": "0x7F014F40",
+   "_note": "the texts of the values of list 587 -> those of list 595"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308B38",
+   "expect": "340df5bf",
+   "new": "fc35bfbe",
+   "_note": "language bgr: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x30860C",
+   "expect": "32dcf4bf",
+   "new": "1a36bfbe",
+   "_note": "language bgr: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x30848C",
+   "expect": "0ebff4bf",
+   "new": "20bbf4bf",
+   "_note": "language bgr: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308518",
+   "expect": "46c9f4bf",
+   "new": "20bbf4bf",
+   "_note": "language bgr: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x314278",
+   "expect": "ac5ef4bf",
+   "new": "fc35bfbe",
+   "_note": "language chs: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x313D4C",
+   "expect": "0845f4bf",
+   "new": "1a36bfbe",
+   "_note": "language chs: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x313BCC",
+   "expect": "2a3af4bf",
+   "new": "8a38f4bf",
+   "_note": "language chs: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x313C58",
+   "expect": "2a3ef4bf",
+   "new": "8a38f4bf",
+   "_note": "language chs: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F8B8",
+   "expect": "045ff4bf",
+   "new": "fc35bfbe",
+   "_note": "language cht: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F38C",
+   "expect": "2c45f4bf",
+   "new": "1a36bfbe",
+   "_note": "language cht: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F20C",
+   "expect": "543af4bf",
+   "new": "a038f4bf",
+   "_note": "language cht: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F298",
+   "expect": "1e3ef4bf",
+   "new": "a038f4bf",
+   "_note": "language cht: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x334CDC",
+   "expect": "60faf4bf",
+   "new": "fc35bfbe",
+   "_note": "language csy: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3347B0",
+   "expect": "a6cbf4bf",
+   "new": "1a36bfbe",
+   "_note": "language csy: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x334630",
+   "expect": "20b2f4bf",
+   "new": "48aef4bf",
+   "_note": "language csy: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3346BC",
+   "expect": "aabaf4bf",
+   "new": "48aef4bf",
+   "_note": "language csy: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x34A020",
+   "expect": "14f6f4bf",
+   "new": "fc35bfbe",
+   "_note": "language dan: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349AF4",
+   "expect": "8cc8f4bf",
+   "new": "1a36bfbe",
+   "_note": "language dan: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349974",
+   "expect": "f8adf4bf",
+   "new": "e6a9f4bf",
+   "_note": "language dan: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349A00",
+   "expect": "dcb7f4bf",
+   "new": "e6a9f4bf",
+   "_note": "language dan: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3607A0",
+   "expect": "b20df5bf",
+   "new": "fc35bfbe",
+   "_note": "language deu: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x360274",
+   "expect": "faddf4bf",
+   "new": "1a36bfbe",
+   "_note": "language deu: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3600F4",
+   "expect": "1cc0f4bf",
+   "new": "9ebbf4bf",
+   "_note": "language deu: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x360180",
+   "expect": "0ccbf4bf",
+   "new": "9ebbf4bf",
+   "_note": "language deu: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x377E00",
+   "expect": "b81cf5bf",
+   "new": "fc35bfbe",
+   "_note": "language ell: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3778D4",
+   "expect": "d0eaf4bf",
+   "new": "1a36bfbe",
+   "_note": "language ell: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x377754",
+   "expect": "becdf4bf",
+   "new": "6cc8f4bf",
+   "_note": "language ell: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3777E0",
+   "expect": "50d9f4bf",
+   "new": "6cc8f4bf",
+   "_note": "language ell: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38650E",
+   "expect": "4000410030003700330040004000410030003700340040000000",
+   "new": "420061006b0069006e0067000000000000000000000000000000",
+   "_note": "English text 1386: '@A073@@A074@' -> 'Baking'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x386F26",
+   "expect": "4300680061006e0067006500200074006f00200074006800650020004d00460020006d006f00640065002e000000",
+   "new": "4f0075007400200066006f0072002000640065006c00690076006500720079000000000000000000000000000000",
+   "_note": "English text 1421: 'Change to the MF mode.' -> 'Out for delivery'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38D3AC",
+   "expect": "eafcf4bf",
+   "new": "fc35bfbe",
+   "_note": "language enu: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38CE80",
+   "expect": "54cef4bf",
+   "new": "1a36bfbe",
+   "_note": "language enu: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A2DD0",
+   "expect": "0401f5bf",
+   "new": "fc35bfbe",
+   "_note": "language esp: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A28A4",
+   "expect": "b4d0f4bf",
+   "new": "1a36bfbe",
+   "_note": "language esp: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A2724",
+   "expect": "1eb5f4bf",
+   "new": "dcb0f4bf",
+   "_note": "language esp: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A27B0",
+   "expect": "12bff4bf",
+   "new": "dcb0f4bf",
+   "_note": "language esp: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B80E4",
+   "expect": "18f7f4bf",
+   "new": "fc35bfbe",
+   "_note": "language eti: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B7BB8",
+   "expect": "ccc8f4bf",
+   "new": "1a36bfbe",
+   "_note": "language eti: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B7A38",
+   "expect": "deadf4bf",
+   "new": "caa9f4bf",
+   "_note": "language eti: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B7AC4",
+   "expect": "40b7f4bf",
+   "new": "caa9f4bf",
+   "_note": "language eti: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD9FC",
+   "expect": "06fef4bf",
+   "new": "fc35bfbe",
+   "_note": "language fin: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD4D0",
+   "expect": "ced0f4bf",
+   "new": "1a36bfbe",
+   "_note": "language fin: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD350",
+   "expect": "86b4f4bf",
+   "new": "32b0f4bf",
+   "_note": "language fin: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD3DC",
+   "expect": "50bef4bf",
+   "new": "32b0f4bf",
+   "_note": "language fin: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E4224",
+   "expect": "820ef5bf",
+   "new": "fc35bfbe",
+   "_note": "language fra: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E3CF8",
+   "expect": "f6dcf4bf",
+   "new": "1a36bfbe",
+   "_note": "language fra: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E3B78",
+   "expect": "10bff4bf",
+   "new": "d4baf4bf",
+   "_note": "language fra: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E3C04",
+   "expect": "1ec9f4bf",
+   "new": "d4baf4bf",
+   "_note": "language fra: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FAD14",
+   "expect": "0a12f5bf",
+   "new": "fc35bfbe",
+   "_note": "language hrv: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FA7E8",
+   "expect": "d2e1f4bf",
+   "new": "1a36bfbe",
+   "_note": "language hrv: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FA668",
+   "expect": "fcc4f4bf",
+   "new": "38c0f4bf",
+   "_note": "language hrv: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FA6F4",
+   "expect": "6ecff4bf",
+   "new": "38c0f4bf",
+   "_note": "language hrv: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4113CC",
+   "expect": "f80cf5bf",
+   "new": "fc35bfbe",
+   "_note": "language hun: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x410EA0",
+   "expect": "d0dcf4bf",
+   "new": "1a36bfbe",
+   "_note": "language hun: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x410D20",
+   "expect": "b6c0f4bf",
+   "new": "04bcf4bf",
+   "_note": "language hun: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x410DAC",
+   "expect": "62cbf4bf",
+   "new": "04bcf4bf",
+   "_note": "language hun: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4274F4",
+   "expect": "ba07f5bf",
+   "new": "fc35bfbe",
+   "_note": "language ind: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x426FC8",
+   "expect": "12d8f4bf",
+   "new": "1a36bfbe",
+   "_note": "language ind: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x426E48",
+   "expect": "02bcf4bf",
+   "new": "d4b7f4bf",
+   "_note": "language ind: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x426ED4",
+   "expect": "1ec6f4bf",
+   "new": "d4b7f4bf",
+   "_note": "language ind: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43DA40",
+   "expect": "6c0bf5bf",
+   "new": "fc35bfbe",
+   "_note": "language ita: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43D514",
+   "expect": "94dcf4bf",
+   "new": "1a36bfbe",
+   "_note": "language ita: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43D394",
+   "expect": "40c0f4bf",
+   "new": "84bbf4bf",
+   "_note": "language ita: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43D420",
+   "expect": "40cbf4bf",
+   "new": "84bbf4bf",
+   "_note": "language ita: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44D378",
+   "expect": "9ea0f4bf",
+   "new": "fc35bfbe",
+   "_note": "language jpn: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44CE4C",
+   "expect": "da7bf4bf",
+   "new": "1a36bfbe",
+   "_note": "language jpn: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44CCCC",
+   "expect": "a065f4bf",
+   "new": "6862f4bf",
+   "_note": "language jpn: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44CD58",
+   "expect": "d26ef4bf",
+   "new": "6862f4bf",
+   "_note": "language jpn: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45CAF8",
+   "expect": "789ff4bf",
+   "new": "fc35bfbe",
+   "_note": "language kor: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45C5CC",
+   "expect": "9a7ef4bf",
+   "new": "1a36bfbe",
+   "_note": "language kor: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45C44C",
+   "expect": "8e68f4bf",
+   "new": "5e65f4bf",
+   "_note": "language kor: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45C4D8",
+   "expect": "c071f4bf",
+   "new": "5e65f4bf",
+   "_note": "language kor: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x473654",
+   "expect": "4e11f5bf",
+   "new": "fc35bfbe",
+   "_note": "language lth: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x473128",
+   "expect": "e2e0f4bf",
+   "new": "1a36bfbe",
+   "_note": "language lth: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x472FA8",
+   "expect": "64c4f4bf",
+   "new": "0ebff4bf",
+   "_note": "language lth: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x473034",
+   "expect": "d0cef4bf",
+   "new": "0ebff4bf",
+   "_note": "language lth: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x48A190",
+   "expect": "2213f5bf",
+   "new": "fc35bfbe",
+   "_note": "language lvi: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x489C64",
+   "expect": "7ee2f4bf",
+   "new": "1a36bfbe",
+   "_note": "language lvi: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x489AE4",
+   "expect": "10c4f4bf",
+   "new": "7abff4bf",
+   "_note": "language lvi: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x489B70",
+   "expect": "82cff4bf",
+   "new": "7abff4bf",
+   "_note": "language lvi: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F7F0",
+   "expect": "e0fcf4bf",
+   "new": "fc35bfbe",
+   "_note": "language msl: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F2C4",
+   "expect": "7ccdf4bf",
+   "new": "1a36bfbe",
+   "_note": "language msl: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F144",
+   "expect": "c2b1f4bf",
+   "new": "caadf4bf",
+   "_note": "language msl: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F1D0",
+   "expect": "10bbf4bf",
+   "new": "caadf4bf",
+   "_note": "language msl: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B5EC0",
+   "expect": "f00df5bf",
+   "new": "fc35bfbe",
+   "_note": "language nld: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B5994",
+   "expect": "42dcf4bf",
+   "new": "1a36bfbe",
+   "_note": "language nld: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B5814",
+   "expect": "20bff4bf",
+   "new": "1cbbf4bf",
+   "_note": "language nld: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B58A0",
+   "expect": "dac9f4bf",
+   "new": "1cbbf4bf",
+   "_note": "language nld: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4CA4C8",
+   "expect": "5aeef4bf",
+   "new": "fc35bfbe",
+   "_note": "language nor: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4C9F9C",
+   "expect": "4ac1f4bf",
+   "new": "1a36bfbe",
+   "_note": "language nor: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4C9E1C",
+   "expect": "6ea7f4bf",
+   "new": "6ea3f4bf",
+   "_note": "language nor: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4C9EA8",
+   "expect": "6cb0f4bf",
+   "new": "6ea3f4bf",
+   "_note": "language nor: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E1164",
+   "expect": "9c13f5bf",
+   "new": "fc35bfbe",
+   "_note": "language plk: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E0C38",
+   "expect": "d2e2f4bf",
+   "new": "1a36bfbe",
+   "_note": "language plk: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E0AB8",
+   "expect": "5cc5f4bf",
+   "new": "ccc0f4bf",
+   "_note": "language plk: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E0B44",
+   "expect": "cccff4bf",
+   "new": "ccc0f4bf",
+   "_note": "language plk: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F8864",
+   "expect": "a218f5bf",
+   "new": "fc35bfbe",
+   "_note": "language ptg: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F8338",
+   "expect": "fae6f4bf",
+   "new": "1a36bfbe",
+   "_note": "language ptg: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F81B8",
+   "expect": "a8c9f4bf",
+   "new": "c6c4f4bf",
+   "_note": "language ptg: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F8244",
+   "expect": "5ed4f4bf",
+   "new": "c6c4f4bf",
+   "_note": "language ptg: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50F450",
+   "expect": "ae12f5bf",
+   "new": "fc35bfbe",
+   "_note": "language rom: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50EF24",
+   "expect": "72e2f4bf",
+   "new": "1a36bfbe",
+   "_note": "language rom: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50EDA4",
+   "expect": "52c6f4bf",
+   "new": "e8c1f4bf",
+   "_note": "language rom: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50EE30",
+   "expect": "aad0f4bf",
+   "new": "e8c1f4bf",
+   "_note": "language rom: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x523BF0",
+   "expect": "84ebf4bf",
+   "new": "fc35bfbe",
+   "_note": "language rus: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5236C4",
+   "expect": "cebff4bf",
+   "new": "1a36bfbe",
+   "_note": "language rus: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x523544",
+   "expect": "c8a6f4bf",
+   "new": "7ea2f4bf",
+   "_note": "language rus: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5235D0",
+   "expect": "a2aff4bf",
+   "new": "7ea2f4bf",
+   "_note": "language rus: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x538D9C",
+   "expect": "56f7f4bf",
+   "new": "fc35bfbe",
+   "_note": "language sky: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x538870",
+   "expect": "b6c7f4bf",
+   "new": "1a36bfbe",
+   "_note": "language sky: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5386F0",
+   "expect": "a6acf4bf",
+   "new": "80a8f4bf",
+   "_note": "language sky: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x53877C",
+   "expect": "64b6f4bf",
+   "new": "80a8f4bf",
+   "_note": "language sky: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5507E0",
+   "expect": "9019f5bf",
+   "new": "fc35bfbe",
+   "_note": "language slv: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5502B4",
+   "expect": "5ce7f4bf",
+   "new": "1a36bfbe",
+   "_note": "language slv: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x550134",
+   "expect": "46c7f4bf",
+   "new": "c0c2f4bf",
+   "_note": "language slv: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5501C0",
+   "expect": "46d5f4bf",
+   "new": "c0c2f4bf",
+   "_note": "language slv: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x566CC4",
+   "expect": "fc0bf5bf",
+   "new": "fc35bfbe",
+   "_note": "language srb: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x566798",
+   "expect": "a4dcf4bf",
+   "new": "1a36bfbe",
+   "_note": "language srb: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x566618",
+   "expect": "5cbff4bf",
+   "new": "5ebaf4bf",
+   "_note": "language srb: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5666A4",
+   "expect": "dcc9f4bf",
+   "new": "5ebaf4bf",
+   "_note": "language srb: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57C0F4",
+   "expect": "2afcf4bf",
+   "new": "fc35bfbe",
+   "_note": "language sve: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57BBC8",
+   "expect": "22cdf4bf",
+   "new": "1a36bfbe",
+   "_note": "language sve: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57BA48",
+   "expect": "dcb2f4bf",
+   "new": "baaef4bf",
+   "_note": "language sve: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57BAD4",
+   "expect": "30bcf4bf",
+   "new": "baaef4bf",
+   "_note": "language sve: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58F280",
+   "expect": "24d4f4bf",
+   "new": "fc35bfbe",
+   "_note": "language tha: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58ED54",
+   "expect": "bea8f4bf",
+   "new": "1a36bfbe",
+   "_note": "language tha: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58EBD4",
+   "expect": "f692f4bf",
+   "new": "6e8ff4bf",
+   "_note": "language tha: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58EC60",
+   "expect": "4e9af4bf",
+   "new": "6e8ff4bf",
+   "_note": "language tha: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A4034",
+   "expect": "b6f5f4bf",
+   "new": "fc35bfbe",
+   "_note": "language trk: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A3B08",
+   "expect": "40caf4bf",
+   "new": "1a36bfbe",
+   "_note": "language trk: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A3988",
+   "expect": "daaef4bf",
+   "new": "a2aaf4bf",
+   "_note": "language trk: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A3A14",
+   "expect": "96b8f4bf",
+   "new": "a2aaf4bf",
+   "_note": "language trk: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5BA35C",
+   "expect": "1208f5bf",
+   "new": "fc35bfbe",
+   "_note": "language ukr: the pointer of the text 1813, which no menu shows -> 'Baking Message'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5B9E30",
+   "expect": "26d9f4bf",
+   "new": "1a36bfbe",
+   "_note": "language ukr: the pointer of the text 1482, which no menu shows -> 'Show friendly messages\\r\\nwhile RAW Data Edit works.'"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5B9CB0",
+   "expect": "febbf4bf",
+   "new": "b6b7f4bf",
+   "_note": "language ukr: the pointer of the text 1386, which no menu shows -> the language's text 1364 (Busy)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5B9D3C",
+   "expect": "e6c6f4bf",
+   "new": "b6b7f4bf",
+   "_note": "language ukr: the pointer of the text 1421, which no menu shows -> the language's text 1364 (Busy)"
+  }
+ ]
+}

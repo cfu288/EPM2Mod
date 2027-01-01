@@ -19,6 +19,7 @@ Use this table to pick the tool for your task.
 | Read or change a setting | [`epm2mod camera get`](commands-camera.md#camera-get), [`set`](commands-camera.md#camera-set) |
 | Move photos from the card to your computer | [`epm2mod camera take-off`](commands-camera.md#camera-take-off) |
 | Save a picture of the camera's screen | [`epm2mod camera screenshot`](commands-camera.md#camera-screenshot) |
+| Record a video of the camera's screen | [`epm2mod camera record`](commands-camera.md#camera-record) |
 | Check the focus and exposure without taking a photo | [`epm2mod camera focus`](commands-camera.md#camera-focus) |
 | Identify the attached lens | [`epm2mod camera lens`](commands-camera.md#camera-lens) |
 | List the film simulations in the ART menu | [`epm2mod camera looks`](commands-camera.md#camera-looks) |
@@ -98,7 +99,7 @@ with Camera.connect(RepoPaths(Path("/path/to/epm2-tools"))) as camera:
         Path(file.name).write_bytes(camera.read_file(file))
 ```
 
-`Camera` provides methods with the same names as these `epm2mod camera` commands: `battery`, `clock`, `flash`, `focus`, `get`, `lens`, `log`, `looks`, `restart`, `restore`, `screenshot`, `set`, `snapshot`, `state`, `take_off`, and `webcam`.
+`Camera` provides methods with the same names as these `epm2mod camera` commands: `battery`, `clock`, `flash`, `focus`, `get`, `lens`, `log`, `looks`, `record`, `restart`, `restore`, `screenshot`, `set`, `snapshot`, `state`, `take_off`, and `webcam`.
 
 Use these additional methods on `Camera`:
 
@@ -130,6 +131,7 @@ Use these additional methods on `Camera`:
 | Load a look pack and get the previous one back as bytes | `old = load_looks(Path("EPM2LOOK.BIN").read_bytes())` |
 | Develop a RAW file in the camera with RAW Data Edit | `develop(raw, {}, "ART BKT")` |
 | Capture the screen as a Pillow image | `screenshot()` |
+| Record the screen into an MP4 file while a `with` block runs | `with camera.record(Path("menu.mp4")) as video:` |
 | Identify the lens | `lens()` |
 | Read backlight, live view, battery, free memory, and temperature | `health()` |
 | Read or set the camera's date and time | `clock()`, `clock(set=datetime.now())` |

@@ -7,6 +7,7 @@ from __future__ import annotations
 import dataclasses
 import io
 import json
+import struct
 import subprocess
 import sys
 import threading
@@ -137,6 +138,30 @@ def test_a_fault_of_the_stream_fails_its_own_case(world: World, fault: dict[str,
     world.report |= fault
     found = verdicts(world, STREAM)
     assert [name for name, outcome in found.items() if outcome != "passed"] == named.split()
+
+
+@pytest.mark.parametrize(
+    ("opens", "wrong"),
+    [
+        (True, []),
+        (False, ["live view at the start", "the menu at its time"]),
+    ],
+)
+def test_the_video_of_the_screen(world: World, monkeypatch: pytest.MonkeyPatch, opens: bool, wrong: list[str]) -> None:
+    """The case passes when the menu is in the video, and fails when the camera does not draw it."""
+    white = struct.pack("<I", 15 << 24 | 128 << 16 | 128 << 8 | 255)
+
+    def press(lab: CameraLab, key: str) -> None:
+        if opens:
+            world.camera.memory |= {camshot.PLANES: b"\1" * camshot.P8, camshot.PALETTES: bytes(4) + white * 295}
+
+    clear = {camshot.PLANES + 2 * camshot.P8 + 2 * camshot.P4: b"\x77" * camshot.P4}
+    world.camera.memory |= clear | {page: bytes([40, 128]) * (camshot.PAGE_SIZE // 2) for page in camshot.PAGES}
+    monkeypatch.setattr(CameraLab, "press", press)
+    monkeypatch.setattr("epm2mod.camera.FREE_LINK", 0.02)  # about 7 frames a second, as on the test rig
+    outcome, why, c = world.case(api.test_a_video_of_the_screen)
+    assert [m["field"] for m in c.measures if m["measured"] != m["expected"]] == wrong, why
+    assert outcome == ("passed" if opens else "failed"), why
 
 
 def test_a_black_live_view_after_the_webcam(world: World) -> None:

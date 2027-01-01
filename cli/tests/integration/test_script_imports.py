@@ -25,6 +25,7 @@ PATH = [
     ROOT / "gen",
     ROOT / "gen" / "log-menu",
     ROOT / "gen" / "lss-menu",
+    ROOT / "gen" / "raw-edit-colors",
     ROOT / ".githooks",
 ]
 #: The import names of the workspace's dependencies (pyproject.toml).

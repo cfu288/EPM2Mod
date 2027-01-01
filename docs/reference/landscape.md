@@ -93,7 +93,7 @@ This table compares stock camera features against what custom firmware adds acro
 | Live ND | No | No + PEN-F Live ND | Some bodies + Caduceus | Yes | Yes |
 | Pro Capture | No | No + fenykl (E-M10 II), Caduceus-EM10II | Some bodies | Yes | Yes |
 | Snap focus (Preset MF) | No + EPM2Mod | No | Some bodies | Yes | Yes |
-| Tethering | No | Some bodies | Some bodies | Yes | Some bodies |
+| Tethering | No + EPM2Mod | Some bodies | Some bodies | Yes | Some bodies |
 | Light Box | No + EPM2Mod | Yes | Some bodies | Some bodies | No |
 | Lowest shutter speed for Auto ISO | No + EPM2Mod | Some bodies + db firmware | No + db firmware, Caduceus | Yes | Yes |
 | 12-color editing, photos | No | Some bodies + PEN-F HSL, Asclepius (E-PL8) | Some bodies + Caduceus | No + Caduceus, OMKit | Some bodies + Caduceus |
