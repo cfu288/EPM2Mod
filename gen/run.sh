@@ -148,9 +148,19 @@ uv run python gen/myset/mkspec_both.py
 uv run python gen/playback-cable/mkspec.py "$work/playback-cable"
 # then every feature for the next release on webcam-19; it writes the log spec, the log dictionary and the build next-release-3
 uv run python gen/next-release/mkspec.py
+# then raw-edit-saturation on raw-edit-sharpness-1: Saturation for the RAW Data Edit slots; it writes its log dictionary
+# and the build raw-edit-saturation-2
+uv run python gen/raw-edit-saturation/mkspec.py "$work/raw-edit-saturation"
+
+# then raw-edit-probe on webcam-19, for one camera test: built-in edits of RAW Data Edit that setting 293 chooses; it writes
+# its log dictionary and the build raw-edit-probe-2
+uv run python gen/raw-edit-probe/mkspec.py "$work/raw-edit-probe"
 # then natural-regions on next-release-3: a film simulation of a look pack can keep Natural's 12-region table; it writes its log
 # dictionary and the build natural-regions-1
 uv run python gen/natural-regions/mkspec.py "$work/natural-regions"
+# then raw-edit-colors on natural-regions-1: Sharpness, Saturation, eight colors, Grain, Mist, Date Stamp and All Edits for the RAW Data
+# Edit slots; it writes its log dictionary and the build raw-edit-colors-9
+uv run python gen/raw-edit-colors/mkspec.py "$work/raw-edit-colors"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may

@@ -49,6 +49,15 @@ def test_the_session_end_writes_back_its_start_table(tmp_path: Path, monkeypatch
     assert not list(tmp_path.glob("camera-state-*.json"))
 
 
+def test_a_session_dims_the_screen_and_puts_it_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The screen has its lowest brightness while the cases run, and the owner's own brightness after them."""
+    camera = camera_with(s31=(2, 2))
+    env = _env(camera, tmp_path, monkeypatch)
+    assert camera.settings[31] == [-7, -7]
+    env.close()
+    assert camera.settings[31] == [2, 2]
+
+
 def test_a_killed_session_leaves_the_state_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The settings are in a file before the first check, so a session that was killed can still be put back."""
     camera = camera_with(s78=(1, 1))

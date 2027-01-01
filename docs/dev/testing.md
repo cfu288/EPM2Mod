@@ -131,6 +131,22 @@ To choose tests, use these options from `cli/`. They work together, and with a f
 Only `--on camera` opens the camera's USB link. In any other run, a test that tries to open it fails. A run with
 `--on camera` also needs `--build` and `--sha256`, which name the firmware [on the camera](#on-the-camera).
 
+### When to run what
+
+Choose which tests to run based on where you are in a change:
+
+| When | Run |
+|---|---|
+| While you work on a change | The emulator cases for the feature: `uv run pytest --on emulator -n auto --build NAME --feature mysets` |
+| Before you install a build | The start-up checks (hookcheck, boot-test, and update-path-test). `epm2mod camera flash` runs them and refuses a build that fails |
+| After you install it | The camera cases for the feature: `uv run pytest --on camera --build NAME --sha256 HEX --feature mysets` |
+| When the feature is nearly complete, or the change is risky | The full emulator set: [In the emulator](#in-the-emulator) |
+| Before a release | The full emulator set and the camera regression tests: [On the camera](#on-the-camera) |
+
+A change is risky when it touches start-up code, a hook shared by several features, the kernel, or the code for the card or USB.
+
+Omitting `--when release` lets you run camera cases on a build that has no full emulator run on record, and the test report notes this in one line. Even then, the computer connected to the camera must have the passing start-up checks for `HEX` in `build/emu/out/flash-checks`, which `epm2mod camera flash` puts there.
+
 ## Results before a release
 
 The cases answer one question before a release: does everything that worked in the last release still work? A result belongs
@@ -174,7 +190,7 @@ people's cameras have other settings than the test camera.
 |---|---|---|
 | `one` | One real camera's | CI, on each firmware change |
 | `few` | Stock defaults, two real cameras' and one combination | While you work |
-| `all` | Combinations in which every pair of values that the feature depends on occurs. It takes about 20 minutes | Before you flash a build |
+| `all` | Combinations in which every pair of values that the feature depends on occurs. It takes about 20 minutes | For a risky change |
 
 `--when release` runs as `few`, and as `all` for each feature whose firmware changed since the last release.
 

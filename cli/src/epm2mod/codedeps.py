@@ -154,7 +154,12 @@ class Module:
 
 def _file_digest(path: Path) -> str:
     """The hash of a data file."""
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+    return digest_of(path.read_bytes())
+
+
+def digest_of(data: bytes) -> str:
+    """The hash of a data file with these bytes."""
+    return hashlib.sha256(data).hexdigest()[:12]
 
 
 @dataclass

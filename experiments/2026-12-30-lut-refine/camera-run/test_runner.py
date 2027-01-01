@@ -33,7 +33,7 @@ class Body:
     def __init__(self, cut=None, warm=0, drift=0, extra=None, error=None, look_file=b"OWNER FILE"):
         self.card = {"100OLYMP/P1010001.JPG": (b"owner", "2026:01:01 00:00:00"), "100OLYMP/P1010002.ORF": (b"owner raw", "2026:01:02 00:00:00")}
         if look_file: self.card[rc.LOOK_FILE] = look_file, ""
-        self.first = dict(self.card); self.card.update(extra or {}); self.error, self.screen = error, "menu"
+        self.first = dict(self.card); self.card.update(extra or {}); self.error, self.screen = error, "USB screen"
         self.settings, self.looks, self.calls, self.cut, self.warm, self.drift, self.number, self.handles, self.developed = {9: 5}, b"OWNER PACK", 0, cut, warm, drift, 0, {}, 0
     @contextlib.contextmanager
     def connect(self): yield Link(self)
@@ -49,7 +49,10 @@ class Link:
         if self.b.calls == self.b.error: raise Refused(f"an error at call {self.b.error}")
     def live(self):
         if self.b.screen != "live": raise Refused(f"answer 0x2019: the camera shows a {self.b.screen}")
-    def _shoot(self): self.tick()
+    def _shoot(self):
+        self.tick()
+        if self.b.screen == "USB screen": self.b.screen = "live"
+    def gui(self): self.tick(); return {"live": 0x5100, "menu": 0x5701, "USB screen": 0x6005}[self.b.screen]
     def live_view(self): self.tick(); self.b.screen = "live"
     def root_files(self, whole=False): self.tick(); return [n for n in self.b.card if "/" not in n]
     def read_file(self, name): self.tick(); return self.b.card[name][0]
@@ -99,7 +102,7 @@ def go(body, run, **kw):
     out = io.StringIO()
     with contextlib.redirect_stdout(out): status = rc.go(body.connect, kit, run, PLAN, VALUES, lambda c: {}, wait=lambda s: None, **kw)
     return status, out.getvalue()
-def back(body): return body.card == body.first and body.settings == {9: 5} and body.looks == b"OWNER PACK"
+def back(body): return body.card == body.first and body.settings == {9: 5} and body.looks == b"OWNER PACK" and body.screen == "USB screen"
 def whole(run): return all(len(list((run / b["name"]).glob("*.jpg"))) == 13 for b in PLAN)
 
 

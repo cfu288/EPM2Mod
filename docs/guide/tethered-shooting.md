@@ -17,7 +17,8 @@ On an older macOS, use the command line: [`epm2mod camera tether`](../reference/
 3. Select the camera icon in the menu bar. Under **Files to Copy**, choose **JPEG and RAW**, **JPEG Only**, or **RAW Only**.
 4. Select **Start Tethering**. The first time, choose the folder for your photos. To see each photo in your editor as it arrives, pick the folder your editor watches.
 5. When the first line of the menu says **Tethering: connected**, shoot with the camera's shutter button, or select **Take a Photo**. Each photo appears in the folder about 4 seconds after you take it, and the first line counts the photos copied. You can compose on the camera's screen. If the screen is dark, press the shutter button halfway to light it.
-6. When you are done, select **Stop Tethering**. To look at your photos on the camera, unplug the cable first.
+6. To look at your photos on the camera, press the playback button. Press the shutter button halfway to continue shooting. See [Playback over USB](playback-over-usb.md).
+7. When you are done, select **Stop Tethering**.
 
 EPM2Mod copies only photos you take after selecting **Start Tethering**. Photos already on the card stay there.
 

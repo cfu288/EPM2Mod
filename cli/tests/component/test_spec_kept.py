@@ -26,6 +26,13 @@ class KeptBytesTest(unittest.TestCase):
         _check_kept_bytes(kept, "b", 0, BytesOp(0, 1, bytes([2, 8]), bytes([5, 8])), STOCK)
         _check_kept_bytes(kept, "c", 0, BytesOp(0, 2, bytes([8]), bytes([3])), STOCK)
 
+    def test_a_range_given_back_to_stock_is_free(self) -> None:
+        kept: dict[tuple[int, int], str] = {}
+        # spec a changes byte 1 of 0-1; spec b puts both back to stock; spec c may use byte 0, which a and b left alone
+        _check_kept_bytes(kept, "a", 0, BytesOp(0, 0, bytes([1, 2]), bytes([1, 9])), STOCK)
+        _check_kept_bytes(kept, "b", 0, BytesOp(0, 0, bytes([1, 9]), bytes([1, 2])), STOCK)
+        _check_kept_bytes(kept, "c", 0, BytesOp(0, 0, bytes([1]), bytes([7])), STOCK)
+
     def test_an_op_outside_the_firmware_is_a_spec_error(self) -> None:
         payload = bytes(range(32))
         header = bytearray(32)

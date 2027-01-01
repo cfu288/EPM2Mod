@@ -42,6 +42,20 @@ You can also assign a Myset to the movie button (**◉**). In **Button Function*
 
 If you assign **Fn Function** to something other than a Myset while **Mysets for iAUTO** is **Off**, the camera exits the Myset and returns to your previous shooting mode.
 
+### Step through your Mysets with Fn
+
+**Myset Cycle** is an **Fn Function** option that cycles through all of your saved Mysets, letting you switch between every setup with one button and no menus.
+
+1. Go to **MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function** and press **RIGHT**. Select **Myset Cycle** and press **OK**.
+
+   <img src="../images/ui/myset-cycle-fn-function.png" width="320" alt="The Fn Function picker at Myset Cycle with its help text">
+
+2. In live view, press **Fn** to activate your first saved Myset. Live view shows its name, such as **My1**.
+3. Press **Fn** again to move to the next saved Myset. Unsaved Mysets are skipped automatically.
+4. After the last saved Myset, press **Fn** one more time to return to your previous mode and settings.
+
+To exit a Myset early without stepping through the rest of the cycle, press **MENU** and then **OK**.
+
 ### On the top menu
 
 1. In live view, press **MENU**.
@@ -85,7 +99,8 @@ With EPM2Mod, a Myset also stores these custom rows:
 - While at least one Myset is saved and **Mysets for iAUTO** is **On**, iAUTO does not appear on the top menu.
 - Recalling a Myset from **Reset/Myset** does not change your current shooting mode.
 - **Fn** does nothing if the assigned Myset has not been saved.
-- **Fn** does nothing in movie mode.
+- **Fn** does nothing in movie mode or while recording a movie.
+- **Myset Cycle** starts only from P, A, S, or M mode, or from a Myset.
 - **Fn** does nothing while the camera saves a photo. Wait until the card write indicator in the top left of the screen goes off, then press **Fn**.
 - A button assigned to a different Myset does nothing while another Myset is active. Press the active Myset button first to exit.
 

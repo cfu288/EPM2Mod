@@ -1,8 +1,8 @@
 """The camera run of Natural's 12-region table in film simulations: make its kit, run it, judge it.
 
-    python camera_check.py kit KIT FITS.pkl POSITIVE.npz TESTRAW.ORF        writes KIT; FITS.pkl: from gray_rule.py fit
+    python camera_check.py kit KIT FITS.pkl POSITIVE.npz TESTRAW.ORF RUN    writes KIT for RUN 1, 2 or 3 of BATCHES; FITS.pkl: from gray_rule.py fit
     python camera_check.py self-check KIT                 the judge on made-up cameras: the right one passes, each wrong one fails
-    python camera_check.py run KIT RUN                    develops 2 batches of 13 JPEGs, unattended, and puts the camera back
+    python camera_check.py run KIT RUN                    develops 13 JPEGs for each batch, unattended, and puts the camera back
     python camera_check.py put-back KIT RUN               only puts the camera back as it was before the first start of the run
     python camera_check.py judge KIT RUN                  exit status 1 when a limit fails
 
@@ -23,7 +23,14 @@ NEUTRAL = ("neutral, table on", "neutral, table off")
 LIFTED = "Polaroid PX-680 Warm 3"  # a LUT that lifts black: the camera model once had green stripes there
 EXCEPTION = "Fuji Superia 200 XPRO"  # the cast of its grays misses the limit in the model too; the photo score must still get better
 #: identity has the most foliage gain; the light grays of colour-pop-red and bright-desaturating were 4 and 8 L* too dark before the fitter had its limits
-BATCHES = (("Kodak Elite 100 XPRO", "Polaroid PX-70 Cold 5", EXCEPTION, "identity", "colour-pop-red"), (LIFTED, "bright-desaturating", "Polaroid 690 Warm 5", "Fuji FP-100c Negative 2", "teal-orange"))
+BATCHES = {
+    "1": ((*NEUTRAL, "Kodak Elite 100 XPRO", "Polaroid PX-70 Cold 5", EXCEPTION, "identity", "colour-pop-red"), ("Positive Film", NEUTRAL[0] + ", again", LIFTED, "bright-desaturating", "Polaroid 690 Warm 5", "Fuji FP-100c Negative 2", "teal-orange")),
+    # run 2, made to check a margin for the camera's grays (since removed): the fits that it changed, the LUTs over an old limit, and four that no run had
+    "2": ((*NEUTRAL, "Kodak Elite 100 XPRO", EXCEPTION, "teal-orange", "colour-pop-red", "bright-desaturating"), ("bleach-bypass", "dimmed-white_F-Log2C", "hue-rotate-20", "split-tone", "velvia-like", "vivid"),
+          ("Polaroid Time Zero", "TensionGreen4", "cross-process", "CrispWarm", "BleachBypass1", "Polaroid PX-100UV+")),
+    # run 3: the LUTs that run 2 photographed only with the margin; two are there twice, to fill the 12 entries
+    "3": ((*NEUTRAL, "velvia-like", "Polaroid Time Zero", "TensionGreen4", "Polaroid Time Zero", "TensionGreen4"),),
+}
 LIGHT = 2  # L*, the near-white grays
 
 
@@ -38,14 +45,18 @@ def rms(e, w): return float(np.sqrt(e * e @ w / w.sum()))
 def steps(x): return np.linalg.norm(np.diff(x, axis=0), axis=1)
 
 
-def kit(out, fits, positive, raw):
-    """Batch 1 answers the questions about the table; batch 2 has the other LUTs and Positive Film."""
+def batches(folder): return range(1, len(list(Path(folder).glob("pack-*.bin"))) + 1)
+
+
+def kit(out, fits, positive, raw, which):
+    """Each LUT is in its batch with today's fit and the new one."""
     import table_fits as F
     out = Path(out); out.mkdir(parents=True); shutil.copy(raw, out / RAW); shutil.copy(LAYOUT, out / LAYOUT.name); got = pickle.loads(Path(fits).read_bytes()); model = F.old.MODEL; tab = F.tables(True); jpg = np.reshape(model["patches"]["jpg"], (-1, 3)); plans = []
     pick = lambda start: next(n for n in got if n.startswith(start)); positive = {**lutcheck.stages(dict(np.load(positive))), "A": np.load(positive)["A"].ravel().tolist()}
-    for b, chosen, extra in ((1, BATCHES[0], [(NEUTRAL[0], neutral(True)), (NEUTRAL[1], neutral(False))]), (2, BATCHES[1], [("Positive Film", positive), (NEUTRAL[0] + ", again", neutral(True))])):
-        slots = [(n, f, None) for n, f in extra]
-        for n in map(pick, chosen): g = got[n]; t = lf.target_rgb(g["cube"], jpg); slots += [(n + ", today", g["today"], t), (n + ", new", g["chosen"], t)]
+    alone = {NEUTRAL[0]: neutral(True), NEUTRAL[1]: neutral(False), "Positive Film": positive, NEUTRAL[0] + ", again": neutral(True)}
+    for b, chosen in enumerate(BATCHES[which], 1):
+        slots = [(n, alone[n], None) for n in chosen if n in alone]
+        for n in (pick(n) for n in chosen if n not in alone): g = got[n]; t = lf.target_rgb(g["cube"], jpg); slots += [(n + ", today", g["today"], t), (n + ", new", g["chosen"], t)]
         truth = {}
         for art, (n, f, t) in enumerate(slots, 1):
             on, off = ({**f, "natural_regions": v} for v in (True, False)); truth |= {f"on{art}": lutcheck.predict(on, model, tab).round(2), f"off{art}": lutcheck.predict(off, model, tab).round(2)}
@@ -59,7 +70,7 @@ def kit(out, fits, positive, raw):
 
 def packs_hold_the_names(folder):
     """The table's switch, byte 161 of a record, is in the look packs as in the names: the first kit had it off in all of them."""
-    for b in (1, 2):
+    for b in batches(folder):
         data = (Path(folder) / f"pack-{b}.bin").read_bytes(); got = [bool(data[at + 161]) for at in range(lookfile.HEADER_BYTES, len(data), lookfile.RECORD_BYTES)]; want = [on for _, on in json.loads((Path(folder) / f"names-{b}.json").read_text())]
         if got != want: sys.exit(f"pack-{b}.bin has Natural's table on in {got}, not in {want}: make the kit again")
 
@@ -129,7 +140,7 @@ def judge(folder, reads, logs, show=True):
 
 def read(folder, out):
     layout = testraw.load_layout(LAYOUT); reads, logs = {}, {}
-    for b in (1, 2): reads[b] = np.stack([testraw.read((Path(out) / f"table-{b}" / f"{n:02d}.jpg").read_bytes(), layout)[layout.model] for n in range(13)]); logs[b] = json.loads((Path(out) / f"log-table-{b}.json").read_text())["records"]
+    for b in batches(folder): reads[b] = np.stack([testraw.read((Path(out) / f"table-{b}" / f"{n:02d}.jpg").read_bytes(), layout)[layout.model] for n in range(13)]); logs[b] = json.loads((Path(out) / f"log-table-{b}.json").read_text())["records"]
     return reads, logs
 
 
@@ -139,7 +150,7 @@ def self_check(folder):
 
     def camera(change=lambda b, a, name, on, truth: truth[("on" if on else "off") + str(a)], logged=lambda on: on):
         reads, logs = {}, {}
-        for b in (1, 2):
+        for b in batches(folder):
             names, truth = json.loads((folder / f"names-{b}.json").read_text()), np.load(folder / f"truth-{b}.npz"); pics = [ref] + [change(b, a, n, on, truth) for a, (n, on) in enumerate(names, 1)]
             reads[b] = np.clip(np.stack(pics) + rng.normal(0, .3, (13, *ref.shape)), 0, 255); logs[b] = [{"args": {"code": CODES[a], "natural": int(logged(on))}} for a, (_, on) in enumerate(names)]
         return reads, logs

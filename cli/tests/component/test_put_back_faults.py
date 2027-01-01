@@ -24,9 +24,12 @@ from cameralab import CameraLab
 from fakecam import FakeCamera, FakeLink
 from featurecases import CameraCase, NotRun, case
 
-from epm2mod import camcard, camempty, camlink, cammovie, camprim, camrecipes, camrestore, macptp, testcases
+import test_raw_colors as raw_colors
+
+from epm2mod import camcard, camempty, camflash, camlink, cammovie, camprim, camrecipes, camrestore, hashing, macptp, testcases
 from epm2mod.camera import Camera
 from epm2mod.errors import UnavailableError
+from epm2mod.paths import RepoPaths
 
 pytestmark = pytest.mark.filterwarnings("ignore")
 #: A setting that the cases change and its owner's value: exposure compensation.
@@ -117,6 +120,42 @@ def test_the_file_numbers_start_again(world: World, keep: bool, new_folder: bool
     assert outcome == "passed", why
     assert world.env.moved == [new] and world.env.close() == []
     assert world.camera.card[old] == b"mine" and new not in world.camera.card
+
+
+@case("camera restore", "A test that brings its own RAW takes it and its JPEGs off my card, also when it fails.", covers=["put_back/same-name"])
+def test_a_raw_that_a_case_brings(world: World) -> None:
+    """Camera 2026-12-31: the camera refused to delete a JPEG while the menu showed, the RAW LUTC9999.ORF was no file of the
+    case, and the next six cases did not run because it stayed. After number 9999 the camera saves in a new folder."""
+    old, new = "109OLYMP/PC300001.JPG", "110OLYMP/PC300001.JPG"
+    world.camera.folders |= {"109OLYMP", "110OLYMP"}
+    world.camera.card |= {"109OLYMP": b"", old: b"mine", "110OLYMP": b""}
+    world.env.close()
+    world.env = envs.CameraEnv("webcam-17", link=world.camera.link())
+    world.env.words = SimpleNamespace(build_id=bytes(8))
+    before = mine(world.camera)
+
+    def develops(c: CameraCase) -> None:
+        raw_colors.bring_raw(c)
+        assert f"109OLYMP/{raw_colors.CARD_RAW}" in world.camera.card
+
+        def press() -> None:
+            """RAW Data Edit saved a JPEG, and its menu shows."""
+            world.camera.card[new] = b"a new photo"
+            world.camera.free -= len(b"a new photo")
+            world.camera.gui, world.camera.under_menu = 0x5701, 0x5100
+
+        c.measure("JPEGs", [p["name"] for p in raw_colors.take_jpegs(c, 1, press)], ["PC300001.JPG"])
+
+    def fails(c: CameraCase) -> None:
+        develops(c)
+        raise ValueError("after the development")
+
+    for check, expected in ((develops, "passed"), (fails, "failed"), (develops, "passed")):
+        outcome, why, c = world.case(case_of(check, shutter=0))
+        assert outcome == expected, why
+        assert featurecases.not_put_back(c.measures) == []
+        assert mine(world.camera)[2] == before[2]
+    assert world.env.close() == []
 
 
 def case_of(check: Callable[[CameraCase], None], shutter: int = 1) -> Any:
@@ -533,14 +572,42 @@ def test_the_image_of_a_result(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
     build = Path(pin).stem
     both = testcases.images(envs.ROOT, build)
     assert len(both) == 2
-    assert conftest.image_problem(build, both[1]) == ""
-    assert "no image of" in conftest.image_problem(build, "ab" * 32)
-    assert "--sha256 HEX" in conftest.image_problem(build, "") and "--build NAME" in conftest.image_problem("", both[0])
+    for when in ("", testcases.RELEASE):
+        assert conftest.image_problem(build, both[1], when) == ""
+        assert "no image of" in conftest.image_problem(build, "ab" * 32, when)
+    assert "--sha256 HEX" in conftest.image_problem(build, "", "") and "--build NAME" in conftest.image_problem("", both[0], "")
     ran = {"build": build, "specs": testcases.specs(envs.ROOT, build), "image": both[0]}
     assert testcases.ran_on_its_build(envs.ROOT, ran)
     assert not testcases.ran_on_its_build(envs.ROOT, {**ran, "image": ""})
     assert not testcases.ran_on_its_build(envs.ROOT, {**ran, "image": "ab" * 32})
     assert not testcases.ran_on_its_build(envs.ROOT, {**ran, "build": "none"})
+
+
+def test_a_build_with_no_emulator_run_on_record(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The camera runs its cases when the start-up checks passed on that image of that build; a release still refuses."""
+    monkeypatch.setattr(testcases, "images", lambda *_: ())
+    monkeypatch.setattr(conftest, "ROOT", tmp_path)
+    data, sha = RepoPaths(tmp_path), hashing.sha256_bytes(b"image")
+    assert "no pass of the start-up checks" in conftest.image_problem("new-1", sha, "")
+    camflash.keep_pass(data, camflash.Image("new-1-no-stabilizer", b"image", "2027.01.01"))
+    assert conftest.image_problem("new-1", sha, "") == ""
+    assert "no pass" in conftest.image_problem("new-2", sha, "")
+    assert "no pass" in conftest.image_problem("new-1", "ab" * 32, "")
+    assert "run the emulator cases first" in conftest.image_problem("new-1", sha, testcases.RELEASE)
+
+
+def test_a_full_record_has_every_case_of_the_build_as_it_is_now(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """One case that is missing, or a spec that changed, and the report says that there is no full emulator run."""
+    some = [SimpleNamespace(id=n, on=(testcases.EMULATOR,), when="", feature="mysets") for n in ("a", "b")]
+    monkeypatch.setattr(testcases, "cases", lambda _: some)
+    monkeypatch.setattr(testcases, "specs", lambda *_: {"s": "1"})
+    monkeypatch.setattr(testcases, "absent_cases", lambda *_: set())
+    file = tmp_path / "docs" / "release-tests" / "new-1.json"
+    file.parent.mkdir(parents=True)
+    assert not testcases.full_record(tmp_path, "new-1")
+    for specs, ran, full in (("1", "ab", True), ("1", "a", False), ("2", "ab", False)):
+        file.write_text(json.dumps({"emulator_cases": {"specs": {"s": specs}, "cases": dict.fromkeys(ran, {})}}))
+        assert testcases.full_record(tmp_path, "new-1") == full
 
 
 # ---- whose a file is

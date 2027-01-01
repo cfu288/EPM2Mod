@@ -115,14 +115,28 @@
    }
   },
   "Sharpness in RAW Data Edit": {
-   "specs": ["raw-edit-sharpness", "raw-edit-sharpness-log"],
+   "specs": ["raw-edit-sharpness", "raw-edit-sharpness-log", "raw-edit-colors"],
    "code": "gen/raw-edit-sharpness/sharp.s, spec raw-edit-sharpness",
    "depends": {
     "shooting mode": {}, "Picture Mode": {}, "RAW Data Edit cursor": {}, "image quality": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}, "clock": {}
    }
   },
+  "Saturation in RAW Data Edit": {
+   "specs": ["raw-edit-saturation", "raw-edit-saturation-log", "raw-edit-colors"],
+   "code": "gen/raw-edit-saturation/saturation.s, spec raw-edit-saturation",
+   "depends": {
+    "shooting mode": {}, "Picture Mode": {}, "RAW Data Edit cursor": {}, "image quality": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}, "clock": {}
+   }
+  },
+  "Color, grain and mist in RAW Data Edit": {
+   "specs": ["raw-edit-colors", "raw-edit-colors-log"],
+   "code": "gen/raw-edit-colors (menu.s, develop.s, table.s), spec raw-edit-colors",
+   "depends": {
+    "shooting mode": {}, "Picture Mode": {}, "RAW Data Edit cursor": {}, "image quality": {}, "Mysets for iAUTO": {}, "menu language": {}, "menu help box": {}, "clock": {}
+   }
+  },
   "film simulations": {
-   "specs": ["looks-menu-4", "stock-films-structure-4", "card-looks-11", "artbkt-names"],
+   "specs": ["looks-menu-4", "stock-films-structure-4", "card-looks-11", "natural-regions", "artbkt-names"],
    "code": "gen/stock-films/loader.s, specs card-looks-11, looks-menu-4",
    "depends": {
     "shooting mode": {}, "Picture Mode": {}, "card": {"none": "off"}, "ART BKT": {}, "Debug Log": {}, "Mysets for iAUTO": {},

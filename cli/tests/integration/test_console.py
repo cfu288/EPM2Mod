@@ -82,9 +82,93 @@ DECLARED = {
         )
     },
     **{
+        line: "Our code is in the place of this command of CustomPrint. The owner is okay with removing print commands and "
+        "developer tools for printing (2026-12-30)"
+        for line in (
+            "sdk api n01",
+            "sdk api n02",
+            "sdk api n03",
+            "sdk api n03 1 1 1 1",
+            "sdk api n04",
+            "sdk api n05",
+            "sdk api n05 1 1 1 1",
+            "sdk api n06",
+            "sdk api n06 1 1 1 1",
+            "sdk api n07",
+            "sdk api n07 1 1 1 1",
+            "sdk api n08",
+            "sdk api n09",
+            "sdk api n09 1 1 1 1",
+            "sdk api n10",
+            "sdk api n10 1 1 1 1",
+            "sdk api n11",
+            "sdk api n12",
+            "sdk api n12 1 1 1 1",
+            "sdk api n26",
+            "sdk api n28",
+            "sdk api n28 1 1 1 1",
+            "sdk api n29",
+            "sdk api n30",
+            "sdk api n31",
+            "sdk api n32",
+            "sdk api n33",
+            "sdk api n34",
+        )
+    },
+    "sdk api n13 1 1 1 1": "works, and prints values that n12 set on stock; n12 is one of the removed print commands "
+    "(owner, 2026-12-30)",
+    **{
+        line: "Playback over USB has its code in the place of this command of the PENPAL accessory"
+        for line in ("sdk api p04", "sdk api p34")
+    },
+    **{
         line: "`flash running` prints without end, also after the next lines; only the place where one line's text ends "
         "moves by a byte or a loop, and the joined text is as on stock"
         for line in ("flash running", "flash speed", "flash trace")
+    },
+    **{
+        line: "Saturation in RAW Data Edit has its code in the place of this command of the PENPAL accessory"
+        for line in (
+            "sdk api p01",
+            "sdk api p01 1 1 1 1",
+            "sdk api p32",
+            "sdk api p32 1 1 1 1 1",
+            "sdk api p33",
+            "sdk api p33 1 1 1 1 1",
+        )
+    },
+    **{
+        line: "the edits of RAW Data Edit have their code in the place of this command of the PENPAL accessory"
+        for line in (
+            "sdk api p13",
+            "sdk api p13 1 1 1 1",
+            "sdk api p14",
+            "sdk api p15",
+            "sdk api p16",
+            "sdk api p17",
+            "sdk api p17 1 1 1 1",
+            "sdk api p18",
+            "sdk api p19",
+            "sdk api p19 1 1 1 1",
+            "sdk api p20",
+            "sdk api p20 1 1 1 1",
+            "sdk api p21",
+            "sdk api p22",
+            "sdk api p23",
+            "sdk api p23 1 1 1 1",
+            "sdk api p24",
+            "sdk api p25",
+            "sdk api p25 1 1 1 1",
+            "sdk api p26",
+            "sdk api p27",
+            "sdk api p28",
+            "sdk api p28 1 1 1 1",
+            "sdk api p29",
+            "sdk api p30",
+            "sdk api p30 1 1 1 1",
+            "sdk api p31",
+            "sdk api p31 1 1 1 1 1",
+        )
     },
 }
 MASK = re.compile(r"0x[0-9a-fA-F]+|\b[0-9a-fA-F]{5,}\b|\b\d{4,}\b")

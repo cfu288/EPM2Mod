@@ -1,0 +1,3866 @@
+{
+ "name": "raw-edit-colors",
+ "description": "Ten rows on the Custom1 and Custom2 strips of RAW Data Edit, before Noise Filter: Sharpness and Saturation of the whole picture (-2 to +2), Color, then Hue, Saturation and Luminance of that color (-7 to +7), Grain (0 to 7), Mist (Off, Low, High), Date Stamp (the date of the RAW in the corner), and All Edits (Off sets the slot's rows to 0, On brings the values back). The row Aspect also has 21:9 and 65:24. Each slot keeps its own values in the two unused arrays of the tags 0x5F01 and 0x5F11, which setting 293 clears after Reset Full. A development with the slot gets its own color table, and the passes of Star Light and Soft Focus make its grain and its mist. RUN puts all this in place before the development and takes it away after it. The code is in place of the PENPAL developer commands `sdk api` p01, p03, p05 to p11, p13 to p33, and of the printing commands T03, T09, T11 to T15, m01 to m08, n13 to n25, n23 and n27 (gen/raw-edit-colors/). In place of data/specs/raw-edit-sharpness.json: needs the specs of data/builds/webcam-19.json before it, and a log spec after it for its events.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_events": [
+  {
+   "id": 2843,
+   "name": "raw_sat_row",
+   "level": "info",
+   "doc": "The strip of a RAW Data Edit slot opened, with its row Saturation. setting = 446 for Custom1, 550 for Custom2. value = its Saturation",
+   "args": [
+    {
+     "name": "setting",
+     "format": "dec"
+    },
+    {
+     "name": "value",
+     "format": "sdec"
+    }
+   ],
+   "spec": "raw-edit-saturation",
+   "feature": "raw"
+  },
+  {
+   "id": 2844,
+   "name": "raw_sat_set",
+   "level": "info",
+   "doc": "A key set Saturation in RAW Data Edit. setting = 446 for Custom1, 550 for Custom2. value = its Saturation",
+   "args": [
+    {
+     "name": "setting",
+     "format": "dec"
+    },
+    {
+     "name": "value",
+     "format": "sdec"
+    }
+   ],
+   "spec": "raw-edit-saturation",
+   "feature": "raw"
+  },
+  {
+   "id": 2845,
+   "name": "raw_sat_use",
+   "level": "info",
+   "doc": "A RAW development read the Saturation of its RAW Data Edit slot, which it adds in every Picture Mode but Monotone. setting = 446 for Custom1, 550 for Custom2. value = its Saturation",
+   "args": [
+    {
+     "name": "setting",
+     "format": "dec"
+    },
+    {
+     "name": "value",
+     "format": "sdec"
+    }
+   ],
+   "spec": "raw-edit-saturation",
+   "feature": "raw"
+  },
+  {
+   "id": 2846,
+   "name": "raw_sat_gain",
+   "level": "info",
+   "doc": "A RAW development with an ART entry and a Saturation ended. used = the entry's first color gain during it. now = the same gain after RUN put it back",
+   "args": [
+    {
+     "name": "used",
+     "format": "dec"
+    },
+    {
+     "name": "now",
+     "format": "dec"
+    }
+   ],
+   "spec": "raw-edit-saturation",
+   "feature": "raw"
+  },
+  {
+   "id": 2865,
+   "name": "raw_edit_set",
+   "level": "info",
+   "doc": "A key set an edit in RAW Data Edit. place = its info id: from 15003 for Custom1 and from 15066 for Custom2, hue, saturation and luminance of red, orange, yellow, green, aqua, blue, purple and magenta, then grain and mist; 15122 and 15123 Date Stamp of Custom1 and Custom2",
+   "args": [
+    {
+     "name": "place",
+     "format": "dec"
+    },
+    {
+     "name": "value",
+     "format": "sdec"
+    }
+   ],
+   "spec": "raw-edit-colors",
+   "feature": "raw"
+  },
+  {
+   "id": 2866,
+   "name": "raw_edit_all",
+   "level": "info",
+   "doc": "A key set All Edits in RAW Data Edit. slot = 15003 for Custom1, 15066 for Custom2; on = 0 set every edit to 0 and kept the values, 1 brought them back",
+   "args": [
+    {
+     "name": "slot",
+     "format": "dec"
+    },
+    {
+     "name": "on",
+     "format": "dec"
+    }
+   ],
+   "spec": "raw-edit-colors",
+   "feature": "raw"
+  },
+  {
+   "id": 2867,
+   "name": "raw_edit_start",
+   "level": "info",
+   "doc": "A RAW development with edits starts. use.edits = 1 colors, 2 the passes of the grain and the date, 4 mist, 8 date, added up; use.mode = the Picture Mode; weight = how strong the noise and the glow are, of 256",
+   "args": [
+    {
+     "name": "use",
+     "format": "hex",
+     "fields": [
+      {
+       "name": "edits",
+       "shift": 0,
+       "bits": 8,
+       "format": "dec"
+      },
+      {
+       "name": "slot",
+       "shift": 8,
+       "bits": 8,
+       "enum": {
+        "1": "Custom1",
+        "2": "Custom2"
+       }
+      },
+      {
+       "name": "mode",
+       "shift": 16,
+       "bits": 8,
+       "format": "dec"
+      }
+     ]
+    },
+    {
+     "name": "weight",
+     "format": "hex",
+     "fields": [
+      {
+       "name": "grain",
+       "shift": 0,
+       "bits": 16,
+       "format": "dec"
+      },
+      {
+       "name": "mist",
+       "shift": 16,
+       "bits": 16,
+       "format": "dec"
+      }
+     ]
+    }
+   ],
+   "spec": "raw-edit-colors",
+   "feature": "raw"
+  },
+  {
+   "id": 2868,
+   "name": "raw_edit_table",
+   "level": "info",
+   "doc": "The color table of the development is ready: regions = a bit for each of its regions that is on. build.way = what became of Natural's own regions: kept = all of them work as before; region 9 first = the edit changes yellow or green, so the region of pale yellow-green goes before the others and region 7 goes; no regions = the picture has none; replaced = only the edit works. build.why = why it is replaced. build.arcs = the parts of the hue circle that the edit needs, 7 = more than 6",
+   "args": [
+    {
+     "name": "regions",
+     "format": "hex"
+    },
+    {
+     "name": "build",
+     "format": "hex",
+     "fields": [
+      {
+       "name": "way",
+       "shift": 0,
+       "bits": 8,
+       "enum": {
+        "1": "kept",
+        "2": "region 9 first",
+        "3": "no regions",
+        "4": "replaced"
+       }
+      },
+      {
+       "name": "arcs",
+       "shift": 8,
+       "bits": 8,
+       "format": "dec"
+      },
+      {
+       "name": "why",
+       "shift": 16,
+       "bits": 8,
+       "enum": {
+        "0": "fits",
+        "1": "too many arcs",
+        "2": "a border",
+        "3": "no first arc"
+       }
+      }
+     ]
+    }
+   ],
+   "spec": "raw-edit-colors",
+   "feature": "raw"
+  },
+  {
+   "id": 2869,
+   "name": "raw_edit_off",
+   "level": "info",
+   "doc": "A RAW development does not take the color edits of its slot, because its Picture Mode makes no use of them: Dramatic Tone or i-Enhance",
+   "args": [
+    {
+     "name": "mode",
+     "format": "dec"
+    },
+    {
+     "name": "slot",
+     "format": "dec"
+    }
+   ],
+   "spec": "raw-edit-colors",
+   "feature": "raw"
+  },
+  {
+   "id": 2870,
+   "name": "raw_edit_glow",
+   "level": "info",
+   "doc": "The small picture is a glow now: light.white = the brightest pixel, light.row = the range of the focal length of the RAW, under it also when the lens gives none, pixels = how many of the small picture are over the start, -1 = no memory, so no glow",
+   "args": [
+    {
+     "name": "light",
+     "format": "hex",
+     "fields": [
+      {
+       "name": "white",
+       "shift": 0,
+       "bits": 8,
+       "format": "dec"
+      },
+      {
+       "name": "row",
+       "shift": 8,
+       "bits": 8,
+       "enum": {
+        "0": "under 40 mm",
+        "12": "40 to 84 mm",
+        "24": "85 or more mm"
+       }
+      }
+     ]
+    },
+    {
+     "name": "pixels",
+     "format": "sdec"
+    }
+   ],
+   "spec": "raw-edit-colors",
+   "feature": "raw"
+  },
+  {
+   "id": 2871,
+   "name": "raw_edit_add",
+   "level": "info",
+   "doc": "The adder starts: pass = 0x200000 the grain, 0x400000 the same noise again, moved by 32 pixels, 0x80000 the mist; weight of 256",
+   "args": [
+    {
+     "name": "pass",
+     "format": "hex"
+    },
+    {
+     "name": "weight",
+     "format": "sdec"
+    }
+   ],
+   "spec": "raw-edit-colors",
+   "feature": "raw"
+  },
+  {
+   "id": 2872,
+   "name": "raw_edit_end",
+   "level": "info",
+   "doc": "The development with edits ended and they are taken away. result = the answer of the camera's own request; table = the color table of the next development",
+   "args": [
+    {
+     "name": "result",
+     "format": "dec"
+    },
+    {
+     "name": "table",
+     "format": "hex"
+    }
+   ],
+   "spec": "raw-edit-colors",
+   "feature": "raw"
+  },
+  {
+   "id": 2873,
+   "name": "raw_edit_crop",
+   "level": "info",
+   "doc": "A RAW development crops to a new ratio. ratio = 7 for 21:9, 8 for 65:24; height = the lines of the largest photo",
+   "args": [
+    {
+     "name": "ratio",
+     "format": "dec"
+    },
+    {
+     "name": "height",
+     "format": "dec"
+    }
+   ],
+   "spec": "raw-edit-colors",
+   "feature": "raw"
+  },
+  {
+   "id": 2874,
+   "name": "raw_edit_date",
+   "level": "info",
+   "doc": "The date of the RAW goes into the picture. step = where: started, ready, or why there is none; place = the address of its corner",
+   "args": [
+    {
+     "name": "date",
+     "format": "hex",
+     "fields": [
+      {
+       "name": "step",
+       "shift": 0,
+       "bits": 8,
+       "enum": {
+        "0": "started",
+        "1": "another size or no picture",
+        "2": "no memory",
+        "3": "ready"
+       }
+      }
+     ]
+    },
+    {
+     "name": "place",
+     "format": "hex"
+    }
+   ],
+   "spec": "raw-edit-colors",
+   "feature": "raw"
+  }
+ ],
+ "_symbols": {
+  "MIST": "0x7E9B154C",
+  "MIST_ROW": "0x7E9B167B",
+  "GRAIN": "0x7E9BAEE1",
+  "GLOW": "0x7E9BAF1B",
+  "GLOW_ADD": "0x7E9BB07C",
+  "NOISE_ADD": "0x7E9BB047",
+  "NOISE_TAKE": "0x7E9BB05F",
+  "RUN": "0x7E9BABBC",
+  "EDITED": "0x7E9BB1FA",
+  "SIZED": "0x7E9B9651",
+  "DATE_INIT": "0x7E9B96F4",
+  "DATE_LINE": "0x7E9B9800",
+  "TABLE": "0xBE4F7410",
+  "VALUES": "0xBE4F7FE4",
+  "WEIGHTS": "0xBE4F8000",
+  "PAIR0": "0xBE4F8004",
+  "SLOT": "0xBE4F8008",
+  "MIST_AT": "0xBE4F800C",
+  "SAVED": "0xBE4F8010",
+  "CELLS": "0xBE4F8094",
+  "RECORDS": "0xBE4F8254",
+  "ICONS": "0xBE4F83F8",
+  "LABELS": "0xBE4F8538",
+  "LISTS": "0xBE4F8604",
+  "TAKE_AT": "0xBE4F8E5C",
+  "ORDER": "0xBE4F8E60",
+  "LEVELS": "0xBE4F8EAC",
+  "POINT": "0xBE4F8F24",
+  "ARCLIST": "0xBE4F8F84",
+  "RING": "0xBE4F8F9C",
+  "BARS": "0xBE9B845C",
+  "END_LOW": "0xBE9B85EC"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7EF89C",
+   "expect": "4040404040404040404040404f6c794866774f70654564744274793a3a73656c656374436c656172536b696e5072657669",
+   "new": "526564004f72616e67650059656c6c6f7700477265656e004171756100426c756500507572706c65004d6167656e746100",
+   "_addr": "0x7EC108BC",
+   "_note": "NAMES, a table of 49 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x590170",
+   "expect": "dd777b01000004f004f82508f0f1fccc03100300dd4cd4fbff8004dd7bbefeff301400df",
+   "new": "00001c00a800500140004005d00240004005500420004005100520004005d00520004005",
+   "_addr": "0x7E9B1190",
+   "_note": "BLOCKS, a table of 36 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x59052C",
+   "expect": "80f8fefcddb77701000004f004f82510f0f182fccc08100300dd8bd0fbff800488ddf1ba",
+   "new": "100000040400c2ffa57efc000c0000030300c2ffa57efc00080000020200c2ffa57efc00",
+   "_addr": "0x7E9B154C",
+   "_note": "MIST, a table of 36 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7F114C",
+   "expect": "7272656e74496e666f23004040404040404040404040404f6c794866774f70654564",
+   "new": "0000ff7f0000ff030000ff031c07000178000000800e800980090000e4f800fe88ff",
+   "_addr": "0x7EC1216C",
+   "_note": "HEAD, a table of 34 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x599280",
+   "expect": "a0f8fefccdff5a0004f008fcddc30f9a7ef00a00f0f282fccc01040500dd",
+   "new": "440061007400650020005300740061006d00700020004f00660066000000",
+   "_addr": "0x7E9BA2A0",
+   "_note": "FIXED1802, a table of 30 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598E58",
+   "expect": "cf20f8fef4cd256d00043d3ef1d8f0082808f82a5451f0f2fccc2003",
+   "new": "440061007400650020005300740061006d00700020004f006e000000",
+   "_addr": "0x7E9B9E78",
+   "_note": "FIXED1803, a table of 28 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x791EC8",
+   "expect": "2a2a2a2a0a002a2a2a2a2a2a2a2a2a2a204f70656e204461",
+   "new": "090000010102020303040805000001010202030308040705",
+   "_addr": "0x7EBB2EE8",
+   "_note": "COPIES, a table of 24 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA32D34",
+   "expect": "580c2804420c5820a4c205ccbbfe5c3c00f018df",
+   "new": "4d00690073007400200048006900670068000000",
+   "_addr": "0x7EE53D54",
+   "_note": "FIXED1789, a table of 20 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7F1170",
+   "expect": "65793a3a67657443757272656e74496e666f",
+   "new": "4d0069007300740020004c006f0077000000",
+   "_addr": "0x7EC12190",
+   "_note": "FIXED1787, a table of 18 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1F818",
+   "expect": "01420c88dd40c90000f010a000c92f5c18fa",
+   "new": "4d0069007300740020004f00660066000000",
+   "_addr": "0x7EE40838",
+   "_note": "FIXED1798, a table of 18 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA25D50",
+   "expect": "148dcda59df03ca000c90b580c482202",
+   "new": "05060747c7000102029a0363e304ac05",
+   "_addr": "0x7EE46D70",
+   "_note": "NODES, a table of 16 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1BE6C",
+   "expect": "1cdd364a6cff0000421cf80a34f80e14",
+   "new": "1902180217021a0251021d021e025302",
+   "_addr": "0x7EE3CE8C",
+   "_note": "P_COLOR, a table of 16 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x5992A0",
+   "expect": "fbff800488dd992dfeffb01c88ddbe67",
+   "new": "0f020e020d0210024302130214024502",
+   "_addr": "0x7E9BA2C0",
+   "_note": "P_COLOR_ON, a table of 16 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598E74",
+   "expect": "0500dd5a47fbff8004dd8931feff30",
+   "new": "000102030405060708090a0b0c0d0e",
+   "_addr": "0x7E9B9E94",
+   "_note": "SEQ, a table of 15 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7F1988",
+   "expect": "657443757272656e74496e666f00",
+   "new": "52015001d105d002d20251041105",
+   "_addr": "0x7EC129A8",
+   "_note": "OFFSETS, a table of 14 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598E84",
+   "expect": "5804fcdcbf11c07eddb231feffb0",
+   "new": "24012301250126012701fe06ff06",
+   "_addr": "0x7E9B9EA4",
+   "_note": "RATIO_TEXTS, a table of 14 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598E94",
+   "expect": "08fcdcbe76bf7edda331feffb01c",
+   "new": "dd01dc01de01c809df01d6f0d7f0",
+   "_addr": "0x7E9B9EB4",
+   "_note": "P_RATIO, a table of 14 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x590550",
+   "expect": "feffb01c00df8008",
+   "new": "0015000800203f00",
+   "_addr": "0x7E9B1570",
+   "_note": "RISES, a table of 8 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA25D60",
+   "expect": "a2c0cc00dff02c",
+   "new": "01030204090708",
+   "_addr": "0x7EE46D80",
+   "_note": "RATIOS, a table of 7 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1BE7C",
+   "expect": "f82e24f80204",
+   "new": "010708070907",
+   "_addr": "0x7EE3CE9C",
+   "_note": "TEXT_IDS, a table of 6 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x5992B0",
+   "expect": "feff800800df",
+   "new": "0607fb06fd06",
+   "_addr": "0x7E9BA2D0",
+   "_note": "MIST_TEXTS, a table of 6 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1F82C",
+   "expect": "02a000c8",
+   "new": "0a070b07",
+   "_addr": "0x7EE4084C",
+   "_note": "DATE_TEXTS, a table of 4 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x590194",
+   "expect": "0004",
+   "new": "5505",
+   "_addr": "0x7E9B11B4",
+   "_note": "P_HUE, a table of 2 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA32D48",
+   "expect": "f0b0",
+   "new": "6105",
+   "_addr": "0x7EE53D68",
+   "_note": "P_PALE, a table of 2 B, in a free place"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x5905EC",
+   "expect": "fcddfa7601000004f004f82524f0f1fccc0b100300ddcfcffbff8004ddfeb9feff301400df0004cf80f8fefcddcf7601000004f004f82518f0f182fccc0a100300dda3cffbff800488dd09bafeffb01c88dd2ef4feff800800df8008f8fefcdd9c7601000004f004f82520f0f1fccc0d100300dd71cffbff8004dda0b9feff301400df0004cfa0fafed0fe8501460cfcde2a46c07e3d21108af8dbf0662202f075210248d9fcde3a46c07e3d21208af8dbf0662202f075210248d9a004c24f3e2230fccc5242c07e4204fccc1b70bf7e420898dd04e7b4ff000c98dd3fb9feff3014fcdc5d34c07edd32b9feff3014fcdc6934c07edd25b9feff3014fcdc7c34c07edd18b9feff301488ca503df8200c210cfccc39b4bf7e42044708ddd6e6b4ff000cddd87501000004580c3ef1d9f0082920f82a343d2110f0f282fccc0e100300dda2cefbff800488dd08b9feffb01c88dd2df3feff800800fafe3001dfa008cf80f8fefcdd957501000004f004f8251cf0f182fccc0f100300dd69cefbff800488ddcfb8feffb01c00df",
+   "new": "4208f002f84a08f04cf86604fac97802c903136ff061f813042308415808f1612affc9e5dfc014fcdc8e879b7e9d08f04411f842012880f244f84c0113f846022980f24de4f8c805f046e4a000c20300fac8ff00c3052cff002102f071a2c203822002fcd894879b7ec9c688dfc010fcdc4c159b7efa075409a500c81700f2f2fa035009f274a028c40a200ca055c404200cfc800c804fbefca8fd7f4fbea001c80341f84409df0000fcde88179b7efcdc3441857efcdd9440857e8f14f061f070fc7000000040f066f254f8c4102804fce0f8fffffffc7068010000fc7068010040200221022bffc9d52202fcda8c179b7ec9c3fcdcbc44857efccc0012001260fc1000000040fcccb807a806fc1024000000fc1024000040fa4f8640af07c423af08c51f8dfcacc442857eaf08c808fcac9c42857ef1e02c390bdd689100000000dfe010929708a007c412a008c50ee0fcdc7a179b7ef4a0800398dd01fc4100f01caa00c813f062f258f8c4102804fce0f8fffffff073dfb01000b76d865e360035003a00320034000000",
+   "_addr": "0x7E9B160C",
+   "_note": "CROP of date.s, and MIST_ROW and SPLIT of develop.s, 396 B in the bytes of `sdk api` handlers"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x59743C",
+   "expect": "fafef0fea004c24e3e2210fccc4beabf7e4204fccc8c76bf7e420898dd6b79b4ff000c98dda64bfeff3014fcdc07c1bf7edd994bfeff3014fcdceba6c07edd8c4bfeff3014fcdc11a7c07edd7f4bfeff3014ca4e3df8200c210cfccc39b4bf7e42044708dd3e79b4ff000cdd809c00000004f008580cf82a18fcddc30f9a7e04f0f282fccc01020500dd0b61fbff800488dd714bfeffb01c88dd9685feff800800fafe1001dfa008cfa0f8feec3e529800ddce90feffc010dd339c0000000499f008f00af0f282fccc02020500ddc760fbff800488dd2d4bfeffb01c88dd5285feff800800dfa01ccfa0fafee8fea004c2683e2218fccc9b33c07e4204fccc9b76bf7e420898dd8178b4ff000c98ddbc4afeff3014fcdc151fc07eddaf4afeff3014fcdcb733c07edda24afeff3014fcdcd033c07edd954afeff3014fcdce933c07edd884afeff3014fcdc0234c07edd7b4afeff3014ca6d3df8200c210cfccc39b4bf7e42044708dd3a78b4ff000cdd7c9b00000004580c3ef1d9f0082914f82a203d2110f0f282fccc03020500dd0660fbff800488dd6c4afeffb01c88dd9184feff80085810fcdc1b34c07edd554afeffb01c5814fcdc2434c07edd464afeffb01c00fafe1801dfa008cfa0fafeecfea004c2683e2214fccc9b33c07e4204fccc9f76bf7e420898dd9e77b4ff000c98ddd949feff3014fcdc151fc07eddcc49feff3014fcdcb733c07eddbf49feff3014fcdcd033c07eddb249feff3014fcdce933c07edda549feff3014fcdc0234c07edd9849feff3014ca593df8200c210cfccc39b4bf7e42044708dd5777b4ff000cdd999a00000004f008580cf82a043d2110f0f282fccc04020500dd285ffbff800488dd8e49feffb01c88ddb383feff80085810fcdcf142c07edd7749feffb01c00fafe1401dfa008cf80f8fefcdd4c9a00000004f004f82508f0f1821efccc09020500dddf5efbff800488dd4549feffb01c00df8008cf80f8fefcdd1e9a00000004f004f8250cf0f182fccc05020500ddb25efbff800488dd1849feffb01c88dd3d83feff800800df8008cf80f8fefcdde99900000004f004f82514f0f182fccc07020500dd7d5efbff800488dde348feffb01c88dd0883feff800800df8008cf80f8fefcddb49900000004f004f82510f0f182fccc06020500dd485efbff800488ddae48feffb01c88ddd382feff800800",
+   "new": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c9e85032202f062a3c2038329ffc9f6af00c8289a032302f063f8c00804f2f6f27cf240f8c408f240f8c408f24874e4605022ffba00c9e020f4dff014000000806de47e0302040207390200b49e9b7e60879b7ea49e9b7e020000007fa0847e7802790205110001a0879b7ea2879b7e000100002c2a007f80a0847ebe01260205110001a4879b7ea6879b7ee30000002c2a007f949e9b7ed33ad33a080202008ccee37ec0a29b7e9ccee37e00000000949e9b7ed43ad43a0f3c0001b4119b7eb4119b7e02070000042a007f949e9b7ed53ad53a0f3c0001683de57e683de57e03070000042a007f949e9b7ed63ad63a0f3c0001a8879b7eaa879b7e04070000042a007f9b9e9b7ed73ad73a083c0001ac879b7eae879b7e050700003c2a007f9b9e9b7ed83ad83a0302020094879b7e9a879b7ed0a29b7e02000000949e9b7e123b133b02020200b8879b7ebc879b7e4c08e47e02000000949e9b7ed93ad93a02020200b0879b7eb4879b7e9ecee37e02000000d801d701d901c709db01ddf0def07802be01123b79022602133b320031003a0039000000264b0febd54040caf600002df5e93900daf0dbf0dcf0e1f0e2f0e3f05a057d056005470464054904680546043d03540536034704d8f0d9f0dff0e0f0",
+   "_addr": "0x7E9B845C",
+   "_note": "BARS, which TABLES of menu.s writes, LAYER of develop.s, and the constants, 868 B in the bytes of `sdk api` handlers"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598544",
+   "expect": "cfa0fafee4fea004c2693e221cfccc9b33c07e4204fcccc577bf7e420898dd6168b4ff000c98dd9c3afeff3014fcdc151fc07edd8f3afeff3014fcdcb733c07edd823afeff3014fcdcd033c07edd753afeff3014fcdce933c07edd683afeff3014fcdc0234c07edd5b3afeff3014ccc3003df8200c210cfccc39b4bf7e42044708dd1968b4ff000ccdb67500043d21104704580c3ef1d9f0082914f82a2c3d2118f0f282fccc0c030500dde24ffbff800488dd483afeffb01c88dd6d74feff8008f8bc18fcdce642c07edd303afeffb01c5814fcdcf142c07edd213afeffb01c5814a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7eddc839feff30145810fcdcfc42c07eddf139feffb01c5810a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edd9839feff301400fafe1c01dfa008cf80f8fefccd00750004f004f82530f0f1821efccc1f030500dd3a4ffbff800488dda039feffb01c00df8008cf20f8fef4cdd47400043d3ef1d8f0082808f82a3451f0f2fccc1b030500dd094ffbff8004dd3839feff30145804fcdc9e42c07edd6139feffb01c5808fcdca442c07edd5239feffb01c00df2010cf80f8fefccd86740004f004f82538f0f182fccc1c030500ddc14efbff800488dd2739feffb01c88dd4c73feff800800df8008cf80f8fefccd53740004f004f8253cf0f182fccc1d030500dd8e4efbff800488ddf438feffb01c00df8008cfa0fafeecfea004c24e3e2214fcccb636c07e4204fcccd977bf7e420898dd5066b4ff000c98dd8b38feff3014fcdcd236c07edd7e38feff3014fcdcdc36c07edd7138feff3014fcdcee36c07edd6438feff3014ca583df8200c210cfccc39b4bf7e42044708dd2366b4ff000ccdc0730004f008580cf82a403d2110f0f282fccc0d030500ddf64dfbff800488dd5c38feffb01c88dd8172feff8008f8bc10fcdcce45c07edd4438feffb01c00fafe1401dfa008cf80f8fefccd74730004f004f82544f0f182fccc0e030500ddaf4dfbff800488dd1538feffb01c00df8008cf80f8fefccd49730004f004f82548f0f182fccc0f030500dd844dfbff800488ddea37feffb01c00df8008cf80f8fefccd1e730004f004f8254cf0f182fccc10030500dd594dfbff800488ddbf37feffb01c88dde471feff800800df8008cf80f8fefccdeb720004f004f82550f0f182fccc11030500dd264dfbff800488dd8c37feffb01c88ddb171feff800800df8008cf20f8fee8cdb87200043d210847043d210c3ef1d82810f1d9f0082914f82a58f0f2fccc12030500dde34cfbff8004dd1237feff3014580cfcdcaaafc07edd3b37feffb01c580ca001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edde236feff30145810fcdcbaafc07edd0b37feffb01c5810a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7eddb236feff30145814fcdccaafc07edddb36feffb01c5814a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edd8236feff30145808fcdcdaafc07eddab36feffb01c5808a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edd5236feff301400df201ccfa0fafee0fea004c2543e2210fccce0cbbf7e4204fccc3c78bf7e420898dde663b4ff000c98dd2136feff3014fcdc50c1bf7edd1436feff3014fcdcd750c07edd0736feff3014fcdcec50c07eddfa35feff3014fcdceaafc07eca483df8200c210cfccc39b4bf7e42044708ddb363b4ff000c580ca000c90a3efad2100100ca0da001c9133efad21001800198dd6f7bfeffc010ca179a00a009c811fcdc5d0fc07edda535feff3014ca2dcd1871000499f008f82a78f0f282fccc13030500dd524bfbff800488ddb835feffb01c88dddd6f",
+   "new": "f84603a500c830082fff009c85032002f060a2c20382acc2038329ffc9f288f10c2dfa00f24404f2f6f2782805f84603f241f8c5089c8a032002f060f244f070f870082affc9f3dfc00c0042044208420cfca10c804fbef06ff84906f8c204f24ef84107f8c008e300f2f2f27e3c2004cd18f0f014f86b08f84108f242f8c60c2308cd06f0f014f042f84603a4c203842fff00f1038a0370f8c408f24cf8c408fac8e00fc3052ce00f60502affc9eafcdd84879b7e2f00048a033c20044a108a03f04545117050f241e72affc9f5f8c70b5a10f05e49fccf000404002affc9dcf05adff0288a01f80d24f80050fcc80012800dc805cc8d00af00c905cc8600ddc2dcb4ff00044893bf00c878fca25c8e4fbefa42864004ddb9fbd5ff00001cf8c401fac058052d0024f254e3fa42864004dd8bfbd5ff00001cfac0f809e3f1ec042c3a0bcd0712000099fad10509fca8ff7f4fbef8c003fcc06e9c9b7ef1e29cfaff3000089cf1ed88faff3301fac3002448facae000c9ef9cdd56dcb4ff00048a0389f1ec2c3a0bcdc3110000dff018cff0f8fef0934704082cca0bf248f8c808fac07b13f248f8c808fac00301f248f8c8082d3e01f249f8c907a4c20384f070200248faca0001c9d1088f0388f8c40381e0e4fcc0289a9b7ef1e189f8e107f0414208f84103f244420c8008f1045908f244590ce4f8c403f240f8c403f0702002452bffc9d7200248faca0001c9bd0060506050080c9d2102facbff00c80af061a8c1054c2102f05c4148faca0020c9eafad008070cf042495d04f41129d0a509c546a500c90aa005c83ea008c83afcdda79a9b7ef425fcdd8b9a9b7ef8ee01c81ff04154ecf070f8410154f87002f8410254f87004f8410354f87006200851f8c601aa00c9d8fac39701facbb80cc9a780ff60f8fe10cef0f0fccff0f8fed893470428c0544208fad0082a80ff2dc201605029ffc9fc9272a0ffc87cf866025808a4c30af86a06e9a4c20381f10482c205f23248facaff00c15af240420c2c8001f1048512f244f8c808f066e440812803fce0fcffffff83f107fac301fff8c401fac0082af15cf1e0f8660446108ca000c3095910f104c20300fac8ff00c114f240590ce4f064a4c604f07020022b04cade2208ca839efad2082a2fff00f062f86602a4c40384fcc801fe0000c40a2fff005c0452ca5d5c04784a2488f8c41828802d6701f241f8c90846142d49fff244f8c608162a8085a8f249e4f8c80842182dc601f246f8ca084a1c5a2416cd38008008420c5a24f8c6101658204210cd27008008f8c010590cf2145910f2145c0460504304f1dcfac01031f198c981f8fe28cef0f0fcf062220204f2f6f27cec40f8c40183f8c003fac00002f15cf1e15820e8c20300fac8ff00c3052cff00e0f1e0f17cf060f86502e4fac8ff1fc3052cff1ff1e0f17cfa40080a2d9600f2444228581ce8c20300fac8ff00c3052cff00e0f1e0f17cf060f86500e4fac8ff1fc3052cff1ff1e0f17cfa40080af8922b854df2445928fce1ffffff00e442005824e8c20300fac8ff00c3052cff00e0f1e0f17cf060f86504e4fac8ff1fc3052cff1ff1e0f17cfa40080a82851df2445900e4fac08000f8c4085904a4c203844200f1022d9000f246fcc280800000fae200fff8b92bf1012cb600f241fcc180800000fae100fff8c110f2164a285800df8008ffc37bffbe78f8b06ddc975cbd7b479f6034854c26703d1d5f32174f2913432110381b0e30160c2a130a251009210e081e0d071b0b07180a061609051408051208051107040f06040e06030d05030c05030a04030904020904020803020703020000000b001d00330b001a333b001a0b601d00003b001a000b001a0b301d003f065b4f666d7d077f6f",
+   "_addr": "0x7E9B9564",
+   "_note": "the date, date.s, and TINT and SHINE of develop.s, 1357 B in the bytes of `sdk api` handlers"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598BD4",
+   "expect": "cfa0fafef0fea004c2413e2210fcccb636c07e4204fccc4478bf7e420898ddd161b4ff000c98dd0c34feff3014fcdc02b0c07eddff33feff3014fcdc12b0c07eddf233feff3014ca453df8200c210cfccc39b4bf7e42044708ddb161b4ff000ccd4e6f0004f004580cf82560f0f182fccc14030500dd8749fbff800488dded33feffb01c88dd126efeff800800fafe1001df",
+   "new": "43044714f04daf00c86f95105844f8c0044208420c5840f8c0045f04f15c42109c5e08f17e8a0200f064f8c108f101f24df8c905e481fac18000f8c908f074f174b8c9e6f1d5f23144f1e5f1749ef1762affc9d5580cf1635c10b3c9c5b510c9135d085840f8c00442088010420cf1d4caaa5d1445ca8ddff028020304050604080908090405060402030506040809040203",
+   "_addr": "0x7E9B9BF4",
+   "_note": "BLUR of develop.s, and ORDERS of date.s, 146 B in the bytes of `sdk api` handlers"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x5992F4",
+   "expect": "fafe54fea004c2553e2210fccce0cbbf7e4204fcccf078bf7e420898ddb35ab4ff000c98ddee2cfeff3014fcdc50c1bf7edde12cfeff3014fcdc07b2c07eddd42cfeff3014fcdc1fb2c07eddc72cfeff3014fcdc37b2c07ecc1a013df8200c210cfccc39b4bf7e42044708dd7f5ab4ff000c580ca001c9583cf1d2fac2100100fa9210018001fa9211018013fa9212018014fa92130100fa9214018052fa9215019a06f16a98008540ddb669b4ff2004fcdd4fb2c07e800b98dd6669b4ff3008580c8501f104fa919c0184cc9b00a002c9403cf1d2fac2100100fa9210018001fa9211018013fa921201fa92130100fa921401801ffa9215019a06f16a98008540dd5e69b4ff2004fcdd5ab2c07eca42a002c95a3cf1d2fac2100100fa9210018001fa9211018013fa921201fa92130100fa921401800bfa9215019a06f16a98008540dd1c69b4ff2004fcdd65b2c07e800b98ddcc68b4ff3008580c8501f104fa919c018002fa919801ca11fcdc5d0fc07edda02bfeff3014ca35cd14590004f008f1e9f82a08fcccc30f9a7e04f0f282fccc03040500dd4541fbff800488ddab2bfeffb01c88ddd065feff800800fafeac",
+   "new": "f1ecf068889cdd517ef8ffb0102f7802aa01c8034c2c1a0bcd3400a00cfa673e40e1fa773e402fbe01aa01c8052f26022c1d0bcd1900a00cfa475f40a505c80bfa675c40e1fa775c40dfc00c828ccd2e01000410facb7802c20428fff1e28d9888cd3a050000f1d8dfa00c83cd10010004828c286ccd0701000410e22cbe01facb0c02c8052c2602cdf4000004108154e4e28cfac00639cde5000004f8c007e28cfac0f5fdcd1f00e010fcdce47f4fbe8f1a88f8c205f102f040e2412bffc9f488dfc00c853ff244fac05c3a82cd1e008008fcdee47f4fbe8f1a88cda1000004f05249482bffc9f4dfe0102c2501cd8e00000414a03cc91c2e9b3a8804cd8400c00c48faca193bc9f42c250104cd7400c00cdf80084208f80a1cfac2f0fd803ff248fac09b3afc8108804fbecdbfff80088bfac378022c180bcd13ffa00c8f68f24bfac3be012c1b0bcd03ffa00c2cd33addc5d3d4ff0000b000c907cd9400f018cd0901f038cd5d04c00ccd3b06f01c5808dd5dbe1e000004dff038dc9253ccffdced53ccffaa00c804f164cc04042110470421f0f04181f8c00845f23144f070f041e4f050f1685804f194c9e945df800c",
+   "_addr": "0x7E9BA314",
+   "_note": "USE, READ, CHECK, LOAD, FRESH and ROW of menu.s, 434 B in the bytes of `sdk api` handlers"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x5994E4",
+   "expect": "cfa0fafef0fea004c2413e2210fccc70b2c07e4204fccc1b79bf7e420898ddc158b4ff000c98ddfc2afeff3014fcdc8ab2c07eddef2afeff3014fcdc92b2c07edde22afeff3014ca4e3df8200c210cfccc42babf7e42044708dda158b4ff000ccd3f580004f008f8bc0cf82a1018fcddc30f9a7e04f0f282fccc05040500dd6e40fbff800488ddd42afeffb01c88ddf964feff800800fafe1001dfa008cfa0f8fefccdfd570004f008fcddc30f9a7ef82a1400f0f282fccc06040500dd3040fbff800488dd962afeffb01c88ddbb64feff800800dfa00ccfa0f8fefccdc3570004f008fcddc30f9a7ef82a1800f0f282fccc07040500ddf63ffbff800488dd5c2afeffb01c88dd8164feff800800dfa00ccfa0f8fefccd89570004f008fcddc30f9a7ef82a1c00f0f282fccc08040500ddbc3ffbff800488dd222afeffb01c88dd4764feff800800dfa00ccfa0fafe54fea004c2553e2210fccca1b2c07e4204fccc6579bf7e420898dd7657b4ff000c98ddb129feff3014fcdc50c1bf7edda429feff3014fcdc07b2c07edd9729feff3014fcdc1fb2c07edd8a29feff3014fcdc37b2c07ecc07013df8200c210cfccc39b4bf7e42044708dd4257b4ff000c580ca001c94f3cf1d2fac2100100fa9210018001fa9211018013fa9212018014fa92130100fa9214018052fa9215019a06f16a98008540dd7966b4ff2004fcdd4fb2c07e800b98dd2966b4ff30088001cc9100a002c9403cf1d2fac2100100fa9210018001fa9211018013fa921201fa92130100fa921401801ffa9215019a06f16a98008540dd2a66b4ff2004fcdd5ab2c07eca42a003c9503cf1d2fac2100100fa9210018001fa9211018013fa921201fa92130100fa921401800bfa9215019a06f16a98008540dde865b4ff2004fcdd65b2c07e800b98dd9865b4ff30088002fa919801ca11fcdc5d0fc07edd7628feff3014ca35cdea550004f008f1e9f82a20fcccc30f9a7e04f0f282fccc09040500dd1b3efbff800488dd8128feffb01c88dda662feff800800fafeac01dfa008cfa0f8fefccdaa550004f008fcddc30f9a7ef82a2400f0f282fccc0a040500dddd3dfbff800488dd4328feffb01c88dd6862feff800800dfa00ccfa0f8fefccd70550004f008fcddc30f9a7ef82a2800f0f282fccc0b040500dda33dfbff800488dd0928feffb01c",
+   "new": "fcde2c869b7efcdf54824fbe0898f168f86c04aa00c808f86204a3c84c9c2008f0138cf8e07f54fcdd50975b60f16171f81304f01d8cfce400008000f8130872f8130c00f81310f84208fce400000100f813148cfac0fdfda0012c0102c5052c0001f81318231c2a02aa04c9a2221cfcda60879b7ec997dff018fcdd608e4fbe8024f248fcdc2c1e007ff160850970615051fac80302c808fac80402c91e21fcfcde2c869b7e9b88e0f163f863046151221cfcda60879b7ec9ee29ffc9d2fcccf8834fbe4208fccc38854fbe420cfccc5c849bbe4210004214fcde2c869b7efcdf04864fbe9888e0f160f86c045c086cf83c04f84208f8100cf8260cf8420add0970ffffc0145c08f83c08f82610f8420addf76fffffc0145d0894201043085c10f8420bf8c010f21c60f84209f81004f80104f81008f80108f8100cf84208f8101020144310f8420ba000c84b725914a4c82642144f18f826188008ddac6fffffc0144f1cf82618fcd1780000008008dd986fffffc0145c0c8cfce40000010060f83c04f80214635818f81304581cf81308230cca155c0c6cf83c04f82614f80218dd666fffffc0145c0cf84208f81008200c430c221cfcda60879b7ec805cc26fffcdc7426007f5d082d9000cdc9fd0000fcdcc030007f5d0c8548cdbafd0000fcdc5031007f5d102db400cdaafd0000dff038fcde188f4fbefcdfe47f4fbe8f0e084ccd4000c00ce0f108f8c801f1e1f156f042102203f05a89e1f244f24998a500c30820fda000c10504f054f233c0e1af21c9cf228f4dfcdbe77f4fbec9c1dff018f8e30ffcdc706de47ef43c8cf8e0078503f241f407108df8c506c80344868506f109f244f8c703f8e3078503f24df41711f249e4dfc00ccda10b0000008503e0f0484112aa00c80cc107f8e408ca05f8e40129ffc9ebdf80080c8ccddcff8008a000c8084caf20c9f30c8e2b204e10fcde848f4fbe5810a2c26388cdbcff8008838840cdb4ff8008f21cc90548cae8fcda9c8f4fbec842f1eb5810a2c22888f11ca00cc2218840cd90ff8008420c81f8c403f8c103f214f20cc90b580cf21348a000c9d7f1dcf8e01ff05288f11cf85201f85e0252caa08007ca0df1d8fcc4848f4fbef8c402dff02482cdee0a00008f01a000c81ec1048fff950388cddc0a0000f84002a000c90aee21ffb500c9ee0c8cdfc00c",
+   "_addr": "0x7E9BA504",
+   "_note": "LINK, TABLES, COPY and LIST of menu.s, 856 B in the bytes of `sdk api` handlers"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x599884",
+   "expect": "fafe54fea004c2483e2210fccce0cbbf7e4204fcccaf79bf7e420898dd2355b4ff000c98dd5e27feff3014fcdc50c1bf7edd5127feff3014fcdccab2c07edd4427feff3014fcdcdab2c07eccb2003df8200c210cfccc39b4bf7e42044708ddfc54b4ff000c580ca001c9443cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540dd3d64b4ff2004fcdd4fb2c07e800b98dded63b4ff30088001ca46a002c9483cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540ddf763b4ff2004fcdd5ab2c07e800b98dda763b4ff30088002fa919801ca11fcdc5d0fc07edd8526feff3014ca35cdf9530004f008f1e9f82a30fcccc30f9a7e04f0f282fccc0d040500dd2a3cfbff800488dd9026feffb01c88ddb560feff800800fafeac01dfa008cfa0f8fefccdb9530004f008fcddc30f9a7ef82a3400f0f282fccc0e040500ddec3bfbff800488dd5226feffb01c88dd7760feff800800dfa00ccfa0f8fefccd7f530004f008fcddc30f9a7ef82a3800f0f282fccc0f040500ddb23bfbff800488dd1826feffb01c88dd3d60feff800800dfa00ccfa0f8fefccd45530004f008fcddc30f9a7ef82a3c00f0f282fccc10040500dd783bfbff800488ddde25feffb01c88dd0360feff800800dfa00ccfa0fafe54fea004c2483e2210fccce0cbbf7e4204fcccfd79bf7e420898dd3253b4ff000c98dd6d25feff3014fcdc50c1bf7edd6025feff3014fcdccab2c07edd5325feff3014fcdcdab2c07eccb2003df8200c210cfccc39b4bf7e42044708dd0b53b4ff000c580ca001c9443cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540dd4c62b4ff2004fcdd4fb2c07e800b98ddfc61b4ff30088001ca46a002c9483cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540dd0662b4ff2004fcdd4fb2c07e800b98ddb661b4ff30088002fa919801ca11fcdc5d0fc07edd9424feff3014ca35cd08520004f008f1e9f82a40fcccc30f9a7e04f0f282fccc11040500dd393afbff800488dd9f24feffb01c88ddc45efeff800800fafeac01dfa008cfa0f8fefccdc8510004f008fcddc30f9a7ef82a4400f0f282fccc12040500ddfb39fbff800488dd6124feffb01c88dd865efeff800800dfa00ccfa0fafe54fea004c23a3e2210fccceab2c07e4204fccc257abf7e420898ddb551b4ff000c98ddf023feff3014fcdcc473bf7edde323feff3014fcdc02b3c07eca293df8200c210cfccc39b4bf7e42044708dd9c51b4ff000c580ca000c806a010c711fcdc11b3c07eddad23feff3014ca398501f104fa919c01cd19510004f0083df82a48fad11001f0f282fccc13040500dd4e39fbff800488ddb423feffb01c88ddd95dfeff800800fafeac01dfa008cfa0fafeecfea004c2473e2210fccce0cbbf7e4204fccc3d7abf7e420898dd0451b4ff000c98dd3f23feff3014fcdc50c1bf7edd3223feff3014fcdccab2c07edd2523feff3014fcdcdab2c07eca633df8200c210cfccc39b4bf7e42044708ddde50b4ff000c580ca001c91d3efad21001800afa9210018014fa9211018028fa9212018050ca1fa002c9213efad21001800cfa9210018017fa921101802cfa9212018055fa921301ca11fcdc5d0fc07eddb522feff3014ca2dcd2950000499f008f82a4cf0f282fccc14040500dd6238fbff800488ddc822feffb01c88dded5cfeff800800fafe1401dfa008cf80f8fefccdf14f0004f004f82550f0f182fccc15040500dd2b38fbff800488dd9122feffb01c88ddb65cfeff800800df8008cfa0f8fef8cdbe4f0004f0083df82a5451f0f282fccc16040500ddf637fbff800488dd5c22feffb01c88dd815cfeff8008f8bc04fcdcce45c07edd4422feffb01c00dfa010cfb0fafe30f5a004c2423e2210fccc1eb3c07e4204fccc7a7abf7e420898dda04fb4ff000c98dddb21feff3014fcdc38b3c07eddce21feff3014fcdc40b3c07eddc121feff3014cc8b003df8200c210cfccc42babf7e42044708dd7f4fb4ff000ccd1d4f0004f8bc0c3ef1d9290ef0083ff82a58fad310019df0f2f1e2fccc17040500dd4837fbff8004f1d8ddad21feffb01cf1d8ddd15bfeff8008f8bc0efcdc5eb3c07edd9421feffb01cf8bc0e08a8c32188fcdc68b3c07edd7f21feffb01c9ccdd5f2b00cf8bc0e48fad39c00a2c0e300fafed00adfb00ccfa0f8fef8cd9f4e0004f0083df82a5c51f0f282fccc18040500ddd736fbff800488dd3d21feffb01c88dd625bfeff8008f8bc04fcdcce45c07edd2521feffb01c00dfa010cfb0fafe30f5a004c2423e2210fccc1eb3c07e4204fcccac7abf7e420898dd814eb4ff000c98ddbc20feff3014fcdc38b3c07eddaf20feff3014fcdc40b3c07edda220feff3014cc8b003df8200c210cfccc42babf7e42044708dd604eb4ff000ccdfe4d0004f8bc0c3ef1d9290ef0083ff82a60fad310019df0f2f1e2fccc19040500dd2936fbff8004f1d8dd8e20feffb01cf1d8ddb25afeff8008f8bc0efcdc5eb3c07edd7520feffb01cf8bc0e08a8c32188fcdc68b3c07edd6020feffb01c9ccdb6f1b00cf8bc0e48fad39c00a2c0e300fafed00adfb00ccfa0fafe60ffcd7f4d0004f0083df82a64f1d62a04f1e9f0f2f1e2fccc1a040500ddb135fbff8004f1d8dd1620feffb01cf1d8dd3a5afeff8008f1e8cd62f1b00c00dfa0a8cfa0fafe60ffcd3a4d0004f0083df82a68f1d62a04f1e9f0f2f1e2fccc1b040500dd6c35fbff8004f1d8ddd11ffeffb01cf1d8ddf559feff8008f1e8cd1df1b00c00dfa0a8cfa0fafef0fea004c25b3e2210fccc44d7bf7e4204fcccf37abf7e420898dd1d4db4ff000c98dd581ffeff3014fcdcf2d7bf7edd4b1ffeff3014fcdc6eb3c07edd3e1ffeff3014fcdc8ab3c07edd311ffeff3014fcdca6b3c07edd241ffeff3014ca453df8200c210cfccc39b4bf7e42044708dde34cb4ff000ccd814c0004f004580cf8256cf0f182fccc1c040500ddb934fbff800488dd1f1ffeffb01c88dd4459feff800800fafe1001dfa008cfa0fafe60ffcd474c0004f0083df82a70f1d62a04f1e9f0f2f1e2fccc1d040500dd7934fbff8004f1d8ddde1efeffb01cf1d8dd0259feff8008f1e8cd2af0b00c00dfa0a8cfa0fafe70fea004c2483e2210fccce0cbbf7e4204fccc1e7bbf7e420898dd2a4cb4ff000c98dd651efeff3014fcdc50c1bf7edd581efeff3014fcdccab2c07edd4b1efeff3014fcdcdab2c07ecc9f003df8200c210cfccc39b4bf7e42044708dd034cb4ff000c580ca001c9383efad2100198002d8000dd615bb4ff20048041fa92100100fa9211018042fa92120100fa9213018043fa92140100fa9215018044ca3aa002c9413efad2100198002d8000dd275bb4ff2004804ffa92100100fa9211018050fa92120100fa9213018051fa92140100fa9215018052fa92160100fa921701ca11fcdc5d0fc07edd9f1dfeff3014ca2dcd134b000499f008f82a74f0f282fccc1e040500dd4c33fbff800488ddb21dfeffb01c88ddd757feff800800fafe9001dfa008cfb0fafe6cfe93a005c2483e2214fcccc2b3c07e4204fccc327bbf7e420898dd014bb4ff000c98dd3c1dfeff3014fcdc50c1bf7edd2f1dfeff3014fcdccab2c07edd221dfeff3014fcdcdab2c07eccb0003df82310210cfcde39b4bf7e4b044708ddda4ab4ff000cf8230c4b043d21104708ddc94ab4ff000c580ca001c9383efad2140198002d8000dd275ab4ff2004805afa92140100fa9215018059fa92160100fa9217018058fa92180100fa9219018057ca3aa002c9413efad2140198002d8000dded59b4ff20048054fa92140100fa9215018045fa92160100fa9217018053fa92180100fa9219018054fa921a0100fa921b01ca11fcdc5d0fc07edd651cfeff3014ca2fcdd9490004581099f008f82a78f0f282fccc1f040500dd1032fbff800488dd761cfeffb01c88dd9b56feff800800fafe9401dfb00ccff0fafec4fe93a005c26f3e2214fccce2b3c07e4204fccc4b7bbf7e420898ddc549b4ff000c98dd001cfeff3014fcdc07c1bf7eddf31bfeff3014fcdc03b4c07edde61bfeff3014fcdc50c1bf7eddd91bfeff3014fcdc10b4c07eddcc1bfeff3014fcdc2ab4c07eddbf1bfeff3014fcdc44b4c07ecc8e003df8230c210cfcde39b4bf7e4b044708dd7749b4ff000cf823104b043d21104708dd6649b4ff000c580c3ffa9314018001fa9118015810fad31401a000c90b3efad21c018016ca34a001c9253efad21c01801698dd1061feffc0103cf1d3fac32c018015f1ecddfe60feffc010ca27a002c9143efad21c01801798dde960feffc0100cca11fcdc5d0fc07edd241bfeff3014ca4bcd98480004f1d8f0088df82a7c9df0f282fccc20040500ddce30fbff800488dd341bfeffb01caa00c80cfcca010000f0c80cca17fcdce4a1bf7eca08fcdcf0a1bf7eddd91afeff301400fafe3c01dff010cff0fafec4fe93a005c26f3e2214fccce2b3c07e4204fccc5d7bbf7e420898dd6848b4ff000c98dda31afeff3014fcdc07c1bf7edd961afeff3014fcdc03b4c07edd891afeff3014fcdc50c1bf7edd7c1afeff3014fcdc10b4c07edd6f1afeff3014fcdc2ab4c07edd621afeff3014fcdc44b4c07ecc8e003df8230c210cfcde39b4bf7e4b044708dd1a48b4ff000cf823104b043d21104708dd0948b4ff000c580c3ffa9314018001fa9118015810fad31401a000c90b3efad21c018016ca34a001c9253efad21c01801698ddb35ffeffc0103cf1d3fac32c018015f1ecdda15ffeffc010ca27a002c9143efad21c01801798dd8c5ffeffc0100cca11fcdc5d0fc07eddc719feff3014ca4ccd3b470004f1d8f0088dfa2a80009df0f282fccc21040500dd702f",
+   "new": "7061505129fcc9fade0000dc82ecb0ff82aa03c2142cd33acdd4fb0004f8e0078503f244e2ca042a15fca408804fbee8df80080c8ccddbff8008cdb2fb000410280781af04c908a509c30485092cd43aeccda0fbc00c4caf05c9dbfca408804fbe281acd89fb00048501f1012cd93acd82fbc00cdfc00cf86f0a9a1a2c190bfacb7802c870facb7902c86a492c1c0bfacbbe01c860facb2602c85a492c310bfacb123bc650fac32dc5c405ccac00af06c905cc9600af00c905cc94002bff8ccd51ff8008f1e22cd43aeccd22fb000428f983f8e0ff81f1d8cd19fbc00cf1d9f1ec2c310bcd27ff0000fca408804fbef122ca08cdc9f9a00c83fca408804fbe281acdebfa0004a000c8458a07ba19c00a8a02ba1cc9048a01fca408804fbe281bf162f1d8cdc8fa000410e3abc112f232abc30df8e3ff8df1d8cdb8fac00c2cd93a8501cdaefac00ccd1900f01ccde6fec00ccdc400f01cdd9ff400000004dfe0102cd93acd88fa0004f1e2fca408804fbe281acd79fa0004f158a001c905cc950008fca408804fbee8aa1ac01cfcdc3a879b7efca508804fbefac99b3ac8042006f168f168f060f1e30caa1bc9048f01fca408804fbee8281bba00c815cd2ffa0004ecf8e0ff81f1dccd28fac00cca204208f1dccd18fa0004f10cf8e0ff815808cd10fac00cf1dc8dcd08fac00c48aa1dc991fca408804fbe281a8501f119cdf2f9c00cfca508804fbe982c320bcdfdfd0000dff01c2cd33acdd3f90004f8e00783fcdebc08c17ea000c80df04649a500c9fb28ffcaf3fcdc94804fbe99cdb0000000fcdd9cb19b7e8503f247fca408804fbee38a03cd980000009347088ccd8df90004109c5d08a000c80f852bc207852df23040f07420022830f07020024c2affc9d400f070fcdfd4804fbe8a039c470899cd5b0000005d08cd5400000023402affc9ec8a039ccd4600000023402affc9f696fca408804fbefac065c5c8048001fac0fd01cd26f90004828501dd2212d6ffc00c89cd28000000a000c80efcdc94804fbe99cd08000000dff01cf04145f070a000c8062002caf5de0000a507c8131428a0a001c70c28bba001c70600de00008001de00004208460c431000421442242c0f02cdc6f80004148228ffa001c705cc7c015c10f80004dd1112f9ff800893ddce6affffe010cd6a02d0104314fc8c5c8e4fbe8014cd93f80004fc82ff7f4fbe88fac0113bcd83f80004fc82fe7f4fbe88cdbff7e010fcdce47f4fbe0c8518f04041a000c8048f0129ffc9f5af00c8249cddcc2fd5ff0004fc475f400000cd5cff0000a000c80d0cf1e82c350bcd5afc0000fca8fc7f4fbe850cf241fc8700804fbea000c805f8e702fca8fd7f4fbe04a000c80cddff69ffff0000f8e704fc8702804fbefca8fe7f4fbea000c805f8e70aaf00c905ccb6004e24fc475f400000f8c108f219f8c108f21dfca400804fbef1e02c330bcdf2fb00008cf8e001c820cd3205f02cfcdc10804fbefccc10744fbe8521605029ffc9fccdf700a00cfcdcb086857efcdd248f4fbe857ccdb0fb0000fccc47b09b7efc81688f4fbefccc5fb09b7efc81748f4fbefcdcf3420000f17c3d2118cdef0000005b248a04cd0c01e010fcdcf3420000f17c85018cf8e006c804f0548cf8e002c805f854058cf8e004c805f85401cdd70000005808590c5c10dd46bbb4ffc00c42085814a000c824f1e3f06ffcac04804fbefcad06804fbecd55010000f063f1e08d2c1e0bcd2afb00005b24af00c8458cf8e001c807cd4200a00c8a08cd9400e0105c10f80004dd4910f9ff8008fcddf3420000f1713c2018cd52000000cd67000000fca084b8787e59082c380bcde1fa00005808dff040fcde10804fbefcdd84b8787e79726a5294cd31000004fcd92807e47ec8142134fcd904bf787ec9e6fcdd2807e47ecadedfa00c8506f040f051414529ffc9f8de000060fcd00000004060df00042cff00fc8272015160de0000fcde54b19b7e85068ca502c105f8c401f8e002c80bf002f30acdd0ff0004220c29ffc9e6dfe010fc435f400000a064c468fa6b5c401aaa00c85f9cdd992dd5ff000454fcdc00c4787ef380fcdf7e96767ef84001fac8df00c915008f04f8c008f84405f21420ff2bffc9f4f1e32a0afb16cd00f86702fc8706804fbef619f8c50bf063fc8304804fbef618f8c40bcd0e0000009cdfd010f130dfd010f073f877029cfcd000000040f070f87402cc47fff8fef443044708fcac00804fbea000c813fccc248f4fbeddacd6d6fff01ca002c917fca8fe7f4fbea000c80b5c045d08cd38e7f0188002df000ccff0f8fed8430c4710f82918f82520f0694a1cf86d02f24b4e18f8680288dd2ee4d6ffc00c814a042c220242088cf8c0043c2014fcdd8c80857edd89e4d6fff0201ca000c820fccc0080800062522bffc9fcfcdcffffffff042c360bcd38f90000ccbd005f1408ddb166ffffc010f85203a2c203825223102bffc9ed4a205c10f82818985d145b1808f84003fac04cffc10500ca14482dda00f244f8c406fac8ff00c3052cff00f85003f8c008f071f871085021102bffc9d2fca50c804fbefcc1b4ea6481f8c1085820f211f1e82c360bcdc3f800005f145a18cd6fe5c00c5223102affc9f65c14f168fca10c804fbeaa08c0042103cde3ebf0282a02aa10c9e75a1822fc23f0cd8ce5f0282affc9f558145c0cf86402dda0e4d6ffc00c5c0c5d10f8fe28cef0dc7e68d6ffcff0f8fed09297f80f1cfcae00804fbefccc00002000ca5ecff0f8fed09297f80f1c2b40fcae00804fbef23248fccc00004000ca41cff0f8fed09297f80320a000c80ff1e0dd6fc2b4ff000400f81320f80314a000c810f86602dd31e4d6ffc00c00f81314f80f18fcae02804fbefccc0000080042188002dd9de4d6ffc00c1ca001c8078001cc84005918f1e82c370bcdd8f70000fccc00000010dd32dcd6ffa00c4314fccc00000010f8100c00f8502559182c0001f87020f87822fcc900002000c0078010f850249820503d211cdd31dfd6ff300cf8024c42043d211c4708f803248d5c14dd68dcd6fff014fccc8c80857e420458182d9c015c1499ddcc74d6fff040f8064cf81724dff040c86d857effff0000ffff0000cc6d857e0000000000000100d06d857ee1ae9b7e6de7717ed46d857effffffffffff01007c7e857e1baf9b7ec018727e887e857e7cb09b7e551a727e3a204800205300204c0020487565002053617475726174696f6e00204c756d696e616e636500477261696e00416c6c204564697473204f666600416c6c204564697473204f6e004e6f2065666665637420696e2074686973206d6f6465009cdd0a2ad5ff0004f1e0004204fc435f400000f1e1f8c406fc475e400000dd7d32bbfff014fcd82807e47ec811f008fa02d00bf8e408fac88f03c804f13acdc0f4f018cd64f5f024044608f892098f039f06ba00c8198a0d88cd2cf580088f02a000c90b48aa14c9f18f019f05f8b8098a01f19cc108cdc400f02082fcdc10744fbe2df50200605029ffc9fcf89a0aaa00c81e8f04f89e08f13a9b080ccd8602f0248a069a38cd7d02f0248541ca66f89e08f8b809cd4301f024f8ba09af03c848fcdfe82ebb7eaf01c912230c8f06eb8a09cd6103f01cf8ba09484a14f04bf84f012302cd4f03f01caf05c9f25a148f3ffa02d00bf8e008c9108f37f8b808a001c8078f2fca030c8501f29929fff8c106f21dfc85e07f4fbe5c082c340bcd97f50000dff02cf8e01f81e0e4f1e0fcd0248f4fbef04010de0000420cfcde848f4fbe8a03f84202f1e3f04285ffcd3900c014a000c92cf042f84601e48501cd2800c014a000c91bf042cdcef4c00ca000c0030852580c28ff420cc9ca88dff0208a0288dff0208287cd9eff0000f24ca000c063c83642089502ee88cd8bff0000f8440211f1dca500c007f8e008ca08f23144f8e001c80c5808f244fac82003c13621ffb500c9d4ca2d88f10ccd5aff0000f24ca02fc31f420888cd4cff0000f8400210a000c205f230405908f244fac82003c10300dfc014420854fc819c8f4fbef13a98fcd0848f4fbef040cd2bf4c00ca000c20552caed8a065b089b2bffc81bf1dccd32000000f040f84401e4cd09f4c00ca000c30553cae5f1dc420ccd3600f02448bbc80623fccaf55e0c52af00c9ccdff024fca09c8f4fbea000c204f150f190c006f110cafaf1e0fcd0848f4fbede0000f1dccddfff0000928ffff1dc28fccdd3ff0000f042cd5000e0184208460c8f01f1dc2804cdbdff0000f042f84601e4cd3600e0185b0cf2175908e44608f84601e4f1e3f8420281f8c103f211f231f207f21cf8e038f04e5908f107f1e2cd5200f024dff0248292eccda9f28008420888ececcd9ff280085908f211460888cd45f3c00cf24ca000c10500ca208a02f84201a001c116ecf8c401f046e4cd27f3c00cf24ca000c1048a01885908dfe0184a08088ccdfffd0000fcddac8e4fbef169f1d9460cf0404110f8e120c805f23040a000c203002dc000f244fac08000f8c808f0512111590ce5fcd9df8e4fbec4d4fcdc70159b7ef84401f249f0402002e4a03fc304803ff0512111fcd9238f4fbec4e64cbf00c9034c48aa11c9975a08801cf248f1e1fcd110744fbe470cfcdc6c21c17e851ccd01f300005d0c8503f1da88f8e020c807f060f8710c20022102ea29ffc9eebf00c8255d0c8c28eff8e01ff8c00af071f1dcf8c00afac8ff3fc3052cff3ff87102800df85115fcdea829c17efcddac8e4fbef06e22025808a006c00828fafac34005f8c0058a028df8e101c906e08a044cecf1e0fcd00f744fbecd86ee800cfcd9238f4fbec9cddff024fcdf90119b7e88cd33000004f1e0f1788ccd29000004f1e1fcd110744fbef86702f060f0712002210229fec9f62306fcdbb4119b7ec9d1dff01cf067f1e5f86702a006c00c28faf244f86704e4ca04f244f154df0004",
+   "_addr": "0x7E9BA8A4",
+   "_note": "the other routines of menu.s, develop.s and table.s, 3551 B in the bytes of `sdk api` handlers"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D808C",
+   "expect": "0a169b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF90AC",
+   "_note": "`sdk api` table, T11's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8098",
+   "expect": "33169b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF90B8",
+   "_note": "`sdk api` table, T12's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D80A4",
+   "expect": "68169b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF90C4",
+   "_note": "`sdk api` table, T13's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D80B0",
+   "expect": "91169b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF90D0",
+   "_note": "`sdk api` table, T14's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D80BC",
+   "expect": "6d179b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF90DC",
+   "_note": "`sdk api` table, T15's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8734",
+   "expect": "5a849b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9754",
+   "_note": "`sdk api` table, m01's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8740",
+   "expect": "04859b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9760",
+   "_note": "`sdk api` table, m02's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D874C",
+   "expect": "44859b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF976C",
+   "_note": "`sdk api` table, m03's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8758",
+   "expect": "27869b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9778",
+   "_note": "`sdk api` table, m04's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8764",
+   "expect": "f6869b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9784",
+   "_note": "`sdk api` table, m05's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8770",
+   "expect": "24879b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9790",
+   "_note": "`sdk api` table, m06's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D877C",
+   "expect": "59879b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF979C",
+   "_note": "`sdk api` table, m07's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8788",
+   "expect": "8e879b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF97A8",
+   "_note": "`sdk api` table, m08's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D883C",
+   "expect": "64959b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF985C",
+   "_note": "`sdk api` table, n13's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8848",
+   "expect": "9d969b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9868",
+   "_note": "`sdk api` table, n14's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8854",
+   "expect": "c9969b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9874",
+   "_note": "`sdk api` table, n15's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8860",
+   "expect": "17979b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9880",
+   "_note": "`sdk api` table, n16's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D886C",
+   "expect": "4a979b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF988C",
+   "_note": "`sdk api` table, n17's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8878",
+   "expect": "75979b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9898",
+   "_note": "`sdk api` table, n18's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8884",
+   "expect": "29989b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98A4",
+   "_note": "`sdk api` table, n19's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8890",
+   "expect": "54989b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98B0",
+   "_note": "`sdk api` table, n20's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D889C",
+   "expect": "7f989b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98BC",
+   "_note": "`sdk api` table, n21's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88A8",
+   "expect": "b2989b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98C8",
+   "_note": "`sdk api` table, n22's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88C0",
+   "expect": "e5989b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98E0",
+   "_note": "`sdk api` table, n24's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88CC",
+   "expect": "df999b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98EC",
+   "_note": "`sdk api` table, n25's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88E4",
+   "expect": "f49b9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9904",
+   "_note": "`sdk api` table, n27's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D898C",
+   "expect": "12a39b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF99AC",
+   "_note": "`sdk api` table, p03's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89A4",
+   "expect": "04a59b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF99C4",
+   "_note": "`sdk api` table, p05's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89B0",
+   "expect": "a1a59b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF99D0",
+   "_note": "`sdk api` table, p06's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89BC",
+   "expect": "dba59b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF99DC",
+   "_note": "`sdk api` table, p07's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89C8",
+   "expect": "15a69b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF99E8",
+   "_note": "`sdk api` table, p08's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89D4",
+   "expect": "4fa69b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF99F4",
+   "_note": "`sdk api` table, p09's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89E0",
+   "expect": "f4a79b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A00",
+   "_note": "`sdk api` table, p10's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D89EC",
+   "expect": "2ea89b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A0C",
+   "_note": "`sdk api` table, p11's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A04",
+   "expect": "a2a89b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A24",
+   "_note": "`sdk api` table, p13's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A10",
+   "expect": "e5a99b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A30",
+   "_note": "`sdk api` table, p14's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A1C",
+   "expect": "1faa9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A3C",
+   "_note": "`sdk api` table, p15's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A28",
+   "expect": "59aa9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A48",
+   "_note": "`sdk api` table, p16's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A34",
+   "expect": "93aa9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A54",
+   "_note": "`sdk api` table, p17's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A40",
+   "expect": "d6ab9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A60",
+   "_note": "`sdk api` table, p18's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A4C",
+   "expect": "10ac9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A6C",
+   "_note": "`sdk api` table, p19's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A58",
+   "expect": "c1ac9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A78",
+   "_note": "`sdk api` table, p20's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A64",
+   "expect": "adad9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A84",
+   "_note": "`sdk api` table, p21's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A70",
+   "expect": "e0ad9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A90",
+   "_note": "`sdk api` table, p22's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A7C",
+   "expect": "25ae9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A9C",
+   "_note": "`sdk api` table, p23's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A88",
+   "expect": "ffae9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AA8",
+   "_note": "`sdk api` table, p24's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A94",
+   "expect": "44af9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AB4",
+   "_note": "`sdk api` table, p25's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AA0",
+   "expect": "1eb09b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AC0",
+   "_note": "`sdk api` table, p26's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AAC",
+   "expect": "63b09b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9ACC",
+   "_note": "`sdk api` table, p27's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AB8",
+   "expect": "a8b09b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AD8",
+   "_note": "`sdk api` table, p28's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AC4",
+   "expect": "56b19b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AE4",
+   "_note": "`sdk api` table, p29's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AD0",
+   "expect": "9bb19b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AF0",
+   "_note": "`sdk api` table, p30's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8ADC",
+   "expect": "c3b29b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AFC",
+   "_note": "`sdk api` table, p31's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AE8",
+   "expect": "ffb39b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9B08",
+   "_note": "`sdk api` table, p32's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AF4",
+   "expect": "5cb59b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9B14",
+   "_note": "`sdk api` table, p33's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8974",
+   "expect": "9fa29b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9994",
+   "_note": "`sdk api` table, p01's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D802C",
+   "expect": "8d119b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF904C",
+   "_note": "`sdk api` table, T03's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8074",
+   "expect": "4b159b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9094",
+   "_note": "`sdk api` table, T09's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88B4",
+   "expect": "789e9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98D4",
+   "_note": "`sdk api` table, n23's handler word -> 0x7E611AE7, a stock `clr d0; retf`: the command does nothing"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D3A25",
+   "expect": "2c1e007f",
+   "new": "608e4fbe",
+   "_addr": "0x7EDF4A45",
+   "_note": "the strip's table -> the one that ROW builds in RAM at 0xBE4F8E60"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D3A3E",
+   "expect": "501e007f",
+   "new": "608e4fbe",
+   "_addr": "0x7EDF4A5E",
+   "_note": "the strip's table -> the one that ROW builds in RAM at 0xBE4F8E60"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D4B73",
+   "expect": "7426007f",
+   "new": "f8834fbe",
+   "_addr": "0x7EDF5B93",
+   "_note": "the strip's table -> the one that ROW builds in RAM at 0xBE4F83F8"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D4B84",
+   "expect": "0427007f",
+   "new": "f8834fbe",
+   "_addr": "0x7EDF5BA4",
+   "_note": "the strip's table -> the one that ROW builds in RAM at 0xBE4F83F8"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D5837",
+   "expect": "c030007f",
+   "new": "38854fbe",
+   "_addr": "0x7EDF6857",
+   "_note": "the strip's table -> the one that ROW builds in RAM at 0xBE4F8538"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D5845",
+   "expect": "0831007f",
+   "new": "38854fbe",
+   "_addr": "0x7EDF6865",
+   "_note": "the strip's table -> the one that ROW builds in RAM at 0xBE4F8538"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D5A0A",
+   "expect": "5031007f",
+   "new": "5c849bbe",
+   "_addr": "0x7EDF6A2A",
+   "_note": "the strip's table -> the one that ROW builds in RAM at 0xBE9B845C"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D5A1D",
+   "expect": "0432007f",
+   "new": "5c849bbe",
+   "_addr": "0x7EDF6A3D",
+   "_note": "the strip's table -> the one that ROW builds in RAM at 0xBE9B845C"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D3A2B",
+   "expect": "09",
+   "new": "13",
+   "_addr": "0x7EDF4A4B",
+   "_note": "number of rows in the strip's table: 9 -> 19"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D3A44",
+   "expect": "09",
+   "new": "13",
+   "_addr": "0x7EDF4A64",
+   "_note": "number of rows in the strip's table: 9 -> 19"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D4BE1",
+   "expect": "09",
+   "new": "14",
+   "_addr": "0x7EDF5C01",
+   "_note": "number of rows in the strip's table: 9 -> 20"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D59EB",
+   "expect": "06",
+   "new": "11",
+   "_addr": "0x7EDF6A0B",
+   "_note": "number of rows in the strip's table: 6 -> 17"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D5B4A",
+   "expect": "09",
+   "new": "14",
+   "_addr": "0x7EDF6B6A",
+   "_note": "number of rows in the strip's table: 9 -> 20"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x520E52",
+   "expect": "f1ecf0609ccdf402b010",
+   "new": "dda2840700c00ccbcbcb",
+   "_addr": "0x7E941E72",
+   "_note": "development with Custom1 or Custom2: the loader of the slot's values -> USE, which adds Sharpness and Saturation"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x6AE7CF",
+   "expect": "dd3300bbff0004",
+   "new": "dd90abeeffc00c",
+   "_addr": "0x7EACF7EF",
+   "_note": "change check of the preview: the kelvin value -> CHECK, which mixes all values of the slot into it"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D3A50",
+   "expect": "dd7318dbff0004",
+   "new": "ddb959bcfff038",
+   "_addr": "0x7EDF4A70",
+   "_note": "constructor of the strip: ALLOC -> ROW, which builds the strip's tables, values and texts first"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D4A20",
+   "expect": "dd5a44bdff0004",
+   "new": "dddb4ebcffe010",
+   "_addr": "0x7EDF5A40",
+   "_note": "after a key changed a row's value: CONTROLLER -> SET, which stores the value for the slot first"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x527EC8",
+   "expect": "ddb7d9bbffc00c",
+   "new": "ddd41c0700f040",
+   "_addr": "0x7E948EE8",
+   "_note": "a RAW development of RAW Data Edit: SEND -> RUN, which puts the slot's edits in place until SEND returns"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9D5738",
+   "expect": "dd11acfdfff01c",
+   "new": "ddf9afbbffb010",
+   "_addr": "0x7EDF6758",
+   "_note": "the text of the Aspect row: the sizes by ratio -> SIZE_TEXT, which knows 21:9 and 65:24 too"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308AE8",
+   "expect": "2609f5bf5809f5bf8c09f5bfc009f5bff409f5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language bgr: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308B04",
+   "expect": "900af5bfc40af5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language bgr: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308AD0",
+   "expect": "fa07f5bf",
+   "new": "9021c1be",
+   "_note": "language bgr: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308AD8",
+   "expect": "5e08f5bf",
+   "new": "543de5be",
+   "_note": "language bgr: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308AFC",
+   "expect": "280af5bf",
+   "new": "3808e4be",
+   "_note": "language bgr: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308ADC",
+   "expect": "9008f5bf",
+   "new": "7a879bbe",
+   "_note": "language bgr: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308AE0",
+   "expect": "c208f5bf",
+   "new": "8c179bbe",
+   "_note": "language bgr: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308B0C",
+   "expect": "f80af5bf",
+   "new": "a0a29bbe",
+   "_note": "language bgr: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308B10",
+   "expect": "2c0bf5bf",
+   "new": "789e9bbe",
+   "_note": "language bgr: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x314228",
+   "expect": "8e5bf4bfb45bf4bfdc5bf4bf045cf4bf2c5cf4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language chs: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x314244",
+   "expect": "a45cf4bfcc5cf4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language chs: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x314210",
+   "expect": "aa5af4bf",
+   "new": "9021c1be",
+   "_note": "language chs: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x314218",
+   "expect": "f65af4bf",
+   "new": "543de5be",
+   "_note": "language chs: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31423C",
+   "expect": "545cf4bf",
+   "new": "3808e4be",
+   "_note": "language chs: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31421C",
+   "expect": "1c5bf4bf",
+   "new": "7a879bbe",
+   "_note": "language chs: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x314220",
+   "expect": "425bf4bf",
+   "new": "8c179bbe",
+   "_note": "language chs: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31424C",
+   "expect": "f45cf4bf",
+   "new": "a0a29bbe",
+   "_note": "language chs: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x314250",
+   "expect": "1c5df4bf",
+   "new": "789e9bbe",
+   "_note": "language chs: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F868",
+   "expect": "e65bf4bf0c5cf4bf345cf4bf5c5cf4bf845cf4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language cht: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F884",
+   "expect": "fc5cf4bf245df4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language cht: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F850",
+   "expect": "025bf4bf",
+   "new": "9021c1be",
+   "_note": "language cht: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F858",
+   "expect": "4e5bf4bf",
+   "new": "543de5be",
+   "_note": "language cht: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F87C",
+   "expect": "ac5cf4bf",
+   "new": "3808e4be",
+   "_note": "language cht: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F85C",
+   "expect": "745bf4bf",
+   "new": "7a879bbe",
+   "_note": "language cht: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F860",
+   "expect": "9a5bf4bf",
+   "new": "8c179bbe",
+   "_note": "language cht: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F88C",
+   "expect": "4c5df4bf",
+   "new": "a0a29bbe",
+   "_note": "language cht: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F890",
+   "expect": "745df4bf",
+   "new": "789e9bbe",
+   "_note": "language cht: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x334C8C",
+   "expect": "b2f5f4bfecf5f4bf28f6f4bf64f6f4bfa0f6f4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language csy: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x334CA8",
+   "expect": "54f7f4bf90f7f4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language csy: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x334C74",
+   "expect": "56f4f4bf",
+   "new": "9021c1be",
+   "_note": "language csy: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x334C7C",
+   "expect": "caf4f4bf",
+   "new": "543de5be",
+   "_note": "language csy: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x334CA0",
+   "expect": "dcf6f4bf",
+   "new": "3808e4be",
+   "_note": "language csy: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x334C80",
+   "expect": "04f5f4bf",
+   "new": "7a879bbe",
+   "_note": "language csy: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x334C84",
+   "expect": "3ef5f4bf",
+   "new": "8c179bbe",
+   "_note": "language csy: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x334CB0",
+   "expect": "ccf7f4bf",
+   "new": "a0a29bbe",
+   "_note": "language csy: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x334CB4",
+   "expect": "08f8f4bf",
+   "new": "789e9bbe",
+   "_note": "language csy: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349FD0",
+   "expect": "b6f1f4bfecf1f4bf24f2f4bf5cf2f4bf94f2f4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language dan: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349FEC",
+   "expect": "3cf3f4bf74f3f4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language dan: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349FB8",
+   "expect": "72f0f4bf",
+   "new": "9021c1be",
+   "_note": "language dan: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349FC0",
+   "expect": "def0f4bf",
+   "new": "543de5be",
+   "_note": "language dan: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349FE4",
+   "expect": "ccf2f4bf",
+   "new": "3808e4be",
+   "_note": "language dan: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349FC4",
+   "expect": "14f1f4bf",
+   "new": "7a879bbe",
+   "_note": "language dan: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349FC8",
+   "expect": "4af1f4bf",
+   "new": "8c179bbe",
+   "_note": "language dan: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349FF4",
+   "expect": "acf3f4bf",
+   "new": "a0a29bbe",
+   "_note": "language dan: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349FF8",
+   "expect": "e4f3f4bf",
+   "new": "789e9bbe",
+   "_note": "language dan: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x360750",
+   "expect": "2c09f5bf6409f5bf9e09f5bfd809f5bf120af5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language deu: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x36076C",
+   "expect": "c00af5bffa0af5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language deu: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x360738",
+   "expect": "dc07f5bf",
+   "new": "9021c1be",
+   "_note": "language deu: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x360740",
+   "expect": "4c08f5bf",
+   "new": "543de5be",
+   "_note": "language deu: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x360764",
+   "expect": "4c0af5bf",
+   "new": "3808e4be",
+   "_note": "language deu: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x360744",
+   "expect": "8408f5bf",
+   "new": "7a879bbe",
+   "_note": "language deu: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x360748",
+   "expect": "bc08f5bf",
+   "new": "8c179bbe",
+   "_note": "language deu: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x360774",
+   "expect": "340bf5bf",
+   "new": "a0a29bbe",
+   "_note": "language deu: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x360778",
+   "expect": "6e0bf5bf",
+   "new": "789e9bbe",
+   "_note": "language deu: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x377DB0",
+   "expect": "3218f5bf6a18f5bfa418f5bfde18f5bf1819f5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language ell: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x377DCC",
+   "expect": "c619f5bf001af5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language ell: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x377D98",
+   "expect": "e216f5bf",
+   "new": "9021c1be",
+   "_note": "language ell: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x377DA0",
+   "expect": "5217f5bf",
+   "new": "543de5be",
+   "_note": "language ell: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x377DC4",
+   "expect": "5219f5bf",
+   "new": "3808e4be",
+   "_note": "language ell: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x377DA4",
+   "expect": "8a17f5bf",
+   "new": "7a879bbe",
+   "_note": "language ell: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x377DA8",
+   "expect": "c217f5bf",
+   "new": "8c179bbe",
+   "_note": "language ell: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x377DD4",
+   "expect": "3a1af5bf",
+   "new": "a0a29bbe",
+   "_note": "language ell: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x377DD8",
+   "expect": "741af5bf",
+   "new": "789e9bbe",
+   "_note": "language ell: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38D35C",
+   "expect": "8cf8f4bfc2f8f4bffaf8f4bf32f9f4bf6af9f4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language enu: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38D378",
+   "expect": "12faf4bf4afaf4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language enu: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38D344",
+   "expect": "48f7f4bf",
+   "new": "9021c1be",
+   "_note": "language enu: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38D34C",
+   "expect": "b4f7f4bf",
+   "new": "543de5be",
+   "_note": "language enu: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38D370",
+   "expect": "a2f9f4bf",
+   "new": "3808e4be",
+   "_note": "language enu: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38D350",
+   "expect": "eaf7f4bf",
+   "new": "7a879bbe",
+   "_note": "language enu: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38D354",
+   "expect": "20f8f4bf",
+   "new": "8c179bbe",
+   "_note": "language enu: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38D380",
+   "expect": "82faf4bf",
+   "new": "a0a29bbe",
+   "_note": "language enu: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38D384",
+   "expect": "bafaf4bf",
+   "new": "789e9bbe",
+   "_note": "language enu: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A2D80",
+   "expect": "06fcf4bf44fcf4bf84fcf4bfc4fcf4bf04fdf4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language esp: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A2D9C",
+   "expect": "c4fdf4bf04fef4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language esp: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A2D68",
+   "expect": "92faf4bf",
+   "new": "9021c1be",
+   "_note": "language esp: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A2D70",
+   "expect": "0efbf4bf",
+   "new": "543de5be",
+   "_note": "language esp: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A2D94",
+   "expect": "44fdf4bf",
+   "new": "3808e4be",
+   "_note": "language esp: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A2D74",
+   "expect": "4cfbf4bf",
+   "new": "7a879bbe",
+   "_note": "language esp: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A2D78",
+   "expect": "8afbf4bf",
+   "new": "8c179bbe",
+   "_note": "language esp: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A2DA4",
+   "expect": "44fef4bf",
+   "new": "a0a29bbe",
+   "_note": "language esp: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A2DA8",
+   "expect": "84fef4bf",
+   "new": "789e9bbe",
+   "_note": "language esp: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B8094",
+   "expect": "baf2f4bff0f2f4bf28f3f4bf60f3f4bf98f3f4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language eti: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B80B0",
+   "expect": "40f4f4bf78f4f4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language eti: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B807C",
+   "expect": "76f1f4bf",
+   "new": "9021c1be",
+   "_note": "language eti: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B8084",
+   "expect": "e2f1f4bf",
+   "new": "543de5be",
+   "_note": "language eti: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B80A8",
+   "expect": "d0f3f4bf",
+   "new": "3808e4be",
+   "_note": "language eti: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B8088",
+   "expect": "18f2f4bf",
+   "new": "7a879bbe",
+   "_note": "language eti: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B808C",
+   "expect": "4ef2f4bf",
+   "new": "8c179bbe",
+   "_note": "language eti: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B80B8",
+   "expect": "b0f4f4bf",
+   "new": "a0a29bbe",
+   "_note": "language eti: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B80BC",
+   "expect": "e8f4f4bf",
+   "new": "789e9bbe",
+   "_note": "language eti: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD9AC",
+   "expect": "80f9f4bfb8f9f4bff2f9f4bf2cfaf4bf66faf4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language fin: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD9C8",
+   "expect": "14fbf4bf4efbf4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language fin: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD994",
+   "expect": "30f8f4bf",
+   "new": "9021c1be",
+   "_note": "language fin: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD99C",
+   "expect": "a0f8f4bf",
+   "new": "543de5be",
+   "_note": "language fin: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD9C0",
+   "expect": "a0faf4bf",
+   "new": "3808e4be",
+   "_note": "language fin: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD9A0",
+   "expect": "d8f8f4bf",
+   "new": "7a879bbe",
+   "_note": "language fin: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD9A4",
+   "expect": "10f9f4bf",
+   "new": "8c179bbe",
+   "_note": "language fin: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD9D0",
+   "expect": "88fbf4bf",
+   "new": "a0a29bbe",
+   "_note": "language fin: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD9D4",
+   "expect": "c2fbf4bf",
+   "new": "789e9bbe",
+   "_note": "language fin: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E41D4",
+   "expect": "8409f5bfc209f5bf020af5bf420af5bf820af5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language fra: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E41F0",
+   "expect": "420bf5bf820bf5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language fra: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E41BC",
+   "expect": "1008f5bf",
+   "new": "9021c1be",
+   "_note": "language fra: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E41C4",
+   "expect": "8c08f5bf",
+   "new": "543de5be",
+   "_note": "language fra: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E41E8",
+   "expect": "c20af5bf",
+   "new": "3808e4be",
+   "_note": "language fra: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E41C8",
+   "expect": "ca08f5bf",
+   "new": "7a879bbe",
+   "_note": "language fra: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E41CC",
+   "expect": "0809f5bf",
+   "new": "8c179bbe",
+   "_note": "language fra: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E41F8",
+   "expect": "c20bf5bf",
+   "new": "a0a29bbe",
+   "_note": "language fra: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E41FC",
+   "expect": "020cf5bf",
+   "new": "789e9bbe",
+   "_note": "language fra: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FACC4",
+   "expect": "fc0df5bf2e0ef5bf620ef5bf960ef5bfca0ef5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language hrv: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FACE0",
+   "expect": "660ff5bf9a0ff5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language hrv: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FACAC",
+   "expect": "d00cf5bf",
+   "new": "9021c1be",
+   "_note": "language hrv: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FACB4",
+   "expect": "340df5bf",
+   "new": "543de5be",
+   "_note": "language hrv: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FACD8",
+   "expect": "fe0ef5bf",
+   "new": "3808e4be",
+   "_note": "language hrv: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FACB8",
+   "expect": "660df5bf",
+   "new": "7a879bbe",
+   "_note": "language hrv: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FACBC",
+   "expect": "980df5bf",
+   "new": "8c179bbe",
+   "_note": "language hrv: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FACE8",
+   "expect": "ce0ff5bf",
+   "new": "a0a29bbe",
+   "_note": "language hrv: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FACEC",
+   "expect": "0210f5bf",
+   "new": "789e9bbe",
+   "_note": "language hrv: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x41137C",
+   "expect": "9a08f5bfd008f5bf0809f5bf4009f5bf7809f5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language hun: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x411398",
+   "expect": "200af5bf580af5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language hun: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x411364",
+   "expect": "5607f5bf",
+   "new": "9021c1be",
+   "_note": "language hun: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x41136C",
+   "expect": "c207f5bf",
+   "new": "543de5be",
+   "_note": "language hun: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x411390",
+   "expect": "b009f5bf",
+   "new": "3808e4be",
+   "_note": "language hun: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x411370",
+   "expect": "f807f5bf",
+   "new": "7a879bbe",
+   "_note": "language hun: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x411374",
+   "expect": "2e08f5bf",
+   "new": "8c179bbe",
+   "_note": "language hun: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4113A0",
+   "expect": "900af5bf",
+   "new": "a0a29bbe",
+   "_note": "language hun: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4113A4",
+   "expect": "c80af5bf",
+   "new": "789e9bbe",
+   "_note": "language hun: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4274A4",
+   "expect": "5c03f5bf9203f5bfca03f5bf0204f5bf3a04f5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language ind: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4274C0",
+   "expect": "e204f5bf1a05f5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language ind: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x42748C",
+   "expect": "1802f5bf",
+   "new": "9021c1be",
+   "_note": "language ind: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x427494",
+   "expect": "8402f5bf",
+   "new": "543de5be",
+   "_note": "language ind: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4274B8",
+   "expect": "7204f5bf",
+   "new": "3808e4be",
+   "_note": "language ind: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x427498",
+   "expect": "ba02f5bf",
+   "new": "7a879bbe",
+   "_note": "language ind: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x42749C",
+   "expect": "f002f5bf",
+   "new": "8c179bbe",
+   "_note": "language ind: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4274C8",
+   "expect": "5205f5bf",
+   "new": "a0a29bbe",
+   "_note": "language ind: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4274CC",
+   "expect": "8a05f5bf",
+   "new": "789e9bbe",
+   "_note": "language ind: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43D9F0",
+   "expect": "5e07f5bf9007f5bfc407f5bff807f5bf2c08f5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language ita: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43DA0C",
+   "expect": "c808f5bffc08f5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language ita: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43D9D8",
+   "expect": "3206f5bf",
+   "new": "9021c1be",
+   "_note": "language ita: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43D9E0",
+   "expect": "9606f5bf",
+   "new": "543de5be",
+   "_note": "language ita: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43DA04",
+   "expect": "6008f5bf",
+   "new": "3808e4be",
+   "_note": "language ita: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43D9E4",
+   "expect": "c806f5bf",
+   "new": "7a879bbe",
+   "_note": "language ita: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43D9E8",
+   "expect": "fa06f5bf",
+   "new": "8c179bbe",
+   "_note": "language ita: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43DA14",
+   "expect": "3009f5bf",
+   "new": "a0a29bbe",
+   "_note": "language ita: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43DA18",
+   "expect": "6409f5bf",
+   "new": "789e9bbe",
+   "_note": "language ita: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44D328",
+   "expect": "e09cf4bf0e9df4bf3e9df4bf6e9df4bf9e9df4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language jpn: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44D344",
+   "expect": "2e9ef4bf5e9ef4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language jpn: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44D310",
+   "expect": "cc9bf4bf",
+   "new": "9021c1be",
+   "_note": "language jpn: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44D318",
+   "expect": "289cf4bf",
+   "new": "543de5be",
+   "_note": "language jpn: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44D33C",
+   "expect": "ce9df4bf",
+   "new": "3808e4be",
+   "_note": "language jpn: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44D31C",
+   "expect": "569cf4bf",
+   "new": "7a879bbe",
+   "_note": "language jpn: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44D320",
+   "expect": "849cf4bf",
+   "new": "8c179bbe",
+   "_note": "language jpn: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44D34C",
+   "expect": "8e9ef4bf",
+   "new": "a0a29bbe",
+   "_note": "language jpn: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44D350",
+   "expect": "be9ef4bf",
+   "new": "789e9bbe",
+   "_note": "language jpn: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45CAA8",
+   "expect": "ba9bf4bfe89bf4bf189cf4bf489cf4bf789cf4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language kor: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45CAC4",
+   "expect": "089df4bf389df4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language kor: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45CA90",
+   "expect": "a69af4bf",
+   "new": "9021c1be",
+   "_note": "language kor: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45CA98",
+   "expect": "029bf4bf",
+   "new": "543de5be",
+   "_note": "language kor: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45CABC",
+   "expect": "a89cf4bf",
+   "new": "3808e4be",
+   "_note": "language kor: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45CA9C",
+   "expect": "309bf4bf",
+   "new": "7a879bbe",
+   "_note": "language kor: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45CAA0",
+   "expect": "5e9bf4bf",
+   "new": "8c179bbe",
+   "_note": "language kor: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45CACC",
+   "expect": "689df4bf",
+   "new": "a0a29bbe",
+   "_note": "language kor: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45CAD0",
+   "expect": "989df4bf",
+   "new": "789e9bbe",
+   "_note": "language kor: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x473604",
+   "expect": "c80cf5bf000df5bf3a0df5bf740df5bfae0df5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language lth: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x473620",
+   "expect": "5c0ef5bf960ef5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language lth: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4735EC",
+   "expect": "780bf5bf",
+   "new": "9021c1be",
+   "_note": "language lth: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4735F4",
+   "expect": "e80bf5bf",
+   "new": "543de5be",
+   "_note": "language lth: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x473618",
+   "expect": "e80df5bf",
+   "new": "3808e4be",
+   "_note": "language lth: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4735F8",
+   "expect": "200cf5bf",
+   "new": "7a879bbe",
+   "_note": "language lth: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4735FC",
+   "expect": "580cf5bf",
+   "new": "8c179bbe",
+   "_note": "language lth: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x473628",
+   "expect": "d00ef5bf",
+   "new": "a0a29bbe",
+   "_note": "language lth: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x47362C",
+   "expect": "0a0ff5bf",
+   "new": "789e9bbe",
+   "_note": "language lth: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x48A140",
+   "expect": "140ff5bf460ff5bf7a0ff5bfae0ff5bfe20ff5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language lvi: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x48A15C",
+   "expect": "7e10f5bfb210f5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language lvi: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x48A128",
+   "expect": "e80df5bf",
+   "new": "9021c1be",
+   "_note": "language lvi: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x48A130",
+   "expect": "4c0ef5bf",
+   "new": "543de5be",
+   "_note": "language lvi: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x48A154",
+   "expect": "1610f5bf",
+   "new": "3808e4be",
+   "_note": "language lvi: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x48A134",
+   "expect": "7e0ef5bf",
+   "new": "7a879bbe",
+   "_note": "language lvi: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x48A138",
+   "expect": "b00ef5bf",
+   "new": "8c179bbe",
+   "_note": "language lvi: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x48A164",
+   "expect": "e610f5bf",
+   "new": "a0a29bbe",
+   "_note": "language lvi: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x48A168",
+   "expect": "1a11f5bf",
+   "new": "789e9bbe",
+   "_note": "language lvi: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F7A0",
+   "expect": "82f8f4bfb8f8f4bff0f8f4bf28f9f4bf60f9f4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language msl: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F7BC",
+   "expect": "08faf4bf40faf4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language msl: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F788",
+   "expect": "3ef7f4bf",
+   "new": "9021c1be",
+   "_note": "language msl: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F790",
+   "expect": "aaf7f4bf",
+   "new": "543de5be",
+   "_note": "language msl: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F7B4",
+   "expect": "98f9f4bf",
+   "new": "3808e4be",
+   "_note": "language msl: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F794",
+   "expect": "e0f7f4bf",
+   "new": "7a879bbe",
+   "_note": "language msl: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F798",
+   "expect": "16f8f4bf",
+   "new": "8c179bbe",
+   "_note": "language msl: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F7C4",
+   "expect": "78faf4bf",
+   "new": "a0a29bbe",
+   "_note": "language msl: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F7C8",
+   "expect": "b0faf4bf",
+   "new": "789e9bbe",
+   "_note": "language msl: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B5E70",
+   "expect": "9209f5bfc809f5bf000af5bf380af5bf700af5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language nld: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B5E8C",
+   "expect": "180bf5bf500bf5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language nld: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B5E58",
+   "expect": "4e08f5bf",
+   "new": "9021c1be",
+   "_note": "language nld: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B5E60",
+   "expect": "ba08f5bf",
+   "new": "543de5be",
+   "_note": "language nld: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B5E84",
+   "expect": "a80af5bf",
+   "new": "3808e4be",
+   "_note": "language nld: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B5E64",
+   "expect": "f008f5bf",
+   "new": "7a879bbe",
+   "_note": "language nld: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B5E68",
+   "expect": "2609f5bf",
+   "new": "8c179bbe",
+   "_note": "language nld: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B5E94",
+   "expect": "880bf5bf",
+   "new": "a0a29bbe",
+   "_note": "language nld: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B5E98",
+   "expect": "c00bf5bf",
+   "new": "789e9bbe",
+   "_note": "language nld: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4CA478",
+   "expect": "fce9f4bf32eaf4bf6aeaf4bfa2eaf4bfdaeaf4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language nor: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4CA494",
+   "expect": "82ebf4bfbaebf4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language nor: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4CA460",
+   "expect": "b8e8f4bf",
+   "new": "9021c1be",
+   "_note": "language nor: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4CA468",
+   "expect": "24e9f4bf",
+   "new": "543de5be",
+   "_note": "language nor: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4CA48C",
+   "expect": "12ebf4bf",
+   "new": "3808e4be",
+   "_note": "language nor: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4CA46C",
+   "expect": "5ae9f4bf",
+   "new": "7a879bbe",
+   "_note": "language nor: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4CA470",
+   "expect": "90e9f4bf",
+   "new": "8c179bbe",
+   "_note": "language nor: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4CA49C",
+   "expect": "f2ebf4bf",
+   "new": "a0a29bbe",
+   "_note": "language nor: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4CA4A0",
+   "expect": "2aecf4bf",
+   "new": "789e9bbe",
+   "_note": "language nor: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E1114",
+   "expect": "3e0ff5bf740ff5bfac0ff5bfe40ff5bf1c10f5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language plk: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E1130",
+   "expect": "c410f5bffc10f5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language plk: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E10FC",
+   "expect": "fa0df5bf",
+   "new": "9021c1be",
+   "_note": "language plk: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E1104",
+   "expect": "660ef5bf",
+   "new": "543de5be",
+   "_note": "language plk: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E1128",
+   "expect": "5410f5bf",
+   "new": "3808e4be",
+   "_note": "language plk: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E1108",
+   "expect": "9c0ef5bf",
+   "new": "7a879bbe",
+   "_note": "language plk: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E110C",
+   "expect": "d20ef5bf",
+   "new": "8c179bbe",
+   "_note": "language plk: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E1138",
+   "expect": "3411f5bf",
+   "new": "a0a29bbe",
+   "_note": "language plk: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E113C",
+   "expect": "6c11f5bf",
+   "new": "789e9bbe",
+   "_note": "language plk: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F8814",
+   "expect": "1c14f5bf5414f5bf8e14f5bfc814f5bf0215f5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language ptg: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F8830",
+   "expect": "b015f5bfea15f5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language ptg: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F87FC",
+   "expect": "cc12f5bf",
+   "new": "9021c1be",
+   "_note": "language ptg: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F8804",
+   "expect": "3c13f5bf",
+   "new": "543de5be",
+   "_note": "language ptg: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F8828",
+   "expect": "3c15f5bf",
+   "new": "3808e4be",
+   "_note": "language ptg: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F8808",
+   "expect": "7413f5bf",
+   "new": "7a879bbe",
+   "_note": "language ptg: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F880C",
+   "expect": "ac13f5bf",
+   "new": "8c179bbe",
+   "_note": "language ptg: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F8838",
+   "expect": "2416f5bf",
+   "new": "a0a29bbe",
+   "_note": "language ptg: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F883C",
+   "expect": "5e16f5bf",
+   "new": "789e9bbe",
+   "_note": "language ptg: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50F400",
+   "expect": "a00ef5bfd20ef5bf060ff5bf3a0ff5bf6e0ff5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language rom: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50F41C",
+   "expect": "0a10f5bf3e10f5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language rom: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50F3E8",
+   "expect": "740df5bf",
+   "new": "9021c1be",
+   "_note": "language rom: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50F3F0",
+   "expect": "d80df5bf",
+   "new": "543de5be",
+   "_note": "language rom: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50F414",
+   "expect": "a20ff5bf",
+   "new": "3808e4be",
+   "_note": "language rom: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50F3F4",
+   "expect": "0a0ef5bf",
+   "new": "7a879bbe",
+   "_note": "language rom: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50F3F8",
+   "expect": "3c0ef5bf",
+   "new": "8c179bbe",
+   "_note": "language rom: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50F424",
+   "expect": "7210f5bf",
+   "new": "a0a29bbe",
+   "_note": "language rom: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50F428",
+   "expect": "a610f5bf",
+   "new": "789e9bbe",
+   "_note": "language rom: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x523BA0",
+   "expect": "76e7f4bfa8e7f4bfdce7f4bf10e8f4bf44e8f4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language rus: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x523BBC",
+   "expect": "e0e8f4bf14e9f4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language rus: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x523B88",
+   "expect": "4ae6f4bf",
+   "new": "9021c1be",
+   "_note": "language rus: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x523B90",
+   "expect": "aee6f4bf",
+   "new": "543de5be",
+   "_note": "language rus: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x523BB4",
+   "expect": "78e8f4bf",
+   "new": "3808e4be",
+   "_note": "language rus: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x523B94",
+   "expect": "e0e6f4bf",
+   "new": "7a879bbe",
+   "_note": "language rus: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x523B98",
+   "expect": "12e7f4bf",
+   "new": "8c179bbe",
+   "_note": "language rus: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x523BC4",
+   "expect": "48e9f4bf",
+   "new": "a0a29bbe",
+   "_note": "language rus: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x523BC8",
+   "expect": "7ce9f4bf",
+   "new": "789e9bbe",
+   "_note": "language rus: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x538D4C",
+   "expect": "f8f2f4bf2ef3f4bf66f3f4bf9ef3f4bfd6f3f4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language sky: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x538D68",
+   "expect": "7ef4f4bfb6f4f4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language sky: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x538D34",
+   "expect": "b4f1f4bf",
+   "new": "9021c1be",
+   "_note": "language sky: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x538D3C",
+   "expect": "20f2f4bf",
+   "new": "543de5be",
+   "_note": "language sky: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x538D60",
+   "expect": "0ef4f4bf",
+   "new": "3808e4be",
+   "_note": "language sky: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x538D40",
+   "expect": "56f2f4bf",
+   "new": "7a879bbe",
+   "_note": "language sky: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x538D44",
+   "expect": "8cf2f4bf",
+   "new": "8c179bbe",
+   "_note": "language sky: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x538D70",
+   "expect": "eef4f4bf",
+   "new": "a0a29bbe",
+   "_note": "language sky: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x538D74",
+   "expect": "26f5f4bf",
+   "new": "789e9bbe",
+   "_note": "language sky: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x550790",
+   "expect": "5a15f5bf8e15f5bfc415f5bffa15f5bf3016f5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language slv: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5507AC",
+   "expect": "d216f5bf0817f5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language slv: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x550778",
+   "expect": "2214f5bf",
+   "new": "9021c1be",
+   "_note": "language slv: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x550780",
+   "expect": "8a14f5bf",
+   "new": "543de5be",
+   "_note": "language slv: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5507A4",
+   "expect": "6616f5bf",
+   "new": "3808e4be",
+   "_note": "language slv: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x550784",
+   "expect": "be14f5bf",
+   "new": "7a879bbe",
+   "_note": "language slv: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x550788",
+   "expect": "f214f5bf",
+   "new": "8c179bbe",
+   "_note": "language slv: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5507B4",
+   "expect": "3e17f5bf",
+   "new": "a0a29bbe",
+   "_note": "language slv: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5507B8",
+   "expect": "7417f5bf",
+   "new": "789e9bbe",
+   "_note": "language slv: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x566C74",
+   "expect": "ee07f5bf2008f5bf5408f5bf8808f5bfbc08f5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language srb: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x566C90",
+   "expect": "5809f5bf8c09f5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language srb: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x566C5C",
+   "expect": "c206f5bf",
+   "new": "9021c1be",
+   "_note": "language srb: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x566C64",
+   "expect": "2607f5bf",
+   "new": "543de5be",
+   "_note": "language srb: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x566C88",
+   "expect": "f008f5bf",
+   "new": "3808e4be",
+   "_note": "language srb: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x566C68",
+   "expect": "5807f5bf",
+   "new": "7a879bbe",
+   "_note": "language srb: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x566C6C",
+   "expect": "8a07f5bf",
+   "new": "8c179bbe",
+   "_note": "language srb: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x566C98",
+   "expect": "c009f5bf",
+   "new": "a0a29bbe",
+   "_note": "language srb: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x566C9C",
+   "expect": "f409f5bf",
+   "new": "789e9bbe",
+   "_note": "language srb: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57C0A4",
+   "expect": "ccf7f4bf02f8f4bf3af8f4bf72f8f4bfaaf8f4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language sve: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57C0C0",
+   "expect": "52f9f4bf8af9f4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language sve: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57C08C",
+   "expect": "88f6f4bf",
+   "new": "9021c1be",
+   "_note": "language sve: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57C094",
+   "expect": "f4f6f4bf",
+   "new": "543de5be",
+   "_note": "language sve: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57C0B8",
+   "expect": "e2f8f4bf",
+   "new": "3808e4be",
+   "_note": "language sve: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57C098",
+   "expect": "2af7f4bf",
+   "new": "7a879bbe",
+   "_note": "language sve: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57C09C",
+   "expect": "60f7f4bf",
+   "new": "8c179bbe",
+   "_note": "language sve: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57C0C8",
+   "expect": "c2f9f4bf",
+   "new": "a0a29bbe",
+   "_note": "language sve: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57C0CC",
+   "expect": "faf9f4bf",
+   "new": "789e9bbe",
+   "_note": "language sve: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58F230",
+   "expect": "26cff4bf64cff4bfa4cff4bfe4cff4bf24d0f4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language tha: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58F24C",
+   "expect": "e4d0f4bf24d1f4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language tha: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58F218",
+   "expect": "b2cdf4bf",
+   "new": "9021c1be",
+   "_note": "language tha: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58F220",
+   "expect": "2ecef4bf",
+   "new": "543de5be",
+   "_note": "language tha: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58F244",
+   "expect": "64d0f4bf",
+   "new": "3808e4be",
+   "_note": "language tha: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58F224",
+   "expect": "6ccef4bf",
+   "new": "7a879bbe",
+   "_note": "language tha: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58F228",
+   "expect": "aacef4bf",
+   "new": "8c179bbe",
+   "_note": "language tha: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58F254",
+   "expect": "64d1f4bf",
+   "new": "a0a29bbe",
+   "_note": "language tha: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58F258",
+   "expect": "a4d1f4bf",
+   "new": "789e9bbe",
+   "_note": "language tha: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A3FE4",
+   "expect": "a8f1f4bfdaf1f4bf0ef2f4bf42f2f4bf76f2f4bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language trk: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A4000",
+   "expect": "12f3f4bf46f3f4bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language trk: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A3FCC",
+   "expect": "7cf0f4bf",
+   "new": "9021c1be",
+   "_note": "language trk: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A3FD4",
+   "expect": "e0f0f4bf",
+   "new": "543de5be",
+   "_note": "language trk: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A3FF8",
+   "expect": "aaf2f4bf",
+   "new": "3808e4be",
+   "_note": "language trk: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A3FD8",
+   "expect": "12f1f4bf",
+   "new": "7a879bbe",
+   "_note": "language trk: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A3FDC",
+   "expect": "44f1f4bf",
+   "new": "8c179bbe",
+   "_note": "language trk: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A4008",
+   "expect": "7af3f4bf",
+   "new": "a0a29bbe",
+   "_note": "language trk: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A400C",
+   "expect": "aef3f4bf",
+   "new": "789e9bbe",
+   "_note": "language trk: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5BA30C",
+   "expect": "0404f5bf3604f5bf6a04f5bf9e04f5bfd204f5bf",
+   "new": "94804fbed4804fbe14814fbe54814fbe94814fbe",
+   "_note": "language ukr: the pointers of the texts 1793-1797 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5BA328",
+   "expect": "6e05f5bfa205f5bf",
+   "new": "d4814fbe14824fbe",
+   "_note": "language ukr: the pointers of the texts 1800-1801 (Anti-Shock times that no menu offers) -> the row texts, which TEXT writes in RAM"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5BA2F4",
+   "expect": "d802f5bf",
+   "new": "9021c1be",
+   "_note": "language ukr: the pointer of the text 1787 (an Anti-Shock time that no menu offers) -> Mist Low"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5BA2FC",
+   "expect": "3c03f5bf",
+   "new": "543de5be",
+   "_note": "language ukr: the pointer of the text 1789 (an Anti-Shock time that no menu offers) -> Mist High"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5BA320",
+   "expect": "0605f5bf",
+   "new": "3808e4be",
+   "_note": "language ukr: the pointer of the text 1798 (an Anti-Shock time that no menu offers) -> Mist Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5BA300",
+   "expect": "6e03f5bf",
+   "new": "7a879bbe",
+   "_note": "language ukr: the pointer of the text 1790 (an Anti-Shock time that no menu offers) -> 21:9"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5BA304",
+   "expect": "a003f5bf",
+   "new": "8c179bbe",
+   "_note": "language ukr: the pointer of the text 1791 (an Anti-Shock time that no menu offers) -> 65:24"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5BA330",
+   "expect": "d605f5bf",
+   "new": "a0a29bbe",
+   "_note": "language ukr: the pointer of the text 1802 (an Anti-Shock time that no menu offers) -> Date Stamp Off"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5BA334",
+   "expect": "0a06f5bf",
+   "new": "789e9bbe",
+   "_note": "language ukr: the pointer of the text 1803 (an Anti-Shock time that no menu offers) -> Date Stamp On"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x9B90A0",
+   "expect": "6432ccbf",
+   "new": "34decfbf",
+   "_note": "picture 0x62C -> the data of picture 0x3D2, which is the same"
+  },
+  {
+   "type": "hashed-bytes",
+   "block": 1,
+   "offset": "0x9AF044",
+   "size": 1008,
+   "expect_sha256": "7c553a0fe39587f805785fc86336aaa65c632aeebc9b74fa7e65e7122a53a232",
+   "copy_from": 7661948,
+   "_note": "in the place that this frees: the data of picture 0x446"
+  },
+  {
+   "type": "hashed-bytes",
+   "block": 1,
+   "offset": "0x9AF434",
+   "size": 17056,
+   "expect_sha256": "ea34275858dd623bf9934a137b28e3d2025943deb4f514ffbc4d4695db847596",
+   "new": "25100303030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c304000430c01430c31c410430c01430c11c400020001144c30c104134c00134c30c1041350004020310000404c00134c30c104134c00134c304104401001030000c404134c00134c30c104134c001344000411030000404c30c104134c00134c30c1041344004010310000404c00134c30c104134c00134c304104401001030000c4041360004250300104146400134c804110184c001340000411030000404c2001064300011448808110134800430431c104401001030000c4041150004304814104180c01134480c1104150001348000411030000404c10010641440042443004101164001108114110184c00120041c4000000011344204404180401110481411011040111048141041804011348000411030000404c10010640500011081101051050004144104404416000116010c404120001440c000010134c0011501004061350004144904104416000116010c404120001440c000010134c0011083101041404011344204405424c00120041c400000001134c0001064160001340404110134400140c21c404120001440c000010134c00140831410414040113483084101348004010310000404c00125020c404125000414c1041101950004160308104401001030000c404120801144c20010541440019442044044150001348000411030000404c10c110434c001404114110116000430431c104401001030000c404110c01434c404110110401120c010405134c004010310000404c001160304410184c001000814104194c00425030c104100001440c000010134c00134c30c104134c00134c100110440c00000031c104134c00134c30c104134c00110041c400000001134c30c104134c00134c30c104110001440c000010134c00134c30c104134c00134c100110440c00000031c104134c00134c30c104134c00110041c400000001144c30c104134c00134c30c1041350004010314000430c01430c31c410430c01430c210411030400481c71c411471c01471c71c411471401030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c2000000000000e00320026000800000000007c0300005436ccbf0000000025100303030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c304000430c01430c31c410430c01430c11c400020001144c30c104134c00134c30c1041350004020310000404c00134c30c104134c00134c304104401001030000c404134c00134c30c104134c001344000411030000404c30c104134c00134c30c1041344004010310000404c00134c30c104134c00134c304104401001030000c40410600041502001064350001344804110144c001164304104401001030000c404180c011150300410184c00100c010405135000414c100110440c00000031c1104060001050300410184c00140c11c404424c00110041c40000000112600004061050004140400110184c001064000106406000105010c404424c00110041c4000000011260008406414000180051c10441400041500001054148001808314104401001030000840443040111603004061104011060004404140401120c3141044010010300008404430401144080c11040500010643001044160001160000406414c00110041c4000000011208418110100801180481c1041250004150104110100401134400041103000040481004051050004140100405105000414c204110184400140441411013440040103100004048004148100404146000120431410442480043083101044010010300008404415000110401411012040113404041101448004308310104401001030000840418000118408041101004011440804110106400110481c10414680041503001044010010300008404140c0140600001064300011840100404430801134010c404110001440c000010130c01404440c1104044004140308410134000414c100110440c000000310104424c001408214106106000430081c1041064001344000411030000404c30c104134c00134c30c1041344004010310000404c00134c30c104134c00134c304104401001030000c404134c00134c30c104134c001344000411030000404c30c104134c00134c30c1041344004010310000404c00134c30c104134c00134c3041044010010300000405134c00134c30c104134c00134c400110440c00010c31c410430c01430c31c410430801440c100012471c01471c71c411471c01471c51c400030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c0000308000e0032002600080000000000b4030000e839ccbf0000000025100303030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c00c010430001030c31c410430c01430831c000000c01430c01c010430c01430c31c410400c000304314104140c014160100106416000134c000106134c004110318000414c00136030c404416000134c000105134c0041103180004144001404818104434c00430421c110116000430841c40002040111602004061160004150300106430001120c110106430401450c20401011600043481044041448004110118404434400180c21c40003040111603084044144001944300410120c011348804110440c0002041101064348004050304104180c01120c318104180401440c204010116000434800c404130c01120c110106430801440c2040101160004260104106116000415010c110120c011160304410450c0002041101054060001448000405110c011160208404434400140c21c400030401134c104404140c01120821c110134c004110318000414c0011502044044300011844204404140c01134c100411030800430c31c410440c01430c31c410430001440c30c010430001440c510400430001440c014411430c01411431c000001c01471001c011021c014400700411011c01471431c000030c00430c01c010430c01430431c000030c00030430c410430c01430c310410030c00030c308010184c00140881c104115000184c204110440c00030c308000416000134810c4041350001348100411030c00030c1080101204011844400110126c00185010c106180401440c30c0000304004148300405110001120c010405110c01421031c000030c000104110105430001116020c110405000110c210411030c00030c1040101160004110114404184c00126040c104116000411031c000030c000104110106411001414480c104126000144c100106411001030c30c0000104011150300410116000120c010405110c01421031c000030c00010421c1101444004048300410144400430451c400030c00030420840441600011500084044110014150104110471001030c30c000030401184c2041101204014404414104411001030c30c000030c00426030010542600010501004114160001050100411030c00030c30c000000c01430c310411430801440c30c000030c00030430c410440c01401401c010401401030c30c000030c00021c710400471001021c41c400030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c0003080000000000000e00320026000800000000009c030000b43dccbf0000000025100303030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c00c010430001030c31c410430c01430831c000000c01430c01c010430c01430c31c410400c000304314104140c014160100106416000134c000106134c004110318000414c00136030c404416000134c000105134c0041103180004144001404818104434c00430421c110116000430841c40002040111602004061160004150300106430001120c110106430401450c20401011600043481044041448004110118404434400180c21c40003040111603084044144001944300410120c011348804110440c0002041101064348004050304104180c01120c318104180401440c204010116000434800c404130c01120c110106430801440c2040101160004260104106116000415010c110120c011160304410450c0002041101054060001448000405110c011160208404434400140c21c400030401134c104404140c01120821c110134c004110318000414c0011502044044300011844204404140c01134c100411030800430c31c410440c01430c31c410430001440c30c010430001440c510400430001440c014411430c01411431c000001c01471001c011021c014400700411011c01471431c000030c00030c310400430001000c31c000030c00030c304000430c01430c310410030c00030c30c000030801184c8081101160004244100411030c00030c30c000010801144c1001064060001208114110440c00030c30c00003040041601001054148004060200106414400411031c000030c00030c104010120c011164304110110401440c30c000030c000304104404180c011260300106404400411031c000030c00030c10401011600043501001061150001100114110440c00030c30c000030400414480c1101444001844004404184400411031c000030c00030c1040101160004348804104405000130441c400030c00030c3040004148004344904104414c00411031c000030c00030c1040101844001404210110184400414c100411030c00030c30c000010801144c1001064060001108214110440c00030c30c00003080042603001064240001408414104411001030c30c000030c00030c31c410430c01401031c000030c00030c300000430c01440c41c410401401030c30c000030c00030470c411001c01001c41c400030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c0003040000000000000e00320026000800000000008c0300006841ccbf0000000025100303030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c00c010410800430c110400430c01430c31c400030000430c01c010430c01430c31c410430001030c108404180c0140488001101444004250300106406000134c104110440c00020431c1101848001400214110134800184c308104411001030810c40443500012500084044060001160000406126c00126c100411030800414c40811013500040480004051108011444308404430401440c20401013400041603001054048004060200105180c014248300410450c000204310104414c001050008404414c001150300410120401470c30401011500011500044041444001400218110184c00110c214110440c000308104404144800184480410414000112009181101848004348100411030c000204110105184c00100011010540480040482004061160004248100411030c000204110105404c0018001101054048004048404110120c01120441c40003080041444001101448004144400110120401134840c110120401440c30800041440018041101054144001800414104424c001060300410144400411031c000020c01430c31c410430c014110318410440c00030c30c410430c01421031c410450000430051c400030c00001c71c411471801001c718400471001030c30c000030c01430030c410430c01410c30c000030c00010c31c410430c01430c01c400030c00030c20040613500042603041041460001348100411030c00030c204010184c00120431c104144c00120441c400030c00030420840441600011500084041b60001444b00106411001030c30c000010401120c4141044048004300414104430801440c30c000030400414440c1104044001848300410144400430841c400030c00030410440418040144041101061348001850304104180401440c30c000030400414480411044040111603081041850001344804110440c00030c304000414400140c0144041848004300414104430801440c30c0000304004148300405110001120c010405110c01411431c000030c0001082141101844001400214110440401144410c411440c00030c30c00041600013481084044110014150104110440c00030c30c000030801184c4081101840001404414410184000140441c400030c00030c300000430c01430c41c410421001030c30c000030c00010c3104114300014500300410450c00030c30c000030800471c01c011440800471031c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c0002000000000000000e0032002600080000000000bc0300000c45ccbf0000000025100303030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c00c010410800430c110400430c01430c31c400030000430c01c010430c01430c31c410430001030c108404180c0140488001101444004250300106406000134c104110440c00020431c1101848001400214110134800184c308104411001030810c40443500012500084044060001160000406126c00126c100411030800414c40811013500040480004051108011444308404430401440c20401013400041603001054048004060200105180c014248300410450c000204310104414c001050008404414c001150300410120401470c30401011500011500044041444001400218110184c00110c214110440c000308104404144800184480410414000112009181101848004348100411030c000204110105184c00100011010540480040482004061160004248100411030c000204110105404c0018001101054048004048404110120c01120441c40003080041444001101448004144400110120401134840c110120401440c30800041440018041101054144001800414104424c001060300410144400411031c000020c01430c31c410430c014110318410440c00030c30c410430c01421031c410450000430051c400030c00001c71c411471801001c718400471001030c30c000000c01030030c410430000430001c010030c00030c00c010410800430c31c410430c01400c30c000030401110441040042600013601044044254001808114110440c00030c204010110401440841c1041160004044208404416000110441c400030c000204114110440401184440411012000111600004061204011440404110440c00030c204010110401440421c11011600011500004051204011160100411030c000308104404411001414480c1101250001100310106404400421031c0000308004144100411414400180c4141041844004044804104184400411431c0000308004144100411414400180c4141044044001844004404144000140441c400030c00030411c110404400180c210110135000404c804110440c00030c304010110c0140483044041800011448800110130801440c30c000030401116c9041041404011204818104415000120451c400030c00030431810440500013448081101204011848100411030c00030c00401013480041603001064344001808110106411001030c30c000000c01430c31c410430c01431031c000030c00010c31c410430001450c010411430001450c30c000030800471c71c411440400471001c011440c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c1000000000000e0032002600080000000000dc030000e048ccbf0000000025100303030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c00c010410800430c110400430c01430c31c400030000430c01c010430c01430c31c410430001030c108404180c0140488001101444004250300106406000134c104110440c00020431c1101848001400214110134800184c308104411001030810c40443500012500084044060001160000406126c00126c100411030800414c40811013500040480004051108011444308404430401440c20401013400041603001054048004060200105180c014248300410450c000204310104414c001050008404414c001150300410120401470c30401011500011500044041444001400218110184c00110c214110440c000308104404144800184480410414000112009181101848004348100411030c000204110105184c00100011010540480040482004061160004248100411030c000204110105404c0018001101054048004048404110120c01120441c40003080041444001101448004144400110120401134840c110120401440c30800041440018041101054144001800414104424c001060300410144400411031c000020c01430c31c410430c014110318410440c00030c30c410430c01421031c410450000430051c400030c00001c71c411471801001c718400471001030c308000430800430c01c010430000430830c400030c00000c110400430c01430c31c410000c01410c30c0004144004300114110110801184c808110110c014044100411030c0002041101064344004060104110144c00120411c110184400411031c000020401116030440440600011008181044150001160004404436000110441c400030800414480c1101100011844008404434400140011c110184400411031c000020401116030440440600011001101064360001050004404436000110441c400030800414c3001044060001160100106416c00414c300104411001030c204010134c0010008141041844001804310105404c001340100411030c000204110106426000110081410440440018043101054044001808814104411001030c2040101160004344000406110001120c1101054044004360104110440c000308104404180c01110081410440600012042101054044004360104110440c000308104404180c011100814104414c001350004404436000110441c400030800414430041011000118442004061350001060004404430001110441c400030800430441c410430c01430c310411430401440c30c000431401000c310411430c014300510400431401030c300000470800471c01c011471c01440870c400030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c0000304000e0032002600080000000000ec030000d44cccbf000000002ff00303030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c300012471c01471c71c411471c01471c71c411471401480c200012430c01430c31c410430c01430c31c410430c01480c000012430c01430c31c410430c01430c31c410430c01412031001141c006a485469a68a48906a489469a68a48906a489469a68a48906a489469a68a48906a489461a6c411001031011c468a38d06a38d36da68a38d06a38d36da68a10501440c404410a38d06a38d36da68a38d06a38d36da68a385064110310011419c07e79d77de79e79d07e79d77de79e79d07e50541c400440401e79d77de79e79d07e79d77de79e79d07e795170411031001419c77de79e40901b09d679e6ce79d07e50d71de79e791074110310011418c07e38d374410e38107b00931de78e00d01418c37de78411001031011c478e389074308019b78b00d01e38d37c410e38d07e20541c400440401df7de7dd10437407b00d01c477dec106430cf1dd77de0501440c404410df7d07ddc1260477b00901dd0d114477b00101b07537447742c006df7dd75d10440c004404f1dd77ddc1064178274477430401dd09d19d10b07507b009f1dd77dd0501440c404410df7d07dd09e19d10dd0501b009d19d10dd0901df09f1dd77dd0501440c404410cf3d07cd09e19c10cd0101cd09d19c10cd0901cf09f1dc73cd0501440c404410cf3d07cf39079b10cf31074234274473423c07423cf75c73411001031011c473cf3d07ce0901db73cc0901cec1e69c10b03507b009f1dc73cd0501440c404410cf3d07cf35079b10cf3507423ce7dc10ccc106433cf75c73411001031011c470c30d07c10901db70c10901c30907db10430001c30d175c10440c00440431dc70c30107430c279c10c30d07430c01c470c305074110310011410c07c30d079b10b00d07c20931dc70b00d01430c375c70411001031011c470c30d07430c379c10c309074304019b10c30d07c10541c400440401c30d271c6c420c07c301278470b0090742c0169c10b00d07c305170411031001410c379c7042c006c30d079c10c10901c10d119c10c30d07c20541c400440401c71d57dc10430001c711274471421407b00d31c471c719074110310011411c07c71537c410401c07c409519c10c60d0142c076dc71c60501440c404410c71d07c50d310410c711074214278471b00d0140c076dc71c70501440c404410c71d07c5c1368410b01d07c4c106046cc5c10640c0761c6c42c006c71d771c71411001031011c471c71d07c71d77dc71c71d07c71d77dc71c50501440c404410cb2d07cb2db7dc72cb2d07cb2db7dc72cb25074110310011412c07cb2db7dc72cb2d07cb2db7dc72cb2d07c90541c400440401cb2db7dc72cb2d07cb2db7dc72cb2d07cb25170411031001412cb7dc72cb2d07cb2db7dc72cb2d07cb2d975c10440c004404f119729d21079d21d719729d21079d21d719729d21079d21d719729d21079d21d719729d21079d21d719729f0501440c404410b07d069f7df6d9679f7d069f7df6d9679f7d06b00541c400480c01430c31c410430c01430c31c410430c01430481c400002001430c31c410430c01430c31c410430c01430c81c400022001471c71c411471c01471c71c411471c01471481c400030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c0000000000000e00400030000800000000004c050000d850ccbf000000002ff00303030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c300012471c01471c71c411471c01471c71c411471401480c200012430c01430c31c410430c01430c31c410430c01480c000012430c01430c31c410430c01430c31c410430c01412031001141c006a485469a68a48906a489469a68a48906a489469a68a48906a489469a68a48906a489461a6c411001031011c468a38d06a38d36da68a38d06a38d36da68a10501440c404410a38d06a38d36da68a38d06a38d36da68a385064110310011419c07e79d77de79e79d07e79d77de79e79d07e50541c400440401e79d77de79e79d07e79d77de79e79d07e795170411031001419c779e10b09d07b3c976de79e40901b09d779e6ce799074110310011418c07e20d01046ce20d0142c0369e78430401e38927c478e20501440c404410e38507b00d118478430801b08d17de1042c006e381079b10e389074110310011417c07dd0d21046cdcc106430801db77dd0d01437cc7dd10df79074110310011417c07dd09c11d6c427007b005311b6cddc10640c0c61d6c427007b009f11d6c437c07de0541c400440401df71075b10b075074270075b10df79074270075b10de0901df0d01c477de0501440c404410df710742c0360410dcc10641c8f69d10dc0901de09f1dd10407c07de0541c400440401cf31378410b03507b00d1184734230074238278473b00d01403ce75c10440c004404f11c73430c01cdc1368410cd0901cf35079b10ce0d01413ce75c10440c004404f11c73430c01b03137c410b03507b03de79c10b03507b005019b10cf39074110310011413c07cc0dc11c6c42300743c036c473cf3107b009e19c10cc0901cf39170411031001410c079c10c20901c009219c10c30d07c009019b70420007420c275c10440c004404311c704208074200278470420c07c30d211c6c430c01c305170411031001410c079c10c20901c0c5369c10c30907b009019b70430c01400c175c10440c004404311c704208074200278470420c07c20d31dc10430001c305170411031001410c079c10c20901c009219c10c1c106c2c126c470c00d014300315c70411001031011c470c0c10641c0061c6c42000742c0061c6c420007420427046cc30d07c109319c70411001031011c471c4c1064308011b71b00d0142c0469c10c40d014300715c71421c07c60541c400440401c715378410c60d014214270471430c01401c579c10c719074110310011411c07c5c1360410b019074304015b71421007430c01c471c50901c719170411031001411c671c6c42c006c711079b10b01907b001011b71b00d0142c0765c71b00101b01d675c10440c00440471dc71c71d07c71d77dc71c71d07c71d775c71411001031011c472cb2d07cb2db7dc72cb2d07cb2db7dc72c90501440c404410cb2d07cb2db7dc72cb2d07cb2db7dc72cb25074110310011412c07cb2db7dc72cb2d07cb2db7dc72cb2d07c90541c400440401cb2db7dc72cb2d07cb2db7dc72cb2d07cb25170411031001417c865c67c87506c875865c67c87506c875865c67c87506c875865c67c87506c875865c67c87506c87586dc67411001031011046c9f7d069f7df6d9679f7d069f7df6d9679fc1064110310012430c01430c31c410430c01430c31c410430c014120310000480c01430c31c410430c01430c31c410430c014320318000481c01471c71c411471c01471c71c411471c01452031c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c0003000000000000000e00400030000800000000008c0500003c56ccbf000000002ff00303030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030430c410420c00020c114400430c01430c31c410410c00030830c410430401030c31c410430c01430c31c410030c000104b1da6ab00d010108a11a6c43ac06abad16db6aaba506411031c000000401a79d561a6c42000041c0769a10b09d06a79d76da69a70501440c300000419c06a799065b10440401a79136c469a79d06b09d765a69b00501440c30000041980643c076da10409c06a4c1368410b099064300611a6c430c01401031c000000401a20d01046ca2c10642c0365a68430801b089360410a2c106430c51c4000300004188160411428c064288069b6842140141c0265a10440401a2c136c410440c0003041084794110010004019b7941c006e601611e6c4110010004019b79411001419c375b6c411001030c104010e60501440010046ce60501b09907046ce60501440010046ce60501440471de79e50501440c3040004198074110014010b09907419c771e7942000041c0665e10440401e79d575e10440c0003041084784110010004019b7840c006e38d071e6c41100141c0265e10440401e3cd165b10440c0003041084784110014288071b10e38d07e205414410b089074110118478b00d01431031c000010401de0d01046cdec106407807db10de0d0140c0e65d10440401dec136c410440c00030410847743c006df01019b77430001dec136046cde05014404e11d6c430c01400c304000417c07df7917c47741100141c0e6dd10b07907411011c477df7907411031c000000401df7dd79d10dec106411021847743c006de05414410df7d07de0541c400030000413cf71c6c4338074210014010ce0d01b03917041141c006cf3dd75c10440c00030030c410430c01431401c010430c01421031c410430801440c304000430c014214310410450800430051c410411401000c31c410401401030c20c011471801011c41c400001c014404704411021c01471c41c400030c00030c30c000030c00030c30c000030c00030c30c000030c00010c318400430c01430c318410030c00030c30c000030c01430c31c410430c01430c01c400030c00030c304000430c07c0c1360410b00d07c3c106046cc30d07b00541c400030c00030c308010b00d07c3c126c470c30507400c375c70411001030c30c000030c0041c036dc70c1c106410c375c70400c07c305170411030c00030c308000421c07431c178471b00d01421807db10431001030c30c00003080041c066dc10411807b00161dc10431807430c51c400030c00030c204010c6c1064114118471b00101c60d318471430c01440c30c000030c000304611c6c4110010004019b71401807b3c5168471b3c506420c30c000030c000304619c1044000041c0661c10c71d07c4c106c471c71107b00541c400030c00030c204010ca0901440010046cca0101cb2d871c6c402c07cb21075b10440c00030c30c000020401cac1160411000401b029078472b3c5064128375b6c421001030c30c0000308004128075b104400004128071b10ca0d01432837c410450c00030c30c000020401b029374410cac106402837c410ca0d01421431c000030c00030c20c467437c06417816c411417806411c51c400030c00030c30400041c0069f7dd6196c41780641102140109e0501440c30c000030c00030c208010b07d069fc12684674110010204e15910440c00030c30c000030c00030cf11967b00d0140c0d659104408004178160411030c00030c30c000030c00000c31c4104308014408308410440c00030c30c000030c00030440c410431801430051c400430001450c30c000030c00030c30c000471c01021c41c400011c01440c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c0003080000000000000e00400030000800000000009c050000e05bccbf000000002ff00303030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030430c410420c00020c114400430c01430c31c410410c00030830c410430401030c31c410430c01430c31c410030c000104b1da6ab00d010108a11a6c43ac06abad16db6aaba506411031c000000401a79d561a6c42000041c0769a10b09d06a79d76da69a70501440c300000419c06a799065b10440401a79136c469a79d06b09d765a69b00501440c30000041980643c076da10409c06a4c1368410b099064300611a6c430c01401031c000000401a20d01046ca2c10642c0365a68430801b089360410a2c106430c51c4000300004188160411428c064288069b6842140141c0265a10440401a2c136c410440c0003041084794110010004019b7941c006e601611e6c4110010004019b79411001419c375b6c411001030c104010e60501440010046ce60501b09907046ce60501440010046ce60501440471de79e50501440c3040004198074110014010b09907419c771e7942000041c0665e10440401e79d575e10440c0003041084784110010004019b7840c006e38d071e6c41100141c0265e10440401e3cd165b10440c0003041084784110014288071b10e38d07e205414410b089074110118478b00d01431031c000010401de0d01046cdec106407807db10de0d0140c0e65d10440401dec136c410440c00030410847743c006df01019b77430001dec136046cde05014404e11d6c430c01400c304000417c07df7917c47741100141c0e6dd10b07907411011c477df7907411031c000000401df7dd79d10dec106411021847743c006de05414410df7d07de0541c400030000413cf71c6c4338074210014010ce0d01b03917041141c006cf3dd75c10440c00030030c410430c01431401c010430c01421031c410430801440c304000430c014214310410450800430051c410411401000c31c410401401030c20c011471801011c41c400001c014404704411021c01471c41c400030c00030c30c000030c00030c30c000030c00030c30c000030c00030430c410400400430411c010400c00030c30c000030c00030c20c010430c01430c314410030c00030c30c000030c00030020046cc30107b00d015b70b00d01b001075b10440c00030c30c000030c00030820c470c3c106420c378470411001030c30c000030c00030c204010b00d07c301075b10c3c1064208170411030c00030c30c000030c000108611c6c42c006c605711c71421807411031c000030c00030c30c000010401b019370410c6c106401c471c6c411807411031c000030c00030c30c000010401c6c116041141c006c601715c71411807411031c000030c00030c30c000010401c609418410c60101c715071b10c60501440c30c000030c00030c3040004118074114014010c60101c6c1661c10c60501440c30c000030c00030c3040004128074110114010ca0101ca01a11c6cca0501440c30c000030c00030c304000412807420020847240280740c0b65c72411001030c30c000030c00030c104010cac106411011046cca0101ca05b15c72411001030c30c000030c00030c104010b029074300a11c6c40280741c0b61c72411001030c30c000030c00030c1080109ec10642c0e659109e09019f71160411030c00030c30c000030c00020401db679f7106b005e19910b07d06411031c000030c00030c30c0000208019f7d069b109e0d019f0541c400030c00030c30c000030c0042c0f61967b00d01b07106db10b07906411031c000030c00030c30c000030000430c31c410430c01411031c000030c00030c30c000030400430c014411430001450c114411030c00030c30c000030c00030870c411440400471011c011450c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c0000304000e00400030000800000000009c0500009461ccbf000000002ff00303030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c000304308410030000430401c010400800430c01c010430c01430c308000430c01400830c410430c01430c31c410430c01410c30400041c006aac1160411000801ab09a1da1040c006abc126046cabad06abc1160411030c000004711a69411001000401db69b00501a60901db69a7c106409c76da69a50501440c300000419c06a409014010a79106b005619a10a79d06a50171da69a79506411031c000000401a79106db10409c06a4c116846941c006a609019b69b00d01409c368410440c00030010c468a10d01b08d061a6c418806418c36c468430001a30d114411030c000004315a68b00901a385065b10a20501a3c126c46c411001418c16c411440c00030410c479e5c106429c571e6c41980741c0765e79b00d01411011c479411001030c304000419c07e60501db79e5c106419827046ce79d07421411c479411001030c304000419807b099071b10e6c106e6c1168479430001e79d270400419c07411031c000030400418807db784088074088075b10e20d0142c4361e78411001418c170411030c000304108478b18907b089078478b00501e205111e6c430001e305414410e30501440c30c000010401dec106c477ddc1064078075b10de0101b07907db10b07907411011c477411001030c304000417807b001f15d77417807b005e15d10df0d01df05414410df0501440c30c000010401dec106046cdf71074178075b10de0501b07df75d77b005014404f15d10440c00030c104010dec106417c075b10dec106417827c477df7107b009414410df0501440c30c000010401ce09019b7342c006cdc116847343c006cf3537441141c006cdc1160411030c00030430c410430c01430c31c410430401450030c410440c00030c20c010401001430441c410430801450c310410460800430451c400030c00031c410400471401001c718411011c014710314000471401030c30c000030c00030c30c000030c00030c30c000030c00030c30c000020c01430830c410430c01430831c000030c00030c30c010430c01430c31c410430c01400c30c000030c00030430c470c0c106430001db70c3c10640c036dc70b00501440c30c000030c00030801db70c3c106420c375c70400c07c305170411030c00030c30c00041c006c30d171c6c410c07c30507c470c30507411031c000030c00030820c471431c07411807db10421807b00d310411030c00030c30800041c006c60d118471b00101c60d318471430c01450c30c000030c000204611c6c4114014118071b10c60d01431837c410440c00030c30c000030401c6c1160411000401b019078471b3c5064118375b6c420c00030c30c000030401c60941040041c006c60171dc71c4c106401c771c71b00501440c30c000030c000204a19c1044000041c0a61c10cb2d07c8c106c472cb2107b00541c400030c00030c204010cac1064110014010b029074028375b6c412807b3c5260411030c00030c308000412807b005410400412807b001a1dc10432807430c51c400030c00030c204010b029074304a11c6c402807430ca1dc10421401030c30c000030c00427c36c467417806411c118467411c01450c30c000030c00030410046c9f7d069dc11684674110010204e15910440c00030c30c000030c00020801db679fc10642781604110204019e0541c400030c00030c30c000030c019f7106db1040c0069d05418400417806411031c000030c00030c30c000000c01430c318410440800430841c400030c00030c30c000030400440c318411430001450c300410450c00030c30c000030c00030c70c411021c01440c10c011440c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c0000308000e0040003000080000000000940500004867ccbf000000002ff00303030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c000304308410030000430401c010400800430c01c010430c01430c308000430c01400830c410430c01430c31c410430c01410c30400041c006aac1160411000801ab09a1da1040c006abc126046cabad06abc1160411030c000004711a69411001000401db69b00501a60901db69a7c106409c76da69a50501440c300000419c06a409014010a79106b005619a10a79d06a50171da69a79506411031c000000401a79106db10409c06a4c116846941c006a609019b69b00d01409c368410440c00030010c468a10d01b08d061a6c418806418c36c468430001a30d114411030c000004315a68b00901a385065b10a20501a3c126c46c411001418c16c411440c00030410c479e5c106429c571e6c41980741c0765e79b00d01411011c479411001030c304000419c07e60501db79e5c106419827046ce79d07421411c479411001030c304000419807b099071b10e6c106e6c1168479430001e79d270400419c07411031c000030400418807db784088074088075b10e20d0142c4361e78411001418c170411030c000304108478b18907b089078478b00501e205111e6c430001e305414410e30501440c30c000010401dec106c477ddc1064078075b10de0101b07907db10b07907411011c477411001030c304000417807b001f15d77417807b005e15d10df0d01df05414410df0501440c30c000010401dec106046cdf71074178075b10de0501b07df75d77b005014404f15d10440c00030c104010dec106417c075b10dec106417827c477df7107b009414410df0501440c30c000010401ce09019b7342c006cdc116847343c006cf3537441141c006cdc1160411030c00030430c410430c01430c31c410430401450030c410440c00030c20c010401001430441c410430801450c310410460800430451c400030c00031c410400471401001c718411011c014710314000471401030c30c000030c00030c30c000030c00030c30c000030c00030c300000430001030c30c410000c014008300410010c01400c30c000030c00000c21c400000c01430c310410000c01430c11c400030c00030c10046cc0c106411021c010b00d07b009015b70430001b20d011b70b00501440c30c0000308004108170411020401b00d375c10c2c106420c378470411001030c30c000020401c205414400420c07c30507046cc1c106420c27046cc20501440c30c0000308004118170411010401c709019b71b11907421c075b10b01507b00541c400030c000308108471411001000861dc1040c006c601615c10b01d07b005619c10440c00030c3080004118074110014010b019074110218471401807b00101db71c40501c60551c400030c0003081084714110010004015b71b005014400108471b11507b001715c71411807411031c000030c000304615c1044000041c0561c6c4110010004615c6cc60101c6c1565c6cc5c106411031c000030c000304a15c1044000041c0961c6c4110010004a11c6c402807b025175b72b12507421031c000030c000304a15c1044000041c0961c6c4110010004a11c6c402807b02517c472c90501450c30c000030c004128170411000401b02917041142280741c0b61c72412c07c90541c400030c00030c004010ca0d014228370410b0290741c0b61c7241c006cbc1160411030c00030c3000004178064308f19910b07906b009f1196c41c0069f0941c400030c00030c0040109f7d069cc106c4679f7506437c36c467411401030c30c000030000417cf61967b00101b07df6d910407c06437c160411030c00030c304000417c069f71069b10b07d06b009414410b07506b00d015b67b00501440c30c000030c00010c31c410430c01421431c410430c01440c30c000030c00020c31c410440c01431411c010411401430451c400030c00030c30c011471c01001c71c400471401011c51c400030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c0000000000000e0040003000080000000000ec050000f46cccbf000000002ff00303030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c000304308410030000430401c010400800430c01c010430c01430c308000430c01400830c410430c01430c31c410430c01410c30400041c006aac1160411000801ab09a1da1040c006abc126046cabad06abc1160411030c000004711a69411001000401db69b00501a60901db69a7c106409c76da69a50501440c300000419c06a409014010a79106b005619a10a79d06a50171da69a79506411031c000000401a79106db10409c06a4c116846941c006a609019b69b00d01409c368410440c00030010c468a10d01b08d061a6c418806418c36c468430001a30d114411030c000004315a68b00901a385065b10a20501a3c126c46c411001418c16c411440c00030410c479e5c106429c571e6c41980741c0765e79b00d01411011c479411001030c304000419c07e60501db79e5c106419827046ce79d07421411c479411001030c304000419807b099071b10e6c106e6c1168479430001e79d270400419c07411031c000030400418807db784088074088075b10e20d0142c4361e78411001418c170411030c000304108478b18907b089078478b00501e205111e6c430001e305414410e30501440c30c000010401dec106c477ddc1064078075b10de0101b07907db10b07907411011c477411001030c304000417807b001f15d77417807b005e15d10df0d01df05414410df0501440c30c000010401dec106046cdf71074178075b10de0501b07df75d77b005014404f15d10440c00030c104010dec106417c075b10dec106417827c477df7107b009414410df0501440c30c000010401ce09019b7342c006cdc116847343c006cf3537441141c006cdc1160411030c00030430c410430c01430c31c410430401450030c410440c00030c20c010401001430441c410430801450c310410460800430451c400030c00031c410400471401001c718411011c014710314000471401030c30c000030c00030c30c000030c00030c30c000030c00030c10c010400c00430c118400430c014004300410030c01400c30c000030c01420430c410430000430c31c410410400430831c00003080041c0061c6c4110010004011b70b00501b005370410b00d07c0c136046cc0c1064110014010b00107b00541c400030c000104215c104400004108178470430c07c3c12684704110010004215c10440c00030c104010c205014400108470410807420c375c70b00501c205410400410807411031c0000304004118170411000401c605615c10c7c106421c1784714110010004615c10440c00030c104010c60d014118178471411807b00d0184714118074304615c10440c00030c104010c60d01411817847140c006c60d118471b00101c60d118471411001030c304000411807b3c5665c10c60101c6c1368410b10501c6cd169b71411001030c304000411c07c71d178471401807b009315b6c411c07c71d170411030c00030410c472cb2d074128078472b00901cb2517c472cb2d07411031c0000304004128375b6cca0501ca01a11c6c422c07c905a1dc6cb12907411031c0000304004128374410ca0501ca01019b7242c806ca05a1dc10412807411031c0000304004128374410ca0501ca01019b72b00d01b029178472430401ca0541c400030c000104e159104504019e05e159109fc106427c1684674114014178160411030c0003041084674110010004e159109e09019f7de659109e05014400108467411001030c30400041780641100140109e05019e0901db679f750641781604110004019e0541c400030c000104e15910440000417816046c9d0d0140c0f6596c9d05019e05410400417806411031c0000304004308410400430c01430c31c4104308014400308410440c00030c20c010401401010c314410460c01430c314411010c01401431c000030c00471031c011471401021c71c411470c00471031c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c00030c30c000030c000e0040003000080000000000e4050000f872ccbf00000000",
+   "_note": "behind it the new pictures: 21:9, 65:24, DATE OFF, DATE ON, MIST OFF, MIST LOW, MIST HIGH, and the same for the selected value"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x74ED7C",
+   "expect": "9c2ba6bf",
+   "new": "6432ccbf",
+   "_note": "picture 0x446 -> its data in the new place"
+  },
+  {
+   "type": "hashed-bytes",
+   "block": 1,
+   "offset": "0x74E97C",
+   "size": 56,
+   "expect_sha256": "3bf2e5a420066025a5751a439dac9ea5bb12a48b893e0b8ccbe08401c2a65e41",
+   "new": "d039ccbf9c3dccbf5041ccbff444ccbfc848ccbfbc4cccbfc050ccbf2456ccbfc85bccbf7c61ccbf3067ccbfdc6cccbfe072ccbfdc78ccbf",
+   "_note": "where that data was: the pointers of the new pictures, which are the numbers 0xF0D6 to 0xF0E3"
+  }
+ ]
+}
