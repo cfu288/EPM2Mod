@@ -266,7 +266,7 @@ def test_after_a_failed_edit(lab: Lab, p: Profile) -> None:
     lab.ask("slow", at=STAGE, ms=4000)
     assert boxes(lab, "OK", 500) == [BAKING]
     lab.ask("watch", at=ANSWER, name="failed", set={0: 9})  # error 9
-    lab.ask("run", ms=8000)
+    lab.ask("run", ms=20000)  # in iAUTO the stage runs three times, 4 s longer each
     assert jpegs(lab) == 1, "the edit did not fail"
     lab.ask("watch", at=ANSWER, name="answers")
     lab.ask("slow", at=STAGE, ms=0)
