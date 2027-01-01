@@ -259,8 +259,9 @@ class Rehearsal(Body):
             if count > 1
             else []
         )
-        picture = Image.new("L", (640, 480), 40)
-        picture.paste(160, (400, 0, 640, 480))
+        # 105 and 197 are 2 EV apart, and the middle is as light as in a well-exposed photo (test_spot_metering.TOO_DARK)
+        picture = Image.new("L", (640, 480), 105)
+        picture.paste(197, (400, 0, 640, 480))
         picture.save(path := f"{self.link.folder}/{self.taken}.jpg")
         return [
             {
