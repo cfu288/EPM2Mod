@@ -692,3 +692,14 @@ The limit for bright outlines in the sky came after the first round. The old ver
 
 The code is 45 B longer, in the same handlers of the printing and PENPAL commands. 45 B are left there. No more RAM or picture memory is used. `GLOW` smooths nine
 times, not eight.
+
+### Checks
+
+- `scripts/mist_check.py`: `GLOW` equals `mist.py` in every byte for ten pictures (V emulator). Noise and a white picture give no glow any more, so
+  there is a new one with many small lamps.
+- It takes 19 to 23 million instructions, about 10 % more than raw-edit-colors-9 (V emulator). The time on the camera is U.
+- `devcheck.py`: 48 developments, every picture taken is given back (V emulator).
+- The emulator cases of the RAW edits pass: 216 runs of four test files, none failed. `hookcheck`, `boot-test` and `update-path-test` pass for both images.
+- The Disable IBIS image passes the start-up checks with the menu comparison.
+- The full emulator set was not run. It waits for the build that also has the messages of RAW Data Edit.
+- **Not run on the camera.** The case `mist` has new limits from `mist_raw.py`, about half to one and a half times its numbers.
