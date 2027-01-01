@@ -989,7 +989,7 @@ COMMANDS: dict[str, Command] = {
             True,
             "",
             (
-                "epm2mod camera flash webcam-19 --disable-ibis",
+                "epm2mod camera flash next-release-4 --disable-ibis",
                 "epm2mod camera flash --olympus-firmware",
             ),
             {},
@@ -1123,7 +1123,7 @@ COMMANDS: dict[str, Command] = {
             "",
             (
                 "epm2mod camera state",
-                "epm2mod camera state --expect-build webcam-19",
+                "epm2mod camera state --expect-build next-release-4",
             ),
             {
                 "usb": "the USB mode on the bus: mtp, storage, none, or 07b4:XXXX for another product id",

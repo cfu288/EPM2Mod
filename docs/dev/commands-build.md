@@ -30,7 +30,7 @@ uv run epm2mod build list
 
 ```text
 ...
-webcam-19 (pinned): The twelve Olympus art filters unchanged; ... [tested 2026-12-29, 58 specs]
+next-release-4 (pinned): The twelve Olympus art filters unchanged; ... [tested 2027-01-01, 67 specs]
 ...
 ```
 

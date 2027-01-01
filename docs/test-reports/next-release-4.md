@@ -1,7 +1,7 @@
 # Test report: EPM2Mod 2027.04.21 (next-release-4)
 
-- Standard: 0 passed in the emulator, 0 on a camera (sha256 `1fc52fa21301b8ead269f14b4dbc7a14b72659c0e057ba629b5c09eff8e129fd`)
-- Disable IBIS: 279 passed in the emulator, 135 on a camera (sha256 `6efdfb0de808092221d68f1ea7c38c8db9f274e37ad054279a393fa328310a7f`)
+- Standard: 0 passed in the emulator, 8 on a camera (sha256 `1fc52fa21301b8ead269f14b4dbc7a14b72659c0e057ba629b5c09eff8e129fd`)
+- Disable IBIS: 279 passed in the emulator, 136 on a camera (sha256 `6efdfb0de808092221d68f1ea7c38c8db9f274e37ad054279a393fa328310a7f`)
 
 | Feature | Emulator | Camera | Hottest sensor reading | Memory blocks changed |
 |---|---|---|---|---|
@@ -22,11 +22,11 @@
 | ART BKT in RAW Data Edit | 2 of 2 | 2 of 2 | 305 | 97 |
 | Color, grain and mist in RAW Data Edit | 31 of 31 | 11 of 11 | 392 | 336 |
 | Saturation in RAW Data Edit | 15 of 15 | 2 of 2 | 310 | 1 |
-| Sharpness in RAW Data Edit | 6 of 6 | 1 of 2 | 330 | 2 |
+| Sharpness in RAW Data Edit | 6 of 6 | 2 of 2 | 330 | 2 |
 | Run Custom Script | 9 of 9 | – | – | – |
 | Screen over USB | 18 of 18 | 10 of 10 | 334 | 3 |
 | Snap focus | 18 of 18 | 11 of 11 | 313 | 9 |
-| Spot metering | 7 of 7 | 3 of 3 | 317 | 2 |
+| Spot metering | 7 of 7 | 3 of 3 | 317 | 3 |
 | Tethering | 2 of 2 | 1 of 1 | – | – |
 | USB update | 2 of 2 | – | – | – |
 | Webcam | 1 of 1 | 8 of 8 | 310 | 264 |
@@ -34,16 +34,12 @@
 
 A lower reading is hotter: the camera warns at 197 and switches off at 176. The memory column has the largest change from the start of one test to its end.
 
-## Failed
-
-- `Sharpness in RAW Data Edit.film_simulation` (camera): it failed on 2026-12-30 18:08 (raw-edit-sharpness-1) and passed later, with no cause and fix
-
 ## Failed before they passed
 
 - `camera API.looks_load_and_go_back` (camera): failed 2 of 3 runs
   - 2027-01-01, fixed in d995fc795: `CalledProcessError: Command '['~/epm2-venv/bin/python', '-m', 'epm2mod', 'films', 'set', '-o', '/tmp/tmp5q8gh1ou/EPM2...`
   - 2027-01-01, fixed in d995fc795: `CalledProcessError: Command '['~/epm2-venv/bin/python', '-m', 'epm2mod', 'films', 'set', '-o', '/tmp/tmpl8mc20ws/EPM2...`
-- `Mysets by Lens.link_lens` (camera): failed 1 of 3 runs
+- `Mysets by Lens.link_lens` (camera): failed 1 of 4 runs
   - 2027-01-01, fixed in d995fc795: `AssertionError: Myset1 is on, and the badge is 0 assert 0 == (1 + 1)`
 - `Color, grain and mist in RAW Data Edit.mist` (camera): failed 1 of 2 runs
   - 2027-01-01, fixed in 6383791ad: `wrong: the glow, Cr of the green lamp: -9 to -2, the glow, Cb of the green lamp: -6 to -1, the glow, the gray surface...`
@@ -53,7 +49,7 @@ A lower reading is hotter: the camera warns at 197 and switches off at 176. The 
   - 2027-01-01, fixed in c2319a12f: `AssertionError: Preset MF is not on assert False`
 - `snap focus.it_comes_back_after_a_myset` (camera): failed 1 of 2 runs
   - 2027-01-01, fixed in c2319a12f: `AssertionError: Preset MF is not on: {'state': 0, 'the lens is at (mm)': 2000, 'focus mode in use': 0}, not {'state':...`
-- `spot metering.exposure_follows_the_af_target` (camera): failed 1 of 3 runs
+- `spot metering.exposure_follows_the_af_target` (camera): failed 1 of 4 runs
   - 2027-01-01, fixed in d995fc795: `wrong: the exposure follows the target`
 
 ## Run by hand only
@@ -67,4 +63,4 @@ A lower reading is hotter: the camera warns at 197 and switches off at 176. The 
 - `webcam.every_frame_whole` (camera): needs a long run or a fast computer
 - `webcam.soak` (camera): needs a long run or a fast computer
 
-**414 passed, 1 failed**
+**415 passed, 0 failed**

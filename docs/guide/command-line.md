@@ -120,7 +120,7 @@ uv run epm2mod inspect --card /path/to/card
 
 ```text
 /path/to/card/DCOLYMP/E1019999.BIN: firmware, 43319360 bytes, sha256 3e3cace6...
-  model E-PM2, build webcam-19, version 2027.03.12
+  model E-PM2, build next-release-4, version 2027.04.21
 /path/to/card/EPM2LOOK.BIN: films, 1740 bytes, sha256 c81806a2...
   ART3  Tri-X (black-and-white)
 ```

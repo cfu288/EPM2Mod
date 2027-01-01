@@ -8,7 +8,7 @@ The candidate for the next release: every feature since v2026.12.29, with the Mi
 
 ## Release tests, 2027-01-01
 
-The camera ran the Disable IBIS image. The standard image did not run on a camera. In the emulator both images passed `epm2mod build check`, and the standard image passed the menu comparison.
+The camera ran every case on the Disable IBIS image, and eight of them also on the standard image (below). In the emulator both images passed `epm2mod build check`, and the standard image passed the menu comparison.
 
 - The camera cases of the release ran from 08:27 to 12:11 UTC. Every case passed at its last run.
 - The emulator set passed on the Disable IBIS image: 4889 tests in 8 minutes 15 seconds.
@@ -18,3 +18,11 @@ The camera ran the Disable IBIS image. The standard image did not run on a camer
 While live view is on Image Only (setting 28 = 0), the icons and the Myset badge go 3 s after each mode change. The stock firmware was not checked for this (inferred to be the same).
 
 When `camera restore` or the test suite writes the settings while Preset MF is on in MF, the stored mark (setting 542) goes to 0 and the state in memory stays on. The next press of Fn then switches Preset MF off.
+
+## The standard image, 2027-01-01
+
+The standard image was installed over USB on the test camera at 16:06 UTC. The byte at 0x7E506FE3, which the Disable IBIS image changes, showed that the standard image ran. Eight cases passed at their first run, from 16:12 to 16:28 UTC: the messages in RAW Data Edit, three of the level gauge, three of spot metering, and Link Lens. The Disable IBIS image was then installed again at 16:29 UTC. After both installations the settings and the film simulations were as before.
+
+At the first installation, the check of the screen photo did not find the OK, because daylight behind the camera was in the picture. The OK was confirmed by eye in the photo.
+
+The Sharpness failure of 2026-12-30 is accepted by the owner. The build is pinned.

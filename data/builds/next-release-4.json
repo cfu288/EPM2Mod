@@ -70,6 +70,8 @@
   "data/specs/baking-message.json",
   "data/specs/baking-symbols.json"
  ],
+ "sha256": "1fc52fa21301b8ead269f14b4dbc7a14b72659c0e057ba629b5c09eff8e129fd",
+ "camera_tested": "2027-01-01",
  "first_code": true,
  "developer_tool": true,
  "label": "2027.04.21",
@@ -99,7 +101,8 @@
     "image": "I2C transfers 81 | SIO client transfers 70 | BC transactions 0 | SD commands 0 | DMA 246 | S-DIV0 1 | refused MMIO 0",
     "why": "No transaction is sent to the stabilizer"
    }
-  ]
+  ],
+  "sha256": "6efdfb0de808092221d68f1ea7c38c8db9f274e37ad054279a393fa328310a7f"
  },
  "menu_differs": {
   "base": "raw-edit-colors-9",
