@@ -45,8 +45,8 @@ ARRAY = 63
 #: The rows' settings: Color to All Edits. The place of a value in the array: 3 for each color, then grain and mist.
 COLOR, HUE, PURITY, LUMINANCE, GRAIN, MIST, ALL_EDITS = range(15059, 15066)
 BLUE, GRAIN_AT, MIST_AT, OFF_AT = 5, 24, 25, 26
-#: The weight of Mist Off, Low and High (gen/raw-edit-colors/glow.py).
-MIST_WEIGHTS = (0, 126, 252)
+#: The weight of the photo with Mist Off (0 = no mist), Low and High (gen/raw-edit-colors/glow.py).
+MIST_WEIGHTS = (0, 213, 171)
 #: Date Stamp of Custom1; that of Custom2 follows. Both are at the end of Custom2's array.
 DATE, DATE_AT = 15122, 56
 ASPECT, DATE_ORDER = 515, 20
@@ -249,7 +249,7 @@ def test_a_mist_of_an_older_build(lab: Lab, p: Profile) -> None:
     lab.key("RIGHT", 800)
     with lab.expect_event(
         "raw_edit_start",
-        weight={"raw": "0x00FC0000", "grain": 0, "mist": MIST_WEIGHTS[2]},
+        weight={"raw": "0x00AB0000", "grain": 0, "mist": MIST_WEIGHTS[2]},
     ):
         lab.key("OK", 8000)
     lab.key("MENU", 1500)  # back to the strip
@@ -266,7 +266,7 @@ def mist_row(lab: Lab) -> int:
     """The row of the table of Mist that the last development used, one for each range of focal lengths."""
     syms = spec("raw-edit-colors")
     (at,) = struct.unpack("<I", lab.peek(syms["MIST_AT"], 4))
-    return int(at - syms["MIST"]) // 10
+    return int(at - syms["MIST"]) // 2
 
 
 @case(
@@ -704,7 +704,7 @@ def test_a_new_preview(lab: Lab, p: Profile) -> None:
     with (
         lab.expect_event(
             "raw_edit_start",
-            weight={"raw": "0x00FC003C", "grain": 60, "mist": 252},
+            weight={"raw": "0x00AB003C", "grain": 60, "mist": 171},
         ),
         lab.expect_event("raw_edit_table", way="replaced", why="too many arcs"),
     ):
@@ -819,7 +819,7 @@ def test_the_date_with_grain_and_mist(lab: Lab, p: Profile) -> None:
     """The date goes into the corner of a 65:24 crop, in the camera's order day, month, year, beside Grain and Mist."""
     done = (
         ("raw_edit_crop", {"ratio": 8, "height": 1704}),
-        ("raw_edit_start", {"grain": 60, "mist": 252}),
+        ("raw_edit_start", {"grain": 60, "mist": 171}),
         ("raw_edit_date", {"step": "ready"}),
         ("raw_edit_add", {"weight": 252}),
         ("raw_edit_end", {"result": 0}),
@@ -975,14 +975,14 @@ def test_myset(lab: Lab, p: Profile) -> None:
 # ---- on the camera: each case brings its own RAW, a synthetic picture (make_raw.py of raw-edit-hsl)
 
 RAW = Path(__file__).with_name("raw_colors.ORF.xz")
-#: The same for Mist: four lamps in the dark (mist_raw.py in experiments/2026-12-31-raw-edit-aspect-date/scripts).
+#: The same for Mist: a chart with four lamps in the dark (mist_raw.py in experiments/2026-12-31-raw-edit-aspect-date/scripts).
 LAMPS_RAW = Path(__file__).with_name("raw_mist.ORF.xz")
 #: Their middles in JPEG pixels.
 LAMPS = {
-    "white": (884, 892),
-    "blue": (3684, 892),
-    "red": (884, 2592),
-    "green": (3684, 2592),
+    "white": (584, 492),
+    "blue": (1684, 492),
+    "red": (2784, 492),
+    "green": (3884, 492),
 }
 #: The only name under which the camera takes a RAW over USB.
 CARD_RAW = "LUTC9999.ORF"
@@ -1219,30 +1219,37 @@ def test_edits(c: CameraCase) -> None:
     camera_only=PICTURES,
 )
 def test_mist(c: CameraCase) -> None:
-    """Four lamps in the dark, all white in the middle, developed with Mist Off and High: each one glows in the color of its edge, the
-    white one without a color, and the middle of the lamps and the dark far from them stay.
+    """A chart developed with Mist Off and High: a lamp in the dark glows in the color of its edge, the dark gets lighter and a
+    gray surface darker, and the middle of the lamps and a white surface stay.
     """
     c.start({**DEVELOP, 111: NATURAL, 363: 0, CUSTOM1_MODE: NATURAL, 511: 0})
     bring_raw(c, LAMPS_RAW)
     before, after = developed(c, [(only(), True), (only(mist=2), True)])
-    beside = {n: (x + 250, y - 20, x + 290, y + 20) for n, (x, y) in LAMPS.items()}
-    middle = {n: (x - 40, y - 40, x + 40, y + 40) for n, (x, y) in LAMPS.items()}
-    boxes = [*beside.values(), *middle.values(), (2200, 1650, 2400, 1800)]
-    changes = [
-        [b - a for a, b in zip(x, y)]
-        for x, y in zip(means(before, boxes), means(after, boxes))
-    ]
-    white, blue, red, green, *still = changes
-    c.notes["Y, Cb and Cr of the glow"] = [[round(v, 1) for v in x] for x in changes]
-    # mist_raw.py: 34 for the white lamp; Cb +29 for the blue, Cr +31 for the red, Cb -19 and Cr -24 for the green one
-    limits(c, "the glow, light of the white lamp", white[0], 17, 51)
-    limits(c, "the glow, color of the white lamp", max(map(abs, white[1:])), 0, 5)
-    limits(c, "the glow, Cb of the blue lamp", blue[1], 15, 44)
-    limits(c, "the glow, Cr of the red lamp", red[2], 16, 47)
-    limits(c, "the glow, Cr of the green lamp", green[2], -36, -12)
-    limits(c, "the glow, Cb of the green lamp", green[1], -29, -10)
+    places = {n: (x + 160, y) for n, (x, y) in LAMPS.items()}
+    places |= {f"middle of {n}": at for n, at in LAMPS.items()}
+    places |= {"dark": (4540, 3390), "gray": (3584, 1392), "white pane": (800, 1432)}
+    boxes = [(x - 20, y - 20, x + 20, y + 20) for x, y in places.values()]
+    off, high = means(before, boxes), means(after, boxes)
+    change = {n: [b - a for a, b in zip(*x)] for n, *x in zip(places, off, high)}
+    c.notes["Y, Cb and Cr that Mist adds"] = {
+        n: [round(v, 1) for v in x] for n, x in change.items()
+    }
+    # mist_raw.py forecasts 12.3 for the white lamp, Cb +4.6 for the blue, Cr +5.4 for the red, Cb -3.2 and Cr -5.1 for the green one,
+    # +6.0 in the dark and -6.4 on the gray surface
+    limits(c, "the glow, light of the white lamp", change["white"][0], 6, 19)
+    tint = max(map(abs, change["white"][1:]))
+    limits(c, "the glow, color of the white lamp", tint, 0, 2)
+    limits(c, "the glow, Cb of the blue lamp", change["blue"][1], 2, 8)
+    limits(c, "the glow, Cr of the red lamp", change["red"][2], 2, 9)
+    limits(c, "the glow, Cr of the green lamp", change["green"][2], -9, -2)
+    limits(c, "the glow, Cb of the green lamp", change["green"][1], -6, -1)
+    limits(c, "the glow, the dark gets lighter", change["dark"][0], 2, 10)
+    limits(c, "the glow, the gray surface gets darker", change["gray"][0], -11, -2)
+    tint = max(abs(v) for n in ("dark", "gray") for v in change[n][1:])
+    limits(c, "the glow, the color of the dark and the gray surface", tint, 0, 2)
+    still = [change[f"middle of {n}"] for n in LAMPS] + [change["white pane"]]
     most = max(abs(v) for x in still for v in x)
-    limits(c, "the glow, change of the middles and far away", most, 0, 1)
+    limits(c, "the glow, the change of white places", most, 0, 3)
 
 
 def means(path: str, boxes: Sequence[tuple[int, int, int, int]]) -> list[list[float]]:
