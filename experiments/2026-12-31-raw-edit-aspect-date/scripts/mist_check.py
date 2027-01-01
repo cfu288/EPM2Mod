@@ -57,6 +57,7 @@ def main() -> int:
         focal = int(name.split()[1]) if name.endswith("mm") else 0
         row = D.SYM["MIST"] + M.G.ROW * M.G.ROWS.index(M.G.row(focal))
         run.lab.ask("poke", at=D.SYM["MIST_AT"], bytes=list(struct.pack("<I", row)))  # MIST_ROW does it in a development
+        run.lab.ask("poke", at=D.SYM["WEIGHTS"] + 2, bytes=list(struct.pack("<H", M.G.FULL)))
         h, w, _ = small.shape
         pixels = np.concatenate([small, np.zeros((h, w, 1), int)], 2).astype(np.uint8)
         want = np.concatenate([M.mist(small, focal)[0], np.zeros((h, w, 1), int)], 2)
@@ -70,7 +71,8 @@ def main() -> int:
             run.lab.ask("poke", at=at, bytes=list(new))
         out = run.lab.ask("piece", at=D.SYM["GLOW"], to=D.Q.P.ENLARGE, regs={4: REQUEST, 5: STATE, 2: 7, 3: 8, 6: 9, 7: 10}, most=200_000_000)
         got = np.frombuffer(run.peek(SMALL, pixels.size), np.uint8).reshape(h, w, 4)
-        ok = bool((got == want).all()) and out[2:8] == [7, 8, REQUEST, STATE, 9, 10]
+        photo = struct.unpack("<H", run.peek(D.SYM["WEIGHTS"] + 2, 2))[0]  # without a layer the photo stays as it is
+        ok = photo == (256 if name == "no memory" else M.G.FULL) and bool((got == want).all()) and out[2:8] == [7, 8, REQUEST, STATE, 9, 10]
         failed += not ok
         print("ok  " if ok else "FAIL", name, int((got != want).any(2).sum()), "pixels differ, brightest", got[..., 0].max(), run.lab.ask("insns"), "instructions", flush=True)
     return failed
