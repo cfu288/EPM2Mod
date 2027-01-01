@@ -167,7 +167,7 @@ uv run epm2mod camera tether ~/tether
 
 Each photo you take with the camera's shutter button is written into `~/tether` under its camera file name, in both JPEG and ORF. `--shoot N` takes N photos from the Mac instead, `--only jpeg` or `--only raw` keeps one file type, and `--count N` stops after N photos.
 
-If the cable comes out, the command waits for the camera and reconnects when you plug it back in. A photo taken while the cable was out lands after the reconnect. This reconnect behavior is tested with a made-up camera only, not yet on hardware. `--report FILE` writes what the run did, with a PASS or FAIL line for each check. The design and its test plans are in [experiments/2026-12-13-tether-rebuild/DESIGN.md](../../experiments/2026-12-13-tether-rebuild/DESIGN.md).
+If the cable comes out, the command waits for the camera and reconnects when you plug it back in. A photo taken while the cable was out lands after the reconnect. This reconnect is tested on the camera. `--report FILE` writes what the run did, with a PASS or FAIL line for each check. The design and its test plans are in [experiments/2026-12-13-tether-rebuild/DESIGN.md](../../experiments/2026-12-13-tether-rebuild/DESIGN.md).
 
 ## camera take-off
 
@@ -304,7 +304,7 @@ Use `camera usb-switch` to move the camera between USB mode Storage and MTP with
 3. It waits up to 20 seconds for the camera to come back in the new mode.
 4. It reads USB Mode back on the new connection.
 
-Each step prints a `usb-switch:` line on stderr. On macOS without root, a switch to Storage is confirmed by the USB product ID alone, because the Storage shell needs root there. Switching back from Storage to MTP on macOS requires a manual replug: `usb-switch mtp` prints instructions, waits for MTP, and reads USB Mode back. Storage to MTP took 6 seconds on `webcam-5` (`experiments/2026-12-14-usb-reboot/results/camera-run-2.md`), while MTP to Storage has not run on a camera yet.
+Each step prints a `usb-switch:` line on stderr. On macOS without root, a switch to Storage is confirmed by the USB product ID alone, because the Storage shell needs root there. Switching back from Storage to MTP on macOS requires a manual replug: `usb-switch mtp` prints instructions, waits for MTP, and reads USB Mode back. Storage to MTP took 6 seconds on `webcam-5` (`experiments/2026-12-14-usb-reboot/results/camera-run-2.md`), and MTP to Storage took 2.2 to 2.3 seconds ([camera log](../camera-log/2026-12-14-usb-switch.md)).
 
 ## camera flash
 

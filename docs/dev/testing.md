@@ -383,7 +383,7 @@ uv run pytest --on emulator --starts all tests/integration/test_camera_restore.p
 
 If a camera test session stops before cleaning up, its `camera-state-*.json` file stays in `build/test-reports/camera/`. To restore the camera, pass that file to [`epm2mod camera restore`](commands-camera.md#camera-restore). Two environment variables change what the suite sends to the camera:
 
-- `EPM2_RESTORE=all`: put everything back as `camera restore` does. Without it the suite writes only with `app Set_CameraInfo` and `app Set_CameraUserInfo`, and chooses the shooting mode with keys, because the other lines have not run on a camera yet. Every value in use goes back. A line that starts with `held, would send` names a copy for another shooting mode, or a value inside a Myset, that needs one of the other lines.
+- `EPM2_RESTORE=all`: put everything back as `camera restore` does. Without it the suite writes only with `app Set_CameraInfo` and `app Set_CameraUserInfo`, and chooses the shooting mode with keys, because the camera records do not show that all the other lines have run on a camera. Every value in use goes back. A line that starts with `held, would send` names a copy for another shooting mode, or a value inside a Myset, that needs one of the other lines.
 - `EPM2_GRABS=ram`: read the screen copies from the camera's memory only. Without it each copy also writes a file in the card's root, which the computer cannot delete.
 
 ## Command-line tool

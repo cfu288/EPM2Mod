@@ -1,6 +1,6 @@
 # Firmware update over USB
 
-Update EPM2Mod firmware over the USB cable with `uv run epm2mod camera flash` instead of taking out the SD card, copying a file, putting the card back, and starting the camera with a button held. When you flash test builds often, one command and a few button presses save time. The camera uses MTP, the USB mode for transferring pictures (also used by the webcam), so you do not switch to Storage, where the camera acts as a disk, or need administrator rights on a Mac. The camera checks the file before writing it, just as it does for a card update. This feature is not yet tested on the camera.
+Update EPM2Mod firmware over the USB cable with `uv run epm2mod camera flash` instead of taking out the SD card, copying a file, putting the card back, and starting the camera with a button held. When you flash test builds often, one command and a few button presses save time. The camera uses MTP, the USB mode for transferring pictures (also used by the webcam), so you do not switch to Storage, where the camera acts as a disk, or need administrator rights on a Mac. The camera checks the file before writing it, just as it does for a card update. It is tested on the camera with builds up to `webcam-19` ([camera log](../camera-log/2026-12-29-webcam-19.md)).
 
 For your first install or the card method, use the [README](../../README.md#install) or [flashing.md](../user/flashing.md). For what the command does step by step, see [camera commands](commands-camera.md#camera-flash).
 
