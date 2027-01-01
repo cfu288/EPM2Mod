@@ -27,8 +27,8 @@ uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=v
 ```text
 1/5 stock firmware: ok
 2/5 free-space check: not needed, the result is compared with the recorded sha256
-3/5 applied 46 patch specs (39673 bytes changed)
-4/5 sha256 1ea258a6775d1ded2930be0fdb7a136b1e000e5ad27c8f617d8a912a78c48873: this is the build that was tested on 2026-12-11
+3/5 applied 58 patch specs (45015 bytes changed)
+4/5 sha256 3e3cace66dc64ccf1a2d32322f492d6f3fa18545da5a08fd76806287bd063703: this is the build that was tested on 2026-12-29
 5/5 on the card: /path/to/card  (written, flushed and read back)
 On the camera:
   1. Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.
@@ -36,10 +36,10 @@ On the camera:
   3. Press and hold OK (the center of the arrow pad). While holding OK, press and hold ON/OFF too. Keep holding both until the orange light on the front stays lit, then let go of both.
   4. Wait 1 to 2 minutes until the light blinks. Do not touch or turn off the camera while the light is lit.
   5. Press ON/OFF to turn the camera off, then press it again to turn it back on.
-  6. Find the MENU button at the lower left of the arrow pad. Go to MENU → SETUP → wrench tab → Firmware and check that it reads Body : 1.6  EPM2Mod 2027.01.23.
+  6. Find the MENU button at the lower left of the arrow pad. Go to MENU → SETUP → wrench tab → Firmware and check that it reads Body : 1.6  EPM2Mod 2027.03.12.
   7. If MENU → SETUP has no Custom Menu tab (gears icon), turn it on first: MENU → SETUP → Setup Menu (wrench tab) → Menu Display → Custom Menu → On. Then go to MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK. The row reads Loaded.
   8. Check that MENU → ART shows Portra 400 in ART 1.
-wrote /path/to/card/DCOLYMP/E1019999.BIN (firmware, sha256 1ea258a6...)
+wrote /path/to/card/DCOLYMP/E1019999.BIN (firmware, sha256 3e3cace6...)
 wrote /path/to/card/EPM2LOOK.BIN (films, sha256 02e4a8c2...)
   ART1  Portra 400
   ART2  Velvia 50
@@ -119,8 +119,8 @@ uv run epm2mod inspect --card /path/to/card
 ```
 
 ```text
-/path/to/card/DCOLYMP/E1019999.BIN: firmware, 43319360 bytes, sha256 1ea258a6...
-  model E-PM2, build myset-panel-14, version 2027.01.23
+/path/to/card/DCOLYMP/E1019999.BIN: firmware, 43319360 bytes, sha256 3e3cace6...
+  model E-PM2, build webcam-19, version 2027.03.12
 /path/to/card/EPM2LOOK.BIN: films, 1740 bytes, sha256 c81806a2...
   ART3  Tri-X (black-and-white)
 ```

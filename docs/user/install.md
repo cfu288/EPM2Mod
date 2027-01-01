@@ -11,7 +11,7 @@
 A release holds this firmware with the day of the release on the Firmware screen. Its sha256 is then another one: the release notes give both.
 <!-- END GENERATED: pinned-build -->
 
-The camera test flashed the Disable IBIS variant (`install --disable-ibis`, sha256 `ee02e44f04effa4b0d2a8d86e04f5ca87881cf9988a960ecc92be02d8a66d28e`). The standard file in the table passed emulator checks only.
+The camera test also covered the Disable IBIS variant (`install --disable-ibis`, sha256 `b692b7e9a2d8b7fc6d8e7f1998f5cfdb5fdbd6189970d1c2a5646215b2adfe1d`).
 
 For installation steps, see the [README](../../README.md#install).
 

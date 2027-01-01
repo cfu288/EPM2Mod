@@ -101,24 +101,25 @@ Three checks missed it:
 
 ## 3. Space
 
-This section shows how many free bytes remain in each memory region of `film-tables-fix` so you can pick a home for new code. **Proven** means a camera-tested build executes code there, and **Static** means `tools/freespace.py` passes every static check without camera code execution yet.
+This section shows how many free bytes remain in each memory region of `webcam-19` so you can pick a home for new code. **Proven** means a camera-tested build executes code there, and **Static** means `tools/freespace.py` passes every static check without camera code execution yet.
 
-Sources are `tools/freespace.py check` and `area` (**V tool** on 2026-11-25), slow-boot notes §8, `experiments/2026-11-21-firmware-dive/NOTES.md` §1, and `experiments/2026-11-13-reclaim-space/README.md`. Totals in [code-space-map.md](../reference/code-space-map.md) are from an earlier build.
+Sources are `tools/freespace.py check` and `area` (**V tool** on 2026-12-31), slow-boot notes §8, `experiments/2026-11-21-firmware-dive/NOTES.md` §1, and `experiments/2026-11-13-reclaim-space/README.md`. Totals in [code-space-map.md](../reference/code-space-map.md) are from an earlier build.
 
 | Region | Area | Size | Used by the mod | Free, proven | Free, static only | Reclaimable, and the cost of a mistake |
 |---|---|---|---|---|---|---|
-| kernel range | blank run 0x7E4C90CA–0x7E4C9800 | 1,846 | 1,824: `log-menu-3` 751, `peaking-direct-4` 420, `peaking-colours` 292, `peaking-fast` 149, `interval-frames-240` 128, `custom-menu-rows-4` 76, others 8 | **22**, in three pieces | 0 | G2 0x7E440010–0x7E448000, 32,752 B of 0xFF: no access in the emulator (V); it is CPU1's vector page (I). The copy's end word can grow by 26,624 B. A mistake in either can stop every start and the update path |
-| segment 1 | exp debug printers 0x7E69E9EA–0x7E69EEAF | 1,221 | 1,009: `lss-core` 641, `spot-core-2` 291, `peaking-mf-2` 61, `stock-films-structure-4` 16 | **212** (211 in one run) | 0 | four text runs, 12,739 B, found by the automatic rule only; 238 B of code with one caller each. A mistake shows on the update path too |
-| segment 1 | blank tail 0x7E880F5C–0x7E881000 | 164 | 26: `peaking-direct-3` | **138** | 0 | none |
-| segment 2 | `sdk` name list 0x7EBF1090–0x7EBF3BAD | 11,037 | 10,061: `interval-frames-240` 3,584, `level-adjust-row` 1,906, `custom-menu-rows-4` 1,525, `log-menu-3` 1,399, `stock-films-structure-4` 980, others 667 | **976**, in small pieces | 0 | the `sdk` shell handlers 0x7E9A171D–0x7E9BFA7E, 123,745 B: dead once their table words point at a stub (V static). A mistake is recovered by a card update |
-| segment 2 | blank tail 0x7ECB0888–0x7ECB1000 | 1,912 | 1,832: `interval-timelapse-v2` 831, `stock-films-structure-4` 761, `card-looks-9` 240 | **80** | 0 | |
-| segment 2 | Bluetooth strings 0x7EBB1F4C–0x7EBB304C | 4,352 | 3,029: `lss-menu` 2,936, `build-label` 93 | 0 for code | 1,323 (data) | |
-| segment 3 | seven runs of dead 3D helpers, and the blank tail 0x7F033B7C–0x7F034000 | 8,274 | 7,149: `card-looks-9` 4,550, `stock-films-structure-3` 1,352, `custom-menu-rows-4` 752, `gauge-info` 335, others 160 | the tool's verdict is "data"; `card-looks-9` runs code in two of them (V camera) | 1,125 | as segment 2 |
+| kernel range | blank run 0x7E4C90CA–0x7E4C9800 | 1,846 | 1,828: `log-menu-4` 763, `peaking-direct-4` 420, `peaking-colours` 292, `peaking-fast` 149, `interval-frames-240` 128, `custom-menu-rows-9` 73, others 3 | **18**, in small pieces | 0 | G2 0x7E440010–0x7E448000, 32,752 B of 0xFF: no access in the emulator (V); it is CPU1's vector page (I). The copy's end word can grow by 26,624 B. A mistake in either can stop every start and the update path |
+| segment 1 | exp debug printers 0x7E69E9EA–0x7E69EEAF | 1,221 | 1,220: Olympus's code, which `console-restore` puts back | **1** | 0 | 238 B of code with one caller each. A mistake shows on the update path too |
+| segment 1 | blank tail 0x7E880F5C–0x7E881000 | 164 | 126: `snap-focus` 82, `snap-menu` 44 | **38** | 0 | none |
+| segment 1 | seven string pools between 0x7E793D4B and 0x7E813ED0 | 12,014 | 9,776: `console-restore` 8,729 (code and data moved out of the console commands), `myset-touch` 285, `card-runner-end-7` 195, `myset-list` 185, `usb-tools-12` 136, others 246 | the tool's verdict is "data"; `webcam-19` runs code in them (V camera) | 2,238, longest run 612 at 0x7E7DFAB4 | none |
+| segment 2 | `sdk` name list 0x7EBF1090–0x7EBF3BAD | 11,037 | 10,843: `interval-frames-240` 3,584, `level-adjust-row` 1,906, `log-menu-4` 1,393, `stock-films-structure-4` 966, `custom-menu-rows-9` 883, `usb-tools-12` 658, others 1,453 | **194**, in small pieces | 0 | the `sdk` shell handlers 0x7E9A171D–0x7E9BFA7E, 123,745 B: dead once their table words point at a stub (V static). A mistake is recovered by a card update |
+| segment 2 | blank tail 0x7ECB0888–0x7ECB1000 | 1,912 | 1,893: `interval-timelapse-v2` 831, `stock-films-structure-4` 761, `card-looks-11` 240, `snap-focus` 48, `usb-tools-12` 13 | **19** | 0 | |
+| segment 2 | Bluetooth strings 0x7EBB1F4C–0x7EBB304C | 4,352 | 4,314: `lss-menu` 2,936, `snap-focus` 617, `raw-edit-art-bkt-3` 596, `build-label` 93, `raw-edit-film-name` 69, others 3 | **38** | 0 | |
+| segment 3 | seven runs of dead 3D helpers, and the blank tail 0x7F033B7C–0x7F034000 | 8,393 | 8,098: `card-looks-11` 4,702, `stock-films-structure-4` 1,352, `snap-focus` 908, `gauge-info` 335, `usb-lcd` 255, `snap-menu` 216, others 330 | the tool's verdict is "data"; `card-looks-11` runs code in two of them (V camera) | 295 | as segment 2 |
 | not loaded | 1,586,842 B | | 0 | 0 | 0 | needs a longer load range: U |
 
-`film-tables-fix` changes 25,796 bytes of block 0 in total (**V**, `epm2mod build make`).
+`webcam-19` changes 45,015 bytes in total (**V**, `epm2mod install`).
 
-**Space pressure is in early-loaded space.** Only 22 B remain in the kernel range and 366 B in segment 1 across three runs. Late-loaded space has about 1 KB proven free plus 124 KB reclaimable via one table edit. Moving the color-stage hook `0x7E56C6A5` into segment 1 needs 219 B (`TODO.md`). The safest next early-loaded candidate is auditing a segment-1 text run (such as 3,357 B at `0x7E79944E`) rather than touching G2 because a mistake there risks a feature instead of boot (**I**).
+**Space pressure is in early-loaded space.** Only 18 B remain in the kernel range. Segment 1 has 39 B proven free, and 2,238 B in its string pools that pass only the static checks. Late-loaded space has 251 B proven free plus 124 KB reclaimable via one table edit. Moving the color-stage hook `0x7E56C6A5` into segment 1 needs 219 B (`TODO.md`). The safest next early-loaded candidate is a run in a string pool (such as 612 B at `0x7E7DFAB4`) rather than touching G2 because a mistake there risks a feature instead of boot (**I**).
 
 ## 4. Speed and stability
 

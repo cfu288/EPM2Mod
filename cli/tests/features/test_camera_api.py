@@ -12,6 +12,7 @@ import math
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any, cast
 
@@ -263,6 +264,49 @@ def test_what_the_camera_says(lab: Lab, p: Profile) -> None:
     assert shown.shape[:2] == (480, 720) and solid.sum() > 5000
     assert (np.abs(shown - on_black).max(axis=2)[solid] <= 1).mean() > 0.99
     camera.live_view()
+
+
+@case(FEATURE, on=CAMERA, seconds=60, cable=True, covers=["camera_api/record"])
+def test_a_video_of_the_screen(c: CameraCase) -> None:
+    """My program opens a menu while it records the screen, and the video shows it at the true speed."""
+    import av
+
+    c.start({})
+    c.lab.live_view()
+    path = Path(tempfile.mkdtemp()) / "screen.mp4"
+    with c.lab.record(path) as video:
+        video.wait(1)
+        opening = time.monotonic()
+        c.lab.press("MENU")
+        opened = time.monotonic()
+        video.wait(max(1.0, video.started + 5.2 - opened))
+    menu = np.asarray(c.lab.screenshot()).astype(int)
+    c.lab.live_view()
+    with av.open(str(path)) as file:
+        shape = str(file.streams.video[0].display_aspect_ratio)
+        length = (file.duration or 0) / av.time_base
+        shown = [(f.time, f.to_ndarray(format="rgb24")) for f in file.decode(video=0)]
+    # the part of each frame that is as on the screenshot of the mode screen
+    alike = [float((np.abs(p - menu).max(axis=2) < 24).mean()) for _, p in shown]
+    first = next((at for (at, _), a in zip(shown, alike) if a > 0.9), -1.0)
+    c.notes["frames, seconds, a second"] = (
+        video.frames,
+        round(video.seconds, 1),
+        round(video.frames / video.seconds, 1),
+    )
+    c.notes["alike"] = [round(a, 2) for a in alike]
+    c.measure("the shape", shape, "16/9")
+    c.measure("each frame that was read is there", len(shown), video.frames + 1)
+    c.measure("5 seconds or more", video.seconds >= 5, True)
+    c.measure("the length", abs(length - video.seconds) < 0.1, True)
+    c.measure("live view at the start", alike[0] < 0.6, True)
+    c.measure("the menu at the end", alike[-1] > 0.9, True)
+    # a read takes a part of a second, and its frame has the time of its start
+    c.measure(
+        "the menu at its time",
+        opening - 0.5 < video.started + first < opened + 0.5,
+        True,
+    )
 
 
 @case(FEATURE, on=CAMERA, seconds=45, cable=True, covers=["camera_api/health-dark"])

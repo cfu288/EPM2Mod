@@ -6,7 +6,7 @@ v4.2 (2026-12-14) removes the OK button. Firmware updates, USB mode changes, and
 
 ## What to print
 
-`print-now/` contains every part to print, already oriented for printing. Use PETG with 0.2 mm layers and print the parts solid (100 % infill), as the stiffness check assumes.
+The STL files are not in the repository. Export each part from `harness.scad`, already oriented for printing ([how to export](../BUILD.md#print-the-frame)). Use PETG with 0.2 mm layers and print the parts solid (100 % infill), as the stiffness check assumes.
 
 | Part | File | Print | Compared with v4.1 |
 |---|---|---|---|
@@ -24,7 +24,7 @@ Print `fit_bore` and `plunger_set` first: the bore test shows which bore size th
 
 To print cap v5 and set its insert, follow [print-onoff-fix/README.md](print-onoff-fix/README.md).
 
-You no longer need the OK lever or the second SG90. Keep your existing prints of the Pi bin, the Pi camera mast, arm, head, and screw bar, the ribbon clip, the electronics bin, and the baseplates.
+You no longer need the OK lever or the second SG90. You also need the Pi bin (`pi_bin`), the electronics bin (`elec_bin`), and a baseplate. The Pi camera mast, arm, head, screw bar, and ribbon clip are not used: they were made for another camera module.
 
 ## Screws
 
@@ -35,9 +35,6 @@ All M3 screws cut their own threads, so no nuts or drilling are needed.
 | M3 x 16 | 6 | top frame down into both side frames, through its slots |
 | M3 x 16 | 2 | right side frame into the cap's end plate (remove these to take the camera out) |
 | M3 x 8 | 1 | lever clamp on the horn arm |
-| M3 x 10 | 2 | Pi camera mast foot into the Pi bin |
-| M3 x 16 | 2 | Pi camera arm through the mast into its screw bar |
-| M3 x 8 | 2 | Pi camera head pivot and tilt lock |
 
 You also need the 1/4"-20 x 3/8" camera screw and the 2 screws included with the SG90.
 
@@ -52,9 +49,9 @@ You also need the 1/4"-20 x 3/8" camera screw and the 2 screws included with the
 7. Mount the ON/OFF servo in the top frame's hanger using its two screws.
 8. Place the top frame onto both side frames, push it toward the lens to the end of its slots, and tighten the 6 x M3 x 16 screws. The nose then sits on the plunger's head.
 9. Clamp the lever onto the servo's horn with the M3 x 8 screw. At rest, the lever's nose sits over the plunger's head.
-10. Mount the Pi camera mast, arm, head, and screw bar at height 102, reach 44, and tilt 55.
-11. Place the Pi, relay, and breadboard into their bins and connect the cables. Route the camera's USB cable through the window in the right side frame and into the clip beside the camera's right end.
-12. Command the servo to its stop angle plus 9 degrees and confirm that ON/OFF clicks on the camera.
+10. Mount the [Pi camera](../BUILD.md#mount-the-pi-camera).
+11. Place the Pi and the breadboard into their bins and connect the cables. Route the camera's USB cable through the window in the right side frame and into the clip beside the camera's right end.
+12. [Calibrate the servo](../BUILD.md#calibrate-the-servo) and confirm that ON/OFF clicks on the camera.
 
 To remove the camera, unplug the USB cable and coupler, then close the USB flap. Remove the 2 x M3 x 16 screws securing the cap to the right side frame. Park the lever up and lift the plunger out before tilting the rig to reach the camera screw, as the plunger will slide out of its bore when the rig lies on its back. Remove the camera screw, lift the camera and its cap together by 17 mm, and slide them toward the lens. The frames remain in place.
 

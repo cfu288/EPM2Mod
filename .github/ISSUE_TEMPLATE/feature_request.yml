@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest an improvement or new feature for EPM2Mod.
+title: "[Feature Request] "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe what is hard or missing today, and when it matters while shooting.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Suggested behavior
+      description: List what you press and what the camera or app does, step by step. Include an example.
+      placeholder: "Each press of Fn goes to my next saved Myset: P → My1 → My2 → P."
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Examples from other cameras
+      description: Add a link, a photo of the menu, or the name of a camera or mod that does this.
+    validations:
+      required: false
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part is it for?
+      options:
+        - Camera
+        - Film simulations
+        - Installer
+        - Webcam or tethering
+        - Website or guides
+    validations:
+      required: true
