@@ -85,7 +85,7 @@ func menuItems(
         state.tether, blocked: state.running || state.checking, folder: folder, folderThere: folderThere, only: only)
     items.append(Item(title: "-", id: "-"))
     items.append(Item(title: "Start at Login", id: "login", checked: login))
-    items.append(Item(title: "Open EPM2Mod…", id: "open"))
+    items.append(Item(title: "Open EPM2Mod", id: "open"))
     items.append(Item(title: "Quit", id: "quit"))
     return items
 }
@@ -148,7 +148,7 @@ func problem(error: String, kind: String) -> MenuState {
     let text = error.lowercased()
     if kind == "firmware" {
         return MenuState(
-            status: "Webcam firmware required", hint: "Choose Open EPM2Mod… to install the firmware")
+            status: "Webcam firmware required", hint: "Choose Open EPM2Mod to install the firmware")
     }
     if kind == "heat" { return MenuState(status: "Camera is too hot", hint: "Let the camera cool down, then choose Start Webcam") }
     if text.contains("no olympus camera") || text.contains("camera left") {
@@ -165,7 +165,7 @@ func problem(error: String, kind: String) -> MenuState {
     if let bracket = cause.firstIndex(of: "(") { cause = String(cause[..<bracket]) }
     cause = cause.trimmingCharacters(in: .whitespaces)
     if cause.count > 40 { cause = String(cause.prefix(39)) + "…" }
-    return MenuState(status: cause.prefix(1).uppercased() + cause.dropFirst(), hint: "Choose Open EPM2Mod… for help")
+    return MenuState(status: cause.prefix(1).uppercased() + cause.dropFirst(), hint: "Choose Open EPM2Mod for help")
 }
 
 /// The camera's temperature line from the session's samples, changed at most once a `interval`; "" without a value.
@@ -619,7 +619,7 @@ final class Webcam {
         pendingStop = false
         if tether?.status == "starting" {
             tether = tether?.stopping == true
-                ? nil : Run(status: "failed", error: "EPM2Mod did not start: select Open EPM2Mod… for help")
+                ? nil : Run(status: "failed", error: "EPM2Mod did not start: select Open EPM2Mod for help")
             state = nil
             update()
             return

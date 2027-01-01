@@ -64,8 +64,8 @@ let stopped = menuItems(idle, width: 1280, mirror: false, login: true, folder: "
 check(
     titles(stopped) == [
         "Camera connected", "Start Tethering, or select EPM2Mod in a video app", "-", "Webcam", "Start Webcam",
-        "Picture Size", "Mirror", "Copy Stream Address", "-", "Tethering", "Start Tethering", "Take a Photo",
-        "Folder: Shoot 12…", "Files to Copy: JPEG and RAW", "Open Folder", "-", "Start at Login", "Open EPM2Mod…", "Quit",
+        "Picture Size", "Mirror", "Copy Stream Address", "-", "Tethering", "Start Tethering", "Take Photo",
+        "Choose Folder: Shoot 12…", "Files to Copy: JPEG and RAW", "Open Folder", "-", "Start at Login", "Open EPM2Mod", "Quit",
     ], "menu: the rows in order (\(titles(stopped)))")
 check(stopped.first { $0.id == "mirror" }?.checked == false && stopped.first { $0.id == "login" }?.checked == true,
     "menu: Mirror off and Start at Login on show as such")
@@ -109,10 +109,10 @@ let runs: [([String: Any]?, [String: Any]?, Bool, String, String, [String])] = [
     (nil, nil, true, "Camera connected", "Start Tethering, or select EPM2Mod in a video app", ["start", "tether-start", "folder"]),
     (["status": "starting"], nil, true, "Starting tethering…", "", ["tether-stop"]),
     (["status": "waiting"], nil, false, "Tethering: waiting for the camera", noCameraHint, ["tether-stop"]),
-    (["status": "connected"], nil, true, "Tethering: connected", "Press the shutter button, or select Take a Photo", ["tether-stop", "shoot"]),
-    (["status": "connected", "photos": 1], nil, true, "Tethering: 1 photo copied", "Press the shutter button, or select Take a Photo", ["tether-stop", "shoot"]),
+    (["status": "connected"], nil, true, "Tethering: connected", "Press the shutter button, or select Take Photo", ["tether-stop", "shoot"]),
+    (["status": "connected", "photos": 1], nil, true, "Tethering: 1 photo copied", "Press the shutter button, or select Take Photo", ["tether-stop", "shoot"]),
     (["status": "connected", "photos": 12, "copying": "P1010234.ORF"], nil, true, "Tethering: copying P1010234.ORF", "12 photos copied", ["tether-stop"]),
-    (["status": "connected", "photos": 12, "shots_waiting": 1], nil, true, "Tethering: 12 photos copied", "Press the shutter button, or select Take a Photo", ["tether-stop"]),
+    (["status": "connected", "photos": 12, "shots_waiting": 1], nil, true, "Tethering: 12 photos copied", "Press the shutter button, or select Take Photo", ["tether-stop"]),
     (["status": "connected", "photos": 12, "menu_open": true], nil, true, "Tethering: 12 photos copied", "Close the menu on the camera, then try again", ["tether-stop", "shoot"]),
     (["status": "connected", "only": "raw", "camera_saves": "jpeg"], nil, true, "Tethering: connected", "The camera saves JPEG only, and you copy RAW only", ["tether-stop", "shoot"]),
     (["status": "connected", "warning": true], nil, true, "Tethering: connected", "Camera is warm: select Stop Tethering to let it cool", ["tether-stop", "shoot"]),
@@ -156,7 +156,7 @@ for (error, cause, advice) in [
     ("the camera is too hot: let it cool for 30 minutes out of the sun, then start again",
      "The camera is too hot", "Let it cool for 30 minutes out of the sun, then start again."),
     ("this camera's firmware has no tethering: install the EPM2Mod firmware that has the webcam",
-     "The camera's firmware has no tethering", "Select Open EPM2Mod… and install the firmware."),
+     "The camera's firmware has no tethering", "Select Open EPM2Mod and install the firmware."),
     ("live 1: no live view after 10 s (GUI state 0x2): close the menu", "The camera does not show live view",
      "Close the menu or the playback screen on the camera, then select Start Tethering."),
     ("something else", "Something else", "Select Start Tethering to try again."),
@@ -338,7 +338,7 @@ check(spin(15) { webcam.menu.status == "Tethering: connected" }, "tether: connec
 check(webcam.launches == before + 1 && record("launches").hasSuffix("--tether \(shoot.path) --only raw\n"),
     "tether: the server starts with the run, the folder and the files (\(record("launches").split(separator: "\n").last ?? ""))")
 webcam.shoot()
-check(spin(5) { webcam.menu.status == "Tethering: 1 photo copied" }, "tether: Take a Photo (\(webcam.menu.status))")
+check(spin(5) { webcam.menu.status == "Tethering: 1 photo copied" }, "tether: Take Photo (\(webcam.menu.status))")
 func tetherState(_ json: String) {
     try! json.write(to: folder.appendingPathComponent("tether-state"), atomically: true, encoding: .utf8)
 }

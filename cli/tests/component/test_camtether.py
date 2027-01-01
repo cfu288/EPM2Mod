@@ -584,7 +584,7 @@ class Session(Base):
     @case("tethering", "When I take a photo from the Mac with a menu open on the camera, tethering goes on.",
           covers=["tethering/menu-open"])
     def test_a_shot_with_a_menu_open_goes_on(self) -> None:
-        """Take a Photo with a menu open on the camera takes none and says so; the run goes on, and the next one works."""
+        """Take Photo with a menu open on the camera takes none and says so; the run goes on, and the next one works."""
         tether = camtether.Tether(self.camera.link, self.dir, say=lambda _: None, wait=lambda s: time.sleep(0.001))
         thread = threading.Thread(target=tether.run, kwargs={"first_wait": None})
         thread.start()

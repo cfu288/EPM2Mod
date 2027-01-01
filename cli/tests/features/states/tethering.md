@@ -27,7 +27,7 @@ flowchart TD
 | `tethering/waiting` | No run | Start Tethering with no camera | It waits for the camera and says what to do | [Guide], [tests] |
 | `tethering/stop-while-waiting` | Waiting for the camera | Stop tethering | It ends | [Tests] |
 | `tethering/photo` | Connected | Take a photo with the shutter button | It lands in my folder, whole and once | [Guide], [camera test] |
-| `tethering/photo-from-mac` | Connected, camera in live view | Select Take a Photo | It lands in my folder | [Guide], [tests] |
+| `tethering/photo-from-mac` | Connected, camera in live view | Select Take Photo | It lands in my folder | [Guide], [tests] |
 | `tethering/old-photos` | Photos on the card | Start Tethering | They are not copied | [Guide], [tests] |
 | `tethering/file-type` | Connected, RAW only | Take a photo as RAW and JPEG | Only the RAW lands | [Guide], [tests] |
 | `tethering/no-matching-file` | Connected, RAW only | Take a photo as JPEG | Nothing lands, and the menu says why | [Guide] |
@@ -35,7 +35,7 @@ flowchart TD
 | `tethering/same-photo` | The same photo is in the folder already | The photo comes again | The folder has it once, and no second file (from the code, not run) | [Code] |
 | `tethering/part-of-a-file` | Connected | A photo does not arrive whole | It does not land in the folder | [Tests] |
 | `tethering/burst` | Connected | Take many photos in a row | The app asks for new photos only when the card is idle | [Design], [tests] |
-| `tethering/menu-open` | Connected | Open a menu or playback on the camera, then select Take a Photo | No photo, as the camera is not in live view. Tethering goes on | [Tests] |
+| `tethering/menu-open` | Connected | Open a menu or playback on the camera, then select Take Photo | No photo, as the camera is not in live view. Tethering goes on | [Tests] |
 | `tethering/movie` | Connected | Record a movie with the movie button | Unknown | None |
 | `tethering/art-bkt` | Connected, ART BKT On | Take a photo | Unknown | None |
 | `tethering/myset` | Connected | Press Fn with a Myset | Unknown | None |

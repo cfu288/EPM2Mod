@@ -71,7 +71,7 @@ func countdown(_ seconds: Int) -> String {
 /// Why a run failed, and what that means for the photos, from the server's "cause: what to do".
 func failure(_ error: String) -> (cause: String, advice: String) {
     if error.contains("has no tethering") {
-        return ("The camera's firmware has no tethering", "Select Open EPM2Mod… and install the firmware.")
+        return ("The camera's firmware has no tethering", "Select Open EPM2Mod and install the firmware.")
     }
     if error.contains("no live view") {
         return (
@@ -112,7 +112,7 @@ func tetherLines(_ run: Run) -> (status: String, hint: String)? {
     case "failed": return ("Tethering stopped", short(failure(run.error).cause, 55))
     case "connected":
         if !run.copying.isEmpty { return ("Tethering: copying \(short(run.copying, 20))", copied(run.photos)) }
-        var hint = "Press the shutter button, or select Take a Photo"
+        var hint = "Press the shutter button, or select Take Photo"
         if run.menuOpen {
             hint = "Close the menu on the camera, then try again"
         } else if run.nothingKept {
@@ -129,18 +129,18 @@ func tetherLines(_ run: Run) -> (status: String, hint: String)? {
 func tetherItems(_ run: Run?, blocked: Bool, folder: String, folderThere: Bool, only: String) -> [Item] {
     let going = run?.going == true
     let connected = run?.status == "connected" && run?.stopping == false
-    let name = folder.isEmpty ? "Choose" : short(URL(fileURLWithPath: folder).lastPathComponent, 30)
+    let name = folder.isEmpty ? "" : ": " + short(URL(fileURLWithPath: folder).lastPathComponent, 30)
     let files = kinds.first { $0.only == only }?.title ?? ""
     return [
         going
             ? Item(title: "Stop Tethering", id: "tether-stop", enabled: run?.stopping == false)
             : Item(title: "Start Tethering", id: "tether-start", enabled: !blocked),
         Item(
-            title: "Take a Photo", id: "shoot",
+            title: "Take Photo", id: "shoot",
             enabled: connected && run?.copying.isEmpty == true && run?.shotsWaiting == 0),
-        Item(title: "Folder: \(name)…", id: "folder", enabled: !going),
+        Item(title: "Choose Folder\(name)…", id: "folder", enabled: !going),
         Item(
-            title: "Files to Copy: \(files)", id: "files", enabled: !going,
+            title: "Files to Copy: \(files)", id: "files",  // it opens while tethering runs, with its rows off
             children: kinds.map { Item(title: $0.title, id: "only:\($0.only)", enabled: !going, checked: $0.only == only) }),
         Item(title: "Open Folder", id: "reveal", enabled: folderThere),
     ]

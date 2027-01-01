@@ -2,7 +2,7 @@
 
 The webcam works on a Mac. It streams your camera's live view to the Mac over USB, letting you use your own lenses in video apps. It outputs 1920 × 1080 video at 30 frames per second and saves nothing to the memory card. Once set up, it runs from the menu bar, so you do not need to open EPM2Mod to use it.
 
-<img src="../images/ui/webcam-menu.png" width="320" alt="The EPM2Mod menu in the menu bar: a small live picture, Webcam live, Camera about 31 °C, Webcam (Stop Webcam, Picture Size, Mirror, Copy Stream Address), Tethering (Start Tethering, Take a Photo, Folder, Files to Copy, Open Folder), Start at Login, Open EPM2Mod…, Quit">
+<img src="../images/ui/webcam-menu.png" width="320" alt="The EPM2Mod menu in the menu bar: a small live picture, Webcam live, Camera about 31 °C, Webcam (Stop Webcam, Picture Size, Mirror, Copy Stream Address), Tethering (Start Tethering, Take Photo, Choose Folder, Files to Copy, Open Folder), Start at Login, Open EPM2Mod, Quit">
 
 ## Setup
 
@@ -44,7 +44,7 @@ Select the camera icon in the menu bar:
   - **Copy Stream Address**: copies the stream address for use in a streaming app.
 - **Tethering**: copies each photo you take to your Mac. See [Tethered shooting](tethered-shooting.md).
 - **Start at Login**: when checked, the icon reappears every time you log in.
-- **Open EPM2Mod…**: opens EPM2Mod for firmware, film simulations, or help.
+- **Open EPM2Mod**: opens EPM2Mod for firmware, film simulations, or help.
 - **Quit**: removes the icon until you log in again. Video apps do not receive a picture while the menu bar app is quit.
 
 For OBS, select **Start Webcam** in the menu, then add a **Media Source** with **Local File** unchecked, and paste the stream address (`http://127.0.0.1:8484/stream.mjpg`) as its **Input**. If OBS shows a black screen after 10 seconds, add a **Browser** source with `http://127.0.0.1:8484/` as its **URL** instead.
@@ -71,7 +71,7 @@ To remove EPM2Mod and every file it keeps on your Mac:
 | Camera battery is low | The camera does not charge over USB. Remove the battery, charge it in the camera's charger, reinsert it, and select **Start Webcam**. |
 | Webcam live: camera is warm | The webcam stays running. To let the camera cool down, select **Stop Webcam**. |
 | Camera is too hot | EPM2Mod stopped the webcam before the camera could shut itself off. Let the camera cool down, then select **Start Webcam**. |
-| Webcam firmware required | **Start Webcam** is unavailable. Select **Open EPM2Mod…**, choose **Set up webcam and tethering**, and follow **Install the firmware first**. |
+| Webcam firmware required | **Start Webcam** is unavailable. Select **Open EPM2Mod**, choose **Set up webcam and tethering**, and follow **Install the firmware first**. |
 | Webcam address in use | Another program is using the webcam's address. Quit that program, then select **Start Webcam**. |
 
 If your Mac rejected this copy of EPM2Mod during setup, get a new copy. Close EPM2Mod and move every EPM2Mod file in Downloads to the Trash. Then download EPM2Mod again and drag it to Applications to replace the old copy.

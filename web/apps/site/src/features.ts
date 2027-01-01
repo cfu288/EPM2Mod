@@ -251,7 +251,7 @@ export const features: Feature[] = [
     steps: [
       'In EPM2Mod, select Set up webcam and tethering, and follow its steps once.',
       'Connect the camera to your Mac and select MTP on the USB screen.',
-      'Select the camera icon in the menu bar, then Start Tethering, and choose a folder. Press the shutter button, or select Take a Photo.',
+      'Select the camera icon in the menu bar, then Start Tethering, and choose a folder. Press the shutter button, or select Take Photo.',
     ],
     screens: [
       { src: ui('tethered-shooting.png'), alt: 'The menu in the menu bar while tethering, with 12 photos copied' },
