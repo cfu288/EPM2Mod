@@ -30,7 +30,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let picture = NSImageView(frame: NSRect(x: 14, y: 6, width: 240, height: 135))
     lazy var preview = Preview { [weak self] jpeg in
         // decoded at thumbnail size: the stream's frames are 1920 wide
-        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 480]
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 720]
         guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
             let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
         else { return }
@@ -153,11 +153,22 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if open, rows.map(\.id) == built {
             // new words in an open menu: the row under the pointer stays
             for (row, entry) in zip(rows, menu.items) { fill(entry, row) }
+            fitPicture()
             return
         }
         built = rows.map(\.id)
         menu.removeAllItems()
         for row in rows { menu.addItem(entry(row)) }
+        fitPicture()
+    }
+
+    /// Make the live picture as wide as the menu, which grows with its longest row.
+    private func fitPicture() {
+        guard let frame = picture.superview, frame === menu.items.first?.view else { return }
+        frame.setFrameSize(NSSize(width: 268, height: 147))  // else the menu never gets narrower again
+        let width = max(268, menu.size.width)
+        frame.setFrameSize(NSSize(width: width, height: (width - 28) * 9 / 16 + 12))
+        picture.frame = frame.bounds.insetBy(dx: 14, dy: 6)
     }
 
     private func entry(_ row: Item) -> NSMenuItem {
