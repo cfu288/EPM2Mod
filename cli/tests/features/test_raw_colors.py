@@ -709,7 +709,7 @@ def test_a_new_preview(lab: Lab, p: Profile) -> None:
         lab.expect_event("raw_edit_table", way="replaced", why="too many arcs"),
     ):
         with lab.expect_event("raw_edit_add", weight=-60):
-            with lab.expect_event("raw_edit_add", weight=252):
+            with lab.expect_event("raw_edit_add", weight=85):
                 with lab.expect_event("raw_edit_end", result=0):
                     lab.key("OK", 8000)
     lab.key("MENU", 1500)  # back to the strip
@@ -821,7 +821,7 @@ def test_the_date_with_grain_and_mist(lab: Lab, p: Profile) -> None:
         ("raw_edit_crop", {"ratio": 8, "height": 1704}),
         ("raw_edit_start", {"grain": 60, "mist": 171}),
         ("raw_edit_date", {"step": "ready"}),
-        ("raw_edit_add", {"weight": 252}),
+        ("raw_edit_add", {"weight": 85}),
         ("raw_edit_end", {"result": 0}),
     )
     got = stamped(lab, (4608, 1704), list(done))

@@ -757,3 +757,67 @@ The error against the filter table of the target note is 3.8, before 2.0 (V, Pyt
 - `devcheck.py`: 48 developments, every picture taken is given back (V emulator). 216 runs of the RAW edit cases, the unit and component tests, `hookcheck`, `boot-test`
   and `update-path-test` pass. The Disable IBIS image passes the start-up checks with the menu comparison.
 - The full emulator set was not run. **Not run on the camera.** The case `mist` has new limits from `mist_raw.py`, about half to one and a half times its numbers.
+
+## 2027-01-01: Mist fitted to photos through a real filter (raw-edit-colors-12)
+
+The veil of raw-edit-colors-11 added light only. It had no softer contrast, and Low and High were hard to tell from Off on most photos. This version is fitted to
+five pairs of photos by other people, each without and with a Black Pro-Mist 1/4: lanterns at night, a yard in two lenses, a sky, and a harbor at night. The photos are
+for measuring only and are not in the repository.
+
+### What the pairs show
+
+- Dark places get lighter, and more so in a bright scene: the darkest 1 % goes from 1 to 4 at night, and from 41 to 79 under a bright sky.
+- Bright places get no brighter. The brightest 1 % is 247 and 242 for the lanterns, 254 and 254 for the sky.
+- About half of the scattered light spreads over the whole picture. An extra gain for the light of lamps did not make the fit better.
+- Beside a red lantern the dark gets red. In the two yard photos the colors fade to 77 to 86 % of their strength.
+
+### A target that was wrong
+
+A formula for a strong filter was the target for a short time. It added light around each bright surface, so windows and white paper grew into white areas without
+detail. No pair shows this. It is withdrawn, and nothing here was tuned to it. A plain mix of 2/3 photo and 1/3 blurred photo was wrong too: it made the
+lanterns gray (208, the real filter has 240).
+
+### The change
+
+- **The photo gets a weight below 256.** High is 171/256 of the photo and 85/256 of a layer, Low is 213 and 43, half as much. Olympus's own fourth pass of Soft Focus writes
+  two weights that add up to 256, 150 and 106, so the adder takes them (V, firmware code). Our use of it is U until a camera test.
+- **The brightness of the layer** is 136/256 of the blurred photo and a haze from the mean of the photo, which grows faster than the mean. From a brightness of 80 on, the layer
+  becomes more and more the small picture itself, so lanterns and white places stay bright.
+- **The color of the layer** is 150/256 of the place and 105/256 of its surroundings, more beside a light in the dark. So colors do not fade as they do with the real filter. This is a
+  choice, not a fit.
+- There is no lamp test, no square root and no change to R, G and B. `LAYER`, `SPLIT` and `TINT` are gone.
+- The log event `glow` has the mean brightness and the number of pixels of the small picture now, and `start` has the weight of the photo.
+
+### Result
+
+All at High, three aligned pairs, from `mist.py` (V, Python). "R, G, B model" is the other form that was fitted: 0.945 of the photo and light from the cubes of
+the brightness, for each of R, G and B alone.
+
+| | No filter | Real filter | R, G, B model | raw-edit-colors-12 |
+|---|---|---|---|---|
+| Mean difference from the real photo | 17.0 | 0 | 15.0 | 12.6 |
+| Difference of the tones: lanterns, yard, sky | 5.8, 11.4, 12.7 | 0 | 3.6, 6.0, 7.5 | 2.9, 3.8, 4.3 |
+| Lanterns | 247 208 199 | 240 188 179 | 237 202 195 | 239 199 190 |
+| Strong red | 184 58 31 | 160 59 39 | 183 65 39 | 168 54 29 |
+| Dark red beside the lanterns | 28 5 2 | 51 12 5 | 42 13 10 | 40 11 5 |
+| Color strength of the flower photo | 100 % | U | 78 to 79 % | 98 to 103 % |
+| Large near-white areas of our photos | 0 | U | -12 to -13 | -0.3 to -0.8 |
+
+In all photos and made scenes the share of pixels of 250 or more does not grow. The hue of the surfaces in our photos turns by 2.9 degrees or less.
+
+### What is open or worse
+
+- The glow in the dark is weaker than the real one: 40, not 51, beside the lanterns. A higher `COLOR` gives 42 to 45, but makes the daylight photos up to 21 % more colorful.
+- The glow beside a small lamp is weak: on the made chart 12 in brightness and 5 in color at High. raw-edit-colors-11 had 34 in brightness, on an earlier chart.
+- Black under a bright sky rises to 63, the real filter's to 79.
+- Small bright lights lose brightness, 18 for the headlights at dusk. The real filter takes 8 to 44 from small lights in the three pairs.
+- The numbers for longer lenses are not measured.
+
+### Checks
+
+- `mist_check.py`: `GLOW` equals `mist.py` in every byte for ten pictures (V emulator). It takes 3 to 5 million instructions, a quarter or less of raw-edit-colors-11. The time on the
+  camera is U.
+- `devcheck.py` passes, and every picture taken is given back (V emulator). The 216 runs of the RAW edit cases, the unit and component tests, `hookcheck`, `boot-test`
+  and `update-path-test` pass. The Disable IBIS image passes the start-up checks with the menu comparison.
+- The full emulator set was not run. **Not run on the camera.** The case `mist` develops the new chart and has limits of about half to one and a half times the numbers from `mist_raw.py`.
+- The code of raw-edit-colors uses 7313 B, and 385 B are left in its blocks. Nothing new is in segment 1 or the kernel range.
