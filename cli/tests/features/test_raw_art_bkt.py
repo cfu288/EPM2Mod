@@ -105,10 +105,10 @@ def with_entries(*entries: int):  # type: ignore[no-untyped-def]
 
 
 def bake(lab: Lab) -> None:
-    """OK for the preview, then Yes, and 1 s more, in which another JPEG would start."""
+    """OK for the preview, then Yes, and 5 s more, in which another JPEG would be saved."""
     shows(lab, "OK", LIST_SHOWS, ms=8000)
     shows(lab, "OK", LIST_SHOWS, PHOTO_SHOWS, ms=15000)
-    lab.ask("run", ms=1000)
+    lab.ask("run", ms=5000)
 
 
 def develop(lab: Lab) -> int:
