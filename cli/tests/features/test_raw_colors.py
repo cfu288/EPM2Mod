@@ -29,7 +29,7 @@ from test_raw_art_bkt import ART_BKT, CURSOR, CUSTOM1, CUSTOM1_MODE, PIN_HOLE, p
 from test_raw_saturation import SATURATION, reset, take_jpegs
 from test_raw_sharpness import CUSTOM2, DEVELOPS, ROW, SHARP, no_display
 
-from epm2mod import camprim, camrecipes
+from epm2mod import camprim, camrecipes, camrun
 from epm2mod.looks import lookfile, records
 from epm2mod.lutcheck import DEVELOP
 from epm2mod.paths import RepoPaths
@@ -1626,8 +1626,9 @@ def test_jpeg_edit_and_an_upright_photo(c: CameraCase) -> None:
         c.notes[f"{name}, after OK"] = c.env.screenshot(c.lab)
         c.lab.wait(2)
         c.notes[f"{name}, 2 s later"] = c.env.screenshot(c.lab)
-    c.lab.live_view()
     if env:
+        # the camera deletes no file from a menu, and live_view can press MENU once too often, which opens the mode screen
+        camrun.to_live_view(c.env.link, c.lab.wait, camrun.PACE)
         jpeg = {
             f.handle: (f.path, f.size)
             for f in c.lab.files()
@@ -1635,6 +1636,8 @@ def test_jpeg_edit_and_an_upright_photo(c: CameraCase) -> None:
         }
         env.move(jpeg)
         restart_camera(c)  # the RAW is the last picture again
+    else:
+        c.lab.live_view()
     c.lab.press("PLAY")
     c.lab.wait(3)
     c.lab.press("OK DOWN DOWN DOWN DOWN OK")
