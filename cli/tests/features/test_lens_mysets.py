@@ -72,6 +72,8 @@ SLEEP = (0x2002, 0x0002, 0x1000, 0x1003)
 ASK_MODE = 0x7ECD363D
 #: The Myset badge of live view: data-model block 37, byte 6 (0 none, 2 to 5 = My1 to My4).
 BADGE_BLOCK, BADGE = 37, 6
+#: What live view shows, which INFO changes, and its value for the icons.
+LIVE_VIEW_INFO, INFORMATION = 28, 1
 #: The log's switch (2 = Off) and the routine that writes a record; its first argument is the event's id.
 LOG_ON, EVENTS = 0xBE4FD042, {2835, 2836, 2837}
 #: Lens models: the id's first four bytes, the widest and the longest focal length.
@@ -131,6 +133,8 @@ def attached(lab: Lab, p: Profile) -> None:
     """Mysets 1 and 2 saved, Fn on Myset1, no link, the row Off, and a lens attached: on a camera, its own."""
     if isinstance(lab, CameraLab):
         name_rows(lab)
+        # Image Only (0) hides the Myset badge 3 s after each mode change
+        lab.ask("put", values={LIVE_VIEW_INFO: INFORMATION})
         if any(links(lab)):
             raise NotRun(
                 "a lens is linked to a Myset: this case would take the link away"
