@@ -6,6 +6,7 @@ import fcntl
 import http.client
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -202,3 +203,10 @@ def test_the_pi_camera_is_busy(tmp_path: Path) -> None:
         assert rig.photo is None and "Another program" in tool.body(rig)
     rig.take_photo()
     assert rig.photo and rig.photo[1] == b"\xff\xd8ok"
+
+
+def test_the_look_of_the_other_pages() -> None:
+    """The page has the fonts and colors of the website: its copy of the theme holds the same values."""
+    theme = (ROOT / "web/packages/ui/src/theme.css").read_text()
+    copied = re.findall(r"(--(?:font|color)-[a-z-]+): ?([^;}]+)", tool.STYLE)
+    assert copied and [f"{name}: {value.strip()}" for name, value in copied if f"{name}: {value.strip()};" not in theme] == []

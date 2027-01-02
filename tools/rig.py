@@ -377,7 +377,7 @@ def body(rig: Rig) -> str:
             if verdict == "PASS":
                 why = ""
             else:
-                why = f'<br><span class="why">{e(r.get("reason", ""))}</span>'
+                why = f'<span class="why">{e(r.get("reason", ""))}</span>'
             rows.append(
                 f'<li><b>{e(run.name(r["id"]))}</b> <span class="soft">{span(r.get("seconds", 0))}</span><br>{e(sentence)}{why}</li>'
             )
@@ -399,20 +399,33 @@ def body(rig: Rig) -> str:
     return "\n".join(out)
 
 
+#: The look of the website and the installer (docs/dev/design-system.md): the fonts and colors of web/packages/ui/src/theme.css.
+#: A copy, because this page has no build step.
 STYLE = """
-:root{color-scheme:light dark;--soft:light-dark(#555,#aaa);--line:light-dark(#d5d5d5,#444);--bad:light-dark(#b00020,#ff8a80);
---good:light-dark(#14692c,#7ddc93)}
-body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:0 auto;padding:1rem;overflow-wrap:anywhere}
-h1{font-size:1.5rem;line-height:1.25;margin:.5rem 0}h2{font-size:1.1rem;margin:0}p{margin:.4rem 0}
-.soft{color:var(--soft)}.link{color:var(--good)}.lost,.why{color:var(--bad)}.lost{font-weight:bold}
-progress{width:100%;height:1rem;accent-color:var(--good)}
-dl{display:flex;gap:.5rem;margin:1rem 0}dl div{flex:1;border:1px solid var(--line);border-radius:.5rem;padding:.5rem}
-dt{color:var(--soft)}dd{margin:0;font-size:1.6rem;font-weight:bold}.FAIL dd{color:var(--bad)}.PASS dd{color:var(--good)}
-section,details{border-top:1px solid var(--line);padding:.8rem 0}summary{font-size:1.1rem;font-weight:bold;cursor:pointer}
-ul{list-style:none;padding:0;margin:.5rem 0}li{padding:.4rem 0}button{font:inherit;padding:.6rem 1rem}
+@font-face{font-family:Sora;font-weight:800;src:url(/sora.woff2)}
+:root{--font-sans:'Helvetica Neue', Arimo, Helvetica, Arial, sans-serif;--font-display:Sora, 'Helvetica Neue', Arimo, sans-serif;
+--color-ink:#000;--color-ink-soft:#444;--color-rule:#ccc;--color-track:#ececec}
+body{font:16px/1.5 var(--font-sans);color:var(--color-ink);background:#fff;margin:0;overflow-wrap:anywhere}
+header{border-bottom:1px solid var(--color-rule);padding:.8rem 1rem}header b,h1,h2,dd{font-family:var(--font-display);font-weight:800}
+header b{font-size:1.25rem;margin-right:.75rem}main,#gone{max-width:46rem;margin:0 auto;padding:1rem}
+h1{font-size:1.875rem;line-height:1.2;margin:.5rem 0}h2{font-size:1.25rem;margin:0}p{margin:.4rem 0}
+.soft{color:var(--color-ink-soft)}.link{font-size:.875rem}.lost{font-weight:bold}
+.lost,.why{border-left:4px solid var(--color-ink);padding-left:.75rem}.why{display:block;margin-top:.25rem}
+progress{appearance:none;display:block;width:100%;height:.75rem;border:0;background:var(--color-track)}
+progress::-webkit-progress-bar{background:var(--color-track)}progress::-webkit-progress-value{background:var(--color-ink)}
+progress::-moz-progress-bar{background:var(--color-ink)}
+dl{display:flex;gap:.5rem;margin:1rem 0}dl div{flex:1;border:1px solid var(--color-rule);padding:.5rem .75rem}
+dt{color:var(--color-ink-soft);font-size:.875rem}dd{margin:0;font-size:1.6rem}dl .FAIL{border-color:var(--color-ink)}
+section,details{border-top:1px solid var(--color-ink);padding:.8rem 0}summary{font-size:1.1rem;font-weight:bold;cursor:pointer}
+ul{list-style:none;padding:0;margin:.5rem 0}li{padding:.6rem 0}li+li{border-top:1px solid var(--color-rule)}
+button{font:inherit;color:#fff;background:var(--color-ink);border:1px solid var(--color-ink);padding:.75rem 1.5rem;cursor:pointer}
+button:hover{color:var(--color-ink);background:#fff}button:disabled{color:var(--color-ink-soft);background:#fff;
+border-color:var(--color-rule);cursor:not-allowed}:focus-visible{outline:2px solid var(--color-ink);outline-offset:2px}
 .photo{position:relative;aspect-ratio:1612/1000;overflow:hidden}
 .photo img{position:absolute;top:50%;left:50%;width:62.03%;transform:translate(-50%,-50%) rotate(90deg)}
 """
+#: The font of the titles, when the web workspace is installed. Without it the page uses the next font of the list.
+SORA = "web/node_modules/@fontsource/sora/files/sora-latin-800-normal.woff2"
 #: Gets the content again every 5 s, and keeps the lists as the reader left them.
 SCRIPT = """
 let good = Date.now();
@@ -439,7 +452,7 @@ def page(rig: Rig) -> str:
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
         '<title>Camera rig</title><link rel="stylesheet" href="/style.css"><script src="/page.js" defer></script>'
-        f'<body><p id="gone" class="lost" role="alert" hidden></p><main>{body(rig)}</main></body></html>'
+        f'<body><header><b>EPM2Mod</b><span class="soft">Camera rig</span></header><p id="gone" class="lost" role="alert" hidden></p><main>{body(rig)}</main></body></html>'
     )
 
 
@@ -457,7 +470,7 @@ def handler(rig: Rig, hosts: set[str]) -> type[BaseHTTPRequestHandler]:
         def answer(self, status: int, kind: str = "text/plain", data: bytes = b"", **headers: str) -> None:
             """Send one answer that no browser keeps and no other page shows."""
             self.send_response(status)
-            policy = "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; "
+            policy = "default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; "
             policy += "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
             sent = {
                 "Content-Type": f"{kind}; charset=utf-8" if kind.startswith("text/") else kind,
@@ -488,6 +501,9 @@ def handler(rig: Rig, hosts: set[str]) -> type[BaseHTTPRequestHandler]:
             path = urlsplit(self.path).path
             if path == "/style.css":
                 return self.answer(200, "text/css", STYLE.encode())
+            if path == "/sora.woff2":
+                font = next((f for d in Path(__file__).resolve().parents if (f := d / SORA).is_file()), None)
+                return self.answer(200, "font/woff2", font.read_bytes()) if font else self.answer(404)
             if path == "/page.js":
                 return self.answer(200, "text/javascript", SCRIPT.encode())
             if path == "/photo.jpg" and rig.photo:
