@@ -123,6 +123,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # The tests read the list of released firmware from the release tags.
       - name: Set up the tools
         if: inputs.kind == 'rc'
         uses: ./.github/actions/setup
