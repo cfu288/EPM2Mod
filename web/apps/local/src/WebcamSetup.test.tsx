@@ -209,6 +209,7 @@ it('A2: no camera shows the cause, the connect steps and Check again', async () 
   )
   expect(screen.getByRole('button', { name: 'Check again' })).toBeVisible()
   expect(screen.getByText(/select MTP and press OK/)).toBeVisible()
+  expect(screen.getByText(/EPM2Mod Camera Helper access files on a removable volume, select Allow/)).toBeVisible()
 })
 
 it('A5: once set up, the card says so and Remove webcam and tethering takes it back to Set up webcam and tethering', async () => {

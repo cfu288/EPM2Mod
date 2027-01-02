@@ -286,6 +286,14 @@ def _hello(wrap: HelperWrap) -> dict[str, Any]:
 
 #: The start of the helper's message when it finds no camera (ptp_helper.swift, ``open``).
 NO_CAMERA = "no Olympus camera in USB mode MTP"
+#: The error when a restarted helper still sees no camera that macOS lists: macOS gives the Removable Volumes permission
+#: to each program, and a helper without it sees none (macOS 15.7, 2027-01-01: a new build at a new path, signed or not).
+HIDDEN = (
+    "your Mac hides the camera from EPM2Mod: open System Settings, go to Privacy & Security, then Files & Folders, and "
+    "turn on Removable Volumes for EPM2Mod Camera Helper. If it is not in the list, "
+    + camlink.REPLUG
+    + ". When your Mac asks about a removable volume, select Allow"
+)
 
 
 def camera_on_usb(product: int = camshell.MTP_PID) -> bool:
@@ -378,7 +386,12 @@ def open_mtp(
         time.sleep(0.2)
         if _inode(sock) not in (None, old):
             break
-    return _plain(lambda: _open_mtp(allow, sock))
+    try:
+        return _plain(lambda: _open_mtp(allow, sock))
+    except StartError as error:
+        if str(error).startswith(NO_CAMERA) and camera_on_usb():
+            raise StartError(HIDDEN) from None
+        raise
 
 
 #: How long a client of the agent's socket waits for the hello: the agent opens the camera in at most 5 s

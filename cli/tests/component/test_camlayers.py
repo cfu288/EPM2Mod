@@ -301,6 +301,29 @@ class WedgedAgent(unittest.TestCase):
         self.assertIsInstance(got, camlink.StartError)
 
 
+class HiddenCamera(unittest.TestCase):
+    """macOS lists the camera and the restarted helper still sees none: the permission is missing (2027-01-01)."""
+
+    def error(self, on_usb: list[bool]) -> str:
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as folder:
+            sock = Path(folder) / "ptp-agent.sock"
+            sock.touch()
+            with mock.patch.object(macptp, "_open_mtp", side_effect=camlink.StartError(macptp.NO_CAMERA + ": x")), \
+                    mock.patch.object(macptp, "camera_on_usb", side_effect=on_usb), \
+                    mock.patch.object(macptp.subprocess, "run"), mock.patch.object(macptp.time, "sleep"), \
+                    self.assertRaises(camlink.StartError) as caught:
+                macptp.open_mtp(ALLOW, sock)
+        return str(caught.exception)
+
+    def test_names_the_permission(self) -> None:
+        self.assertEqual(self.error([True, True]), macptp.HIDDEN)
+
+    def test_a_camera_unplugged_meanwhile_is_no_camera(self) -> None:
+        self.assertTrue(self.error([True, False]).startswith(macptp.NO_CAMERA))
+
+
 class LeftSocket(unittest.TestCase):
     """An unloaded agent's socket is no running agent (soak 045: the server's stop left it, and the next read said
     "restarting it", then "no Olympus camera in USB mode MTP" with the camera in MTP)."""

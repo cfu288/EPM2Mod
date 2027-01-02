@@ -11,6 +11,7 @@ You only need to set up the webcam and [tethering](tethered-shooting.md) once. T
 1. Drag EPM2Mod into your Applications folder, then open it from there.
 2. Select **Set up webcam and tethering**.
 3. **Connect the camera:** turn the camera off, connect its USB cable to your Mac, and turn the camera back on. On the camera's USB screen, select **MTP** and press **OK**. Then select **Check the camera**.
+   - If your Mac asks to let **EPM2Mod Camera Helper** access files on a removable volume, select **Allow**. EPM2Mod uses this helper to reach the camera over USB.
    - If the camera needs the webcam firmware, select **Install the firmware first** and follow the installer. The final screen returns you to setup. To check the camera's firmware version, go to **MENU → SETUP → wrench tab → Firmware**.
 4. **Turn on the menu bar app:** select **Turn on the menu bar app**. A camera icon appears in the menu bar and reappears each time you log in.
 5. **Allow the camera on this Mac:** select **Allow the camera**. Your Mac prompts you once to allow the camera:
@@ -68,6 +69,7 @@ To remove EPM2Mod and every file it keeps on your Mac:
 | The menu says | Do this |
 |---|---|
 | No camera connected | The camera is not connected, is not in MTP mode, or has a dead battery. Turn the camera off, plug in the cable, turn it back on, and choose MTP. If the USB screen does not appear, set **MENU → SETUP → gears tab → U → USB Mode → Auto**. If your menu has no Custom Menu, first set **MENU → SETUP → wrench tab → Menu Display → Custom Menu → On**. If you selected Storage by mistake, unplug the cable and plug it back in while the camera is off. |
+| Your Mac hides the camera from EPM2Mod | Open **System Settings → Privacy & Security → Files & Folders** and turn on **Removable Volumes** for **EPM2Mod Camera Helper**. If it is not in the list, turn the camera off, plug the cable in again, turn the camera on, and choose MTP. When your Mac asks about a removable volume, select **Allow**. |
 | Camera battery is low | The camera does not charge over USB. Remove the battery, charge it in the camera's charger, reinsert it, and select **Start Webcam**. |
 | Webcam live: camera is warm | The webcam stays running. To let the camera cool down, select **Stop Webcam**. |
 | Camera is too hot | EPM2Mod stopped the webcam before the camera could shut itself off. Let the camera cool down, then select **Start Webcam**. |
