@@ -29,7 +29,7 @@ EPM2Mod is custom firmware for the Olympus PEN **E-PM2**. It focuses on camera e
 
 ## Landscape of Olympus custom firmware
 
-Olympus released the E-PM2 in 2012. The [landscape page](docs/reference/landscape.md) lists other Olympus custom firmware projects. One of them is [pen-ep-mods](https://github.com/Ilia/pen-ep-mods). It ports EPM2Mod to the E-P1, E-P2, and E-P3.
+Olympus released the E-PM2 in 2012. The [landscape page](docs/reference/landscape.md) lists other Olympus custom firmware projects.
 
 [![A timeline of Olympus and OM SYSTEM cameras that have custom firmware projects, one lane per TruePic generation, from the E-P1 in 2009 to the OM-5 Mark II in 2025](docs/images/landscape.png)](docs/reference/landscape.md)
 
