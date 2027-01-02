@@ -70,7 +70,8 @@ because a small computer can lose frames of the stream.
    uv run python tools/rig.py run NAME HEX --when release --due
    ```
 
-   The Pi turns on the lamp and checks the build first. When one of them fails, no test starts.
+   The Pi first turns on the lamp, and checks the build and that USB Mode is MTP. When one of them fails, no test starts, and the
+   command says why.
 4. Copy the results into your checkout, and commit them:
 
    ```sh

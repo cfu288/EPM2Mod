@@ -152,6 +152,9 @@ def same_commit(commit: str) -> None:
         raise Refused("the rig has another commit: run sync first")
 
 
+SET_MTP = "cd ~/epm2mod && PYTHONPATH=cli/src ~/epm2-venv/bin/python tools/rig/usb_mode.py --set"
+
+
 def tests(build: str, sha256: str, commit: str, options: list[str]) -> int:
     """The camera tests: lamp on, the right build, pytest, and the camera back on its USB screen."""
 
@@ -165,6 +168,9 @@ def tests(build: str, sha256: str, commit: str, options: list[str]) -> int:
         job.put("step", name="Checking which build the camera runs")
         if job.call(PYTHON, "-m", "epm2mod", "camera", "state", "--expect-build", build):
             raise Refused(f"the camera does not answer over USB, or it does not run {build}")
+        job.put("step", name="Checking that USB Mode is MTP")
+        if job.call(PYTHON, ROOT / "tools" / "rig" / "usb_mode.py"):
+            raise Refused(f"USB Mode is not MTP, so a restart can stop at the USB menu. To set it, run on the rig: {SET_MTP}")
         ready("the tests are loading")
         job.put("step", name="Loading the tests, which can take 10 minutes")
         words: list[str | Path] = [PYTHON, "-m", "pytest", "-o", "addopts=", "-p", "run_report", "--on", "camera"]
