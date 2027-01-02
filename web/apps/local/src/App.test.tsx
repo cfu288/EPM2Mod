@@ -113,7 +113,6 @@ function server(cards = [CARD]) {
           sha256: BUILD.sha256,
           card: body.card,
           no_stabilizer: body.no_stabilizer === true,
-          kept: null,
           files,
           camera_steps: cameraSteps(body),
           slots: body.choices.map((choice, index) => ({
@@ -164,9 +163,9 @@ describe('the local app', () => {
     await next(user)
     expect(screen.getByRole('radio', { name: 'EPM2Mod' })).toBeChecked()
     await next(user)
-    expect(screen.getByRole('heading', { name: 'Film simulations' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Add film simulations?' })).toBeInTheDocument()
     expect(screen.getByText(/derived from/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Use the default film simulations' }))
+    await user.click(screen.getByRole('button', { name: 'Add film simulations' }))
     expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path, no_stabilizer: false }])
     expect(await screen.findByRole('heading', { name: 'Install on the camera' })).toBeInTheDocument()
     const steps = await screen.findByRole('list', { name: 'Install steps' })
@@ -192,33 +191,71 @@ describe('the local app', () => {
   const held = DEFAULT.map((choice, i): HeldLook => {
     const id = choice.split('=')[1] ?? ''
     return i === 1
-      ? { film: 'My LUT', choice: 'own-1', record: btoa('\0'.repeat(1708)) }
-      : { film: id, choice: id, record: null }
+      ? { film: 'My LUT', choice: 'own-1', record: btoa('\0'.repeat(1708)), revision: 0, newest: 0 }
+      : { film: id, choice: id, record: null, revision: 1, newest: 1 }
   })
 
-  it('starts from the look pack on the card, and carries an own LUT over', async () => {
+  /** The same, with a newer version of ART 1. */
+  const older = held.map((look, i) => (i === 0 ? { ...look, newest: 2 } : look))
+
+  it('shows each newer version, and Update writes the list', async () => {
+    const made = server([{ ...CARD, looks: older }])
+    const user = userEvent.setup()
+    render(<App />)
+    await toFilms(user)
+    expect(screen.getByRole('heading', { name: 'Update your film simulations?' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'On your SD card' })).toHaveTextContent('v1 → v2')
+    expect(screen.getAllByText(/→ v/)).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Update' }))
+    expect((made as MakeBody[])[0]?.choices).toEqual(DEFAULT.map((choice, i) => (i === 1 ? 'ART2=own-1' : choice)))
+  })
+
+  it('offers no update when every version is the newest', async () => {
     const made = server([{ ...CARD, looks: held }])
     const user = userEvent.setup()
     render(<App />)
     await toFilms(user)
-    expect(screen.getByRole('heading', { name: 'Film simulations from your SD card' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Your film simulations are up to date' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Update' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Keep current' }))
+    expect(made).toMatchObject([{ choices: [] }])
+  })
+
+  it('creates a new list from the defaults, and edits the card list after that', async () => {
+    server([{ ...CARD, looks: held }])
+    const user = userEvent.setup()
+    render(<App />)
+    await toFilms(user)
+    await user.click(screen.getByRole('button', { name: 'create a new one' }))
+    expect(screen.queryByRole('button', { name: 'Move ART 2, My LUT' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    await user.click(screen.getByRole('button', { name: 'edit this list' }))
+    expect(screen.getByRole('button', { name: 'Move ART 2, My LUT' })).toBeInTheDocument()
+  })
+
+  it('starts from the look pack on the card, and carries an own LUT over', async () => {
+    const made = server([{ ...CARD, looks: older }])
+    const user = userEvent.setup()
+    render(<App />)
+    await toFilms(user)
+    expect(screen.getByRole('heading', { name: 'Update your film simulations?' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'On your SD card' })).toHaveTextContent('ART 2My LUT')
-    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.click(screen.getByRole('button', { name: 'edit this list' }))
     await user.click(screen.getByRole('button', { name: 'Move ART 2, My LUT' }))
     await user.click(screen.getByRole('button', { name: 'Back' }))
-    await user.click(screen.getByRole('button', { name: 'Use these film simulations' }))
+    await user.click(screen.getByRole('button', { name: 'Update' }))
     expect((made as MakeBody[])[0]?.choices[1]).toBe('ART2=own-1')
   })
 
-  it('Firmware only writes no film simulations, and a reload comes back to the Install step until Home', async () => {
+  it('Skip writes no film simulations, and a reload comes back to the Install step until Home', async () => {
     const made = server([{ ...CARD, looks: held }])
     const user = userEvent.setup()
     const page = render(<App />)
     await toFilms(user)
-    await user.click(screen.getByRole('button', { name: 'Firmware only' }))
+    await user.click(screen.getByRole('button', { name: 'Keep current' }))
     expect(made).toMatchObject([{ firmware: 'epm2mod', choices: [] }])
     expect(await screen.findByText(/Film simulations already in your camera keep working/)).toHaveTextContent(
-      'the camera loads that one',
+      'has not changed',
     )
     page.unmount()
     const again = render(<App />)
@@ -237,12 +274,12 @@ describe('the local app', () => {
     await toFilms(user)
     const card = cards.pop()
     expect(await screen.findByText('Put the SD card back to continue.', {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Use these film simulations' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Keep current' })).toBeDisabled()
     expect(screen.getByRole('region', { name: 'On your SD card' })).toHaveTextContent('My LUT')
     if (card) cards.push(card)
     await waitFor(
       () => {
-        expect(screen.getByRole('button', { name: 'Use these film simulations' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: 'Keep current' })).toBeEnabled()
       },
       { timeout: 3000 },
     )
@@ -300,7 +337,7 @@ describe('the local app', () => {
     // back on the step, the chosen option is in view
     expect(screen.getByRole('checkbox', { name: 'Disable IBIS' })).toBeVisible()
     await next(user)
-    await user.click(screen.getByRole('button', { name: 'Use the default film simulations' }))
+    await user.click(screen.getByRole('button', { name: 'Add film simulations' }))
     expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path, no_stabilizer: true }])
     expect(await screen.findByText('EPM2Mod with IBIS disabled is on the SD card.')).toBeInTheDocument()
   })
@@ -347,7 +384,7 @@ describe('the local app', () => {
     await user.selectOptions(select, OTHER.path)
     await next(user)
     await next(user)
-    await user.click(screen.getByRole('button', { name: 'Use the default film simulations' }))
+    await user.click(screen.getByRole('button', { name: 'Add film simulations' }))
     expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: OTHER.path, no_stabilizer: false }])
   })
 
@@ -399,7 +436,7 @@ describe('the local app', () => {
     render(<App />)
     await next(user)
     await next(user)
-    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.click(screen.getByRole('button', { name: 'edit this list' }))
     expect(screen.getByText('12 film simulations · 0 Olympus art filters')).toBeInTheDocument()
     expect(
       screen.getByText(/^Add puts a film simulation into ART 1, in place of .+\. Select another row of the menu/),
@@ -416,7 +453,7 @@ describe('the local app', () => {
     render(<App />)
     await next(user)
     await next(user)
-    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.click(screen.getByRole('button', { name: 'edit this list' }))
     await user.click(screen.getByRole('button', { name: /^Move ART 3, / }))
     expect(screen.getByText(/^Add puts a film simulation into ART 3, in place of /)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add Fujifilm C200 to ART 3' }))
@@ -431,7 +468,7 @@ describe('the local app', () => {
     render(<App />)
     await next(user)
     await next(user)
-    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.click(screen.getByRole('button', { name: 'edit this list' }))
     await user.click(screen.getByRole('button', { name: 'Remove Kodak Kodachrome 64 from ART 6' }))
     const row = screen.getByRole('button', { name: 'Move ART 6, Pin Hole' }).closest('li')
     expect(row).toHaveTextContent('Pin HoleOlympus art filter')
@@ -460,7 +497,7 @@ describe('the local app', () => {
     await user.click(await screen.findByRole('radio', { name: /Download a zip/ }))
     await next(user)
     await next(user)
-    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.click(screen.getByRole('button', { name: 'edit this list' }))
     await user.click(screen.getByRole('button', { name: 'Remove Kodak Gold 200 from ART 2' }))
     expect(screen.getByText('11 film simulations · 1 Olympus art filter')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^Add Fujifilm C200 to ART/ }))

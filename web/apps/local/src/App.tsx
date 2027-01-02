@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useReducer, useRef, useState } from 'react'
 import { ArrowDownTrayIcon, ArrowPathIcon, ChevronRightIcon } from '@heroicons/react/20/solid'
 import {
+  PRESET,
   choicesOf,
   filmById,
   firmwareOf,
@@ -166,7 +167,7 @@ function BackButton({ onClick }: { onClick: () => void }) {
 }
 
 /** What each of the 12 ART entries holds, in two columns: a film simulation by the name the camera shows, or its Olympus art filter. */
-function ArtMenu({ title, slots }: { title: string; slots: ArtSlot[] }) {
+function ArtMenu({ title, slots, updates }: { title: string; slots: ArtSlot[]; updates?: readonly string[] }) {
   const id = useId()
   return (
     <section aria-labelledby={id}>
@@ -182,6 +183,7 @@ function ArtMenu({ title, slots }: { title: string; slots: ArtSlot[] }) {
                 {slot.entry} <span className="text-muted">· Olympus art filter</span>
               </span>
             )}
+            {updates?.[slot.art - 1] && <span className="font-bold">{updates[slot.art - 1]}</span>}
           </li>
         ))}
       </ol>
@@ -385,72 +387,104 @@ function FilmsStep(props: {
   base: Base
   looks: Looks
   customizing: boolean
-  onCustomize: (on: boolean) => void
+  onCustomize: (on: boolean, editing?: State['editing']) => void
   /** The files can be made now: the card is in. */
   ready: boolean
   onBuild: (list: List) => void
   onBack: () => void
 }) {
-  if (!props.customizing && !props.only)
+  if (!props.customizing && !props.only) {
+    const { fromCard, updates } = props.base
+    const old = updates.some((update) => update !== '')
+    const skip = (
+      <button
+        type="button"
+        disabled={!props.ready}
+        onClick={() => {
+          props.onBuild('none')
+        }}
+        className={fromCard && !old ? primary : secondary}
+      >
+        {fromCard ? 'Keep current' : 'Skip'}
+      </button>
+    )
     return (
       <Step
-        title={props.base.fromCard ? 'Film simulations from your SD card' : 'Film simulations'}
+        title={
+          !fromCard
+            ? 'Add film simulations?'
+            : old
+              ? 'Update your film simulations?'
+              : 'Your film simulations are up to date'
+        }
         actions={
           <>
             <BackButton onClick={props.onBack} />
-            <button
-              type="button"
-              onClick={() => {
-                props.onCustomize(true)
-              }}
-              className={secondary}
-            >
-              Customize
-            </button>
-            <button
-              type="button"
-              disabled={!props.ready}
-              onClick={() => {
-                props.onBuild('base')
-              }}
-              className={primary}
-            >
-              {props.base.fromCard ? 'Use these film simulations' : 'Use the default film simulations'}
-            </button>
+            {skip}
+            {(old || !fromCard) && (
+              <button
+                type="button"
+                disabled={!props.ready}
+                onClick={() => {
+                  props.onBuild('base')
+                }}
+                className={primary}
+              >
+                {fromCard ? 'Update' : 'Add film simulations'}
+              </button>
+            )}
           </>
         }
       >
         <p>
-          {props.base.fromCard && 'These are your film simulations with their latest colors. '}
-          When you load these film simulations on the camera, they replace all 12 entries of the ART menu. Select
-          Customize to choose others{props.base.fromCard && ', go back to the defaults,'} or keep stock Olympus art
-          filters.
+          {!fromCard
+            ? 'You can add these film simulations to the ART menu of your camera. After the firmware update, you load them on the camera, and they replace all 12 entries of the ART menu. If you skip this step, the ART menu stays as it is.'
+            : old
+              ? 'Some film simulations on your SD card have newer versions. If you select Update, load them on the camera after the firmware update. If you select Keep current, the film simulations in your camera stay as they are.'
+              : 'The look pack on your SD card has the newest versions. The film simulations in your camera stay as they are.'}
         </p>
         <ArtMenu
-          title={props.base.fromCard ? 'On your SD card' : 'The default film simulations'}
+          title={fromCard ? 'On your SD card' : 'The default film simulations'}
           slots={menuOf(props.base.choices)}
+          updates={updates}
         />
         <p className="text-sm">
-          To install the firmware without film simulations, select{' '}
+          To choose other film simulations,{' '}
           <button
             type="button"
-            disabled={!props.ready}
             onClick={() => {
-              props.onBuild('none')
+              props.onCustomize(true, 'base')
             }}
             className="underline"
           >
-            Firmware only
+            edit this list
           </button>
+          {fromCard && (
+            <>
+              {' '}
+              or{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  props.onCustomize(true, 'default')
+                }}
+                className="underline"
+              >
+                create a new one
+              </button>{' '}
+              from the defaults
+            </>
+          )}
           .
         </p>
         <FilmCredit />
       </Step>
     )
+  }
   const { looks } = props
   return (
     <Step
-      title={props.only ? 'Choose the film simulations' : 'Customize the film simulations'}
+      title="Choose the film simulations"
       actions={
         <>
           <BackButton
@@ -650,15 +684,12 @@ function InstallStep(props: {
           )}
         </ol>
       </Suspense>
-      {job.kept !== null && (
-        <p className="border-ink border-l-4 pl-3">Your previous look pack is still on the card as {job.kept}.</p>
-      )}
       {job.firmware === 'epm2mod' && job.slots.length === 0 && (
         <p>
           Film simulations already in your camera keep working. To update them or add new ones, open the installer again
           and select Film simulations only.
           {props.hadPack &&
-            ' Your SD card has a look pack from before. If you use Load Looks, the camera loads that one.'}
+            ' The look pack on your SD card has not changed. To load it on a camera that does not have it yet, go to MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load → OK.'}
         </p>
       )}
       {job.slots.length > 0 && <ArtMenu title="The ART menu after Load Looks" slots={job.slots} />}
@@ -846,8 +877,8 @@ function Installer(props: {
           base={state.base}
           looks={looks}
           customizing={state.customizing}
-          onCustomize={(on) => {
-            dispatch({ type: 'customize', on })
+          onCustomize={(on, editing) => {
+            dispatch({ type: 'customize', on, editing })
           }}
           ready={canMake(state)}
           onBuild={startBuild}
@@ -1292,8 +1323,8 @@ export default function App() {
   )
   const start = useRef(installerLooks.start)
   useEffect(() => {
-    start.current(slotsOf(base.choices))
-  }, [base])
+    start.current(slotsOf(installer.editing === 'default' ? PRESET : base.choices))
+  }, [base, installer.editing])
 
   useEffect(() => {
     void probe().then(({ device: first, ...found }) => {

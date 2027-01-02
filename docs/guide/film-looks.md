@@ -35,7 +35,7 @@ Each load replaces the previous one. Any ART entry left out of the look pack rev
 
 When you update EPM2Mod, the film simulations in your camera stay the same until you use **Load Looks**.
 
-If your SD card already has a look pack, **Install or update firmware** starts from its film simulations, including your own LUTs. To install only the firmware, select **Firmware only** at the Film simulations step. If you write a look pack without one of your LUTs, the installer keeps the old file on the card as `EPM2LOOK-1.BIN`.
+If your SD card already has a look pack, **Install or update firmware** shows its film simulations, including your own LUTs. When a film simulation has a newer version, the installer shows both versions, and you select **Update** or **Keep current**. To choose other film simulations, edit the list or create a new one from the defaults. The new look pack replaces the one on the card.
 
 To keep an Olympus art filter, remove the film simulation from its row (**×**) in the installer. On the command line, pass `--film ART6=olympus`.
 
