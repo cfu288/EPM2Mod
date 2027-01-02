@@ -291,7 +291,7 @@ class LabLink:
 
     def peek(self, address: int, length: int) -> bytes:
         """Memory, at the cached address of the uncached view."""
-        at = address - 0x40000000 if 0xA0000000 <= address < 0xB0000000 else address
+        at = address - 0x40000000 if 0xA0000000 <= address < 0xC0000000 else address
         return bytes(self.lab.ask("peek", at=at, n=length))
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:

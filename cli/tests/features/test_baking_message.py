@@ -37,7 +37,7 @@ from test_raw_art_bkt import (
     until_shown,
 )
 from test_raw_saturation import reset, take_jpegs
-from test_raw_sharpness import CURRENT, DEVELOPS, no_display
+from test_raw_sharpness import CURRENT, no_display, ok
 
 from epm2mod import camrecipes
 from epm2mod.testcases import CAMERA, EMULATOR
@@ -346,9 +346,8 @@ def test_on_the_camera(c: CameraCase) -> None:
             camrecipes.to_raw_data_edit(c.env.cam)
             for _ in range(c.lab.ask("get", id=CURSOR)):
                 c.lab.press("UP")
-            for _ in range(2):
-                c.lab.press("OK")
-                c.lab.wait(DEVELOPS)
+            for saves in (False, True):
+                ok(c, saves)
                 said.append(box(c.lab))
 
         made += take_jpegs(c, 1, press)

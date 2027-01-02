@@ -27,7 +27,7 @@ from test_raw_art_bkt import (
     to_raw_edit,
 )
 
-from epm2mod import camrecipes, camrun
+from epm2mod import camlink, camprim, camrecipes, camrun
 from epm2mod.testcases import CAMERA, EMULATOR
 
 FEATURE = "Sharpness in RAW Data Edit"
@@ -35,8 +35,12 @@ CURRENT, CUSTOM2 = 0, 2
 #: The Sharpness of Custom1 and of Custom2, and the setting that keeps the row of each strip.
 SHARP = {CUSTOM1: 632, CUSTOM2: 633}
 ROW = {CUSTOM1: 528, CUSTOM2: 529}
-#: Longer than the camera takes to develop or to save, in seconds. A key that comes too early makes the case fail.
+#: Longer than the camera takes to develop or to save, in seconds: the longest wait of ``ok``. A key that comes too early makes
+#: the case fail.
 DEVELOPS = 10
+#: The panel that the screen shows: a u16 that ShowPanelEx writes (V code 0x7EDC5D9E). 4 is a box with a message. While the camera
+#: develops or saves in RAW Data Edit it shows one, and then the menu again (V emulator 2027-01-02).
+PANEL_SHOWN, BOX = 0xA02BC650, 4
 #: Why the emulator's cases do not run on the camera.
 TWIN = "it needs a RAW and a stand-in for the image engine; Sharpness in RAW Data Edit.film_simulation does it on the camera"
 
@@ -223,6 +227,30 @@ def detail(path: str) -> float:
     )
 
 
+def ok(c: CameraCase, saves: bool = False, most: float = DEVELOPS) -> None:
+    """Press OK in RAW Data Edit for the preview, or for Yes (``saves``). Wait until the camera's box came and went, and then for
+    the new JPEG in its list; for ``most`` seconds at most, as when no box was seen."""
+    cam = c.lab.cam
+    before = camprim.object_handles(cam.link) if saves else set()
+    seen, start = False, cam.clock()
+    camrecipes.press_key(cam.link, camprim.Key.OK, cam.wait)
+    while cam.clock() - start < most:
+        shown = c.lab.peek(PANEL_SHOWN, 2) == BOX.to_bytes(2, "little")
+        if seen and not shown:
+            if not saves:
+                return
+            # objsync during a save can freeze the camera. The flag of the card stays 0 in these saves (V camera, camdevelop.py),
+            # so the box is what says that the save has ended; the rest is as in Camera.new_files.
+            if (
+                not camrun.recording(cam.link)
+                and camrecipes.sync_objects(cam) == camlink.OK
+                and camprim.object_handles(cam.link) - before
+            ):
+                return
+        seen = seen or shown
+        cam.wait(camrecipes.POLL)
+
+
 def developed(
     c: CameraCase,
     slot: int,
@@ -243,10 +271,8 @@ def developed(
             c.put({SHARP[slot]: setting})
             if n:
                 c.lab.press("OK")  # Reset
-            c.lab.press("OK")
-            c.lab.wait(DEVELOPS)
-            c.lab.press("OK")  # Yes
-            c.lab.wait(DEVELOPS)
+            ok(c)
+            ok(c, saves=True)  # Yes
         # the computer can take the JPEGs off the card only when no menu shows (gen/playback-cable/PLAN.md)
         camrun.to_live_view(c.env.link, c.lab.wait, camrun.PACE)
 

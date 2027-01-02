@@ -20,6 +20,7 @@ from unittest import mock
 
 import fanout
 import pytest
+import settingsblock
 from PIL import Image
 from cameralab import CameraLab
 from envs import ROOT, Recorded, held_is_left, let_go
@@ -139,6 +140,12 @@ class Rehearsal(Body):
         self.cam = camrecipes.Cam(
             link, say=lambda _: None, wait=link.wait, clock=lambda: link.now
         )
+
+    def state(self) -> dict[str, Any]:
+        """The camera's list of its settings, and the same from the blocks that a session on a camera reads."""
+        listed = camrestore.read(self.link, "mtp")
+        assert settingsblock.differ(listed, settingsblock.read_blocks(self.link)) == []
+        return listed
 
     def restore(self, state: dict[str, Any]) -> list[str]:
         names = camrestore.state_ids(ROOT / "data" / "cam" / "restore.tsv")
