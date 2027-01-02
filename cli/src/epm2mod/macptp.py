@@ -239,6 +239,9 @@ def signed(path: Path) -> bool:
 def blocked(path: Path) -> bool:
     """Return True if Gatekeeper refuses to start ``path``: it came from the internet (it has the quarantine
     attribute, which a copy keeps: macOS 15.7, 2026-12-12) and is not signed with a Developer ID and notarized.
+
+    The assessment's type is ``install``: ``execute`` is for app bundles and rejects each command line program, the
+    app's notarized helper too ("does not seem to be an app", macOS 15.7, 2027-01-01).
     """
     try:
         quarantined = subprocess.run(
@@ -247,7 +250,7 @@ def blocked(path: Path) -> bool:
         if quarantined.returncode:
             return False
         assessed = subprocess.run(
-            ["spctl", "--assess", "--type", "execute", str(path)], capture_output=True
+            ["spctl", "--assess", "--type", "install", str(path)], capture_output=True
         )
     except OSError:  # not macOS
         return False

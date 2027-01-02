@@ -174,6 +174,10 @@ def check_app(app, signed):
         check(granted is not None and allowed(granted, ent), f"the {name}'s profile allows its entitlements")
     gate = subprocess.run(["spctl", "--assess", "--type", "execute", "-vv", str(app)], capture_output=True, text=True)
     check(gate.returncode == 0, f"Gatekeeper accepts the app {gate.stderr.strip()}")
+    helper = app / "Contents/Resources/EPM2Mod/cli/src/epm2mod/ptp_helper"
+    # When Gatekeeper refuses the helper, the app needs Xcode on the user's Mac: ask as macptp.blocked does.
+    gate = subprocess.run(["spctl", "--assess", "--type", "install", "-vv", str(helper)], capture_output=True, text=True)
+    check(gate.returncode == 0, f"Gatekeeper accepts the camera helper {gate.stderr.strip()}")
 
 
 if __name__ == "__main__":

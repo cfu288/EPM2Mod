@@ -235,6 +235,21 @@ class ShippedHelper(unittest.TestCase):
         self.assertTrue(signed("DRQ753V879"))
         self.assertFalse(signed("not set"))
 
+    def test_a_notarized_helper_from_the_internet_is_not_blocked(self) -> None:
+        """spctl's answers for a quarantined helper (macOS 15.7, 2027-01-01): as an app it rejects each program."""
+        from unittest import mock
+
+        def blocked(notarized: bool) -> bool:
+            def run(command: list[str], **_: object) -> subprocess.CompletedProcess[bytes]:
+                refused = command[0] == "spctl" and not (notarized and "install" in command)
+                return subprocess.CompletedProcess(command, 3 if refused else 0)
+
+            with mock.patch.object(macptp.subprocess, "run", side_effect=run):
+                return macptp.blocked(Path("ptp_helper"))
+
+        self.assertFalse(blocked(notarized=True))
+        self.assertTrue(blocked(notarized=False))
+
     def test_the_app_copies_its_signed_helper(self) -> None:
         name, line, after = self.place(None, b"app", {"shipped"})
         self.assertEqual((name, after), ("ptp_helper", b"app"))
