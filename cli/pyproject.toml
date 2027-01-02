@@ -75,8 +75,14 @@ files = [
     # the camera evidence check, which refuses a pull request
     "../tools/camera_evidence.py",
     "tests/component/test_camera_evidence.py",
+    # the page of the camera test rig
+    "../tools/rig.py",
+    "../tools/rig/job.py",
+    "../tools/rig/run_report.py",
+    "tests/component/test_rig_page.py",
+    "tests/component/test_rig_jobs.py",
 ]
-mypy_path = ["src", "tests", "../tools", "../.githooks"]
+mypy_path = ["src", "tests", "../tools", "../tools/rig", "../.githooks"]
 
 [[tool.mypy.overrides]]
 # The optional USB backend (extra usb) and PyAV (extra webcam) have no type information here and are not installed
