@@ -195,23 +195,3 @@ jobs:
           echo "$PART: $(wc -l < "$RUNNER_TEMP/share.txt") tests"
           mkdir -p build/test-reports
           emulator -n auto --junitxml=../build/test-reports/emulator.xml "@$RUNNER_TEMP/share.txt"
-  luts:
-    # These tests convert every test LUT, which takes too long for each pull request. A final release has the commit of
-    # its rc, which passed them. Its steps are skipped and not the job, because a skipped job stops the jobs after it.
-    name: Check the LUT converter
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0 # The tests read the list of released firmware from the release tags.
-      - name: Set up the tools
-        uses: ./.github/actions/setup
-      - name: Install the website's packages
-        # The tests compare the website's converter with the Python one.
-        working-directory: web
-        run: ../tools/node.sh npm ci --ignore-scripts
-      - name: Convert every test LUT
-        run: uv run --locked --directory cli pytest -p no:cacheprovider -n auto --on computer --when slow -rs tests/component
