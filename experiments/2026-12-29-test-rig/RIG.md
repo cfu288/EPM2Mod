@@ -52,6 +52,33 @@ nohup ~/epm2-venv/bin/python -m pytest --on camera --build NAME --sha256 HEX --f
 
 `NAME` is the build on the Olympus, and `HEX` is the sha256 of the image that you flashed. To follow the run, use `tail -f ~/run.log`. Run emulator tests and long webcam stream tests on a larger computer. A small computer can lose frames of the stream.
 
+## Follow a test run
+
+To see which camera test runs now and which ones passed or failed, open a page or ask in the terminal. Both read the file that
+the run writes on the Pi. They never use the Olympus, so they are safe during a run.
+
+1. On the computer you work on, create a file `/path/to/ssh-config` with the Pi's login:
+
+   ```text
+   Host epm2rig
+     HostName HOST
+     User USER
+     IdentityFile /path/to/key
+   ```
+
+2. In the repository, start the page and open `http://127.0.0.1:8377`, or print the same facts once:
+
+   ```sh
+   uv run python tools/rig.py serve --ssh-config /path/to/ssh-config
+   uv run python tools/rig.py status --ssh-config /path/to/ssh-config
+   ```
+
+Only the computer that runs `serve` can open the page. To open it from another computer, forward the port with
+`ssh -L 8377:127.0.0.1:8377 USER@HOST`, where `HOST` is the computer that runs `serve`.
+
+The page can also photograph the Olympus screen. The button is off during a run. The photo stays in the memory of `serve`, because
+it can show the room.
+
 ## Press ON/OFF
 
 To press ON/OFF, pass the number of presses to `press.py`:

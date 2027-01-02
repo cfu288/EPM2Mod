@@ -101,6 +101,7 @@ Use this table to find a file or to decide where a new one belongs.
 | `tools/oetool.py` | Older container CLI (`unpack`, `pack`, `patch`) used by `gen/` and experiment scripts. Never use it to build camera firmware; use `uv run epm2mod build make`. |
 | `tools/freespace.py`, `tools/fwmap.py`, `tools/disasm.py`, `emulator/` | Analysis tools: free-space check, block-0 function database, MN103 disassembly (`build/toolchain/`), emulator harness. |
 | `tools/ci.sh`, `tools/buildlint.py`, `tools/node.sh`, `tools/check_pr_text.py`, `tools/camera_evidence.py` | Hard CI check script, advisory build linter (`epm2mod build lint`), pinned Node runner, PR text checker, camera record check ([camera log](../camera-log/README.md)). |
+| `tools/rig.py`, `tools/rig/` | Page and terminal status of the camera test rig, for developers with a rig ([RIG.md](../../experiments/2026-12-29-test-rig/RIG.md#follow-a-test-run)). Not part of the package. |
 | `.githooks/doclint.py`, `.githooks/writing.py`, `.claude/hooks/doc_links.py`, `docs/links.json`, `tools/toolchain.py` | Document linter, commit/PR/comment writing rules, cross-file fact link map, MN103 toolchain locator. |
 | `emulator/om-emu` | Git submodule pointing to our om-emu fork (branch `e101`). Emulator changes belong in the fork. `emulator/boot-test` and `emulator/update-path-test` verify firmware start-up. |
 | `data/builds/`, `data/pinned-build.json` | Build descriptions and the pointer to the pinned camera-tested build. |
