@@ -31,6 +31,12 @@ so `ps` never shows a run that another connection started. Use `rig.py status` f
 After a restart or a power cut, wait about 3 minutes for `ssh` to answer. Leave the Olympus USB cable plugged in. Nothing else is needed:
 `rig press` sets up the servo by itself, and each test run turns on the lamp.
 
+To run another `epm2mod` command on the Pi, after you copied a commit there with `rig.py sync`, start it like this:
+
+```sh
+ssh epm2rig 'cd epm2mod && PYTHONPATH=cli/src ~/epm2-venv/bin/python -m epm2mod camera state'
+```
+
 ## Run camera tests
 
 The Pi runs the camera cases of the [test suite](../../docs/dev/testing.md#on-the-camera). You start them from a checkout on your
