@@ -1,4 +1,5 @@
 """No text for users speaks of versions of a film simulation: revisions stay inside the tools (owner, 2026-12-31).
+The one exception is the installer's question whether to update the list on the SD card (owner, 2027-01-01).
 
 Read: the texts of the installer and the website, the README and the user guides, and the strings of the command line. The look
 file, the data, the developer documents, the JSON output, and the Debug Log may name revisions."""
@@ -24,8 +25,18 @@ FIRMWARE = re.compile(
     re.IGNORECASE,
 )
 
-#: Texts from before the rule: (file, a part of the text). Fix the text and take its line out: a line without its text fails.
-PENDING: set[tuple[str, str]] = set()
+#: The texts of the installer's question: (file, a part of the text). A line without its text fails.
+ALLOWED = {
+    (
+        "web/apps/local/src/App.tsx",
+        "Some film simulations on your SD card have newer versions",
+    ),
+    (
+        "web/apps/local/src/App.tsx",
+        "The look pack on your SD card has the newest versions",
+    ),
+    ("docs/guide/film-looks.md", "When a film simulation has a newer version"),
+}
 
 
 def breaks(sentence: str) -> bool:
@@ -88,16 +99,16 @@ class FilmSimulationVersions(unittest.TestCase):
     """The rule, and that the check sees a text that breaks it."""
 
     def test_no_text_speaks_of_versions_of_film_simulations(self) -> None:
-        """Only the texts in ``PENDING`` do, and each of them is still there."""
+        """Only the texts in ``ALLOWED`` do, and each of them is still there."""
         found = [(file, text) for file, text in texts() if breaks(text)]
         new = [
-            f for f in found if not any(f[0] == p[0] and p[1] in f[1] for p in PENDING)
+            f for f in found if not any(f[0] == p[0] and p[1] in f[1] for p in ALLOWED)
         ]
         self.assertEqual(new, [], "do not speak of versions of film simulations")
         gone = [
-            p for p in PENDING if not any(f[0] == p[0] and p[1] in f[1] for f in found)
+            p for p in ALLOWED if not any(f[0] == p[0] and p[1] in f[1] for f in found)
         ]
-        self.assertEqual(gone, [], "fixed: take these out of PENDING")
+        self.assertEqual(gone, [], "gone: take these out of ALLOWED")
 
     def test_the_check_sees_a_text_that_breaks_the_rule(self) -> None:
         """A text over two lines is found, and one about the firmware is not."""
