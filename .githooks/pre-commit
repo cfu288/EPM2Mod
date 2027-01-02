@@ -9,6 +9,7 @@
 # 3. Staged files of web/: prettier, when web/node_modules is there (else CI checks them).
 # 4. The Python project cli/: when a staged change adds, changes or deletes one of its files, black formats the
 #    staged files that cli/pyproject.toml covers and stages the result, then mypy checks the types.
+#    A change of the package also runs the search for names of project files (cli/tests/lint/test_source_names.py).
 #    mypy reads the working tree, so a file of cli/ with unstaged changes stops the commit.
 #    Limit: `git commit PATH...` and `git commit -a` commit from a temporary index. The hook then checks the right
 #    files, but a file that black reformats is committed as it was. Run `git add` first and commit without paths.
@@ -63,6 +64,12 @@ if ! git diff --cached --quiet --no-renames --diff-filter=AMD -- cli; then
   git add -u -- cli || { echo "pre-commit: git add failed" >&2; exit 1; }
   if ! uv run --quiet --directory cli mypy; then
     echo "pre-commit: mypy found type errors" >&2
+    exit 1
+  fi
+  if ! git diff --cached --quiet --no-renames --diff-filter=AM -- cli/src/epm2mod &&
+    ! names=$(uv run --quiet --directory cli pytest -q -p no:cacheprovider tests/lint/test_source_names.py 2>&1); then
+    printf '%s\n' "$names" >&2
+    echo "pre-commit: the package names a folder or a file of the project; read its location from the manifest" >&2
     exit 1
   fi
 fi

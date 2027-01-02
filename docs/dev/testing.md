@@ -108,7 +108,7 @@ example `not_on_camera="it needs the camera switched off and on"`.
 | (without `when`) | It runs whenever you choose its place, and it must pass there before a release |
 | `CARD` | It must pass before a release too, but the cable changes what it looks at. [A card script](#a-case-that-a-card-script-runs) runs it |
 | `SOAK` | It takes hours on the camera or checks how well a computer keeps up with the webcam stream. Run it manually after you change the streaming code. Releases don't need it |
-| `SLOW` | It takes long in the emulator |
+| `SLOW` | It takes long in the emulator, or it converts a LUT on the computer. The release workflow runs the LUT tests. Run them with `uv run pytest --when slow -n auto tests/component` after you change the LUT converter |
 | `PERSON` | It needs a person at the camera |
 
 For what each feature does in every state, and at every event such as a mode change or a pulled cable, see its [state
