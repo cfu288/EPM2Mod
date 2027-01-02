@@ -108,11 +108,11 @@ This table compares stock camera features against what custom firmware adds acro
 | Wide aspect ratios (21:9 or 65:24) | No + EPM2Mod (RAW photos, not released) | No + Caduceus-EM10II | No + Caduceus, Caduceus-EM10IV, Caduceus-EM1X, em1x-mod, em12-firmware (E-M1 II) | No + open-em1m3, E-M1 III Mod Builder | No + Caduceus, OM-1 color profiles |
 | Date stamp in the JPEG | No + EPM2Mod (RAW photos, not released), Fovea-Film (E-PL3) | No | No | No | No + Nostalgia-OM, Nostalgia-OM1 |
 | Focus stacking with any lens | No | Some bodies + db firmware, em1-fwmod (E-M1), Olympus-EM5ii-Firmware | No + db firmware, em1x-mod, emudojo/caduceus, Olymging Recipe (E-M1 II) | No + db firmware, open-em1m3, E-M1 III Mod Builder | No + db firmware |
-| Film simulations | No + EPM2Mod, fovea (E-PL3), Fovea-Film (E-PL3) | No + om10mi-mods, Latent (E-M10), Olympus-EM5ii-Firmware, Caduceus-EM10II, fenykl film recipes (E-M10 II), caduceus-penf, E-PL8 film simulation, Asclepius (E-PL8), Olymging Recipe (E-M5 II) | No + Caduceus, Caduceus-EM10IV, Caduceus-EM1X, db firmware, em1x-mod, em12-firmware (E-M1 II), Olymging Recipe (E-M1 II) | No + Caduceus, OMKit, open-em1m3, db firmware | No + Caduceus, Nostalgia-OM, Nostalgia-OM1, db firmware |
+| Film simulations | No + EPM2Mod, pen-ep-mods (E-P3), fovea (E-PL3), Fovea-Film (E-PL3) | No + om10mi-mods, Latent (E-M10), Olympus-EM5ii-Firmware, Caduceus-EM10II, fenykl film recipes (E-M10 II), caduceus-penf, E-PL8 film simulation, Asclepius (E-PL8), Olymging Recipe (E-M5 II) | No + Caduceus, Caduceus-EM10IV, Caduceus-EM1X, db firmware, em1x-mod, em12-firmware (E-M1 II), Olymging Recipe (E-M1 II) | No + Caduceus, OMKit, open-em1m3, db firmware | No + Caduceus, Nostalgia-OM, Nostalgia-OM1, db firmware |
 | Looks or code from the card | No + EPM2Mod, fovea (E-PL3), Fovea-Film (E-PL3) | No + em10brew, fenykl (E-M10 II), Caduceus-EM10II, caduceus-penf, Olympus-EM5ii-Firmware | No + Caduceus, Caduceus-EM10IV, Caduceus-EM1X, db firmware, em12-firmware (E-M1 II) | No + OMKit, Caduceus, db firmware, open-em1m3 | No + Caduceus, Nostalgia-OM, db firmware |
 | Aperture ring (Panasonic lenses) | No + CadOS (E-M5) | No + db firmware, Caduceus-EM10II | No + db firmware, Caduceus-EM1X | No + db firmware | No + db firmware |
 | Star tracking | No | No | No | No | No + OM Startrack |
-| Start-up with a broken stabilizer (Disable IBIS) | No + EPM2Mod | No | No | No | No |
+| Start-up with a broken stabilizer (Disable IBIS) | No + EPM2Mod, pen-ep-mods (E-P3) | No | No | No | No |
 
 ## Why EPM2Mod is not a fork
 
