@@ -256,7 +256,15 @@ def headline(rig: Rig) -> tuple[str, str]:
         return f"No news from the run for {span(quiet)}", "It may have ended, or it may be stuck."
     if state == "loading":
         return "Loading the tests", "The first case starts after that. It can take 10 minutes."
-    return "Tests are running", ""
+    late = run.now_running and overdue(rig, run.now_running)
+    return "Tests are running", "The case below takes much longer than planned." if late else ""
+
+
+def overdue(rig: Rig, case: Event) -> bool:
+    """Whether a case runs for more than three times its planned time, and for two minutes at least. Tests that wait for the
+    camera keep writing, so ``QUIET`` does not see them."""
+    planned: int = rig.run.plan.get(case["id"], {}).get("seconds", 0)
+    return bool(planned and rig.clock() - case["t"] > max(3 * planned, 120))
 
 
 def contact(rig: Rig) -> str:

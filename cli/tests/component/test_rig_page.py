@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import threading
+import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -140,6 +141,16 @@ def test_no_connection(tmp_path: Path) -> None:
     text = tool.body(rig)
     assert "Connection lost. This is from" in text and "Last case seen" in text
     assert "A run was active at the last contact" in text
+
+
+def test_a_case_that_hangs(tmp_path: Path) -> None:
+    """A case that runs far longer than planned is named, although the run keeps writing."""
+    began = time.time() - 300
+    rig, _ = home(
+        tmp_path,
+        [{"t": began, "e": "plan", "cases": PLAN}, {"t": began, "e": "start", "id": "a"}],
+    )
+    assert "takes much longer than planned" in read(rig)
 
 
 def test_damaged_lines() -> None:
