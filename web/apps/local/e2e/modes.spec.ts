@@ -29,7 +29,6 @@ const JOB = {
   camera_steps: [{ id: 'eject', text: 'Eject the card and take it out.' }],
   slots: [],
   no_stabilizer: false,
-  kept: null,
 }
 
 interface Opts {
@@ -280,7 +279,7 @@ for (const width of [1280, 390]) {
       await expect(page).toHaveTitle('EPM2Mod Install or update firmware')
       await expect(page.getByRole('heading', { name: 'Choose what to install' })).toBeVisible()
       await page.getByRole('button', { name: 'Next' }).click()
-      await page.getByRole('button', { name: 'Use the default film simulations' }).click()
+      await page.getByRole('button', { name: 'Add film simulations' }).click()
       await expect(page.getByText('EPM2Mod is on the SD card.')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Back to the setup' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Close the installer' })).toHaveCount(0)

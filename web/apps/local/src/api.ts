@@ -32,6 +32,9 @@ export interface HeldLook {
   choice: string
   /** The record of an `own-…` choice, base64; else null. */
   record: string | null
+  /** Its version, and the newest one that the installer's firmware reads; 0 when `choice` is not a film id. */
+  revision: number
+  newest: number
 }
 
 /** EPM2Mod, Olympus's original firmware (the way back), or only the film file for a camera that runs EPM2Mod. */
@@ -87,8 +90,6 @@ export interface Job {
   slots: ArtSlot[]
   /** The firmware is the one with Disable IBIS. */
   no_stabilizer: boolean
-  /** The new name of the look pack that was on the card, when it holds LUTs that the new one lacks; else null. */
-  kept: string | null
 }
 
 export interface MakeOptions {

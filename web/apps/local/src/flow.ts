@@ -34,9 +34,11 @@ export interface Base {
   choices: readonly string[]
   /** The entries that are the user's own LUTs. */
   own: readonly HeldLook[]
+  /** For each entry, its version on the card and the newer one, like `v1 → v2`; '' when there is no newer one. */
+  updates: readonly string[]
 }
 
-/** The film simulations of a job: the ones of the film step's first page, the edited ones, or none (Firmware only). */
+/** The film simulations of a job: the ones of the film step's first page, the edited ones, or none (Skip). */
 export type List = 'base' | 'custom' | 'none'
 
 export interface State {
@@ -55,6 +57,8 @@ export interface State {
   base: Base
   /** The film editor is open instead of the film step's first page. */
   customizing: boolean
+  /** The list that the editor started from: `base`, or the defaults for a new one. */
+  editing: 'base' | 'default'
   /** The film simulations of the last job, for Try again. */
   last: List
   job: Job | null
@@ -69,7 +73,7 @@ export type Action =
   | { type: 'firmware'; firmware: Firmware }
   | { type: 'noStabilizer'; on: boolean }
   | { type: 'go'; step: StepId }
-  | { type: 'customize'; on: boolean }
+  | { type: 'customize'; on: boolean; editing?: State['editing'] }
   | { type: 'make'; list: List }
   | { type: 'job'; job: Job | null }
   | { type: 'resume'; job: Job }
@@ -86,8 +90,9 @@ export const initial: State = {
   zip: false,
   card: '',
   cards: [],
-  base: { fromCard: false, choices: PRESET, own: [] },
+  base: { fromCard: false, choices: PRESET, own: [], updates: [] },
   customizing: false,
+  editing: 'base',
   last: 'base',
   job: null,
   problem: null,
@@ -129,10 +134,17 @@ function baseOf(state: State): Base {
   const looks = state.zip ? null : state.cards.find((c) => c.path === state.card)?.looks
   if (looks === undefined) return state.base
   const base = looks?.length
-    ? { fromCard: true, choices: looks.map((look) => look.choice), own: looks.filter((look) => look.record !== null) }
+    ? {
+        fromCard: true,
+        choices: looks.map((look) => look.choice),
+        own: looks.filter((look) => look.record !== null),
+        updates: looks.map(({ revision, newest }) =>
+          newest > revision ? `v${String(revision)} → v${String(newest)}` : '',
+        ),
+      }
     : initial.base
   // the same list again keeps the user's changes
-  return base.choices.join() === state.base.choices.join() && base.fromCard === state.base.fromCard ? state.base : base
+  return JSON.stringify(base) === JSON.stringify(state.base) ? state.base : base
 }
 
 /** The version that a look pack alone is for: the connected camera's, else the one of the card's update file, else the
@@ -175,13 +187,14 @@ export function reduce(state: State, action: Action): State {
         ...state,
         base,
         customizing: state.customizing && base === state.base,
+        editing: base === state.base ? state.editing : 'base',
         step: action.step,
         reached: Math.max(state.reached, CHOICE_STEPS.indexOf(action.step)),
         problem: null,
       }
     }
     case 'customize':
-      return { ...state, customizing: action.on }
+      return { ...state, customizing: action.on, editing: action.editing ?? state.editing }
     case 'make':
       if (!canMake(state)) return state
       return { ...state, step: 'build', job: null, last: action.list, problem: null }

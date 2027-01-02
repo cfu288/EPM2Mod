@@ -136,7 +136,6 @@ epm2mod install [-h] (--card DIR | --camera) [--film ARTn=FILM | --olympus-filte
 - `slots[].film`: the name of its film simulation, or null if it keeps its Olympus art filter
 - `ejected`: true if the card was ejected
 - `eject_error`: why the card was not ejected after --eject (the files are written), else null
-- `kept`: the new name of the look pack that was on the card, when it holds your own LUTs that the new one lacks, else null
 - `camera_steps`: the steps on the camera
 - `camera_steps[].id`: what the step does, for a program (eject, flash, load-films, ...)
 - `camera_steps[].text`: what the user reads
@@ -235,7 +234,6 @@ epm2mod films set [-h] (--card DIR | -o FILE) (--film ARTn=FILM | --olympus-filt
 - `slots[].film`: the name of its film simulation, or null if it keeps its Olympus art filter
 - `ejected`: true if the card was ejected
 - `eject_error`: why the card was not ejected after --eject (the files are written), else null
-- `kept`: the new name of the look pack that was on the card, when it holds your own LUTs that the new one lacks, else null
 - `camera_steps`: the steps on the camera
 - `camera_steps[].id`: what the step does, for a program (eject, flash, load-films, ...)
 - `camera_steps[].text`: what the user reads
@@ -286,7 +284,6 @@ epm2mod restore [-h] (--card DIR | -o FILE) [--cache DIR] [--stock FILE] [--dry-
 - `removed`: the extra files removed from DCOLYMP
 - `ejected`: true if the card was ejected
 - `eject_error`: why the card was not ejected after --eject (the files are written), else null
-- `kept`: the new name of the look pack that was on the card, when it holds your own LUTs that the new one lacks, else null
 - `camera_steps`: the steps on the camera
 - `camera_steps[].id`: what the step does, for a program (eject, flash, load-films, ...)
 - `camera_steps[].text`: what the user reads
@@ -783,7 +780,6 @@ epm2mod look pack [-h] (--card DIR | -o FILE) [--firmware VERSION] [--dry-run] [
 - `slots[].film`: the name of its film simulation, or null if it keeps its Olympus art filter
 - `ejected`: true if the card was ejected
 - `eject_error`: why the card was not ejected after --eject (the files are written), else null
-- `kept`: the new name of the look pack that was on the card, when it holds your own LUTs that the new one lacks, else null
 - `camera_steps`: the steps on the camera
 - `camera_steps[].id`: what the step does, for a program (eject, flash, load-films, ...)
 - `camera_steps[].text`: what the user reads

@@ -26,7 +26,6 @@ async function fakeServer(page: Page, looks: object[] | null = null) {
       done,
       error: null,
       no_stabilizer: body?.no_stabilizer ?? false,
-      kept: null,
       sha256: 'ab'.repeat(32),
       card: body?.card ?? null,
       files: ['DCOLYMP/E1019999.BIN', ...(body?.choices.length ? ['EPM2LOOK.BIN'] : [])],
@@ -107,7 +106,7 @@ test('writes EPM2Mod with the default films to the card and shows the progress',
   await expect(page.getByRole('combobox', { name: 'Card' })).toHaveValue(CARD.path)
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('button', { name: 'Use the default film simulations' }).click()
+  await page.getByRole('button', { name: 'Add film simulations' }).click()
   await expect(page.getByRole('heading', { name: 'Building' })).toBeVisible()
   await expect(
     page
@@ -126,7 +125,7 @@ test('customizes the films and downloads the zip', async ({ page }) => {
   await page.getByRole('radio', { name: /Download a zip/ }).check()
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('button', { name: 'Customize' }).click()
+  await page.getByRole('button', { name: 'edit this list' }).click()
   await page.getByRole('button', { name: /^Remove Kodak Gold 200/ }).click()
   await page.getByRole('button', { name: 'Add Fujifilm C200' }).click()
   await expect(page.getByRole('img', { name: /ART 2, C200, selected/ })).toBeVisible()
@@ -148,27 +147,30 @@ test('makes the zip of EPM2Mod for a broken image stabilizer', async ({ page }) 
   await page.getByRole('checkbox', { name: 'Disable IBIS' }).check()
   await page.getByText('Other options: IBIS disabled').click()
   await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('button', { name: 'Use the default film simulations' }).click()
+  await page.getByRole('button', { name: 'Add film simulations' }).click()
   await expect(page.getByText('The zip with EPM2Mod with IBIS disabled is ready.')).toBeVisible()
   expect(made[0]?.no_stabilizer).toBe(true)
   expect(made[0]?.card).toBeNull()
 })
 
-test('starts from the look pack on the card, and Firmware only leaves it alone', async ({ page }) => {
+test('starts from the look pack on the card, and Keep current leaves it alone', async ({ page }) => {
   const looks = Array.from({ length: 12 }, (_, i) => ({
     film: i === 1 ? 'My LUT' : null,
     choice: i === 0 ? 'portra-400' : i === 1 ? 'own-0123456789ab' : 'olympus',
     record: i === 1 ? Buffer.alloc(1708).toString('base64') : null,
+    revision: i === 0 ? 1 : 0,
+    newest: i === 0 ? 2 : 0,
   }))
   const made = await fakeServer(page, looks)
   await page.goto('/#token=t0k3n')
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('region', { name: 'On your SD card' })).toContainText('My LUT')
-  await page.getByRole('button', { name: 'Customize' }).click()
+  await expect(page.getByRole('region', { name: 'On your SD card' })).toContainText('v1 → v2')
+  await page.screenshot({ path: 'test-results/update-film-simulations.png', fullPage: true })
+  await page.getByRole('button', { name: 'edit this list' }).click()
   await expect(page.getByRole('button', { name: 'Move ART 2, My LUT' })).toBeVisible()
   await page.getByRole('button', { name: 'Back' }).click()
-  await page.getByRole('button', { name: 'Firmware only' }).click()
+  await page.getByRole('button', { name: 'Keep current' }).click()
   await expect(page.getByRole('heading', { name: 'Install on the camera' })).toBeVisible()
   expect(made[0]?.choices).toEqual([])
   // a reload comes back to the steps
@@ -186,7 +188,7 @@ for (const width of [1280, 390]) {
     await page.goto('/#token=t0k3n')
     await page.getByRole('button', { name: 'Next' }).click()
     await page.getByRole('button', { name: 'Next' }).click()
-    await page.getByRole('button', { name: 'Use the default film simulations' }).click()
+    await page.getByRole('button', { name: 'Add film simulations' }).click()
     const carousel = page.getByRole('region', { name: 'Flash steps' })
     await expect(carousel).toBeVisible()
     const dots = carousel.getByRole('button', { name: /^Slide \d+:/ })
