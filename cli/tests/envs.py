@@ -419,6 +419,11 @@ class CameraEnv(Env):
         try:
             self.save()
             self.switch("mtp")
+            if (
+                self.asks()
+            ):  # a restart would stop at the USB menu, which only a key on the camera leaves
+                value = camrecipes.USB_CLASSES["mtp"][0]
+                self.write_usb_mode([value, value])
             self.recover_battery()
             camrecipes.start_shooting(self.cam)
             if not link and (why := clock_unset(camprim.sdk_api(self.link, "E01"))):
@@ -981,21 +986,26 @@ class CameraEnv(Env):
                 )
             return left
 
+    def asks(self) -> bool:
+        """The owner's USB Mode is not the mode that the camera was found in: it asks at each plug-in (Auto)."""
+        value = camrecipes.USB_CLASSES[self.found][0]
+        return bool(self.usb_row) and self.usb_row[:2] != [value, value]
+
+    def write_usb_mode(self, row: list[int]) -> None:
+        """Write USB Mode, current and stored, and save it: the camera takes it at its next start."""
+        for stored, want in zip((False, True), row):
+            camprim.set_setting(self.link, camrecipes.USB_MODE, want, stored)
+        camrestore.save(self.link)
+
     def _end(self) -> None:
         """End our session and the link, in the USB mode that the camera was found in. An owner's USB Mode that asks at each
         plug-in (Auto) is written back with no restart: the camera asks again at the next one.
         """
         try:
-            if self.found != self.mode:
-                value = camrecipes.USB_CLASSES[self.found][0]
-                if self.usb_row and self.usb_row[:2] != [value, value]:
-                    for stored, want in zip((False, True), self.usb_row):
-                        camprim.set_setting(
-                            self.link, camrecipes.USB_MODE, want, stored
-                        )
-                    camrestore.save(self.link)
-                else:
-                    self.switch(self.found)  # the restart ends our session
+            if self.asks():
+                self.write_usb_mode(self.usb_row)
+            elif self.found != self.mode:
+                self.switch(self.found)  # the restart ends our session
         finally:
             if self.link is not None:
                 self.link.close()
