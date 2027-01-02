@@ -522,6 +522,8 @@ def test_the_run_writes_a_record_that_counts(world: World, tmp_path: Path, monke
     hold = testcases.hold
     monkeypatch.setattr(testcases, "add", lambda _, attempt, why: add(tmp_path, attempt))  # the session's end: test_put_back_faults.py
     monkeypatch.setattr(featurecases, "CameraCase", lambda body, lab, n: CameraCase(body, fast(lab), n))
+    reads, cases = [], testcases.cases
+    monkeypatch.setattr(testcases, "cases", lambda root: reads.append(root) or cases(root))
     options = SimpleNamespace(getoption=lambda name: {"--sha256": "ab" * 32}.get(name, ""), stash={})
     run = conftest.camera_case._get_wrapped_function()(options, {"camera": world.env}, lambda *_: None)
 
@@ -557,6 +559,10 @@ def test_the_run_writes_a_record_that_counts(world: World, tmp_path: Path, monke
     run(case.id, check, 0, case.shares)
     options.stash.clear()  # another session
     assert state()[0] == "flaky"  # nothing changed between the failure and this pass
+    reads.clear()
+    for _ in range(2):
+        run(case.id, check, 0, case.shares)
+    assert reads == [envs.ROOT], "one session reads the cases once"
 
 
 power = camrecipes.read_power
