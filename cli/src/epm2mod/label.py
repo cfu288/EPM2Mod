@@ -11,12 +11,12 @@ from __future__ import annotations
 
 import datetime
 import re
-import struct
 from dataclasses import replace
 from pathlib import Path
 
 from .container import HEADER_SIZE, ROW, descramble
 from .errors import BuildError
+from .looks.slots import BLOCK0_BASE
 from .spec import BytesOp, PatchSpec
 
 #: The date in the committed spec's text that the label replaces.
@@ -70,18 +70,15 @@ def with_label(spec: PatchSpec, label: str) -> PatchSpec:
 def label_of_file(path: Path) -> str | None:
     """Return the label inside a firmware file, or None: no such file, or a firmware without a label (Olympus's).
 
-    It reads only the file's header and the label's rows, so a caller can ask often.
+    It reads only the label's rows, so a caller can ask often.
     """
+    offset = ADDRESS - BLOCK0_BASE
     try:
         with path.open("rb") as file:
-            load, length = struct.unpack_from("<8xII", file.read(HEADER_SIZE))
-            offset = ADDRESS - load
-            if not 0 <= offset < length - 2 * ROW:
-                return None
             row = offset - offset % ROW
             file.seek(HEADER_SIZE + row)
             plain = descramble(file.read(3 * ROW))
-    except (OSError, struct.error):
+    except (OSError, ValueError):
         return None
     text = plain[offset - row :][: 2 * len(PLACEHOLDER)].decode("utf-16-le", "replace")
     return text if _LABEL.fullmatch(text) else None

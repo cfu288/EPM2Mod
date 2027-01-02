@@ -29,13 +29,14 @@ import support  # noqa: E402
 from support import ROOT, write_manifest  # noqa: E402
 
 from epm2mod import camconnect, cards, cli, stock  # noqa: E402
-from epm2mod.container import scramble  # noqa: E402
+from epm2mod.container import ROW, scramble  # noqa: E402
 from epm2mod.errors import BuildError, LookFileError, RefusedError, UnavailableError, UsageError  # noqa: E402
 from epm2mod.hashing import sha256_bytes  # noqa: E402
 from epm2mod.label import ADDRESS, label_of_file  # noqa: E402
 from epm2mod.looks import lookfile, records  # noqa: E402
 from epm2mod.looks.lookfile import ColourLook, MonoLook  # noqa: E402
 from epm2mod.looks.records import Firmware  # noqa: E402
+from epm2mod.looks.slots import BLOCK0_BASE  # noqa: E402
 from epm2mod import testplan  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
 
@@ -62,11 +63,13 @@ GREY = (77, 150, 29) * 3
 
 
 def update_with(label: str) -> bytes:
-    """Return the start of a firmware file whose first block holds ``label`` as an EPM2Mod build does."""
-    load = ADDRESS - 0x30A
-    payload = bytearray(0x400)
-    payload[0x30A : 0x30A + 2 * len(label)] = label.encode("utf-16-le")
-    return struct.pack("<8xII16x", load, len(payload)) + scramble(bytes(payload))
+    """Return a firmware file that holds ``label`` where an EPM2Mod build does; its header has the camera's values."""
+    text = ADDRESS - BLOCK0_BASE
+    row = text - text % ROW
+    rows = bytearray(3 * ROW)
+    rows[text - row : text - row + 2 * len(label)] = label.encode("utf-16-le")
+    header = struct.pack("<8xII16x", 0x402C0000, 0xD7FFC0)
+    return header + bytes(row) + scramble(bytes(rows))
 
 
 def camera_label_with(usb_mode: Callable[[], str]) -> str | None:
