@@ -521,7 +521,9 @@ Releases are triggered manually through `.github/workflows/release.yml`; merging
 steps ensure that what ships to users matches what was tested.
 
 1. **Menus** (firmware). `tools/menu-check.sh release NAME` compares every menu screen in the emulator against the last
-   final release. A passing result is recorded in `docs/release-tests/NAME.json`, which `release check` requires.
+   final release. A passing result is recorded in `docs/release-tests/NAME.json`, which `release check` requires. On a
+   pull request, the Menu comparison workflow runs it again. It skips the run when `main` records the pass for the
+   same images and screens, and the emulator and the scripts have not changed since.
 2. **Cases** (firmware). Every [case](#results-before-a-release) of every feature counts for the build, in the emulator
    and on the camera. `epm2mod release status` lists what is left.
 3. **Readiness** (firmware and command-line tool). `epm2mod release check --summary TEXT` verifies the camera-tested
