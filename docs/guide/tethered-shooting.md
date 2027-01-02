@@ -2,7 +2,7 @@
 
 Tethered shooting works on a Mac. Each photo transfers over the USB cable straight into a folder on your Mac. To view each photo as it arrives, point your editor at that folder.
 
-<img src="../images/ui/tethered-shooting.png" width="320" alt="The EPM2Mod menu in the menu bar while tethering: Tethering: 12 photos copied, Press the shutter button, or select Take Photo, Webcam (Start Webcam, Picture Size, Mirror, Copy Stream Address), Tethering (Stop Tethering, Take Photo, Choose Folder, Files to Copy, Open Folder), Start at Login, Open EPM2Mod, Quit">
+<img src="../images/ui/tethered-shooting.png" width="320" alt="The EPM2Mod menu in the menu bar while tethering: Tethering: 12 photos copied, Webcam (Start Webcam, Picture Size, Mirror, Copy Stream Address), Tethering (Stop Tethering, Take Photo, Choose Folder, Files to Copy, Open Folder), Start at Login, Open EPM2Mod, Quit">
 
 ## Setup
 

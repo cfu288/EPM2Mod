@@ -63,7 +63,7 @@ let idle = menuState(server: nil, tether: nil, cameraOnUSB: true, launching: fal
 let stopped = menuItems(idle, width: 1280, mirror: false, login: true, folder: "/tmp/Shoot 12", folderThere: true)
 check(
     titles(stopped) == [
-        "Camera connected", "Start Tethering, or select EPM2Mod in a video app", "-", "Webcam", "Start Webcam",
+        "Camera connected", "-", "Webcam", "Start Webcam",
         "Picture Size", "Mirror", "Copy Stream Address", "-", "Tethering", "Start Tethering", "Take Photo",
         "Choose Folder: Shoot 12…", "Files to Copy: JPEG and RAW", "Open Folder", "-", "Start at Login", "Open EPM2Mod", "Quit",
     ], "menu: the rows in order (\(titles(stopped)))")
@@ -106,13 +106,13 @@ let webcamLive: [String: Any] = ["status": "streaming", "user": "webcam"]
 let busy: [String: Any] = ["status": "error", "problem": "busy", "error": "Tethered shooting is using the camera: x"]
 let runs: [([String: Any]?, [String: Any]?, Bool, String, String, [String])] = [
     (nil, nil, false, noCamera, noCameraHint, ["tether-start", "folder"]),
-    (nil, nil, true, "Camera connected", "Start Tethering, or select EPM2Mod in a video app", ["start", "tether-start", "folder"]),
+    (nil, nil, true, "Camera connected", "", ["start", "tether-start", "folder"]),
     (["status": "starting"], nil, true, "Starting tethering…", "", ["tether-stop"]),
     (["status": "waiting"], nil, false, "Tethering: waiting for the camera", noCameraHint, ["tether-stop"]),
-    (["status": "connected"], nil, true, "Tethering: connected", "Press the shutter button, or select Take Photo", ["tether-stop", "shoot"]),
-    (["status": "connected", "photos": 1], nil, true, "Tethering: 1 photo copied", "Press the shutter button, or select Take Photo", ["tether-stop", "shoot"]),
+    (["status": "connected"], nil, true, "Tethering: connected", "", ["tether-stop", "shoot"]),
+    (["status": "connected", "photos": 1], nil, true, "Tethering: 1 photo copied", "", ["tether-stop", "shoot"]),
     (["status": "connected", "photos": 12, "copying": "P1010234.ORF"], nil, true, "Tethering: copying P1010234.ORF", "12 photos copied", ["tether-stop"]),
-    (["status": "connected", "photos": 12, "shots_waiting": 1], nil, true, "Tethering: 12 photos copied", "Press the shutter button, or select Take Photo", ["tether-stop"]),
+    (["status": "connected", "photos": 12, "shots_waiting": 1], nil, true, "Tethering: 12 photos copied", "", ["tether-stop"]),
     (["status": "connected", "photos": 12, "menu_open": true], nil, true, "Tethering: 12 photos copied", "Close the menu on the camera, then try again", ["tether-stop", "shoot"]),
     (["status": "connected", "only": "raw", "camera_saves": "jpeg"], nil, true, "Tethering: connected", "The camera saves JPEG only, and you copy RAW only", ["tether-stop", "shoot"]),
     (["status": "connected", "warning": true], nil, true, "Tethering: connected", "Camera is warm: select Stop Tethering to let it cool", ["tether-stop", "shoot"]),
@@ -122,10 +122,10 @@ let runs: [([String: Any]?, [String: Any]?, Bool, String, String, [String])] = [
     (["status": "failed", "error": folderGone], nil, true, "Tethering stopped", #"The folder "Shoot: 12 (b)" is gone"#, ["start", "tether-start", "folder"]),
     (["status": "failed", "error": "the camera did not come back within 5 minutes: any photos you took after the disconnect are on the camera's card"],
      nil, false, "Tethering stopped", "The camera did not come back within 5 minutes", ["tether-start", "folder"]),
-    (["status": "stopped"], nil, true, "Camera connected", "Start Tethering, or select EPM2Mod in a video app", ["start", "tether-start", "folder"]),
+    (["status": "stopped"], nil, true, "Camera connected", "", ["start", "tether-start", "folder"]),
     (nil, webcamLive, true, "Webcam live", "", ["stop", "folder"]),
     (["status": "failed", "error": "x: y"], webcamLive, true, "Webcam live", "", ["stop", "folder"]),
-    (nil, ["status": "idle", "user": "webcam"], true, "Camera connected", "Start Tethering, or select EPM2Mod in a video app", ["start", "folder"]),
+    (nil, ["status": "idle", "user": "webcam"], true, "Camera connected", "", ["start", "folder"]),
 ]
 for (run, server, usb, line, hint, on) in runs {
     let menu = menuState(server: server, tether: run.map { Run($0) }, cameraOnUSB: usb, launching: false)

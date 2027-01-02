@@ -138,7 +138,7 @@ func menuState(server: [String: Any]?, cameraOnUSB: Bool, launching: Bool) -> Me
             error: server?["error"] as? String ?? "", kind: server?["problem"] as? String ?? "")
     default:
         return cameraOnUSB
-            ? MenuState(status: "Camera connected", hint: "Start Tethering, or select EPM2Mod in a video app")
+            ? MenuState(status: "Camera connected")
             : MenuState(status: noCamera, hint: noCameraHint)
     }
 }
