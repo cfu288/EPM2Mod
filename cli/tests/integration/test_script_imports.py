@@ -20,6 +20,7 @@ FOLDERS = ("tools/", "emulator/", "gen/", "web/scripts/", ".github/scripts/", ".
 #: The folders the scripts put on sys.path.
 PATH = [
     ROOT / "tools",
+    ROOT / "tools" / "rig",
     ROOT / "emulator",
     ROOT / "cli" / "src",
     ROOT / "gen",
@@ -29,7 +30,7 @@ PATH = [
     ROOT / ".githooks",
 ]
 #: The import names of the workspace's dependencies (pyproject.toml).
-DEPENDENCIES = {"numpy", "scipy", "numba", "PIL", "rawpy", "matplotlib", "pyflakes", "cv2", "spektrafilm"}
+DEPENDENCIES = {"numpy", "scipy", "numba", "PIL", "rawpy", "matplotlib", "pyflakes", "cv2", "spektrafilm", "pytest"}
 
 
 def inline_dependencies(source: str) -> set[str]:
