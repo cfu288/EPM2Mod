@@ -14,4 +14,6 @@ This PR <introduces|changes|fixes|removes> _. This was an issue because _. These
 
 ## Demo
 
-<!-- What a user sees after the change: one emulator screenshot, camera photo or short screen recording (GIF or MP4) for each behavior. A menu change shows its emulator screenshot. A PR that changes only docs or tests writes "No user-visible change". -->
+<!-- Optional, but preferred: photos, screenshots, or short videos (GIF or MP4) of what a user sees, one for each behavior. A menu change shows its emulator screenshot. If the feature is not implemented yet, keep the line below and replace it later. If users see no change, delete this section. -->
+
+Photos and videos to come: not implemented yet.
