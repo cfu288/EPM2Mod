@@ -37,7 +37,7 @@ If the camera's screen is dark, press the shutter button halfway to light it.
 Select the camera icon in the menu bar:
 
 - **The picture**: while the webcam is live, a small live picture appears at the top of the menu. It is visible only while the menu is open, and opening the menu never starts the camera.
-- **The first line** shows the status: **Webcam live**, **Webcam live: camera is warm**, **Camera connected** (webcam not running), **No camera connected**, the state of tethering, or a short description of a problem. While the webcam is running, a gray line below it shows the camera's approximate temperature, updated about once a minute. The next gray line tells you what to do.
+- **The first line** shows the status: **Webcam live**, **Webcam live: camera is warm**, **Camera connected** (webcam not running), **No camera connected**, the state of tethering, or a short description of a problem. While the webcam is running, a gray line below it shows the camera's approximate temperature, updated about once a minute. When something needs fixing, another gray line tells you what to do.
 - **Webcam**:
   - **Start Webcam** and **Stop Webcam**: start the webcam without a video app (for OBS), or stop it while a video app remains open. After you stop it, the webcam starts again the next time you open a video app.
   - **Picture Size**: choose Full HD, HD, or Small for the stream address, for example, if the picture stutters in OBS. Zoom, Meet, and FaceTime always get Full HD. Before changing this setting, stop the webcam.

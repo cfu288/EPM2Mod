@@ -112,7 +112,7 @@ func tetherLines(_ run: Run) -> (status: String, hint: String)? {
     case "failed": return ("Tethering stopped", short(failure(run.error).cause, 55))
     case "connected":
         if !run.copying.isEmpty { return ("Tethering: copying \(short(run.copying, 20))", copied(run.photos)) }
-        var hint = "Press the shutter button, or select Take Photo"
+        var hint = ""
         if run.menuOpen {
             hint = "Close the menu on the camera, then try again"
         } else if run.nothingKept {
