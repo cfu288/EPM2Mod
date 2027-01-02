@@ -96,7 +96,8 @@ jobs:
   release:
     # A release needs the pinned build compared with the build of the last final release (epm2mod release check reads
     # the pass that docs/release-tests/NAME.json records). This job runs that comparison again and fails when
-    # it does not pass, or when its record differs from the one in the pull request.
+    # it does not pass, or when its record differs from the one in the pull request. tools/menu-check.sh skips the
+    # crawl when main records the pass of the same images and screens, and the emulator has not changed since.
     name: Compare the menus with the last release
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04

@@ -15,7 +15,8 @@
 #   tools/menu-check.sh compare N     compare the hash lists of the N parts (CI: the last job)
 #   tools/menu-check.sh release NAME  the build NAME against the build of the last final release, with the screens that
 #                                     docs/release-tests/NAME.json declares; on a pass, it records the pass there
-#                                     ("passed"), which epm2mod release check requires
+#                                     ("passed"), which epm2mod release check requires. With CI_BASE set, it skips
+#                                     the crawl when the base commit records that pass and nothing it read has changed
 #   tools/menu-check.sh flash NAME    the candidate NAME against its base build, with the screens that its description
 #                                     declares (epm2mod camera flash runs it on a build that changes menus)
 #
@@ -32,7 +33,7 @@ case "${1:-all} ${2:-}" in
   crawl\ [1-9]*/[1-9]*) shard=$2; part=${2%/*}; parts=${2#*/} ;;
   compare\ [1-9]*) parts=$2 ;;
   release\ ?*|flash\ ?*) part=1; parts=1 ;;
-  *) sed -n '13,20p' "$0" >&2; exit 2 ;;
+  *) sed -n '13,21p' "$0" >&2; exit 2 ;;
 esac
 export UV_LOCKED=1
 
@@ -47,6 +48,27 @@ if [ "${1:-all}" = release ]; then
     log=$(uv run epm2mod build make "$b" 2>&1) || { echo "$log"; exit 1; }
     rm -f "${EMU_STATE:-build/emu/state}/$b-p.json"
   done
+  # When the build is a candidate with no sha256 yet, record the image that is made here.
+  sha() { sha256sum "build/$1.BIN" | cut -c1-64; }
+  screens=$(jq -cS '.menu_differs.screens' "$declared" | sha256sum | cut -c1-64)
+  passed=$(jq -nc --arg tag "$tag" --arg base "$base" --arg bsha "$(sha "$base")" --arg sha "$(sha "$name")" --arg screens "$screens" \
+    '{since: $tag, base: $base, base_sha256: $bsha, sha256: $sha, screens_sha256: $screens}')
+  # Whether the base commit records this same pass, and no file that the crawl runs has changed since that record. A
+  # record that only this change holds does not count: it is what the run must prove.
+  proven() {
+    local commit recorded
+    [ -n "${CI_BASE:-}" ] || return 1
+    commit=$(git merge-base "$CI_BASE" HEAD) || return 1
+    [ "$(git show "$commit:$declared" 2> /dev/null | jq -cS .passed)" = "$(jq -cS . <<< "$passed")" ] || return 1
+    recorded=$(git log -1 --format=%H "$commit" -- "$declared")
+    [ -n "$recorded" ] || return 1
+    # emulator/ has the crawl scripts and pins om-emu; the last two choose the Node that runs them
+    git diff --quiet "$recorded" -- emulator tools/menu-check.sh tools/node.sh .nvmrc
+  }
+  if proven; then
+    echo "tools/menu-check.sh: not compared again: the base commit records this pass for the same images, screens and emulator"
+    exit 0
+  fi
   emulator/boot/crawl-all.sh $config "data/builds/$base.json" "data/builds/$name.json"
   for b in "$base" "$name"; do
     mkdir -p "$lists/$b"; rm -f "$lists/$b"/*.tsv
@@ -55,12 +77,7 @@ if [ "${1:-all}" = release ]; then
   echo; echo "== $name against $base, the build of $tag"
   uv run python emulator/menucheck.py compare "$lists/$base" "$lists/$name" --description "$declared" | tee "$out/release-compare.txt"
   [ "${PIPESTATUS[0]}" = 0 ] || exit 1
-  # When the build is a candidate with no sha256 yet, record the image that was crawled.
-  sha() { sha256sum "build/$1.BIN" | cut -c1-64; }
-  screens=$(jq -cS '.menu_differs.screens' "$declared" | sha256sum | cut -c1-64)
-  jq --arg tag "$tag" --arg base "$base" --arg bsha "$(sha "$base")" --arg sha "$(sha "$name")" --arg screens "$screens" \
-    '.passed = {since: $tag, base: $base, base_sha256: $bsha, sha256: $sha, screens_sha256: $screens}' \
-    "$declared" > "$declared.new" && mv "$declared.new" "$declared"
+  jq --argjson passed "$passed" '.passed = $passed' "$declared" > "$declared.new" && mv "$declared.new" "$declared"
   echo "tools/menu-check.sh: passed; recorded in $declared"
   exit 0
 fi
