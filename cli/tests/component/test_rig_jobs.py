@@ -20,7 +20,7 @@ import commands  # noqa: E402
 import rig as tool  # noqa: E402
 
 #: In place of the tests: one passes, one fails, one does not run, and one waits until the file "go" is there.
-SUITE = '''
+SUITE = """
 import time
 from pathlib import Path
 import pytest
@@ -34,7 +34,7 @@ def test_c(): pytest.skip("not run: no lens")
 @case("lens", "It waits.")
 def test_d():
     while not Path.home().joinpath("go").exists(): time.sleep(0.05)
-'''
+"""
 CONFTEST = """
 import pytest
 LEFT, STRAYS = pytest.StashKey(), pytest.StashKey()
@@ -85,6 +85,7 @@ n=$(($(cat "$HOME/clock" 2>/dev/null || echo 0) + 50)); echo $n > "$HOME/clock";
         f"""#!/bin/sh
 case "$*" in
   *"epm2mod camera state"*) [ ! -e "$HOME/no-camera" ] ;;
+  */usb_mode.py) [ ! -e "$HOME/no-mtp" ] ;;
   */quiet.py) touch "$HOME/quiet" ;;
   "- "*) cat > /dev/null; echo snippet >> "$HOME/trace"; [ $# = 1 ] || touch "$3" ;;
   */packs.py*) echo packs >> "$HOME/trace" ;;
@@ -153,7 +154,9 @@ def test_a_run(rig: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert shown.run.state() == "running" and shown.run.held
     (rig / "go").touch()
     found = until_end(rig)
-    by = {k: [x for x in found if x["e"] == k] for k in ("case", "lamp", "plan", "tests")}
+    by = {
+        k: [x for x in found if x["e"] == k] for k in ("case", "lamp", "plan", "tests")
+    }
     assert [x["verdict"] for x in by["case"]] == ["PASS", "FAIL", "SKIP", "PASS"]
     assert "ISO: measured 1, expected 2" in by["case"][1]["reason"]
     assert by["case"][2]["reason"].endswith("not run: no lens")
@@ -170,12 +173,17 @@ def test_a_run(rig: Path, capsys: pytest.CaptureFixture[str]) -> None:
 
 
 @pytest.mark.parametrize(
-    "missing, why", [("no-lamp", "lamp did not turn on"), ("no-camera", "does not run b")]
+    "missing, why",
+    [
+        ("no-lamp", "lamp did not turn on"),
+        ("no-camera", "does not run b"),
+        ("no-mtp", "usb_mode.py --set"),
+    ],
 )
 def test_it_does_not_start(
     rig: Path, missing: str, why: str, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """Without the lamp or the right build no test runs, and the command says so."""
+    """Without the lamp, the right build or USB Mode MTP no test runs, and the command says so."""
     commands.sync(SSH)
     (rig / missing).touch()
     with pytest.raises(commands.Refused):
