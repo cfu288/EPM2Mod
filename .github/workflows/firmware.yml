@@ -49,6 +49,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       part: ${{ steps.scope.outputs.part }}
+      sections: ${{ steps.sections.outputs.sections }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,11 +80,27 @@ jobs:
             part=cli
           fi
           echo "part=$part" >> "$GITHUB_OUTPUT"
+      - name: List the sections of tools/ci.sh that this change needs
+        id: sections
+        env:
+          PART: ${{ steps.scope.outputs.part }}
+        run: |
+          case "$PART" in
+            docs) sections='["docs"]' ;;
+            cli) sections='["static", "tests 1/3", "tests 2/3", "tests 3/3"]' ;;
+            firmware) sections='["static", "specs", "builds", "tests 1/3", "tests 2/3", "tests 3/3"]' ;;
+          esac
+          echo "sections=$sections" >> "$GITHUB_OUTPUT"
   check:
+    # Each section of tools/ci.sh is a job of its own, so the longest one sets the time.
     name: Check the firmware
     needs: scope
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # A section that fails does not stop the others, so one run shows every failure.
+      matrix:
+        section: ${{ fromJSON(needs.scope.outputs.sections) }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,24 +110,27 @@ jobs:
       - name: Set up the tools
         uses: ./.github/actions/setup
       - name: Find the binutils commit
-        if: needs.scope.outputs.part == 'firmware'
+        if: needs.scope.outputs.part == 'firmware' && matrix.section != 'static'
         id: binutils
         run: echo "commit=$(git rev-parse HEAD:third_party/binutils-gdb)" >> "$GITHUB_OUTPUT"
       - name: Cache the objdump
-        if: needs.scope.outputs.part == 'firmware'
+        if: needs.scope.outputs.part == 'firmware' && matrix.section != 'static'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/toolchain
           key: mn103-binutils-${{ runner.os }}-${{ runner.arch }}-${{ steps.binutils.outputs.commit }}-${{ hashFiles('cli/src/epm2mod/init.py') }}
       - name: Build the objdump and get the emulator and Olympus's firmware
-        if: needs.scope.outputs.part == 'firmware'
+        if: needs.scope.outputs.part == 'firmware' && matrix.section != 'static'
         run: uv run epm2mod repo init
       - name: Run the checks
         env:
           # A pull request is compared with its base branch. A push to main is compared with the commit before it.
           CI_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         # The emulator tests run in the job below, beside this one.
-        run: tools/ci.sh ${{ needs.scope.outputs.part }}
+          SECTION: ${{ matrix.section }}
+        run: |
+          read -r section share <<< "$SECTION"
+          tools/ci.sh "$section" ${share:+"$share"}
   emulator:
     # The emulator tests of the pinned build: the cases of each feature, the camera cases' rehearsal, and all others. The
     # last two take too long for one job, so several jobs share them.

@@ -110,6 +110,31 @@ jobs:
           PLAYWRIGHT_INSTALL: --with-deps
         run: tools/ci.sh web
 
+  luts:
+    # These tests convert every test LUT, which takes too long for each pull request. A final release has the commit of
+    # its rc, which passed them. Its steps are skipped and not the job, because a skipped job stops the jobs after it.
+    name: Check the LUT converter
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        if: inputs.kind == 'rc'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up the tools
+        if: inputs.kind == 'rc'
+        uses: ./.github/actions/setup
+      - name: Install the website's packages
+        if: inputs.kind == 'rc'
+        # The tests compare the website's converter with the Python one.
+        working-directory: web
+        run: ../tools/node.sh npm ci --ignore-scripts
+      - name: Convert every test LUT
+        if: inputs.kind == 'rc'
+        run: uv run --locked --directory cli pytest -p no:cacheprovider -n auto --on computer --when slow -rs tests/component
+
   package:
     name: Installer
     needs: [plan, website]
@@ -123,7 +148,7 @@ jobs:
 
   publish:
     name: Publish the release
-    needs: [plan, package]
+    needs: [plan, package, luts]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10

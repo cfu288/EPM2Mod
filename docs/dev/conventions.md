@@ -203,7 +203,7 @@ Each verification check belongs to one layer:
 
 | Layer | What it checks | Where |
 |---|---|---|
-| Commit hooks | Staged files: machine paths, `doclint.py`, prettier, black, mypy, commit subject. Warnings only for `build lint`, new code comments, and commit bodies | `.githooks/` |
+| Commit hooks | Staged files: machine paths, `doclint.py`, prettier, black, mypy, names of project files in the package, commit subject. Warnings only for `build lint`, new code comments, and commit bodies | `.githooks/` |
 | Hard checks | No warnings: `tools/ci.sh` (`epm2mod repo check`). CI skips draft pull requests and runs when a draft is marked ready | CI (Firmware checks, Website, Release) and locally before a PR |
 | Before a flash | `epm2mod build make NAME [--disable-ibis]` and `epm2mod build check NAME [--disable-ibis]` | Manual before offering a build to flash |
 | Pull request text | Commit-subject title rule and plain-language body rules (`tools/check_pr_text.py`) | PR title workflow (including drafts) and locally |
@@ -216,13 +216,13 @@ GitHub Actions workflows in `.github/workflows/`:
 
 | Workflow | File | Purpose |
 |---|---|---|
-| Firmware checks | `firmware.yml` | Runs `tools/ci.sh python` on pull requests and `main`, or `tools/ci.sh docs` when a change touches only Markdown and images. Its job Check the camera evidence runs `tools/camera_evidence.py` |
+| Firmware checks | `firmware.yml` | Runs the sections of `tools/ci.sh python` on pull requests and `main`, each in a job of its own: `static`, `specs`, `builds`, and `tests` in three shares. A pull request that touches no firmware skips `specs` and `builds`, and one that touches only Markdown and images runs `tools/ci.sh docs`. Its job Check the camera evidence runs `tools/camera_evidence.py` |
 | Menu comparison | `menus.yml` | Runs `tools/menu-check.sh` across 10 sharded crawl jobs plus a comparison job |
 | Website | `site.yml` | Runs `tools/ci.sh web` and deploys GitHub Pages from `main` |
 | Installer | `installer.yml` | Builds and smoke-tests the release zip and macOS `.dmg` on Linux, macOS, and Windows, and checks the camera extension in the `.dmg` with `release/mac/check-dmg.py` |
 | Camera extension | `camera-extension.yml` | Compiles EPM2Mod.app's program and its camera extension, and checks the extension's stream reader with no camera |
 | PR title | `pr-title.yml` | Runs `tools/check_pr_text.py` on pull request titles and bodies |
-| Release | `release.yml` | Requires passed firmware checks on the commit, packages artifacts, and publishes a GitHub release manually from `main` |
+| Release | `release.yml` | Requires passed firmware checks on the commit, runs the slow LUT tests, packages artifacts, and publishes a GitHub release manually from `main` |
 
 Tool versions are pinned in `.nvmrc`, `.python-version`, `uv.lock`, and `web/package-lock.json`, plus git submodules and GitHub Actions versions (updated weekly by `.github/dependabot.yml`). `tools/ci.sh` also requires `jq`.
 

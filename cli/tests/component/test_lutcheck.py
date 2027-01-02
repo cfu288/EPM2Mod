@@ -9,6 +9,7 @@ each slot as the model predicts it (made-up tone tables).
 """
 
 import contextlib
+import functools
 import io
 import json
 import shutil
@@ -20,6 +21,7 @@ from pathlib import Path
 from collections.abc import Sequence
 
 import numpy as np
+import pytest
 import support
 from PIL import Image
 
@@ -76,23 +78,29 @@ def restamp(data: bytes, wb: int) -> bytes:
     return out.getvalue()
 
 
-def slot(art: int, name: str) -> lutcheck.Slot:
-    """Fit a test LUT on the model data with the made-up tables and return it as a slot."""
-    cube = lutfit.read_lut(name, (LUTS / name).read_text())[0]
-    settings = lutfit.load_settings(ROOT / "data" / "films" / "lut-fit-settings.json")
-    fit = lutfit.fit_lut(small_model(), TABLES, cube, settings)
-    return lutcheck.Slot(art, name.removesuffix(".cube"), fit, cube)
+@functools.cache
+def saved_fits() -> dict[str, lutcheck.Slot]:
+    """Return the saved fits of the test LUTs, by file name without .cube."""
+    return dict(zip(lutcheck.TEST_FITS, lutcheck.test_slots(LUTS, ROOT / "data" / "films" / "lut-check")))
 
 
-def small_model() -> dict:
-    """Return the model data with every 32nd patch (for a fit in seconds)."""
+def slot(art: int, stem: str) -> lutcheck.Slot:
+    """Return the saved fit of a test LUT as a slot."""
+    saved = saved_fits()[stem]
+    return lutcheck.Slot(art, stem, saved.fit, saved.cube)
+
+
+def new_fit(art: int, stem: str) -> lutcheck.Slot:
+    """Fit a test LUT with the made-up tables, on every 32nd patch of the model data (about a minute)."""
     data = json.loads(json.dumps(MODEL))
     p = data["patches"]
     keep = range(0, len(p["kind"]), 32)
     data["patches"] = {key: [v for i in keep for v in p[key][3 * i : 3 * i + 3]] for key in ("u", "jpg")} | {
         key: [p[key][i] for i in keep] for key in ("kind", "weight")
     }
-    return data
+    cube = lutfit.read_lut(f"{stem}.cube", (LUTS / f"{stem}.cube").read_text())[0]
+    settings = lutfit.load_settings(ROOT / "data" / "films" / "lut-fit-settings.json")
+    return lutcheck.Slot(art, stem, lutfit.fit_lut(data, TABLES, cube, settings), cube)
 
 
 class LutCamera(fakecam.FakeCamera):
@@ -299,7 +307,7 @@ class Clock:
 class CameraCheck(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.slots = [slot(1, "velvia-like.cube"), slot(2, "dimmed-white.cube")]
+        cls.slots = [slot(1, "velvia-like"), slot(2, "dimmed-white")]
         natural = np.array(MODEL["patches"]["jpg"], float).reshape(-1, 3)
         cls.natural = jpeg(natural)
         cls.predicted = [lutcheck.predict(s.fit, MODEL, TABLES) for s in cls.slots]
@@ -668,8 +676,9 @@ class LoadJpegs(unittest.TestCase):
 
 
 class ModelRefit(unittest.TestCase):
+    @pytest.mark.when("slow")  # the release workflow runs it
     def test_the_model_refitted_to_a_camera_check_comes_closer_to_the_camera(self) -> None:
-        slots = [slot(1, "velvia-like.cube")]
+        slots = [new_fit(1, "velvia-like")]
         camera = {**MODEL, "satPerGain": MODEL["satPerGain"] * 1.08}
         natural = jpeg(np.array(MODEL["patches"]["jpg"], float).reshape(-1, 3))
         shot = [jpeg(lutcheck.predict(s.fit, camera, TABLES)) for s in slots]
