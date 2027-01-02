@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # tools/ci.sh [python|web|docs]: the hard checks, the same in CI and locally; `uv run epm2mod repo check [python|web]` runs
-# it. Run it before a pull request. CI runs the python part as `firmware`: python without the emulator tests, which the
-# Firmware checks workflow runs with pytest in jobs side by side.
+# it. Run it before a pull request. The Firmware checks workflow runs the python part in jobs side by side, which are its
+# sections: `static`, `specs`, `builds` and `tests K/N` (every Nth test of this computer's tests, from the Kth on). It
+# runs the emulator tests with pytest in jobs of its own.
 #
 # Needs jq and a clone that is set up: uv run epm2mod repo init.
 # A check that cannot run is a failure, not a skip. The python part makes and checks the pinned build, the one that
@@ -12,10 +13,12 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 part=${1:-all}
-case "$part " in
-  "all "|"python "|"web "|"docs "|"cli "|"firmware ") ;;
-  *) echo "usage: tools/ci.sh [python|web|docs|cli|firmware]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;;
+share=${2:-}
+case "$part $share" in
+  "all "|"python "|"web "|"docs "|"static "|"specs "|"builds "|tests\ [1-9]*/[1-9]*) ;;
+  *) echo "usage: tools/ci.sh [python|web|docs|static|specs|builds|tests K/N]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;;
 esac
+runs() { [ "$part" = all ] || [ "$part" = python ] || [ "$part" = "$1" ]; }  # whether this run has a section
 export UV_LOCKED=1  # an out-of-date uv.lock is an error here, as in CI
 export CI=1  # the unit tests then fail where they would skip (cli/tests/support.py, needs)
 tmp=$(mktemp -d)
@@ -49,41 +52,41 @@ if [ "$part" = all ] || [ "$part" = web ]; then
 fi
 [ "$part" = web ] && exit 0
 
-# docs and cli: checks that need no firmware, emulator or assembler
-if [ "$part" != docs ] && [ "$part" != cli ]; then
+if runs specs || runs builds; then  # the other sections need no assembler and no emulator
   step "the set-up is the pinned one"
   quiet uv run epm2mod repo init --check
 fi
 
+if runs static || runs docs; then
+  if [ -z "${CI_BASE:-}" ]; then
+    git fetch --quiet origin main || { echo "tools/ci.sh: origin's main cannot be fetched, so the base commit is not known. Set CI_BASE to the commit your work starts from" >&2; exit 1; }
+    CI_BASE=FETCH_HEAD
+  fi
+  base=$(git merge-base "$CI_BASE" HEAD) || { echo "tools/ci.sh: the base $CI_BASE is not a commit of this clone" >&2; exit 1; }
 
-if [ -z "${CI_BASE:-}" ]; then
-  git fetch --quiet origin main || { echo "tools/ci.sh: origin's main cannot be fetched, so the base commit is not known. Set CI_BASE to the commit your work starts from" >&2; exit 1; }
-  CI_BASE=FETCH_HEAD
-fi
-base=$(git merge-base "$CI_BASE" HEAD) || { echo "tools/ci.sh: the base $CI_BASE is not a commit of this clone" >&2; exit 1; }
+  step "experiments/ gets only scripts and notes (experiments/README.md: outputs go in out/)"
+  added=$(git diff --name-only --no-renames --diff-filter=A "$base" HEAD -- experiments | grep -vE '\.(md|py|sh|mjs|js|s|cam|scad|html|gitignore)$' || true)
+  [ -z "$added" ] || { echo "$added"; exit 1; }
 
-step "experiments/ gets only scripts and notes (experiments/README.md: outputs go in out/)"
-added=$(git diff --name-only --no-renames --diff-filter=A "$base" HEAD -- experiments | grep -vE '\.(md|py|sh|mjs|js|s|cam|scad|html|gitignore)$' || true)
-[ -z "$added" ] || { echo "$added"; exit 1; }
+  step "the writing rules on the documents this change adds or edits (.githooks/doclint.py, as the pre-commit hook runs it)"
+  docs=$(git diff --name-only --no-renames --diff-filter=AM "$base" HEAD -- '*.md')
+  [ -z "$docs" ] || python3 .githooks/doclint.py $docs
 
-step "the writing rules on the documents this change adds or edits (.githooks/doclint.py, as the pre-commit hook runs it)"
-docs=$(git diff --name-only --no-renames --diff-filter=AM "$base" HEAD -- '*.md')
-[ -z "$docs" ] || python3 .githooks/doclint.py $docs
-
-step "nothing outside experiments/ reads a file of experiments/ (docs/dev/conventions.md)"
-# A hit is a path of experiments/ that names a data file, or that starts a string and is not a note. The camera log,
-# the review ledger and the texts of specs and event dictionaries are records and may cite one;
-# out/ is not in git.
-reads=$(git grep -noE "[\"']?experiments/[A-Za-z0-9_./*-]+" -- cli gen tools emulator web docs data \
-    ':!docs/camera-log' ':!data/specs' ':!data/logdict' ':!tools/ci.sh' ':!tools/quality/ledger.jsonl' |
-  sed -E 's/[.,)]+$//' | grep -v '/out/' |
-  grep -E "\.(json|jsonl|tsv|csv|txt|lst|log|npz|png|jpe?g|orf|bin)$|:[\"']experiments/.*[^d]$" || true)
-[ -z "$reads" ] || { echo "$reads"; exit 1; }
-if [ "$part" = docs ]; then
-  step "generated documents, and the links of every document"
-  quiet uv run epm2mod repo generate --check
-  quiet uv run --directory cli pytest -q -p no:cacheprovider tests/lint/test_doc_links.py
-  exit 0
+  step "nothing outside experiments/ reads a file of experiments/ (docs/dev/conventions.md)"
+  # A hit is a path of experiments/ that names a data file, or that starts a string and is not a note. The camera log,
+  # the review ledger and the texts of specs and event dictionaries are records and may cite one;
+  # out/ is not in git.
+  reads=$(git grep -noE "[\"']?experiments/[A-Za-z0-9_./*-]+" -- cli gen tools emulator web docs data \
+      ':!docs/camera-log' ':!data/specs' ':!data/logdict' ':!tools/ci.sh' ':!tools/quality/ledger.jsonl' |
+    sed -E 's/[.,)]+$//' | grep -v '/out/' |
+    grep -E "\.(json|jsonl|tsv|csv|txt|lst|log|npz|png|jpe?g|orf|bin)$|:[\"']experiments/.*[^d]$" || true)
+  [ -z "$reads" ] || { echo "$reads"; exit 1; }
+  if [ "$part" = docs ]; then
+    step "generated documents, and the links of every document"
+    quiet uv run epm2mod repo generate --check
+    quiet uv run --directory cli pytest -q -p no:cacheprovider tests/lint/test_doc_links.py
+    exit 0
+  fi
 fi
 
 # The tests of cli/tests that run at one place (--on computer or emulator, docs/dev/testing.md); the lint step runs its own.
@@ -91,6 +94,14 @@ tests_on() {
   mkdir -p build/test-reports
   quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --ignore=tests/lint --on "$1" "${@:2}" \
     --junitxml="../build/test-reports/$1.xml"
+}
+# the tests that need only this computer, or the share K/N of them. The release workflow runs the ones that are slow.
+computer_tests() {
+  quiet uv run epm2mod repo fetch-stock
+  [ -n "$share" ] || { tests_on computer; return; }
+  quiet uv run --directory cli pytest -q -p no:cacheprovider --ignore=tests/lint --on computer --collect-only
+  grep '::' "$tmp/log" | awk -v k="${share%/*}" -v n="${share#*/}" 'NR % n == k % n' > "$tmp/share.txt"
+  tests_on computer "@$tmp/share.txt"
 }
 # always: git ignores the page, so one that an earlier run built can be stale
 app_page() { cd web; quiet ../tools/node.sh npm ci --ignore-scripts; quiet ../tools/node.sh npm run build:app; }
@@ -108,30 +119,25 @@ generated() {
   quiet uv run python web/scripts/make_lut_fixtures.py --check
 }
 specs() {
-  [ "$part" = cli ] && return 0
   quiet gen/run.sh --check
   quiet uv run python tools/freespace.py live
 }
-step "the installer page, built from this tree (the release tests read it)"
-step "black, mypy (the files that cli/pyproject.toml names), the doc and writing checks (cli/tests/lint)"
-step "the package compiles under Python 3.10, the oldest that cli/pyproject.toml allows"
-step "generated documents and generated specs; no build writes into a live \`sdk api\` handler or gives one menu text twice (tools/freespace.py live)"
-bg app_page; bg format_and_types; bg lint; bg oldest_python; bg generated
+if runs tests; then
+  step "the installer page, built from this tree (the release tests read it)"
+  bg app_page
+fi
+if runs static; then
+  step "black, mypy (the files that cli/pyproject.toml names), the doc and writing checks (cli/tests/lint)"
+  step "the package compiles under Python 3.10, the oldest that cli/pyproject.toml allows"
+  step "generated documents"
+  bg format_and_types; bg lint; bg oldest_python; bg generated
+fi
 join  # before the specs: the generators write every spec again, and the lint step, the tests and the builds read the specs
-specs
-
-if [ "$part" = cli ]; then
-  step "stock firmware for the tests that read it, then the tests that need only this computer (cli/tests)"
-  quiet uv run epm2mod repo fetch-stock
-  tests_on computer
-  echo
-  echo "tools/ci.sh: every check of cli passed"
-  exit 0
+if runs specs; then
+  step "generated specs; no build writes into a live \`sdk api\` handler or gives one menu text twice (tools/freespace.py live)"
+  specs
 fi
 
-# only the build that ships, so the time does not grow with the number of candidates
-pinned=$(uv run epm2mod build list --json | jq -r .pinned)
-builds=$pinned
 # the variant's declared lines are only the variant's: the build itself starts its stabilizer, so its boot check
 # with those lines fails (exit 1: a declared difference did not happen)
 not_the_variant() {
@@ -157,21 +163,27 @@ all_builds() {
     join
   done
 }
-# A release refuses a build without a test plan (epm2mod release check). A pull request needs none; once the pinned
-# build has one, a change that it does not cover is found here, before the release.
-if [ -f "docs/release-tests/$pinned.md" ]; then
-  step "the release test plan of $pinned covers every firmware change since the last release"
-  bg quiet uv run epm2mod release plan "$pinned" --check
+builds=
+if runs builds; then
+  # only the build that ships, so the time does not grow with the number of candidates
+  pinned=$(uv run epm2mod build list --json | jq -r .pinned)
+  builds=$pinned
+  # A release refuses a build without a test plan (epm2mod release check). A pull request needs none; once the pinned
+  # build has one, a change that it does not cover is found here, before the release.
+  if [ -f "docs/release-tests/$pinned.md" ]; then
+    step "the release test plan of $pinned covers every firmware change since the last release"
+    bg quiet uv run epm2mod release plan "$pinned" --check
+  fi
+  step "each of the builds" "$builds:" "make, free-space check, load-order check, start in the emulator;" \
+    "the same for its variant for a broken image stabilizer"
+  bg all_builds
 fi
-step "the tests that need only this computer (cli/tests; they also run pyflakes on the scripts, and hold the feature lists)"
-# shellcheck disable=SC2086
-step "each of the builds" $builds: "make, free-space check, load-order check, start in the emulator;" \
-  "the same for its variant for a broken image stabilizer"
-bg tests_on computer
-bg all_builds
+if runs tests; then
+  step "the tests that need only this computer (cli/tests; they also run pyflakes on the scripts, and hold the feature lists)"
+  bg computer_tests
+fi
 join
 # After the builds: these make the pinned build's Disable IBIS image, and a make writes the card folder build/DCOLYMP.
-[ "$part" = firmware ] || { step "the emulator tests of the pinned build"; tests_on emulator --starts one; }
+runs emulator && { step "the emulator tests of the pinned build"; tests_on emulator --starts one; }
 echo
-# shellcheck disable=SC2086
-echo "tools/ci.sh: every check passed. Builds made and checked:" $builds
+echo "tools/ci.sh: every check of $part${share:+ $share} passed${builds:+. Builds made and checked: $builds}"

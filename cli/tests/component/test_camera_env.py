@@ -58,6 +58,19 @@ def test_a_session_dims_the_screen_and_puts_it_back(tmp_path: Path, monkeypatch:
     assert camera.settings[31] == [2, 2]
 
 
+def test_a_usb_mode_that_asks_is_mtp_while_the_cases_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With USB Mode Auto, a camera that restarts waits at its USB menu for a key that only a person can press: on 2027-01-02
+    that ended a release run. The session sets MTP, also when the camera is connected in MTP already, and Auto comes back."""
+    camera = camera_with(s82=(255, 255))
+    camera.flash[82], camera.usb = 255, "mtp"
+    env = _env(camera, tmp_path, monkeypatch)
+    assert (camera.settings[82], camera.flash[82]) == ([4, 4], 4)
+    (file,) = tmp_path.glob("camera-state-*.json")
+    assert json.loads(file.read_text())["settings"]["82"][:2] == [255, 255]  # what a killed session puts back
+    assert env.close() == []
+    assert (camera.settings[82], camera.flash[82]) == ([255, 255], 255)
+
+
 def test_a_killed_session_leaves_the_state_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The settings are in a file before the first check, so a session that was killed can still be put back."""
     camera = camera_with(s78=(1, 1))

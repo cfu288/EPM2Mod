@@ -1,12 +1,13 @@
 """The scope step of the firmware workflow sends every change to the tests that need it.
 
-``tools/ci.sh cli`` runs no emulator test. The scope step of ``.github/workflows/firmware.yml`` picks ``cli`` unless a
+The ``cli`` scope runs no emulator test. The scope step of ``.github/workflows/firmware.yml`` picks ``cli`` unless a
 changed path matches its firmware pattern or a changed test says that it runs in the emulator, so a test that both miss runs
 in no pull request check when only that test changed. ``tests/integration/test_hookcheck.py`` was missed until this check.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -66,6 +67,20 @@ class Scope(unittest.TestCase):
         ]:
             with self.subTest(path=path):
                 self.assertEqual(bool(pattern.match(path) or path.startswith("cli/tests/") and annotated(path)), firmware)
+
+    def test_the_jobs_of_a_firmware_change_are_every_section_of_the_checks(self) -> None:
+        """A section or a share that no job runs would fail nothing."""
+        script = (ROOT / "tools" / "ci.sh").read_text()
+        sections = set(re.findall(r"(?:if|\|\|) runs (\w+)", script)) - {"docs", "emulator"}  # the emulator job runs the last one
+        self.assertIn("tests", sections)
+        for part in ("cli", "firmware"):
+            found = re.search(rf"^ *{part}\) sections='(.+)' ;;$", WORKFLOW.read_text(), re.MULTILINE)
+            assert found, part
+            jobs = json.loads(found[1])
+            shares = [job.split()[1] for job in jobs if job.startswith("tests ")]
+            self.assertEqual(shares, [f"{k}/{len(shares)}" for k in range(1, len(shares) + 1)], part)
+            needed = sections if part == "firmware" else sections - {"specs", "builds"}
+            self.assertEqual({job.split()[0] for job in jobs}, needed, part)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ import sys
 import unittest
 
 import numpy as np
+import pytest
 import support
 
 WEB = support.ROOT / "web"
@@ -52,6 +53,7 @@ def made_up_data() -> tuple[dict, dict]:
 
 
 class DimmedWhite(unittest.TestCase):
+    @pytest.mark.when("slow")  # the release workflow runs it
     def test_the_fit_keeps_the_near_white_grays_of_the_lut(self) -> None:
         model, data = made_up_data()
         cube = fit_lut_lm.parse_cube((WEB / "packages" / "ui" / "src" / "test" / "luts" / "dimmed-white.cube").read_text())

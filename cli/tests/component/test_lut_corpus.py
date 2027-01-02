@@ -10,18 +10,18 @@ neutrals (target chroma below 5), saturated colours (target chroma 30 or more), 
 near-white patches, bright saturated warm colours (target L* over 65, chroma 50 or more, red to yellow; every patch),
 and the percentage of patches whose red reaches 255 where the LUT's does not. A limit is
 the value of the fit that set it plus 0.1 (0.3 L* for the miss): a fitter change that
-makes any region worse by more fails here, and the table of all regions is printed.
+makes any region worse by more fails here, and the regions of each LUT that fails are printed.
 
-    uv run python -m unittest discover -s cli/tests -p test_lut_corpus.py
+    uv run --directory cli pytest --when slow tests/component/test_lut_corpus.py
 """
 
 import json
 import sys
 import unittest
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
+import pytest
 import support
 
 WEB = support.ROOT / "web"
@@ -34,6 +34,7 @@ TABLES = {
     "regions": [0] * 1514,  # no region is on
 }
 LUTS = sorted((WEB / "packages" / "ui" / "src" / "test" / "luts").glob("*.cube"))
+assert len(LUTS) > 10, "the folder of the test LUTs is empty or moved: no test of them would run"
 TEST_KINDS = [2, 3, 5, 6, 7, 8, 9]
 REGIONS = ("natural", "skin", "highlights", "neutrals", "saturated", "gray L*", "bright warm", "red clip %")
 
@@ -145,22 +146,19 @@ class Corpus(unittest.TestCase):
                 self.assertGreater(limit, LIMITS[name][REGIONS.index(region)], f"{name} {region}")
             self.assertLess(over.get("gray L*", 0), GRAY_L, name)
 
-    def test_every_region_of_every_test_lut_is_within_its_limit(self) -> None:
-        with ProcessPoolExecutor() as pool:
-            got = dict(zip([p.name for p in LUTS], pool.map(regions, LUTS)))
-        print(f"\n{'LUT':28s}" + "".join(f"{r:>16s}" for r in REGIONS))
-        failures = []
-        for name, values in got.items():
-            limits = LIMITS.get(name, (0.0,) * len(REGIONS))
-            cells = []
-            for region, value, limit in zip(REGIONS, values, limits):
-                limit = OVER.get(name, {}).get(region, limit)
-                cells.append(f"{value:7.2f} / {limit:5.2f}" + ("!" if value > limit else " "))
-                if value > limit:
-                    failures.append(f"{name} {region}: {value:.2f} over {limit:.2f}")
-            print(f"{name:28s}" + "".join(f"{c:>16s}" for c in cells))
-        self.assertEqual(failures, [])
 
+@pytest.mark.when("slow")  # the release workflow runs it
+@pytest.mark.parametrize("path", LUTS, ids=lambda path: path.stem)
+def test_every_region_of_every_test_lut_is_within_its_limit(path: Path) -> None:
+    """Fit the LUT, print its regions beside their limits, and fail for each region over its limit."""
+    limits = LIMITS.get(path.name, (0.0,) * len(REGIONS))
+    failures = []
+    for region, value, limit in zip(REGIONS, regions(path), limits):
+        limit = OVER.get(path.name, {}).get(region, limit)
+        print(f"{region:>12s} {value:7.2f} / {limit:5.2f}")
+        if value > limit:
+            failures.append(f"{path.name} {region}: {value:.2f} over {limit:.2f}")
+    assert failures == []
 
 if __name__ == "__main__":
     unittest.main()

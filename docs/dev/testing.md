@@ -108,7 +108,7 @@ example `not_on_camera="it needs the camera switched off and on"`.
 | (without `when`) | It runs whenever you choose its place, and it must pass there before a release |
 | `CARD` | It must pass before a release too, but the cable changes what it looks at. [A card script](#a-case-that-a-card-script-runs) runs it |
 | `SOAK` | It takes hours on the camera or checks how well a computer keeps up with the webcam stream. Run it manually after you change the streaming code. Releases don't need it |
-| `SLOW` | It takes long in the emulator |
+| `SLOW` | It takes long in the emulator, or it converts a LUT on the computer. The release workflow runs the LUT tests. Run them with `uv run pytest --when slow -n auto tests/component` after you change the LUT converter |
 | `PERSON` | It needs a person at the camera |
 
 For what each feature does in every state, and at every event such as a mode change or a pulled cable, see its [state
@@ -521,7 +521,9 @@ Releases are triggered manually through `.github/workflows/release.yml`; merging
 steps ensure that what ships to users matches what was tested.
 
 1. **Menus** (firmware). `tools/menu-check.sh release NAME` compares every menu screen in the emulator against the last
-   final release. A passing result is recorded in `docs/release-tests/NAME.json`, which `release check` requires.
+   final release. A passing result is recorded in `docs/release-tests/NAME.json`, which `release check` requires. On a
+   pull request, the Menu comparison workflow runs it again. It skips the run when `main` records the pass for the
+   same images and screens, and the emulator and the scripts have not changed since.
 2. **Cases** (firmware). Every [case](#results-before-a-release) of every feature counts for the build, in the emulator
    and on the camera. `epm2mod release status` lists what is left.
 3. **Readiness** (firmware and command-line tool). `epm2mod release check --summary TEXT` verifies the camera-tested

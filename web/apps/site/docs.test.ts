@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { GITHUB, ROOT, renderDoc, renderDocs, slug } from './docs'
 import { features } from './src/features'
@@ -30,6 +30,23 @@ test('every link and picture of the Docs pages leads somewhere', () => {
     }
   }
   expect(broken).toEqual([])
+})
+
+// In docs/dev/design-system.md, a linked code name is in the linked file. A code name without a link is in theme.css.
+test('the design system names the components, classes, fonts and colors that the code has', () => {
+  const guide = readFileSync(join(ROOT, 'docs/dev/design-system.md'), 'utf8')
+  const linked = /\[`(\w+)`\]\(\.\.\/\.\.\/([^)]+)\)/g
+  const components = [...guide.matchAll(linked)].map(([, name = '', file = '']) => ({ name, file }))
+  const gone = components.filter(
+    ({ name, file }) => !new RegExp(`export (function|const) ${name}\\b`).test(readFileSync(join(ROOT, file), 'utf8')),
+  )
+  expect(components).not.toEqual([])
+  expect(gone).toEqual([])
+
+  const named = [...guide.replace(linked, '').matchAll(/`([^`]+)`/g)].map(([, name]) => name)
+  const theme = readFileSync(join(ROOT, 'web/packages/ui/src/theme.css'), 'utf8')
+  const defined = [...theme.matchAll(/^\s*(?:--(?:font|color)-|@utility )([\w-]+)/gm)].map(([, name]) => name)
+  expect([...new Set(named)].sort()).toEqual(defined.sort())
 })
 
 test('the Docs section has the user guides and the developer documents', () => {
