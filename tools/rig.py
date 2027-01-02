@@ -356,7 +356,15 @@ def body(rig: Rig) -> str:
         ran = f", for {span(rig.clock() - run.started)}" if run.state() == "running" and rig.online() else ""
         out.append(f"<p><b>{e(counts(run))}</b>{ran}</p>")
         if total := run.total():
-            out.append(f'<progress max="{total}" value="{len(run.results)}" aria-label="{e(counts(run))}"></progress>')
+            parts = [(v, len(run.of(v)), word.lower()) for v, word in (("PASS", "Passed"), ("FAIL", "Failed"), ("SKIP", "Not run"))]
+            told = e(f"{counts(run)}: " + ", ".join(f"{number} {word}" for _, number, word in parts))
+            # SVG, because the page's policy allows no style on an element
+            out.append(f'<svg class="bar" role="img" aria-label="{told}" viewBox="0 0 {total} 1" preserveAspectRatio="none">')
+            at = 0
+            for verdict, number, _ in parts:
+                out.append(f'<rect class="{verdict}" x="{at}" width="{number}" height="1"/>')
+                at += number
+            out.append("</svg>")
         out.append("<dl>")
         for verdict, word in (("PASS", "Passed"), ("FAIL", "Failed"), ("SKIP", "Not run")):
             number = len(run.of(verdict))
@@ -404,16 +412,17 @@ def body(rig: Rig) -> str:
 STYLE = """
 @font-face{font-family:Sora;font-weight:800;src:url(/sora.woff2)}
 :root{--font-sans:'Helvetica Neue', Arimo, Helvetica, Arial, sans-serif;--font-display:Sora, 'Helvetica Neue', Arimo, sans-serif;
---color-ink:#000;--color-ink-soft:#444;--color-rule:#ccc;--color-track:#ececec}
+--color-ink:#000;--color-ink-soft:#444;--color-rule:#ccc;--color-track:#ececec;--color-worst:#8f8f8f;--color-like:#a8473f}
 body{font:16px/1.5 var(--font-sans);color:var(--color-ink);background:#fff;margin:0;overflow-wrap:anywhere}
 header{border-bottom:1px solid var(--color-rule);padding:.8rem 1rem}header b,h1,h2,dd{font-family:var(--font-display);font-weight:800}
 header b{font-size:1.25rem;margin-right:.75rem}main,#gone{max-width:46rem;margin:0 auto;padding:1rem}
 h1{font-size:1.875rem;line-height:1.2;margin:.5rem 0}h2{font-size:1.25rem;margin:0}p{margin:.4rem 0}
 .soft{color:var(--color-ink-soft)}.link{font-size:.875rem}.lost{font-weight:bold}
 .lost,.why{border-left:4px solid var(--color-ink);padding-left:.75rem}.why{display:block;margin-top:.25rem}
-progress{appearance:none;display:block;width:100%;height:.75rem;border:0;background:var(--color-track)}
-progress::-webkit-progress-bar{background:var(--color-track)}progress::-webkit-progress-value{background:var(--color-ink)}
-progress::-moz-progress-bar{background:var(--color-ink)}
+.bar{display:block;width:100%;height:1rem;background:var(--color-track)}
+.bar .PASS,.PASS dt::before{fill:var(--color-ink);background:var(--color-ink)}.bar .FAIL,.FAIL dt::before{fill:var(--color-like);background:var(--color-like)}
+.bar .SKIP,.SKIP dt::before{fill:var(--color-worst);background:var(--color-worst)}
+.PASS dt::before,.FAIL dt::before,.SKIP dt::before{content:"";display:inline-block;width:.7rem;height:.7rem;margin-right:.4rem}
 dl{display:flex;gap:.5rem;margin:1rem 0}dl div{flex:1;border:1px solid var(--color-rule);padding:.5rem .75rem}
 dt{color:var(--color-ink-soft);font-size:.875rem}dd{margin:0;font-size:1.6rem}dl .FAIL{border-color:var(--color-ink)}
 section,details{border-top:1px solid var(--color-ink);padding:.8rem 0}summary{font-size:1.1rem;font-weight:bold;cursor:pointer}

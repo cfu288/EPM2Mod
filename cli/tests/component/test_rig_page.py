@@ -57,7 +57,8 @@ def test_a_run_with_each_verdict(tmp_path: Path) -> None:
     )
     text = read(rig)
     assert "Tests are running" in text and "Cases done: 2 of 4" in text
-    assert '<progress max="4" value="2"' in text
+    assert 'viewBox="0 0 4 1"' in text and 'aria-label="Cases done: 2 of 4: 1 passed, 1 failed, 0 not run"' in text
+    assert '<rect class="PASS" x="0" width="1"' in text and '<rect class="FAIL" x="1" width="1"' in text
     assert "ISO: &lt;b&gt;200" in text  # and nothing from the rig is markup
     assert "<h2>Now</h2><p><b>mysets / c</b>" in text and "To go (1)" in text
     assert "A pass counts only after the run has ended" in text
