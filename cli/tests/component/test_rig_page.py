@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import threading
+import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -26,7 +27,7 @@ PLAN = [
 
 def home(tmp_path: Path, lines: list[dict[str, Any]] | None) -> tuple[tool.Rig, Path]:
     """A rig whose ssh runs the words on this computer, in a folder that has one run file with these lines."""
-    file = tmp_path / "waitlog" / "run.jsonl"
+    file = tmp_path / "runs" / "run.jsonl"
     file.parent.mkdir()
     if lines is not None:
         file.write_text("".join(json.dumps(x) + "\n" for x in lines))
@@ -39,16 +40,6 @@ def read(rig: tool.Rig) -> str:
     rig.read_once(lambda: rig.beats == 2)
     rig.connected = True
     return tool.body(rig)
-
-
-def old_format(case: str, outcome: str) -> list[dict[str, Any]]:
-    """The lines of one case in the file of the first release run."""
-    about: dict[str, Any] = {"t": 1000.0, "case": case}
-    steps = [
-        {**about, "phase": p, "took": 1.5, "outcome": o}
-        for p, o in (("setup", "passed"), ("call", outcome), ("teardown", "passed"))
-    ]
-    return [{**about, "phase": "start"}, *steps, {**about, "phase": "finish"}]
 
 
 def test_a_run_with_each_verdict(tmp_path: Path) -> None:
@@ -68,31 +59,17 @@ def test_a_run_with_each_verdict(tmp_path: Path) -> None:
     assert "ISO: &lt;b&gt;200" in text  # and nothing from the rig is markup
     assert "<h2>Now</h2><p><b>mysets / c</b>" in text and "To go (1)" in text
     assert "A pass counts only after the run has ended" in text
-    assert tool.status(rig)[1] == "Cases done: 2 of 4; 1 failed, 0 not run, 1 passed"
+    assert tool.lines(rig)[1] == "Cases done: 2 of 4; 1 failed, 0 not run, 1 passed"
 
 
 @pytest.mark.parametrize("lines", [[], None])
 def test_before_the_first_case(
     tmp_path: Path, lines: list[dict[str, Any]] | None
 ) -> None:
-    """An empty file says that the tests load. Without a file there is no run on record."""
+    """An empty file is a job that has only just begun. Without a file there is none on record."""
     rig, _ = home(tmp_path, lines)
-    said = "No test run on record" if lines is None else "Loading the tests"
+    said = "No job on record" if lines is None else "A job is running"
     assert said in read(rig)
-
-
-def test_the_first_release_run(tmp_path: Path) -> None:
-    """The adapter reads the other format, and drops the total when a case is not in the plan."""
-    wait = {"t": 1000.0, "case": "a", "sleep": 0.1, "who": ["x.py:1:f"]}
-    rig, file = home(
-        tmp_path, [*old_format("a", "passed"), wait, *old_format("b", "skipped")]
-    )
-    rig.adapter.plan = {"file": str(file.stat().st_ino), "title": "T", "cases": PLAN}
-    assert "Cases done: 2 of 4" in read(rig)
-    with file.open("a") as out:
-        out.writelines(json.dumps(x) + "\n" for x in old_format("other", "failed"))
-    text = read(rig)  # goes on from its place
-    assert "Cases done: 3" in text and "Failed (1)" in text and "Not run (1)" in text
 
 
 def test_a_run_that_was_killed(tmp_path: Path) -> None:
@@ -103,13 +80,16 @@ def test_a_run_that_was_killed(tmp_path: Path) -> None:
     with file.open("a") as run:
         fcntl.flock(run, fcntl.LOCK_EX)
         assert "Tests are running" in read(rig)
-    assert "The run stopped before its end" in read(rig)
+    assert "The job stopped before its end" in read(rig)
     assert "Last case seen" in tool.body(rig)
 
 
 def test_the_camera_is_not_back(tmp_path: Path) -> None:
     """A run that left something on the camera does not look like a good end."""
-    rig, _ = home(tmp_path, [{"t": 1, "e": "end", "left": ["USB Mode"]}])
+    rig, _ = home(
+        tmp_path,
+        [{"t": 1, "e": "tests", "left": ["USB Mode"]}, {"t": 2, "e": "end", "exit": 1}],
+    )
     text = read(rig)
     assert "the camera is not as it was" in text and "USB Mode" in text
 
@@ -126,7 +106,7 @@ def test_a_half_line_and_a_new_file(tmp_path: Path) -> None:
     later = file.with_name("next.jsonl")
     later.write_text("")
     os.utime(later, (file.stat().st_mtime + 9,) * 2)
-    assert "Loading the tests" in read(rig) and not rig.run.results
+    assert "A job is running" in read(rig) and not rig.run.results
 
 
 def test_no_connection(tmp_path: Path) -> None:
@@ -139,7 +119,25 @@ def test_no_connection(tmp_path: Path) -> None:
     rig.connected = False
     text = tool.body(rig)
     assert "Connection lost. This is from" in text and "Last case seen" in text
-    assert "A run was active at the last contact" in text
+    assert "A job was active at the last contact" in text
+
+
+def test_status(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """``--wait`` comes back when the job has ended. With the rig off, the exit status is 1."""
+    rig, _ = home(tmp_path, [{"t": 1, "e": "end", "problem": "the lamp"}])
+    assert tool.status(rig, wait=True) == 0
+    assert "The job ended early: the lamp" in capsys.readouterr().out
+    assert tool.status(tool.Rig(["false"]), wait=False) == 1
+
+
+def test_a_case_that_hangs(tmp_path: Path) -> None:
+    """A case that runs far longer than planned is named, although the run keeps writing."""
+    began = time.time() - 300
+    rig, _ = home(
+        tmp_path,
+        [{"t": began, "e": "plan", "cases": PLAN}, {"t": began, "e": "start", "id": "a"}],
+    )
+    assert "takes much longer than planned" in read(rig)
 
 
 def test_damaged_lines() -> None:

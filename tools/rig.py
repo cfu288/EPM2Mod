@@ -1,21 +1,31 @@
 #!/usr/bin/env python3
-"""Shows what the camera test rig does: a page for the browser, and the same in the terminal.
+"""The camera test rig from a developer's computer: run the camera tests there, and see them on a page or in the terminal.
 
-    python tools/rig.py serve  [--ssh-config FILE] [--port 8377] [--host NAME]
-    python tools/rig.py status [--ssh-config FILE]
+    python tools/rig.py sync                               copy this commit to the rig
+    python tools/rig.py run BUILD SHA256 [PYTEST OPTIONS]  start the camera tests, such as --when release --due
+    python tools/rig.py status [--wait]                    what runs, and what passed and failed
+    python tools/rig.py stop                               stop the tests; they put the camera back first
+    python tools/rig.py fetch                              copy the results into this checkout
+    python tools/rig.py serve [--port 8377] [--host NAME]  the same as status, as a page
 
-It reads the run file of the test run over one SSH connection to the host ``epm2rig``, which ``--ssh-config`` describes. It never
-opens the camera. The page is for this computer only (127.0.0.1). ``--host`` allows one more name in the address, for a proxy on
-this computer such as ``tailscale serve``. For developers with a rig: it is not part of the package.
+Each command goes to the SSH host ``epm2rig``. ``--ssh-config FILE``, before the command, names the ssh settings that have it. A run goes
+on when the connection ends. It is for developers with a rig and not part of the package.
 
-A run file has one JSON object per line, each with "t" (the time) and "e":
+The page is for this computer only (127.0.0.1). ``--host`` allows one more name in the address, for a proxy on this computer such as
+``tailscale serve``.
 
-    {"e": "plan", "title", "cases": [{"id", "name", "sentence", "seconds"}]}
+``rig/job.py`` writes one run file for each job. It has one JSON object per line, each with "t" (the time) and "e":
+
+    {"e": "session", "lock": true, "kind", "title", "build", "image", "commit"}
+    {"e": "step", "name"}
+    {"e": "lamp", "on": whether the lamp was turned on for the run}
+    {"e": "plan", "cases": [{"id", "name", "sentence", "seconds": the planned time, 0 when unknown}]}
     {"e": "start", "id"}
     {"e": "case", "id", "verdict": "PASS" | "FAIL" | "SKIP", "reason", "seconds"}
-    {"e": "end", "left": [what the session did not put back]}
+    {"e": "tests", "left": [what is not put back on the camera], "strays": [files that stay on the card], "problem"}
+    {"e": "end", "exit", "problem"}
 
-The run holds a lock on its file when its first line has "lock": true. ``rig/watch.py`` sends the lines and adds "alive" lines.
+The job holds a lock on the file. ``rig/watch.py`` sends the lines over one connection and adds "alive" lines.
 """
 
 from __future__ import annotations
@@ -36,10 +46,10 @@ from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent / "rig"
 sys.path.insert(0, str(HERE))
-from waitlog import WaitLog  # noqa: E402
+import commands  # noqa: E402
 
 Event = dict[str, Any]
-RUN_FILES = "waitlog/*.jsonl"
+RUN_FILES = "runs/*.jsonl"
 #: A run that writes nothing for this long (s) may be stuck.
 QUIET = 900
 #: Without a word from the rig for this long (s), the connection counts as lost. watch.py speaks every 10 s.
@@ -64,6 +74,11 @@ class Run:
         self.now_running: Event | None = None
         self.started = 0.0
         self.end: Event | None = None
+        self.step = ""
+        self.lamp: bool | None = None
+        self.camera: bool | None = None
+        #: what the tests said at their end: ``left``, ``strays`` and ``problem``
+        self.tests: Event = {}
         self.locks = False
         self.held = False
         self.changed = 0.0
@@ -74,8 +89,16 @@ class Run:
         self.locks = self.locks or event.get("lock") is True
         if kind == "alive":
             self.held, self.changed = event.get("held", False), event.get("changed", 0.0)
-        elif kind == "plan":
+            self.camera = event.get("camera")
+        elif kind == "session":
             self.title = event.get("title", "")
+        elif kind == "step":
+            self.step, self.now_running = event["name"], None
+        elif kind == "lamp":
+            self.lamp = event["on"]
+        elif kind == "tests":
+            self.tests = event
+        elif kind == "plan":
             self.plan = {c["id"]: c for c in event["cases"]}
         elif kind == "start":
             self.now_running = event
@@ -88,14 +111,14 @@ class Run:
             self.end, self.now_running = event, None
 
     def state(self) -> str:
-        """``none``, ``loading``, ``running``, ``ended``, or ``stopped``: it ended without saying so."""
+        """``none``, ``running``, ``ended``, or ``stopped``: it ended without saying so."""
         if not self.file:
             return "none"
         if self.end:
             return "ended"
         if self.locks and not self.held:
             return "stopped"
-        return "running" if self.started else "loading"
+        return "running"
 
     def total(self) -> int | None:
         """How many cases the run has, or None when the plan is not of this run."""
@@ -114,12 +137,11 @@ class Run:
 class Rig:
     """The connection to the rig, and the run that it shows."""
 
-    def __init__(self, command: list[str], plan: Event | None = None) -> None:
+    def __init__(self, command: list[str]) -> None:
         """``command`` starts ssh; the words of the program on the rig come after it."""
         self.command = command
         self.lock = threading.Lock()
         self.run = Run()
-        self.adapter = WaitLog(plan or {})
         self.position = ""
         #: when the rig spoke last, on this computer's clock and on its own
         self.heard: float | None = None
@@ -139,9 +161,7 @@ class Rig:
             with self.lock:
                 if event.get("e") == "alive":
                     self._alive(event)
-                # a file with "e" is in the format above
-                for e in [event] if "e" in event else self.adapter.events(event):
-                    self.run.apply(e)
+                self.run.apply(event)
         except (ValueError, KeyError, TypeError) as error:
             print(f"left out a line: {type(error).__name__}", file=sys.stderr)
 
@@ -153,9 +173,6 @@ class Rig:
         before = int(self.position.split(":")[1]) if self.position else 0
         if event["file"] != self.run.file or offset < before:
             self.run = Run(event["file"])
-            self.adapter = WaitLog(self.adapter.plan)
-            for e in self.adapter.opening(event["file"]):
-                self.run.apply(e)
         self.position = event["position"]
 
     def read_once(self, until: Callable[[], bool] = lambda: False) -> None:
@@ -204,8 +221,8 @@ class Rig:
         """Why the photo button is off, or ""."""
         if not self.online():
             return "there is no connection to the rig"
-        if self.run.state() != "ended":
-            return "a test run may be using the rig"
+        if self.run.state() not in ("ended", "stopped"):
+            return "a job may be using the rig"
         return ""
 
     def take_photo(self) -> None:
@@ -234,29 +251,52 @@ def span(seconds: float) -> str:
 
 def headline(rig: Rig) -> tuple[str, str]:
     """What the rig does now, and a second sentence, "" when there is nothing to add."""
-    run, now = rig.run, rig.clock()
-    quiet = now - run.changed
+    run = rig.run
+    quiet = rig.clock() - run.changed
     if rig.heard is None:
         return "No contact with the rig yet", "The rig may be off, or still starting."
     state = run.state()
     if state == "none":
-        return "No test run on record", "Other work on the rig does not show here."
+        return "No job on record", "Work that was not started with this tool does not show here."
     if state == "ended":
-        left = run.end.get("left") if run.end else None
-        if left is None:
-            return "The run ended", "It did not say whether the camera is back as it was."
-        if left:
-            return "The run ended, but the camera is not as it was", "; ".join(map(str, left))
-        return "The run ended", "The camera is back as it was."
+        return ending(run)
     if state == "stopped":
-        return "The run stopped before its end", "The cases that are left did not run."
+        return "The job stopped before its end", "The camera may not be as it was."
     if not rig.online():
-        return "A run was active at the last contact", "It goes on without this page, if the rig is on."
+        return "A job was active at the last contact", "It goes on without this page, if the rig is on."
     if quiet > QUIET:
-        return f"No news from the run for {span(quiet)}", "It may have ended, or it may be stuck."
-    if state == "loading":
-        return "Loading the tests", "The first case starts after that. It can take 10 minutes."
-    return "Tests are running", ""
+        return f"No news from the job for {span(quiet)}", "It may be stuck."
+    if case := run.now_running:
+        return "Tests are running", "The case below takes much longer than planned." if overdue(rig, case) else ""
+    return "A job is running", run.step
+
+
+def overdue(rig: Rig, case: Event) -> bool:
+    """Whether a case runs for more than three times its planned time, and for two minutes at least. Tests that wait for the
+    camera keep writing, so ``QUIET`` does not see them."""
+    planned: int = rig.run.plan.get(case["id"], {}).get("seconds", 0)
+    return bool(planned and rig.clock() - case["t"] > max(3 * planned, 120))
+
+
+def ending(run: Run) -> tuple[str, str]:
+    """How the job ended."""
+    end = run.end or {}
+    why = "; ".join(x for x in (run.tests.get("problem"), end.get("problem")) if x)
+    if left := run.tests.get("left"):
+        return "The run ended, but the camera is not as it was", "; ".join(map(str, left))
+    if why:
+        return "The job ended early" if not run.results else "The run ended early", why
+    if not run.tests:
+        return "The job ended", "" if end.get("exit") == 0 else f"It failed with exit status {end.get('exit')}."
+    strays = f" These files stay on the card: {', '.join(run.tests['strays'])}." if run.tests.get("strays") else ""
+    return "The run ended", f"The camera is back as it was.{strays}"
+
+
+def around(run: Run) -> list[str]:
+    """What else to know about the rig."""
+    lamp = {None: "", True: "The lamp was turned on for this run.", False: "The lamp did not turn on."}[run.lamp]
+    camera = {None: "", True: "The camera is on USB.", False: "No camera is on USB now."}[run.camera]
+    return [x for x in (camera, lamp) if x]
 
 
 def contact(rig: Rig) -> str:
@@ -273,14 +313,16 @@ def counts(run: Run) -> str:
     return f"Cases done: {len(run.results)}{'' if total is None else f' of {total}'}"
 
 
-def status(rig: Rig) -> list[str]:
+def lines(rig: Rig) -> list[str]:
     """The same as the page, in lines for the terminal."""
     run = rig.run
-    out = [" ".join(x for x in headline(rig) if x)]
+    out = [": ".join(x for x in headline(rig) if x)]
     if run.started:
         out.append(f"{counts(run)}; " + ", ".join(f"{len(run.of(v))} {word.lower()}" for v, word in VERDICTS.items()))
     if case := run.now_running:
         out.append(f"now: {run.name(case['id'])}, started {span(rig.clock() - case['t'])} ago")
+    if rig.online():
+        out += around(run)
     for verdict in ("FAIL", "SKIP"):
         out += [f"{VERDICTS[verdict].lower()}: {run.name(r['id'])} {r.get('reason', '')}".rstrip() for r in run.of(verdict)]
     return out
@@ -308,6 +350,8 @@ def body(rig: Rig) -> str:
         out.append(f"<p>{e(second)}</p>")
     if run.title:
         out.append(f'<p class="soft">{e(run.title)}</p>')
+    if rig.online():
+        out.append(f'<p class="soft">{e(" ".join(around(run)))}</p>')
     if run.started:
         ran = f", for {span(rig.clock() - run.started)}" if run.state() == "running" and rig.online() else ""
         out.append(f"<p><b>{e(counts(run))}</b>{ran}</p><dl>")
@@ -464,23 +508,64 @@ def handler(rig: Rig, hosts: set[str]) -> type[BaseHTTPRequestHandler]:
     return Page
 
 
+def status(rig: Rig, wait: bool) -> int:
+    """Print what the rig does. ``wait``: come back at the end of the job, at a new failure, or when it seems stuck."""
+    before: list[int] = []
+
+    def done() -> bool:
+        """Whether there is something to say. The second "alive" line comes after the lines of the file."""
+        if rig.beats < 2:
+            return False
+        failed = len(rig.run.of("FAIL"))
+        before[:] = before or [failed]
+        quiet = rig.clock() - rig.run.changed > QUIET
+        case = rig.run.now_running
+        late = quiet or bool(case and overdue(rig, case))
+        return not wait or rig.run.state() != "running" or failed > before[0] or late
+
+    began = time.monotonic()
+    while not done():
+        rig.read_once(done)
+        if done() or time.monotonic() - (rig.heard or began) > (QUIET if wait else 0):
+            break
+        time.sleep(10)
+    rig.connected = rig.heard is not None and done()
+    print("\n".join(lines(rig)))
+    return 0 if rig.connected else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run one command."""
-    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    parser.add_argument("command", choices=["serve", "status"])
+    parser = argparse.ArgumentParser(description="The camera test rig, from a developer's computer.")
     parser.add_argument("--ssh-config", help="the ssh settings with the host epm2rig (default: your own)")
-    parser.add_argument("--plan", type=Path, help="the case list of a run whose file does not have it")
-    parser.add_argument("--port", type=int, default=8377)
-    parser.add_argument("--host", action="append", default=[], metavar="NAME", help="one more name that the page answers to")
+    commanded = parser.add_subparsers(dest="command", required=True)
+    commanded.add_parser("sync", help="copy this commit to the rig")
+    run = commanded.add_parser("run", help="start the camera tests")
+    run.add_argument("build", help="the build on the camera")
+    run.add_argument("sha256", help="the sha256 of the file that was flashed")
+    run.add_argument("options", nargs=argparse.REMAINDER, help="for pytest, such as --when release --due")
+    shown = commanded.add_parser("status", help="what runs, and what passed and failed")
+    shown.add_argument("--wait", action="store_true", help="until the job ends, a case fails, or it seems stuck")
+    commanded.add_parser("stop", help="stop the tests; they put the camera back first")
+    commanded.add_parser("fetch", help="copy the results into this checkout")
+    serve = commanded.add_parser("serve", help="a page with the status")
+    serve.add_argument("--port", type=int, default=8377)
+    serve.add_argument("--host", action="append", default=[], metavar="NAME", help="one more name that the page answers to")
     args = parser.parse_args(argv)
     settings = ["-F", args.ssh_config] if args.ssh_config else []
     alive = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3"]
-    rig = Rig(["ssh", *settings, *alive, "epm2rig"], json.loads(args.plan.read_text()) if args.plan else None)
+    ssh = ["ssh", *settings, *alive]
+    rig = Rig([*ssh, "epm2rig"])
     if args.command == "status":
-        # the first "alive" line names the file, the second one comes after its lines
-        rig.read_once(lambda: rig.beats == 2)
-        print("\n".join(status(rig)))
-        return 0 if rig.heard is not None else 1
+        return status(rig, args.wait)
+    if args.command != "serve":
+        try:
+            if args.command == "run":
+                return commands.run(ssh, args.build, args.sha256, args.options)
+            return {"sync": commands.sync, "stop": commands.stop, "fetch": commands.fetch}[args.command](ssh)
+        except commands.Refused as why:
+            print(f"{args.command}: {why}", file=sys.stderr)
+            return 1
     threading.Thread(target=rig.read_always, daemon=True).start()
     hosts = {f"127.0.0.1:{args.port}", f"localhost:{args.port}", *(h.lower() for h in args.host)}
     ThreadingHTTPServer(("127.0.0.1", args.port), handler(rig, hosts)).serve_forever()

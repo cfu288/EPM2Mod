@@ -77,7 +77,10 @@ files = [
     "tests/component/test_camera_evidence.py",
     # the page of the camera test rig
     "../tools/rig.py",
+    "../tools/rig/job.py",
+    "../tools/rig/run_report.py",
     "tests/component/test_rig_page.py",
+    "tests/component/test_rig_jobs.py",
 ]
 mypy_path = ["src", "tests", "../tools", "../tools/rig", "../.githooks"]
 

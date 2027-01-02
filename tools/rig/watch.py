@@ -3,8 +3,8 @@
     python3 - 'PATTERN' [POSITION] < watch.py
 
 PATTERN is relative to the home folder. A run file has one JSON object per line. Before the lines of a file, and again
-every few seconds, comes a line of our own: {"e": "alive", "file", "position", "size", "changed", "now", "held"}. ``held``
-says whether a program has the file's lock. POSITION, from an earlier "alive" line, goes on from there.
+every few seconds, comes a line of our own: {"e": "alive", "file", "position", "size", "changed", "now", "held", "camera"}.
+``held`` says whether a program has the file's lock, and ``camera`` whether an Olympus camera is on USB. POSITION, from an earlier "alive" line, goes on from there.
 
 It only reads, and it has the lowest priority, so the run keeps the processor.
 """
@@ -35,6 +35,18 @@ def held(file):
     return False
 
 
+def on_usb():
+    """Whether an Olympus camera is on USB. The system knows it, so nothing opens the camera."""
+    for path in glob.glob("/sys/bus/usb/devices/*/idVendor"):
+        try:
+            with open(path) as vendor:
+                if vendor.read().strip() == "07b4":
+                    return True
+        except OSError:
+            pass  # unplugged at this moment
+    return False
+
+
 def watch(pattern, position="", out=sys.stdout.buffer, beats=None):
     """Write the lines and the beats to ``out``. It ends after ``beats`` beats."""
     known, _, start = position.partition(":")
@@ -55,9 +67,7 @@ def watch(pattern, position="", out=sys.stdout.buffer, beats=None):
                 if not line.endswith(b"\n"):
                     break  # the run is still writing it
                 offset += len(line)
-                # shortcut: the waits are most of the first release run's file and no reader wants them. Remove this with waitlog
-                if b'"sleep": ' not in line:
-                    out.write(line)
+                out.write(line)
         if time.monotonic() >= due:
             beat(file, name, offset, out)
             due = time.monotonic() + BEAT
@@ -69,7 +79,7 @@ def watch(pattern, position="", out=sys.stdout.buffer, beats=None):
 
 def beat(file, name, offset, out):
     """Write one "alive" line."""
-    line = {"e": "alive", "now": time.time(), "file": name, "position": f"{name}:{offset}"}
+    line = {"e": "alive", "now": time.time(), "file": name, "position": f"{name}:{offset}", "camera": on_usb()}
     if file:
         about = os.fstat(file.fileno())
         line.update(size=about.st_size, changed=about.st_mtime, held=held(file))
