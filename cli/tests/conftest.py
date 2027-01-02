@@ -78,6 +78,8 @@ STRAYS = pytest.StashKey[list[str]]()
 SHARED = pytest.StashKey[dict[str, Any]]()
 #: The source files of the checkout, which the records' hashes come from (epm2mod.codedeps.Code).
 SOURCES = pytest.StashKey[Any]()
+#: The cases of the checkout by id, read once for the session as its sources are: on a Raspberry Pi that takes seconds.
+CASES = pytest.StashKey[dict[str, testcases.Case]]()
 #: Why no other camera case of this session may run.
 STOPPED = pytest.StashKey[str]()
 #: The reason of each camera case of this session that did not run, "" for one that ran.
@@ -498,7 +500,9 @@ def camera_case(
         from epm2mod import codedeps
         from epm2mod.paths import RepoPaths
 
-        found = next(c for c in testcases.cases(ROOT) if c.id == case_id)
+        if CASES not in pytestconfig.stash:
+            pytestconfig.stash[CASES] = {c.id: c for c in testcases.cases(ROOT)}
+        found = pytestconfig.stash[CASES][case_id]
         env = _envs.get(CAMERA)
         if env is None:
             # shortcut: the one test that needs a person installs --build, so the camera runs another one now; when a second
