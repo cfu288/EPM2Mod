@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 import pytest
+from settingsblock import SettingsReader
 
 from epm2mod import (
     camempty,
@@ -141,6 +142,10 @@ class EmulatorEnv(Env):
         )
 
 
+#: A shell line that writes a setting.
+SET_LINE = re.compile(r"app Set_Camera(?:User)?Info (\d+) ")
+
+
 class Recorded:
     """A camera link that keeps the last command sent on it (``last``: op, args, sent and ended times) for the flight
     recorder. Peeks are not commands here: the runner peeks the GUI state between every two of them. The recorder
@@ -150,6 +155,8 @@ class Recorded:
         """Wrap ``inner``, a ``camlink.Transport``."""
         object.__setattr__(self, "inner", inner)
         object.__setattr__(self, "last", {})
+        #: the setting that was written last (settingsblock.SettingsReader)
+        object.__setattr__(self, "wrote", None)
         #: the keys that are down, in the order of their presses: one list for all links of a session (``down``)
         object.__setattr__(self, "down", [] if down is None else down)
 
@@ -163,6 +170,8 @@ class Recorded:
             last = {"op": name, "args": args, "sent": round(time.time(), 3)}
             object.__setattr__(self, "last", last)
             key = re.fullmatch(r"ui key (.*) ([01])", str(args[0]) if args else "")
+            if name == "shell" and (put := SET_LINE.match(str(args[0]))):
+                object.__setattr__(self, "wrote", int(put[1]))
             if name == "shell" and key and key[2] == "0":
                 self.down.append(key[1])  # before it is sent: a stop may come after
             try:
@@ -377,6 +386,9 @@ class CameraEnv(Env):
                 self, REPORTS / f"flight-{stamp}.jsonl", self.words
             )
         self.found = self.mode  # the USB mode the session gives back at its end
+        self.settings = SettingsReader(
+            camrestore.state_ids(ROOT / "data" / "cam" / "restore.tsv")
+        )
         #: the files in the camera's list when a case began, and the link they came from
         self.listed: list[File] = []
         self.listed_on: Any = None
@@ -647,9 +659,9 @@ class CameraEnv(Env):
                 self.mark("link back")
 
     def state(self) -> dict[str, Any]:
-        """The settings, the Mysets and the shooting mode now (``camrestore.read``); empty while the link is released or in a mode without a shell."""
+        """The settings, the Mysets and the shooting mode now (``SettingsReader``); empty while the link is released or in a mode without a shell."""
         with self.lock:
-            return camrestore.read(self.link, "mtp") if self.link is not None else {}
+            return self.settings.read(self.link) if self.link is not None else {}
 
     def restore(self, before: dict[str, Any]) -> list[str]:
         """Put everything back as in ``before``, an earlier ``state``; one line per setting that differed."""
@@ -903,6 +915,18 @@ class CameraEnv(Env):
                 camrun.to_live_view(self.link, self.cam.wait, camrun.PACE)  # type: ignore[union-attr]
             return []
 
+        def blocks() -> list[str]:
+            """Whether the memory blocks that ``state`` read were right. The session's passes rest on them, so after a wrong one
+            they do not count. It comes before the restore, which writes over the difference.
+            """
+            with self.lock:
+                self.settings.compare(self.link)
+            if not self.settings.doubt:
+                return []
+            return [
+                f"{camrestore.LEFT}: the settings in the memory blocks were not those of the camera: {self.settings.why}"
+            ]
+
         def card() -> list[str]:
             """The files of the case that was stopped or failed. One that stays is named and no longer the case's."""
             taken, left = self.clear()
@@ -940,6 +964,7 @@ class CameraEnv(Env):
 
         for what, step in (
             ("live view", rest),
+            ("the memory blocks", blocks),
             ("the settings", lambda: self.restore(self.start_state)),
             ("card", card),
             ("menu place", menu),
@@ -965,6 +990,10 @@ class CameraEnv(Env):
                     self.link.close()
                 return []
             left = self.back() if self.alive() else self.recover()
+            if self.settings.why:
+                self.told.append(
+                    f"the settings were read the slow way, because the memory blocks did not hold: {self.settings.why}"
+                )
             if self.link is not None:
                 try:
                     self._end()

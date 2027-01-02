@@ -42,6 +42,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 from pathlib import Path
 
+import settingsblock
 from epm2mod import camcard, camlink, camprim, camrecipes, camrestore, camscreen, camshell
 from epm2mod.cammovie import LABEL
 from epm2mod.errors import UnavailableError
@@ -145,6 +146,8 @@ class FakeCamera:
         self.mysets = [0] * camrestore.MYSET_VALUES
         self.links = [0] * 11  # Mysets by Lens: 4 links of 2 words, 2 words of its state, the signature
         self.links_in_flash = [0] * 11
+        #: what peek gives of the settings store in place of the settings of now (``settings_store``)
+        self.old_store: dict[int, bytes] = {}
         #: the menu (0x5701): 0 the top menu (its entry: 0 the shooting modes, 1 SETUP), 1 the full menu, 2 to 5 Edit,
         #: Sel. Image, the RAW menu and RAW Data Edit's list (V lab, webcam-5, 2026-12-14); the full menu's
         #: remembered tab and row (camrecipes.MENU_TAB and MENU_ROW; row 255 the tab column)
@@ -340,6 +343,44 @@ class FakeCamera:
         self.pending = []
 
 
+def kept(camera: FakeCamera, info: int) -> tuple[int, int, int]:
+    """The stored value and the two bank copies; the firmware answers 0 for the ids that have none (0x7E67FC52)."""
+    if info > camrestore.LAST_STORED:
+        return 0, 0, 0
+    stored = camera.settings[info][0]
+    return stored, *camera.banks.get(info, (stored, stored))
+
+
+def settings_store(camera: FakeCamera) -> dict[int, bytes]:
+    """The camera's memory with its settings, by address: the firmware's tables of the ids, the index of the tags, and the
+    store, where each setting of the made-up camera has a tag of its own (settingsblock.py)."""
+    index, store = bytearray(8 * 4096), bytearray(0x10800)
+    at = MYSETS_AT + 4 * camrestore.MYSET_VALUES
+
+    def put(tag: int, values: Sequence[int], address: int) -> int:
+        """Store the values of a tag; the address after them."""
+        struct.pack_into("<HHI", index, 8 * (tag >> 4), tag, len(values), address)
+        raw = struct.pack(f"<{len(values)}I", *(v & 0xFFFFFFFF for v in values))
+        store[address - camrestore.LINKS_AT : address - camrestore.LINKS_AT + len(raw)] = raw
+        return address + len(raw)
+
+    ids = range(camrestore.LAST_STORED + 1)
+    rows = {i: kept(camera, i) for i in ids if i in camera.settings}
+    put(camrestore.MYSETS, camera.mysets, MYSETS_AT)
+    at = put(0x8B54, [rows.get(i, (0,))[0] for i in ids], at)
+    at = put(0x8B64, [rows.get(i, (0, 0, 0))[bank] for bank in (1, 2) for i in ids], at)
+    at = put(0x9954, [camera.dial], at)
+    for i, (_, current) in camera.settings.items():
+        at = put(0x1004 + 16 * i, [current], at)
+    struct.pack_into("<11I", store, 0, *camera.links)
+    struct.pack_into("<HHI", index, 8 * (camrestore.LINKS_TAG[0] >> 4), *camrestore.LINKS_TAG)
+    tables = {
+        address: b"".join(struct.pack("<HH", (0x1004 + 16 * i) * (i in camera.settings), 0) for i in range(first, first + count))
+        for first, address, count in settingsblock.IDS
+    }
+    return {camrestore.TAGS - 0x40000000: bytes(index), camrestore.LINKS_AT: bytes(store), **tables}
+
+
 class FakeLink:
     """One connection to ``FakeCamera``: a ``camlink.Transport``."""
 
@@ -398,14 +439,11 @@ class FakeLink:
             self.camera.closing = max(0, self.camera.closing - 1)
             self.log.append(("gui", gui))
             return struct.pack("<H", gui)
-        if address == camrestore.TAGS + 8 * (camrestore.MYSETS >> 4):
-            return struct.pack("<HHI", camrestore.MYSETS, camrestore.MYSET_VALUES, MYSETS_AT)
-        if address == MYSETS_AT + 0x40000000:
-            return struct.pack(f"<{camrestore.MYSET_VALUES}I", *self.camera.mysets)
-        if address == camrestore.TAGS + 8 * (camrestore.LINKS_TAG[0] >> 4):
-            return struct.pack("<HHI", *camrestore.LINKS_TAG)
-        if address == camrestore.LINKS_AT + 0x40000000:
-            return struct.pack("<11I", *self.camera.links)
+        at = address - settingsblock.UNCACHED
+        if 0x603A0E38 <= at < 0x60415000 or 0x7E7C95B4 <= at < 0x7E7CA134:
+            for start, data in (self.camera.old_store or settings_store(self.camera)).items():
+                if start <= at and at + length <= start + len(data):
+                    return data[at - start :][:length]
         for start, data in self.camera.memory.items():
             if start <= address and address + length <= start + len(data):
                 return data[address - start : address - start + length]
@@ -504,7 +542,7 @@ class FakeLink:
             return f"status = 0x0000\n{rows}"
         if line == "app tool getmodeinfo":  # @D<id>,<current>,<stored>,<bank copies>,0 (docs/reference/camera-shell.md)
             rows = "".join(
-                f"@D{i},{v[1]},{v[0]},{','.join(map(str, self.camera.banks.get(i, (v[0], v[0]))))},0\n"
+                f"@D{i},{v[1]},{','.join(map(str, kept(self.camera, i)))},0\n"
                 for i, v in sorted(self.camera.settings.items())
             )
             return f"@S\n{rows}@E\n"

@@ -31,7 +31,7 @@ from test_raw_art_bkt import (
     to_raw_edit,
     until_shown,
 )
-from test_raw_sharpness import CURRENT, CUSTOM2, DEVELOPS, ROW, no_display
+from test_raw_sharpness import CURRENT, CUSTOM2, ROW, no_display, ok
 
 from epm2mod import camrecipes, camrun
 from epm2mod.testcases import CAMERA, EMULATOR
@@ -527,10 +527,8 @@ def developed(c: CameraCase, slot: int, settings: list[int]) -> list[dict[str, A
             c.put({SATURATION[slot]: byte(setting)})
             if n:
                 c.lab.press("OK")  # Reset
-            c.lab.press("OK")
-            c.lab.wait(DEVELOPS)
-            c.lab.press("OK")  # Yes
-            c.lab.wait(DEVELOPS)
+            ok(c)
+            ok(c, saves=True)  # Yes
 
     photos = take_jpegs(c, len(settings), press)
     used = [(r["args"]["setting"], r["args"]["value"]) for r in c.log("raw_sat_use")]

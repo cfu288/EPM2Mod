@@ -41,7 +41,7 @@ from test_raw_art_bkt import (
     until_shown,
 )
 from test_raw_saturation import SATURATION, reset, take_jpegs
-from test_raw_sharpness import CUSTOM2, DEVELOPS, ROW, SHARP, no_display
+from test_raw_sharpness import CUSTOM2, ROW, SHARP, no_display, ok
 
 from epm2mod import camprim, camrecipes, camrun
 from epm2mod.looks import lookfile, records
@@ -1110,7 +1110,7 @@ def weights(starts: list[dict[str, Any]]) -> list[dict[str, int]]:
     return found
 
 
-#: Seconds for a preview: the longest one took 1.13 s on the camera (2026-12-31).
+#: The longest wait for a preview, in seconds: the longest one took 1.13 s on the camera (2026-12-31).
 PREVIEW = 4
 
 
@@ -1133,7 +1133,7 @@ def developed(
         now = edits(lab)
         c.put({FIRST + n: v for n, v in enumerate(values) if v != now[n]})
 
-    logged: list[list[dict[str, int]]] = []
+    used: list[list[dict[str, int]]] = []
 
     def press() -> None:
         """The menu's way to Custom1; for each job its edits, OK for the preview, Yes, and Reset. All Edits Off is a key."""
@@ -1153,11 +1153,9 @@ def developed(
                 lab.key("LEFT")
                 assert lab.until(lambda: edits(lab) == [0] * OFF_AT + [1])
             before = len(c.log("raw_edit_start"))
-            lab.press("OK")
-            lab.wait(PREVIEW)
-            lab.press("OK")  # Yes
-            lab.wait(DEVELOPS)
-            logged.append(weights(c.log("raw_edit_start")[before:]))
+            ok(c, most=PREVIEW)
+            ok(c, saves=True)  # Yes
+            used.append(weights(c.log("raw_edit_start")[before:]))
 
     c.put({CLEARED: 0})
     c.ways_back.append(lambda: c.put(dict(enumerate([*mine[:26], 0], FIRST))))
@@ -1168,7 +1166,7 @@ def developed(
         * (on and (any(v) or d))
         for (v, on), d in zip(jobs, date)
     ]
-    c.measure("the log", logged, want)
+    c.measure("the log", used, want)
     steps = [r["args"]["date"]["step"] for r in c.log("raw_edit_date")]
     dates = sum(on and d for (_, on), d in zip(jobs, date))
     c.measure(

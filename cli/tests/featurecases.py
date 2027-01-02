@@ -1065,7 +1065,8 @@ class Body:
 
     def state(self) -> dict[str, Any]:
         """The settings and the Mysets now."""
-        return camrestore.read(self.link, "mtp")
+        found: dict[str, Any] = self.env.state()
+        return found
 
     def restore(self, state: dict[str, Any]) -> list[str]:
         """Put them back; one line for each that differed."""
