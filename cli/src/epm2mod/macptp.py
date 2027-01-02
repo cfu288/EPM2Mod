@@ -7,7 +7,7 @@ check and the same shell allow-list.
 
 ``open_mtp`` connects to the per-user launch agent's socket (``SOCKET``) when the agent runs, so a command started
 from ssh or another program still reaches the camera; otherwise it starts the helper itself, which works from a
-Terminal of the login session. ``agent_install`` puts the helper in place (``helper_binary``: the app's signed copy,
+Terminal of the login session. ``agent_install`` puts the helper in place (``helper_binary``: the signed one in the app,
 or a checkout's own swiftc build) and loads the agent with launchctl, in the user's own folders: no admin rights.
 After a reinstall from ssh the agent saw no camera (2026-12-12, cause not known then); on 2026-12-17 the same symptom
 came from a helper file swapped between a checkout's build and the app's signed copy, which macOS's Removable
@@ -45,9 +45,10 @@ HOME = Path.home() / "Library" / "Application Support" / "EPM2Mod"
 SOCKET = HOME / "ptp-agent.sock"
 #: The settings that a webcam or tethering session changed, by camera serial, while it runs (``camjournal``).
 JOURNAL = HOME / "camera-restore.json"
-#: The app's helper, a copy of its signed ``SHIPPED``: one fixed name, so the permission macOS attaches to it holds
-#: across sessions and app updates. Only the app writes it (``helper_binary``).
-HELPER = HOME / "ptp_helper"
+#: The signed helper in the installed app. macOS starts it there; a copy of it outside the app keeps the mark of a
+#: download, and launchd then holds the copy before its first instruction (macOS 15.7, 2027-01-01).
+APP = Path("/Applications/EPM2Mod.app")
+IN_APP = "Contents/Resources/EPM2Mod/**/EPM2Mod Camera Helper"
 #: The helper of a checkout, or of a release with no signed helper, when no app is installed: its own file.
 UNSIGNED = HOME / "ptp_helper-unsigned"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
@@ -55,7 +56,7 @@ PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 SOURCE = Path(__file__).with_name("ptp_helper.swift")
 #: The helper built for Apple silicon and Intel Macs, next to the source in a release (the Installer workflow builds
 #: it on a Mac and the disk image signs it); a checkout has none, so swiftc builds it.
-SHIPPED = SOURCE.with_name("ptp_helper")
+SHIPPED = SOURCE.with_name("EPM2Mod Camera Helper")
 #: With the environment variable EPM2MOD_PTP_DEBUG set, each transaction is logged on stderr: op, parameters, the
 #: bytes sent, the answer code, its parameter count and the bytes received.
 DEBUG = bool(os.environ.get("EPM2MOD_PTP_DEBUG"))
@@ -175,34 +176,19 @@ def helper_binary(rebuild: bool = False) -> tuple[Path, str]:
     """The helper to start, and what was done to put it in place ("" for nothing).
 
     macOS ties the user's Removable Volumes permission to the helper's path and code: an Allow given to an unsigned
-    build pins that build, and the app's signed helper at the same path is then refused ("Failed to match existing
-    code requirement", owner's Mac 2026-12-17), and the reverse. So only the app writes ``HELPER``:
+    build pins that build, and a signed helper at the same path is then refused ("Failed to match existing code
+    requirement", owner's Mac 2026-12-17), and the reverse. So the two kinds never share a path:
 
-    - The app (``SHIPPED`` is signed with a team and macOS starts it) keeps a copy of it at ``HELPER``, and puts it
-      back whenever the file there differs.
-    - Anything else (a checkout, a release without a signed helper) uses the installed app's helper when ``HELPER``
-      is signed, else its own build at ``UNSIGNED``: a copy of ``SHIPPED`` when macOS starts it, else swiftc's,
-      made when missing or on ``rebuild``.
+    - The signed helper stays in the app: the app that runs this (``EPM2MOD_APP``), else the installed one (``APP``).
+    - Without one (a checkout, a release with no app) the helper is at ``UNSIGNED``: a copy of ``SHIPPED`` when macOS
+      starts it, else swiftc's build, made when missing or on ``rebuild``.
 
     Raises:
         StartError: when there is no helper macOS starts and swiftc is missing or fails.
     """
-    if signed(SHIPPED) and not blocked(SHIPPED):
-        if HELPER.is_file() and HELPER.read_bytes() == SHIPPED.read_bytes():
-            return HELPER, ""
-        replaced = HELPER.exists()
-        _place(HELPER, lambda built: shutil.copyfile(SHIPPED, built))
-        if replaced:
-            return (
-                HELPER,
-                f"restored the app's signed helper to {HELPER}: the file there was another one",
-            )
-        return HELPER, f"copied the shipped helper to {HELPER}"
-    if signed(HELPER):
-        return (
-            HELPER,
-            f"uses the installed app's signed helper {HELPER} (this copy never replaces it)",
-        )
+    for in_app in Path(os.environ.get("EPM2MOD_APP") or APP).glob(IN_APP):
+        if signed(in_app):
+            return in_app, ""
     if UNSIGNED.exists() and not rebuild:
         return UNSIGNED, ""
     if SHIPPED.is_file() and not blocked(SHIPPED):
@@ -300,6 +286,14 @@ def _hello(wrap: HelperWrap) -> dict[str, Any]:
 
 #: The start of the helper's message when it finds no camera (ptp_helper.swift, ``open``).
 NO_CAMERA = "no Olympus camera in USB mode MTP"
+#: The error when a restarted helper still sees no camera that macOS lists: macOS gives the Removable Volumes permission
+#: to each program, and a helper without it sees none (macOS 15.7, 2027-01-01: a new build at a new path, signed or not).
+HIDDEN = (
+    "your Mac hides the camera from EPM2Mod: open System Settings, go to Privacy & Security, then Files & Folders, and "
+    "turn on Removable Volumes for EPM2Mod Camera Helper. If it is not in the list, "
+    + camlink.REPLUG
+    + ". When your Mac asks about a removable volume, select Allow"
+)
 
 
 def camera_on_usb(product: int = camshell.MTP_PID) -> bool:
@@ -392,7 +386,12 @@ def open_mtp(
         time.sleep(0.2)
         if _inode(sock) not in (None, old):
             break
-    return _plain(lambda: _open_mtp(allow, sock))
+    try:
+        return _plain(lambda: _open_mtp(allow, sock))
+    except StartError as error:
+        if str(error).startswith(NO_CAMERA) and camera_on_usb():
+            raise StartError(HIDDEN) from None
+        raise
 
 
 #: How long a client of the agent's socket waits for the hello: the agent opens the camera in at most 5 s
@@ -530,8 +529,8 @@ def over(
 #: The command lines of an EPM2Mod server (the app start script runs ``python -m epm2mod serve``; a checkout ``epm2mod
 #: serve``) and of the helper's two modes.
 SERVER = re.compile(r"(?:-m |/|^)epm2mod serve\b")
-STDIO = re.compile(r"ptp_helper\S* stdio\b")
-SERVE = re.compile(r"ptp_helper\S* serve\b")
+STDIO = re.compile(r"(ptp_helper\S*|EPM2Mod Camera Helper) stdio\b")
+SERVE = re.compile(r"(ptp_helper\S*|EPM2Mod Camera Helper) serve\b")
 
 
 def processes() -> list[tuple[int, int, str]]:
@@ -685,8 +684,7 @@ def agent_install(rebuild: bool = True) -> list[str]:
 
 def agent_start() -> list[str]:
     """At the app's start: load the agent, in place of any earlier one, with this install's helper; return what was
-    done. The helper file is replaced only when it is not the app's own signed copy (``helper_binary``). The app's
-    quit unloads it (``agent_uninstall``).
+    done. The app's quit unloads it (``agent_uninstall``).
 
     Raises:
         StartError: as ``agent_install``.

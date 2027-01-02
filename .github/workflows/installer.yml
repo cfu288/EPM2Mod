@@ -76,12 +76,12 @@ jobs:
       # One file for Apple silicon and Intel Macs, so a user's Mac needs no swiftc. make-dmg.sh signs it with the
       # Developer ID for the disk image.
       - name: Build the helper
-        run: release/mac/build-helper.sh "$RUNNER_TEMP/ptp_helper"
+        run: release/mac/build-helper.sh "$RUNNER_TEMP/EPM2Mod Camera Helper"
       - name: Upload the helper
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac-helper
-          path: ${{ runner.temp }}/ptp_helper
+          path: ${{ runner.temp }}/EPM2Mod Camera Helper
           if-no-files-found: error
           retention-days: 7
 
@@ -278,6 +278,24 @@ jobs:
             || { cat "$HOME/Library/Application Support/EPM2Mod/start.log"; exit 1; }
           cat "$HOME/Library/Application Support/EPM2Mod/start.log"
           hdiutil detach "$RUNNER_TEMP/dmg"
+      # A user's Mac marks the download and often has no Xcode. Mark the disk image and hide swiftc, then load the
+      # helper: a helper that macOS holds makes no socket.
+      - name: Start the camera helper as on a user's Mac
+        if: inputs.sign
+        run: |
+          xattr -w com.apple.quarantine "0081;00000000;Safari;" dist/*.dmg
+          mkdir "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\nexit 1\n' > "$RUNNER_TEMP/bin/swiftc"
+          chmod +x "$RUNNER_TEMP/bin/swiftc"
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" dist/*.dmg
+          app="$RUNNER_TEMP/dmg/EPM2Mod.app/Contents/Resources/launch.sh"
+          home="$HOME/Library/Application Support/EPM2Mod"
+          PATH="$RUNNER_TEMP/bin:$PATH" "$app" camera agent install || { cat "$home/start.log"; exit 1; }
+          for _ in $(seq 20); do [ -S "$home/ptp-agent.sock" ] && break; sleep 1; done
+          [ -S "$home/ptp-agent.sock" ] || { echo "::error::macOS did not start the signed camera helper"; exit 1; }
+          "$app" camera agent uninstall
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          xattr -d com.apple.quarantine dist/*.dmg
       - name: Upload the disk image
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

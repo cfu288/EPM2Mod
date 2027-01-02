@@ -103,7 +103,7 @@ def data_files(paths: RepoPaths, version: str) -> list[tuple[str, bytes]]:
 
 #: The macOS camera helper built for Apple silicon and Intel Macs (the Installer workflow's helper job), in the package
 #: folder beside its source: a user's Mac has no swiftc (``macptp.SHIPPED``).
-MAC_HELPER = "ptp_helper"
+MAC_HELPER = "EPM2Mod Camera Helper"
 
 
 def release_files(paths: RepoPaths, version: str) -> list[tuple[str, bytes]]:

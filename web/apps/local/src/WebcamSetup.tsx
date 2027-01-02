@@ -187,6 +187,10 @@ export function WebcamSetup({
           <li>Turn the camera off and connect its USB cable to this Mac.</li>
           <li>Turn the camera on.</li>
           <li>On the camera&apos;s USB screen, select MTP and press OK.</li>
+          <li>
+            If your Mac asks to let EPM2Mod Camera Helper access files on a removable volume, select Allow. EPM2Mod uses
+            it to reach the camera over USB.
+          </li>
         </ol>
       )}
       {view === 'move' && (

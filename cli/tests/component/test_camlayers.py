@@ -199,29 +199,32 @@ class ClosedLink(unittest.TestCase):
 
 
 class ShippedHelper(unittest.TestCase):
-    """Only the app writes its helper file: macOS ties the camera permission to that file's code (2026-12-17)."""
+    """The signed helper starts from inside the app; each other copy has its own file (macOS 15.7, 2027-01-01)."""
 
-    def place(self, helper: bytes | None, shipped: bytes | None, signed: set[str], rebuild: bool = False) -> tuple[str, str, bytes | None]:
-        """Run ``helper_binary`` on fake files; return the chosen file's name, the line, and ``HELPER``'s bytes after.
-        ``signed``: the names ("helper", "shipped") that ``signed`` calls signed."""
+    def place(self, app: str, shipped: bytes | None, unsigned: bytes | None = None, rebuild: bool = False) -> tuple[str, bytes | None]:
+        """Run ``helper_binary`` on fake files; return where the chosen file is ("running app", "installed app" or its
+        name) and ``UNSIGNED``'s bytes after. ``app``: the apps with a signed helper, "running" and "installed"."""
         from unittest import mock
 
         with tempfile.TemporaryDirectory() as folder:
-            home = Path(folder) / "home"
+            home, running, installed = (Path(folder) / n for n in ("home", "running", "installed"))
             home.mkdir()
-            names = {home / "ptp_helper": "helper", Path(folder) / "ptp_helper": "shipped"}
-            if helper is not None:
-                (home / "ptp_helper").write_bytes(helper)
+            places = {a / macptp.IN_APP.replace("**", "any/folder"): f"{a.name} app" for a in (running, installed)}
+            for path in places:
+                path.parent.mkdir(parents=True)
+                path.touch()
+            built = home / "ptp_helper-unsigned"
+            if unsigned is not None:
+                built.write_bytes(unsigned)
             if shipped is not None:
                 (Path(folder) / "ptp_helper").write_bytes(shipped)
-            with mock.patch.multiple(macptp, HOME=home, HELPER=home / "ptp_helper",
-                                     UNSIGNED=home / "ptp_helper-unsigned", SHIPPED=Path(folder) / "ptp_helper"), \
+            with mock.patch.multiple(macptp, HOME=home, APP=installed, UNSIGNED=built, SHIPPED=Path(folder) / "ptp_helper"), \
+                    mock.patch.dict(macptp.os.environ, {"EPM2MOD_APP": str(running) if "running" in app else ""}), \
                     mock.patch.object(macptp, "blocked", return_value=False), \
-                    mock.patch.object(macptp, "signed", side_effect=lambda path: names.get(path) in signed and path.exists()), \
-                    mock.patch.object(macptp, "_compile", side_effect=lambda built: built.write_bytes(b"built")):
-                path, line = macptp.helper_binary(rebuild=rebuild)
-                after = (home / "ptp_helper").read_bytes() if (home / "ptp_helper").exists() else None
-                return path.name, line, after
+                    mock.patch.object(macptp, "signed", side_effect=lambda path: places.get(path, "-").split()[0] in app.split()), \
+                    mock.patch.object(macptp, "_compile", side_effect=lambda path: path.write_bytes(b"built")):
+                path, _ = macptp.helper_binary(rebuild=rebuild)
+                return places.get(path, path.name), built.read_bytes() if built.exists() else None
 
     def test_signed_reads_the_team(self) -> None:
         """codesign's lines for the app's helper and for swiftc's ad hoc build (macOS 15.7, 2026-12-17)."""
@@ -235,32 +238,17 @@ class ShippedHelper(unittest.TestCase):
         self.assertTrue(signed("DRQ753V879"))
         self.assertFalse(signed("not set"))
 
-    def test_the_app_copies_its_signed_helper(self) -> None:
-        name, line, after = self.place(None, b"app", {"shipped"})
-        self.assertEqual((name, after), ("ptp_helper", b"app"))
-        self.assertTrue(line.startswith("copied the shipped helper to "))
-
-    def test_the_app_restores_its_helper_over_another_one(self) -> None:
-        name, line, after = self.place(b"adhoc", b"app", {"shipped"})
-        self.assertEqual((name, after), ("ptp_helper", b"app"))
-        self.assertIn("restored the app's signed helper", line)
-
-    def test_the_app_keeps_its_own_copy(self) -> None:
-        self.assertEqual(self.place(b"app", b"app", {"shipped", "helper"}), ("ptp_helper", "", b"app"))
+    def test_the_app_uses_the_helper_inside_it(self) -> None:
+        self.assertEqual(self.place("running installed", b"app"), ("running app", None))
 
     def test_a_checkout_uses_the_installed_apps_helper(self) -> None:
-        name, line, after = self.place(b"app", None, {"helper"}, rebuild=True)
-        self.assertEqual((name, after), ("ptp_helper", b"app"))
-        self.assertIn("never replaces it", line)
+        self.assertEqual(self.place("installed", None, rebuild=True), ("installed app", None))
 
     def test_a_checkout_builds_its_own_file(self) -> None:
-        name, line, after = self.place(b"adhoc", None, set(), rebuild=True)
-        self.assertEqual((name, after), ("ptp_helper-unsigned", b"adhoc"))
-        self.assertTrue(line.startswith("built "))
+        self.assertEqual(self.place("", None, b"old", rebuild=True), ("ptp_helper-unsigned", b"built"))
 
-    def test_an_unsigned_shipped_helper_never_replaces_the_apps_file(self) -> None:
-        name, _, after = self.place(None, b"zip", set())
-        self.assertEqual((name, after), ("ptp_helper-unsigned", None))
+    def test_a_release_with_no_app_copies_its_helper(self) -> None:
+        self.assertEqual(self.place("", b"zip"), ("ptp_helper-unsigned", b"zip"))
 
 
 def cam_for(camera: FakeCamera) -> tuple[camrecipes.Cam, list[float]]:
@@ -311,6 +299,29 @@ class WedgedAgent(unittest.TestCase):
         commands, (tries, got) = self.run_open(on_usb=False)  # type: ignore[misc]
         self.assertEqual(commands, [])
         self.assertIsInstance(got, camlink.StartError)
+
+
+class HiddenCamera(unittest.TestCase):
+    """macOS lists the camera and the restarted helper still sees none: the permission is missing (2027-01-01)."""
+
+    def error(self, on_usb: list[bool]) -> str:
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as folder:
+            sock = Path(folder) / "ptp-agent.sock"
+            sock.touch()
+            with mock.patch.object(macptp, "_open_mtp", side_effect=camlink.StartError(macptp.NO_CAMERA + ": x")), \
+                    mock.patch.object(macptp, "camera_on_usb", side_effect=on_usb), \
+                    mock.patch.object(macptp.subprocess, "run"), mock.patch.object(macptp.time, "sleep"), \
+                    self.assertRaises(camlink.StartError) as caught:
+                macptp.open_mtp(ALLOW, sock)
+        return str(caught.exception)
+
+    def test_names_the_permission(self) -> None:
+        self.assertEqual(self.error([True, True]), macptp.HIDDEN)
+
+    def test_a_camera_unplugged_meanwhile_is_no_camera(self) -> None:
+        self.assertTrue(self.error([True, False]).startswith(macptp.NO_CAMERA))
 
 
 class LeftSocket(unittest.TestCase):
@@ -366,10 +377,10 @@ class StaleHelpers(unittest.TestCase):
         (1, 0, "/sbin/launchd"),
         (100, 1, "/x/EPM2Mod/.uv/bin/uv run --no-project python -m epm2mod serve"),
         (101, 100, "/x/EPM2Mod/.uv/python/bin/python3.12 -m epm2mod serve"),
-        (102, 101, "/x/EPM2Mod/ptp_helper stdio"),
-        (103, 1, "/x/EPM2Mod/ptp_helper stdio"),
+        (102, 101, "/x/EPM2Mod/EPM2Mod Camera Helper stdio"),
+        (103, 1, "/x/EPM2Mod/EPM2Mod Camera Helper stdio"),
         (200, 1, "/x/EPM2Mod/ptp_helper serve /x/EPM2Mod/ptp-agent.sock"),
-        (201, 1, "/old/EPM2Mod/ptp_helper serve /old/ptp-agent.sock"),
+        (201, 1, "/old/EPM2Mod/EPM2Mod Camera Helper serve /old/ptp-agent.sock"),
         (300, 1, "/y/EPM2Mod/.uv/bin/uv run --no-project python -m epm2mod serve"),
         (301, 300, "/y/EPM2Mod/.uv/python/bin/python3.12 -m epm2mod serve"),
         (399, 1, "/usr/bin/python3 -m epm2mod camera live"),

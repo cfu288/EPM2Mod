@@ -50,7 +50,7 @@ cli/src/epm2mod/app/
 
 
 web/apps/site/public/lut/
-cli/src/epm2mod/ptp_helper
+cli/src/epm2mod/EPM2Mod Camera Helper
 
 # git worktrees of parallel work; never staged as embedded repositories
 /.worktrees/

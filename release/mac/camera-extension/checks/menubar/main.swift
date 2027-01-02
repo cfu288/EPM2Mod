@@ -161,6 +161,8 @@ for (error, cause, advice) in [
      "Close the menu or the playback screen on the camera, then select Start Tethering."),
     ("the camera still shows One Moment: unplug the cable, switch the camera off, then press OK",
      "The camera still shows One Moment", "Unplug the cable, switch the camera off, then press OK."),
+    ("your Mac hides the camera from EPM2Mod: open System Settings, then unplug the cable",
+     "Your Mac hides the camera from EPM2Mod", "Open System Settings, then unplug the cable."),
     ("something else", "Something else", "Select Start Tethering to try again."),
 ] {
     let (gotCause, gotAdvice) = failure(error)
