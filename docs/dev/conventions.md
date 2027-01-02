@@ -61,7 +61,7 @@ Four optional sections may follow:
 - `## Things to know` (only facts that change what the reader does)
 - `## Implementation details` (design choices reviewers need)
 - `## Instructions` (steps for users or developers)
-- `## Demo` (one emulator screenshot, camera photo, or short screen recording for each change a user sees, or "No user-visible change" when the PR changes only docs or tests)
+- `## Demo` (optional, but preferred: photos, screenshots, or short videos of each change a user sees. Write "Photos and videos to come: not implemented yet." when the feature is not implemented yet. Delete the section when users see no change)
 
 Before running `gh pr create` or `gh pr edit`, check your title and body:
 
