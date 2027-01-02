@@ -62,13 +62,36 @@ def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         tmp_path / "bin" / "ssh",
         f'#!/bin/sh\nshift\ncd "{home}" && HOME="{home}" PATH="{path}" exec sh -c "$*"\n',
     )
-    script(tmp_path / "bin" / "rig", '#!/bin/sh\n[ ! -e "$HOME/no-lamp" ]\n')
+    script(
+        tmp_path / "bin" / "rig",
+        """#!/bin/sh
+case $1 in press) echo press >> "$HOME/trace" ;; *) [ ! -e "$HOME/no-lamp" ] ;; esac
+""",
+    )
+    script(
+        tmp_path / "bin" / "rpicam-still",
+        '#!/bin/sh\necho photo >> "$HOME/trace"\n',
+    )
+    # the waits of flash.sh take no time here, and each look at the clock is 50 s later
+    script(tmp_path / "bin" / "sleep", "#!/bin/sh\nexec /bin/sleep 0.01\n")
+    script(
+        tmp_path / "bin" / "date",
+        """#!/bin/sh
+n=$(($(cat "$HOME/clock" 2>/dev/null || echo 0) + 50)); echo $n > "$HOME/clock"; echo $n
+""",
+    )
     script(
         home / "epm2-venv" / "bin" / "python",
         f"""#!/bin/sh
 case "$*" in
   *"epm2mod camera state"*) [ ! -e "$HOME/no-camera" ] ;;
   */quiet.py) touch "$HOME/quiet" ;;
+  "- "*) cat > /dev/null; echo snippet >> "$HOME/trace"; [ $# = 1 ] || touch "$3" ;;
+  */packs.py*) echo packs >> "$HOME/trace" ;;
+  */ok_screen.py*) [ ! -e "$HOME/no-ok" ] && [ "$(grep -c photo "$HOME/trace")" -gt 2 ] ;;
+  *"camera flash"*) cat > "$HOME/sent"; [ ! -e "$HOME/no-write" ] || exit 5
+    echo "written; the camera left USB"; echo written >> "$HOME/trace"
+    while [ "$(grep -c press "$HOME/trace")" -lt 2 ]; do /bin/sleep 0.05; done ;;
   *) exec "{sys.executable}" "$@" ;;
 esac
 """,
@@ -235,3 +258,53 @@ def test_fetch(rig: Path) -> None:
 def test_what_the_rig_may_write(name: str, good: bool) -> None:
     """The rig cannot put any other file into the checkout."""
     assert bool(commands.WELCOME.fullmatch(name)) is good
+
+
+def flash(home: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Update the made-up camera; return what happened to it, in order."""
+    from epm2mod import camflash
+
+    image = camflash.Image("b", b"firmware", "2027.01.02")
+    monkeypatch.setattr(camflash, "resolve", lambda *_: image)
+    with pytest.raises(commands.Refused, match="start-up checks"):
+        commands.flash(SSH, "b", False)
+    passed = commands.ROOT / camflash.PASSED / image.sha
+    script(passed, "b 2027-01-02 00:00 UTC\n")
+    with pytest.raises(commands.Refused, match="camera log"):
+        commands.flash(SSH, "b", False)
+    line = f"| 2027-01-02 | b | {image.sha} | Candidate, not flashed. |\n"
+    script(commands.ROOT / "docs" / "camera-log" / "2027-01-02-b.md", line)
+    save(commands.ROOT)
+    commands.sync(SSH)
+    assert commands.flash(SSH, "b", False) == 0
+    with pytest.raises(commands.Refused):
+        commands.stop(SSH)  # nothing may interrupt an update
+    until_end(home)
+    assert (home / "sent").read_bytes() == image.data
+    return (home / "trace").read_text().split()
+
+
+def test_flash(rig: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """ON/OFF is pressed only after the write and three photos in a row with OK. The backup comes before the write."""
+    done = flash(rig, monkeypatch)
+    # the third photo is the first one with OK here
+    photos = ["photo"] * 5
+    before, after = ["snippet", "packs"], ["snippet", "packs"]
+    assert done == [*before, "written", *photos, "press", "press", *after]
+    assert events(rig)[-1]["exit"] == 0
+
+
+def test_flash_without_ok(rig: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """When no photo shows OK, the press comes 10 minutes after the write and not earlier."""
+    (rig / "no-ok").touch()
+    done = flash(rig, monkeypatch)
+    # one look at the clock for each photo, 50 s apart: 11 photos fit in less than 600 s
+    assert done.count("photo") == 11 and done.index("press") > 11
+
+
+def test_flash_refused(rig: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """When the camera refuses the update, nothing is pressed."""
+    (rig / "no-write").touch()
+    done = flash(rig, monkeypatch)
+    assert "press" not in done and "photo" not in done
+    assert "nothing was written" in events(rig)[-1]["problem"]

@@ -191,10 +191,16 @@ def test_the_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def test_the_pi_camera_is_busy(tmp_path: Path) -> None:
     """While another program has the lock, the photo fails at once and the page says why."""
     rig, _ = home(tmp_path, [{"t": 1, "e": "end"}])
-    (tmp_path / "rig").mkdir()
-    (tmp_path / "rig" / "screen.sh").write_text("printf '\\377\\330ok' > \"$1\"\n")
+    script = tmp_path / "epm2mod" / "tools" / "rig" / "screen.sh"
+    script.parent.mkdir(parents=True)
+    script.write_bytes((ROOT / "tools" / "rig" / "screen.sh").read_bytes())
+    camera = tmp_path / "bin" / "rpicam-still"
+    camera.parent.mkdir()
+    camera.write_text("#!/bin/sh\nfor out; do :; done; printf '\\377\\330ok' > \"$out\"\n")
+    camera.chmod(0o755)
     read(rig)
-    rig.command = ["env", "-C", str(tmp_path), "sh", "-c"]
+    path = f"PATH={camera.parent}:{os.environ['PATH']}"
+    rig.command = ["env", "-C", str(tmp_path), f"HOME={tmp_path}", path, "sh", "-c"]
     with (tmp_path / "pi-camera.lock").open("w") as other:
         fcntl.flock(other, fcntl.LOCK_EX)
         rig.take_photo()

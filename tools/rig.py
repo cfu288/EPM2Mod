@@ -6,6 +6,7 @@
     python tools/rig.py status [--wait]                    what runs, and what passed and failed
     python tools/rig.py stop                               stop the tests; they put the camera back first
     python tools/rig.py fetch                              copy the results into this checkout
+    python tools/rig.py flash BUILD [--disable-ibis]       update the camera's firmware with nobody there
     python tools/rig.py serve [--port 8377] [--host NAME]  the same as status, as a page
 
 Each command goes to the SSH host ``epm2rig``. ``--ssh-config FILE``, before the command, names the ssh settings that have it. A run goes
@@ -54,9 +55,10 @@ RUN_FILES = "runs/*.jsonl"
 QUIET = 900
 #: Without a word from the rig for this long (s), the connection counts as lost. watch.py speaks every 10 s.
 SILENT = 35
-#: One photo of the camera's screen, in the sandbox's memory and never on the card. The lock keeps others off the Pi camera.
+#: One photo of the camera's screen, in the sandbox's memory and never on the card. It fails at once when another program has the
+#: Pi camera.
 PHOTO = (
-    "flock -n pi-camera.lock timeout 60 sh rig/screen.sh /dev/shm/screen.jpg >&2 && cat /dev/shm/screen.jpg; "
+    "WAIT=0 sh epm2mod/tools/rig/screen.sh /dev/shm/screen.jpg >&2 && cat /dev/shm/screen.jpg; "
     "s=$?; rm -f /dev/shm/screen.jpg; exit $s"
 )
 VERDICTS = {"FAIL": "Failed", "SKIP": "Not run", "PASS": "Passed"}
@@ -548,6 +550,9 @@ def main(argv: list[str] | None = None) -> int:
     shown.add_argument("--wait", action="store_true", help="until the job ends, a case fails, or it seems stuck")
     commanded.add_parser("stop", help="stop the tests; they put the camera back first")
     commanded.add_parser("fetch", help="copy the results into this checkout")
+    flash = commanded.add_parser("flash", help="update the camera's firmware with nobody there")
+    flash.add_argument("build", help="a build that flash-ready or 'camera flash' checked before")
+    flash.add_argument("--disable-ibis", action="store_true", help="for a camera whose IBIS is broken")
     serve = commanded.add_parser("serve", help="a page with the status")
     serve.add_argument("--port", type=int, default=8377)
     serve.add_argument("--host", action="append", default=[], metavar="NAME", help="one more name that the page answers to")
@@ -562,6 +567,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             if args.command == "run":
                 return commands.run(ssh, args.build, args.sha256, args.options)
+            if args.command == "flash":
+                return commands.flash(ssh, args.build, args.disable_ibis)
             return {"sync": commands.sync, "stop": commands.stop, "fetch": commands.fetch}[args.command](ssh)
         except commands.Refused as why:
             print(f"{args.command}: {why}", file=sys.stderr)

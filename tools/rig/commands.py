@@ -66,6 +66,27 @@ def run(ssh: list[str], build: str, sha256: str, options: list[str]) -> int:
     return 0
 
 
+def flash(ssh: list[str], build: str, disable_ibis: bool) -> int:
+    """Update the firmware of the camera on the rig. The start-up checks and the line in the camera log come first."""
+    from epm2mod import camflash
+    from epm2mod.errors import Epm2ModError
+    from epm2mod.paths import RepoPaths
+
+    data = RepoPaths(ROOT)
+    try:
+        image = camflash.resolve(data, build, disable_ibis)
+    except Epm2ModError as why:
+        raise Refused(str(why)) from None
+    if not camflash.checks_passed(data, image.sha).startswith(f"{image.name} "):
+        raise Refused(f"the start-up checks have not passed on {image.name} {image.sha}")
+    logs = [line for p in (ROOT / "docs" / "camera-log").glob("*.md") for line in p.read_text().splitlines()]
+    if not any(image.sha in line and "Candidate, not flashed" in line for line in logs):
+        raise Refused(f"the camera log has no line 'Candidate, not flashed.' with {image.sha}")
+    words = ["flash", image.name, image.label or "none", image.sha, commit()]
+    remote(ssh, f"{JOB} {shlex.join(words)}", image.data, kept=False)
+    return 0
+
+
 def stop(ssh: list[str]) -> int:
     """Stop the camera tests."""
     remote(ssh, f"{JOB} stop", kept=False)

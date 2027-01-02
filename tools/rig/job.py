@@ -1,6 +1,7 @@
 """Runs on the rig's Raspberry Pi: one job at a time, which goes on when the SSH connection that started it ends.
 
     python3 job.py tests BUILD SHA256 COMMIT [PYTEST OPTIONS]   run the camera tests
+    python3 job.py flash NAME LABEL SHA256 COMMIT < IMAGE       update the camera's firmware
     python3 job.py stop                                         ask the tests to stop; they put the camera back first
     python3 job.py received < MANIFEST                          check the files that ``rig.py sync`` copied
     python3 job.py changed                                      list what changed here since then
@@ -44,9 +45,9 @@ class Refused(Exception):
 class Job:
     """The run file of a job, and the programs that it starts."""
 
-    def __init__(self, file: int, gate: int) -> None:
-        """``file`` and ``gate``: the open run file and folder, both locked."""
-        self.file, self.gate = file, gate
+    def __init__(self, file: int, gate: int, path: Path = RUNS) -> None:
+        """``file`` and ``gate``: the open run file and folder, both locked. ``path``: where the run file is."""
+        self.file, self.gate, self.path = file, gate, path
 
     def put(self, event: str, **values: Any) -> None:
         """Write one event."""
@@ -112,7 +113,7 @@ def launch(name: str, about: dict[str, Any], work: Work) -> int:
             os.close(tell)
             tell = -1
 
-    job = Job(file, gate)
+    job = Job(file, gate, path)
     last: dict[str, Any] = {"exit": 1}
     try:
         job.put("session", lock=True, **about)
@@ -176,6 +177,29 @@ def tests(build: str, sha256: str, commit: str, options: list[str]) -> int:
         return {"exit": code}
 
     return launch(build, {"kind": "tests", "title": f"Camera tests of {build}", "build": build, "image": sha256, "commit": commit}, work)
+
+
+def flash(name: str, label: str, sha256: str, commit: str, image: bytes) -> int:
+    """Update the camera's firmware with ``flash.sh``, which has the rules. Nothing stops it once it writes."""
+
+    def work(job: Job, ready: Callable[[str], None]) -> dict[str, Any]:
+        same_commit(commit)
+        if hashlib.sha256(image).hexdigest() != sha256:
+            raise Refused("the image did not arrive as it was sent")
+        run = job.path.with_suffix("")
+        file = job.path.with_suffix(".BIN")
+        file.write_bytes(image)
+        ready("status shows each step")
+        code = job.call("sh", ROOT / "tools" / "rig" / "flash.sh", name, label, sha256, file, run)
+        file.unlink()
+        if code == 3:
+            return {"exit": code, "problem": "nothing was written to the camera. Its log says why"}
+        if code:
+            return {"exit": code, "problem": "the firmware was written, but not all is well. Read its log before anybody presses a button"}
+        return {"exit": 0}
+
+    about = {"kind": "flash", "title": f"Firmware update to {name}", "build": name, "image": sha256, "commit": commit}
+    return launch(f"flash-{name}", about, work)
 
 
 def wait(job: Job, run: subprocess.Popen[bytes]) -> int:
@@ -267,6 +291,8 @@ def main(words: list[str]) -> int:
         match words:
             case ["tests", build, sha256, commit, *options]:
                 return tests(build, sha256, commit, options)
+            case ["flash", name, label, sha256, commit]:
+                return flash(name, label, sha256, commit, sys.stdin.buffer.read())
             case ["stop"]:
                 return stop()
             case ["received"]:

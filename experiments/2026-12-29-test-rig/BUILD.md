@@ -86,7 +86,7 @@ The Pi on this rig runs 32-bit Raspberry Pi OS based on Debian 13.
    ```bash
    mkdir -p ~/rig
    cd ~/epm2-tools/experiments/2026-12-29-test-rig
-   cp servo/pwm_setup.sh servo/press.py servo/servo_move.py lamp/lamp.sh pi-camera/screen.sh pi-camera/focus.py ~/rig/
+   cp servo/pwm_setup.sh servo/press.py servo/servo_move.py lamp/lamp.sh ../../tools/rig/screen.sh pi-camera/focus.py ~/rig/
    ```
 
 7. So that the Olympus comes back without a question after a restart, connect it, select **MTP** on its USB screen, and run `epm2mod camera usb-mode mtp`. See [RIG.md](RIG.md#start-the-rig) for the exact command on the Pi.
