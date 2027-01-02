@@ -273,11 +273,14 @@ class Held:
         look: its look, or None: the entry keeps its Olympus art filter.
         choice: what names it in a choice: a film id, ``olympus``, or ``own-`` and a hash for a look that is not in the
             records, also when it has the name of one that is.
+        revision: the film's revision, from 1 (a pack of an older version does not store it); 0 when ``choice`` is not
+            a film id.
     """
 
     art: int
     look: Look | None
     choice: str
+    revision: int = 0
 
     @property
     def own(self) -> bool:
@@ -299,7 +302,9 @@ def held(records: Records, data: bytes) -> list[Held]:
         LookFileError: if ``data`` is not a look pack that this tool reads.
     """
     known = {
-        _content(look): film for film in records.films.values() for look in film.looks
+        _content(look): (film.id, revision)
+        for film in records.films.values()
+        for revision, look in enumerate(film.looks, start=1)
     }
     looks = {look.slot: look for look in unpack(data)}
     entries = []
@@ -309,12 +314,12 @@ def held(records: Records, data: bytes) -> list[Held]:
             entries.append(Held(slot + 1, None, OLYMPUS))
             continue
         content = _content(look)
-        film = known.get(content)
-        if film is None:
+        found = known.get(content)
+        if found is None:
             name = OWN + hashlib.sha256(content).hexdigest()[:12]
             entries.append(Held(slot + 1, look, name))
             continue
-        entries.append(Held(slot + 1, look, film.id))
+        entries.append(Held(slot + 1, look, *found))
     return entries
 
 

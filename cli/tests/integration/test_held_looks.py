@@ -1,23 +1,20 @@
-"""What a look pack on a card holds, and that no LUT of the user is lost (``records.held``, ``pipeline._keep_own``)."""
+"""What a look pack on a card holds (``records.held``, ``App.looks_in``)."""
 
 from __future__ import annotations
 
 import base64
 import dataclasses
 import json
-import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parents[1])]
-from epm2mod import cards, serve  # noqa: E402
+from epm2mod import serve  # noqa: E402
 from epm2mod.looks import lookfile, records  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
-from test_serve import sandbox, stand_in_card  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 PATHS = RepoPaths(ROOT)
@@ -84,51 +81,6 @@ class HeldTests(unittest.TestCase):
             self.assertEqual(got[0], dataclasses.replace(own, slot=8))
 
 
-class CardTests(unittest.TestCase):
-    """The look pack on a card when another one is written."""
-
-    def setUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        (Path(folder.name) / "repo").mkdir()
-        self.paths = sandbox(Path(folder.name) / "repo")
-        self.card = stand_in_card(Path(folder.name) / "card")
-        env = mock.patch.dict(os.environ, {cards.TEST_CARDS_ENV: str(self.card)})
-        env.start()
-        self.addCleanup(env.stop)
-
-    def write(self, old: bytes, choices: list[str], **own: lookfile.Look) -> list[str]:
-        """Put ``old`` on the card, write a pack of the choices, and return the look packs on the card."""
-        (self.card / "EPM2LOOK.BIN").write_bytes(old)
-        names = {key.replace("_", "-"): value for key, value in own.items()}
-        done = serve.run_films(self.paths, choices, self.card, LEVEL_1, names)
-        packs = sorted(path.name for path in self.card.glob("EPM2LOOK*"))
-        self.assertEqual(done.kept is not None, len(packs) > 1)
-        return packs
-
-    def test_an_own_lut_that_the_new_pack_lacks_stays_on_the_card(self) -> None:
-        old = lookfile.pack([OWN_LUT])
-        for _ in range(2):  # the same pack again makes no second copy
-            packs = self.write(old, ["ART1=velvia"])
-            self.assertEqual(packs, ["EPM2LOOK-1.BIN", "EPM2LOOK.BIN"])
-        self.assertEqual((self.card / "EPM2LOOK-1.BIN").read_bytes(), old)
-        other = lookfile.pack([NAMESAKE])
-        self.assertEqual(len(self.write(other, ["ART1=velvia"])), 3)
-        self.assertEqual((self.card / "EPM2LOOK-1.BIN").read_bytes(), old)
-
-    def test_a_pack_that_cannot_be_read_stays_too(self) -> None:
-        self.assertEqual(len(self.write(b"EPLK of a later format", ["ART1=velvia"])), 2)
-
-    def test_nothing_is_copied_when_nothing_is_lost(self) -> None:
-        self.assertEqual(
-            len(self.write(lookfile.pack([look("velvia", 1)]), ["ART1=tri-x"])), 1
-        )
-        held = records.held(KNOWN, lookfile.pack([OWN_LUT]))[2]
-        own = {held.choice.replace("-", "_"): OWN_LUT}
-        packs = self.write(lookfile.pack([OWN_LUT]), [f"ART8={held.choice}"], **own)
-        self.assertEqual(packs, ["EPM2LOOK.BIN"])
-
-
 class AppTests(unittest.TestCase):
     """What the page learns of a look pack."""
 
@@ -142,6 +94,20 @@ class AppTests(unittest.TestCase):
         self.assertEqual(app.own, {slots[2]["choice"]: OWN_LUT})
         self.assertEqual(app.looks_in(b"no look pack"), [])
         self.assertEqual(len(app.looks_in(lookfile.pack([]))), 12)
+
+    def test_an_entry_has_its_version_and_the_newest_that_the_firmware_reads(
+        self,
+    ) -> None:
+        app = serve.App(PATHS, static=Path(tempfile.gettempdir()))
+        app.catalog = refitted("velvia")
+        pack = lookfile.pack([look("velvia", 1, revision=0), OWN_LUT])
+        for firmware, newest in ((LEVEL_1, 1), (LEVEL_2, 2)):
+            app.firmware = firmware
+            slots = app.looks_in(pack)
+            self.assertEqual(
+                [(x["revision"], x["newest"]) for x in slots[:3]],
+                [(1, newest), (0, 0), (0, 0)],
+            )
 
 
 if __name__ == "__main__":

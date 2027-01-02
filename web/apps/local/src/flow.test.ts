@@ -26,7 +26,6 @@ const job = (over: Partial<Job>): Job => ({
   camera_steps: [],
   slots: [],
   no_stabilizer: false,
-  kept: null,
   ...over,
 })
 const atFilms: State = run(

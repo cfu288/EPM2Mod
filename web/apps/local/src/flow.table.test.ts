@@ -19,7 +19,13 @@ const OTHER: Card = { ...CARD, path: '/Volumes/OTHER' }
 
 /** What the look pack on the card can be, and the list that the film step then starts from. */
 const held = (...choices: string[]): HeldLook[] =>
-  choices.map((choice) => ({ film: choice, choice, record: choice.startsWith('own-') ? 'AAAA' : null }))
+  choices.map((choice) => ({
+    film: choice,
+    choice,
+    record: choice.startsWith('own-') ? 'AAAA' : null,
+    revision: 1,
+    newest: 1,
+  }))
 const PACKS: Record<string, [HeldLook[] | null, boolean, readonly string[]]> = {
   none: [null, false, PRESET],
   'film simulations of the catalog': [held('velvia', 'olympus'), true, ['velvia', 'olympus']],

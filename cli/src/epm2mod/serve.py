@@ -121,7 +121,6 @@ class Job:
         camera_steps: the steps on the camera, when the job is done.
         slots: what each of the 12 ART slots holds after Load Looks (``Outcome.slots``), when the job is done.
         no_stabilizer: True for the firmware with Disable IBIS.
-        kept: the new name of the look pack that was on the card, or None (``Outcome.kept``).
     """
 
     number: int
@@ -137,7 +136,6 @@ class Job:
     camera_steps: list[dict[str, Any]] = field(default_factory=list)
     slots: list[dict[str, Any]] = field(default_factory=list)
     no_stabilizer: bool = False
-    kept: str | None = None
 
     def state(self) -> dict[str, Any]:
         """Return what the page shows of the job."""
@@ -155,7 +153,6 @@ class Job:
             "camera_steps": list(self.camera_steps),
             "slots": list(self.slots),
             "no_stabilizer": self.no_stabilizer,
-            "kept": self.kept,
         }
 
 
@@ -519,6 +516,8 @@ class App:
         slots = []
         for held, slot in zip(entries, self.catalog.slots):
             record = None
+            film = self.catalog.films.get(held.choice)
+            newest = film.look_for(self.firmware.level) if film else None
             if held.own and held.look is not None:
                 self.own[held.choice] = held.look
                 record = base64.b64encode(lookfile.encode_record(held.look)).decode()
@@ -529,6 +528,8 @@ class App:
                     "film": held.look.name if held.look else None,
                     "choice": held.choice,
                     "record": record,
+                    "revision": held.revision,
+                    "newest": newest.revision if newest else 0,
                 }
             )
         return slots
@@ -655,7 +656,6 @@ class App:
             job.files = outcome.file_data()
             job.camera_steps = [item.to_json() for item in outcome.steps]
             job.slots = outcome.slots()
-            job.kept = outcome.kept.name if outcome.kept else None
         except Epm2ModError as error:
             job.error = plain_message(error)
             print(f"error: {error}", flush=True)
