@@ -6,7 +6,7 @@ The webcam works on a Mac. It streams your camera's live view to the Mac over US
 
 ## Setup
 
-You only need to set up the webcam and [tethering](tethered-shooting.md) once. The setup requires macOS 13 or later and EPM2Mod firmware on the camera.
+You only need to set up the webcam and [tethering](tethered-shooting.md) once. The setup requires macOS 13 or later.
 
 1. Drag EPM2Mod into your Applications folder, then open it from there.
 2. Select **Set up webcam and tethering**.

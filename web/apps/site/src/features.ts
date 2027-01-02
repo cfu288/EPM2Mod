@@ -235,7 +235,7 @@ export const features: Feature[] = [
     id: 'webcam',
     guide: 'guide/webcam',
     name: 'Webcam',
-    summary: 'Use your camera with your own lenses as a webcam on your Mac over USB. Requires EPM2Mod firmware.',
+    summary: 'Use your camera with your own lenses as a webcam on your Mac over USB.',
     steps: [
       'Drag EPM2Mod to Applications, open it, and select Set up webcam and tethering. Follow its three steps once.',
       'Switch the camera off, plug its USB cable into the Mac, and switch it on. On the USB screen, choose MTP and press OK.',

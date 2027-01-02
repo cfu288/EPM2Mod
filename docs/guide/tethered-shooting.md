@@ -6,7 +6,7 @@ Tethered shooting works on a Mac. Each photo transfers over the USB cable straig
 
 ## Setup
 
-Tethering and the webcam share one setup. It requires macOS 13 or later and EPM2Mod firmware on the camera. To set it up, open EPM2Mod, select **Set up webcam and tethering**, and follow the steps in [Webcam setup](webcam.md#setup).
+Tethering and the webcam share one setup. It requires macOS 13 or later. To set it up, open EPM2Mod, select **Set up webcam and tethering**, and follow the steps in [Webcam setup](webcam.md#setup).
 
 On an older macOS, use the command line: [`epm2mod camera tether`](../reference/cli.md#epm2mod-camera-tether).
 
