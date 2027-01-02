@@ -50,6 +50,9 @@ describe('Features', () => {
     const version = (name: string) => screen.getByRole('region', { name })
     expect(version('Level gauge')).toHaveTextContent('EPM2Mod 2026.11.30 or newer')
     expect(version('Snap focus')).toHaveTextContent('EPM2Mod 2026.12.11 or newer')
+    expect(version('Mysets on Fn and the top menu')).toHaveTextContent(
+      /EPM2Mod 2026\.12\.11 or newer\. Myset Cycle: (Coming in|EPM2Mod 20(?!26))/,
+    )
     expect(version('Webcam')).toHaveTextContent('EPM2Mod 2026.12.29 or newer')
     for (const { name } of features) expect(version(name)).toHaveTextContent(/or newer|Coming in the next release/)
   })

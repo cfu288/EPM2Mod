@@ -4,6 +4,8 @@ import { Chevron } from '@epm2mod/ui'
 import { Link } from '../Link'
 import { href } from '../router'
 
+const since = (key: string) => (key in first ? `EPM2Mod ${String(first[key])} or newer` : 'Coming in the next release')
+
 export function Features() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
@@ -20,7 +22,8 @@ export function Features() {
             {feature.name}
           </h2>
           <p className="text-ink-soft mt-2 text-sm">
-            {feature.guide in first ? `EPM2Mod ${String(first[feature.guide])} or newer` : 'Coming in the next release'}
+            {since(feature.guide)}
+            {feature.later && `. ${feature.later}: ${since(feature.later)}`}
           </p>
           <div className="mt-6 grid gap-8 lg:grid-cols-2">
             <div>

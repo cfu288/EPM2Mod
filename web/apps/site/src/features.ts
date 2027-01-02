@@ -12,6 +12,8 @@ export interface Feature {
   steps: string[]
   /** Its guide in the Docs section: the page path under docs/, for example `guide/webcam`. */
   guide: string
+  /** A menu item that came in a later release than the feature (firstRelease.ts). */
+  later?: string
   /** Camera screens: the URLs of the guides' screenshots in docs/images/ui/. */
   screens: { src: string; alt: string }[]
 }
@@ -188,6 +190,7 @@ export const features: Feature[] = [
   {
     id: 'mysets',
     guide: 'guide/mysets',
+    later: 'Myset Cycle',
     name: 'Mysets on Fn and the top menu',
     summary:
       'Switch to a saved Myset with one press of Fn, step through all your saved Mysets with Fn, or choose one on the top menu in place of iAUTO.',
