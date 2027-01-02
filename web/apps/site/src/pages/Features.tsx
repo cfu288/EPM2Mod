@@ -1,7 +1,10 @@
+import first from 'virtual:first-release'
 import { features } from '../features'
 import { Chevron } from '@epm2mod/ui'
 import { Link } from '../Link'
 import { href } from '../router'
+
+const since = (key: string) => (key in first ? `EPM2Mod ${String(first[key])} or newer` : 'Coming in the next release')
 
 export function Features() {
   return (
@@ -18,6 +21,10 @@ export function Features() {
           <h2 id={`${feature.id}-heading`} className="section-title">
             {feature.name}
           </h2>
+          <p className="text-ink-soft mt-2 text-sm">
+            {since(feature.guide)}
+            {feature.later && `. ${feature.later}: ${since(feature.later)}`}
+          </p>
           <div className="mt-6 grid gap-8 lg:grid-cols-2">
             <div>
               <p className="text-lg">{feature.summary}</p>

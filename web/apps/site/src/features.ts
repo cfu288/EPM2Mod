@@ -12,6 +12,8 @@ export interface Feature {
   steps: string[]
   /** Its guide in the Docs section: the page path under docs/, for example `guide/webcam`. */
   guide: string
+  /** A menu item that came in a later release than the feature (firstRelease.ts). */
+  later?: string
   /** Camera screens: the URLs of the guides' screenshots in docs/images/ui/. */
   screens: { src: string; alt: string }[]
 }
@@ -188,6 +190,7 @@ export const features: Feature[] = [
   {
     id: 'mysets',
     guide: 'guide/mysets',
+    later: 'Myset Cycle',
     name: 'Mysets on Fn and the top menu',
     summary:
       'Switch to a saved Myset with one press of Fn, step through all your saved Mysets with Fn, or choose one on the top menu in place of iAUTO.',
@@ -235,7 +238,7 @@ export const features: Feature[] = [
     id: 'webcam',
     guide: 'guide/webcam',
     name: 'Webcam',
-    summary: 'Use your camera with your own lenses as a webcam on your Mac over USB. Requires EPM2Mod firmware.',
+    summary: 'Use your camera with your own lenses as a webcam on your Mac over USB.',
     steps: [
       'Drag EPM2Mod to Applications, open it, and select Set up webcam and tethering. Follow its three steps once.',
       'Switch the camera off, plug its USB cable into the Mac, and switch it on. On the USB screen, choose MTP and press OK.',
@@ -255,20 +258,6 @@ export const features: Feature[] = [
     ],
     screens: [
       { src: ui('tethered-shooting.png'), alt: 'The menu in the menu bar while tethering, with 12 photos copied' },
-    ],
-  },
-  {
-    id: 'playback-over-usb',
-    guide: 'guide/playback-over-usb',
-    name: 'Playback over USB',
-    summary: 'Check your photos on the camera during tethered shooting without unplugging the cable.',
-    steps: [
-      'Start Tethered shooting.',
-      'Press the playback button to see your newest photo. Press LEFT or RIGHT to browse.',
-      'Press the shutter button halfway to go back to live view.',
-    ],
-    screens: [
-      { src: ui('playback-raw-menu.png'), alt: 'The menu of a RAW photo in playback with the cursor on RAW Data Edit' },
     ],
   },
 ]
