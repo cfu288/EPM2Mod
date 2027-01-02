@@ -256,6 +256,8 @@ def headline(rig: Rig) -> tuple[str, str]:
         return f"No news from the run for {span(quiet)}", "It may have ended, or it may be stuck."
     if state == "loading":
         return "Loading the tests", "The first case starts after that. It can take 10 minutes."
+    if not run.now_running and len(run.results) == run.total():
+        return "Every case has a result", "The record of this run does not say when it ends."
     late = run.now_running and overdue(rig, run.now_running)
     return "Tests are running", "The case below takes much longer than planned." if late else ""
 
