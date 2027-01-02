@@ -623,6 +623,47 @@ class EndToEndTests(unittest.TestCase):
             )
         self.assertEqual(self.files(self.app_card), names)
 
+    def test_a_card_written_again_changes_only_its_own_two_files(self) -> None:
+        """New, the same again, another firmware in its place, then the firmware only."""
+        photo, pack = "DCIM/100OLYMP/P1010001.ORF", lookfile.CARD_NAME
+        firmware = "DCOLYMP/E1019999.BIN"
+        (self.app_card / photo).parent.mkdir()
+        (self.app_card / photo).write_bytes(b"a photo")
+        before: dict[str, bytes] = {}
+        for choices, no_stabilizer, changed in (
+            (["ART2=velvia"], False, {firmware, pack}),
+            (["ART2=velvia"], False, set()),
+            (["ART2=velvia"], True, {firmware}),
+            (["ART2=tri-x"], True, {pack}),
+            ([], False, {firmware}),
+        ):
+            with self.subTest(choices=choices, no_stabilizer=no_stabilizer):
+                done = serve.run_job(
+                    self.paths,
+                    choices,
+                    self.app_card,
+                    lambda line: None,
+                    lambda n: None,
+                    no_stabilizer,
+                )
+                names = self.files(self.app_card)
+                now = {name: (self.app_card / name).read_bytes() for name in names}
+                self.assertEqual(names, sorted([photo, firmware, pack]))
+                self.assertEqual(now[photo], b"a photo")
+                differ = {name for name in names if now[name] != before.get(name)}
+                self.assertEqual(differ - {photo}, changed)
+                written = {
+                    file.path.relative_to(self.app_card).as_posix()
+                    for file in done.files
+                    if not file.unchanged
+                }
+                self.assertEqual(written, changed)
+                app = serve.App(self.paths, static=Path(self.folder.name))
+                card = next(c for c in app.cards() if c["path"] == str(self.app_card))
+                label = pinned_description(self.paths).label
+                self.assertEqual(card["firmware"], label)
+                before = now
+
     def test_with_no_film_install_and_make_write_the_firmware_only(self) -> None:
         serve.run_job(self.paths, [], self.app_card, lambda line: None, lambda n: None)
         pinned = pinned_description(self.paths).name
