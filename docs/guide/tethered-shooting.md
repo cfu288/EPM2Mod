@@ -6,7 +6,7 @@ Tethered shooting works on a Mac. Each photo transfers over the USB cable straig
 
 ## Setup
 
-Tethering and the webcam share one setup. It requires macOS 13 or later and EPM2Mod firmware on the camera. To set it up, open EPM2Mod, select **Set up webcam and tethering**, and follow the steps in [Webcam setup](webcam.md#setup).
+Tethering and the webcam share one setup. It requires macOS 13 or later. To set it up, open EPM2Mod, select **Set up webcam and tethering**, and follow the steps in [Webcam setup](webcam.md#setup).
 
 On an older macOS, use the command line: [`epm2mod camera tether`](../reference/cli.md#epm2mod-camera-tether).
 
@@ -17,12 +17,23 @@ On an older macOS, use the command line: [`epm2mod camera tether`](../reference/
 3. Select the camera icon in the menu bar. Under **Files to Copy**, choose **JPEG and RAW**, **JPEG Only**, or **RAW Only**.
 4. Select **Start Tethering**. The first time, choose the folder for your photos. To see each photo in your editor as it arrives, pick the folder your editor watches.
 5. When the first line of the menu says **Tethering: connected**, shoot with the camera's shutter button, or select **Take Photo**. Each photo appears in the folder about 4 seconds after you take it, and the first line counts the photos copied. You can compose on the camera's screen. If the screen is dark, press the shutter button halfway to light it.
-6. To look at your photos on the camera, press the playback button. Press the shutter button halfway to continue shooting. See [Playback over USB](playback-over-usb.md).
+6. To look at your photos on the camera, press the playback button. Press the shutter button halfway to continue shooting. See [Check your photos on the camera](#check-your-photos-on-the-camera).
 7. When you are done, select **Stop Tethering**.
 
 EPM2Mod copies only photos you take after selecting **Start Tethering**. Photos already on the card stay there.
 
 The next time, tethering uses the same folder and files. To change them, stop tethering, then select **Choose Folder** or **Files to Copy**. To see the photos in Finder, select **Open Folder**.
+
+## Check your photos on the camera
+
+During tethered shooting, you can check focus or develop a RAW file on the camera without unplugging the cable.
+
+1. Press the playback button to view your newest photo.
+2. Press **LEFT** or **RIGHT** to browse your photos, and press **INFO** to change what the screen shows with each photo.
+3. To develop a RAW photo, press **OK**, select **RAW Data Edit**, and press **OK**.
+
+   <img src="../images/ui/playback-raw-menu.png" width="320" alt="The menu of a RAW photo in playback with the cursor on RAW Data Edit">
+4. Press the shutter button halfway to return to live view. Your next photo transfers to your computer as usual.
 
 ## View photos in Capture One
 
@@ -59,5 +70,7 @@ While the camera is disconnected, a small window shows the time left to reconnec
 
 - Tethered shooting works only on a Mac.
 - The camera does not charge over USB, so start long sessions with a full battery.
+- Your computer cannot delete photos from the card while the camera is showing a photo or a menu. Return to live view first.
+- If you delete a photo on the camera, your computer can still list it until you restart the camera.
 
-For implementation details, see the [tethering notes](../../experiments/2026-12-13-tether-rebuild/DESIGN.md) and the [menu bar design](../../experiments/2026-12-31-mac-tethering/DESIGN.md).
+For implementation details, see the [tethering notes](../../experiments/2026-12-13-tether-rebuild/DESIGN.md), the [menu bar design](../../experiments/2026-12-31-mac-tethering/DESIGN.md), and the [playback design](../../gen/playback-cable/PLAN.md).

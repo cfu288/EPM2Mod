@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import docs from 'virtual:docs'
 import App from './App'
+import { features } from './features'
 
 const nav = () => screen.getByRole('navigation', { name: 'Main' })
 const carousel = () => screen.getByRole('region', { name: 'Film simulation comparison' })
@@ -14,10 +15,10 @@ beforeEach(() => {
 })
 
 describe('App', () => {
-  it('starts on the home page with all sixteen camera features', () => {
+  it('starts on the home page with all fifteen camera features', () => {
     render(<App />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('EPM2Mod')
-    expect(within(screen.getByRole('region', { name: 'Features' })).getAllByRole('listitem')).toHaveLength(16)
+    expect(within(screen.getByRole('region', { name: 'Features' })).getAllByRole('listitem')).toHaveLength(15)
     expect(within(nav()).getByRole('link', { name: /GitHub/ })).toHaveAttribute(
       'href',
       'https://github.com/cfu288/EPM2Mod',
@@ -38,6 +39,22 @@ describe('App', () => {
       expect(within(nav()).getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
       expect(window.location.pathname).toBe(`${import.meta.env.BASE_URL}${path}`)
     }
+  })
+})
+
+describe('Features', () => {
+  it('names the release that first had each feature, and says when no release has it', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(within(nav()).getByRole('link', { name: 'Features' }))
+    const version = (name: string) => screen.getByRole('region', { name })
+    expect(version('Level gauge')).toHaveTextContent('EPM2Mod 2026.11.30 or newer')
+    expect(version('Snap focus')).toHaveTextContent('EPM2Mod 2026.12.11 or newer')
+    expect(version('Mysets on Fn and the top menu')).toHaveTextContent(
+      /EPM2Mod 2026\.12\.11 or newer\. Myset Cycle: (Coming in|EPM2Mod 20(?!26))/,
+    )
+    expect(version('Webcam')).toHaveTextContent('EPM2Mod 2026.12.29 or newer')
+    for (const { name } of features) expect(version(name)).toHaveTextContent(/or newer|Coming in the next release/)
   })
 })
 
