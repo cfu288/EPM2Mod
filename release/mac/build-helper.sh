@@ -2,11 +2,11 @@
 # Build the macOS camera helper (cli/src/epm2mod/ptp_helper.swift) as one universal file for Apple silicon and Intel
 # Macs, signed ad hoc, so `epm2mod camera agent install` needs no swiftc on the user's Mac. The release zip carries it
 # beside the source; make-dmg.sh signs it again with the Developer ID for the disk image.
-#   build-helper.sh [OUT]   default OUT: cli/src/epm2mod/ptp_helper
+#   build-helper.sh [OUT]   default OUT: cli/src/epm2mod/EPM2Mod Camera Helper
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 SOURCE="$ROOT/cli/src/epm2mod/ptp_helper.swift"
-OUT=${1:-"$ROOT/cli/src/epm2mod/ptp_helper"}
+OUT=${1:-"$ROOT/cli/src/epm2mod/EPM2Mod Camera Helper"}
 WORK=$(mktemp -d)
 trap 'rm -rf "${WORK:?}"' EXIT
 # macOS 11 is the first with Apple silicon; ImageCaptureCore's PTP pass-through needs 10.15.

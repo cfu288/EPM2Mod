@@ -48,7 +48,7 @@ JOURNAL = HOME / "camera-restore.json"
 #: The signed helper in the installed app. macOS starts it there; a copy of it outside the app keeps the mark of a
 #: download, and launchd then holds the copy before its first instruction (macOS 15.7, 2027-01-01).
 APP = Path("/Applications/EPM2Mod.app")
-IN_APP = "Contents/Resources/EPM2Mod/**/ptp_helper"
+IN_APP = "Contents/Resources/EPM2Mod/**/EPM2Mod Camera Helper"
 #: The helper of a checkout, or of a release with no signed helper, when no app is installed: its own file.
 UNSIGNED = HOME / "ptp_helper-unsigned"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
@@ -56,7 +56,7 @@ PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 SOURCE = Path(__file__).with_name("ptp_helper.swift")
 #: The helper built for Apple silicon and Intel Macs, next to the source in a release (the Installer workflow builds
 #: it on a Mac and the disk image signs it); a checkout has none, so swiftc builds it.
-SHIPPED = SOURCE.with_name("ptp_helper")
+SHIPPED = SOURCE.with_name("EPM2Mod Camera Helper")
 #: With the environment variable EPM2MOD_PTP_DEBUG set, each transaction is logged on stderr: op, parameters, the
 #: bytes sent, the answer code, its parameter count and the bytes received.
 DEBUG = bool(os.environ.get("EPM2MOD_PTP_DEBUG"))
@@ -516,8 +516,8 @@ def over(
 #: The command lines of an EPM2Mod server (the app start script runs ``python -m epm2mod serve``; a checkout ``epm2mod
 #: serve``) and of the helper's two modes.
 SERVER = re.compile(r"(?:-m |/|^)epm2mod serve\b")
-STDIO = re.compile(r"ptp_helper\S* stdio\b")
-SERVE = re.compile(r"ptp_helper\S* serve\b")
+STDIO = re.compile(r"(ptp_helper\S*|EPM2Mod Camera Helper) stdio\b")
+SERVE = re.compile(r"(ptp_helper\S*|EPM2Mod Camera Helper) serve\b")
 
 
 def processes() -> list[tuple[int, int, str]]:

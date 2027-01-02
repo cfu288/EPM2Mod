@@ -71,8 +71,8 @@ xattr -cr "$APP"
 
 # The camera helper of the release zip (build-helper.sh) is signed ad hoc. Notarization accepts the disk image only
 # when each program in it has a Developer ID signature with the hardened runtime.
-HELPER="$APP/Contents/Resources/EPM2Mod/cli/src/epm2mod/ptp_helper"
-[ -f "$HELPER" ] || { echo "the zip has no camera helper (cli/src/epm2mod/ptp_helper): tethering would not work" >&2; exit 1; }
+HELPER="$APP/Contents/Resources/EPM2Mod/cli/src/epm2mod/EPM2Mod Camera Helper"
+[ -f "$HELPER" ] || { echo "the zip has no camera helper (cli/src/epm2mod/EPM2Mod Camera Helper): tethering would not work" >&2; exit 1; }
 chmod +x "$HELPER"
 if [ "$IDENTITY" != - ]; then
   codesign --force --options runtime --timestamp --entitlements "$HERE/helper.entitlements" \

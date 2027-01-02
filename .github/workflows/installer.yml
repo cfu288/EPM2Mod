@@ -76,12 +76,12 @@ jobs:
       # One file for Apple silicon and Intel Macs, so a user's Mac needs no swiftc. make-dmg.sh signs it with the
       # Developer ID for the disk image.
       - name: Build the helper
-        run: release/mac/build-helper.sh "$RUNNER_TEMP/ptp_helper"
+        run: release/mac/build-helper.sh "$RUNNER_TEMP/EPM2Mod Camera Helper"
       - name: Upload the helper
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac-helper
-          path: ${{ runner.temp }}/ptp_helper
+          path: ${{ runner.temp }}/EPM2Mod Camera Helper
           if-no-files-found: error
           retention-days: 7
 
