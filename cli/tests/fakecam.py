@@ -110,6 +110,7 @@ class FakeCamera:
         self.under_menu = 0  # the screen MENU (or a half press in playback) goes back to
         self.start_reads = 0  # GUI reads of 0x0002 after live 1, as the camera before live view
         self.starting = 0
+        self.session_helps = True  # a new USB session ends "One Moment" (0x6003)
         self.menu_reads = 0  # GUI reads that still show the menu after MENU closed it (camera run 086, 2026-12-26)
         self.closing = 0
         self.free = 1 << 30
@@ -683,6 +684,13 @@ class FakeLink:
         self._alive()
         out, self.queued = self.queued, b""
         return out
+
+    def new_session(self) -> None:
+        """A new session takes the camera off "One Moment", unless the test says that it does not help."""
+        self._alive()
+        self.log.append(("new session",))
+        if self.camera.gui == 0x6003 and self.camera.session_helps:
+            self.camera.gui = 0x6005
 
     def close(self) -> None:
         """End the session, as camlink.PtpTransport does."""

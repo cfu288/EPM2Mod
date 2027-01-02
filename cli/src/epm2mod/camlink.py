@@ -128,6 +128,9 @@ class Transport(Protocol):
         """Return the PTP event containers the camera sent since the last call, one after another (empty for a link
         that hears none)."""
 
+    def new_session(self) -> None:
+        """Close the USB session and open it again on the same link: the camera then reports a new connection."""
+
     def close(self) -> None:
         """End our session and give the camera back."""
 
@@ -236,6 +239,23 @@ class PtpTransport:
         """The events the wrap heard (the macOS helper and the Linux MTP link hear them; the Storage link none)."""
         with self._exchange():
             return self._events()
+
+    def new_session(self) -> None:
+        """Send CloseSession and OpenSession, so the camera sends itself the connected event again.
+
+        Raises:
+            UnavailableError: the link failed, or the camera did not open the session.
+
+        Camera:
+            2027-01-01 (next-release-4, macOS): both answered 0x2001 on the USB screen 0x6005, and live 1 after them
+            gave live view.
+        """
+        with self._exchange():
+            self.wrap.request(camshell.CLOSE, [])
+            self.lived = self.opened = False
+            code, _, _ = self.wrap.request(camshell.OPEN, [1])
+        if code != OK:
+            raise UnavailableError(f"OpenSession answered 0x{code:04X}: {RESET}")
 
     def firmup(
         self,

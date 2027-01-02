@@ -68,6 +68,11 @@ CARD_WAIT = 15.0
 #: The longest wait for live view after live 1 (s): the GUI sat in state 0x0002 for about 1 s before 0x5300, and a
 #: photo sent then was refused (camera 2026-12-14, ``camera tether --shoot 1``).
 LIVE_WAIT = 10.0
+#: The camera's "One Moment" screen: it waits for the computer's OpenSession, and it ignores live 1 (firmware: the event
+#: table 0x7EEDAD70 has no entry for live's events in this state).
+ONE_MOMENT = 0x6003
+#: The longest wait for the camera to leave ``ONE_MOMENT`` (s), once before and once after a new session.
+CONNECT_WAIT = 5.0
 #: The time between the key levels of a photo (s), as in the photos during ``camera live`` (camera 2026-12-12).
 KEY_GAP = 0.25
 #: A photo: half press, full press, full release, half release.
@@ -558,6 +563,35 @@ def read_heap(cam: Cam) -> dict[str, int]:
 NO_TETHERING = "this camera's firmware has no tethering: install the EPM2Mod firmware that has the webcam"
 
 
+def wait_connected(cam: Cam) -> None:
+    """Wait until the camera leaves its "One Moment" screen, where it ignores live. After ``CONNECT_WAIT`` s open a new
+    USB session once, because the camera leaves that screen only when a session opens.
+
+    Call it before live: a new session ends ours.
+
+    Raises:
+        StartError: the camera still shows "One Moment".
+        UnavailableError: the link failed.
+
+    Example:
+        >>> wait_connected(cam)
+
+    Camera:
+        A camera stayed in 0x6003 with a session open, and live 1 did nothing (the spare laptop, 2027-01-01). A replug
+        ended it. Its cause is not known, and the new session is not tested on a camera in that state.
+    """
+    start = cam.clock()
+    renewed = False
+    while camprim.gui_state(cam.link) == ONE_MOMENT:
+        if cam.clock() - start >= CONNECT_WAIT:
+            if renewed:
+                raise StartError(f"the camera still shows One Moment: {camlink.REPLUG}")
+            cam.say("the camera still shows One Moment: opening a new USB session")
+            cam.link.new_session()
+            renewed, start = True, cam.clock()
+        cam.wait(POLL)
+
+
 def start_shooting(cam: Cam) -> None:
     """Open our session and switch the camera to shooting with the cable in (live 1).
 
@@ -567,7 +601,8 @@ def start_shooting(cam: Cam) -> None:
     Returns once the GUI shows live view (``LIVE_VIEW_STATES``), so a photo sent next is taken.
 
     Raises:
-        StartError: the camera did not answer 0x2001 (a firmware before usb-tools-5, or no PC object).
+        StartError: the camera did not answer 0x2001 (a firmware before usb-tools-5, or no PC object), or it still
+            shows "One Moment" (``wait_connected``).
         NotInLiveView: no live view within ``LIVE_WAIT`` s.
         UnavailableError: the link failed.
 
@@ -579,6 +614,7 @@ def start_shooting(cam: Cam) -> None:
         takes photos (camera 2026-12-12; camera log 2026-12-12-usb-tools-6 on feat/usb-live-view). Before live view
         the GUI sat in 0x0002 for about 1 s (camera 2026-12-14).
     """
+    wait_connected(cam)
     answer = camprim.live(cam.link, 1)
     if answer == NOT_SUPPORTED:
         raise StartError(NO_TETHERING)
