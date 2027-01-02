@@ -56,6 +56,7 @@ def test_a_run_with_each_verdict(tmp_path: Path) -> None:
     )
     text = read(rig)
     assert "Tests are running" in text and "Cases done: 2 of 4" in text
+    assert '<progress max="4" value="2"' in text
     assert "ISO: &lt;b&gt;200" in text  # and nothing from the rig is markup
     assert "<h2>Now</h2><p><b>mysets / c</b>" in text and "To go (1)" in text
     assert "A pass counts only after the run has ended" in text

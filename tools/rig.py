@@ -354,7 +354,10 @@ def body(rig: Rig) -> str:
         out.append(f'<p class="soft">{e(" ".join(around(run)))}</p>')
     if run.started:
         ran = f", for {span(rig.clock() - run.started)}" if run.state() == "running" and rig.online() else ""
-        out.append(f"<p><b>{e(counts(run))}</b>{ran}</p><dl>")
+        out.append(f"<p><b>{e(counts(run))}</b>{ran}</p>")
+        if total := run.total():
+            out.append(f'<progress max="{total}" value="{len(run.results)}" aria-label="{e(counts(run))}"></progress>')
+        out.append("<dl>")
         for verdict, word in (("PASS", "Passed"), ("FAIL", "Failed"), ("SKIP", "Not run")):
             number = len(run.of(verdict))
             out.append(f'<div class="{verdict if number else ""}"><dt>{word}</dt><dd>{number}</dd></div>')
@@ -402,6 +405,7 @@ STYLE = """
 body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:0 auto;padding:1rem;overflow-wrap:anywhere}
 h1{font-size:1.5rem;line-height:1.25;margin:.5rem 0}h2{font-size:1.1rem;margin:0}p{margin:.4rem 0}
 .soft{color:var(--soft)}.link{color:var(--good)}.lost,.why{color:var(--bad)}.lost{font-weight:bold}
+progress{width:100%;height:1rem;accent-color:var(--good)}
 dl{display:flex;gap:.5rem;margin:1rem 0}dl div{flex:1;border:1px solid var(--line);border-radius:.5rem;padding:.5rem}
 dt{color:var(--soft)}dd{margin:0;font-size:1.6rem;font-weight:bold}.FAIL dd{color:var(--bad)}.PASS dd{color:var(--good)}
 section,details{border-top:1px solid var(--line);padding:.8rem 0}summary{font-size:1.1rem;font-weight:bold;cursor:pointer}
