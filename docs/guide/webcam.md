@@ -28,7 +28,7 @@ You only need to set up the webcam and [tethering](tethered-shooting.md) once. T
    - FaceTime: select it from the **Video** menu at the top of the screen.
 
    If EPM2Mod E-PM2 does not appear in the list, quit and reopen the video app (for Meet, reload the tab). If it is in the list but the app shows no picture after 30 seconds, restart the Mac. An EPM2Mod update can cause this.
-4. When you close the video app, the webcam stops automatically after 10 seconds. The camera shows live view again with your own settings. You can then press the playback button to look at your photos on the camera and leave the cable in. See [Playback over USB](playback-over-usb.md).
+4. When you close the video app, the webcam stops automatically after 10 seconds. The camera shows live view again with your own settings. You can then press the playback button to look at your photos on the camera and leave the cable in. See [Check your photos on the camera](tethered-shooting.md#check-your-photos-on-the-camera).
 
 If the camera's screen is dark, press the shutter button halfway to light it.
 

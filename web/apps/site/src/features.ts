@@ -257,18 +257,4 @@ export const features: Feature[] = [
       { src: ui('tethered-shooting.png'), alt: 'The menu in the menu bar while tethering, with 12 photos copied' },
     ],
   },
-  {
-    id: 'playback-over-usb',
-    guide: 'guide/playback-over-usb',
-    name: 'Playback over USB',
-    summary: 'Check your photos on the camera during tethered shooting without unplugging the cable.',
-    steps: [
-      'Start Tethered shooting.',
-      'Press the playback button to see your newest photo. Press LEFT or RIGHT to browse.',
-      'Press the shutter button halfway to go back to live view.',
-    ],
-    screens: [
-      { src: ui('playback-raw-menu.png'), alt: 'The menu of a RAW photo in playback with the cursor on RAW Data Edit' },
-    ],
-  },
 ]
