@@ -209,7 +209,10 @@ class ShippedHelper(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             home, running, installed = (Path(folder) / n for n in ("home", "running", "installed"))
             home.mkdir()
-            places = {running / macptp.IN_APP: "running app", installed / macptp.IN_APP: "installed app"}
+            places = {a / macptp.IN_APP.replace("**", "any/folder"): f"{a.name} app" for a in (running, installed)}
+            for path in places:
+                path.parent.mkdir(parents=True)
+                path.touch()
             built = home / "ptp_helper-unsigned"
             if unsigned is not None:
                 built.write_bytes(unsigned)

@@ -48,7 +48,7 @@ JOURNAL = HOME / "camera-restore.json"
 #: The signed helper in the installed app. macOS starts it there; a copy of it outside the app keeps the mark of a
 #: download, and launchd then holds the copy before its first instruction (macOS 15.7, 2027-01-01).
 APP = Path("/Applications/EPM2Mod.app")
-IN_APP = "Contents/Resources/EPM2Mod/cli/src/epm2mod/ptp_helper"
+IN_APP = "Contents/Resources/EPM2Mod/**/ptp_helper"
 #: The helper of a checkout, or of a release with no signed helper, when no app is installed: its own file.
 UNSIGNED = HOME / "ptp_helper-unsigned"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
@@ -186,9 +186,9 @@ def helper_binary(rebuild: bool = False) -> tuple[Path, str]:
     Raises:
         StartError: when there is no helper macOS starts and swiftc is missing or fails.
     """
-    in_app = Path(os.environ.get("EPM2MOD_APP") or APP) / IN_APP
-    if signed(in_app):
-        return in_app, ""
+    for in_app in Path(os.environ.get("EPM2MOD_APP") or APP).glob(IN_APP):
+        if signed(in_app):
+            return in_app, ""
     if UNSIGNED.exists() and not rebuild:
         return UNSIGNED, ""
     if SHIPPED.is_file() and not blocked(SHIPPED):
