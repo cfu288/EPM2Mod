@@ -7,7 +7,7 @@ check and the same shell allow-list.
 
 ``open_mtp`` connects to the per-user launch agent's socket (``SOCKET``) when the agent runs, so a command started
 from ssh or another program still reaches the camera; otherwise it starts the helper itself, which works from a
-Terminal of the login session. ``agent_install`` puts the helper in place (``helper_binary``: the app's signed copy,
+Terminal of the login session. ``agent_install`` puts the helper in place (``helper_binary``: the signed one in the app,
 or a checkout's own swiftc build) and loads the agent with launchctl, in the user's own folders: no admin rights.
 After a reinstall from ssh the agent saw no camera (2026-12-12, cause not known then); on 2026-12-17 the same symptom
 came from a helper file swapped between a checkout's build and the app's signed copy, which macOS's Removable
@@ -45,9 +45,10 @@ HOME = Path.home() / "Library" / "Application Support" / "EPM2Mod"
 SOCKET = HOME / "ptp-agent.sock"
 #: The settings that a webcam or tethering session changed, by camera serial, while it runs (``camjournal``).
 JOURNAL = HOME / "camera-restore.json"
-#: The app's helper, a copy of its signed ``SHIPPED``: one fixed name, so the permission macOS attaches to it holds
-#: across sessions and app updates. Only the app writes it (``helper_binary``).
-HELPER = HOME / "ptp_helper"
+#: The signed helper in the installed app. macOS starts it there; a copy of it outside the app keeps the mark of a
+#: download, and launchd then holds the copy before its first instruction (macOS 15.7, 2027-01-01).
+APP = Path("/Applications/EPM2Mod.app")
+IN_APP = "Contents/Resources/EPM2Mod/cli/src/epm2mod/ptp_helper"
 #: The helper of a checkout, or of a release with no signed helper, when no app is installed: its own file.
 UNSIGNED = HOME / "ptp_helper-unsigned"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
@@ -175,34 +176,19 @@ def helper_binary(rebuild: bool = False) -> tuple[Path, str]:
     """The helper to start, and what was done to put it in place ("" for nothing).
 
     macOS ties the user's Removable Volumes permission to the helper's path and code: an Allow given to an unsigned
-    build pins that build, and the app's signed helper at the same path is then refused ("Failed to match existing
-    code requirement", owner's Mac 2026-12-17), and the reverse. So only the app writes ``HELPER``:
+    build pins that build, and a signed helper at the same path is then refused ("Failed to match existing code
+    requirement", owner's Mac 2026-12-17), and the reverse. So the two kinds never share a path:
 
-    - The app (``SHIPPED`` is signed with a team and macOS starts it) keeps a copy of it at ``HELPER``, and puts it
-      back whenever the file there differs.
-    - Anything else (a checkout, a release without a signed helper) uses the installed app's helper when ``HELPER``
-      is signed, else its own build at ``UNSIGNED``: a copy of ``SHIPPED`` when macOS starts it, else swiftc's,
-      made when missing or on ``rebuild``.
+    - The signed helper stays in the app: the app that runs this (``EPM2MOD_APP``), else the installed one (``APP``).
+    - Without one (a checkout, a release with no app) the helper is at ``UNSIGNED``: a copy of ``SHIPPED`` when macOS
+      starts it, else swiftc's build, made when missing or on ``rebuild``.
 
     Raises:
         StartError: when there is no helper macOS starts and swiftc is missing or fails.
     """
-    if signed(SHIPPED) and not blocked(SHIPPED):
-        if HELPER.is_file() and HELPER.read_bytes() == SHIPPED.read_bytes():
-            return HELPER, ""
-        replaced = HELPER.exists()
-        _place(HELPER, lambda built: shutil.copyfile(SHIPPED, built))
-        if replaced:
-            return (
-                HELPER,
-                f"restored the app's signed helper to {HELPER}: the file there was another one",
-            )
-        return HELPER, f"copied the shipped helper to {HELPER}"
-    if signed(HELPER):
-        return (
-            HELPER,
-            f"uses the installed app's signed helper {HELPER} (this copy never replaces it)",
-        )
+    in_app = Path(os.environ.get("EPM2MOD_APP") or APP) / IN_APP
+    if signed(in_app):
+        return in_app, ""
     if UNSIGNED.exists() and not rebuild:
         return UNSIGNED, ""
     if SHIPPED.is_file() and not blocked(SHIPPED):
@@ -239,9 +225,6 @@ def signed(path: Path) -> bool:
 def blocked(path: Path) -> bool:
     """Return True if Gatekeeper refuses to start ``path``: it came from the internet (it has the quarantine
     attribute, which a copy keeps: macOS 15.7, 2026-12-12) and is not signed with a Developer ID and notarized.
-
-    The assessment's type is ``install``: ``execute`` is for app bundles and rejects each command line program, the
-    app's notarized helper too ("does not seem to be an app", macOS 15.7, 2027-01-01).
     """
     try:
         quarantined = subprocess.run(
@@ -250,7 +233,7 @@ def blocked(path: Path) -> bool:
         if quarantined.returncode:
             return False
         assessed = subprocess.run(
-            ["spctl", "--assess", "--type", "install", str(path)], capture_output=True
+            ["spctl", "--assess", "--type", "execute", str(path)], capture_output=True
         )
     except OSError:  # not macOS
         return False
@@ -688,8 +671,7 @@ def agent_install(rebuild: bool = True) -> list[str]:
 
 def agent_start() -> list[str]:
     """At the app's start: load the agent, in place of any earlier one, with this install's helper; return what was
-    done. The helper file is replaced only when it is not the app's own signed copy (``helper_binary``). The app's
-    quit unloads it (``agent_uninstall``).
+    done. The app's quit unloads it (``agent_uninstall``).
 
     Raises:
         StartError: as ``agent_install``.

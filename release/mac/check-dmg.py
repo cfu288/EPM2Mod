@@ -175,7 +175,7 @@ def check_app(app, signed):
     gate = subprocess.run(["spctl", "--assess", "--type", "execute", "-vv", str(app)], capture_output=True, text=True)
     check(gate.returncode == 0, f"Gatekeeper accepts the app {gate.stderr.strip()}")
     helper = app / "Contents/Resources/EPM2Mod/cli/src/epm2mod/ptp_helper"
-    # When Gatekeeper refuses the helper, the app needs Xcode on the user's Mac: ask as macptp.blocked does.
+    # The type install: with execute, Gatekeeper rejects each program that is not in an app bundle of its own.
     gate = subprocess.run(["spctl", "--assess", "--type", "install", "-vv", str(helper)], capture_output=True, text=True)
     check(gate.returncode == 0, f"Gatekeeper accepts the camera helper {gate.stderr.strip()}")
 
